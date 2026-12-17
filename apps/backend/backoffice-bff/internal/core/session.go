@@ -16,6 +16,19 @@ var (
 	ErrInvalidLogin    = errors.New("retorno de login não corresponde à tentativa")
 )
 
+// WHY: a pessoa desativada ainda tem token válido, e o access a recusa com 403
+// `person_inactive`. Embrulha ErrUnauthenticated para a sessão ser encerrada
+// como a de quem não está logado, mas é distinta dele porque a renovação do
+// token não adianta e o erro tem de sair de Current em vez de virar
+// AuthorizationError.
+var ErrPersonInactive = fmt.Errorf("%w: pessoa desativada", ErrUnauthenticated)
+
+// WHY: a recusa da renovação pelo provedor (refresh token inválido, expirado,
+// revogado ou de pessoa desativada) encerra a sessão, ao contrário do 401 do
+// access para um token recém-renovado, que é problema de autorização do lado
+// dele. O marcador separa os dois, porque ambos chegam como ErrUnauthenticated.
+var errRenewalRefused = errors.New("renovação recusada pelo provedor")
+
 // NOTE: o access token é opaco para o BFF e segue para a API de domínio, que o
 // valida; o ID token é o que diz ao BFF quem está logado (ADR 0021).
 type Tokens struct {
@@ -169,7 +182,7 @@ func (s *Sessions) Current(ctx context.Context, tokens SessionTokens) (CurrentSe
 	if err != nil {
 		return CurrentSession{}, err
 	}
-	return s.authorized(ctx, session, tokens), nil
+	return s.authorized(ctx, session, tokens)
 }
 
 func (s *Sessions) identified(ctx context.Context, tokens SessionTokens) (CurrentSession, error) {
@@ -199,27 +212,34 @@ func (s *Sessions) identified(ctx context.Context, tokens SessionTokens) (Curren
 	return CurrentSession{Profile: profile, Renewed: &renewed}, nil
 }
 
-func (s *Sessions) authorized(ctx context.Context, session CurrentSession, tokens SessionTokens) CurrentSession {
+func (s *Sessions) authorized(ctx context.Context, session CurrentSession, tokens SessionTokens) (CurrentSession, error) {
 	accessToken := tokens.AccessToken
 	if session.Renewed != nil {
 		accessToken = session.Renewed.AccessToken
 	}
 	authorization, err := s.authorizations.Of(ctx, accessToken)
-	if errors.Is(err, ErrUnauthenticated) && session.Renewed == nil && tokens.RefreshToken != "" {
+	renewable := errors.Is(err, ErrUnauthenticated) && !errors.Is(err, ErrPersonInactive)
+	if renewable && session.Renewed == nil && tokens.RefreshToken != "" {
 		authorization, err = s.authorizedAfterRenewal(ctx, &session, tokens.RefreshToken)
+	}
+	if errors.Is(err, ErrPersonInactive) || errors.Is(err, errRenewalRefused) {
+		return CurrentSession{}, err
 	}
 	if err != nil {
 		session.AuthorizationError = fmt.Errorf("consultar a autorização: %w", err)
-		return session
+		return session, nil
 	}
 	session.Authorization = authorization
-	return session
+	return session, nil
 }
 
 // WHY: o access token pode vencer antes do ID token; uma renovação, uma única
 // vez, evita deixar sem permissões quem ainda tem sessão válida.
 func (s *Sessions) authorizedAfterRenewal(ctx context.Context, session *CurrentSession, refreshToken string) (Authorization, error) {
 	renewed, err := s.provider.Refresh(ctx, refreshToken)
+	if errors.Is(err, ErrUnauthenticated) {
+		return Authorization{}, fmt.Errorf("renovar o access token: %w: %w", errRenewalRefused, err)
+	}
 	if err != nil {
 		return Authorization{}, fmt.Errorf("renovar o access token: %w", err)
 	}

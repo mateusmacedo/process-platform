@@ -102,9 +102,285 @@ func TestAccessRoutesRepassamOCursorDaListaDeWorkspaces(t *testing.T) {
 	}
 }
 
+func TestAccessRoutesRepassamOPerfilDeQuemEstaLogado(t *testing.T) {
+	profile := `{"id":"p-1","name":"Ana","email":"ana@example.com","platformAdmin":false,"workspaces":[]}`
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusOK, Header: jsonHeader(), Body: []byte(profile)}}
+
+	response := relayThrough(service, &stubProvider{}, signedIn(httptest.NewRequest(http.MethodGet, "/access/me", nil)))
+
+	body, _ := io.ReadAll(response.Body)
+	if response.StatusCode != http.StatusOK || string(body) != profile {
+		t.Fatalf("resposta inesperada: %d %s", response.StatusCode, body)
+	}
+	if len(service.calls) != 1 || service.calls[0].Method != http.MethodGet || service.calls[0].Path != "/me" ||
+		service.tokens[0] != "token-da-ana" {
+		t.Fatalf("esperava GET /me com token-da-ana, feita %+v com %v", service.calls, service.tokens)
+	}
+}
+
+func TestAccessRoutesRepassamORenomearDoWorkspaceComOBearer(t *testing.T) {
+	renamed := `{"id":"w-1","name":"Contencioso","permissions":["workspace:manage"]}`
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusOK, Header: jsonHeader(), Body: []byte(renamed)}}
+	request := httptest.NewRequest(http.MethodPatch, "/access/workspaces/w-1", strings.NewReader(`{"name":"Contencioso"}`))
+	request.Header.Set("Content-Type", "application/json")
+
+	response := relayThrough(service, &stubProvider{}, writingFromPanel(request))
+
+	body, _ := io.ReadAll(response.Body)
+	if response.StatusCode != http.StatusOK || string(body) != renamed {
+		t.Fatalf("resposta inesperada: %d %s", response.StatusCode, body)
+	}
+	if len(service.calls) != 1 || service.calls[0].Method != http.MethodPatch || service.calls[0].Path != "/workspaces/w-1" ||
+		string(service.calls[0].Body) != `{"name":"Contencioso"}` || service.tokens[0] != "token-da-ana" {
+		t.Fatalf("esperava PATCH /workspaces/w-1 com token-da-ana, feita %+v com %v", service.calls, service.tokens)
+	}
+}
+
+func TestAccessRoutesRepassamOConflitoDoRenomearComoVeio(t *testing.T) {
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusConflict, Header: jsonHeader(), Body: []byte(`{"error":{"code":"conflict"}}`)}}
+	request := httptest.NewRequest(http.MethodPatch, "/access/workspaces/w-1", strings.NewReader(`{"name":"Contencioso"}`))
+
+	response := relayThrough(service, &stubProvider{}, writingFromPanel(request))
+
+	if response.StatusCode != http.StatusConflict || errorCode(t, response) != "conflict" {
+		t.Fatalf("esperava o 409 do access, recebido %d", response.StatusCode)
+	}
+}
+
+func TestAccessRoutesRecusamRenomearVindoDeOutroSite(t *testing.T) {
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusOK}}
+	request := signedIn(httptest.NewRequest(http.MethodPatch, "/access/workspaces/w-1", strings.NewReader(`{"name":"X"}`)))
+	request.Header.Set("Origin", "https://outro.example")
+
+	response := relayThrough(service, &stubProvider{}, request)
+
+	if response.StatusCode != http.StatusForbidden || len(service.calls) != 0 {
+		t.Fatalf("esperava 403 sem chegar ao access: %d, chamadas %d", response.StatusCode, len(service.calls))
+	}
+}
+
+func TestAccessRoutesRepassamAExclusaoDoWorkspaceComOBearer(t *testing.T) {
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusNoContent}}
+	request := httptest.NewRequest(http.MethodDelete, "/access/workspaces/w-1", nil)
+
+	response := relayThrough(service, &stubProvider{}, writingFromPanel(request))
+
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("esperava 204, recebido %d", response.StatusCode)
+	}
+	if len(service.calls) != 1 || service.calls[0].Method != http.MethodDelete || service.calls[0].Path != "/workspaces/w-1" ||
+		service.tokens[0] != "token-da-ana" {
+		t.Fatalf("esperava DELETE /workspaces/w-1 com token-da-ana, feita %+v com %v", service.calls, service.tokens)
+	}
+}
+
+func TestAccessRoutesRepassamOErroDaExclusaoDoWorkspaceComoVeio(t *testing.T) {
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusNotFound, Header: jsonHeader(), Body: []byte(`{"error":{"code":"not_found"}}`)}}
+	request := httptest.NewRequest(http.MethodDelete, "/access/workspaces/w-1", nil)
+
+	response := relayThrough(service, &stubProvider{}, writingFromPanel(request))
+
+	if response.StatusCode != http.StatusNotFound || errorCode(t, response) != "not_found" {
+		t.Fatalf("esperava o 404 do access, recebido %d", response.StatusCode)
+	}
+}
+
+func TestAccessRoutesRepassamAExclusaoDoPapelComOBearer(t *testing.T) {
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusNoContent}}
+	request := httptest.NewRequest(http.MethodDelete, "/access/workspaces/w-1/roles/r-1", nil)
+
+	response := relayThrough(service, &stubProvider{}, writingFromPanel(request))
+
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("esperava 204, recebido %d", response.StatusCode)
+	}
+	if len(service.calls) != 1 || service.calls[0].Method != http.MethodDelete || service.calls[0].Path != "/workspaces/w-1/roles/r-1" ||
+		service.tokens[0] != "token-da-ana" {
+		t.Fatalf("esperava DELETE /workspaces/w-1/roles/r-1 com token-da-ana, feita %+v com %v", service.calls, service.tokens)
+	}
+}
+
+func TestAccessRoutesRepassamOsErrosDaExclusaoDoPapelComoVieram(t *testing.T) {
+	for _, code := range []string{"role_in_use", "last_admin_role"} {
+		t.Run(code, func(t *testing.T) {
+			service := &stubRelay{reply: relay.Reply{Status: http.StatusConflict, Header: jsonHeader(), Body: []byte(`{"error":{"code":"` + code + `"}}`)}}
+			request := httptest.NewRequest(http.MethodDelete, "/access/workspaces/w-1/roles/r-1", nil)
+
+			response := relayThrough(service, &stubProvider{}, writingFromPanel(request))
+
+			if response.StatusCode != http.StatusConflict || errorCode(t, response) != code {
+				t.Fatalf("esperava o 409 %s do access, recebido %d", code, response.StatusCode)
+			}
+		})
+	}
+}
+
+func TestAccessRoutesRecusamExcluirPapelVindoDeOutroSite(t *testing.T) {
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusNoContent}}
+	request := signedIn(httptest.NewRequest(http.MethodDelete, "/access/workspaces/w-1/roles/r-1", nil))
+	request.Header.Set("Origin", "https://outro.example")
+
+	response := relayThrough(service, &stubProvider{}, request)
+
+	if response.StatusCode != http.StatusForbidden || len(service.calls) != 0 {
+		t.Fatalf("esperava 403 sem chegar ao access: %d, chamadas %d", response.StatusCode, len(service.calls))
+	}
+}
+
+func TestAccessRoutesRecusamExcluirWorkspaceVindoDeOutroSite(t *testing.T) {
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusNoContent}}
+	request := signedIn(httptest.NewRequest(http.MethodDelete, "/access/workspaces/w-1", nil))
+	request.Header.Set("Origin", "https://outro.example")
+
+	response := relayThrough(service, &stubProvider{}, request)
+
+	if response.StatusCode != http.StatusForbidden || len(service.calls) != 0 {
+		t.Fatalf("esperava 403 sem chegar ao access: %d, chamadas %d", response.StatusCode, len(service.calls))
+	}
+}
+
+func TestAccessRoutesRepassamACriacaoDePessoaComOBearer(t *testing.T) {
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusCreated, Header: jsonHeader(), Body: []byte(`{"id":"p-9"}`)}}
+	request := httptest.NewRequest(http.MethodPost, "/access/people", strings.NewReader(`{"email":"ana@example.com","name":"Ana"}`))
+
+	response := relayThrough(service, &stubProvider{}, writingFromPanel(request))
+
+	body, _ := io.ReadAll(response.Body)
+	if response.StatusCode != http.StatusCreated || string(body) != `{"id":"p-9"}` {
+		t.Fatalf("resposta inesperada: %d %s", response.StatusCode, body)
+	}
+	if len(service.calls) != 1 || service.calls[0].Method != http.MethodPost || service.calls[0].Path != "/people" ||
+		service.tokens[0] != "token-da-ana" {
+		t.Fatalf("esperava POST /people com token-da-ana, feita %+v com %v", service.calls, service.tokens)
+	}
+}
+
+func TestAccessRoutesRepassamOsErrosDaCriacaoDePessoaComoVieram(t *testing.T) {
+	cases := map[string]int{"identity_exists": http.StatusConflict, "identity_unavailable": http.StatusServiceUnavailable}
+	for code, status := range cases {
+		t.Run(code, func(t *testing.T) {
+			service := &stubRelay{reply: relay.Reply{Status: status, Header: jsonHeader(), Body: []byte(`{"error":{"code":"` + code + `"}}`)}}
+			request := httptest.NewRequest(http.MethodPost, "/access/people", strings.NewReader(`{"email":"ana@example.com","name":"Ana"}`))
+
+			response := relayThrough(service, &stubProvider{}, writingFromPanel(request))
+
+			if response.StatusCode != status || errorCode(t, response) != code {
+				t.Fatalf("esperava %d %s do access, recebido %d", status, code, response.StatusCode)
+			}
+		})
+	}
+}
+
+func TestAccessRoutesRepassamAListaDeAdministradoresDaPlataforma(t *testing.T) {
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusOK, Header: jsonHeader(), Body: []byte(`{"items":[]}`)}}
+
+	response := relayThrough(service, &stubProvider{}, signedIn(httptest.NewRequest(http.MethodGet, "/access/platform-admins", nil)))
+
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("esperava 200, recebido %d", response.StatusCode)
+	}
+	if len(service.calls) != 1 || service.calls[0].Method != http.MethodGet || service.calls[0].Path != "/platform-admins" ||
+		service.tokens[0] != "token-da-ana" {
+		t.Fatalf("esperava GET /platform-admins com token-da-ana, feita %+v com %v", service.calls, service.tokens)
+	}
+}
+
+func TestAccessRoutesRepassamAConcessaoEARetiradaDaAdministracaoDaPlataforma(t *testing.T) {
+	for _, method := range []string{http.MethodPut, http.MethodDelete} {
+		t.Run(method, func(t *testing.T) {
+			service := &stubRelay{reply: relay.Reply{Status: http.StatusNoContent}}
+			request := httptest.NewRequest(method, "/access/platform-admins/p-1", nil)
+
+			response := relayThrough(service, &stubProvider{}, writingFromPanel(request))
+
+			if response.StatusCode != http.StatusNoContent {
+				t.Fatalf("esperava 204, recebido %d", response.StatusCode)
+			}
+			if len(service.calls) != 1 || service.calls[0].Method != method || service.calls[0].Path != "/platform-admins/p-1" ||
+				service.tokens[0] != "token-da-ana" {
+				t.Fatalf("esperava %s /platform-admins/p-1 com token-da-ana, feita %+v com %v", method, service.calls, service.tokens)
+			}
+		})
+	}
+}
+
+func TestAccessRoutesRepassamADesativacaoEAReativacaoDaPessoa(t *testing.T) {
+	for _, action := range []string{"deactivation", "reactivation"} {
+		t.Run(action, func(t *testing.T) {
+			service := &stubRelay{reply: relay.Reply{Status: http.StatusNoContent}}
+			request := httptest.NewRequest(http.MethodPost, "/access/people/p-1/"+action, nil)
+
+			response := relayThrough(service, &stubProvider{}, writingFromPanel(request))
+
+			if response.StatusCode != http.StatusNoContent {
+				t.Fatalf("esperava 204, recebido %d", response.StatusCode)
+			}
+			if len(service.calls) != 1 || service.calls[0].Method != http.MethodPost || service.calls[0].Path != "/people/p-1/"+action ||
+				service.tokens[0] != "token-da-ana" {
+				t.Fatalf("esperava POST /people/p-1/%s com token-da-ana, feita %+v com %v", action, service.calls, service.tokens)
+			}
+		})
+	}
+}
+
+func TestAccessRoutesRepassamOsErrosDaDesativacaoComoVieram(t *testing.T) {
+	cases := map[string]int{
+		"already_inactive":     http.StatusConflict,
+		"last_platform_admin":  http.StatusConflict,
+		"identity_unavailable": http.StatusServiceUnavailable,
+		"person_inactive":      http.StatusForbidden,
+	}
+	for code, status := range cases {
+		t.Run(code, func(t *testing.T) {
+			service := &stubRelay{reply: relay.Reply{Status: status, Header: jsonHeader(), Body: []byte(`{"error":{"code":"` + code + `"}}`)}}
+			request := httptest.NewRequest(http.MethodPost, "/access/people/p-1/deactivation", nil)
+
+			response := relayThrough(service, &stubProvider{}, writingFromPanel(request))
+
+			if response.StatusCode != status || errorCode(t, response) != code {
+				t.Fatalf("esperava %d %s do access, recebido %d", status, code, response.StatusCode)
+			}
+		})
+	}
+}
+
+func TestAccessRoutesRepassamOErroDoUltimoAdministradorDaPlataformaComoVeio(t *testing.T) {
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusConflict, Header: jsonHeader(), Body: []byte(`{"error":{"code":"last_platform_admin"}}`)}}
+	request := httptest.NewRequest(http.MethodDelete, "/access/platform-admins/p-1", nil)
+
+	response := relayThrough(service, &stubProvider{}, writingFromPanel(request))
+
+	if response.StatusCode != http.StatusConflict || errorCode(t, response) != "last_platform_admin" {
+		t.Fatalf("esperava o 409 last_platform_admin do access, recebido %d", response.StatusCode)
+	}
+}
+
+func TestAccessRoutesRecusamAdministrarPessoasVindoDeOutroSite(t *testing.T) {
+	cases := []struct{ method, path string }{
+		{http.MethodPost, "/access/people"},
+		{http.MethodPost, "/access/people/p-1/deactivation"},
+		{http.MethodPost, "/access/people/p-1/reactivation"},
+		{http.MethodPut, "/access/platform-admins/p-1"},
+		{http.MethodDelete, "/access/platform-admins/p-1"},
+	}
+	for _, test := range cases {
+		t.Run(test.method+" "+test.path, func(t *testing.T) {
+			service := &stubRelay{reply: relay.Reply{Status: http.StatusNoContent}}
+			request := signedIn(httptest.NewRequest(test.method, test.path, nil))
+			request.Header.Set("Origin", "https://outro.example")
+
+			response := relayThrough(service, &stubProvider{}, request)
+
+			if response.StatusCode != http.StatusForbidden || len(service.calls) != 0 {
+				t.Fatalf("esperava 403 sem chegar ao access: %d, chamadas %d", response.StatusCode, len(service.calls))
+			}
+		})
+	}
+}
+
 func TestAccessRoutesSoDeixamPassarAsRotasConhecidas(t *testing.T) {
 	service := &stubRelay{reply: relay.Reply{Status: http.StatusOK}}
-	cases := []string{"/access/me", "/access/../auth/session", "/access/workspaces/w-1/outra"}
+	cases := []string{"/access/desconhecida", "/access/../auth/session", "/access/workspaces/w-1/outra"}
 	for _, path := range cases {
 		t.Run(path, func(t *testing.T) {
 			response := relayThrough(service, &stubProvider{}, signedIn(httptest.NewRequest(http.MethodGet, path, nil)))
@@ -119,7 +395,7 @@ func TestAccessRoutesSoDeixamPassarAsRotasConhecidas(t *testing.T) {
 func TestAccessRoutesRespondem404ForaDaListaNoCorpoDeErroDoBFF(t *testing.T) {
 	service := &stubRelay{}
 
-	response := relayThrough(service, &stubProvider{}, signedIn(httptest.NewRequest(http.MethodGet, "/access/me", nil)))
+	response := relayThrough(service, &stubProvider{}, signedIn(httptest.NewRequest(http.MethodGet, "/access/desconhecida", nil)))
 
 	if response.StatusCode != http.StatusNotFound || errorCode(t, response) != "not_found" {
 		t.Fatalf("esperava 404 not_found, recebido %d", response.StatusCode)

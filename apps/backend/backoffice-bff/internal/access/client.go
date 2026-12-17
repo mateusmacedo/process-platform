@@ -15,6 +15,8 @@ import (
 
 const mePath = "/me"
 
+const personInactiveCode = "person_inactive"
+
 // WHY: a resposta vem de outro serviço; o teto impede que um corpo fora do
 // esperado ocupe a memória da função.
 const maxBodyBytes = 1 << 20
@@ -62,7 +64,8 @@ func (c *Client) Of(ctx context.Context, accessToken string) (core.Authorization
 	}, nil
 }
 
-// NOTE: o 401 vira core.ErrUnauthenticated, e into recebe o corpo do 200.
+// NOTE: o 401 vira core.ErrUnauthenticated e o 403 `person_inactive` vira
+// core.ErrPersonInactive; outro 403 é falha. into recebe o corpo do 200.
 func (c *Client) get(ctx context.Context, accessToken, path string, into any) error {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
 	if err != nil {
@@ -82,9 +85,25 @@ func (c *Client) get(ctx context.Context, accessToken, path string, into any) er
 		return decode(response.Body, into)
 	case http.StatusUnauthorized:
 		return core.ErrUnauthenticated
+	case http.StatusForbidden:
+		return forbidden(response.Body, path)
 	default:
 		return fmt.Errorf("o access respondeu %d em %s", response.StatusCode, path)
 	}
+}
+
+type errorResponse struct {
+	Error struct {
+		Code string `json:"code"`
+	} `json:"error"`
+}
+
+func forbidden(body io.Reader, path string) error {
+	var failure errorResponse
+	if err := decode(body, &failure); err == nil && failure.Error.Code == personInactiveCode {
+		return core.ErrPersonInactive
+	}
+	return fmt.Errorf("o access respondeu %d em %s", http.StatusForbidden, path)
 }
 
 func decode(body io.Reader, into any) error {

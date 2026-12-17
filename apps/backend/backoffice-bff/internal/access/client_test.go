@@ -124,6 +124,22 @@ func TestOfTrataARecusaDoTokenComoSessaoNaoAutenticada(t *testing.T) {
 	}
 }
 
+func TestOfTrataAPessoaDesativadaComoSessaoNaoAutenticada(t *testing.T) {
+	server, _ := accessStub(t, stubbedAnswer{http.StatusForbidden, `{"error":{"code":"person_inactive"}}`})
+	_, err := NewClient(server.URL, server.Client()).Of(context.Background(), "token")
+	if !errors.Is(err, core.ErrPersonInactive) || !errors.Is(err, core.ErrUnauthenticated) {
+		t.Fatalf("esperava sessão não autenticada por pessoa desativada, recebido %v", err)
+	}
+}
+
+func TestOfNaoTrataOutroCodigoDeRecusaComoSessaoNaoAutenticada(t *testing.T) {
+	server, _ := accessStub(t, stubbedAnswer{http.StatusForbidden, `{"error":{"code":"forbidden"}}`})
+	_, err := NewClient(server.URL, server.Client()).Of(context.Background(), "token")
+	if err == nil || errors.Is(err, core.ErrUnauthenticated) || !strings.Contains(err.Error(), "o access respondeu 403 em /me") {
+		t.Fatalf("esperava a falha do 403, recebido %v", err)
+	}
+}
+
 func TestOfFalhaSemConfundirComSessaoExpirada(t *testing.T) {
 	cases := map[string]struct {
 		me   stubbedAnswer

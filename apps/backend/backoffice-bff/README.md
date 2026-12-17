@@ -17,17 +17,23 @@ BFF (backend for frontend) do painel, em Go, no runtime `provided.al2023`. Cuida
 
 ### Tradução para o access
 
-O painel administra espaços de trabalho, papéis e membros chamando o `access` pelo BFF, em `/access/<caminho do access>`. Só passam as rotas da lista, e o BFF não é um proxy aberto:
+O painel administra espaços de trabalho, papéis, membros, pessoas e a administração da plataforma, e mostra o perfil de quem está logada, chamando o `access` pelo BFF, em `/access/<caminho do access>`. Só passam as rotas da lista, e o BFF não é um proxy aberto:
 
-| Rota do BFF                                                 | Rota do `access`                                     |
-| ----------------------------------------------------------- | ---------------------------------------------------- |
-| `GET /access/permissions`                                   | `GET /permissions` (catálogo)                        |
-| `GET /access/people?query=`                                 | `GET /people?query=` (busca de pessoas)              |
-| `GET` e `POST /access/workspaces`                           | `GET` e `POST /workspaces`                           |
-| `GET /access/workspaces/{id}`                               | `GET /workspaces/{id}`                               |
-| `POST /access/workspaces/{id}/roles`                        | `POST /workspaces/{id}/roles`                        |
-| `PUT /access/workspaces/{id}/roles/{roleId}`                | `PUT /workspaces/{id}/roles/{roleId}`                |
-| `PUT` e `DELETE /access/workspaces/{id}/members/{personId}` | `PUT` e `DELETE /workspaces/{id}/members/{personId}` |
+| Rota do BFF                                                     | Rota do `access`                                            |
+| --------------------------------------------------------------- | ----------------------------------------------------------- |
+| `GET /access/me`                                                | `GET /me` (perfil de quem está logada)                      |
+| `GET /access/permissions`                                       | `GET /permissions` (catálogo)                               |
+| `GET /access/people?query=`                                     | `GET /people?query=` (busca de pessoas)                     |
+| `POST /access/people`                                           | `POST /people` (criar pessoa; quem administra a plataforma) |
+| `POST /access/people/{personId}/deactivation` e `/reactivation` | `POST /people/{personId}/deactivation` e `/reactivation`    |
+| `GET /access/platform-admins`                                   | `GET /platform-admins`                                      |
+| `PUT` e `DELETE /access/platform-admins/{personId}`             | `PUT` e `DELETE /platform-admins/{personId}`                |
+| `GET` e `POST /access/workspaces`                               | `GET` e `POST /workspaces`                                  |
+| `GET`, `PATCH` e `DELETE /access/workspaces/{id}`               | `GET`, `PATCH` e `DELETE /workspaces/{id}`                  |
+| `POST /access/workspaces/{id}/roles`                            | `POST /workspaces/{id}/roles`                               |
+| `PUT` e `DELETE /access/workspaces/{id}/roles/{roleId}`         | `PUT` e `DELETE /workspaces/{id}/roles/{roleId}`            |
+| `PUT` e `DELETE /access/workspaces/{id}/members/{personId}`     | `PUT` e `DELETE /workspaces/{id}/members/{personId}`        |
+| `POST /access/workspaces/{id}/invitations`                      | `POST /workspaces/{id}/invitations` (convite por e-mail)    |
 
 A resposta volta como veio, com o status e o `code` de erro do `access`, que é quem decide a permissão. Se o `access` recusa o token (`401`), o BFF renova a sessão uma única vez e repete a chamada; sem sessão, responde `401` com `unauthenticated` e apaga os cookies. Com o `access` fora do ar, `502` com `access_unavailable`, e o detalhe vai para o log (`access_relay_failed`). Corpo acima de 64 KiB é recusado com `413`. Escrita vinda de outro site é recusada pela mesma proteção de CSRF.
 
