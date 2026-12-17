@@ -22,9 +22,40 @@ const MEMBER = {
   name: 'Ana',
   email: 'ana@example.com',
   roles: ['r-1'],
+  status: 'active',
 };
 
 describe('createAccessApi', () => {
+  it('lê quem está logado e os espaços dele pelo BFF', async () => {
+    const me = {
+      id: 'p-1',
+      name: 'Ana',
+      email: 'ana@example.com',
+      active: true,
+      platformAdmin: false,
+      workspaces: [WORKSPACE],
+    };
+    const { api, fetchMock } = apiAnswering(apiResponse({ body: me }));
+
+    const result = await api.me();
+
+    expect(result).toEqual({ ok: true, value: me });
+    expect(lastSent(fetchMock)).toMatchObject({
+      url: '/access/me',
+      method: 'GET',
+    });
+  });
+
+  it('recusa o perfil sem espaços em formato de lista', async () => {
+    const { api } = apiAnswering(
+      apiResponse({ body: { id: 'p-1', workspaces: 'nenhum' } }),
+    );
+
+    const result = await api.me();
+
+    expect(result).toEqual(failed({ kind: 'unexpected', status: 200 }));
+  });
+
   it('lê o catálogo de permissões pelo BFF', async () => {
     const { api, fetchMock } = apiAnswering(
       apiResponse({ body: ['boards:read', 'tasks:read'] }),
@@ -57,7 +88,9 @@ describe('createAccessApi', () => {
     expect(result).toEqual({
       ok: true,
       value: {
-        items: [{ id: 'p-1', name: 'Ana', email: 'ana@example.com' }],
+        items: [
+          { id: 'p-1', name: 'Ana', email: 'ana@example.com', active: true },
+        ],
         nextCursor: 'c-2',
       },
     });
@@ -138,6 +171,61 @@ describe('createAccessApi', () => {
       value: { ...WORKSPACE, roles: [ROLE], members: [MEMBER] },
     });
     expect(lastSent(fetchMock).url).toBe('/access/workspaces/w%2F1');
+  });
+
+  it('renomeia um workspace por PATCH', async () => {
+    const renamed = { ...WORKSPACE, name: 'Contencioso' };
+    const renaming = apiAnswering(apiResponse({ body: renamed }));
+
+    const result = await renaming.api.renameWorkspace({
+      workspaceId: 'w-1',
+      name: 'Contencioso',
+    });
+
+    expect(result).toEqual({ ok: true, value: renamed });
+    expect(lastSent(renaming.fetchMock)).toMatchObject({
+      url: '/access/workspaces/w-1',
+      method: 'PATCH',
+      body: { name: 'Contencioso' },
+    });
+  });
+
+  it('falha quando o access responde ao renomear com um corpo que o painel não entende', async () => {
+    const renaming = apiAnswering(apiResponse({ body: { ok: true } }));
+
+    const result = await renaming.api.renameWorkspace({
+      workspaceId: 'w-1',
+      name: 'Contencioso',
+    });
+
+    expect(result.ok).toBe(false);
+  });
+
+  it('exclui um workspace por DELETE, com o id escapado no caminho', async () => {
+    const deleting = apiAnswering(apiResponse({ status: 204 }));
+
+    const result = await deleting.api.deleteWorkspace('w/1');
+
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(lastSent(deleting.fetchMock)).toMatchObject({
+      url: '/access/workspaces/w%2F1',
+      method: 'DELETE',
+    });
+  });
+
+  it('exclui um papel por DELETE, com os ids escapados no caminho', async () => {
+    const deleting = apiAnswering(apiResponse({ status: 204 }));
+
+    const result = await deleting.api.deleteRole({
+      workspaceId: 'w/1',
+      roleId: 'r/1',
+    });
+
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(lastSent(deleting.fetchMock)).toMatchObject({
+      url: '/access/workspaces/w%2F1/roles/r%2F1',
+      method: 'DELETE',
+    });
   });
 
   it('cria e edita papéis', async () => {

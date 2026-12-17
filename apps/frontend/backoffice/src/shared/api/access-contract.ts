@@ -3,6 +3,9 @@ import { isFilledText, isRecord } from '@/shared/process/stored-values';
 /** O limite de nome de espaço e de papel no `access` (`DisplayName.MAX_LENGTH`). */
 export const ACCESS_NAME_MAX_LENGTH = 80;
 
+/** O limite de e-mail de pessoa no `access` (`Profile.MAX_EMAIL_LENGTH`). */
+export const ACCESS_EMAIL_MAX_LENGTH = 254;
+
 /** Um espaço de trabalho como o `access` lista, com as permissões de quem pergunta nele. */
 export interface WorkspaceSummary {
   readonly id: string;
@@ -16,12 +19,16 @@ export interface WorkspaceRole {
   readonly permissions: readonly string[];
 }
 
+/** `pending` é o convite que a pessoa ainda não aceitou entrando pela primeira vez. */
+export type MemberStatus = 'active' | 'pending';
+
 /** NOTE: `name` e `email` vêm do provedor de identidade e podem chegar vazios. */
 export interface WorkspaceMember {
   readonly personId: string;
   readonly name: string;
   readonly email: string;
   readonly roles: readonly string[];
+  readonly status: MemberStatus;
 }
 
 export interface WorkspaceDetails extends WorkspaceSummary {
@@ -29,10 +36,24 @@ export interface WorkspaceDetails extends WorkspaceSummary {
   readonly members: readonly WorkspaceMember[];
 }
 
+/** NOTE: `active` é falso para a pessoa desativada: ela continua na lista, mas não entra nem age na plataforma. */
 export interface Person {
   readonly id: string;
   readonly name: string;
   readonly email: string;
+  readonly active: boolean;
+}
+
+/** Os dados de uma pessoa nova: o provedor manda o convite para o e-mail. */
+export interface PersonDraft {
+  readonly email: string;
+  readonly name: string;
+}
+
+/** Quem está logado e os espaços de que participa, como o `GET /me` do `access` devolve. */
+export interface Me extends Person {
+  readonly platformAdmin: boolean;
+  readonly workspaces: readonly WorkspaceSummary[];
 }
 
 /** Uma página da busca de pessoas; `nextCursor` é `null` na última. */
@@ -97,6 +118,7 @@ export function toMember(value: unknown): WorkspaceMember | null {
     name: isText(value.name) ? value.name : '',
     email: isText(value.email) ? value.email : '',
     roles,
+    status: value.status === 'pending' ? 'pending' : 'active',
   };
 }
 
@@ -108,6 +130,7 @@ export function toPerson(value: unknown): Person | null {
     id: value.id,
     name: isText(value.name) ? value.name : '',
     email: isText(value.email) ? value.email : '',
+    active: value.active !== false,
   };
 }
 
@@ -143,6 +166,18 @@ export function toWorkspaceDetails(value: unknown): WorkspaceDetails | null {
   return { ...summary, roles, members };
 }
 
+export function toMe(value: unknown): Me | null {
+  const person = toPerson(value);
+  if (person === null || !isRecord(value)) {
+    return null;
+  }
+  const workspaces = listOf(value.workspaces, toWorkspaceSummary);
+  if (workspaces === null) {
+    return null;
+  }
+  return { ...person, platformAdmin: value.platformAdmin === true, workspaces };
+}
+
 export function toPeoplePage(value: unknown): PeoplePage | null {
   if (!isRecord(value)) {
     return null;
@@ -153,6 +188,14 @@ export function toPeoplePage(value: unknown): PeoplePage | null {
   }
   const nextCursor = isFilledText(value.nextCursor) ? value.nextCursor : null;
   return { items, nextCursor };
+}
+
+/** NOTE: a lista dos administradores da plataforma vem como `{ items }`, sem cursor: o grupo é pequeno. */
+export function toPlatformAdmins(value: unknown): Person[] | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  return listOf(value.items, toPerson);
 }
 
 export function toWorkspacesPage(value: unknown): WorkspacesPage | null {

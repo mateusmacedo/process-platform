@@ -12,6 +12,8 @@ import { defaultAccessApi } from '../../access-api-default';
 import { useAccessLoad } from '../../use-access-load';
 import { MembersPanel } from './members-panel';
 import { RolesPanel } from './roles-panel';
+import { WorkspaceDelete } from './workspace-delete';
+import { WorkspaceRename } from './workspace-rename';
 
 export interface WorkspaceScreenProps {
   readonly api?: AccessApi;
@@ -110,7 +112,24 @@ function WorkspaceTabs({
   return (
     <>
       <BackLink />
-      <h1 className="h4 mt-2">{workspace.name}</h1>
+      <div className="d-flex align-items-center gap-3 mt-2 mb-2">
+        <h1 className="h4 mb-0">{workspace.name}</h1>
+        {can('workspace:manage') && (
+          <>
+            <WorkspaceRename
+              api={api}
+              name={workspace.name}
+              onChanged={onChanged}
+              workspaceId={workspace.id}
+            />
+            <WorkspaceDelete
+              api={api}
+              name={workspace.name}
+              workspaceId={workspace.id}
+            />
+          </>
+        )}
+      </div>
       <div className="nav nav-tabs mb-3" role="tablist">
         {TABS.map((which) => (
           <button

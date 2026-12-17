@@ -13,6 +13,7 @@ import {
 import { EmptyState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
 
+import { InvitePerson } from './invite-person';
 import { type MemberDialog, MemberDialogs } from './member-dialogs';
 import { PersonPicker } from './person-picker';
 import { RoleChecklist } from './role-checklist';
@@ -36,7 +37,10 @@ export function MembersPanel({
   return (
     <>
       {canManage ? (
-        <AddMember api={api} onAdded={onChanged} workspace={workspace} />
+        <>
+          <InvitePerson api={api} onInvited={onChanged} workspace={workspace} />
+          <AddMember api={api} onAdded={onChanged} workspace={workspace} />
+        </>
       ) : (
         <p className="text-body-secondary">
           Você pode ver os membros deste espaço, mas não alterá-los.
@@ -98,7 +102,14 @@ function MemberList({
         {workspace.members.map((member) => (
           <tr key={member.personId}>
             <td>
-              <span className="d-block">{displayNameOf(member)}</span>
+              <span className="d-block">
+                {displayNameOf(member)}
+                {member.status === 'pending' && (
+                  <span className="badge text-bg-warning ms-2">
+                    Convite pendente
+                  </span>
+                )}
+              </span>
               {member.name && member.email && (
                 <span className="small text-body-secondary">
                   {member.email}

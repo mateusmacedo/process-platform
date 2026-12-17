@@ -25,10 +25,24 @@ describe('routeTitles', () => {
     ]);
   });
 
+  it('põe as pessoas em um passo próprio da trilha', () => {
+    expect(breadcrumbs('/administracao/pessoas', routeTitles)).toEqual([
+      { label: 'Início', href: '/' },
+      { label: 'Pessoas', href: '/administracao/pessoas' },
+    ]);
+  });
+
   it('deixa o editor de processos como o passo Processos', () => {
     expect(breadcrumbs('/processos', routeTitles)).toEqual([
       { label: 'Início', href: '/' },
       { label: 'Processos', href: '/processos' },
+    ]);
+  });
+
+  it('dá ao perfil um passo próprio da trilha', () => {
+    expect(breadcrumbs('/perfil', routeTitles)).toEqual([
+      { label: 'Início', href: '/' },
+      { label: 'Perfil', href: '/perfil' },
     ]);
   });
 });

@@ -12,12 +12,13 @@ import type {
   WorkspaceDetails,
   WorkspaceRole,
 } from '@/shared/api/access-contract';
+import { permissionLabel } from '@/shared/api/permission-labels';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
 
 import { useAccessLoad } from '../../use-access-load';
-import { permissionLabel } from './permission-labels';
+import { RoleDelete } from './role-delete';
 import { isCompleteRole, RoleForm } from './role-form';
 
 export interface RolesPanelProps {
@@ -53,9 +54,12 @@ export function RolesPanel({
         </p>
       )}
       <RoleList
+        api={api}
         canManage={canManage}
+        onChanged={onChanged}
         onEdit={setEditing}
         roles={workspace.roles}
+        workspaceId={workspace.id}
       />
       {editing !== null && (
         <RoleDialog
@@ -72,12 +76,22 @@ export function RolesPanel({
 }
 
 interface RoleListProps {
+  readonly api: AccessApi;
+  readonly workspaceId: string;
   readonly roles: readonly WorkspaceRole[];
   readonly canManage: boolean;
   readonly onEdit: (role: WorkspaceRole) => void;
+  readonly onChanged: () => void;
 }
 
-function RoleList({ roles, canManage, onEdit }: Readonly<RoleListProps>) {
+function RoleList({
+  api,
+  workspaceId,
+  roles,
+  canManage,
+  onEdit,
+  onChanged,
+}: Readonly<RoleListProps>) {
   if (roles.length === 0) {
     return <EmptyState message="Este espaço ainda não tem papéis." />;
   }
@@ -95,15 +109,23 @@ function RoleList({ roles, canManage, onEdit }: Readonly<RoleListProps>) {
             </span>
           </div>
           {canManage && (
-            <CButton
-              aria-label={`Editar o papel ${role.name}`}
-              color="secondary"
-              onClick={() => onEdit(role)}
-              size="sm"
-              variant="outline"
-            >
-              Editar
-            </CButton>
+            <div className="d-flex gap-2">
+              <CButton
+                aria-label={`Editar o papel ${role.name}`}
+                color="secondary"
+                onClick={() => onEdit(role)}
+                size="sm"
+                variant="outline"
+              >
+                Editar
+              </CButton>
+              <RoleDelete
+                api={api}
+                onDeleted={onChanged}
+                role={role}
+                workspaceId={workspaceId}
+              />
+            </div>
           )}
         </li>
       ))}
