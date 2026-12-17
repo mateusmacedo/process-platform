@@ -20,7 +20,8 @@ aws_local() {
 }
 
 ssm_value() {
-  aws_local ssm get-parameter --name "/playground/local/${region}/$1" --query Parameter.Value --output text
+  local parameter="$1"
+  aws_local ssm get-parameter --name "/playground/local/${region}/${parameter}" --query Parameter.Value --output text
 }
 
 pool_id="$(ssm_value platform/cognito-user-pool/id)"
@@ -135,7 +136,8 @@ send_json() {
 }
 
 login() {
-  bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh" "$1" "${password}"
+  local username="$1"
+  bash "${repo_root}/infra/terraform/scripts/cognito-code-login.sh" "${username}" "${password}"
 }
 
 # WHY: o segredo do client vai ao curl pela entrada padrão (-K -), e não pela
@@ -151,7 +153,8 @@ renew_status() {
 }
 
 with_permanent_password() {
-  aws_local cognito-idp admin-set-user-password --user-pool-id "${pool_id}" --username "$1" \
+  local username="$1"
+  aws_local cognito-idp admin-set-user-password --user-pool-id "${pool_id}" --username "${username}" \
     --password "${password}" --permanent
 }
 
@@ -234,7 +237,8 @@ worker_handled_deletion() {
 }
 
 queue_depth() {
-  aws_local sqs get-queue-attributes --queue-url "$1" \
+  local queue_url="$1"
+  aws_local sqs get-queue-attributes --queue-url "${queue_url}" \
     --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible |
     jq -r '.Attributes | (.ApproximateNumberOfMessages | tonumber) + (.ApproximateNumberOfMessagesNotVisible | tonumber)'
 }

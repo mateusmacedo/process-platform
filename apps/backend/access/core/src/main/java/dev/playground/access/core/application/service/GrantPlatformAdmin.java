@@ -2,6 +2,7 @@ package dev.playground.access.core.application.service;
 
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.Actor;
+import dev.playground.access.core.domain.model.Person;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.port.out.IdentityAdministration;
 import dev.playground.access.core.domain.port.out.People;
@@ -32,7 +33,7 @@ public final class GrantPlatformAdmin {
     Objects.requireNonNull(actor, "actor");
     Objects.requireNonNull(person, "person");
     return Uni.createFrom().voidItem()
-        .invoke(() -> actor.requirePlatformAdmin())
+        .invoke(actor::requirePlatformAdmin)
         .chain(() -> requireActive(person))
         .chain(() -> PlatformMember.identityOf(people, person))
         .flatMap(identities::addToPlatformGroup);
@@ -41,7 +42,7 @@ public final class GrantPlatformAdmin {
   private Uni<Void> requireActive(PersonId person) {
     return people.find(person).onItem().ifNull()
         .failWith(() -> AccessError.notFound("Pessoa não encontrada"))
-        .invoke(found -> found.requireActive())
+        .invoke(Person::requireActive)
         .replaceWithVoid();
   }
 }

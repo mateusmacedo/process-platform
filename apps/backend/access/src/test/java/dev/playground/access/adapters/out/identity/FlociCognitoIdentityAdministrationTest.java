@@ -21,6 +21,7 @@ import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityPr
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminDeleteUserRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminGetUserRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminGetUserResponse;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.AttributeType;
 
 /**
  * A administração de pessoas contra o pool {@code playground-local} do Floci,
@@ -117,6 +118,6 @@ class FlociCognitoIdentityAdministrationTest {
   private static String attribute(AdminGetUserResponse user, String name) {
     return user.userAttributes().stream()
         .filter(attribute -> name.equals(attribute.name()))
-        .map(attribute -> attribute.value()).findFirst().orElseThrow();
+        .map(AttributeType::value).findFirst().orElseThrow();
   }
 }

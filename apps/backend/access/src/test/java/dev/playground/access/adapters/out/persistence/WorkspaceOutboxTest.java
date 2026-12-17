@@ -26,8 +26,8 @@ class WorkspaceOutboxTest {
 
   @Test
   void givesEachDeletionANewEventId() {
-    Map<String, AttributeValue> first = outbox.deleted(FACT, 2);
-    Map<String, AttributeValue> second = outbox.deleted(FACT, 2);
+    Map<String, AttributeValue> first = outbox.deletionItem(FACT, 2);
+    Map<String, AttributeValue> second = outbox.deletionItem(FACT, 2);
 
     String eventId = first.get("eventId").s();
     assertEquals(eventId, UUID.fromString(eventId).toString());
@@ -37,7 +37,7 @@ class WorkspaceOutboxTest {
 
   @Test
   void ordersThePendingEventByTheMomentItWasRecorded() {
-    Map<String, AttributeValue> event = outbox.deleted(FACT, 2);
+    Map<String, AttributeValue> event = outbox.deletionItem(FACT, 2);
 
     assertEquals("WS#w-1#OUTBOX", event.get("gsi3pk").s());
     assertTrue(event.get("gsi3sk").s()

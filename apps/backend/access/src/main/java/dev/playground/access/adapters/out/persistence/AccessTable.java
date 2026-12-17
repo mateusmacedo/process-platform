@@ -57,7 +57,7 @@ final class AccessTable {
     return "PERSON#" + id.value();
   }
 
-  static String identity(ExternalIdentity identity) {
+  static String identityKey(ExternalIdentity identity) {
     return "IDENTITY#" + identity.issuer() + "#" + identity.subject();
   }
 
@@ -120,7 +120,7 @@ final class AccessTable {
   static <T> Uni<T> refusingStaleTransaction(Uni<T> write, String what) {
     return write.onFailure(TransactionCanceledException.class)
         .transform(failure -> staleOr(
-            (TransactionCanceledException) failure, what));
+            failure, what));
   }
 
   private static Throwable staleOr(TransactionCanceledException canceled,

@@ -30,7 +30,7 @@ public final class ListPlatformAdmins {
   public Uni<List<Person>> execute(Actor actor) {
     Objects.requireNonNull(actor, "actor");
     return Uni.createFrom().voidItem()
-        .invoke(() -> actor.requirePlatformAdmin())
+        .invoke(actor::requirePlatformAdmin)
         .chain(identities::platformMembers)
         .flatMap(members -> Multi.createFrom().iterable(members)
             .onItem().transformToUniAndConcatenate(people::findByIdentity)

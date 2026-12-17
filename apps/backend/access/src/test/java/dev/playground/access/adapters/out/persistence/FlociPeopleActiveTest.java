@@ -63,7 +63,7 @@ class FlociPeopleActiveTest {
   void removeThePerson() {
     remove(AccessTable.person(id), AccessTable.PROFILE);
     remove(AccessTable.person(id), AccessTable.IDENTITY);
-    remove(AccessTable.identity(identity), AccessTable.LINK);
+    remove(AccessTable.identityKey(identity), AccessTable.LINK);
   }
 
   @Test

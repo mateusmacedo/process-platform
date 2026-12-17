@@ -15,12 +15,12 @@ public class IdentityLinkItem {
   private String personId;
 
   static Key key(ExternalIdentity identity) {
-    return AccessTable.key(AccessTable.identity(identity), AccessTable.LINK);
+    return AccessTable.key(AccessTable.identityKey(identity), AccessTable.LINK);
   }
 
   static IdentityLinkItem of(ExternalIdentity identity, PersonId person) {
     IdentityLinkItem item = new IdentityLinkItem();
-    item.pk = AccessTable.identity(identity);
+    item.pk = AccessTable.identityKey(identity);
     item.sk = AccessTable.LINK;
     item.personId = person.value();
     return item;

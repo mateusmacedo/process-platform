@@ -48,7 +48,7 @@ public class WorkspaceOutbox {
   }
 
   /** O item do fato, com a versão que o workspace terá depois da exclusão. */
-  Map<String, AttributeValue> deleted(WorkspaceDeleted fact,
+  Map<String, AttributeValue> deletionItem(WorkspaceDeleted fact,
       long newVersion) {
     Instant recordedAt = clock.instant();
     String workspaceId = fact.workspace().value();

@@ -46,8 +46,9 @@ final class PlatformMember {
             .map(found -> found != null && found.id().equals(person)
                 ? Optional.of(identity)
                 : Optional.<ExternalIdentity>empty()))
-        .select().where(Optional::isPresent).collect().first()
-        .map(first -> first == null ? Optional.empty() : first);
+        .select().where(Optional::isPresent).onItem()
+        .transform(Optional::get).collect().first()
+        .map(Optional::ofNullable);
   }
 
   static Uni<PlatformAdmins> adminsOf(People people,
