@@ -32,6 +32,23 @@ variable "issuer_base_url" {
   default     = null
 }
 
+variable "domain_prefix" {
+  description = "Prefixo do domínio da página de login (https://<prefixo>.auth.<região>.amazoncognito.com). Vazio, o pool não tem domínio. O prefixo é único na região e não leva `aws`, `amazon` nem `cognito`."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.domain_prefix == "" || can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", var.domain_prefix))
+    error_message = "O prefixo usa minúsculas, números e hífen, sem começar nem terminar em hífen."
+  }
+}
+
+variable "hosted_ui_theme_enabled" {
+  description = "Aplica o tema da página de login (theme/hosted-ui.css). Só vale com `domain_prefix`. Desligar onde o provedor não aceita o tema, como no Floci."
+  type        = bool
+  default     = true
+}
+
 variable "clients" {
   description = "App clients confidenciais (com segredo), por nome, com as URLs do fluxo OAuth."
   type = map(object({

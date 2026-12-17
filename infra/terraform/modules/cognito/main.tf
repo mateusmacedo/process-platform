@@ -1,6 +1,10 @@
+data "aws_region" "current" {}
+
 # NOTE: o atributo `endpoint` do pool vem sem esquema
 # (cognito-idp.<região>.amazonaws.com/<id>), e o emissor da AWS usa https.
 locals {
+  has_domain = var.domain_prefix != ""
+
   issuer = (
     var.issuer_base_url == null
     ? "https://${aws_cognito_user_pool.this.endpoint}"
@@ -138,4 +142,22 @@ resource "aws_cognito_user_group" "this" {
   user_pool_id = aws_cognito_user_pool.this.id
   description  = each.value.description
   precedence   = each.value.precedence
+}
+
+# NOTE: o domínio usa o prefixo do Cognito, sem domínio próprio nem DNS. A
+# página de login do provedor responde nele; criar conta, confirmar o e-mail e
+# recuperar senha são telas do provedor (ADR 0021).
+resource "aws_cognito_user_pool_domain" "this" {
+  count = local.has_domain ? 1 : 0
+
+  domain       = var.domain_prefix
+  user_pool_id = aws_cognito_user_pool.this.id
+}
+
+# NOTE: sem `client_id`, o tema vale para todos os app clients do pool.
+resource "aws_cognito_user_pool_ui_customization" "this" {
+  count = local.has_domain && var.hosted_ui_theme_enabled ? 1 : 0
+
+  user_pool_id = aws_cognito_user_pool_domain.this[0].user_pool_id
+  css          = file("${path.module}/theme/hosted-ui.css")
 }

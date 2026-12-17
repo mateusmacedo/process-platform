@@ -5,6 +5,12 @@ mock_provider "aws" {
       endpoint = "cognito-idp.us-east-1.amazonaws.com/us-east-1_example"
     }
   }
+
+  mock_data "aws_region" {
+    defaults = {
+      region = "us-east-1"
+    }
+  }
 }
 
 variables {
@@ -173,4 +179,80 @@ run "machine_client_without_scope_rejected" {
   }
 
   expect_failures = [var.machine_clients]
+}
+
+run "no_domain_by_default" {
+  command = apply
+
+  assert {
+    condition     = length(aws_cognito_user_pool_domain.this) == 0 && length(aws_cognito_user_pool_ui_customization.this) == 0
+    error_message = "Sem prefixo, o pool não tem domínio nem tema."
+  }
+
+  assert {
+    condition     = output.domain == null && output.hosted_ui_base_url == null
+    error_message = "Sem domínio, as saídas do domínio são nulas."
+  }
+}
+
+run "domain_and_theme_on_aws" {
+  command = apply
+
+  variables {
+    domain_prefix = "playground-test"
+  }
+
+  assert {
+    condition     = aws_cognito_user_pool_domain.this[0].domain == "playground-test"
+    error_message = "O domínio usa o prefixo pedido."
+  }
+
+  assert {
+    condition     = length(aws_cognito_user_pool_ui_customization.this) == 1 && strcontains(aws_cognito_user_pool_ui_customization.this[0].css, ".submitButton-customizable")
+    error_message = "Com domínio, o tema da página de login é aplicado."
+  }
+
+  assert {
+    condition     = output.hosted_ui_base_url == "https://playground-test.auth.us-east-1.amazoncognito.com"
+    error_message = "Na AWS, a base da página de login vem do domínio."
+  }
+}
+
+run "theme_can_be_turned_off" {
+  command = apply
+
+  variables {
+    domain_prefix           = "playground-test"
+    hosted_ui_theme_enabled = false
+  }
+
+  assert {
+    condition     = length(aws_cognito_user_pool_domain.this) == 1 && length(aws_cognito_user_pool_ui_customization.this) == 0
+    error_message = "Com o tema desligado, só o domínio existe."
+  }
+}
+
+run "floci_keeps_its_own_hosted_ui_address" {
+  command = apply
+
+  variables {
+    domain_prefix           = "playground-test"
+    hosted_ui_theme_enabled = false
+    issuer_base_url         = "http://localhost:4566"
+  }
+
+  assert {
+    condition     = output.hosted_ui_base_url == null && output.domain == "playground-test"
+    error_message = "Com o emissor do Floci, a base da página de login não é publicada pelo domínio."
+  }
+}
+
+run "invalid_domain_prefix_rejected" {
+  command = plan
+
+  variables {
+    domain_prefix = "Playground_Test"
+  }
+
+  expect_failures = [var.domain_prefix]
 }
