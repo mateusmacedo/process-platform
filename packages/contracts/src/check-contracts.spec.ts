@@ -19,7 +19,7 @@ const VALID_PATH = `examples/${MESSAGE}/valid/ok.json`;
 const INVALID_PATH = `examples/${MESSAGE}/invalid/without-name.json`;
 const MISSING_ROOT = join(PROJECT_ROOT, 'does-not-exist');
 const MESSAGE_PARTS = ['type', 'body'];
-const PUBLISHING_SERVICES = ['board', 'run', 'task'];
+const PUBLISHING_SERVICES = ['access', 'board', 'run', 'task'];
 const PROJECT_ACTIVITIES = readContractSources(PROJECT_ROOT).activities;
 
 interface EnvelopeProperty {
@@ -110,8 +110,8 @@ describe('contratos do projeto', () => {
     const report = checkContracts(readContractSources(PROJECT_ROOT));
 
     expect(report.problems).toEqual([]);
-    expect(report.schemas).toBe(14);
-    expect(report.examples).toBe(175);
+    expect(report.schemas).toBe(15);
+    expect(report.examples).toBe(182);
   });
 
   it('mantém o mesmo envelope em todos os esquemas', () => {
@@ -304,6 +304,7 @@ describe('readContractSources', () => {
       'schemas/task.decided.v1.json',
       'schemas/task.dispatched.v1.json',
       'schemas/task.withdrawn.v1.json',
+      'schemas/workspace.deleted.v1.json',
     ]);
     expect(read.examples[0]?.path).toBe(
       'examples/card.capacity-wait-expired.v1/invalid/body-as-text.json',
@@ -327,7 +328,7 @@ describe('main', () => {
 
     expect(code).toBe(0);
     expect(log.info).toHaveBeenCalledWith(
-      'ok: 14 esquemas, 175 exemplos e 2 atividades conferidos',
+      'ok: 15 esquemas, 182 exemplos e 2 atividades conferidos',
     );
     expect(log.error).not.toHaveBeenCalled();
   });
