@@ -1,6 +1,7 @@
 package dev.playground.run.worker.config;
 
 import dev.playground.run.core.application.service.ApplyEngineResult;
+import dev.playground.run.core.application.service.CancelWorkspaceRuns;
 import dev.playground.run.core.application.service.ConfirmMilestone;
 import dev.playground.run.core.application.service.DeliverDecision;
 import dev.playground.run.core.application.service.DeliverResolution;
@@ -93,6 +94,12 @@ public class UseCases {
   ReportCapacityExpiry reportCapacityExpiry(Runs runs,
       ExecutionEngine engine) {
     return new ReportCapacityExpiry(runs, engine);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CancelWorkspaceRuns cancelWorkspaceRuns(Runs runs, Clock clock) {
+    return new CancelWorkspaceRuns(runs, clock);
   }
 
   @Produces
