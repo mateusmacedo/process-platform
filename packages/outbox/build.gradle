@@ -1,6 +1,7 @@
 // NOTE: lib Java compartilhada (ADR 0034) com a forma do item da outbox, o
 // publicador e a varredura (ADR 0032 e ADR 0040), usada pelas três libs de
-// persistência e pelas três aplicações de gatilhos não HTTP. O build.gradle da
+// persistência e pelas quatro aplicações de gatilhos não HTTP (board, run, task
+// e access). O build.gradle da
 // raiz já aplica o java-library, o Spotless, o JaCoCo e o lock; aqui entram só
 // as dependências da lib, com a versão vinda dos BOMs do Quarkus quando eles a
 // cobrem.

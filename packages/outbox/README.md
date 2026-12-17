@@ -1,6 +1,6 @@
 # outbox
 
-Lib Java compartilhada, no pacote `dev.playground.outbox`, com a outbox do [ADR 0032](../../docs/adr/0032-outbox-eventos-e-idempotencia.md) e o caminho de publicação do [ADR 0040](../../docs/adr/0040-topologia-de-mensagens-da-execucao.md): a forma do item da outbox, que as libs `board-persistence`, `run-persistence` e `task-persistence` gravam do mesmo jeito, e o publicador e a varredura, que as aplicações `board-consumer`, `run-consumer` e `task-consumer` ligam. O build é o Gradle multi-projeto da raiz, sempre pelo wrapper `./gradlew`, e a lib não é publicada nem versionada pelo `nx release` ([ADR 0034](../../docs/adr/0034-lib-java-do-corpo-de-erro-http.md)).
+Lib Java compartilhada, no pacote `dev.playground.outbox`, com a outbox do [ADR 0032](../../docs/adr/0032-outbox-eventos-e-idempotencia.md) e o caminho de publicação do [ADR 0040](../../docs/adr/0040-topologia-de-mensagens-da-execucao.md): a forma do item da outbox, que as libs `board-persistence`, `run-persistence` e `task-persistence` gravam do mesmo jeito (o `access` grava com o mesmo `OutboxItem`, na própria aplicação), e o publicador e a varredura, que as aplicações `board-consumer`, `run-consumer`, `task-consumer` e `access-consumer` ligam. O build é o Gradle multi-projeto da raiz, sempre pelo wrapper `./gradlew`, e a lib não é publicada nem versionada pelo `nx release` ([ADR 0034](../../docs/adr/0034-lib-java-do-corpo-de-erro-http.md)).
 
 ## O item da outbox
 
