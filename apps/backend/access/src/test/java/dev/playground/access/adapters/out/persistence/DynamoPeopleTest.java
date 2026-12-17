@@ -3,9 +3,11 @@ package dev.playground.access.adapters.out.persistence;
 import static dev.playground.access.adapters.out.persistence.MockedDynamo.await;
 import static dev.playground.access.adapters.out.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.ExternalIdentity;
@@ -15,15 +17,18 @@ import dev.playground.access.core.domain.model.Profile;
 import dev.playground.access.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
+import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 
 class DynamoPeopleTest {
 
@@ -74,11 +79,30 @@ class DynamoPeopleTest {
     List<Put> written = dynamo.transaction().transactItems().stream()
         .map(TransactWriteItem::put).toList();
     assertEquals(
-        List.of("PERSON#p-ana", "IDENTITY#https://issuer.test/pool#sub-ana"),
+        List.of("PERSON#p-ana", "IDENTITY#https://issuer.test/pool#sub-ana",
+            "PERSON#p-ana", "EMAIL#ana@example.com"),
         written.stream().map(put -> put.item().get("pk").s()).toList());
+    assertEquals(List.of("PROFILE", "LINK", "IDENTITY", "LINK"),
+        written.stream().map(put -> put.item().get("sk").s()).toList());
     assertEquals(
-        List.of("attribute_not_exists(pk)", "attribute_not_exists(pk)"),
+        Arrays.asList("attribute_not_exists(pk)", "attribute_not_exists(pk)",
+            "attribute_not_exists(pk)", null),
         written.stream().map(Put::conditionExpression).toList());
+  }
+
+  @Test
+  void findsTheIdentityTheyAreLinkedTo() {
+    dynamo.reads(row(PersonIdentityItem.class,
+        PersonIdentityItem.of(ANA.id(), ANA_LOGIN)));
+
+    assertEquals(ANA_LOGIN, await(people.identityOf(ANA.id())));
+  }
+
+  @Test
+  void findsNoIdentityForAPersonWithoutTheWayBack() {
+    dynamo.reads(Map.of());
+
+    assertNull(await(people.identityOf(ANA.id())));
   }
 
   @Test
@@ -108,10 +132,74 @@ class DynamoPeopleTest {
   void updatesTheProfile() {
     Person renamed = new Person(ANA.id(),
         new Profile("Ana Maria", "ana@example.com"));
+    dynamo.acceptsUpdates();
     dynamo.acceptsWrites();
 
     assertEquals(renamed, await(people.updateProfile(renamed)));
-    assertEquals("Ana Maria", dynamo.put().item().get("name").s());
+    UpdateItemRequest sent = dynamo.update();
+    assertEquals("Ana Maria", sent.expressionAttributeValues().values()
+        .stream().filter(value -> "Ana Maria".equals(value.s())).findFirst()
+        .orElseThrow().s());
+    assertFalse(sent.expressionAttributeNames().containsValue("active"));
+  }
+
+  @Test
+  void deactivatesAPersonOnlyWhenTheyAreStillActive() {
+    dynamo.acceptsUpdates();
+
+    assertTrue(await(people.changeActive(ANA.id(), false)));
+
+    UpdateItemRequest sent = dynamo.update();
+    assertTrue(sent.expressionAttributeNames().containsValue("active"));
+    assertTrue(sent.conditionExpression().contains("attribute_exists(pk)"));
+    assertTrue(sent.conditionExpression().contains("attribute_not_exists"));
+    assertTrue(sent.expressionAttributeValues().values().stream()
+        .anyMatch(value -> Boolean.FALSE.equals(value.bool())));
+  }
+
+  @Test
+  void reactivatesAPersonOnlyWhenTheyAreInactive() {
+    dynamo.acceptsUpdates();
+
+    assertTrue(await(people.changeActive(ANA.id(), true)));
+
+    UpdateItemRequest sent = dynamo.update();
+    assertFalse(sent.conditionExpression().contains("attribute_not_exists"));
+    assertTrue(sent.expressionAttributeValues().values().stream()
+        .anyMatch(value -> Boolean.TRUE.equals(value.bool())));
+  }
+
+  @Test
+  void reportsThatThePersonWasAlreadyInTheRequestedState() {
+    dynamo.refusesUpdates(ConditionalCheckFailedException.builder().build());
+
+    assertFalse(await(people.changeActive(ANA.id(), false)));
+  }
+
+  @Test
+  void failsWhenTheChangeOfStateFailsForAnotherReason() {
+    dynamo.refusesUpdates(new IllegalStateException("fora"));
+    Uni<Boolean> changing = people.changeActive(ANA.id(), false);
+
+    assertThrows(IllegalStateException.class, () -> await(changing));
+  }
+
+  @Test
+  void readsAPersonStoredWithoutTheActiveStateAsActive() {
+    Map<String, AttributeValue> legacy = new HashMap<>(
+        row(PersonItem.class, PersonItem.of(ANA)));
+    legacy.remove("active");
+    dynamo.reads(legacy);
+
+    assertTrue(await(people.find(ANA.id())).active());
+  }
+
+  @Test
+  void readsAPersonStoredAsInactiveAsInactive() {
+    dynamo.reads(row(PersonItem.class, PersonItem
+        .of(new Person(ANA.id(), ANA.profile(), false))));
+
+    assertFalse(await(people.find(ANA.id())).active());
   }
 
   private static final Person BIA = new Person(new PersonId("p-bia"),

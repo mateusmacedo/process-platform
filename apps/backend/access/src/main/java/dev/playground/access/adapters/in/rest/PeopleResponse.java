@@ -7,11 +7,12 @@ import java.util.List;
 /** Uma página da busca de pessoas; {@code nextCursor} é nulo na última. */
 public record PeopleResponse(List<PersonResponse> items, String nextCursor) {
 
-  public record PersonResponse(String id, String name, String email) {
+  public record PersonResponse(String id, String name, String email,
+      boolean active) {
 
     static PersonResponse of(Person person) {
       return new PersonResponse(person.id().value(), person.profile().name(),
-          person.profile().email());
+          person.profile().email(), person.active());
     }
   }
 

@@ -18,7 +18,9 @@ import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.ScanEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.TransactPutItemEnhancedRequest;
+import software.amazon.awssdk.enhanced.dynamodb.model.UpdateItemEnhancedRequest;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
 @ApplicationScoped
@@ -37,6 +39,8 @@ public class DynamoPeople implements People {
   private final DynamoDbEnhancedAsyncClient client;
   private final DynamoDbAsyncTable<PersonItem> people;
   private final DynamoDbAsyncTable<IdentityLinkItem> links;
+  private final DynamoDbAsyncTable<PersonIdentityItem> identities;
+  private final DynamoDbAsyncTable<EmailLinkItem> emails;
 
   DynamoPeople(DynamoDbEnhancedAsyncClient client, AccessConfig config) {
     this.client = client;
@@ -44,6 +48,10 @@ public class DynamoPeople implements People {
         TableSchema.fromBean(PersonItem.class));
     this.links = client.table(config.tableName(),
         TableSchema.fromBean(IdentityLinkItem.class));
+    this.identities = client.table(config.tableName(),
+        TableSchema.fromBean(PersonIdentityItem.class));
+    this.emails = client.table(config.tableName(),
+        TableSchema.fromBean(EmailLinkItem.class));
   }
 
   @Override
@@ -60,27 +68,112 @@ public class DynamoPeople implements People {
         .onItem().ifNotNull().transformToUni(link -> find(link.person()));
   }
 
-  // WHY: a pessoa e o vínculo entram na mesma transação, cada um só se ainda
-  // não existir. Se outra requisição gravou o vínculo antes, a transação é
-  // cancelada e quem vale é a pessoa que já estava vinculada.
+  // NOTE: o item do e-mail pode ser de um e-mail que a pessoa deixou de ter;
+  // por isso confere o e-mail atual dela.
+  @Override
+  public Uni<Person> findByEmail(String email) {
+    if (email == null || email.isBlank()) {
+      return Uni.createFrom().nullItem();
+    }
+    return Uni.createFrom()
+        .completionStage(() -> emails.getItem(EmailLinkItem.key(email)))
+        .onItem().ifNotNull().transformToUni(link -> find(link.person()))
+        .map(person -> person != null && sameEmail(person, email)
+            ? person
+            : null);
+  }
+
+  private static boolean sameEmail(Person person, String email) {
+    return EmailLinkItem.normalized(person.profile().email())
+        .equals(EmailLinkItem.normalized(email));
+  }
+
+  @Override
+  public Uni<ExternalIdentity> identityOf(PersonId id) {
+    return Uni.createFrom()
+        .completionStage(() -> identities.getItem(PersonIdentityItem.key(id)))
+        .onItem().ifNotNull().transform(PersonIdentityItem::identity);
+  }
+
+  // WHY: a pessoa, o vínculo e o caminho de volta, da pessoa à identidade,
+  // entram na mesma transação, cada um só se ainda não existir. Se outra
+  // requisição gravou o vínculo antes, a transação é cancelada e quem vale é a
+  // pessoa que já estava vinculada. NOTE: quem entrou antes do caminho de volta
+  // existir não o tem, e o identityOf emite null para ela.
   @Override
   public Uni<Person> register(Person person, ExternalIdentity identity) {
     return Uni.createFrom()
-        .completionStage(() -> client.transactWriteItems(request -> request
-            .addPutItem(people, ifAbsent(PersonItem.class,
-                PersonItem.of(person)))
-            .addPutItem(links, ifAbsent(IdentityLinkItem.class,
-                IdentityLinkItem.of(identity, person.id())))))
+        .completionStage(() -> client.transactWriteItems(request -> {
+          request
+              .addPutItem(people, ifAbsent(PersonItem.class,
+                  PersonItem.of(person)))
+              .addPutItem(links, ifAbsent(IdentityLinkItem.class,
+                  IdentityLinkItem.of(identity, person.id())))
+              .addPutItem(identities, ifAbsent(PersonIdentityItem.class,
+                  PersonIdentityItem.of(person.id(), identity)));
+          if (!person.profile().email().isEmpty()) {
+            request.addPutItem(emails, EmailLinkItem
+                .of(person.profile().email(), person.id()));
+          }
+        }))
         .replaceWith(person)
         .onFailure(TransactionCanceledException.class)
         .recoverWithUni(() -> alreadyLinked(identity));
   }
 
+  // WHY: atualização só do perfil, e não a regravação do item: a desativação
+  // que chegou depois da leitura da pessoa não pode ser desfeita.
   @Override
   public Uni<Person> updateProfile(Person person) {
-    return Uni.createFrom()
-        .completionStage(() -> people.putItem(PersonItem.of(person)))
-        .replaceWith(person);
+    UpdateItemEnhancedRequest<PersonItem> request = UpdateItemEnhancedRequest
+        .builder(PersonItem.class).item(PersonItem.profileOf(person))
+        .ignoreNulls(true).build();
+    return Uni.createFrom().completionStage(() -> people.updateItem(request))
+        .replaceWith(person).call(() -> linkEmail(person));
+  }
+
+  private Uni<Void> linkEmail(Person person) {
+    if (person.profile().email().isEmpty()) {
+      return Uni.createFrom().voidItem();
+    }
+    EmailLinkItem link = EmailLinkItem.of(person.profile().email(),
+        person.id());
+    return Uni.createFrom().completionStage(() -> emails.putItem(link));
+  }
+
+  // WHY: a atualização grava só a marca, sem condição: confirmar duas vezes dá
+  // no mesmo, e o resto do item não muda.
+  @Override
+  public Uni<Void> confirmFirstLogin(PersonId id) {
+    UpdateItemEnhancedRequest<PersonItem> request = UpdateItemEnhancedRequest
+        .builder(PersonItem.class).item(PersonItem.firstLoginDoneOf(id))
+        .ignoreNulls(true).build();
+    return Uni.createFrom().completionStage(() -> people.updateItem(request))
+        .replaceWithVoid();
+  }
+
+  // WHY: a gravação é condicional ao estado de que se parte, então duas
+  // mudanças iguais ao mesmo tempo mudam uma vez só, e quem perde sabe que a
+  // pessoa já estava no estado pedido. A pessoa gravada sem o atributo vale
+  // como ativa.
+  @Override
+  public Uni<Boolean> changeActive(PersonId id, boolean active) {
+    UpdateItemEnhancedRequest<PersonItem> request = UpdateItemEnhancedRequest
+        .builder(PersonItem.class).item(PersonItem.activeOf(id, active))
+        .ignoreNulls(true).conditionExpression(activeIs(!active)).build();
+    return Uni.createFrom().completionStage(() -> people.updateItem(request))
+        .replaceWith(true).onFailure(ConditionalCheckFailedException.class)
+        .recoverWithItem(false);
+  }
+
+  private static Expression activeIs(boolean current) {
+    String expression = current
+        ? "attribute_exists(pk) AND (attribute_not_exists(#active) OR #active = :current)"
+        : "attribute_exists(pk) AND #active = :current";
+    return Expression.builder().expression(expression)
+        .putExpressionName("#active", "active")
+        .putExpressionValue(":current", AttributeValue.fromBool(current))
+        .build();
   }
 
   @Override

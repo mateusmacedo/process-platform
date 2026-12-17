@@ -63,6 +63,6 @@ final class WorkspacesCursor {
   }
 
   private static AccessError invalid() {
-    return AccessError.invalidInput("Cursor da lista de workspaces inválido");
+    return AccessError.invalidInput("Cursor da lista de espaços inválido");
   }
 }

@@ -38,9 +38,8 @@ public class InMemoryMemberships implements Memberships {
   @Override
   public Uni<Membership> save(Membership membership) {
     return Uni.createFrom().item(() -> stored.compute(keyOf(membership),
-        (key, current) -> new Membership(membership.workspace(),
-            membership.person(), membership.roles(),
-            requireCurrentVersion(current, membership) + 1)));
+        (key, current) -> membership
+            .savedAs(requireCurrentVersion(current, membership) + 1)));
   }
 
   @Override

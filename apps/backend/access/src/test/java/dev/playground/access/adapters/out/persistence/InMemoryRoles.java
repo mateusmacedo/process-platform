@@ -37,6 +37,17 @@ public class InMemoryRoles implements Roles {
     });
   }
 
+  @Override
+  public Uni<Void> delete(WorkspaceId workspace, Role role) {
+    return Uni.createFrom().voidItem().invoke(() -> {
+      Role current = of(workspace).get(role.id());
+      if (current == null || current.version() != role.version()) {
+        throw AccessError.conflict("O papel mudou desde a leitura");
+      }
+      of(workspace).remove(role.id());
+    });
+  }
+
   public void failNextSave(RuntimeException failure) {
     nextFailure.set(failure);
   }

@@ -5,6 +5,7 @@ import dev.playground.access.core.domain.model.ExternalIdentity;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.Workspace;
 import dev.playground.access.core.domain.model.WorkspaceId;
+import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,11 +16,17 @@ import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
+import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
 /**
  * NOTE: uma tabela só. A pessoa fica em {@code PERSON#<id>} / {@code PROFILE},
- * e o vínculo com o provedor de identidade, em
- * {@code IDENTITY#<emissor>#<sub>} / {@code LINK}. Tudo de um workspace fica na
+ * o vínculo com o provedor de identidade, em {@code IDENTITY#<emissor>#<sub>} /
+ * {@code LINK}, e o caminho de volta, da pessoa à identidade, em
+ * {@code PERSON#<id>} / {@code IDENTITY}; o caminho do e-mail (em minúsculas) à
+ * pessoa fica em {@code EMAIL#<e-mail>} / {@code LINK}, e a pessoa gravada
+ * antes dele existir não tem esse item; o atributo {@code active} do perfil da
+ * pessoa falta nas pessoas gravadas antes do estado existir, e a falta vale
+ * como ativa. Tudo de um workspace fica na
  * partição {@code WORKSPACE#<id>}: o próprio workspace em {@code META}, cada
  * papel em {@code ROLE#<id>} e cada membro em {@code MEMBER#<pessoa>}. O índice
  * {@code gsi1} responde ao que a partição não responde: todos os workspaces,
@@ -28,14 +35,18 @@ import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedExce
  */
 final class AccessTable {
 
+  static final String PARTITION_KEY = "pk";
+  static final String SORT_KEY = "sk";
   static final String INDEX = "gsi1";
   static final String ALL_WORKSPACES = "WORKSPACES";
   static final String NAME_PREFIX = "NAME#";
   static final String PROFILE = "PROFILE";
   static final String LINK = "LINK";
+  static final String IDENTITY = "IDENTITY";
   static final String META = "META";
   static final String ROLE_PREFIX = "ROLE#";
   static final String MEMBER_PREFIX = "MEMBER#";
+  static final int VERSIONED_ACTION = 0;
   static final Expression ABSENT = Expression.builder()
       .expression("attribute_not_exists(pk)").build();
 
@@ -48,6 +59,10 @@ final class AccessTable {
 
   static String identity(ExternalIdentity identity) {
     return "IDENTITY#" + identity.issuer() + "#" + identity.subject();
+  }
+
+  static String email(String email) {
+    return "EMAIL#" + EmailLinkItem.normalized(email);
   }
 
   static String workspace(WorkspaceId id) {
@@ -91,7 +106,35 @@ final class AccessTable {
 
   static <T> Uni<T> refusingStaleVersion(Uni<T> write, String what) {
     return write.onFailure(ConditionalCheckFailedException.class)
-        .transform(stale -> AccessError
-            .conflict(what + " mudou desde a leitura; tente de novo"));
+        .transform(stale -> staleVersion(what));
+  }
+
+  /**
+   * WHY: numa transação, a versão velha volta como
+   * {@code TransactionCanceledException}, e não como
+   * {@code ConditionalCheckFailedException}. A recusa da primeira ação, o item
+   * com a versão conferida, e a disputa com outra transação em curso nos
+   * mesmos itens são o mesmo conflito do {@link #refusingStaleVersion}; outra
+   * recusa sobe como veio.
+   */
+  static <T> Uni<T> refusingStaleTransaction(Uni<T> write, String what) {
+    return write.onFailure(TransactionCanceledException.class)
+        .transform(failure -> staleOr(
+            (TransactionCanceledException) failure, what));
+  }
+
+  private static Throwable staleOr(TransactionCanceledException canceled,
+      String what) {
+    boolean stale = TransactionActions.refusedAt(canceled, VERSIONED_ACTION)
+        || TransactionActions.disputed(canceled);
+    if (stale) {
+      return staleVersion(what);
+    }
+    return canceled;
+  }
+
+  private static AccessError staleVersion(String what) {
+    return AccessError
+        .conflict(what + " mudou desde a leitura; tente de novo");
   }
 }

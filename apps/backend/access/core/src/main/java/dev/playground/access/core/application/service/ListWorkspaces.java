@@ -50,7 +50,7 @@ public final class ListWorkspaces {
     }
     if (command.cursor() != null && !command.cursor().isBlank()) {
       return Uni.createFrom().failure(
-          AccessError.invalidInput("Cursor da lista de workspaces inválido"));
+          AccessError.invalidInput("Cursor da lista de espaços inválido"));
     }
     return listMyWorkspaces.execute(actor.person())
         .map(mine -> new Page(mine, null));

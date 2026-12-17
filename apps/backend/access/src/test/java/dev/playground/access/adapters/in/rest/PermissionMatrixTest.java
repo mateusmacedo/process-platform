@@ -62,16 +62,36 @@ class PermissionMatrixTest {
       Route.get("/workspaces").needs(Requirement.LOGIN),
       Route.get("/people").query("query", "Matriz")
           .needs(Requirement.MEMBER_MANAGEMENT_ANYWHERE),
+      Route.post("/people")
+          .body("{\"email\":\"matriz@example.com\",\"name\":\"Matriz\"}")
+          .needs(Requirement.PLATFORM_ADMIN),
+      Route.post("/people/{personId}/deactivation")
+          .needs(Requirement.PLATFORM_ADMIN),
+      Route.post("/people/{personId}/reactivation")
+          .needs(Requirement.PLATFORM_ADMIN),
+      Route.get("/platform-admins").needs(Requirement.PLATFORM_ADMIN),
+      Route.put("/platform-admins/{personId}")
+          .needs(Requirement.PLATFORM_ADMIN),
+      Route.delete("/platform-admins/{personId}")
+          .needs(Requirement.PLATFORM_ADMIN),
       Route.post("/workspaces").body("{\"name\":\"Matriz\"}")
           .needs(Requirement.PLATFORM_ADMIN),
       Route.get(WORKSPACE).needs(Requirement.MEMBERSHIP),
+      Route.patch(WORKSPACE).body("{\"name\":\"Matriz\"}")
+          .needs(Permission.WORKSPACE_MANAGE),
+      Route.delete(WORKSPACE).needs(Permission.WORKSPACE_MANAGE),
       Route.get(MEMBER).needs(Requirement.MEMBERSHIP),
       Route.put(MEMBER).body("{\"roles\":[\"m-role\"]}")
           .needs(Permission.MEMBERS_MANAGE),
       Route.delete(MEMBER).needs(Permission.MEMBERS_MANAGE),
+      Route.post(WORKSPACE + "/invitations")
+          .body("{\"email\":\"matriz@example.com\",\"roleId\":\"m-role\"}")
+          .needs(Permission.MEMBERS_MANAGE),
       Route.post(WORKSPACE + "/roles").body(ROLE)
           .needs(Permission.ROLES_MANAGE),
       Route.put(WORKSPACE + "/roles/{roleId}").body(ROLE)
+          .needs(Permission.ROLES_MANAGE),
+      Route.delete(WORKSPACE + "/roles/{roleId}")
           .needs(Permission.ROLES_MANAGE));
 
   @Inject
@@ -286,6 +306,10 @@ class PermissionMatrixTest {
 
     static Route put(String path) {
       return new Route("PUT", path, Map.of(), null, Requirement.LOGIN, null);
+    }
+
+    static Route patch(String path) {
+      return new Route("PATCH", path, Map.of(), null, Requirement.LOGIN, null);
     }
 
     static Route delete(String path) {

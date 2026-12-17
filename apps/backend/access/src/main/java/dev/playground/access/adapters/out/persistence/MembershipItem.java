@@ -1,9 +1,11 @@
 package dev.playground.access.adapters.out.persistence;
 
 import dev.playground.access.core.domain.model.Membership;
+import dev.playground.access.core.domain.model.MembershipStatus;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.RoleId;
 import dev.playground.access.core.domain.model.WorkspaceId;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -31,6 +33,8 @@ public class MembershipItem {
   private String personId;
   private List<String> roles;
   private Long version;
+  private String status;
+  private String invitedAt;
 
   static Key key(WorkspaceId workspace, PersonId person) {
     return AccessTable.key(AccessTable.workspace(workspace),
@@ -48,14 +52,24 @@ public class MembershipItem {
     item.roles = membership.roles().stream().map(RoleId::value).sorted()
         .toList();
     item.version = membership.version() == 0 ? null : membership.version();
+    item.status = membership.status().name();
+    item.invitedAt = membership.invitedAt() == null
+        ? null
+        : membership.invitedAt().toString();
     return item;
   }
 
+  // NOTE: o vínculo gravado antes do estado existir não tem o atributo, e vale
+  // como ativo.
   Membership toMembership() {
     Set<RoleId> assigned = roles.stream().map(RoleId::new)
         .collect(Collectors.toSet());
+    MembershipStatus state = status == null
+        ? MembershipStatus.ACTIVE
+        : MembershipStatus.valueOf(status);
+    Instant invited = invitedAt == null ? null : Instant.parse(invitedAt);
     return new Membership(new WorkspaceId(workspaceId),
-        new PersonId(personId), assigned, version);
+        new PersonId(personId), assigned, version, state, invited);
   }
 
   @DynamoDbPartitionKey
@@ -125,5 +139,21 @@ public class MembershipItem {
 
   public void setVersion(Long version) {
     this.version = version;
+  }
+
+  public String getStatus() {
+    return status;
+  }
+
+  public void setStatus(String status) {
+    this.status = status;
+  }
+
+  public String getInvitedAt() {
+    return invitedAt;
+  }
+
+  public void setInvitedAt(String invitedAt) {
+    this.invitedAt = invitedAt;
   }
 }

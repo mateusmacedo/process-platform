@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
@@ -31,6 +32,8 @@ import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsResponse;
+import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.UpdateItemResponse;
 import software.amazon.awssdk.services.dynamodb.paginators.QueryPublisher;
 import software.amazon.awssdk.services.dynamodb.paginators.ScanPublisher;
 
@@ -41,8 +44,7 @@ import software.amazon.awssdk.services.dynamodb.paginators.ScanPublisher;
  */
 final class MockedDynamo {
 
-  static final AccessConfig CONFIG = new Config("access-test",
-      "platform-admins");
+  static final AccessConfig CONFIG = onTable("access-test");
   private static final Duration PATIENCE = Duration.ofSeconds(5);
 
   final DynamoDbAsyncClient client = mock(DynamoDbAsyncClient.class);
@@ -54,6 +56,11 @@ final class MockedDynamo {
         .thenAnswer(call -> new QueryPublisher(client, call.getArgument(0)));
     when(client.scanPaginator(any(ScanRequest.class)))
         .thenAnswer(call -> new ScanPublisher(client, call.getArgument(0)));
+  }
+
+  /** A configuração do serviço com outra tabela, como a do Floci. */
+  static AccessConfig onTable(String tableName) {
+    return new Config(tableName, "platform-admins", new TokenConfig());
   }
 
   static <T> Map<String, AttributeValue> row(Class<T> type, T item) {
@@ -104,6 +111,13 @@ final class MockedDynamo {
     return sent.getAllValues();
   }
 
+  GetItemRequest itemRead() {
+    ArgumentCaptor<GetItemRequest> sent = ArgumentCaptor
+        .forClass(GetItemRequest.class);
+    verify(client).getItem(sent.capture());
+    return sent.getValue();
+  }
+
   void acceptsWrites() {
     when(client.putItem(any(PutItemRequest.class))).thenReturn(
         CompletableFuture.completedFuture(PutItemResponse.builder().build()));
@@ -113,6 +127,24 @@ final class MockedDynamo {
     when(client.transactWriteItems(any(TransactWriteItemsRequest.class)))
         .thenReturn(CompletableFuture.completedFuture(
             TransactWriteItemsResponse.builder().build()));
+  }
+
+  void acceptsUpdates() {
+    when(client.updateItem(any(UpdateItemRequest.class))).thenReturn(
+        CompletableFuture
+            .completedFuture(UpdateItemResponse.builder().build()));
+  }
+
+  void refusesUpdates(RuntimeException failure) {
+    when(client.updateItem(any(UpdateItemRequest.class)))
+        .thenReturn(CompletableFuture.failedFuture(failure));
+  }
+
+  UpdateItemRequest update() {
+    ArgumentCaptor<UpdateItemRequest> sent = ArgumentCaptor
+        .forClass(UpdateItemRequest.class);
+    verify(client).updateItem(sent.capture());
+    return sent.getValue();
   }
 
   void refusesWrites(RuntimeException failure) {
@@ -152,8 +184,30 @@ final class MockedDynamo {
     return sent.getValue();
   }
 
-  private record Config(String tableName, String platformAdminGroup)
-      implements
-        AccessConfig {
+  private record Config(String tableName, String platformAdminGroup,
+      Token token) implements AccessConfig {
+  }
+
+  private record TokenConfig() implements AccessConfig.Token {
+
+    @Override
+    public String clientClaim() {
+      return "client_id";
+    }
+
+    @Override
+    public String clientId() {
+      return "test-client";
+    }
+
+    @Override
+    public Optional<String> useClaim() {
+      return java.util.Optional.empty();
+    }
+
+    @Override
+    public Optional<String> use() {
+      return java.util.Optional.empty();
+    }
   }
 }

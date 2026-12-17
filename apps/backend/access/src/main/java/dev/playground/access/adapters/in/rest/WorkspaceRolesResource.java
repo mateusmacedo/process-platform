@@ -1,6 +1,7 @@
 package dev.playground.access.adapters.in.rest;
 
 import dev.playground.access.core.application.service.CreateRole;
+import dev.playground.access.core.application.service.DeleteRole;
 import dev.playground.access.core.application.service.UpdateRole;
 import dev.playground.access.core.domain.model.RoleId;
 import dev.playground.access.core.domain.model.WorkspaceId;
@@ -11,6 +12,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
@@ -22,7 +24,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.jboss.resteasy.reactive.ResponseStatus;
 import org.jboss.resteasy.reactive.RestPath;
 
-/** NOTE: quem pode criar e alterar papéis é decidido pelo núcleo. */
+/** NOTE: quem pode criar, alterar e excluir papéis é decidido pelo núcleo. */
 @APIResponse(responseCode = "500", description = "Erro interno",
     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 @Path("/workspaces/{id}/roles")
@@ -36,12 +38,14 @@ public class WorkspaceRolesResource {
   private final Caller caller;
   private final CreateRole createRole;
   private final UpdateRole updateRole;
+  private final DeleteRole deleteRole;
 
   WorkspaceRolesResource(Caller caller, CreateRole createRole,
-      UpdateRole updateRole) {
+      UpdateRole updateRole, DeleteRole deleteRole) {
     this.caller = caller;
     this.createRole = createRole;
     this.updateRole = updateRole;
+    this.deleteRole = deleteRole;
   }
 
   @APIResponse(responseCode = "201", description = "Papel criado",
@@ -86,5 +90,26 @@ public class WorkspaceRolesResource {
             new WorkspaceId(id), new RoleId(roleId), request.name(),
             request.granted())))
         .map(RoleResponse::of);
+  }
+
+  @APIResponse(responseCode = "204", description = "Papel excluído")
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404", description = "Não encontrado",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "Papel em uso (role_in_use), último papel que administra "
+          + "papéis (last_admin_role) ou papel alterado (conflict)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @DELETE
+  @Path("/{roleId}")
+  public Uni<Void> deleteRole(@RestPath @NotBlank String id,
+      @RestPath @NotBlank String roleId) {
+    return caller.actor().flatMap(actor -> deleteRole.execute(
+        new DeleteRole.Command(actor, new WorkspaceId(id),
+            new RoleId(roleId))));
   }
 }

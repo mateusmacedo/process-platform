@@ -27,6 +27,22 @@ components:
           type: string
         message:
           type: string
+    InvitationRequest:
+      type: object
+      required:
+      - email
+      - roleId
+      properties:
+        email:
+          type: string
+          pattern: \S
+          maxLength: 254
+        name:
+          type: string
+          maxLength: 80
+        roleId:
+          type: string
+          pattern: \S
     MeResponse:
       type: object
       properties:
@@ -66,6 +82,10 @@ components:
           type: array
           items:
             type: string
+        status:
+          type: string
+        invitedAt:
+          type: string
     PeopleResponse:
       type: object
       properties:
@@ -75,6 +95,20 @@ components:
             $ref: "#/components/schemas/PersonResponse"
         nextCursor:
           type: string
+    PersonRequest:
+      type: object
+      required:
+      - email
+      - name
+      properties:
+        email:
+          type: string
+          pattern: \S
+          maxLength: 254
+        name:
+          type: string
+          pattern: \S
+          maxLength: 80
     PersonResponse:
       type: object
       properties:
@@ -84,6 +118,15 @@ components:
           type: string
         email:
           type: string
+        active:
+          type: boolean
+    PlatformAdminsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PersonResponse"
     RoleRequest:
       type: object
       required:
@@ -232,6 +275,126 @@ paths:
       - People Resource
       security:
       - SecurityScheme: []
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PersonRequest"
+        required: true
+      responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: Pessoa criada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PersonResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: A pessoa já existe no provedor de identidade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O provedor de identidade não respondeu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Create
+      tags:
+      - People Resource
+      security:
+      - SecurityScheme: []
+  /people/{personId}/deactivation:
+    post:
+      parameters:
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "500":
+          description: Erro interno
+          content: {}
+        "204":
+          description: Pessoa desativada
+        "403":
+          description: Sem permissão
+          content: {}
+        "404":
+          description: Pessoa não encontrada
+          content: {}
+        "409":
+          description: "A pessoa já estava desativada, ou é a última que administra\
+            \ a plataforma"
+          content: {}
+        "503":
+          description: O provedor de identidade não respondeu
+          content: {}
+        "401":
+          description: Not Authorized
+      summary: Deactivate
+      tags:
+      - People Resource
+      security:
+      - SecurityScheme: []
+  /people/{personId}/reactivation:
+    post:
+      parameters:
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "500":
+          description: Erro interno
+          content: {}
+        "204":
+          description: Pessoa reativada
+        "403":
+          description: Sem permissão
+          content: {}
+        "404":
+          description: Pessoa não encontrada
+          content: {}
+        "409":
+          description: A pessoa já estava ativa
+          content: {}
+        "503":
+          description: O provedor de identidade não respondeu
+          content: {}
+        "401":
+          description: Not Authorized
+      summary: Reactivate
+      tags:
+      - People Resource
+      security:
+      - SecurityScheme: []
   /permissions:
     get:
       responses:
@@ -256,6 +419,131 @@ paths:
       summary: Catalog
       tags:
       - Permissions Resource
+      security:
+      - SecurityScheme: []
+  /platform-admins:
+    get:
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O provedor de identidade não respondeu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: As pessoas que administram a plataforma
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformAdminsResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Platform Admins Resource
+      security:
+      - SecurityScheme: []
+  /platform-admins/{personId}:
+    delete:
+      parameters:
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O provedor de identidade não respondeu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: A pessoa não administra mais a plataforma
+        "404":
+          description: Pessoa não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: É a última pessoa que administra a plataforma
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Revoke
+      tags:
+      - Platform Admins Resource
+      security:
+      - SecurityScheme: []
+    put:
+      parameters:
+      - name: personId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "403":
+          description: "Sem permissão, ou a pessoa está desativada (person_inactive)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O provedor de identidade não respondeu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: A pessoa administra a plataforma
+        "404":
+          description: Pessoa não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Grant
+      tags:
+      - Platform Admins Resource
       security:
       - SecurityScheme: []
   /workspaces:
@@ -371,6 +659,173 @@ paths:
       summary: View
       tags:
       - Workspaces Resource
+      security:
+      - SecurityScheme: []
+    patch:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkspaceRequest"
+        required: true
+      responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: Workspace renomeado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Workspace alterado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Rename
+      tags:
+      - Workspaces Resource
+      security:
+      - SecurityScheme: []
+    delete:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: Workspace excluído
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Workspace alterado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Delete
+      tags:
+      - Workspaces Resource
+      security:
+      - SecurityScheme: []
+  /workspaces/{id}/invitations:
+    post:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationRequest"
+        required: true
+      responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: "Convite enviado: o membro, pendente até o primeiro acesso,\
+            \ ou ativo quando a pessoa já tinha cadastro"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: "Sem permissão, ou a pessoa está desativada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Workspace não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "A pessoa já participa do workspace, ou já existe no provedor\
+            \ de identidade sem cadastro aqui"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O provedor de identidade não respondeu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Invite
+      tags:
+      - Workspace Invitations Resource
       security:
       - SecurityScheme: []
   /workspaces/{id}/members/{personId}:
@@ -628,6 +1083,55 @@ paths:
         "401":
           description: Not Authorized
       summary: Update Role
+      tags:
+      - Workspace Roles Resource
+      security:
+      - SecurityScheme: []
+    delete:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: roleId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: Papel excluído
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Papel em uso (role_in_use), último papel que administra papé\
+            is (last_admin_role) ou papel alterado (conflict)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Delete Role
       tags:
       - Workspace Roles Resource
       security:

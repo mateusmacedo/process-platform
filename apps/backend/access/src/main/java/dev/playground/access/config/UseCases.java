@@ -1,14 +1,24 @@
 package dev.playground.access.config;
 
 import dev.playground.access.core.application.service.AssignMember;
+import dev.playground.access.core.application.service.CreatePerson;
 import dev.playground.access.core.application.service.CreateRole;
 import dev.playground.access.core.application.service.CreateWorkspace;
+import dev.playground.access.core.application.service.DeactivatePerson;
+import dev.playground.access.core.application.service.DeleteRole;
+import dev.playground.access.core.application.service.DeleteWorkspace;
+import dev.playground.access.core.application.service.GrantPlatformAdmin;
 import dev.playground.access.core.application.service.IdentifyPerson;
+import dev.playground.access.core.application.service.InvitePerson;
 import dev.playground.access.core.application.service.ListJoinedWorkspaces;
 import dev.playground.access.core.application.service.ListMyWorkspaces;
+import dev.playground.access.core.application.service.ListPlatformAdmins;
 import dev.playground.access.core.application.service.ListWorkspaces;
+import dev.playground.access.core.application.service.ReactivatePerson;
 import dev.playground.access.core.application.service.RemoveMember;
+import dev.playground.access.core.application.service.RenameWorkspace;
 import dev.playground.access.core.application.service.ResolveGrants;
+import dev.playground.access.core.application.service.RevokePlatformAdmin;
 import dev.playground.access.core.application.service.SearchPeople;
 import dev.playground.access.core.application.service.UpdateRole;
 import dev.playground.access.core.application.service.ViewMember;
@@ -16,12 +26,15 @@ import dev.playground.access.core.application.service.ViewWorkspace;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.RoleId;
 import dev.playground.access.core.domain.model.WorkspaceId;
+import dev.playground.access.core.domain.port.out.IdentityAdministration;
 import dev.playground.access.core.domain.port.out.Memberships;
 import dev.playground.access.core.domain.port.out.People;
 import dev.playground.access.core.domain.port.out.Roles;
 import dev.playground.access.core.domain.port.out.Workspaces;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
+import jakarta.inject.Singleton;
+import java.time.Clock;
 import java.util.UUID;
 
 /**
@@ -33,8 +46,9 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  IdentifyPerson identifyPerson(People people) {
-    return new IdentifyPerson(people, () -> new PersonId(newId()));
+  IdentifyPerson identifyPerson(People people, Memberships memberships) {
+    return new IdentifyPerson(people, memberships,
+        () -> new PersonId(newId()));
   }
 
   @Produces
@@ -101,8 +115,36 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
+  RenameWorkspace renameWorkspace(ResolveGrants resolveGrants,
+      Workspaces workspaces) {
+    return new RenameWorkspace(resolveGrants, workspaces);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DeleteWorkspace deleteWorkspace(ResolveGrants resolveGrants,
+      Workspaces workspaces, Clock clock) {
+    return new DeleteWorkspace(resolveGrants, workspaces, clock);
+  }
+
+  /** NOTE: {@code Singleton}, porque um {@code Clock} do JDK não aceita proxy. */
+  @Produces
+  @Singleton
+  Clock clock() {
+    return Clock.systemUTC();
+  }
+
+  @Produces
+  @ApplicationScoped
   UpdateRole updateRole(ResolveGrants resolveGrants, Roles roles) {
     return new UpdateRole(resolveGrants, roles);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DeleteRole deleteRole(ResolveGrants resolveGrants, Roles roles,
+      Memberships memberships) {
+    return new DeleteRole(resolveGrants, roles, memberships);
   }
 
   @Produces
@@ -117,6 +159,57 @@ public class UseCases {
   RemoveMember removeMember(ResolveGrants resolveGrants,
       Memberships memberships) {
     return new RemoveMember(resolveGrants, memberships);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CreatePerson createPerson(IdentityAdministration identities,
+      People people) {
+    return new CreatePerson(identities, people, () -> new PersonId(newId()));
+  }
+
+  @Produces
+  @ApplicationScoped
+  InvitePerson invitePerson(ResolveGrants resolveGrants,
+      IdentityAdministration identities, People people,
+      Memberships memberships, Clock clock) {
+    return new InvitePerson(resolveGrants, identities, people, memberships,
+        () -> new PersonId(newId()), clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListPlatformAdmins listPlatformAdmins(IdentityAdministration identities,
+      People people) {
+    return new ListPlatformAdmins(identities, people);
+  }
+
+  @Produces
+  @ApplicationScoped
+  GrantPlatformAdmin grantPlatformAdmin(IdentityAdministration identities,
+      People people) {
+    return new GrantPlatformAdmin(identities, people);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RevokePlatformAdmin revokePlatformAdmin(IdentityAdministration identities,
+      People people) {
+    return new RevokePlatformAdmin(identities, people);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DeactivatePerson deactivatePerson(IdentityAdministration identities,
+      People people) {
+    return new DeactivatePerson(identities, people);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ReactivatePerson reactivatePerson(IdentityAdministration identities,
+      People people) {
+    return new ReactivatePerson(identities, people);
   }
 
   private static String newId() {

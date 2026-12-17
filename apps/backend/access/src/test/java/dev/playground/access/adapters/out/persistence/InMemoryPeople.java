@@ -31,6 +31,20 @@ public class InMemoryPeople implements People {
   }
 
   @Override
+  public Uni<Person> findByEmail(String email) {
+    return Uni.createFrom().item(() -> linked.values().stream()
+        .filter(person -> person.profile().email().equalsIgnoreCase(email))
+        .findFirst().orElse(null));
+  }
+
+  @Override
+  public Uni<ExternalIdentity> identityOf(PersonId id) {
+    return Uni.createFrom().item(() -> linked.entrySet().stream()
+        .filter(link -> link.getValue().id().equals(id))
+        .map(Map.Entry::getKey).findFirst().orElse(null));
+  }
+
+  @Override
   public Uni<Person> register(Person person, ExternalIdentity identity) {
     return Uni.createFrom()
         .item(() -> linked.computeIfAbsent(identity, key -> person));
@@ -40,9 +54,36 @@ public class InMemoryPeople implements People {
   public Uni<Person> updateProfile(Person person) {
     return Uni.createFrom().item(() -> {
       linked.replaceAll((identity, current) -> current.id().equals(person.id())
-          ? person
+          ? new Person(person.id(), person.profile(), current.active(),
+              current.awaitingFirstLogin())
           : current);
       return person;
+    });
+  }
+
+  @Override
+  public Uni<Boolean> changeActive(PersonId id, boolean active) {
+    return Uni.createFrom().item(() -> {
+      boolean[] changed = {false};
+      linked.replaceAll((identity, current) -> {
+        if (!current.id().equals(id) || current.active() == active) {
+          return current;
+        }
+        changed[0] = true;
+        return new Person(id, current.profile(), active,
+            current.awaitingFirstLogin());
+      });
+      return changed[0];
+    });
+  }
+
+  @Override
+  public Uni<Void> confirmFirstLogin(PersonId id) {
+    return Uni.createFrom().item(() -> {
+      linked.replaceAll((identity, current) -> current.id().equals(id)
+          ? new Person(id, current.profile(), current.active())
+          : current);
+      return null;
     });
   }
 

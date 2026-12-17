@@ -2,7 +2,9 @@ package dev.playground.access.core.application.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.ExternalIdentity;
 import dev.playground.access.core.domain.model.Person;
 import dev.playground.access.core.domain.model.PersonId;
@@ -25,7 +27,7 @@ class IdentifyPersonTest {
   private final Queue<PersonId> ids = new ArrayDeque<>(
       List.of(new PersonId("person-1"), new PersonId("person-2")));
   private final IdentifyPerson identifyPerson = new IdentifyPerson(people,
-      ids::remove);
+      new InMemoryMemberships(), ids::remove);
 
   private Person identify(ExternalIdentity identity, Profile profile) {
     return identifyPerson.execute(identity, profile).await().atMost(TIMEOUT);
@@ -95,7 +97,8 @@ class IdentifyPersonTest {
       }
     };
 
-    Person person = new IdentifyPerson(racing, ids::remove)
+    Person person = new IdentifyPerson(racing, new InMemoryMemberships(),
+        ids::remove)
         .execute(COGNITO_ANA, ANA).await().atMost(TIMEOUT);
 
     assertEquals(winner, person);
@@ -108,8 +111,54 @@ class IdentifyPersonTest {
     assertThrows(NullPointerException.class,
         () -> identifyPerson.execute(COGNITO_ANA, null));
     assertThrows(NullPointerException.class,
-        () -> new IdentifyPerson(null, ids::remove));
+        () -> new IdentifyPerson(null, new InMemoryMemberships(),
+            ids::remove));
     assertThrows(NullPointerException.class,
-        () -> new IdentifyPerson(people, null));
+        () -> new IdentifyPerson(people, null, ids::remove));
+    assertThrows(NullPointerException.class,
+        () -> new IdentifyPerson(people, new InMemoryMemberships(), null));
+  }
+
+  @Test
+  void refusesADeactivatedPersonOnEveryAccess() {
+    Person person = identify(COGNITO_ANA, ANA);
+    people.changeActive(person.id(), false).await().atMost(TIMEOUT);
+
+    AccessError refused = assertThrows(AccessError.class,
+        () -> identify(COGNITO_ANA, ANA));
+
+    assertEquals(AccessError.Code.PERSON_INACTIVE, refused.code());
+  }
+
+  @Test
+  void doesNotSyncTheProfileOfADeactivatedPerson() {
+    Person person = identify(COGNITO_ANA, ANA);
+    people.changeActive(person.id(), false).await().atMost(TIMEOUT);
+
+    assertThrows(AccessError.class, () -> identify(COGNITO_ANA,
+        new Profile("Ana Maria", "ana@example.com")));
+
+    assertEquals(0, people.profileUpdates);
+    assertEquals(ANA, people.people.get(person.id()).profile());
+  }
+
+  @Test
+  void letsAReactivatedPersonInAgain() {
+    Person person = identify(COGNITO_ANA, ANA);
+    people.changeActive(person.id(), false).await().atMost(TIMEOUT);
+    people.changeActive(person.id(), true).await().atMost(TIMEOUT);
+
+    assertEquals(person.id(), identify(COGNITO_ANA, ANA).id());
+  }
+
+  @Test
+  void keepsThePersonActiveStateWhenTheProfileIsSynced() {
+    Person person = identify(COGNITO_ANA, ANA);
+
+    Person renamed = identify(COGNITO_ANA,
+        new Profile("Ana Maria", "ana@example.com"));
+
+    assertTrue(renamed.active());
+    assertTrue(people.people.get(person.id()).active());
   }
 }

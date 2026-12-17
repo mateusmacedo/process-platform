@@ -28,7 +28,27 @@ class ErrorMapperTest {
         Arguments.of((Function<String, AccessError>) AccessError::notFound,
             404, "not_found"),
         Arguments.of((Function<String, AccessError>) AccessError::conflict,
-            409, "conflict"));
+            409, "conflict"),
+        Arguments.of(
+            (Function<String, AccessError>) AccessError::alreadyMember, 409,
+            "already_member"),
+        Arguments.of((Function<String, AccessError>) AccessError::roleInUse,
+            409, "role_in_use"),
+        Arguments.of(
+            (Function<String, AccessError>) AccessError::lastAdminRole, 409,
+            "last_admin_role"),
+        Arguments.of(
+            (Function<String, AccessError>) AccessError::lastPlatformAdmin, 409,
+            "last_platform_admin"),
+        Arguments.of(
+            (Function<String, AccessError>) AccessError::identityUnavailable,
+            503, "identity_unavailable"),
+        Arguments.of(
+            (Function<String, AccessError>) AccessError::identityExists, 409,
+            "identity_exists"),
+        Arguments.of(
+            (Function<String, AccessError>) AccessError::identityNotFound,
+            404, "identity_not_found"));
   }
 
   @ParameterizedTest(name = "{2} vira {1}")

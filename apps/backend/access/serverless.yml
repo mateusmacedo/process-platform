@@ -62,8 +62,13 @@ provider:
   environment:
     LOG_LEVEL: ${ssm:${self:custom.ssm}/access/config/log-level, 'info'}
     ACCESS_TABLE_NAME: ${ssm:${self:custom.ssm}/access/table/name}
+    ACCESS_COGNITO_USER_POOL_ID: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
     ACCESS_JWT_ISSUER: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     ACCESS_JWT_CLIENT_ID: ${ssm:${self:custom.ssm}/backoffice/cognito-client/id}
+    ACCESS_JWT_GROUPS_CLAIM_PATH: '"cognito:groups"'
+    ACCESS_JWT_CLIENT_CLAIM: client_id
+    ACCESS_JWT_TOKEN_USE_CLAIM: token_use
+    ACCESS_JWT_TOKEN_USE: access
     ACCESS_OIDC_URL: ${param:oidcUrl}
     ACCESS_OIDC_USERINFO_URL: ${param:userInfoUrl}
   iam:
@@ -78,6 +83,17 @@ provider:
           Resource:
             - ${ssm:${self:custom.ssm}/access/table/arn}
             - ${ssm:${self:custom.ssm}/access/table/arn}/index/*
+        - Effect: Allow
+          Action:
+            - cognito-idp:AdminCreateUser
+            - cognito-idp:AdminDisableUser
+            - cognito-idp:AdminEnableUser
+            - cognito-idp:AdminUserGlobalSignOut
+            - cognito-idp:AdminAddUserToGroup
+            - cognito-idp:AdminRemoveUserFromGroup
+            - cognito-idp:ListUsersInGroup
+          Resource:
+            - ${ssm:${self:custom.ssm}/platform/cognito-user-pool/arn}
 
 package:
   individually: true
@@ -96,8 +112,26 @@ functions:
           path: /people
           method: get
       - httpApi:
+          path: /people
+          method: post
+      - httpApi:
+          path: /people/{personId}/deactivation
+          method: post
+      - httpApi:
+          path: /people/{personId}/reactivation
+          method: post
+      - httpApi:
           path: /permissions
           method: get
+      - httpApi:
+          path: /platform-admins
+          method: get
+      - httpApi:
+          path: /platform-admins/{personId}
+          method: put
+      - httpApi:
+          path: /platform-admins/{personId}
+          method: delete
       - httpApi:
           path: /workspaces
           method: get
@@ -108,11 +142,23 @@ functions:
           path: /workspaces/{id}
           method: get
       - httpApi:
+          path: /workspaces/{id}
+          method: patch
+      - httpApi:
+          path: /workspaces/{id}
+          method: delete
+      - httpApi:
+          path: /workspaces/{id}/invitations
+          method: post
+      - httpApi:
           path: /workspaces/{id}/roles
           method: post
       - httpApi:
           path: /workspaces/{id}/roles/{roleId}
           method: put
+      - httpApi:
+          path: /workspaces/{id}/roles/{roleId}
+          method: delete
       - httpApi:
           path: /workspaces/{id}/members/{personId}
           method: get

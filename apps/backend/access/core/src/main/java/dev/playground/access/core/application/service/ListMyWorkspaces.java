@@ -42,10 +42,12 @@ public final class ListMyWorkspaces {
   }
 
   private Uni<List<WorkspaceAccess>> accessToEach(List<Membership> mine) {
-    if (mine.isEmpty()) {
+    List<Membership> joined = mine.stream()
+        .filter(membership -> !membership.pending()).toList();
+    if (joined.isEmpty()) {
       return Uni.createFrom().item(List.of());
     }
-    List<Uni<Optional<WorkspaceAccess>>> lookups = mine.stream()
+    List<Uni<Optional<WorkspaceAccess>>> lookups = joined.stream()
         .map(this::accessTo).toList();
     return Uni.join().all(lookups).usingConcurrencyOf(CONCURRENCY)
         .andFailFast().map(ListMyWorkspaces::presentByName);

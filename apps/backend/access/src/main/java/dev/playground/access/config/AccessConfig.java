@@ -1,6 +1,7 @@
 package dev.playground.access.config;
 
 import io.smallrye.config.ConfigMapping;
+import java.util.Optional;
 
 @ConfigMapping(prefix = "access")
 public interface AccessConfig {
@@ -8,4 +9,21 @@ public interface AccessConfig {
   String tableName();
 
   String platformAdminGroup();
+
+  Token token();
+
+  /**
+   * O que o access exige do access token além da assinatura, do emissor e da
+   * validade: o client e, se o provedor emite, o tipo do token.
+   */
+  interface Token {
+
+    String clientClaim();
+
+    String clientId();
+
+    Optional<String> useClaim();
+
+    Optional<String> use();
+  }
 }

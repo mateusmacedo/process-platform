@@ -57,7 +57,7 @@ class WorkspaceMembersTest {
 
     given().when().get("/workspaces/" + workspace.value()).then()
         .statusCode(403).body("error.code", is("forbidden"))
-        .body("error.message", is("Você não participa deste workspace"));
+        .body("error.message", is("Você não participa deste espaço"));
   }
 
   @Test
@@ -69,7 +69,7 @@ class WorkspaceMembersTest {
   void forbidsAnUnknownWorkspaceAsItForbidsOneThePersonDoesNotJoin() {
     given().when().get("/workspaces/" + UUID.randomUUID()).then()
         .statusCode(403).body("error.code", is("forbidden"))
-        .body("error.message", is("Você não participa deste workspace"));
+        .body("error.message", is("Você não participa deste espaço"));
   }
 
   @Test
@@ -101,7 +101,7 @@ class WorkspaceMembersTest {
   void refusesACursorFromWhoDoesNotAdministerThePlatform() {
     given().queryParam("cursor", "MjA").when().get("/workspaces").then()
         .statusCode(400).body("error.code", is("invalid_input"))
-        .body("error.message", is("Cursor da lista de workspaces inválido"));
+        .body("error.message", is("Cursor da lista de espaços inválido"));
   }
 
   @Test
@@ -132,7 +132,54 @@ class WorkspaceMembersTest {
         .body(Map.of("name", "Leitura", "permissions", List.of("boards:read")))
         .when().post("/workspaces/" + workspace.value() + "/roles").then()
         .statusCode(403).body("error.message",
-            is("Você não tem a permissão roles:manage neste workspace"));
+            is("Você não tem a permissão roles:manage neste espaço"));
+  }
+
+  @Test
+  @TestSecurity(user = "sub-gabi")
+  @OidcSecurity(
+      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+          @Claim(key = "sub", value = "sub-gabi")},
+      userinfo = @UserInfo(key = "name", value = "Gabi"))
+  void forbidsRenamingAWorkspaceWithoutThePermission() {
+    WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
+    seeds.member(workspace, me(), Permission.ROLES_MANAGE);
+
+    given().contentType(ContentType.JSON).body(Map.of("name", "Outro nome"))
+        .when().patch("/workspaces/" + workspace.value()).then()
+        .statusCode(403).body("error.code", is("forbidden")).body(
+            "error.message",
+            is("Você não tem a permissão workspace:manage neste espaço"));
+  }
+
+  @Test
+  @TestSecurity(user = "sub-hugo")
+  @OidcSecurity(
+      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+          @Claim(key = "sub", value = "sub-hugo")},
+      userinfo = @UserInfo(key = "name", value = "Hugo"))
+  void letsTheMemberWithWorkspaceManageRenameTheWorkspace() {
+    WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
+    seeds.member(workspace, me(), Permission.WORKSPACE_MANAGE);
+    String name = AccessSeeds.uniqueName("Novo nome");
+
+    given().contentType(ContentType.JSON).body(Map.of("name", name)).when()
+        .patch("/workspaces/" + workspace.value()).then().statusCode(200)
+        .body("name", is(name))
+        .body("permissions", contains("workspace:manage"));
+  }
+
+  @Test
+  @TestSecurity(user = "sub-iara")
+  @OidcSecurity(
+      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+          @Claim(key = "sub", value = "sub-iara")},
+      userinfo = @UserInfo(key = "name", value = "Iara"))
+  void forbidsRenamingAnUnknownWorkspaceAsItForbidsOneThePersonDoesNotJoin() {
+    given().contentType(ContentType.JSON).body(Map.of("name", "Outro nome"))
+        .when().patch("/workspaces/" + UUID.randomUUID()).then()
+        .statusCode(403).body("error.message",
+            is("Você não participa deste espaço"));
   }
 
   private static PersonId me() {

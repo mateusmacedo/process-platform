@@ -9,9 +9,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.Membership;
+import dev.playground.access.core.domain.model.MembershipStatus;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.RoleId;
 import dev.playground.access.core.domain.model.WorkspaceId;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -37,6 +40,52 @@ class DynamoMembershipsTest {
     dynamo.reads(row(MembershipItem.class, MembershipItem.of(ANA_IN_LEGAL)));
 
     assertEquals(ANA_IN_LEGAL, await(memberships.find(LEGAL, ANA)));
+  }
+
+  @Test
+  void findsAPendingMembershipWithTheDateOfTheInvitation() {
+    Membership pending = Membership.invite(LEGAL, ANA,
+        Set.of(new RoleId("r-1")), Instant.parse("2026-12-17T10:00:00Z"))
+        .savedAs(1);
+    dynamo.reads(row(MembershipItem.class, MembershipItem.of(pending)));
+
+    assertEquals(pending, await(memberships.find(LEGAL, ANA)));
+  }
+
+  @Test
+  void savesTheStatusAndTheDateOfTheInvitation() {
+    Membership invited = Membership.invite(LEGAL, new PersonId("p-bia"),
+        Set.of(new RoleId("r-1")), Instant.parse("2026-12-17T10:00:00Z"));
+    dynamo.acceptsWrites();
+
+    Membership saved = await(memberships.save(invited));
+
+    assertTrue(saved.pending());
+    assertEquals("PENDING", dynamo.put().item().get("status").s());
+    assertEquals("2026-12-17T10:00:00Z",
+        dynamo.put().item().get("invitedAt").s());
+  }
+
+  @Test
+  void readsAMembershipStoredWithoutStatusAsActive() {
+    Map<String, AttributeValue> legacy = new HashMap<>(
+        row(MembershipItem.class, MembershipItem.of(ANA_IN_LEGAL)));
+    legacy.remove("status");
+    dynamo.reads(legacy);
+
+    Membership found = await(memberships.find(LEGAL, ANA));
+
+    assertEquals(MembershipStatus.ACTIVE, found.status());
+    assertNull(found.invitedAt());
+  }
+
+  @Test
+  void readsTheMembershipWithAStrongRead() {
+    dynamo.reads(row(MembershipItem.class, MembershipItem.of(ANA_IN_LEGAL)));
+
+    await(memberships.find(LEGAL, ANA));
+
+    assertTrue(dynamo.itemRead().consistentRead());
   }
 
   @Test

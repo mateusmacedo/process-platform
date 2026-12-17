@@ -17,6 +17,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
+import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 
 class DynamoRolesTest {
@@ -66,6 +67,30 @@ class DynamoRolesTest {
 
     AccessError refused = assertThrows(AccessError.class,
         () -> await(roles.save(LEGAL, READER)));
+    assertEquals(AccessError.Code.CONFLICT, refused.code());
+  }
+
+  @Test
+  void deletesARoleOnlyIfItDidNotChange() {
+    dynamo.acceptsWrites();
+
+    await(roles.delete(LEGAL, READER));
+
+    DeleteItemRequest sent = dynamo.delete();
+    assertEquals(AttributeValue.fromS("WORKSPACE#w-1"),
+        sent.key().get("pk"));
+    assertEquals(AttributeValue.fromS("ROLE#r-1"), sent.key().get("sk"));
+    assertEquals("#version = :version", sent.conditionExpression());
+    assertEquals("2", sent.expressionAttributeValues().get(":version").n());
+  }
+
+  @Test
+  void refusesDeletingARoleChangedSinceItWasRead() {
+    dynamo.refusesWrites(
+        ConditionalCheckFailedException.builder().message("stale").build());
+
+    AccessError refused = assertThrows(AccessError.class,
+        () -> await(roles.delete(LEGAL, READER)));
     assertEquals(AccessError.Code.CONFLICT, refused.code());
   }
 }
