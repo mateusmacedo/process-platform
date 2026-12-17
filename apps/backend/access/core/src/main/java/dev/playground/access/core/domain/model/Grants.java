@@ -1,6 +1,7 @@
 package dev.playground.access.core.domain.model;
 
 import dev.playground.access.core.AccessError;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -27,13 +28,16 @@ public final class Grants {
   }
 
   // WHY: quem administra a plataforma tem todas as permissões em qualquer
-  // workspace, participe dele ou não.
+  // workspace, participe dele ou não. O vínculo pendente não dá permissão: o
+  // convite só vale a partir do primeiro acesso, que o ativa antes de qualquer
+  // consulta (ADR 0033).
   public static Grants of(Workspace workspace, List<Role> roles, Actor actor,
       Optional<Membership> membership) {
     if (actor.platformAdmin()) {
       return new Grants(workspace, roles, Permission.all());
     }
-    Membership member = membership.orElseThrow(Grants::notParticipating);
+    Membership member = membership.filter(found -> !found.pending())
+        .orElseThrow(Grants::notParticipating);
     return new Grants(workspace, roles, permissionsOf(member.roles(), roles));
   }
 
@@ -43,7 +47,9 @@ public final class Grants {
    */
   public static void requireParticipation(Actor actor,
       Optional<Membership> membership) {
-    if (!actor.platformAdmin() && membership.isEmpty()) {
+    boolean participates = membership.filter(found -> !found.pending())
+        .isPresent();
+    if (!actor.platformAdmin() && !participates) {
       throw notParticipating();
     }
   }
@@ -89,9 +95,39 @@ public final class Grants {
     return current.changedTo(name, permissions);
   }
 
+  // WHY: excluir um papel só retira permissão de quem o tem, e o papel em uso é
+  // recusado; por isso não vale a regra de "só concede o que tem" do
+  // changedRole. O último papel com roles:manage é checado antes do uso, porque
+  // quem administra os papéis quase sempre o tem, e o motivo mais específico
+  // seria sempre coberto pelo "em uso".
+  public Role deletedRole(RoleId id, Collection<Membership> members) {
+    require(Permission.ROLES_MANAGE);
+    Role current = role(id)
+        .orElseThrow(() -> AccessError.notFound("Papel não encontrado"));
+    requireNotLastRoleManager(current);
+    requireUnused(current, members);
+    return current;
+  }
+
+  public Workspace renamedWorkspace(String name) {
+    require(Permission.WORKSPACE_MANAGE);
+    return workspace.renamedTo(name);
+  }
+
+  public Workspace deletedWorkspace() {
+    require(Permission.WORKSPACE_MANAGE);
+    return workspace.markedDeleted();
+  }
+
   public Membership newMember(PersonId person, Set<RoleId> assigned) {
     requireAssignable(assigned);
     return Membership.create(workspace.id(), person, assigned);
+  }
+
+  public Membership invitedMember(PersonId person, Set<RoleId> assigned,
+      Instant invitedAt) {
+    requireAssignable(assigned);
+    return Membership.invite(workspace.id(), person, assigned, invitedAt);
   }
 
   public Membership reassigned(Membership current, Set<RoleId> assigned) {
@@ -126,7 +162,7 @@ public final class Grants {
   private void require(Permission permission) {
     if (!held.contains(permission)) {
       throw AccessError.forbidden(
-          "Você não tem a permissão " + permission.code() + " neste workspace");
+          "Você não tem a permissão " + permission.code() + " neste espaço");
     }
   }
 
@@ -138,8 +174,30 @@ public final class Grants {
     }
   }
 
+  private void requireNotLastRoleManager(Role deleted) {
+    boolean managesRoles = deleted.permissions()
+        .contains(Permission.ROLES_MANAGE);
+    boolean anotherManages = roles.stream()
+        .filter(role -> !role.id().equals(deleted.id()))
+        .anyMatch(role -> role.permissions().contains(Permission.ROLES_MANAGE));
+    if (managesRoles && !anotherManages) {
+      throw AccessError.lastAdminRole(
+          "Este é o último papel que administra papéis neste espaço");
+    }
+  }
+
+  private static void requireUnused(Role deleted,
+      Collection<Membership> members) {
+    boolean inUse = members.stream()
+        .anyMatch(member -> member.roles().contains(deleted.id()));
+    if (inUse) {
+      throw AccessError.roleInUse(
+          "O papel está atribuído a membros; tire-o deles antes de excluir");
+    }
+  }
+
   private static AccessError notParticipating() {
-    return AccessError.forbidden("Você não participa deste workspace");
+    return AccessError.forbidden("Você não participa deste espaço");
   }
 
   private Optional<Role> role(RoleId id) {

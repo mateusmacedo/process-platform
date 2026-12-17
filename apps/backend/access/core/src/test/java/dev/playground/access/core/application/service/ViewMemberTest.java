@@ -67,4 +67,11 @@ class ViewMemberTest {
     assertFails(Code.NOT_FOUND,
         viewMember.execute(ROOT, new WorkspaceId("w-unknown"), ANA));
   }
+
+  @Test
+  void reportsADeactivatedPersonAsNotParticipating() {
+    await(legal.people.changeActive(ANA, false));
+
+    assertFails(Code.NOT_FOUND, viewMember.execute(actor(BIA), ID, ANA));
+  }
 }

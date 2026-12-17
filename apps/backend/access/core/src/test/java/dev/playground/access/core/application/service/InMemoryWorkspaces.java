@@ -1,10 +1,13 @@
 package dev.playground.access.core.application.service;
 
+import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.Role;
 import dev.playground.access.core.domain.model.Workspace;
+import dev.playground.access.core.domain.model.WorkspaceDeleted;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.access.core.domain.port.out.Workspaces;
 import io.smallrye.mutiny.Uni;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -19,6 +22,7 @@ class InMemoryWorkspaces implements Workspaces {
       .thenComparing(workspace -> workspace.id().value());
 
   private final Map<WorkspaceId, Workspace> stored = new LinkedHashMap<>();
+  private final List<WorkspaceDeleted> deletions = new ArrayList<>();
   private final InMemoryRoles roles;
 
   InMemoryWorkspaces(InMemoryRoles roles) {
@@ -34,7 +38,30 @@ class InMemoryWorkspaces implements Workspaces {
 
   @Override
   public Uni<Workspace> find(WorkspaceId id) {
-    return Uni.createFrom().item(() -> stored.get(id));
+    return Uni.createFrom().item(() -> present(stored.get(id)));
+  }
+
+  @Override
+  public Uni<Workspace> save(Workspace workspace) {
+    return Uni.createFrom().item(() -> {
+      Workspace current = stored.get(workspace.id());
+      if (current == null || workspace.version() != current.version()) {
+        throw AccessError.conflict("O espaço mudou desde a leitura");
+      }
+      Workspace saved = new Workspace(workspace.id(), workspace.name(),
+          current.version() + 1, workspace.deleted());
+      stored.put(saved.id(), saved);
+      return saved;
+    });
+  }
+
+  @Override
+  public Uni<Workspace> delete(Workspace deleted, WorkspaceDeleted fact) {
+    return save(deleted).invoke(saved -> deletions.add(fact));
+  }
+
+  List<WorkspaceDeleted> deletions() {
+    return List.copyOf(deletions);
   }
 
   @Override
@@ -56,11 +83,16 @@ class InMemoryWorkspaces implements Workspaces {
     });
   }
 
+  private static Workspace present(Workspace workspace) {
+    return workspace == null || workspace.deleted() ? null : workspace;
+  }
+
   void forget(WorkspaceId id) {
     stored.remove(id);
   }
 
   private List<Workspace> byName() {
-    return stored.values().stream().sorted(BY_NAME).toList();
+    return stored.values().stream().filter(workspace -> !workspace.deleted())
+        .sorted(BY_NAME).toList();
   }
 }

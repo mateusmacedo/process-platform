@@ -1,5 +1,6 @@
 package dev.playground.access.adapters.in.rest;
 
+import dev.playground.access.adapters.out.identity.InMemoryIdentityAdministration;
 import dev.playground.access.adapters.out.persistence.InMemoryMemberships;
 import dev.playground.access.adapters.out.persistence.InMemoryPeople;
 import dev.playground.access.adapters.out.persistence.InMemoryRoles;
@@ -15,6 +16,7 @@ import dev.playground.access.core.domain.model.RoleId;
 import dev.playground.access.core.domain.model.Workspace;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
 
@@ -24,13 +26,17 @@ public class AccessSeeds {
   static final String ISSUER = "https://issuer.test/pool";
 
   private final InMemoryPeople people;
+  private final InMemoryIdentityAdministration identities;
   private final InMemoryWorkspaces workspaces;
   private final InMemoryRoles roles;
   private final InMemoryMemberships memberships;
 
-  AccessSeeds(InMemoryPeople people, InMemoryWorkspaces workspaces,
-      InMemoryRoles roles, InMemoryMemberships memberships) {
+  AccessSeeds(InMemoryPeople people,
+      InMemoryIdentityAdministration identities,
+      InMemoryWorkspaces workspaces, InMemoryRoles roles,
+      InMemoryMemberships memberships) {
     this.people = people;
+    this.identities = identities;
     this.workspaces = workspaces;
     this.roles = roles;
     this.memberships = memberships;
@@ -44,7 +50,40 @@ public class AccessSeeds {
     Person person = new Person(new PersonId(newId()),
         new Profile(name, email));
     ExternalIdentity identity = new ExternalIdentity(ISSUER, "sub-" + newId());
+    identities.enroll(identity, person.profile());
     return people.register(person, identity).await().indefinitely().id();
+  }
+
+  PersonId registered(ExternalIdentity identity) {
+    return people.findByIdentity(identity).await().indefinitely().id();
+  }
+
+  boolean active(PersonId person) {
+    return people.find(person).await().indefinitely().active();
+  }
+
+  void markInactive(PersonId person) {
+    people.changeActive(person, false).await().indefinitely();
+  }
+
+  boolean disabledAtTheProvider(PersonId person) {
+    return identities.isDisabled(identityOf(person));
+  }
+
+  boolean sessionsEndedAtTheProvider(PersonId person) {
+    return identities.hasEndedSessions(identityOf(person));
+  }
+
+  private ExternalIdentity identityOf(PersonId person) {
+    return people.identityOf(person).await().indefinitely();
+  }
+
+  void platformAdmin(PersonId person) {
+    identities.addToGroup(identityOf(person));
+  }
+
+  void reset() {
+    identities.reset();
   }
 
   WorkspaceId workspace(String name) {
@@ -54,12 +93,35 @@ public class AccessSeeds {
     return id;
   }
 
-  void member(WorkspaceId workspace, PersonId person, Permission granted) {
-    Role role = roles.save(workspace,
+  RoleId role(WorkspaceId workspace, Permission granted) {
+    return roles.save(workspace,
         Role.create(new RoleId(newId()), "Papel de teste", Set.of(granted)))
+        .await().indefinitely().id();
+  }
+
+  void member(WorkspaceId workspace, PersonId person, Permission granted) {
+    RoleId role = role(workspace, granted);
+    memberships.save(Membership.create(workspace, person, Set.of(role)))
         .await().indefinitely();
-    memberships.save(Membership.create(workspace, person, Set.of(role.id())))
-        .await().indefinitely();
+  }
+
+  void invited(ExternalIdentity identity, String email, WorkspaceId workspace,
+      RoleId role) {
+    Person person = Person.invited(new PersonId(newId()),
+        new Profile("", email));
+    identities.enroll(identity, person.profile());
+    people.register(person, identity).await().indefinitely();
+    memberships.save(Membership.invite(workspace, person.id(), Set.of(role),
+        Instant.parse("2026-12-17T10:00:00Z"))).await().indefinitely();
+  }
+
+  boolean pending(WorkspaceId workspace, PersonId person) {
+    return memberships.find(workspace, person).await().indefinitely()
+        .pending();
+  }
+
+  boolean providerKnows(String email) {
+    return identities.knows(email);
   }
 
   static String uniqueName(String prefix) {

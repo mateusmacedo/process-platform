@@ -34,6 +34,17 @@ class InMemoryRoles implements Roles {
     });
   }
 
+  @Override
+  public Uni<Void> delete(WorkspaceId workspace, Role role) {
+    return Uni.createFrom().voidItem().invoke(() -> {
+      Role current = of(workspace).get(role.id());
+      if (current == null || current.version() != role.version()) {
+        throw AccessError.conflict("O papel mudou desde a leitura");
+      }
+      of(workspace).remove(role.id());
+    });
+  }
+
   private Map<RoleId, Role> of(WorkspaceId workspace) {
     return stored.computeIfAbsent(workspace, key -> new LinkedHashMap<>());
   }

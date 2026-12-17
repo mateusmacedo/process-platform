@@ -10,6 +10,7 @@ import java.util.List;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
+import software.amazon.awssdk.enhanced.dynamodb.model.DeleteItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
 
 @ApplicationScoped
@@ -38,5 +39,17 @@ public class DynamoRoles implements Roles {
         .replaceWith(new Role(role.id(), role.name(), role.permissions(),
             role.version() + 1));
     return AccessTable.refusingStaleVersion(write, "O papel");
+  }
+
+  @Override
+  public Uni<Void> delete(WorkspaceId workspace, Role role) {
+    DeleteItemEnhancedRequest ifUnchanged = DeleteItemEnhancedRequest.builder()
+        .key(AccessTable.key(AccessTable.workspace(workspace),
+            AccessTable.ROLE_PREFIX + role.id().value()))
+        .conditionExpression(AccessTable.versionIs(role.version())).build();
+    Uni<Void> remove = Uni.createFrom()
+        .completionStage(() -> roles.deleteItem(ifUnchanged))
+        .replaceWithVoid();
+    return AccessTable.refusingStaleVersion(remove, "O papel");
   }
 }

@@ -10,22 +10,30 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.access.core.AccessError;
+import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.Role;
 import dev.playground.access.core.domain.model.RoleId;
 import dev.playground.access.core.domain.model.Workspace;
+import dev.playground.access.core.domain.model.WorkspaceDeleted;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.access.core.domain.port.out.Workspaces;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
+import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
 class DynamoWorkspacesTest {
 
@@ -34,9 +42,22 @@ class DynamoWorkspacesTest {
   private static final Workspace SALES = new Workspace(new WorkspaceId("w-2"),
       "Vendas");
 
+  private static final Instant NOW = Instant.parse("2026-12-17T01:42:08Z");
+  private static final WorkspaceDeleted FACT = new WorkspaceDeleted(
+      LEGAL.id(), new PersonId("p-ana"), NOW, "req-1");
+
   private final MockedDynamo dynamo = new MockedDynamo();
   private final DynamoWorkspaces workspaces = new DynamoWorkspaces(
-      dynamo.enhanced, MockedDynamo.CONFIG);
+      dynamo.enhanced, MockedDynamo.CONFIG,
+      new WorkspaceOutbox(Clock.fixed(NOW, ZoneOffset.UTC), () -> "evt-1"));
+
+  private static TransactionCanceledException canceled(String... codes) {
+    List<CancellationReason> reasons = Arrays.stream(codes)
+        .map(code -> CancellationReason.builder().code(code).build())
+        .toList();
+    return TransactionCanceledException.builder().message("canceled")
+        .cancellationReasons(reasons).build();
+  }
 
   private static QueryResponse page(Map<String, AttributeValue> lastKey,
       Workspace... found) {
@@ -70,8 +91,8 @@ class DynamoWorkspacesTest {
         .map(TransactWriteItem::put).toList();
     assertEquals(List.of("META", "ROLE#r-admin"),
         written.stream().map(put -> put.item().get("sk").s()).toList());
-    assertEquals("attribute_not_exists(pk)",
-        written.getFirst().conditionExpression());
+    assertTrue(written.getFirst().conditionExpression()
+        .contains("attribute_not_exists(pk)"));
     assertEquals("WORKSPACES", written.getFirst().item().get("gsi1pk").s());
     assertEquals("1", written.getLast().item().get("version").n());
   }
@@ -84,6 +105,141 @@ class DynamoWorkspacesTest {
 
     assertEquals("NAME#jurídico#w-1", dynamo.transaction().transactItems()
         .getFirst().put().item().get("gsi1sk").s());
+  }
+
+  @Test
+  void savesTheRenamedWorkspaceBumpingItsVersionAndItsIndexKey() {
+    dynamo.acceptsWrites();
+    Workspace read = new Workspace(LEGAL.id(), "Contencioso", 2);
+
+    Workspace saved = await(workspaces.save(read));
+
+    assertEquals(new Workspace(LEGAL.id(), "Contencioso", 3), saved);
+    Map<String, AttributeValue> item = dynamo.put().item();
+    assertEquals("3", item.get("version").n());
+    assertEquals("Contencioso", item.get("name").s());
+    assertEquals("NAME#contencioso#w-1", item.get("gsi1sk").s());
+  }
+
+  @Test
+  void savesAWorkspaceWithoutAVersionAsItsFirstVersion() {
+    dynamo.acceptsWrites();
+
+    assertEquals(1, await(workspaces.save(LEGAL)).version());
+    assertEquals("1", dynamo.put().item().get("version").n());
+  }
+
+  @Test
+  void deletesInOneTransactionTheMarkedWorkspaceAndTheOutboxItem() {
+    dynamo.acceptsWrites();
+    Workspace read = new Workspace(LEGAL.id(), LEGAL.name(), 2);
+
+    Workspace saved = await(workspaces.delete(read.markedDeleted(), FACT));
+
+    assertEquals(new Workspace(LEGAL.id(), LEGAL.name(), 3, true), saved);
+    List<Put> written = dynamo.transaction().transactItems().stream()
+        .map(TransactWriteItem::put).toList();
+    assertEquals(2, written.size());
+    Map<String, AttributeValue> item = written.getFirst().item();
+    assertEquals("WORKSPACE#w-1", item.get("pk").s());
+    assertEquals("3", item.get("version").n());
+    assertTrue(item.get("deleted").bool());
+    assertFalse(item.containsKey("gsi1pk"));
+    assertFalse(item.containsKey("gsi1sk"));
+    assertTrue(written.getFirst().expressionAttributeValues().containsValue(
+        AttributeValue.fromN("2")));
+  }
+
+  @Test
+  void writesTheDeletionFactAsAPendingOutboxItemInTheEnvelope() {
+    dynamo.acceptsWrites();
+    Workspace read = new Workspace(LEGAL.id(), LEGAL.name(), 2);
+
+    await(workspaces.delete(read.markedDeleted(), FACT));
+
+    Put outbox = dynamo.transaction().transactItems().getLast().put();
+    Map<String, AttributeValue> event = outbox.item();
+    assertEquals("access-test", outbox.tableName());
+    assertEquals("WS#w-1#OUTBOX#evt-1", event.get("pk").s());
+    assertEquals("EVENT", event.get("sk").s());
+    assertEquals("WS#w-1#OUTBOX", event.get("gsi3pk").s());
+    assertEquals("workspace.deleted.v1", event.get("type").s());
+    assertEquals("w-1", event.get("workspaceId").s());
+    assertEquals("w-1", event.get("aggregateId").s());
+    assertEquals("3", event.get("aggregateVersion").n());
+    assertEquals("p-ana", event.get("actor").s());
+    assertEquals("req-1", event.get("correlationId").s());
+    assertEquals("req-1", event.get("causationId").s());
+    assertEquals("access", event.get("origin").s());
+    assertEquals("2026-12-17T01:42:08Z", event.get("occurredAt").s());
+    assertEquals("{\"workspaceId\":\"w-1\",\"deletedBy\":\"p-ana\"}",
+        event.get("body").s());
+    assertEquals(Long.toString(NOW.plus(WorkspaceOutbox.LIFETIME)
+        .getEpochSecond()), event.get("expiresAt").n());
+    assertNull(outbox.conditionExpression());
+  }
+
+  @Test
+  void refusesToDeleteAWorkspaceChangedSinceItWasRead() {
+    dynamo.refusesWrites(canceled("ConditionalCheckFailed", "None"));
+
+    AccessError refused = assertThrows(AccessError.class,
+        () -> await(workspaces.delete(LEGAL.markedDeleted(), FACT)));
+    assertEquals(AccessError.Code.CONFLICT, refused.code());
+  }
+
+  @Test
+  void reportsADeletionDisputedByAnotherTransactionAsAConflict() {
+    dynamo.refusesWrites(canceled("None", "TransactionConflict"));
+
+    AccessError refused = assertThrows(AccessError.class,
+        () -> await(workspaces.delete(LEGAL.markedDeleted(), FACT)));
+    assertEquals(AccessError.Code.CONFLICT, refused.code());
+  }
+
+  @Test
+  void letsAnotherCancellationOfTheDeletionThrough() {
+    TransactionCanceledException other = canceled("None",
+        "ConditionalCheckFailed");
+    dynamo.refusesWrites(other);
+
+    TransactionCanceledException raised = assertThrows(
+        TransactionCanceledException.class,
+        () -> await(workspaces.delete(LEGAL.markedDeleted(), FACT)));
+    assertEquals(other.cancellationReasons(), raised.cancellationReasons());
+  }
+
+  @Test
+  void findsNothingForADeletedWorkspace() {
+    dynamo.reads(row(WorkspaceItem.class,
+        WorkspaceItem.of(new Workspace(LEGAL.id(), LEGAL.name(), 3, true))));
+
+    assertNull(await(workspaces.find(LEGAL.id())));
+  }
+
+  @Test
+  void findsTheWorkspaceOfAnItemWrittenBeforeTheDeletedMarkExisted() {
+    dynamo.reads(row(WorkspaceItem.class, WorkspaceItem.of(LEGAL)));
+
+    assertFalse(await(workspaces.find(LEGAL.id())).deleted());
+  }
+
+  @Test
+  void findsTheVersionOfAWorkspaceThatHasOne() {
+    Workspace versioned = new Workspace(LEGAL.id(), LEGAL.name(), 4);
+    dynamo.reads(row(WorkspaceItem.class, WorkspaceItem.of(versioned)));
+
+    assertEquals(4, await(workspaces.find(LEGAL.id())).version());
+  }
+
+  @Test
+  void refusesAWorkspaceChangedSinceItWasRead() {
+    dynamo.refusesWrites(
+        ConditionalCheckFailedException.builder().message("stale").build());
+
+    AccessError refused = assertThrows(AccessError.class,
+        () -> await(workspaces.save(LEGAL)));
+    assertEquals(AccessError.Code.CONFLICT, refused.code());
   }
 
   @Test

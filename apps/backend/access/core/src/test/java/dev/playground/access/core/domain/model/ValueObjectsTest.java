@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.AccessError.Code;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -141,10 +142,47 @@ class ValueObjectsTest {
   }
 
   @Test
+  void workspaceDeletedRejectsMissingPartsOrBlankCorrelation() {
+    Instant now = Instant.parse("2026-12-17T01:42:08Z");
+    assertThrows(NullPointerException.class,
+        () -> new WorkspaceDeleted(null, ANA, now, "req"));
+    assertThrows(NullPointerException.class,
+        () -> new WorkspaceDeleted(WORKSPACE, null, now, "req"));
+    assertThrows(NullPointerException.class,
+        () -> new WorkspaceDeleted(WORKSPACE, ANA, null, "req"));
+    assertThrows(NullPointerException.class,
+        () -> new WorkspaceDeleted(WORKSPACE, ANA, now, null));
+    assertThrows(IllegalArgumentException.class,
+        () -> new WorkspaceDeleted(WORKSPACE, ANA, now, " "));
+  }
+
+  @Test
   void errorCodesAreStable() {
     assertEquals("invalid_input", AccessError.invalidInput("x").code().value());
     assertEquals("forbidden", AccessError.forbidden("x").code().value());
     assertEquals("not_found", AccessError.notFound("x").code().value());
     assertEquals("conflict", AccessError.conflict("x").code().value());
+  }
+
+  @Test
+  void keepsThePersonStateWhenSyncingTheProfile() {
+    Person inactive = new Person(ANA, new Profile("Ana", "ana@example.com"),
+        false);
+
+    Person synced = inactive.syncedWith(new Profile("Ana Maria",
+        "ana@example.com"));
+
+    assertFalse(synced.active());
+  }
+
+  @Test
+  void startsActiveAndRefusesToActWhenInactive() {
+    Person ana = new Person(ANA, new Profile("Ana", "ana@example.com"));
+
+    assertTrue(ana.active());
+    ana.requireActive();
+    AccessError refused = assertThrows(AccessError.class,
+        () -> new Person(ANA, ana.profile(), false).requireActive());
+    assertEquals(Code.PERSON_INACTIVE, refused.code());
   }
 }

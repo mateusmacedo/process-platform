@@ -16,23 +16,60 @@ public class PersonItem {
   private String personId;
   private String name;
   private String email;
+  private Boolean active;
+  private Boolean awaitingFirstLogin;
 
   static Key key(PersonId id) {
     return AccessTable.key(AccessTable.person(id), AccessTable.PROFILE);
   }
 
   static PersonItem of(Person person) {
-    PersonItem item = new PersonItem();
-    item.pk = AccessTable.person(person.id());
-    item.sk = AccessTable.PROFILE;
+    PersonItem item = keyed(person.id());
+    item.personId = person.id().value();
+    item.name = person.profile().name();
+    item.email = person.profile().email();
+    item.active = person.active();
+    item.awaitingFirstLogin = person.awaitingFirstLogin() ? true : null;
+    return item;
+  }
+
+  // WHY: só o perfil, sem o estado ativo: com `ignoreNulls`, a atualização
+  // grava o nome e o e-mail e não desfaz uma desativação que aconteceu entre a
+  // leitura da pessoa e a gravação.
+  static PersonItem profileOf(Person person) {
+    PersonItem item = keyed(person.id());
     item.personId = person.id().value();
     item.name = person.profile().name();
     item.email = person.profile().email();
     return item;
   }
 
+  static PersonItem activeOf(PersonId id, boolean active) {
+    PersonItem item = keyed(id);
+    item.active = active;
+    return item;
+  }
+
+  static PersonItem firstLoginDoneOf(PersonId id) {
+    PersonItem item = keyed(id);
+    item.awaitingFirstLogin = false;
+    return item;
+  }
+
+  private static PersonItem keyed(PersonId id) {
+    PersonItem item = new PersonItem();
+    item.pk = AccessTable.person(id);
+    item.sk = AccessTable.PROFILE;
+    return item;
+  }
+
+  // NOTE: a pessoa gravada antes do estado ativo existir não tem o atributo, e
+  // vale como ativa; sem o atributo da espera pelo primeiro acesso, a pessoa
+  // não espera por ele.
   Person toPerson() {
-    return new Person(new PersonId(personId), new Profile(name, email));
+    return new Person(new PersonId(personId), new Profile(name, email),
+        active == null || active,
+        awaitingFirstLogin != null && awaitingFirstLogin);
   }
 
   @DynamoDbPartitionKey
@@ -75,5 +112,21 @@ public class PersonItem {
 
   public void setEmail(String email) {
     this.email = email;
+  }
+
+  public Boolean getActive() {
+    return active;
+  }
+
+  public void setActive(Boolean active) {
+    this.active = active;
+  }
+
+  public Boolean getAwaitingFirstLogin() {
+    return awaitingFirstLogin;
+  }
+
+  public void setAwaitingFirstLogin(Boolean awaitingFirstLogin) {
+    this.awaitingFirstLogin = awaitingFirstLogin;
   }
 }

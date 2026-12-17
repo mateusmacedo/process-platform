@@ -3,18 +3,26 @@ package dev.playground.access.adapters.in.rest;
 import dev.playground.access.core.application.service.WorkspaceMember;
 import dev.playground.access.core.domain.model.RoleId;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * NOTE: {@code name} e {@code email} são os que o provedor de identidade
- * informou no último login da pessoa, e podem vir vazios.
+ * informou no último login da pessoa, e podem vir vazios. {@code status} é
+ * {@code active} ou {@code pending}, o convite que a pessoa ainda não
+ * aceitou entrando; {@code invitedAt} é a data do convite, ou {@code null} em
+ * quem nunca foi convidado.
  */
 public record MemberResponse(String personId, String name, String email,
-    List<String> roles) {
+    List<String> roles, String status, String invitedAt) {
 
   static MemberResponse of(WorkspaceMember member) {
     return new MemberResponse(member.membership().person().value(),
         member.profile().name(), member.profile().email(),
         member.membership().roles().stream().map(RoleId::value).sorted()
-            .toList());
+            .toList(),
+        member.membership().status().name().toLowerCase(Locale.ROOT),
+        member.membership().invitedAt() == null
+            ? null
+            : member.membership().invitedAt().toString());
   }
 }

@@ -16,6 +16,7 @@ public class ErrorMapper {
   private static final int FORBIDDEN = 403;
   private static final int NOT_FOUND = 404;
   private static final int CONFLICT = 409;
+  private static final int SERVICE_UNAVAILABLE = 503;
 
   @ServerExceptionMapper
   public Response domain(AccessError error, HttpHeaders headers) {
@@ -26,9 +27,13 @@ public class ErrorMapper {
   private static int statusOf(AccessError.Code code) {
     return switch (code) {
       case INVALID_INPUT -> BAD_REQUEST;
-      case FORBIDDEN -> FORBIDDEN;
-      case NOT_FOUND -> NOT_FOUND;
-      case CONFLICT -> CONFLICT;
+      case FORBIDDEN, PERSON_INACTIVE -> FORBIDDEN;
+      case NOT_FOUND, IDENTITY_NOT_FOUND -> NOT_FOUND;
+      case CONFLICT, ALREADY_MEMBER, ROLE_IN_USE, LAST_ADMIN_ROLE,
+          LAST_PLATFORM_ADMIN,
+          ALREADY_INACTIVE, ALREADY_ACTIVE, IDENTITY_EXISTS ->
+        CONFLICT;
+      case IDENTITY_UNAVAILABLE -> SERVICE_UNAVAILABLE;
     };
   }
 }

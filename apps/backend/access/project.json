@@ -4,11 +4,25 @@
   "projectType": "application",
   "tags": ["type:app", "stack:java", "platform:serverless", "scope:access"],
   "targets": {
+    "flociTest": {
+      "cache": false,
+      "dependsOn": [],
+      "options": {
+        "excludeDependsOn": false
+      }
+    },
     "smoke": {
       "executor": "nx:run-commands",
       "cache": false,
       "options": {
         "command": "bash {projectRoot}/scripts/smoke-local.sh"
+      }
+    },
+    "smoke:workspace-deletion": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash {projectRoot}/scripts/smoke-workspace-deletion.sh"
       }
     }
   }

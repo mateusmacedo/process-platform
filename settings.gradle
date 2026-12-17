@@ -79,3 +79,6 @@ project(':run-worker').projectDir =
 include ':process-document'
 project(':process-document').projectDir =
     file('packages/process-document')
+include ':access-consumer'
+project(':access-consumer').projectDir =
+    file('apps/backend/access/consumer')

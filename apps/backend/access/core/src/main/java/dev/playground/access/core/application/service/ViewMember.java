@@ -2,6 +2,7 @@ package dev.playground.access.core.application.service;
 
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.Actor;
+import dev.playground.access.core.domain.model.Person;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.access.core.domain.port.out.Memberships;
@@ -37,6 +38,13 @@ public final class ViewMember {
         .ifNull()
         .failWith(() -> AccessError.notFound("Membro não encontrado"))
         .flatMap(membership -> people.find(person)
+            .invoke(ViewMember::requireActive)
             .map(found -> WorkspaceMember.of(membership, found)));
+  }
+
+  private static void requireActive(Person found) {
+    if (found != null && !found.active()) {
+      throw AccessError.notFound("Membro não encontrado");
+    }
   }
 }

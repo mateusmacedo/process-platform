@@ -28,6 +28,20 @@ public class InMemoryPeople implements People {
   }
 
   @Override
+  public Uni<Person> findByEmail(String email) {
+    return Uni.createFrom().item(() -> people.values().stream()
+        .filter(person -> person.profile().email().equalsIgnoreCase(email))
+        .findFirst().orElse(null));
+  }
+
+  @Override
+  public Uni<ExternalIdentity> identityOf(PersonId id) {
+    return Uni.createFrom().item(() -> links.entrySet().stream()
+        .filter(link -> link.getValue().equals(id))
+        .map(Map.Entry::getKey).findFirst().orElse(null));
+  }
+
+  @Override
   public Uni<Person> register(Person person, ExternalIdentity identity) {
     return Uni.createFrom().item(() -> {
       PersonId linked = links.putIfAbsent(identity, person.id());
@@ -66,8 +80,37 @@ public class InMemoryPeople implements People {
   public Uni<Person> updateProfile(Person person) {
     return Uni.createFrom().item(() -> {
       profileUpdates++;
-      people.put(person.id(), person);
-      return person;
+      Person stored = people.get(person.id());
+      boolean active = stored == null || stored.active();
+      boolean waiting = stored != null && stored.awaitingFirstLogin();
+      Person updated = new Person(person.id(), person.profile(), active,
+          waiting);
+      people.put(person.id(), updated);
+      return updated;
+    });
+  }
+
+  @Override
+  public Uni<Boolean> changeActive(PersonId id, boolean active) {
+    return Uni.createFrom().item(() -> {
+      Person stored = people.get(id);
+      if (stored == null || stored.active() == active) {
+        return false;
+      }
+      people.put(id, new Person(id, stored.profile(), active,
+          stored.awaitingFirstLogin()));
+      return true;
+    });
+  }
+
+  @Override
+  public Uni<Void> confirmFirstLogin(PersonId id) {
+    return Uni.createFrom().item(() -> {
+      Person stored = people.get(id);
+      if (stored != null) {
+        people.put(id, new Person(id, stored.profile(), stored.active()));
+      }
+      return null;
     });
   }
 }

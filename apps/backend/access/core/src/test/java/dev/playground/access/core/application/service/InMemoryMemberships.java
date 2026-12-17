@@ -34,8 +34,7 @@ class InMemoryMemberships implements Memberships {
   public Uni<Membership> save(Membership membership) {
     return Uni.createFrom().item(() -> {
       long savedVersion = requireCurrentVersion(membership);
-      Membership saved = new Membership(membership.workspace(),
-          membership.person(), membership.roles(), savedVersion + 1);
+      Membership saved = membership.savedAs(savedVersion + 1);
       stored.remove(current(membership.workspace(), membership.person()));
       stored.add(saved);
       return saved;

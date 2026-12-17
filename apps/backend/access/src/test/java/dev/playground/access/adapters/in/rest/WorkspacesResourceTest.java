@@ -13,6 +13,7 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
 import dev.playground.access.adapters.out.persistence.InMemoryRoles;
+import dev.playground.access.adapters.out.persistence.InMemoryWorkspaces;
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.Permission;
 import io.quarkus.test.junit.QuarkusTest;
@@ -43,9 +44,13 @@ class WorkspacesResourceTest {
   @Inject
   InMemoryRoles roles;
 
+  @Inject
+  InMemoryWorkspaces workspaces;
+
   @AfterEach
   void forgetInjectedFailures() {
     roles.failNextSave(null);
+    workspaces.failNextSave(null);
   }
 
   @Test
@@ -294,6 +299,72 @@ class WorkspacesResourceTest {
         .body(not(containsString("tabela")));
   }
 
+  @Test
+  void renamesAWorkspaceAndShowsTheNewName() {
+    String workspace = createWorkspace();
+    String name = AccessSeeds.uniqueName("Renomeado");
+
+    given().contentType(ContentType.JSON).body(Map.of("name", name)).when()
+        .patch("/workspaces/" + workspace).then().statusCode(200)
+        .body("id", is(workspace)).body("name", is(name))
+        .body("permissions", hasSize(Permission.all().size()));
+    given().when().get("/workspaces/" + workspace).then().statusCode(200)
+        .body("name", is(name));
+  }
+
+  @Test
+  void renamesAWorkspaceMoreThanOnce() {
+    String workspace = createWorkspace();
+
+    rename(workspace, "Primeiro").then().statusCode(200);
+    rename(workspace, "Segundo").then().statusCode(200).body("name",
+        is("Segundo"));
+  }
+
+  @Test
+  void refusesABlankNameOnRenamingNamingTheField() {
+    String workspace = createWorkspace();
+
+    rename(workspace, " ").then().statusCode(400)
+        .body("error.code", is("invalid_input"))
+        .body("error.fields.name", contains("name"));
+  }
+
+  @Test
+  void refusesANameLongerThanTheLimitOnRenaming() {
+    String workspace = createWorkspace();
+
+    rename(workspace, "x".repeat(81)).then().statusCode(400)
+        .body("error.fields.name", contains("name"));
+  }
+
+  @Test
+  void refusesAMissingBodyOnRenaming() {
+    String workspace = createWorkspace();
+
+    given().contentType(ContentType.JSON).when()
+        .patch("/workspaces/" + workspace).then().statusCode(400)
+        .body("error.code", is("invalid_input"));
+  }
+
+  @Test
+  void reportsAnUnknownWorkspaceOnRenamingToThePlatformAdmin() {
+    rename(UUID.randomUUID().toString(), "Fantasma").then().statusCode(404)
+        .body("error.code", is("not_found"))
+        .body("error.message", is("Workspace não encontrado"));
+  }
+
+  @Test
+  void reportsAStaleRenameAsAConflict() {
+    String workspace = createWorkspace();
+    workspaces.failNextSave(
+        AccessError.conflict("O espaço mudou desde a leitura"));
+
+    rename(workspace, "Atrasado").then().statusCode(409)
+        .body("error.code", is("conflict"))
+        .body("error.message", is("O espaço mudou desde a leitura"));
+  }
+
   private static String createWorkspace() {
     return given().contentType(ContentType.JSON)
         .body(Map.of("name", AccessSeeds.uniqueName("Workspace"))).when()
@@ -305,6 +376,11 @@ class WorkspacesResourceTest {
     return given().contentType(ContentType.JSON).body(role(name, permission))
         .when().post("/workspaces/" + workspace + "/roles").then()
         .statusCode(201).extract().path("id");
+  }
+
+  private static Response rename(String workspace, String name) {
+    return given().contentType(ContentType.JSON).body(Map.of("name", name))
+        .when().patch("/workspaces/" + workspace);
   }
 
   private static Response assign(String workspace,

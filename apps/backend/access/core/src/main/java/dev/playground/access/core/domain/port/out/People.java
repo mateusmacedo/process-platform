@@ -17,7 +17,16 @@ import java.util.Objects;
  * chegou antes, a que já estava lá. {@code find} emite {@code null} quando o id
  * não tem pessoa. {@code search} acha quem tem o texto no nome ou no e-mail,
  * sem diferenciar maiúsculas, e devolve até {@code limit} pessoas por página;
- * o cursor da página seguinte é {@code null} na última.
+ * o cursor da página seguinte é {@code null} na última. {@code identityOf}
+ * emite a identidade externa a que a pessoa foi vinculada, ou {@code null}
+ * quando o id não tem pessoa ou a pessoa não tem vínculo gravado.
+ * {@code updateProfile} grava só o nome e o e-mail e deixa o estado ativo como
+ * está. {@code changeActive} muda o estado ativo da pessoa de forma
+ * condicional e emite {@code true} quando mudou, ou {@code false} quando ela
+ * já estava no estado pedido. {@code findByEmail} emite a pessoa cujo e-mail é
+ * este, sem diferenciar maiúsculas, ou {@code null}; a pessoa gravada antes de
+ * a busca existir não é achada por ela. {@code confirmFirstLogin} tira da
+ * pessoa a marca de quem ainda não entrou.
  */
 public interface People {
 
@@ -25,9 +34,17 @@ public interface People {
 
   Uni<Person> findByIdentity(ExternalIdentity identity);
 
+  Uni<Person> findByEmail(String email);
+
+  Uni<ExternalIdentity> identityOf(PersonId id);
+
   Uni<Person> register(Person person, ExternalIdentity identity);
 
   Uni<Person> updateProfile(Person person);
+
+  Uni<Boolean> changeActive(PersonId id, boolean active);
+
+  Uni<Void> confirmFirstLogin(PersonId id);
 
   Uni<Results> search(Search search);
 

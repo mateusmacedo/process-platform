@@ -1,6 +1,6 @@
 # access: instruções para agentes
 
-API de autorização em Java com Quarkus. São dois projetos do Nx: `access` (esta pasta, a aplicação Quarkus) e `access-core` (`core/`, o núcleo em Java puro). Este arquivo vale para os dois e também para os arquivos Gradle da raiz (`settings.gradle`, `build.gradle`, `gradle.properties` e o wrapper). As convenções comuns de serviço estão no [`AGENTS.md`](../AGENTS.md) de `apps/backend`; rotas, estrutura, dados e comandos, no [`README.md`](./README.md).
+API de autorização em Java com Quarkus. São três projetos do Nx: `access` (esta pasta, a aplicação Quarkus), `access-core` (`core/`, o núcleo em Java puro) e `access-consumer` (`consumer/`, o publicador da outbox, [ADR 0046](../../../docs/adr/0046-exclusao-de-workspace-e-evento-do-access.md)). Este arquivo vale para os dois e também para os arquivos Gradle da raiz (`settings.gradle`, `build.gradle`, `gradle.properties` e o wrapper). As convenções comuns de serviço estão no [`AGENTS.md`](../AGENTS.md) de `apps/backend`; rotas, estrutura, dados e comandos, no [`README.md`](./README.md).
 
 ## O que é só deste serviço
 

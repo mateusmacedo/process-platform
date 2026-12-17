@@ -12,6 +12,7 @@ import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.enhanced.dynamodb.model.DeleteItemEnhancedRequest;
+import software.amazon.awssdk.enhanced.dynamodb.model.GetItemEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
 
@@ -30,11 +31,15 @@ public class DynamoMemberships implements Memberships {
         TableSchema.fromBean(MembershipItem.class));
   }
 
+  // WHY: leitura forte, porque a autorização lê o vínculo logo depois de o
+  // primeiro acesso o ativar na mesma requisição, e uma leitura eventual podia
+  // devolver o vínculo ainda pendente.
   @Override
   public Uni<Membership> find(WorkspaceId workspace, PersonId person) {
-    return Uni.createFrom()
-        .completionStage(
-            () -> memberships.getItem(MembershipItem.key(workspace, person)))
+    GetItemEnhancedRequest strong = GetItemEnhancedRequest.builder()
+        .key(MembershipItem.key(workspace, person)).consistentRead(true)
+        .build();
+    return Uni.createFrom().completionStage(() -> memberships.getItem(strong))
         .onItem().ifNotNull().transform(MembershipItem::toMembership);
   }
 
@@ -62,9 +67,7 @@ public class DynamoMemberships implements Memberships {
     Uni<Membership> write = Uni.createFrom()
         .completionStage(
             () -> memberships.putItem(MembershipItem.of(membership)))
-        .replaceWith(new Membership(membership.workspace(),
-            membership.person(), membership.roles(),
-            membership.version() + 1));
+        .replaceWith(membership.savedAs(membership.version() + 1));
     return AccessTable.refusingStaleVersion(write, "O membro");
   }
 

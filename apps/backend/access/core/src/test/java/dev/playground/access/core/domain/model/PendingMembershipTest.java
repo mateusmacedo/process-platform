@@ -1,0 +1,145 @@
+package dev.playground.access.core.domain.model;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.playground.access.core.AccessError;
+import dev.playground.access.core.AccessError.Code;
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class PendingMembershipTest {
+
+  private static final Workspace LEGAL = new Workspace(new WorkspaceId("w-1"),
+      "Jurídico");
+  private static final Role MANAGER = Role.create(new RoleId("r-manager"),
+      "Gestor", EnumSet.of(Permission.MEMBERS_MANAGE, Permission.BOARDS_READ));
+  private static final Role READER = Role.create(new RoleId("r-reader"),
+      "Leitor", Set.of(Permission.BOARDS_READ));
+  private static final List<Role> ROLES = List.of(MANAGER, READER);
+  private static final PersonId ANA = new PersonId("p-ana");
+  private static final PersonId BIA = new PersonId("p-bia");
+  private static final Instant AT = Instant.parse("2026-12-17T10:00:00Z");
+
+  private static Membership pending() {
+    return Membership.invite(LEGAL.id(), BIA, Set.of(READER.id()), AT);
+  }
+
+  @Test
+  void aNewInvitationIsPendingAndUnsaved() {
+    Membership invited = pending();
+
+    assertTrue(invited.pending());
+    assertEquals(MembershipStatus.PENDING, invited.status());
+    assertEquals(AT, invited.invitedAt());
+    assertEquals(0, invited.version());
+  }
+
+  @Test
+  void aPendingMembershipNeedsTheDateOfTheInvitation() {
+    assertThrows(NullPointerException.class, () -> Membership.invite(
+        LEGAL.id(), BIA, Set.of(READER.id()), null));
+  }
+
+  @Test
+  void activatingKeepsTheRolesTheVersionAndTheDate() {
+    Membership saved = pending().savedAs(1);
+
+    Membership active = saved.activated();
+
+    assertFalse(active.pending());
+    assertEquals(saved.roles(), active.roles());
+    assertEquals(1, active.version());
+    assertEquals(AT, active.invitedAt());
+  }
+
+  @Test
+  void changingTheRolesOfAPendingMemberKeepsItPending() {
+    Membership changed = pending().withRoles(Set.of(MANAGER.id()));
+
+    assertTrue(changed.pending());
+    assertEquals(Set.of(MANAGER.id()), changed.roles());
+  }
+
+  @Test
+  void aMembershipCreatedTheUsualWayIsActiveWithoutDate() {
+    Membership member = Membership.create(LEGAL.id(), BIA,
+        Set.of(READER.id()));
+
+    assertEquals(MembershipStatus.ACTIVE, member.status());
+    assertEquals(null, member.invitedAt());
+  }
+
+  @Test
+  void aPendingMemberDoesNotParticipateUntilActivated() {
+    Actor bia = new Actor(BIA, false);
+
+    AccessError denied = assertThrows(AccessError.class,
+        () -> Grants.of(LEGAL, ROLES, bia, Optional.of(pending())));
+    assertEquals(Code.FORBIDDEN, denied.code());
+    assertThrows(AccessError.class, () -> Grants
+        .requireParticipation(bia, Optional.of(pending())));
+
+    Grants activated = Grants.of(LEGAL, ROLES, bia,
+        Optional.of(pending().activated()));
+    assertEquals(READER.permissions(), activated.held());
+  }
+
+  @Test
+  void thePlatformAdministratorIsNotAffectedByAPendingMembership() {
+    Grants grants = Grants.of(LEGAL, ROLES, new Actor(BIA, true),
+        Optional.of(pending()));
+
+    assertEquals(Permission.all(), grants.held());
+  }
+
+  @Test
+  void invitingNeedsMemberManagementAndOnlyGrantsWhatTheInviterHas() {
+    Grants manager = Grants.of(LEGAL, ROLES, new Actor(ANA, false),
+        Optional.of(Membership.create(LEGAL.id(), ANA, Set.of(MANAGER.id()))));
+    Grants reader = Grants.of(LEGAL, ROLES, new Actor(ANA, false),
+        Optional.of(Membership.create(LEGAL.id(), ANA, Set.of(READER.id()))));
+
+    Membership invited = manager.invitedMember(BIA, Set.of(READER.id()), AT);
+
+    assertTrue(invited.pending());
+    assertEquals(LEGAL.id(), invited.workspace());
+    assertEquals(Code.FORBIDDEN, assertThrows(AccessError.class,
+        () -> reader.invitedMember(BIA, Set.of(READER.id()), AT)).code());
+    assertEquals(Code.INVALID_INPUT, assertThrows(AccessError.class,
+        () -> manager.invitedMember(BIA, Set.of(new RoleId("r-nope")), AT))
+        .code());
+  }
+
+  @Test
+  void anInvitationAcceptsAProfileWithoutName() {
+    assertEquals(new Profile("", "bia@example.com"),
+        Profile.forInvitation(null, " bia@example.com "));
+    assertEquals(Code.INVALID_INPUT, assertThrows(AccessError.class,
+        () -> Profile.forInvitation("Bia", "bia")).code());
+    assertEquals(Code.INVALID_INPUT, assertThrows(AccessError.class,
+        () -> Profile.forInvitation("Bia", null)).code());
+    assertEquals(Code.INVALID_INPUT, assertThrows(AccessError.class,
+        () -> Profile.forInvitation("x".repeat(Profile.MAX_NAME_LENGTH + 1),
+            "bia@example.com"))
+        .code());
+  }
+
+  @Test
+  void anInvitedPersonWaitsForTheFirstLoginAndKeepsTheMarkWhenSynced() {
+    Person invited = Person.invited(BIA,
+        new Profile("Bia", "bia@example.com"));
+
+    assertTrue(invited.awaitingFirstLogin());
+    assertTrue(invited.syncedWith(new Profile("Bia Lima", "bia@example.com"))
+        .awaitingFirstLogin());
+    assertFalse(new Person(BIA, new Profile("Bia", "bia@example.com"))
+        .awaitingFirstLogin());
+  }
+}
