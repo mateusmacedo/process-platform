@@ -5,9 +5,8 @@ import { useId } from 'react';
 
 import type { RoleDraft } from '@/shared/api/access-api';
 import { ACCESS_NAME_MAX_LENGTH } from '@/shared/api/access-contract';
+import { permissionLabel } from '@/shared/api/permission-labels';
 import { CheckField } from '@/shared/ui/check-field';
-
-import { permissionLabel } from './permission-labels';
 
 export interface RoleFormProps {
   readonly catalog: readonly string[];

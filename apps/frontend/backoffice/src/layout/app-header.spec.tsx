@@ -187,6 +187,14 @@ describe('AppHeader', () => {
       expect(screen.getByText('Conta')).toBeTruthy();
     });
 
+    it('oferece o link "Perfil" no menu do usuário', () => {
+      renderHeader(sessionOf({}));
+
+      const link = screen.getByRole('link', { name: 'Perfil' });
+
+      expect(link.getAttribute('href')).toBe('/perfil');
+    });
+
     it('com signOut oferece "Sair" e chama a saída ao clicar', () => {
       const signOut = vi.fn();
       renderHeader(sessionOf({ signOut }));

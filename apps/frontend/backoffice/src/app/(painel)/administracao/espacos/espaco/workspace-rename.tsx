@@ -1,0 +1,117 @@
+'use client';
+
+import { CButton, CFormInput, CFormLabel } from '@coreui/react';
+import { useId, useState } from 'react';
+
+import { useSession } from '@/core/session/session-context';
+import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
+import { ACCESS_NAME_MAX_LENGTH } from '@/shared/api/access-contract';
+import { ConfirmModal } from '@/shared/ui/confirm-modal';
+import { useToast } from '@/shared/ui/toast';
+
+const CONFLICT = 409;
+
+export interface WorkspaceRenameProps {
+  readonly api: AccessApi;
+  readonly workspaceId: string;
+  readonly name: string;
+  readonly onChanged: () => void;
+}
+
+/** O botão que abre o diálogo de renomear o espaço; quem chama só o mostra a quem tem `workspace:manage`. */
+export function WorkspaceRename({
+  api,
+  workspaceId,
+  name,
+  onChanged,
+}: Readonly<WorkspaceRenameProps>) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <CButton
+        color="secondary"
+        onClick={() => setOpen(true)}
+        size="sm"
+        type="button"
+        variant="outline"
+      >
+        Renomear espaço
+      </CButton>
+      {open && (
+        <RenameDialog
+          api={api}
+          name={name}
+          onChanged={onChanged}
+          onClose={() => setOpen(false)}
+          workspaceId={workspaceId}
+        />
+      )}
+    </>
+  );
+}
+
+interface RenameDialogProps extends WorkspaceRenameProps {
+  readonly onClose: () => void;
+}
+
+function RenameDialog({
+  api,
+  workspaceId,
+  name,
+  onChanged,
+  onClose,
+}: Readonly<RenameDialogProps>) {
+  const inputId = useId();
+  const toast = useToast();
+  const session = useSession();
+  const [draft, setDraft] = useState(name);
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const save = async () => {
+    setSaving(true);
+    setFailure(null);
+    const result = await api.renameWorkspace({
+      workspaceId,
+      name: draft.trim(),
+    });
+    setSaving(false);
+    if (!result.ok) {
+      setFailure(accessErrorMessage(result.error));
+      if (result.error.status === CONFLICT) {
+        onChanged();
+      }
+      return;
+    }
+    toast.success(`Espaço renomeado para "${result.value.name}".`);
+    onClose();
+    onChanged();
+    session.recheck?.();
+  };
+
+  return (
+    <ConfirmModal
+      busy={saving}
+      confirmDisabled={draft.trim() === ''}
+      confirmLabel="Salvar nome"
+      onCancel={onClose}
+      onConfirm={save}
+      title="Renomear o espaço"
+      visible
+    >
+      <CFormLabel htmlFor={inputId}>Nome do espaço</CFormLabel>
+      <CFormInput
+        id={inputId}
+        maxLength={ACCESS_NAME_MAX_LENGTH}
+        onChange={(event) => setDraft(event.target.value)}
+        value={draft}
+      />
+      {failure && (
+        <div className="alert alert-danger mt-2 mb-0" role="alert">
+          {failure}
+        </div>
+      )}
+    </ConfirmModal>
+  );
+}

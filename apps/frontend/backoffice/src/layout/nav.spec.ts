@@ -1,4 +1,10 @@
-import { ANY_SESSION, buildNav, type NavItem, navItems } from './nav';
+import {
+  ANY_SESSION,
+  buildNav,
+  type NavItem,
+  navItems,
+  PLATFORM_ADMIN_ONLY,
+} from './nav';
 import { SAMPLE_NAV } from './nav-test-data';
 
 const names = (nav: NavItem[]) =>
@@ -38,8 +44,8 @@ function allLinks(items: readonly NavItem[]) {
 }
 
 describe('navItems', () => {
-  it('dá a todo item do menu uma permissão do catálogo do access ou ANY_SESSION', () => {
-    const allowed = [...PERMISSION_CATALOG, ANY_SESSION];
+  it('dá a todo item do menu uma permissão do catálogo do access, ANY_SESSION ou PLATFORM_ADMIN_ONLY', () => {
+    const allowed = [...PERMISSION_CATALOG, ANY_SESSION, PLATFORM_ADMIN_ONLY];
     const invalid = allLinks(navItems)
       .filter((link) => !allowed.includes(link.permission as string))
       .map((link) => link.href);
@@ -174,7 +180,7 @@ describe('navItems', () => {
     expect(tasks(buildNav(navItems, new Set(), true))).toBe(true);
   });
 
-  it('põe a gestão de espaços de trabalho e as conexões no grupo "Administração"', () => {
+  it('põe espaços de trabalho, conexões e pessoas no grupo "Administração"', () => {
     const administration = navItems.find(
       (item) => item.kind === 'group' && item.name === 'Administração',
     );
@@ -192,6 +198,12 @@ describe('navItems', () => {
           name: 'Conexões',
           href: '/administracao/conexoes',
           permission: 'workspace:manage',
+        },
+        {
+          kind: 'link',
+          name: 'Pessoas',
+          href: '/administracao/pessoas',
+          permission: PLATFORM_ADMIN_ONLY,
         },
       ],
     });

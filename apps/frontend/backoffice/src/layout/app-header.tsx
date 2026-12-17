@@ -21,6 +21,7 @@ import {
   CHeaderNav,
   CHeaderToggler,
 } from '@coreui/react';
+import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 
 import { useSession } from '@/core/session/session-context';
@@ -156,6 +157,10 @@ export function AppHeader() {
                   </span>
                 )}
               </CDropdownHeader>
+              <CDropdownItem as={Link} href="/perfil">
+                <CIcon className="me-2" icon={cilUser} />
+                Perfil
+              </CDropdownItem>
               {signOut && (
                 <CDropdownItem as="button" onClick={signOut} type="button">
                   <CIcon className="me-2" icon={cilAccountLogout} />

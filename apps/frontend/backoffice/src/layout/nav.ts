@@ -23,13 +23,19 @@ export interface NavTitle {
 /** Marcador de item que serve a qualquer sessão, sem permissão do catálogo do `access`. */
 export const ANY_SESSION = 'any-session';
 
+/** Marcador de item que só quem administra a plataforma vê e abre, sem permissão do catálogo do `access`. */
+export const PLATFORM_ADMIN_ONLY = 'platform-admin-only';
+
 export interface NavLink {
   readonly kind: 'link';
   readonly name: string;
   readonly href: string;
   readonly icon?: NavIcon;
   readonly badge?: NavBadge;
-  /** Permissão do catálogo do `access`, ou `ANY_SESSION` para o item que qualquer sessão abre. */
+  /**
+   * Permissão do catálogo do `access`, `ANY_SESSION` para o item que qualquer sessão abre ou `PLATFORM_ADMIN_ONLY`
+   * para o que só quem administra a plataforma abre.
+   */
   readonly permission: string;
 }
 
@@ -113,6 +119,12 @@ export const navItems: readonly NavItem[] = [
         href: '/administracao/conexoes',
         permission: 'workspace:manage',
       },
+      {
+        kind: 'link',
+        name: 'Pessoas',
+        href: '/administracao/pessoas',
+        permission: PLATFORM_ADMIN_ONLY,
+      },
     ],
   },
 ];
@@ -123,12 +135,22 @@ export interface NavAccess {
   readonly platformAdmin: boolean;
 }
 
-/** NOTE: quem administra a plataforma tem todas as permissões em qualquer workspace. */
+/**
+ * NOTE: quem administra a plataforma tem todas as permissões em qualquer workspace; o item `PLATFORM_ADMIN_ONLY` não
+ * é permissão de workspace, então nenhuma permissão da sessão o libera.
+ */
 function linkAllowance(access: NavAccess): (link: NavLink) => boolean {
-  return (link) =>
-    access.platformAdmin ||
-    link.permission === ANY_SESSION ||
-    access.permissions.has(link.permission);
+  return (link) => {
+    if (access.platformAdmin) {
+      return true;
+    }
+    if (link.permission === PLATFORM_ADMIN_ONLY) {
+      return false;
+    }
+    return (
+      link.permission === ANY_SESSION || access.permissions.has(link.permission)
+    );
+  };
 }
 
 /** Tira do menu o que a sessão não libera, os grupos que ficaram sem filhos e os títulos que ficaram sem itens. */

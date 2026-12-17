@@ -1,8 +1,14 @@
 import {
   listOf,
+  type Me,
   type PeoplePage,
+  type Person,
+  type PersonDraft,
+  toMe,
   toMember,
   toPeoplePage,
+  toPerson,
+  toPlatformAdmins,
   toRole,
   toWorkspaceDetails,
   toWorkspaceSummary,
@@ -36,10 +42,28 @@ export interface RoleChange {
   readonly role: RoleDraft;
 }
 
+export interface WorkspaceRename {
+  readonly workspaceId: string;
+  readonly name: string;
+}
+
 export interface MemberChange {
   readonly workspaceId: string;
   readonly personId: string;
   readonly roles: readonly string[];
+}
+
+/** O convite por e-mail: o nome é opcional, e o papel é o que a pessoa terá no espaço. */
+export interface MemberInvitation {
+  readonly workspaceId: string;
+  readonly email: string;
+  readonly name: string;
+  readonly roleId: string;
+}
+
+export interface RoleRemoval {
+  readonly workspaceId: string;
+  readonly roleId: string;
 }
 
 export interface MemberRemoval {
@@ -61,10 +85,17 @@ export interface WorkspacesListing {
  * `Bearer` de quem está logado, e quem decide a permissão é o serviço `access`.
  */
 export interface AccessApi {
+  readonly me: () => Promise<ApiResult<Me>>;
   readonly permissions: () => Promise<ApiResult<readonly string[]>>;
   readonly searchPeople: (
     search: PeopleSearch,
   ) => Promise<ApiResult<PeoplePage>>;
+  readonly createPerson: (draft: PersonDraft) => Promise<ApiResult<Person>>;
+  readonly platformAdmins: () => Promise<ApiResult<readonly Person[]>>;
+  readonly grantPlatformAdmin: (personId: string) => Promise<ApiResult<void>>;
+  readonly revokePlatformAdmin: (personId: string) => Promise<ApiResult<void>>;
+  readonly deactivatePerson: (personId: string) => Promise<ApiResult<void>>;
+  readonly reactivatePerson: (personId: string) => Promise<ApiResult<void>>;
   readonly workspaces: (
     listing?: WorkspacesListing,
   ) => Promise<ApiResult<WorkspacesPage>>;
@@ -72,16 +103,24 @@ export interface AccessApi {
     name: string,
   ) => Promise<ApiResult<WorkspaceSummary>>;
   readonly workspace: (id: string) => Promise<ApiResult<WorkspaceDetails>>;
+  readonly renameWorkspace: (
+    rename: WorkspaceRename,
+  ) => Promise<ApiResult<WorkspaceSummary>>;
+  readonly deleteWorkspace: (workspaceId: string) => Promise<ApiResult<void>>;
   readonly createRole: (
     creation: RoleCreation,
   ) => Promise<ApiResult<WorkspaceRole>>;
   readonly updateRole: (
     change: RoleChange,
   ) => Promise<ApiResult<WorkspaceRole>>;
+  readonly deleteRole: (removal: RoleRemoval) => Promise<ApiResult<void>>;
   readonly assignMember: (
     change: MemberChange,
   ) => Promise<ApiResult<WorkspaceMember>>;
   readonly removeMember: (removal: MemberRemoval) => Promise<ApiResult<void>>;
+  readonly inviteMember: (
+    invitation: MemberInvitation,
+  ) => Promise<ApiResult<WorkspaceMember>>;
 }
 
 const ACCESS_PREFIX = '/access';
@@ -89,11 +128,18 @@ const SAME_ORIGIN = '';
 const UNAUTHORIZED = 401;
 const FORBIDDEN = 403;
 const CONFLICT = 409;
-const STATUSES_WITH_SERVER_MESSAGE = new Set([400, FORBIDDEN, 404, CONFLICT]);
+const IDENTITY_UNAVAILABLE = 503;
+const STATUSES_WITH_SERVER_MESSAGE = new Set([
+  400,
+  FORBIDDEN,
+  404,
+  CONFLICT,
+  IDENTITY_UNAVAILABLE,
+]);
 
 /**
  * O texto de tela de um erro da administração de acesso: a mensagem do `access` quando ele explica a recusa (entrada
- * inválida, sem permissão, não encontrado, conflito), ou a mensagem padrão do painel.
+ * inválida, sem permissão, não encontrado, conflito, provedor de identidade fora do ar), ou a mensagem padrão do painel.
  */
 export function accessErrorMessage(error: ApiError): string {
   if (error.status === UNAUTHORIZED) {
@@ -167,6 +213,12 @@ export function createAccessApi(
   client: HttpClient = createHttpClient({ baseUrl: SAME_ORIGIN }),
 ): AccessApi {
   return {
+    me: () =>
+      call({
+        client,
+        request: { method: 'GET', path: '/me' },
+        read: toMe,
+      }),
     permissions: () =>
       call({
         client,
@@ -178,6 +230,54 @@ export function createAccessApi(
         client,
         request: { method: 'GET', path: peoplePath(search) },
         read: toPeoplePage,
+      }),
+    createPerson: ({ email, name }) =>
+      call({
+        client,
+        request: { method: 'POST', path: '/people', body: { email, name } },
+        read: toPerson,
+      }),
+    platformAdmins: () =>
+      call({
+        client,
+        request: { method: 'GET', path: '/platform-admins' },
+        read: toPlatformAdmins,
+      }),
+    grantPlatformAdmin: (personId) =>
+      call({
+        client,
+        request: {
+          method: 'PUT',
+          path: `/platform-admins/${segment(personId)}`,
+        },
+        read: nothing,
+      }),
+    revokePlatformAdmin: (personId) =>
+      call({
+        client,
+        request: {
+          method: 'DELETE',
+          path: `/platform-admins/${segment(personId)}`,
+        },
+        read: nothing,
+      }),
+    deactivatePerson: (personId) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: `/people/${segment(personId)}/deactivation`,
+        },
+        read: nothing,
+      }),
+    reactivatePerson: (personId) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: `/people/${segment(personId)}/reactivation`,
+        },
+        read: nothing,
       }),
     workspaces: (listing = {}) =>
       call({
@@ -196,6 +296,25 @@ export function createAccessApi(
         client,
         request: { method: 'GET', path: `/workspaces/${segment(id)}` },
         read: toWorkspaceDetails,
+      }),
+    renameWorkspace: ({ workspaceId, name }) =>
+      call({
+        client,
+        request: {
+          method: 'PATCH',
+          path: `/workspaces/${segment(workspaceId)}`,
+          body: { name },
+        },
+        read: toWorkspaceSummary,
+      }),
+    deleteWorkspace: (workspaceId) =>
+      call({
+        client,
+        request: {
+          method: 'DELETE',
+          path: `/workspaces/${segment(workspaceId)}`,
+        },
+        read: nothing,
       }),
     createRole: ({ workspaceId, role }) =>
       call({
@@ -217,6 +336,15 @@ export function createAccessApi(
         },
         read: toRole,
       }),
+    deleteRole: ({ workspaceId, roleId }) =>
+      call({
+        client,
+        request: {
+          method: 'DELETE',
+          path: `/workspaces/${segment(workspaceId)}/roles/${segment(roleId)}`,
+        },
+        read: nothing,
+      }),
     assignMember: ({ workspaceId, personId, roles }) =>
       call({
         client,
@@ -235,6 +363,16 @@ export function createAccessApi(
           path: `/workspaces/${segment(workspaceId)}/members/${segment(personId)}`,
         },
         read: nothing,
+      }),
+    inviteMember: ({ workspaceId, email, name, roleId }) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: `/workspaces/${segment(workspaceId)}/invitations`,
+          body: { email, name, roleId },
+        },
+        read: toMember,
       }),
   };
 }

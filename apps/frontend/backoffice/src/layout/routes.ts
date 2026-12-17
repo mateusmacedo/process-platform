@@ -11,5 +11,7 @@ export const routeTitles: RouteTitles = {
   '/administracao/espacos': 'Espaços de trabalho',
   '/administracao/espacos/espaco': 'Espaço de trabalho',
   '/administracao/conexoes': 'Conexões',
+  '/administracao/pessoas': 'Pessoas',
+  '/perfil': 'Perfil',
   '/sem-acesso': 'Sem acesso',
 };

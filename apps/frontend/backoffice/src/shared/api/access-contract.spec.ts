@@ -28,7 +28,16 @@ describe('contrato do access', () => {
       name: '',
       email: '',
       roles: ['r-1'],
+      status: 'active',
     });
+  });
+
+  it('lê o estado do membro, e vale como ativo quando o estado falta ou é desconhecido', () => {
+    const pending = { personId: 'p-1', roles: ['r-1'], status: 'pending' };
+
+    expect(toMember(pending)?.status).toBe('pending');
+    expect(toMember({ ...pending, status: 'active' })?.status).toBe('active');
+    expect(toMember({ ...pending, status: 'outro' })?.status).toBe('active');
   });
 
   it.each([
@@ -39,8 +48,21 @@ describe('contrato do access', () => {
   });
 
   it('lê a pessoa e recusa a que não tem id', () => {
-    expect(toPerson({ id: 'p-1' })).toEqual({ id: 'p-1', name: '', email: '' });
+    expect(toPerson({ id: 'p-1' })).toEqual({
+      id: 'p-1',
+      name: '',
+      email: '',
+      active: true,
+    });
     expect(toPerson({ name: 'Ana' })).toBeNull();
+  });
+
+  it.each([
+    ['inativa', false, false],
+    ['ativa', true, true],
+    ['sem o campo, como as versões antigas do access', undefined, true],
+  ])('lê a pessoa %s', (_caso, active, expected) => {
+    expect(toPerson({ id: 'p-1', active })?.active).toBe(expected);
   });
 
   it('recusa a lista inteira quando um item sai do formato', () => {

@@ -1,17 +1,14 @@
 'use client';
 
-import { CButton, CFormInput, CFormLabel, CSpinner } from '@coreui/react';
-import { type SubmitEvent, useId, useState } from 'react';
+import { CButton } from '@coreui/react';
 
-import { type AccessApi, accessErrorMessage } from '@/shared/api/access-api';
+import type { AccessApi } from '@/shared/api/access-api';
 import { displayNameOf, type Person } from '@/shared/api/access-contract';
-
-/** A busca e o que ela achou até agora; `cursor` existe enquanto há mais páginas. */
-interface SearchState {
-  readonly query: string;
-  readonly found: readonly Person[];
-  readonly cursor: string | null;
-}
+import {
+  type PeopleFound,
+  usePeopleSearch,
+} from '@/shared/hooks/use-people-search';
+import { PersonSearchForm } from '@/shared/ui/person-search-form';
 
 export interface PersonPickerProps {
   readonly api: AccessApi;
@@ -28,76 +25,17 @@ export function PersonPicker({
   selected,
   onSelect,
 }: Readonly<PersonPickerProps>) {
-  const inputId = useId();
-  const [text, setText] = useState('');
-  const [search, setSearch] = useState<SearchState | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-
-  const fetchPage = async (query: string, previous: SearchState | null) => {
-    setBusy(true);
-    setFailure(null);
-    const result = await api.searchPeople({
-      query,
-      cursor: previous?.cursor ?? undefined,
-    });
-    setBusy(false);
-    if (!result.ok) {
-      setFailure(accessErrorMessage(result.error));
-      return;
-    }
-    const earlier = previous?.found ?? [];
-    setSearch({
-      query,
-      found: [...earlier, ...result.value.items],
-      cursor: result.value.nextCursor,
-    });
-  };
-
-  const submit = (event: SubmitEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const query = text.trim();
-    if (query === '' || busy) {
-      return;
-    }
-    void fetchPage(query, null);
-  };
+  const search = usePeopleSearch(api);
 
   return (
     <div>
-      <form onSubmit={submit}>
-        <CFormLabel htmlFor={inputId}>
-          Buscar pessoa por nome ou e-mail
-        </CFormLabel>
-        <div className="d-flex gap-2">
-          <CFormInput
-            id={inputId}
-            onChange={(event) => setText(event.target.value)}
-            type="search"
-            value={text}
-          />
-          <CButton
-            color="secondary"
-            disabled={busy || text.trim() === ''}
-            type="submit"
-            variant="outline"
-          >
-            {busy && <CSpinner aria-hidden="true" className="me-2" size="sm" />}
-            Buscar
-          </CButton>
-        </div>
-      </form>
-      {failure && (
-        <div className="alert alert-danger mt-2 mb-0" role="alert">
-          {failure}
-        </div>
-      )}
-      {search && (
+      <PersonSearchForm control={search} />
+      {search.found && (
         <SearchResults
-          busy={busy}
-          onMore={() => void fetchPage(search.query, search)}
+          busy={search.busy}
+          onMore={search.more}
           onSelect={onSelect}
-          search={search}
+          found={search.found}
           selected={selected}
         />
       )}
@@ -106,7 +44,7 @@ export function PersonPicker({
 }
 
 interface SearchResultsProps {
-  readonly search: SearchState;
+  readonly found: PeopleFound;
   readonly selected: Person | null;
   readonly busy: boolean;
   readonly onSelect: (person: Person) => void;
@@ -114,13 +52,13 @@ interface SearchResultsProps {
 }
 
 function SearchResults({
-  search,
+  found,
   selected,
   busy,
   onSelect,
   onMore,
 }: Readonly<SearchResultsProps>) {
-  if (search.found.length === 0 && search.cursor === null) {
+  if (found.people.length === 0 && found.cursor === null) {
     return (
       <p className="text-body-secondary mt-2 mb-0">
         Ninguém encontrado. A pessoa precisa ter entrado no painel ao menos uma
@@ -131,7 +69,7 @@ function SearchResults({
   return (
     <div className="mt-2">
       <ul aria-label="Pessoas encontradas" className="list-group">
-        {search.found.map((person) => (
+        {found.people.map((person) => (
           <li className="list-group-item p-0" key={person.id}>
             <button
               aria-pressed={selected?.id === person.id}
@@ -151,7 +89,7 @@ function SearchResults({
           </li>
         ))}
       </ul>
-      {search.cursor !== null && (
+      {found.cursor !== null && (
         <CButton
           className="mt-2"
           color="secondary"
