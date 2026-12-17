@@ -48,12 +48,15 @@ Regras que valem sempre:
 
 ```bash
 pnpm nx up infra-local                     # sobe o Floci e roda o bootstrap (bucket, fila, SSM)
-pnpm nx run infra-local:local:provision    # L1, L2, L4 em container (hoje sem serviço) e smoke (L6)
+pnpm nx run infra-local:local:provision    # L1, L2, L4 em container (os workers) e smoke (L6)
 pnpm nx deploy access                      # L4: Lambda no Floci, configuration floci
+pnpm nx deploy access-consumer             # lê o stream da tabela do access (L2) e publica a outbox
 pnpm nx deploy board                       # consulta o access: depois dele
 pnpm nx deploy board-consumer              # lê o stream da tabela do board (L2)
 pnpm nx deploy backoffice-bff
 ```
+
+Os workers de container (`run-worker` e `activity-worker`) sobem no L4 com uma tag só, a de `tools/container/image-tag.sh`, que muda com o conteúdo de `apps/backend` e `packages`: publique as duas imagens (`pnpm nx docker:push-floci <serviço>`) antes do `apply` do `infra-local-services`, que o `local:provision` também faz, com a mesma `IMAGE_TAG` exportada nos três passos, e marque a versão do `run-worker` com `pnpm nx promote run-worker` ([guia de imagens](./imagens-de-container.md)). O `run-worker` consome o `workspace.deleted.v1` que o `access-consumer` publica: implante o worker antes do `access-consumer`, para nenhum evento ir à DLQ da `run-inbox` por falta de rota.
 
 **Alvo** (a implementar): o `local:provision` cobrir também L2 e L5 quando existirem. Aí o bucket de uploads e a fila `sample-events` saem do bootstrap de `infra/local` para o Terraform.
 
