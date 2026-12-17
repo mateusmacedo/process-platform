@@ -42,6 +42,7 @@ access  (dev.playground.access, a aplicação Quarkus: a infraestrutura)
   adapters/in/engine/       workflow e atividades do motor de execução, chamados pelo Temporal (no worker do `run`)
   adapters/out/engine/      cliente do motor de execução, atrás da porta `ExecutionEngine`
   adapters/out/events/      publicação no barramento de domínio (o `PutEvents` do publicador da outbox)
+  adapters/out/identity/    administração de pessoas e grupos no provedor de identidade (o SDK do Cognito), atrás de uma porta do núcleo
   adapters/out/persistence/ adaptadores das portas de dados (DynamoDB e S3) e os itens da tabela
   adapters/out/rest/        adaptadores que consultam outro serviço por HTTP (REST Client do Quarkus)
   adapters/out/validation/  adaptadores de biblioteca de validação (o validador de JSON Schema)
