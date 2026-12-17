@@ -87,7 +87,8 @@ locals {
 
 # NOTE: o contrato da plataforma (L1); o env services lê só daqui (ADR 0004).
 # O `oauth-base-url` é a base dos endereços de sair e de revogar: no Floci é o
-# próprio endpoint; numa conta real vem do domínio do user pool.
+# próprio endpoint (o módulo não publica o domínio quando o emissor é o do Floci);
+# numa conta real vem do domínio do user pool.
 module "contract" {
   source = "../../../modules/ssm-contract"
 
@@ -112,7 +113,7 @@ module "contract" {
       "platform/cognito-user-pool/arn"            = module.identity.user_pool_arn
       "platform/cognito-user-pool/issuer"         = module.identity.issuer
       "platform/cognito-user-pool/jwks-uri"       = module.identity.jwks_uri
-      "platform/cognito-user-pool/oauth-base-url" = "${var.endpoint}/cognito-idp"
+      "platform/cognito-user-pool/oauth-base-url" = coalesce(module.identity.hosted_ui_base_url, "${var.endpoint}/cognito-idp")
       "backoffice/panel/base-url"                 = var.backoffice_url
       "backoffice/cognito-client/id"              = module.identity.client_ids["backoffice"]
       "backoffice/cognito-client/secret-arn"      = aws_secretsmanager_secret.backoffice_cognito_client.arn
