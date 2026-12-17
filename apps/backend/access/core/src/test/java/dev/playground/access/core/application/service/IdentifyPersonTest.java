@@ -106,17 +106,17 @@ class IdentifyPersonTest {
 
   @Test
   void rejectsMissingArguments() {
+    InMemoryMemberships memberships = new InMemoryMemberships();
     assertThrows(NullPointerException.class,
         () -> identifyPerson.execute(null, ANA));
     assertThrows(NullPointerException.class,
         () -> identifyPerson.execute(COGNITO_ANA, null));
     assertThrows(NullPointerException.class,
-        () -> new IdentifyPerson(null, new InMemoryMemberships(),
-            ids::remove));
+        () -> new IdentifyPerson(null, memberships, ids::remove));
     assertThrows(NullPointerException.class,
         () -> new IdentifyPerson(people, null, ids::remove));
     assertThrows(NullPointerException.class,
-        () -> new IdentifyPerson(people, new InMemoryMemberships(), null));
+        () -> new IdentifyPerson(people, memberships, null));
   }
 
   @Test

@@ -38,7 +38,7 @@ public final class RevokePlatformAdmin {
     Objects.requireNonNull(actor, "actor");
     Objects.requireNonNull(person, "person");
     return Uni.createFrom().voidItem()
-        .invoke(() -> actor.requirePlatformAdmin())
+        .invoke(actor::requirePlatformAdmin)
         .chain(identities::platformMembers)
         .flatMap(members -> PlatformMember.inGroup(people, members, person)
             .flatMap(found -> found

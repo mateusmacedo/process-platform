@@ -36,7 +36,7 @@ public final class ReactivatePerson {
     Objects.requireNonNull(actor, "actor");
     Objects.requireNonNull(person, "person");
     return Uni.createFrom().voidItem()
-        .invoke(() -> actor.requirePlatformAdmin())
+        .invoke(actor::requirePlatformAdmin)
         .chain(() -> people.find(person)).onItem().ifNull()
         .failWith(() -> AccessError.notFound("Pessoa não encontrada"))
         .chain(() -> PlatformMember.identityAmongTheGroup(identities, people,

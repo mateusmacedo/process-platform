@@ -190,6 +190,7 @@ class InvitePersonTest {
 
   @Test
   void rejectsMissingArguments() {
+    Clock clock = Clock.systemUTC();
     assertThrows(NullPointerException.class,
         () -> new InvitePerson.Command(null, ID, null, NEW_EMAIL, READER));
     assertThrows(NullPointerException.class,
@@ -199,13 +200,13 @@ class InvitePersonTest {
     assertThrows(NullPointerException.class, () -> invite.execute(null));
     assertThrows(NullPointerException.class,
         () -> new InvitePerson(null, identities, legal.people,
-            legal.memberships, () -> null, Clock.systemUTC()));
+            legal.memberships, () -> null, clock));
     assertThrows(NullPointerException.class,
         () -> new InvitePerson(legal.resolveGrants, identities, null,
-            legal.memberships, () -> null, Clock.systemUTC()));
+            legal.memberships, () -> null, clock));
     assertThrows(NullPointerException.class,
         () -> new InvitePerson(legal.resolveGrants, identities, legal.people,
-            null, () -> null, Clock.systemUTC()));
+            null, () -> null, clock));
     assertThrows(NullPointerException.class,
         () -> new InvitePerson(legal.resolveGrants, identities, legal.people,
             legal.memberships, () -> null, null));

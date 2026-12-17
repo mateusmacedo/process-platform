@@ -43,8 +43,11 @@ class PendingMembershipTest {
 
   @Test
   void aPendingMembershipNeedsTheDateOfTheInvitation() {
-    assertThrows(NullPointerException.class, () -> Membership.invite(
-        LEGAL.id(), BIA, Set.of(READER.id()), null));
+    WorkspaceId workspace = LEGAL.id();
+    Set<RoleId> roles = Set.of(READER.id());
+
+    assertThrows(NullPointerException.class,
+        () -> Membership.invite(workspace, BIA, roles, null));
   }
 
   @Test

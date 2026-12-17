@@ -97,7 +97,7 @@ public class DynamoWorkspaces implements Workspaces {
   public Uni<Workspace> delete(Workspace deleted, WorkspaceDeleted fact) {
     long newVersion = deleted.version() + 1;
     EnhancedDocument event = EnhancedDocument
-        .fromAttributeValueMap(events.deleted(fact, newVersion));
+        .fromAttributeValueMap(events.deletionItem(fact, newVersion));
     Uni<Workspace> write = Uni.createFrom()
         .completionStage(() -> client.transactWriteItems(request -> request
             .addPutItem(workspaces, WorkspaceItem.of(deleted))

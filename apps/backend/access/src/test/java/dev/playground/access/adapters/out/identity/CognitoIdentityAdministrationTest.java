@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -289,7 +290,7 @@ class CognitoIdentityAdministrationTest {
         new ExternalIdentity(ISSUER, "sub-3")), members);
     ArgumentCaptor<ListUsersInGroupRequest> sent = ArgumentCaptor
         .forClass(ListUsersInGroupRequest.class);
-    verify(client, org.mockito.Mockito.times(2))
+    verify(client, times(2))
         .listUsersInGroup(sent.capture());
     assertNull(sent.getAllValues().get(0).nextToken());
     assertEquals("page-2", sent.getAllValues().get(1).nextToken());
@@ -315,8 +316,7 @@ class CognitoIdentityAdministrationTest {
 
     assertEquals(AccessError.Code.IDENTITY_UNAVAILABLE,
         failureOf(provider.platformMembers()));
-    verify(client, org.mockito.Mockito
-        .times(CognitoIdentityAdministration.MAX_GROUP_PAGES))
+    verify(client, times(CognitoIdentityAdministration.MAX_GROUP_PAGES))
         .listUsersInGroup(any(ListUsersInGroupRequest.class));
   }
 

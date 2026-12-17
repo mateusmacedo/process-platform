@@ -97,8 +97,8 @@ class CreatePersonTest {
     CreatePerson unlucky = new CreatePerson(fixture.identities, failing,
         () -> NEW_ID);
 
-    assertThrows(IllegalStateException.class, () -> await(
-        unlucky.execute(ROOT, "Bia", "bia@example.com")));
+    Uni<Person> attempt = unlucky.execute(ROOT, "Bia", "bia@example.com");
+    assertThrows(IllegalStateException.class, () -> await(attempt));
 
     ExternalIdentity identity = fixture.identities.people.keySet().iterator()
         .next();

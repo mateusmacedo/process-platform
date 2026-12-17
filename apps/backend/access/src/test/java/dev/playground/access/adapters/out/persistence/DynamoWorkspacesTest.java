@@ -17,6 +17,7 @@ import dev.playground.access.core.domain.model.Workspace;
 import dev.playground.access.core.domain.model.WorkspaceDeleted;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.access.core.domain.port.out.Workspaces;
+import io.smallrye.mutiny.Uni;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -203,9 +204,10 @@ class DynamoWorkspacesTest {
         "ConditionalCheckFailed");
     dynamo.refusesWrites(other);
 
+    Uni<Workspace> deletion = workspaces.delete(LEGAL.markedDeleted(), FACT);
+
     TransactionCanceledException raised = assertThrows(
-        TransactionCanceledException.class,
-        () -> await(workspaces.delete(LEGAL.markedDeleted(), FACT)));
+        TransactionCanceledException.class, () -> await(deletion));
     assertEquals(other.cancellationReasons(), raised.cancellationReasons());
   }
 

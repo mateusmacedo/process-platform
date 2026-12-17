@@ -66,7 +66,7 @@ public final class IdentifyPerson {
   // WHY: a ativação de cada vínculo é uma gravação condicional à versão lida,
   // então duas requisições do primeiro acesso ativam uma vez só, e quem perde
   // deixa a marca da pessoa como está: a requisição seguinte repete o que
-  // faltou. A marca só sai quando todo vínculo achado já está ativo; uma lista
+  // faltou. A marca só sai quando cada vínculo achado já está ativo; uma lista
   // vazia pode ser o atraso do índice logo depois do convite, e a marca fica.
   private Uni<Person> activateInvitations(Person person) {
     if (!person.awaitingFirstLogin()) {
@@ -74,7 +74,7 @@ public final class IdentifyPerson {
     }
     return memberships.of(person.id())
         .flatMap(found -> activateAll(found).flatMap(allActive -> {
-          if (found.isEmpty() || !allActive) {
+          if (found.isEmpty() || !Boolean.TRUE.equals(allActive)) {
             return Uni.createFrom().item(person);
           }
           return people.confirmFirstLogin(person.id()).replaceWith(person);

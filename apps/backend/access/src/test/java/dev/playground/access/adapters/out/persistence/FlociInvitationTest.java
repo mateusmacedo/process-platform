@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.locks.LockSupport;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
@@ -125,7 +126,7 @@ class FlociInvitationTest {
       floci.cognito.adminDeleteUser(AdminDeleteUserRequest.builder()
           .userPoolId(floci.poolId).username(invited.subject()).build())
           .join();
-      remove(AccessTable.identity(invited), AccessTable.LINK);
+      remove(AccessTable.identityKey(invited), AccessTable.LINK);
     }
     if (invitedId != null) {
       remove(AccessTable.person(invitedId), AccessTable.PROFILE);
@@ -136,7 +137,7 @@ class FlociInvitationTest {
     remove(AccessTable.email(email), AccessTable.LINK);
     remove(AccessTable.person(inviterId), AccessTable.PROFILE);
     remove(AccessTable.person(inviterId), AccessTable.IDENTITY);
-    remove(AccessTable.identity(inviterLogin), AccessTable.LINK);
+    remove(AccessTable.identityKey(inviterLogin), AccessTable.LINK);
     remove(AccessTable.workspace(workspace),
         AccessTable.MEMBER_PREFIX + inviterId.value());
   }
@@ -221,10 +222,17 @@ class FlociInvitationTest {
         long waited = Duration.ofNanos(System.nanoTime() - started).toMillis();
         return found.get().after(waited);
       }
-      Thread.sleep(MAIL_POLL.toMillis());
+      pauseUntilTheNextPoll();
     }
     throw new AssertionError("the invitation mail did not reach the mailbox in "
         + MAIL_PATIENCE.toSeconds() + " s");
+  }
+
+  private static void pauseUntilTheNextPoll() throws InterruptedException {
+    LockSupport.parkNanos(MAIL_POLL.toNanos());
+    if (Thread.interrupted()) {
+      throw new InterruptedException();
+    }
   }
 
   private Optional<Mail> mailTo(JsonNode mailbox) {

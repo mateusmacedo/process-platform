@@ -56,9 +56,11 @@ class AccessTokenClaimsTest {
 
   @Test
   void refusesToStartWithOnlyOneOfTheTokenUseSettings() {
-    assertThrows(IllegalStateException.class,
-        () -> claimsWith(Optional.of("typ"), Optional.empty()));
-    assertThrows(IllegalStateException.class,
-        () -> claimsWith(Optional.empty(), Optional.of("Bearer")));
+    Optional<String> typ = Optional.of("typ");
+    Optional<String> bearer = Optional.of("Bearer");
+    Optional<String> none = Optional.empty();
+
+    assertThrows(IllegalStateException.class, () -> claimsWith(typ, none));
+    assertThrows(IllegalStateException.class, () -> claimsWith(none, bearer));
   }
 }
