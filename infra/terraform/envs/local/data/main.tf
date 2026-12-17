@@ -40,8 +40,11 @@ locals {
 }
 
 # Dados do serviço access (ADR 0021): pessoas, vínculos com o provedor de
-# identidade, workspaces, membros e papéis, numa tabela só. O índice `gsi1`
-# lista todos os workspaces e os workspaces de cada pessoa.
+# identidade, workspaces, membros e papéis, numa tabela só, com a outbox do
+# evento de exclusão do workspace (ADR 0046). O índice `gsi1` lista todos os
+# workspaces e os workspaces de cada pessoa, e o `gsi3`, a outbox pendente. O
+# stream alimenta o publicador da outbox (`access-consumer`), e o TTL limpa a
+# outbox (ADR 0032). Sem o `gsi5`: ninguém lê o registro de mudanças do access.
 #
 # NOTE: o Floci é descartável; o destroy local precisa levar a tabela junto, por
 # isso a proteção contra exclusão fica desligada aqui e nas tabelas abaixo. O
@@ -53,8 +56,11 @@ module "access_table" {
   name                   = "${local.name}-access"
   deletion_protection    = false
   point_in_time_recovery = false
+  stream_view_type       = "NEW_AND_OLD_IMAGES"
+  ttl_attribute          = "expiresAt"
   global_secondary_indexes = [
     { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
+    { name = "gsi3", hash_key = "gsi3pk", range_key = "gsi3sk" },
   ]
 }
 
@@ -213,6 +219,7 @@ locals {
     "run.resumed.v1"                       = ["task"]
     "run.closed.v1"                        = ["task", "board"]
     "card.milestone-requested.v1"          = ["board"]
+    "workspace.deleted.v1"                 = ["run"]
   }
 
   inbox_queue_arns = {
@@ -287,6 +294,7 @@ module "contract" {
   parameters = {
     "access/table/name"                      = module.access_table.name
     "access/table/arn"                       = module.access_table.arn
+    "access/table/stream-arn"                = module.access_table.stream_arn
     "board/table/name"                       = module.board_table.name
     "board/table/arn"                        = module.board_table.arn
     "board/table/stream-arn"                 = module.board_table.stream_arn
