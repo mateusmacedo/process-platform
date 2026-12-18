@@ -13,6 +13,8 @@ import { ProcessRuns } from './execution/process-runs';
 import { EXAMPLE_RUN, PURCHASE_RUN } from './execution/run-scripts';
 import type { TaskCaller } from './execution/task-rules';
 import { ExecutionWorld } from './execution/world';
+import { installWebhookService } from './integration-service/webhook-service';
+import { WebhookWorld } from './integration-service/webhook-world';
 import { createScenarioSwitch, type ScenarioSwitch } from './mock-scenario';
 import type { ServiceFake } from './openapi-service';
 import { initialProcess } from './process-documents';
@@ -180,6 +182,7 @@ export interface SessionFixtures {
    * tela pedir ou o fake responder algo fora do OpenAPI do `access`.
    */
   readonly access: AccessWorld;
+  readonly integration: WebhookWorld;
 }
 
 /** A sessão de teste em curso: quem o `/auth/session` simulado devolve agora. */
@@ -378,6 +381,19 @@ export const test = base.extend<SessionFixtures & HiddenFixtures>({
       await use(runs);
       requireContract({ service: 'run', fake: runService });
       requireContract({ service: 'task', fake: taskService });
+    },
+    { auto: true },
+  ],
+  integration: [
+    async ({ page, grants }, use) => {
+      const world = new WebhookWorld({ workspaceId: E2E_WORKSPACE.id });
+      const service = await installWebhookService({
+        page,
+        world,
+        admits: (workspaceId) => grants.admits(workspaceId),
+      });
+      await use(world);
+      requireContract({ service: 'integration', fake: service });
     },
     { auto: true },
   ],

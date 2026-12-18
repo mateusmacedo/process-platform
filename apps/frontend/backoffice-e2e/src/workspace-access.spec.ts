@@ -172,7 +172,7 @@ test.describe('acesso entre espaços de trabalho', () => {
 
     await expect(cardTitles(page, SECOND_LANE)).toHaveText([SECOND_CARD]);
     await expect(card(page, 'Item 1')).toHaveCount(0);
-    await expect(menuLink(page, 'Quadro')).toBeVisible();
+    await expect(menuLink(page, 'Quadro', true)).toBeVisible();
     await expect(menuLink(page, 'Processos')).toHaveCount(0);
     await realtime.waitUntilWatching(
       `board:${SECOND_BOARD_ID}`,
