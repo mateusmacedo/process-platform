@@ -50,9 +50,9 @@ public class InboxHandler implements RequestStreamHandler {
       Context context) throws IOException {
     JsonNode batch = json.readTree(input);
     List<String> failed = new ArrayList<>();
-    for (JsonNode record : batch.path("Records")) {
-      String messageId = record.path("messageId").asText("");
-      if (!handled(messageId, record.path("body").asText(""))) {
+    for (JsonNode sqsRecord : batch.path("Records")) {
+      String messageId = sqsRecord.path("messageId").asText("");
+      if (!handled(messageId, sqsRecord.path("body").asText(""))) {
         failed.add(messageId);
       }
     }

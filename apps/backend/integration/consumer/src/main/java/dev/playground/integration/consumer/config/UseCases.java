@@ -13,6 +13,7 @@ import dev.playground.integration.core.domain.port.out.WebhookSubscriptions;
 import dev.playground.integration.persistence.TableName;
 import dev.playground.integration.persistence.WebhookSecretPrefix;
 import io.vertx.core.Vertx;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
@@ -35,9 +36,10 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
  * recebe pronta, sem consultar a etapa em outro lugar. A etapa vem do ambiente
  * (STAGE), e só a etapa {@code local} aceita destino fora da conferência.
  */
-@Singleton
+@ApplicationScoped
 public class UseCases {
 
+  // WHY: lê a configuração na partida, então o erro de configuração sai cedo.
   @Produces
   @Singleton
   public TableName tableName(
@@ -45,6 +47,7 @@ public class UseCases {
     return new TableName(name);
   }
 
+  // WHY: lê a configuração na partida, então o erro de configuração sai cedo.
   @Produces
   @Singleton
   public WebhookSecretPrefix webhookSecretPrefix(
@@ -53,6 +56,7 @@ public class UseCases {
     return new WebhookSecretPrefix(prefix);
   }
 
+  // WHY: Clock é tipo do JDK, e o relógio do sistema é único e sem estado.
   @Produces
   @Singleton
   public Clock clock() {
@@ -63,6 +67,7 @@ public class UseCases {
    * WHY: o publicador e a varredura leem a tabela do serviço e publicam no
    * barramento de domínio; a raiz de composição é a única que vê os dois nomes.
    */
+  // WHY: lê a configuração na partida, então o erro de configuração sai cedo.
   @Produces
   @Singleton
   public OutboxSettings outboxSettings(
@@ -72,6 +77,7 @@ public class UseCases {
     return new OutboxSettings(tableName, domainBusArn);
   }
 
+  // WHY: o Vertx é fechado por @Disposes na parada, e a instância é única.
   @Produces
   @Singleton
   public Vertx vertx() {
@@ -83,7 +89,7 @@ public class UseCases {
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   public DestinationGuard destinationGuard(Vertx vertx,
       @ConfigProperty(name = "STAGE") Optional<String> stage,
       @ConfigProperty(
@@ -93,20 +99,20 @@ public class UseCases {
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   public WebhookSender webhookSender(Vertx vertx, DestinationGuard guard) {
     return new VertxWebhookSender(vertx, guard);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   public FanOutEvent fanOutEvent(WebhookSubscriptions subscriptions,
       WebhookDeliveries deliveries, DeliveryQueue queue, Clock clock) {
     return new FanOutEvent(subscriptions, deliveries, queue, clock);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   public AttemptDelivery attemptDelivery(WebhookDeliveries deliveries,
       WebhookSubscriptions subscriptions, WebhookSecrets secrets,
       WebhookSender sender, Clock clock) {
@@ -115,7 +121,7 @@ public class UseCases {
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   public SweepDueDeliveries sweepDueDeliveries(WebhookDeliveries deliveries,
       DeliveryQueue queue, Clock clock) {
     return new SweepDueDeliveries(deliveries, queue, clock,

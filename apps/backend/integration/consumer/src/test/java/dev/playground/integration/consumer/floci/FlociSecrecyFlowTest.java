@@ -34,18 +34,20 @@ class FlociSecrecyFlowTest extends FlociDeliveryScenario {
     private final SimpleFormatter formatter = new SimpleFormatter();
 
     @Override
-    public void publish(LogRecord record) {
-      logged.add(formatter.formatMessage(record) + " "
-          + Arrays.toString(record.getParameters()) + " "
-          + record.getThrown());
+    public void publish(LogRecord entry) {
+      logged.add(formatter.formatMessage(entry) + " "
+          + Arrays.toString(entry.getParameters()) + " "
+          + entry.getThrown());
     }
 
     @Override
     public void flush() {
+      throw new UnsupportedOperationException("a captura grava na hora");
     }
 
     @Override
     public void close() {
+      logged.clear();
     }
   };
   private FlociReceiver receiver;

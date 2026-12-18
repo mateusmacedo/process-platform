@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static dev.playground.integration.core.support.TestAwait.awaitResult;
 
 import dev.playground.integration.core.domain.model.DeliveryAttempt;
 import dev.playground.integration.core.domain.model.DeliveryId;
@@ -57,7 +58,8 @@ class SqsDeliveryQueueTest {
         CompletableFuture.failedFuture(new IllegalStateException("fila")));
     SqsDeliveryQueue queue = new SqsDeliveryQueue(sqs, QUEUE);
 
-    assertThrows(RuntimeException.class,
-        () -> queue.publish(ATTEMPT).await().indefinitely());
+    var pending = queue.publish(ATTEMPT);
+    assertThrows(RuntimeException.class, () -> awaitResult(pending));
   }
+
 }

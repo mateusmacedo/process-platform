@@ -10,10 +10,10 @@ class LoggedChangesTest {
 
   @Test
   void acceptsEveryRecord() {
-    ChangeRecord record = new ChangeRecord("1", "INSERT",
+    ChangeRecord change = new ChangeRecord("1", "INSERT",
         new ObjectMapper().createObjectNode());
 
-    assertNull(new LoggedChanges().apply(record).await()
+    assertNull(new LoggedChanges().apply(change).await()
         .atMost(Duration.ofSeconds(1)));
   }
 }

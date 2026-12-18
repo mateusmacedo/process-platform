@@ -145,8 +145,9 @@ public abstract class FlociDeliveryScenario {
   protected final CreateWebhook create = new CreateWebhook(grants,
       subscriptions,
       receipts, secrets, clock, true,
-      () -> new WebhookId("sub-" + UUID.randomUUID()),
-      () -> WebhookSecret.generate(new SecureRandom()));
+      new CreateWebhook.Generators(
+          () -> new WebhookId("sub-" + UUID.randomUUID()),
+          () -> WebhookSecret.generate(new SecureRandom())));
   protected final ChangeWebhook change = new ChangeWebhook(grants,
       subscriptions, receipts, clock, true);
   protected final RemoveWebhook remove = new RemoveWebhook(grants,

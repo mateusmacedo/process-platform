@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static dev.playground.integration.core.support.TestAwait.awaitResult;
 
 import io.vertx.core.Future;
 import io.vertx.core.dns.DnsClient;
@@ -47,7 +48,8 @@ class VertxAddressLookupTest {
     when(dns.resolveAAAA("falha.example.com")).thenReturn(Future.failedFuture(
         new DnsException(DnsResponseCode.SERVFAIL)));
 
-    assertThrows(RuntimeException.class,
-        () -> lookup.addressesOf("falha.example.com").await().indefinitely());
+    var pending = lookup.addressesOf("falha.example.com");
+    assertThrows(RuntimeException.class, () -> awaitResult(pending));
   }
+
 }
