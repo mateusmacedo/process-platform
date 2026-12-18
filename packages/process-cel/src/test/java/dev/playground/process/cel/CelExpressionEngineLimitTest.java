@@ -1,0 +1,74 @@
+package dev.playground.process.cel;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Evaluated;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.NotEvaluated;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Scope;
+import org.junit.jupiter.api.Test;
+
+class CelExpressionEngineLimitTest {
+
+  private static final String TWELVE_ITEMS_ALL_POSITIVE = "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].all(x, x > 0)";
+  private static final Scope EMPTY = Scope.EMPTY;
+
+  @Test
+  void keepsTheDefaultEngineWithoutIterationLimit() {
+    ExpressionEngine engine = new CelExpressionEngine();
+
+    assertEquals(true, assertInstanceOf(Evaluated.class,
+        engine.evaluate(TWELVE_ITEMS_ALL_POSITIVE, EMPTY)).value());
+  }
+
+  @Test
+  void turnsAnIterationBudgetOverrunIntoANotEvaluatedResult() {
+    ExpressionEngine engine = new CelExpressionEngine(5);
+
+    NotEvaluated failure = assertInstanceOf(NotEvaluated.class,
+        engine.evaluate(TWELVE_ITEMS_ALL_POSITIVE, EMPTY));
+
+    assertEquals("A expressão excedeu o limite de cálculo.",
+        failure.message());
+  }
+
+  @Test
+  void evaluatesWithinTheIterationBudget() {
+    ExpressionEngine engine = new CelExpressionEngine(1000);
+
+    assertEquals(true, assertInstanceOf(Evaluated.class,
+        engine.evaluate(TWELVE_ITEMS_ALL_POSITIVE, EMPTY)).value());
+  }
+
+  @Test
+  void refusesAnExpressionLongerThanTheLimitAsANotEvaluatedResult() {
+    ExpressionEngine engine = new CelExpressionEngine(1000);
+    String longExpression = "true" + " || true".repeat(
+        (CelExpressionEngine.MAX_EXPRESSION_LENGTH / 8) + 1);
+
+    NotEvaluated failure = assertInstanceOf(NotEvaluated.class,
+        engine.evaluate(longExpression, EMPTY));
+
+    assertEquals("A expressão passa de 500 caracteres.", failure.message());
+  }
+
+  @Test
+  void keepsTheDefaultEngineWithoutLengthLimit() {
+    ExpressionEngine engine = new CelExpressionEngine();
+    String longExpression = "true" + " || true".repeat(100);
+
+    assertEquals(true, assertInstanceOf(Evaluated.class,
+        engine.evaluate(longExpression, EMPTY)).value());
+  }
+
+  @Test
+  void checkRefusesAnExpressionLongerThanTheLimitAsBroken() {
+    ExpressionEngine engine = new CelExpressionEngine(1000);
+    String longExpression = "true" + " || true".repeat(
+        (CelExpressionEngine.MAX_EXPRESSION_LENGTH / 8) + 1);
+
+    assertInstanceOf(ExpressionEngine.Broken.class,
+        engine.check(longExpression));
+  }
+}
