@@ -63,15 +63,20 @@ final class OutboxItem {
         .toString();
   }
 
+  /** O pedido que causou o fato: o contexto dele e a cadeia de causa. */
+  record Lineage(CommandContext context, CausalChain chain) {
+  }
+
   static Map<String, AttributeValue> of(WorkspaceId workspace, RunFact fact,
-      String eventId, Revision version, CommandContext context,
-      CausalChain chain, Instant now, ChangeLog.Entry change) {
+      String eventId, Revision version, Lineage lineage, Instant now,
+      ChangeLog.Entry change) {
     Occurrence occurrence = fact.occurrence();
+    CausalChain chain = lineage.chain();
     OutboxEvent event = new OutboxEvent(eventId, fact.type(),
         occurrence.workspaceId(), occurrence.aggregateId(), version.value(),
-        occurrence.actor(), context.correlationId(), occurrence.cause(),
-        ORIGIN, occurrence.occurredAt(), EventBodies.of(fact), chain.depth(),
-        chain.automationId());
+        occurrence.actor(), lineage.context().correlationId(),
+        occurrence.cause(), ORIGIN, occurrence.occurredAt(),
+        EventBodies.of(fact), chain.depth(), chain.automationId());
     return dev.playground.outbox.OutboxItem.of(workspace.value(), event, now,
         now.plus(LIFETIME), MESSAGES, change);
   }

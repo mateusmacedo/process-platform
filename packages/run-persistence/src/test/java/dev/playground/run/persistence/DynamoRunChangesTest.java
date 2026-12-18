@@ -51,7 +51,9 @@ class DynamoRunChangesTest {
         FACT.toString());
     return OutboxItem.of(WORKSPACE,
         new PauseRequested(occurrence, Optional.empty()), "e-1", STORED,
-        RunSamples.context(ANA, "k-pause"), CausalChain.person(), FACT,
+        new OutboxItem.Lineage(RunSamples.context(ANA, "k-pause"),
+            CausalChain.person()),
+        FACT,
         OutboxItem.changeOf(RunSamples.activeRun()));
   }
 
