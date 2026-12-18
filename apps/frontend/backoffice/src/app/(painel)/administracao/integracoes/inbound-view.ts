@@ -44,6 +44,15 @@ export const INBOUND_IDEMPOTENCY_WARNING =
 export const RELATIVE_ENDPOINT_NOTE =
   'Caminho relativo. Some a origem do serviço de integrações antes de usar.';
 
+/** Tira as barras do fim do texto, uma a uma, sem expressão regular com retrocesso. */
+function trimTrailingSlashes(value: string): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === '/') {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 /** Junta a origem pública e o caminho relativo do `eventsPath`, sem barra dupla; `null` sem origem configurada. */
 export function endpointUrl({
   origin,
@@ -52,7 +61,7 @@ export function endpointUrl({
   if (origin === null) {
     return null;
   }
-  const base = origin.replace(/\/+$/, '');
+  const base = trimTrailingSlashes(origin);
   const path = eventsPath.startsWith('/') ? eventsPath : `/${eventsPath}`;
   return `${base}${path}`;
 }
@@ -78,8 +87,10 @@ export const INBOUND_BODY_NOTES: Readonly<Record<InboundKind, string>> = {
  * Coloca um valor entre aspas simples para o shell, com o `'` do próprio valor escapado. Aspas simples não deixam o
  * shell expandir `$` nem crase, então um endereço com `$default` chega inteiro.
  */
+const SHELL_SINGLE_QUOTE_ESCAPE = String.raw`'\''`;
+
 export function shellQuote(value: string): string {
-  return `'${value.replace(/'/g, "'\\''")}'`;
+  return `'${value.replaceAll("'", SHELL_SINGLE_QUOTE_ESCAPE)}'`;
 }
 
 /** O exemplo em duas etapas, com o corpo do tipo: pedir o token e, depois, enviar o evento com o token. */

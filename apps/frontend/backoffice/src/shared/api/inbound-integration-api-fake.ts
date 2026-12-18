@@ -74,6 +74,14 @@ function kindOf(status: number): ApiErrorKind {
 }
 
 /** Cria o falso com as integrações que o teste precisa, em memória e de uso único por teste. */
+function refuse(code: InboundErrorCode, status: number): ApiFailure {
+  return failed({
+    kind: kindOf(status),
+    status,
+    problem: problemOf({ code, status }),
+  });
+}
+
 export function createFakeInboundApi(
   seed: readonly InboundIntegrationData[] = [],
 ): FakeInboundApi {
@@ -95,14 +103,6 @@ export function createFakeInboundApi(
           status: failure.status,
           problem: problemOf(failure),
         });
-  }
-
-  function refuse(code: InboundErrorCode, status: number): ApiFailure {
-    return failed({
-      kind: kindOf(status),
-      status,
-      problem: problemOf({ code, status }),
-    });
   }
 
   function revise(
