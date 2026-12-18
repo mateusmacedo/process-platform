@@ -88,8 +88,10 @@ class ReservedRangesTest {
 
   @Test
   void aMalformedLineFailsNamingTheLine() {
+    List<String> lines = List.of("# cabeçalho", "", "não é faixa");
+
     IllegalStateException error = assertThrows(IllegalStateException.class,
-        () -> ReservedRanges.parse(List.of("# cabeçalho", "", "não é faixa")));
+        () -> ReservedRanges.parse(lines));
 
     assertTrue(error.getMessage().contains("linha 3"), error.getMessage());
   }
@@ -99,8 +101,10 @@ class ReservedRangesTest {
       throws UnknownHostException {
     String zeroAddress = InetAddress.getByAddress(new byte[4]).getHostAddress();
 
+    List<String> lines = List.of(zeroAddress + "/33");
+
     IllegalStateException error = assertThrows(IllegalStateException.class,
-        () -> ReservedRanges.parse(List.of(zeroAddress + "/33")));
+        () -> ReservedRanges.parse(lines));
 
     assertTrue(error.getMessage().contains("linha 1"), error.getMessage());
   }

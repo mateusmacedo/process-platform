@@ -39,26 +39,20 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 @ApplicationScoped
 public class UseCases {
 
-  // WHY: lê a configuração na partida, então o erro de configuração sai cedo.
   @Produces
-  @Singleton
   public TableName tableName(
       @ConfigProperty(name = "integration.table-name") String name) {
     return new TableName(name);
   }
 
-  // WHY: lê a configuração na partida, então o erro de configuração sai cedo.
   @Produces
-  @Singleton
   public WebhookSecretPrefix webhookSecretPrefix(
       @ConfigProperty(
           name = "integration.webhooks.secret-prefix") String prefix) {
     return new WebhookSecretPrefix(prefix);
   }
 
-  // WHY: Clock é tipo do JDK, e o relógio do sistema é único e sem estado.
   @Produces
-  @Singleton
   public Clock clock() {
     return Clock.systemUTC();
   }
@@ -67,9 +61,7 @@ public class UseCases {
    * WHY: o publicador e a varredura leem a tabela do serviço e publicam no
    * barramento de domínio; a raiz de composição é a única que vê os dois nomes.
    */
-  // WHY: lê a configuração na partida, então o erro de configuração sai cedo.
   @Produces
-  @Singleton
   public OutboxSettings outboxSettings(
       @ConfigProperty(name = "integration.table-name") String tableName,
       @ConfigProperty(
@@ -78,8 +70,8 @@ public class UseCases {
   }
 
   // WHY: o Vertx é fechado por @Disposes na parada, e a instância é única.
-  @Produces
   @Singleton
+  @Produces
   public Vertx vertx() {
     return Vertx.vertx();
   }
