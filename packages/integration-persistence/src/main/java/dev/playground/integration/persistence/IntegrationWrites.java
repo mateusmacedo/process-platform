@@ -50,15 +50,15 @@ final class IntegrationWrites {
   static TransactWriteItem put(String table, Map<String, AttributeValue> item,
       String condition, Map<String, String> names,
       Map<String, AttributeValue> values) {
-    Put.Builder put = Put.builder().tableName(table).item(item)
-        .conditionExpression(condition);
-    if (!names.isEmpty()) {
-      put.expressionAttributeNames(names);
-    }
-    if (!values.isEmpty()) {
-      put.expressionAttributeValues(values);
-    }
-    return TransactWriteItem.builder().put(put.build()).build();
+    return TransactWriteItem.builder().put(putBuilder -> {
+      putBuilder.tableName(table).item(item).conditionExpression(condition);
+      if (!names.isEmpty()) {
+        putBuilder.expressionAttributeNames(names);
+      }
+      if (!values.isEmpty()) {
+        putBuilder.expressionAttributeValues(values);
+      }
+    }).build();
   }
 
   /**
@@ -68,15 +68,16 @@ final class IntegrationWrites {
   static TransactWriteItem counterUpdate(String table, String partition,
       String counterSort, long delta, String condition,
       Map<String, AttributeValue> values) {
-    Update.Builder update = Update.builder().tableName(table)
-        .key(IntegrationTable.key(partition, counterSort))
-        .updateExpression("ADD " + COUNT + " :delta")
-        .expressionAttributeNames(Map.of(COUNT, "count"))
-        .expressionAttributeValues(withDelta(values, delta));
-    if (condition != null) {
-      update.conditionExpression(condition);
-    }
-    return TransactWriteItem.builder().update(update.build()).build();
+    return TransactWriteItem.builder().update(updateBuilder -> {
+      updateBuilder.tableName(table)
+          .key(IntegrationTable.key(partition, counterSort))
+          .updateExpression("ADD " + COUNT + " :delta")
+          .expressionAttributeNames(Map.of(COUNT, "count"))
+          .expressionAttributeValues(withDelta(values, delta));
+      if (condition != null) {
+        updateBuilder.conditionExpression(condition);
+      }
+    }).build();
   }
 
   static Uni<List<Map<String, AttributeValue>>> queryAll(

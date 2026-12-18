@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static dev.playground.integration.persistence.TestAwait.awaitResult;
 
 import dev.playground.integration.core.domain.model.WebhookId;
 import dev.playground.integration.core.domain.model.WebhookSecret;
@@ -63,8 +64,8 @@ class SecretsManagerWebhookSecretsReadTest {
         CompletableFuture.completedFuture(GetSecretValueResponse.builder()
             .secretString("lixo").build()));
 
-    assertThrows(RuntimeException.class,
-        () -> secrets.read(WORKSPACE, WEBHOOK).await().indefinitely());
+    var pending = secrets.read(WORKSPACE, WEBHOOK);
+    assertThrows(RuntimeException.class, () -> awaitResult(pending));
   }
 
   @SuppressWarnings({"unchecked", "rawtypes"})
@@ -76,4 +77,5 @@ class SecretsManagerWebhookSecretsReadTest {
         .accept(builder);
     return builder.build().secretId();
   }
+
 }

@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static dev.playground.integration.persistence.TestAwait.awaitResult;
 
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.application.service.Scenario;
@@ -75,8 +76,9 @@ class DynamoWebhookSubscriptionsTest {
   void addRefusesAtTheLimitByTheCounterPosition() {
     dynamo.transactionCanceled(MockedDynamo.CONDITION_FAILED, "None", "None");
 
+    var pending = adapter.add(subscription, receipt);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> adapter.add(subscription, receipt).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.WEBHOOK_LIMIT_REACHED, error.code());
   }
@@ -85,8 +87,9 @@ class DynamoWebhookSubscriptionsTest {
   void addRefusesAReceiptAlreadyWrittenByTheSameKey() {
     dynamo.transactionCanceled("None", "None", MockedDynamo.CONDITION_FAILED);
 
+    var pending = adapter.add(subscription, receipt);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> adapter.add(subscription, receipt).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
@@ -95,8 +98,9 @@ class DynamoWebhookSubscriptionsTest {
   void anUnmappedCancellationStaysAsItIs() {
     dynamo.transactionCanceled("None", MockedDynamo.CONDITION_FAILED, "None");
 
+    var pending = adapter.add(subscription, receipt);
     assertThrows(TransactionCanceledException.class,
-        () -> adapter.add(subscription, receipt).await().indefinitely());
+        () -> awaitResult(pending));
   }
 
   @Test
@@ -110,8 +114,9 @@ class DynamoWebhookSubscriptionsTest {
   void changeWithAStaleRevisionIsPreconditionFailed() {
     dynamo.transactionCanceled(MockedDynamo.CONDITION_FAILED, "None");
 
+    var pending = adapter.change(subscription, 1, receipt);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> adapter.change(subscription, 1, receipt).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.PRECONDITION_FAILED, error.code());
   }
@@ -120,8 +125,9 @@ class DynamoWebhookSubscriptionsTest {
   void changeWithAReusedKeyIsRefused() {
     dynamo.transactionCanceled("None", MockedDynamo.CONDITION_FAILED);
 
+    var pending = adapter.change(subscription, 1, receipt);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> adapter.change(subscription, 1, receipt).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
@@ -138,9 +144,9 @@ class DynamoWebhookSubscriptionsTest {
   void markRemovalWithAStaleRevisionIsPreconditionFailed() {
     dynamo.updateConditionFailed();
 
+    var pending = adapter.markRemoval(subscription.markedForRemoval(), 9);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> adapter.markRemoval(subscription.markedForRemoval(), 9)
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.PRECONDITION_FAILED, error.code());
   }
@@ -157,9 +163,9 @@ class DynamoWebhookSubscriptionsTest {
   void removeOfAnAlreadyRemovedSubscriptionIsNotFound() {
     dynamo.transactionCanceled(MockedDynamo.CONDITION_FAILED, "None", "None");
 
+    var pending = adapter.remove(subscription.markedForRemoval(), receipt);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> adapter.remove(subscription.markedForRemoval(), receipt)
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.NOT_FOUND, error.code());
   }
@@ -168,10 +174,11 @@ class DynamoWebhookSubscriptionsTest {
   void removeWithAReusedKeyIsRefused() {
     dynamo.transactionCanceled("None", "None", MockedDynamo.CONDITION_FAILED);
 
+    var pending = adapter.remove(subscription.markedForRemoval(), receipt);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> adapter.remove(subscription.markedForRemoval(), receipt)
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
+
 }

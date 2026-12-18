@@ -30,6 +30,7 @@ public class DynamoInboundIntegrations implements InboundIntegrations {
 
   private static final String REVISION = "#revision";
   private static final String REMOVAL = "#removal";
+  private static final String REMOVAL_PENDING = "removalPending";
   private static final String CLIENT_INDEX = "gsi2";
 
   private final DynamoDbAsyncClient dynamo;
@@ -144,7 +145,7 @@ public class DynamoInboundIntegrations implements InboundIntegrations {
             IntegrationWrites.put(table.value(),
                 InboundItems.integration(integration),
                 REVISION + " = :expected AND " + REMOVAL + " = :notMarked",
-                Map.of(REVISION, "revision", REMOVAL, "removalPending"),
+                Map.of(REVISION, "revision", REMOVAL, REMOVAL_PENDING),
                 Map.of(":expected", IntegrationTable.number(expectedRevision),
                     ":notMarked", AttributeValue.builder().bool(false)
                         .build())),
@@ -166,7 +167,7 @@ public class DynamoInboundIntegrations implements InboundIntegrations {
         .updateExpression("SET " + REMOVAL + " = :marked")
         .conditionExpression("attribute_exists(pk) AND " + REVISION
             + " = :expected")
-        .expressionAttributeNames(Map.of(REMOVAL, "removalPending",
+        .expressionAttributeNames(Map.of(REMOVAL, REMOVAL_PENDING,
             REVISION, "revision"))
         .expressionAttributeValues(Map.of(
             ":marked", AttributeValue.builder().bool(true).build(),
@@ -194,7 +195,7 @@ public class DynamoInboundIntegrations implements InboundIntegrations {
                 .key(IntegrationTable.key(partition,
                     IntegrationTable.inboundSort(integration.id())))
                 .conditionExpression(REMOVAL + " = :marked")
-                .expressionAttributeNames(Map.of(REMOVAL, "removalPending"))
+                .expressionAttributeNames(Map.of(REMOVAL, REMOVAL_PENDING))
                 .expressionAttributeValues(Map.of(":marked",
                     AttributeValue.builder().bool(true).build()))
                 .build()).build(),

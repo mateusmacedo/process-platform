@@ -70,6 +70,7 @@ class SecretsManagerWebhookSecretsTest {
 
     @Override
     public void close() {
+      values.clear();
     }
   }
 

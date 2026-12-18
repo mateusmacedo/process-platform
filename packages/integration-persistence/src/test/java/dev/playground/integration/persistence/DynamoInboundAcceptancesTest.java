@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static dev.playground.integration.persistence.TestAwait.awaitResult;
 
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.InboundAcceptance;
@@ -108,8 +109,9 @@ class DynamoInboundAcceptancesTest {
         .thenReturn(CompletableFuture.completedFuture(
             GetItemResponse.builder().item(storedKey("outra-carga")).build()));
 
+    var pending = adapter.accept(intake);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> adapter.accept(intake).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
@@ -122,8 +124,9 @@ class DynamoInboundAcceptancesTest {
         .thenReturn(CompletableFuture.completedFuture(
             GetItemResponse.builder().build()));
 
+    var pending = adapter.accept(intake);
     assertThrows(TransactionCanceledException.class,
-        () -> adapter.accept(intake).await().indefinitely());
+        () -> awaitResult(pending));
   }
 
   @Test
@@ -137,8 +140,9 @@ class DynamoInboundAcceptancesTest {
     when(dynamo.client.transactWriteItems(any(TransactWriteItemsRequest.class)))
         .thenReturn(CompletableFuture.failedFuture(disputed));
 
+    var pending = adapter.accept(intake);
     assertThrows(TransactionCanceledException.class,
-        () -> adapter.accept(intake).await().indefinitely());
+        () -> awaitResult(pending));
   }
 
   @Test
@@ -146,8 +150,9 @@ class DynamoInboundAcceptancesTest {
     when(dynamo.client.transactWriteItems(any(TransactWriteItemsRequest.class)))
         .thenReturn(CompletableFuture.failedFuture(canceledAt(1)));
 
+    var pending = adapter.accept(intake);
     assertThrows(TransactionCanceledException.class,
-        () -> adapter.accept(intake).await().indefinitely());
+        () -> awaitResult(pending));
 
     verify(dynamo.client, never()).getItem(any(GetItemRequest.class));
   }
@@ -160,8 +165,9 @@ class DynamoInboundAcceptancesTest {
         .thenReturn(CompletableFuture.completedFuture(GetItemResponse.builder()
             .item(Map.of()).build()));
 
+    var pending = adapter.accept(intake);
     assertThrows(TransactionCanceledException.class,
-        () -> adapter.accept(intake).await().indefinitely());
+        () -> awaitResult(pending));
   }
 
   private static TransactionCanceledException canceledAt(int refused) {
@@ -181,4 +187,5 @@ class DynamoInboundAcceptancesTest {
             IntegrationTable.instant(NOW)).build(),
         "fingerprint", AttributeValue.builder().s(fingerprint).build());
   }
+
 }
