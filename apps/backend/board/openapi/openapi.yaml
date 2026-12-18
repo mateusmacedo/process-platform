@@ -12,6 +12,43 @@ components:
       schema:
         type: string
   schemas:
+    ActionBody:
+      type: object
+      description: "Uma ação: type, subject (EVENT_CARD ou PARENT_OF_EVENT_CARD) e\
+        \ target conforme o tipo; em start_process, value é a chave do vínculo do\
+        \ quadro"
+      properties:
+        type:
+          type: string
+        subject:
+          type: string
+        field:
+          type: string
+        value:
+          type: string
+        target:
+          $ref: "#/components/schemas/RefBody"
+    ActionResultResponse:
+      type: object
+      properties:
+        position:
+          type: integer
+          format: int32
+        kind:
+          type: string
+        outcome:
+          type: string
+        reason:
+          type:
+          - string
+          - "null"
+    ActivityAutomation:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
     ActivityEntryResponse:
       type: object
       properties:
@@ -31,6 +68,8 @@ components:
           - "null"
         body:
           $ref: "#/components/schemas/JsonObject"
+        automation:
+          $ref: "#/components/schemas/ActivityAutomation"
     ArchivedResponse:
       type: object
       properties:
@@ -104,6 +143,127 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AttachmentResponse"
+    AutomationBody:
+      description: "A definição de uma automação: gatilho, condição opcional e açõ\
+        es em ordem"
+      type: object
+      properties:
+        name:
+          type: string
+        enabled:
+          type: boolean
+        trigger:
+          $ref: "#/components/schemas/TriggerBody"
+        condition:
+          type: string
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionBody"
+    AutomationExecutionResponse:
+      type: object
+      properties:
+        eventId:
+          type: string
+        eventType:
+          type: string
+        depth:
+          type: integer
+          format: int32
+        at:
+          type: string
+        status:
+          type: string
+        reason:
+          type:
+          - string
+          - "null"
+        detail:
+          type:
+          - string
+          - "null"
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionResultResponse"
+    AutomationExecutionsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutomationExecutionResponse"
+        nextCursor:
+          type:
+          - string
+          - "null"
+    AutomationResponse:
+      description: Uma automação do quadro
+      type: object
+      properties:
+        id:
+          type: string
+        boardId:
+          type: string
+        name:
+          type: string
+        enabled:
+          type: boolean
+        trigger:
+          $ref: "#/components/schemas/TriggerBody"
+        condition:
+          type: string
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionBody"
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        createdBy:
+          type: string
+        updatedAt:
+          $ref: "#/components/schemas/Instant"
+        updatedBy:
+          type: string
+    AutomationRunResponse:
+      description: O resultado do teste a seco
+      type: object
+      properties:
+        wouldRun:
+          type: boolean
+        reason:
+          type: string
+        plan:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlannedActionBody"
+    AutomationTestBody:
+      description: Um evento de exemplo para o teste a seco; nada é gravado
+      type: object
+      properties:
+        type:
+          type: string
+        version:
+          type: integer
+          format: int32
+        card:
+          $ref: "#/components/schemas/SampleCardBody"
+        instant:
+          type: string
+          description: "O instante do evento, em ISO-8601 com UTC, como 2026-12-17T12:00:00Z;\
+            \ só existe na agenda"
+        cause:
+          type: string
+          description: "A causa do fechamento do processo, como completed; só existe\
+            \ no run.closed"
+    AutomationsResponse:
+      description: As automações de um quadro
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AutomationResponse"
     BindingRequest:
       type: object
       required:
@@ -818,6 +978,11 @@ components:
           type: string
         message:
           type: string
+    Instant:
+      type: string
+      format: date-time
+      examples:
+      - 2022-03-10T16:15:50Z
     JsonObject:
       type: object
       additionalProperties: true
@@ -848,6 +1013,94 @@ components:
         milestone:
           type: string
         columnId:
+          type: string
+    PlannedActionBody:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+        kind:
+          type: string
+    RefBody:
+      type: object
+      description: "Referência: fixed com id, done, event_card_column, parent_assignee,\
+        \ parent_labels"
+      properties:
+        kind:
+          type: string
+        id:
+          type: string
+    SampleCardBody:
+      type: object
+      description: O cartão do evento de exemplo
+      properties:
+        id:
+          type: string
+        column:
+          type: string
+        assignee:
+          type: string
+        parent:
+          type: string
+        due:
+          type: string
+        labels:
+          type: array
+          items:
+            type: string
+        fields:
+          type: object
+          additionalProperties:
+            type: string
+        title:
+          type: string
+          description: "O título do cartão, para a condição"
+        siblingsTotal:
+          type: integer
+          format: int32
+          description: "Os filhos do pai, com o próprio cartão; zero sem pai"
+        siblingsDone:
+          type: integer
+          format: int32
+          description: Os irmãos na coluna de conclusão; não passa do total
+    TemplateItem:
+      type: object
+      description: "Um modelo: a chave, a descrição e a definição"
+      properties:
+        key:
+          type: string
+        description:
+          type: string
+        name:
+          type: string
+        definition:
+          $ref: "#/components/schemas/AutomationBody"
+    TemplatesResponse:
+      description: Os modelos pré-definidos de automação
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateItem"
+    TriggerBody:
+      type: object
+      description: "Gatilho: kind event (type e version) ou schedule (intervalSeconds\
+        \ de 60 a 2678400, e sourceColumnId, a coluna cujos cartões recebem as açõ\
+        es a cada disparo)"
+      properties:
+        kind:
+          type: string
+        type:
+          type: string
+        version:
+          type: integer
+          format: int32
+        intervalSeconds:
+          type: integer
+          format: int64
+        sourceColumnId:
           type: string
     TriggerResponse:
       type: object
@@ -889,7 +1142,43 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+tags:
+- name: Automation Templates Resource
+- name: Automations Resource
+- name: Boards Resource
+- name: Cards Resource
+- name: Changes Resource
+- name: Columns Resource
 paths:
+  /v1/workspaces/{workspaceId}/automation-templates:
+    get:
+      tags:
+      - Automation Templates Resource
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: Os modelos disponíveis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplatesResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      security:
+      - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards:
     get:
       parameters:
@@ -1269,6 +1558,489 @@ paths:
       summary: List
       tags:
       - Board Archive Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/automations:
+    get:
+      tags:
+      - Automations Resource
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: As automações do quadro
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutomationsResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      security:
+      - SecurityScheme: []
+    post:
+      tags:
+      - Automations Resource
+      parameters:
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AutomationBody"
+        required: true
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: Automação criada
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              description: A rota da automação criada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutomationResponse"
+        "422":
+          description: "A automação não confere com o quadro: os campos recusados\
+            \ vêm em fields"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Create
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/automations/{automationId}:
+    delete:
+      tags:
+      - Automations Resource
+      parameters:
+      - name: automationId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+        required: true
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: Automação removida
+        "412":
+          description: A automação mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove
+      security:
+      - SecurityScheme: []
+    get:
+      tags:
+      - Automations Resource
+      parameters:
+      - name: automationId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "A automação, com a revisão dela no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutomationResponse"
+        "401":
+          description: Not Authorized
+      summary: Find
+      security:
+      - SecurityScheme: []
+    patch:
+      tags:
+      - Automations Resource
+      parameters:
+      - name: automationId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+          pattern: "\"?\\d{1,18}\"?"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AutomationBody"
+        required: true
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Automação alterada, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutomationResponse"
+        "412":
+          description: A automação mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "A automação não confere com o quadro: os campos recusados\
+            \ vêm em fields"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Edit
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/automations/{automationId}/executions:
+    get:
+      tags:
+      - Automations Resource
+      parameters:
+      - name: automationId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      responses:
+        "400":
+          description: Cursor inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: Uma página do histórico de execuções da automação
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutomationExecutionsResponse"
+        "401":
+          description: Not Authorized
+      summary: Executions
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/boards/{boardId}/automations/{automationId}/test-runs:
+    post:
+      tags:
+      - Automations Resource
+      parameters:
+      - name: automationId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AutomationTestBody"
+        required: true
+      responses:
+        "400":
+          description: Entrada inválida ou Idempotency-Key ausente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: O que a automação faria com o evento de exemplo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutomationRunResponse"
+        "401":
+          description: Not Authorized
+      summary: Test Run
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/boards/{boardId}/bindings:
@@ -6693,11 +7465,6 @@ paths:
       summary: List
       security:
       - SecurityScheme: []
-tags:
-- name: Boards Resource
-- name: Cards Resource
-- name: Changes Resource
-- name: Columns Resource
 info:
   title: board
   version: 0.1.0-SNAPSHOT

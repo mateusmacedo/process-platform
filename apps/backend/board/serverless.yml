@@ -341,6 +341,30 @@ functions:
       - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/delegations
           method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/automation-templates
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/automations
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/automations
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/automations/{automationId}
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/automations/{automationId}
+          method: patch
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/automations/{automationId}
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/automations/{automationId}/executions
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/boards/{boardId}/automations/{automationId}/test-runs
+          method: post
 
 # WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o
 # contrato entre as camadas (ADR 0004); o id serve a quem monta o endereço por
