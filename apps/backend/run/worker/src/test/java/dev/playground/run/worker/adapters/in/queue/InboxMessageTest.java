@@ -14,7 +14,11 @@ import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.CausalChain;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.PersonId;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 class InboxMessageTest {
 
@@ -81,37 +85,27 @@ class InboxMessageTest {
     assertEquals("Falta o objeto detail", refused.getMessage());
   }
 
-  @Test
-  void refusesAnEnvelopeOfAnotherTypeThanTheEvent() {
-    String raw = event("task.decided.v1", envelope(START, "evt-1", "p-1"));
-
+  @ParameterizedTest
+  @MethodSource("malformedEnvelopes")
+  void refusesAMalformedEnvelope(String raw, String message) {
     MalformedMessage refused = assertThrows(MalformedMessage.class,
         () -> InboxMessage.parse(MAPPER, raw));
 
-    assertEquals("O tipo do envelope (run.start-requested.v1) não é o do"
-        + " evento (task.decided.v1)", refused.getMessage());
+    assertEquals(message, refused.getMessage());
   }
 
-  @Test
-  void refusesAnEnvelopeWithoutARequiredText() {
-    ObjectNode detail = envelope(START, "evt-1", "person-1");
-    detail.put("correlationId", " ");
-
-    MalformedMessage refused = assertThrows(MalformedMessage.class,
-        () -> InboxMessage.parse(MAPPER, event(START, detail)));
-
-    assertEquals("Falta o texto correlationId", refused.getMessage());
-  }
-
-  @Test
-  void refusesAnEnvelopeWithoutTheBody() {
-    ObjectNode detail = envelope(START, "evt-1", "person-1");
-    detail.put("body", "texto");
-
-    MalformedMessage refused = assertThrows(MalformedMessage.class,
-        () -> InboxMessage.parse(MAPPER, event(START, detail)));
-
-    assertEquals("Falta o objeto body", refused.getMessage());
+  static Stream<Arguments> malformedEnvelopes() {
+    ObjectNode blankCorrelation = envelope(START, "evt-1", "person-1");
+    blankCorrelation.put("correlationId", " ");
+    ObjectNode textAsBody = envelope(START, "evt-1", "person-1");
+    textAsBody.put("body", "texto");
+    return Stream.of(
+        Arguments.of(event("task.decided.v1", envelope(START, "evt-1", "p-1")),
+            "O tipo do envelope (run.start-requested.v1) não é o do"
+                + " evento (task.decided.v1)"),
+        Arguments.of(event(START, blankCorrelation),
+            "Falta o texto correlationId"),
+        Arguments.of(event(START, textAsBody), "Falta o objeto body"));
   }
 
   @Test
