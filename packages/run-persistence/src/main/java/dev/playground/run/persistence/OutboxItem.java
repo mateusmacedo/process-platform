@@ -1,5 +1,6 @@
 package dev.playground.run.persistence;
 
+import dev.playground.run.core.domain.model.CausalChain;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Occurrence;
 import dev.playground.run.core.domain.model.ProcessRun;
@@ -63,13 +64,14 @@ final class OutboxItem {
   }
 
   static Map<String, AttributeValue> of(WorkspaceId workspace, RunFact fact,
-      String eventId, Revision version, CommandContext context, Instant now,
-      ChangeLog.Entry change) {
+      String eventId, Revision version, CommandContext context,
+      CausalChain chain, Instant now, ChangeLog.Entry change) {
     Occurrence occurrence = fact.occurrence();
     OutboxEvent event = new OutboxEvent(eventId, fact.type(),
         occurrence.workspaceId(), occurrence.aggregateId(), version.value(),
         occurrence.actor(), context.correlationId(), occurrence.cause(),
-        ORIGIN, occurrence.occurredAt(), EventBodies.of(fact));
+        ORIGIN, occurrence.occurredAt(), EventBodies.of(fact), chain.depth(),
+        chain.automationId());
     return dev.playground.outbox.OutboxItem.of(workspace.value(), event, now,
         now.plus(LIFETIME), MESSAGES, change);
   }

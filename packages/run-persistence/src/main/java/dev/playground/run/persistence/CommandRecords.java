@@ -111,13 +111,13 @@ public class CommandRecords {
             written.outcome(), written.image(), now.plus(RECEIPT_LIFETIME)),
         now));
     List<RunFact> facts = written.facts();
-    ChangeLog.Entry change = OutboxItem
-        .changeOf(RunItem.toRun(written.image()));
+    var state = RunItem.toRun(written.image());
+    ChangeLog.Entry change = OutboxItem.changeOf(state);
     for (int position = 0; position < facts.size(); position++) {
       actions.add(TransactionActions.putIfAbsent(table,
           OutboxItem.of(workspace, facts.get(position),
               eventIdOf(written, position), written.version(),
-              written.context(), now, change)));
+              written.context(), state.chain(), now, change)));
     }
     for (int position = 0; position < facts.size(); position++) {
       actions.add(TransactionActions.putIfAbsent(table,
