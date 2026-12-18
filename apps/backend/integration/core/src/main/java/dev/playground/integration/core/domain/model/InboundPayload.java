@@ -28,11 +28,14 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields) {
   static final int RUN_ID_MAX_LENGTH = 128;
   static final int EVENT_NAME_MAX_LENGTH = 500;
   static final int SUMMARY_MAX_LENGTH = 80;
+  private static final String TITLE_FIELD = "title";
+  private static final String RUN_ID_FIELD = "runId";
+  private static final String EVENT_NAME_FIELD = "eventName";
 
-  private static final Set<String> CARD_FIELDS = Set.of("title",
+  private static final Set<String> CARD_FIELDS = Set.of(TITLE_FIELD,
       "description");
-  private static final Set<String> SIGNAL_FIELDS = Set.of("runId",
-      "eventName");
+  private static final Set<String> SIGNAL_FIELDS = Set.of(RUN_ID_FIELD,
+      EVENT_NAME_FIELD);
 
   public InboundPayload {
     fields = Collections.unmodifiableMap(new TreeMap<>(fields));
@@ -78,9 +81,9 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields) {
 
   /** O resumo curto que o painel mostra, sem o corpo inteiro. */
   public String summary() {
-    String text = kind == InboundKind.CREATE_CARD
-        ? fields.get("title")
-        : fields.get("eventName");
+    String text = fields.get(kind == InboundKind.CREATE_CARD
+        ? TITLE_FIELD
+        : EVENT_NAME_FIELD);
     return text.length() <= SUMMARY_MAX_LENGTH
         ? text
         : text.substring(0, SUMMARY_MAX_LENGTH);
@@ -101,12 +104,12 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields) {
       Map<String, String> fields,
       List<FieldRefusal> refusals) {
     if (kind == InboundKind.CREATE_CARD) {
-      requireText(fields, "title", TITLE_MAX_LENGTH, refusals);
+      requireText(fields, TITLE_FIELD, TITLE_MAX_LENGTH, refusals);
       checkLength(fields, "description", DESCRIPTION_MAX_LENGTH, refusals);
       return;
     }
-    requireText(fields, "runId", RUN_ID_MAX_LENGTH, refusals);
-    requireText(fields, "eventName", EVENT_NAME_MAX_LENGTH, refusals);
+    requireText(fields, RUN_ID_FIELD, RUN_ID_MAX_LENGTH, refusals);
+    requireText(fields, EVENT_NAME_FIELD, EVENT_NAME_MAX_LENGTH, refusals);
   }
 
   private static void requireText(Map<String, String> fields, String name,
@@ -130,8 +133,8 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields) {
 
   private static String article(String name) {
     return switch (name) {
-      case "title" -> "o título";
-      case "runId" -> "a execução";
+      case TITLE_FIELD -> "o título";
+      case RUN_ID_FIELD -> "a execução";
       default -> "o evento";
     };
   }

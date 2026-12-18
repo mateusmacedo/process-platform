@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dev.playground.integration.core.support.TestAwait.awaitResult;
 
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
@@ -28,7 +29,8 @@ class CreateWebhookTest {
 
   private CreateWebhook useCase(boolean plainHttp) {
     return new CreateWebhook(scenario.grants(), scenario.store, scenario.store,
-        scenario.store, CLOCK, plainHttp, scenario.ids(), scenario.secrets());
+        scenario.store, CLOCK, plainHttp,
+        new CreateWebhook.Generators(scenario.ids(), scenario.secrets()));
   }
 
   private CreateWebhook.Command command(String name, String url,
@@ -88,9 +90,9 @@ class CreateWebhookTest {
     create.execute(command("Financeiro", HTTPS_URL, true, KEY))
         .await().indefinitely();
 
+    var pending = create.execute(command("Outro", HTTPS_URL, true, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> create.execute(command("Outro", HTTPS_URL, true, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
@@ -106,9 +108,9 @@ class CreateWebhookTest {
             .instant()))
         .await().indefinitely();
 
+    var pending = create.execute(command("Financeiro", HTTPS_URL, true, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> create.execute(command("Financeiro", HTTPS_URL, true, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.NOT_FOUND, error.code());
   }
@@ -128,21 +130,22 @@ class CreateWebhookTest {
         IntegrationPermission.class));
     CreateWebhook create = new CreateWebhook(withoutPermission.grants(),
         withoutPermission.store, withoutPermission.store,
-        withoutPermission.store, CLOCK, false, withoutPermission.ids(),
-        withoutPermission.secrets());
+        withoutPermission.store, CLOCK, false,
+        new CreateWebhook.Generators(withoutPermission.ids(),
+            withoutPermission.secrets()));
 
+    var pending = create.execute(command("Financeiro", HTTPS_URL, true, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> create.execute(command("Financeiro", HTTPS_URL, true, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
   }
 
   @Test
   void refusesAnInvalidDefinitionBeforeTouchingTheVault() {
+    var pending = useCase(false).execute(command(" ", HTTPS_URL, true, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(false).execute(command(" ", HTTPS_URL, true, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.WEBHOOK_INVALID, error.code());
     assertEquals(0, scenario.store.secretCount());
@@ -150,10 +153,10 @@ class CreateWebhookTest {
 
   @Test
   void refusesAPlainHttpDestinationOutsideTheLocalStage() {
+    var pending = useCase(false).execute(command("Financeiro",
+        "http://hooks.example.com/in", true, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(false).execute(command("Financeiro",
-            "http://hooks.example.com/in", true, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.INVALID_DESTINATION, error.code());
   }
@@ -171,9 +174,9 @@ class CreateWebhookTest {
   void rollsBackTheSecretWhenTheSubscriptionIsNotSaved() {
     scenario.store.failAdd();
 
-    assertThrows(IllegalStateException.class,
-        () -> useCase(false).execute(command("Financeiro", HTTPS_URL, true,
-            KEY)).await().indefinitely());
+    var pending = useCase(false).execute(command("Financeiro", HTTPS_URL, true,
+        KEY));
+    assertThrows(IllegalStateException.class, () -> awaitResult(pending));
 
     assertEquals(0, scenario.store.secretCount());
   }
@@ -185,9 +188,10 @@ class CreateWebhookTest {
     create.execute(command("Primeira", HTTPS_URL, true, KEY))
         .await().indefinitely();
 
+    var pending = create.execute(command("Segunda", HTTPS_URL, true,
+        new IdempotencyKey("key-2")));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> create.execute(command("Segunda", HTTPS_URL, true,
-            new IdempotencyKey("key-2"))).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.WEBHOOK_LIMIT_REACHED, error.code());
     assertEquals(1, scenario.store.secretCount());
@@ -197,9 +201,9 @@ class CreateWebhookTest {
   void stopsWhenTheSecretCannotBeStored() {
     scenario.store.failSecretStore();
 
-    assertThrows(IllegalStateException.class,
-        () -> useCase(false).execute(command("Financeiro", HTTPS_URL, true,
-            KEY)).await().indefinitely());
+    var pending = useCase(false).execute(command("Financeiro", HTTPS_URL, true,
+        KEY));
+    assertThrows(IllegalStateException.class, () -> awaitResult(pending));
 
     assertFalse(scenario.store.subscription(WORKSPACE, new WebhookId("sub-1"))
         .isPresent());
@@ -214,4 +218,5 @@ class CreateWebhookTest {
     assertEquals(ACTOR, subscription.createdBy());
     assertNotNull(subscription.createdAt());
   }
+
 }

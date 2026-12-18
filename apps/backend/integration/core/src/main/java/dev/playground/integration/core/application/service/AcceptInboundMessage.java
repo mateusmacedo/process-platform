@@ -80,7 +80,7 @@ public final class AcceptInboundMessage {
     try {
       payload = InboundPayload.parse(active.kind(), command.body());
     } catch (IntegrationError refusal) {
-      return receptions.record(command.workspace(), command.integration(),
+      return receptions.save(command.workspace(), command.integration(),
           new InboundReception(now, senderKey.value(),
               InboundReception.Outcome.REJECTED, reasonOf(refusal),
               active.kind(), null))

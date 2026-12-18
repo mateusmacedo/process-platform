@@ -85,7 +85,7 @@ public final class AttemptDelivery {
   private Uni<Outcome> claim(WebhookDelivery current, Instant now) {
     WebhookDelivery claimed = current.claimed(leaseFrom(now));
     return deliveries.replace(current, claimed)
-        .flatMap(written -> written
+        .flatMap(written -> Boolean.TRUE.equals(written)
             ? send(claimed, now)
             : Uni.createFrom().item(Outcome.CONFLICT));
   }
@@ -127,12 +127,12 @@ public final class AttemptDelivery {
         finish(claimed,
             claimed.delivered(responded.status(), responded.summary()),
             Outcome.DELIVERED);
-      case SendResult.Responded responded -> retryOrFail(claimed, now,
-          responded.status(), responded.summary());
-      case SendResult.Refused refused -> finish(claimed,
-          claimed.failed(null, refused.code()), Outcome.FAILED);
-      case SendResult.Failed failed -> retryOrFail(claimed, now, null,
-          failed.reason());
+      case SendResult.Responded(int status, String summary) ->
+        retryOrFail(claimed, now, status, summary);
+      case SendResult.Refused(String code) -> finish(claimed,
+          claimed.failed(null, code), Outcome.FAILED);
+      case SendResult.Failed(String reason) ->
+        retryOrFail(claimed, now, null, reason);
     };
   }
 
@@ -154,7 +154,9 @@ public final class AttemptDelivery {
   private Uni<Outcome> finish(WebhookDelivery claimed, WebhookDelivery next,
       Outcome outcome) {
     return deliveries.replace(claimed, next)
-        .map(written -> written ? outcome : Outcome.CONFLICT);
+        .map(written -> Boolean.TRUE.equals(written)
+            ? outcome
+            : Outcome.CONFLICT);
   }
 
   private static Instant leaseFrom(Instant now) {

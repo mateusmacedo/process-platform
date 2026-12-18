@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dev.playground.integration.core.support.TestAwait.awaitResult;
 
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
@@ -52,9 +53,9 @@ class RemoveWebhookTest {
   void staleRevisionIsRefusedAndNothingIsMarked() {
     seedWithSecret();
 
+    var pending = useCase(scenario).execute(command(ID, 9, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(command(ID, 9, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.PRECONDITION_FAILED, error.code());
     assertFalse(scenario.store.subscription(WORKSPACE, ID)
@@ -63,9 +64,9 @@ class RemoveWebhookTest {
 
   @Test
   void unknownSubscriptionIsNotFound() {
+    var pending = useCase(scenario).execute(command(ID, 1, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(command(ID, 1, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.NOT_FOUND, error.code());
   }
@@ -75,9 +76,8 @@ class RemoveWebhookTest {
     seedWithSecret();
     scenario.store.failSecretRemove();
 
-    assertThrows(IllegalStateException.class,
-        () -> useCase(scenario).execute(command(ID, 1, KEY))
-            .await().indefinitely());
+    var pending = useCase(scenario).execute(command(ID, 1, KEY));
+    assertThrows(IllegalStateException.class, () -> awaitResult(pending));
 
     assertTrue(scenario.store.subscription(WORKSPACE, ID)
         .orElseThrow().removalPending());
@@ -107,9 +107,9 @@ class RemoveWebhookTest {
     WebhookId other = new WebhookId("sub-2");
     scenario.store.seed(Scenario.subscription(other, 1));
 
+    var pending = remove.execute(command(other, 1, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> remove.execute(command(other, 1, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
@@ -120,10 +120,11 @@ class RemoveWebhookTest {
         IntegrationPermission.class));
     withoutPermission.store.seed(Scenario.subscription(ID, 1));
 
+    var pending = useCase(withoutPermission).execute(command(ID, 1, KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(withoutPermission).execute(command(ID, 1, KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
   }
+
 }

@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dev.playground.integration.core.support.TestAwait.awaitResult;
 
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
@@ -71,8 +72,9 @@ class CreateInboundIntegrationTest {
         WORKSPACE, KEY, "Outro", InboundKind.CREATE_CARD, "board-1", "lane-1",
         true);
 
+    var pending = useCase(scenario).execute(other);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(other).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED, error.code());
   }
@@ -82,9 +84,9 @@ class CreateInboundIntegrationTest {
     useCase(scenario).execute(cardCommand(KEY)).await().indefinitely();
     store.forget(new IntegrationId("int-1"));
 
+    var pending = useCase(scenario).execute(cardCommand(KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(cardCommand(KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.NOT_FOUND, error.code());
   }
@@ -94,9 +96,9 @@ class CreateInboundIntegrationTest {
     Scenario withoutPermission = new Scenario(
         EnumSet.noneOf(IntegrationPermission.class));
 
+    var pending = useCase(withoutPermission).execute(cardCommand(KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(withoutPermission).execute(cardCommand(KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.FORBIDDEN, error.code());
     assertFalse(clients.contains("client-1"));
@@ -113,9 +115,9 @@ class CreateInboundIntegrationTest {
           CLOCK.instant()));
     });
 
+    var pending = useCase(scenario).execute(cardCommand(KEY));
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(cardCommand(KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.INBOUND_INTEGRATION_LIMIT_REACHED,
         error.code());
@@ -128,8 +130,9 @@ class CreateInboundIntegrationTest {
         WORKSPACE, KEY, " ", InboundKind.CREATE_CARD, "board-1", "lane-1",
         true);
 
+    var pending = useCase(scenario).execute(blankName);
     IntegrationError error = assertThrows(IntegrationError.class,
-        () -> useCase(scenario).execute(blankName).await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals(IntegrationError.Code.INBOUND_INTEGRATION_INVALID,
         error.code());
@@ -140,9 +143,8 @@ class CreateInboundIntegrationTest {
   void aFailedWriteDeletesTheClientItCreated() {
     store.failAdd();
 
-    assertThrows(IllegalStateException.class,
-        () -> useCase(scenario).execute(cardCommand(KEY))
-            .await().indefinitely());
+    var pending = useCase(scenario).execute(cardCommand(KEY));
+    assertThrows(IllegalStateException.class, () -> awaitResult(pending));
 
     assertFalse(clients.contains("client-1"));
   }
@@ -152,11 +154,12 @@ class CreateInboundIntegrationTest {
     store.failAdd();
     clients.failDelete();
 
+    var pending = useCase(scenario).execute(cardCommand(KEY));
     IllegalStateException error = assertThrows(IllegalStateException.class,
-        () -> useCase(scenario).execute(cardCommand(KEY))
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertEquals("falha ao gravar", error.getMessage());
     assertEquals(1, error.getSuppressed().length);
   }
+
 }

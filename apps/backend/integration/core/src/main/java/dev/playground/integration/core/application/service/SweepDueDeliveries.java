@@ -60,7 +60,7 @@ public final class SweepDueDeliveries {
     WebhookDelivery reserved = due.reserved(
         now.plus(RetryPolicy.LEASE).truncatedTo(ChronoUnit.MILLIS));
     return deliveries.replace(due, reserved)
-        .flatMap(written -> written
+        .flatMap(written -> Boolean.TRUE.equals(written)
             ? queue.publish(DeliveryAttempt.of(reserved))
                 .replaceWith(Boolean.TRUE)
             : Uni.createFrom().item(Boolean.FALSE));
