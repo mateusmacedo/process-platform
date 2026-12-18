@@ -49,6 +49,28 @@ readonly for_each_document='{"version":2,"lanes":[],"graph":{"nodes":[
 {"id":"fe-conferir","source":"fe","target":"conferir","sourceHandle":"out","targetHandle":"in"},
 {"id":"conferir-end","source":"conferir","target":"end","sourceHandle":"out","targetHandle":"in"}]}}'
 
+readonly signal_document='{"version":2,"lanes":[],"graph":{"nodes":[
+{"id":"start","type":"start","position":{"x":40,"y":0},"data":{"label":"Início","trigger":"manual"}},
+{"id":"payment","type":"wait-event","position":{"x":0,"y":120},"data":{"label":"Aguardar o pagamento","eventName":"pagamento-confirmado"}},
+{"id":"after","type":"task","position":{"x":0,"y":240},"data":{"label":"Depois do sinal"}},
+{"id":"end","type":"end","position":{"x":40,"y":320},"data":{"label":"Fim","outcome":"completed"}}],"edges":[
+{"id":"start-payment","source":"start","target":"payment","sourceHandle":"out","targetHandle":"in"},
+{"id":"payment-after","source":"payment","target":"after","sourceHandle":"received","targetHandle":"in"},
+{"id":"after-end","source":"after","target":"end","sourceHandle":"out","targetHandle":"in"}]}}'
+readonly pair_document='{"version":2,"lanes":[],"graph":{"nodes":[
+{"id":"start","type":"start","position":{"x":40,"y":0},"data":{"label":"Início","trigger":"manual"}},
+{"id":"split","type":"parallel-split","position":{"x":40,"y":100},"data":{"label":"Em paralelo","branches":[{"id":"a","label":"Ramo A"},{"id":"b","label":"Ramo B"}]}},
+{"id":"wait-a","type":"wait-event","position":{"x":0,"y":200},"data":{"label":"Aguardar o pagamento (A)","eventName":"pagamento-confirmado"}},
+{"id":"wait-b","type":"wait-event","position":{"x":200,"y":200},"data":{"label":"Aguardar o pagamento (B)","eventName":"pagamento-confirmado"}},
+{"id":"join","type":"parallel-join","position":{"x":40,"y":300},"data":{"label":"Juntar","pairId":"split"}},
+{"id":"end","type":"end","position":{"x":40,"y":380},"data":{"label":"Fim","outcome":"completed"}}],"edges":[
+{"id":"start-split","source":"start","target":"split","sourceHandle":"out","targetHandle":"in"},
+{"id":"split-wait-a","source":"split","target":"wait-a","sourceHandle":"a","targetHandle":"in"},
+{"id":"split-wait-b","source":"split","target":"wait-b","sourceHandle":"b","targetHandle":"in"},
+{"id":"wait-a-join","source":"wait-a","target":"join","sourceHandle":"received","targetHandle":"in"},
+{"id":"wait-b-join","source":"wait-b","target":"join","sourceHandle":"received","targetHandle":"in"},
+{"id":"join-end","source":"join","target":"end","sourceHandle":"out","targetHandle":"in"}]}}'
+
 export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION="${region}" AWS_PAGER=""
 
 aws_local() {
@@ -188,6 +210,20 @@ revision="$(jq -r .draftRevision.id "${body}")"
 call 201 POST "${processes_url}/${for_each_process_id}/versions" -H "Idempotency-Key: prove-${run_id}-for-each" \
   -H "If-Match: \"${revision}\""
 printf 'ok     versão 1 do processo do para cada %s\n' "${for_each_process_id}"
+send_json 201 POST "${processes_url}" \
+  "$(jq -cn --argjson document "${signal_document}" '{name: "Prova do sinal", document: $document}')"
+signal_process_id="$(jq -r .id "${body}")"
+revision="$(jq -r .draftRevision.id "${body}")"
+call 201 POST "${processes_url}/${signal_process_id}/versions" -H "Idempotency-Key: prove-${run_id}-signal" \
+  -H "If-Match: \"${revision}\""
+printf 'ok     versão 1 do processo do sinal %s\n' "${signal_process_id}"
+send_json 201 POST "${processes_url}" \
+  "$(jq -cn --argjson document "${pair_document}" '{name: "Prova do sinal em paralelo", document: $document}')"
+pair_process_id="$(jq -r .id "${body}")"
+revision="$(jq -r .draftRevision.id "${body}")"
+call 201 POST "${processes_url}/${pair_process_id}/versions" -H "Idempotency-Key: prove-${run_id}-pair" \
+  -H "If-Match: \"${revision}\""
+printf 'ok     versão 1 do processo de dois sinais em paralelo %s\n' "${pair_process_id}"
 
 floci_tests=(:run-worker:flociTest)
 if [[ -n "${PROVE_TESTS:-}" ]]; then
@@ -198,6 +234,7 @@ cd "${repo_root}"
 PROVE_WORKSPACE_ID="${workspace_id}" PROVE_PROCESS_ID="${process_id}" \
   PROVE_EXPIRY_PROCESS_ID="${expiry_process_id}" \
   PROVE_FOR_EACH_PROCESS_ID="${for_each_process_id}" PROVE_ACCESS_TOKEN="${access_token}" \
+  PROVE_SIGNAL_PROCESS_ID="${signal_process_id}" PROVE_PAIR_PROCESS_ID="${pair_process_id}" \
   TASK_TABLE_NAME="${task_table}" TASK_BASE_URL="${task_url}" RUN_BASE_URL="${run_url}" \
   RUN_TABLE_NAME="${run_table}" PROCESS_BASE_URL="${process_url}" \
   OAUTH_BASE_URL="$(ssm_value platform/cognito-user-pool/oauth-base-url)" \

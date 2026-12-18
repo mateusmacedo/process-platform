@@ -77,6 +77,41 @@ public final class FlociRuns {
         List.of());
   }
 
+  /**
+   * O início da versão 1 do processo do sinal ({@code PROVE_SIGNAL_PROCESS_ID}):
+   * a espera pelo evento {@code pagamento-confirmado}, e depois a etapa
+   * {@code after}.
+   */
+  public static InboxMessage signalStart(String runId) {
+    return startOf(System.getenv("PROVE_SIGNAL_PROCESS_ID"), runId, List.of());
+  }
+
+  /**
+   * O início do processo com duas esperas em paralelo pelo mesmo evento
+   * ({@code PROVE_PAIR_PROCESS_ID}): duas ativações que esperam o sinal.
+   */
+  public static InboxMessage pairStart(String runId) {
+    return startOf(System.getenv("PROVE_PAIR_PROCESS_ID"), runId, List.of());
+  }
+
+  /**
+   * A mensagem que o integration publica para um sinal de fora, com o envelope
+   * e o corpo do esquema {@code run.external-signal-requested.v1}; o
+   * {@code workspaceId} vale no envelope e no corpo.
+   */
+  public static InboxMessage externalSignal(String workspaceId, String runId,
+      String senderKey, String eventName) {
+    String eventId = UUID.randomUUID().toString();
+    ObjectNode body = JSON.createObjectNode().put("workspaceId", workspaceId)
+        .put("integrationId", "prove-int").put("integrationName", "Prova")
+        .put("senderKey", senderKey).put("runId", runId)
+        .put("eventName", eventName);
+    return new InboxMessage(eventId, "run.external-signal-requested.v1",
+        workspaceId, body, new CommandContext(Actor.system(),
+            new IdempotencyKey(eventId), "prove-hash-" + eventId,
+            "prove-" + eventId));
+  }
+
   private static InboxMessage startOf(String processId, String runId,
       List<String> milestones) {
     ObjectNode body = JSON.createObjectNode().put("runId", runId)
