@@ -34,6 +34,12 @@ func integrationRoutesFor(integrationURL string, client *http.Client) relayRoute
 	}
 }
 
+// WHY: a rota de eventos de entrada é de máquina (token de cada integração, escopo de ingestão) e o painel nunca a
+// usa: o BFF não a repassa, e o teste de paridade a trata como fora da lista de propósito.
+var integrationMachineOnlyOperations = []string{
+	"POST /panel-api/v1/workspaces/{workspaceId}/inbound-integrations/{integrationId}/events",
+}
+
 func TestIntegrationRoutesSeguemOContratoDoIntegration(t *testing.T) {
 	contract := relayedOperations(t, contractOperations(t, integrationContractPath))
 	if len(contract) == 0 {
@@ -41,6 +47,9 @@ func TestIntegrationRoutesSeguemOContratoDoIntegration(t *testing.T) {
 	}
 
 	for _, operation := range contract {
+		if slices.Contains(integrationMachineOnlyOperations, operation) {
+			continue
+		}
 		if !slices.Contains(integrationRoutePatterns, operation) {
 			t.Errorf("a operação %q do contrato do integration não está na lista do BFF", operation)
 		}
@@ -48,6 +57,14 @@ func TestIntegrationRoutesSeguemOContratoDoIntegration(t *testing.T) {
 	for _, pattern := range integrationRoutePatterns {
 		if !slices.Contains(contract, pattern) {
 			t.Errorf("a rota %q da lista do BFF não está no contrato do integration", pattern)
+		}
+		if slices.Contains(integrationMachineOnlyOperations, pattern) {
+			t.Errorf("a rota de máquina %q não pode estar na lista do BFF", pattern)
+		}
+	}
+	for _, operation := range integrationMachineOnlyOperations {
+		if !slices.Contains(contract, operation) {
+			t.Errorf("a rota de máquina %q saiu do contrato do integration: tire-a desta lista", operation)
 		}
 	}
 }
