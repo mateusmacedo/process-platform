@@ -26,7 +26,7 @@ const CHILD: BoardCard = {
 const PLAIN = testBoard({
   todo: [OWNER],
   doing: [CHILD],
-  rules: { doneWaitsProcess: true, childInherits: true },
+  rules: { doneWaitsProcess: true, parentWaitsChildren: true },
 });
 const BOARD: Board = {
   ...PLAIN,

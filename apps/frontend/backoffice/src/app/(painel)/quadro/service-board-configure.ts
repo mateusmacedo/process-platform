@@ -8,11 +8,8 @@ import type { BoardCommandStore } from './store/board-store';
 
 const RULE_NAMES: readonly BoardRuleName[] = [
   'parentWaitsChildren',
-  'parentFollowsChildren',
   'doneWaitsProcess',
-  'processEndMovesCard',
   'doneWaitsBlockers',
-  'childInherits',
 ];
 
 interface ConfigurePart {

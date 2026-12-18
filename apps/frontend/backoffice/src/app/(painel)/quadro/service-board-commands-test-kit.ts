@@ -27,7 +27,7 @@ export const SERVICE_TEST_BOARD: Board = createBoard({
   config: {
     keyPrefix: 'QD',
     doneLaneId: 'done',
-    rules: { childInherits: true },
+    rules: { doneWaitsBlockers: true },
   },
 });
 

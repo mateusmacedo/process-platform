@@ -9,14 +9,11 @@ export type BoardColor =
   | 'primary'
   | 'secondary';
 
-/** Regra do quadro, pelo nome do contrato. */
+/** Barreira da política do movimento do quadro, pelo nome do contrato. As reações são modelos de automação. */
 export type BoardRuleName =
   | 'parentWaitsChildren'
-  | 'parentFollowsChildren'
   | 'doneWaitsProcess'
-  | 'processEndMovesCard'
-  | 'doneWaitsBlockers'
-  | 'childInherits';
+  | 'doneWaitsBlockers';
 
 /** Valor de um campo do tipo do cartão: texto (inclusive data `AAAA-MM-DD` e opção da lista), número ou sim e não. */
 export type CardFieldValue = string | number | boolean;

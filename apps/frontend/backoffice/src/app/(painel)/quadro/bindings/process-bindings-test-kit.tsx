@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react';
-
 import { SessionProvider } from '@/core/session/session-context';
+import type { AutomationApi } from '@/shared/api/automation-api';
 import {
   type FakeBindingApi,
   fakeBindingApi,
@@ -65,6 +65,9 @@ export function renderField(params: RenderParams = {}): Rendered {
     tasks: {} as TaskApi,
     runs: {} as RunApi,
     connections: {} as ConnectionApi,
+    automations: {} as AutomationApi,
+    webhooks: {} as PanelApi['webhooks'],
+    inboundIntegrations: {} as PanelApi['inboundIntegrations'],
   };
   render(
     <SessionProvider value={testSession()}>

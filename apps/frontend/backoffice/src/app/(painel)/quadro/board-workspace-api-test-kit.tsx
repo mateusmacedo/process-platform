@@ -1,8 +1,8 @@
 import { type RenderResult, render } from '@testing-library/react';
 import { Activity, type ReactElement } from 'react';
-
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
+import type { AutomationApi } from '@/shared/api/automation-api';
 import { fakeBindingApi } from '@/shared/api/binding-api-fake';
 import { fakeConnectionApi } from '@/shared/api/connection-api-fake';
 import type { PanelApi } from '@/shared/api/panel-api';
@@ -60,6 +60,9 @@ export function workspaceTree(params: TreeParams): ReactElement {
     tasks: fakeTaskApi(),
     runs: fakeRunApi(),
     connections: fakeConnectionApi(),
+    automations: {} as AutomationApi,
+    webhooks: {} as PanelApi['webhooks'],
+    inboundIntegrations: {} as PanelApi['inboundIntegrations'],
   };
   return (
     <SessionProvider value={session}>

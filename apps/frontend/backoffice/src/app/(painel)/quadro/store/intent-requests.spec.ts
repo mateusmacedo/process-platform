@@ -19,7 +19,7 @@ const ROUTE_BY_INTENT: ReadonlyArray<readonly [BoardIntent, string]> = [
     'chooseWipLimit',
   ],
   [{ kind: 'done-column', columnId: 'done' }, 'chooseDoneColumn'],
-  [{ kind: 'rule', rule: 'childInherits', enabled: true }, 'chooseRule'],
+  [{ kind: 'rule', rule: 'parentWaitsChildren', enabled: true }, 'chooseRule'],
   [{ kind: 'code-prefix', codePrefix: 'CMP' }, 'changeBoard'],
   [{ kind: 'add-card-type', name: 'Novo', color: 'info' }, 'addCardType'],
   [

@@ -141,5 +141,8 @@ export function lineOf({ entry, names, board }: LineOfParams): ActivityLine {
     }),
     actor: byRule ? RULE_ACTOR_NAME : names.nameOf(entry.actor),
     byRule,
+    ...(entry.automation === undefined
+      ? {}
+      : { automation: entry.automation.name }),
   };
 }

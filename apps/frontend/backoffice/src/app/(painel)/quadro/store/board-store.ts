@@ -91,6 +91,8 @@ export interface ActivityLine {
   /** Nome de quem agiu, ou "Regra do quadro" quando foi uma regra. */
   readonly actor: string;
   readonly byRule: boolean;
+  /** Nome da automação que fez o efeito; ausente quando foi uma pessoa. */
+  readonly automation?: string;
 }
 
 /**

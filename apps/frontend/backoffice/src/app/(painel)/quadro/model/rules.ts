@@ -2,14 +2,11 @@ import type { BoardConfig, BoardRules } from './board';
 
 export type BoardRule = keyof BoardRules;
 
-/** As regras do quadro, na ordem em que a configuração as mostra. */
+/** As barreiras da política do movimento, na ordem em que a configuração as mostra. */
 export const BOARD_RULES: readonly BoardRule[] = [
   'parentWaitsChildren',
-  'parentFollowsChildren',
   'doneWaitsProcess',
-  'processEndMovesCard',
   'doneWaitsBlockers',
-  'childInherits',
 ];
 
 /** Regras como chegam: as do quadro ou um objeto lido do armazenamento, ainda sem formato garantido. */
