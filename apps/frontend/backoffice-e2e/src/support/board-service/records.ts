@@ -172,4 +172,48 @@ export interface ActivityRecord {
   readonly correlationId: string;
   readonly causationId: string | null;
   readonly body: JsonObject;
+  /** A automação que fez o efeito; ausente quando foi uma pessoa. */
+  readonly automation?: { readonly id: string; readonly name: string };
+}
+
+/** Uma automação do quadro como o `board` a guarda: a definição que a pessoa mandou e a revisão da gravação. */
+export interface AutomationRecord {
+  readonly id: string;
+  readonly boardId: string;
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly trigger: JsonObject;
+  readonly condition?: string;
+  readonly actions: readonly JsonObject[];
+  readonly revision: number;
+  readonly createdAt: string;
+  readonly createdBy: string;
+  readonly updatedAt: string;
+  readonly updatedBy: string;
+}
+
+/** O resultado de uma ação numa execução do histórico, como o `board` o devolve. */
+export interface AutomationActionResultRecord {
+  readonly position: number;
+  readonly kind: string;
+  readonly outcome: string;
+  readonly reason: string | null;
+}
+
+/** Uma execução do histórico de uma automação: o evento, a situação e o resultado de cada ação. */
+export interface AutomationExecutionRecord {
+  readonly eventId: string;
+  readonly eventType: string;
+  readonly depth: number;
+  readonly at: string;
+  readonly status: string;
+  readonly reason: string | null;
+  readonly detail: string | null;
+  readonly actions: readonly AutomationActionResultRecord[];
+}
+
+/** Um campo que o `board` recusa numa automação, com o motivo, como no `422 automation_invalid`. */
+export interface AutomationFieldRefusal {
+  readonly name: string;
+  readonly message: string;
 }

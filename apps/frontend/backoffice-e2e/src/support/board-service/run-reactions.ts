@@ -73,8 +73,6 @@ export interface RunClosedParams {
   readonly world: BoardWorld;
   readonly cardId: string;
   readonly runId: string;
-  /** A execução terminou por um fim do desenho, e não por cancelamento ou falha. */
-  readonly completed: boolean;
 }
 
 function releaseDelegatedSteps({ world, runId }: RunClosedParams): void {
@@ -88,12 +86,12 @@ function releaseDelegatedSteps({ world, runId }: RunClosedParams): void {
 }
 
 /**
- * O fim da execução no `board` (`run.closed.v1`): libera a reserva do card e a espera por vaga dela, leva o card à
- * conclusão com `processEndMovesCard` e a execução concluída, e desfaz o elo dos filhos que ainda executavam etapas
- * dela.
+ * O fim da execução no `board` (`run.closed.v1`): libera a reserva do card e a espera por vaga dela, e desfaz o elo dos
+ * filhos que ainda executavam etapas dela. Levar o card à conclusão é uma automação do modelo `processEndMovesCard`, e
+ * esta simulação não a executa.
  */
 export function closeCardRun(params: RunClosedParams): void {
-  const { world, cardId, runId, completed } = params;
+  const { world, cardId, runId } = params;
   const card = liveCard({ world, cardId });
   if (card !== undefined && card.run?.runId === runId) {
     const endsWait = card.capacityWait?.runId === runId;
@@ -103,21 +101,7 @@ export function closeCardRun(params: RunClosedParams): void {
     const changes: Partial<CardRecord> = endsWait
       ? { run: null, capacityWait: null }
       : { run: null };
-    const released = saveChanged({ world, card, changes });
-    const board = world.boardOf(released);
-    const moves =
-      completed &&
-      board.rules.includes('processEndMovesCard') &&
-      board.doneColumnId !== null &&
-      released.columnId !== board.doneColumnId;
-    if (moves && board.doneColumnId !== null) {
-      toColumnEnd({
-        world,
-        board,
-        card: released,
-        columnId: board.doneColumnId,
-      });
-    }
+    saveChanged({ world, card, changes });
   }
   releaseDelegatedSteps(params);
 }

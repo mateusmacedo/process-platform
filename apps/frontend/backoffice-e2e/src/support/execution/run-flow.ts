@@ -271,7 +271,6 @@ export function closeRun(closing: RunClosing): void {
     world: world.board,
     cardId: closed.cardId,
     runId: closed.runId,
-    completed: cause === 'completed',
   });
   settleParent({ world, child: closed, enterStop });
 }

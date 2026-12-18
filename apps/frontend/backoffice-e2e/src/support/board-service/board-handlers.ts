@@ -20,11 +20,8 @@ const NO_CONTENT = 204;
 const DEFAULT_CODE_PREFIX = 'QD';
 const RULES = new Set([
   'parentWaitsChildren',
-  'parentFollowsChildren',
   'doneWaitsProcess',
-  'processEndMovesCard',
   'doneWaitsBlockers',
-  'childInherits',
 ]);
 
 /** O quadro do caminho, já conferida a revisão de `If-Match`. */
