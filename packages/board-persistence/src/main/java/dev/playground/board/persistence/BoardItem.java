@@ -9,6 +9,7 @@ import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -70,6 +71,15 @@ public class BoardItem {
     return item;
   }
 
+  /**
+   * WHY: quadros gravados antes da retirada das reações fixas trazem nomes que
+   * não existem mais; a leitura os ignora, porque não há migrador (ADR 0047).
+   */
+  private static Optional<BoardRule> readRule(String name) {
+    return Arrays.stream(BoardRule.values())
+        .filter(rule -> rule.name().equals(name)).findFirst();
+  }
+
   static List<String> ruleNames(BoardRules rules) {
     return rules.enabled().stream().map(BoardRule::name).sorted().toList();
   }
@@ -77,7 +87,7 @@ public class BoardItem {
   Board toBoard() {
     Set<BoardRule> enabled = EnumSet.noneOf(BoardRule.class);
     for (String rule : rules) {
-      enabled.add(BoardRule.valueOf(rule));
+      readRule(rule).ifPresent(enabled::add);
     }
     return new Board(new BoardId(boardId), new WorkspaceId(workspaceId), name,
         new CodePrefix(codePrefix), new BoardRules(enabled),

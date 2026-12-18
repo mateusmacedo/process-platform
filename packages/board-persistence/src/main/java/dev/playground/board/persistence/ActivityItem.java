@@ -1,6 +1,7 @@
 package dev.playground.board.persistence;
 
 import dev.playground.board.core.domain.model.CardActivity;
+import dev.playground.board.core.domain.model.ChainLink;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import java.time.Instant;
@@ -27,6 +28,9 @@ public class ActivityItem {
   private String correlationId;
   private String causationId;
   private String body;
+  private String automationId;
+  private String automationName;
+  private Integer automationDepth;
 
   static ActivityItem of(WorkspaceId workspace, CardId card,
       CardActivity activity) {
@@ -40,12 +44,21 @@ public class ActivityItem {
     item.correlationId = activity.correlationId();
     item.causationId = activity.causationId().orElse(null);
     item.body = activity.body();
+    activity.automation().ifPresent(chain -> {
+      item.automationId = chain.automationId();
+      item.automationName = chain.automationName();
+      item.automationDepth = chain.depth();
+    });
     return item;
   }
 
   CardActivity toActivity() {
+    Optional<ChainLink> automation = automationId == null
+        ? Optional.empty()
+        : Optional.of(new ChainLink(automationDepth, automationId,
+            automationName));
     return new CardActivity(eventId, type, actor, Instant.parse(occurredAt),
-        correlationId, Optional.ofNullable(causationId), body);
+        correlationId, Optional.ofNullable(causationId), body, automation);
   }
 
   @DynamoDbPartitionKey
@@ -120,5 +133,29 @@ public class ActivityItem {
 
   public void setBody(String body) {
     this.body = body;
+  }
+
+  public String getAutomationId() {
+    return automationId;
+  }
+
+  public void setAutomationId(String automationId) {
+    this.automationId = automationId;
+  }
+
+  public String getAutomationName() {
+    return automationName;
+  }
+
+  public void setAutomationName(String automationName) {
+    this.automationName = automationName;
+  }
+
+  public Integer getAutomationDepth() {
+    return automationDepth;
+  }
+
+  public void setAutomationDepth(Integer automationDepth) {
+    this.automationDepth = automationDepth;
   }
 }

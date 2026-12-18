@@ -5,6 +5,7 @@ import dev.playground.board.core.domain.model.AttachmentId;
 import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommentId;
@@ -15,6 +16,7 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.Locale;
 import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
@@ -52,6 +54,12 @@ final class BoardTable {
 
   static final String BY_NAME_INDEX = "gsi2";
   static final String BY_COLUMN_INDEX = "gsi1";
+  static final String SCHEDULE_INDEX = "gsi6";
+  /**
+   * WHY: o índice das agendas é esparso: só a automação agendada e ligada tem
+   * a partição, e a ordenação é o próximo disparo em segundos.
+   */
+  static final String SCHEDULE_PARTITION = "SCHEDULE";
   static final String BOARD_SORT_KEY = "BOARD";
   static final String NAME = "NAME";
   static final String NAME_PREFIX = "NAME#";
@@ -67,6 +75,8 @@ final class BoardTable {
   static final String BINDING_VERSION_PREFIX = "BINDINGVERSION#";
   static final String DELEGATION_SORT_KEY = "DELEGATION";
   static final String WAIT_PREFIX = "WAIT#";
+  static final String AUTOMATION_PREFIX = "AUTOMATION#";
+  static final String EXECUTION_PREFIX = "AUTORUN#";
   static final Expression ABSENT = Expression.builder()
       .expression("attribute_not_exists(pk)").build();
   static final Expression PRESENT = Expression.builder()
@@ -80,6 +90,8 @@ final class BoardTable {
   private static final DateTimeFormatter SORTABLE = DateTimeFormatter
       .ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSSSSS'Z'")
       .withZone(ZoneOffset.UTC);
+  private static final DateTimeFormatter FIRE_AT = DateTimeFormatter
+      .ofPattern("uuuu-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC);
 
   private BoardTable() {
   }
@@ -98,6 +110,18 @@ final class BoardTable {
 
   static String cardType(CardTypeId id) {
     return TYPE_PREFIX + id.value();
+  }
+
+  static String automation(AutomationId id) {
+    return AUTOMATION_PREFIX + id.value();
+  }
+
+  static String execution(AutomationId automation, String eventId) {
+    return EXECUTION_PREFIX + automation.value() + "#" + eventId;
+  }
+
+  static String executionsOf(AutomationId automation) {
+    return EXECUTION_PREFIX + automation.value() + "#";
   }
 
   static String binding(BindingKey key) {
@@ -168,6 +192,14 @@ final class BoardTable {
 
   static String child(CardId id) {
     return CHILD_PREFIX + id.value();
+  }
+
+  /**
+   * WHY: largura fixa de segundos, para que a comparação {@code <=} do índice
+   * das agendas seja a do tempo; o {@code Instant.toString} varia na fração.
+   */
+  static String fireAt(Instant instant) {
+    return FIRE_AT.format(instant.truncatedTo(ChronoUnit.SECONDS));
   }
 
   static String sortable(Instant instant) {
