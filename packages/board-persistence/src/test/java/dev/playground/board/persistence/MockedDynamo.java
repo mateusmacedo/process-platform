@@ -36,6 +36,8 @@ import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
+import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.UpdateItemResponse;
 import software.amazon.awssdk.services.dynamodb.paginators.QueryPublisher;
 
 /**
@@ -102,6 +104,19 @@ final class MockedDynamo {
     Iterator<QueryResponse> next = Arrays.asList(pages).iterator();
     when(client.query(any(QueryRequest.class))).thenAnswer(
         call -> CompletableFuture.completedFuture(next.next()));
+  }
+
+  void answersUpdates(List<CompletableFuture<UpdateItemResponse>> responses) {
+    Iterator<CompletableFuture<UpdateItemResponse>> next = responses.iterator();
+    when(client.updateItem(any(UpdateItemRequest.class)))
+        .thenAnswer(call -> next.next());
+  }
+
+  UpdateItemRequest updated() {
+    ArgumentCaptor<UpdateItemRequest> sent = ArgumentCaptor
+        .forClass(UpdateItemRequest.class);
+    verify(client).updateItem(sent.capture());
+    return sent.getValue();
   }
 
   void acceptsWrites() {

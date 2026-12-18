@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardActivity;
+import dev.playground.board.core.domain.model.ChainLink;
 import dev.playground.board.core.domain.model.CardFact;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Causation;
@@ -239,11 +240,13 @@ public class CommandRecords {
       DomainFact fact, String eventId, Instant now) {
     Occurrence occurrence = fact.occurrence();
     Causation causation = causationOf(written, fact);
+    ChainLink chain = written.context().chain();
     OutboxEvent event = new OutboxEvent(eventId, fact.type(),
         occurrence.workspaceId(), occurrence.aggregateId(),
         written.versionOf(fact).value(), occurrence.actor(),
         causation.correlationId(), causation.causationId(), ORIGIN,
-        occurrence.occurredAt(), body(fact));
+        occurrence.occurredAt(), body(fact), chain.depth(),
+        chain.automationId());
     return OutboxItem.of(written.workspace().value(), event, now,
         now.plus(OUTBOX_LIFETIME), MESSAGES,
         ChangeEntries.of(fact, written.boardOf(fact)));
@@ -253,10 +256,11 @@ public class CommandRecords {
       DomainFact fact, String eventId) {
     Occurrence occurrence = fact.occurrence();
     Causation causation = causationOf(written, fact);
+    ChainLink chain = written.context().chain();
     CardActivity entry = new CardActivity(eventId, fact.type(),
         occurrence.actor(), Instant.parse(occurrence.occurredAt()),
         causation.correlationId(), Optional.of(causation.causationId()),
-        body(fact));
+        body(fact), chain.depth() == 0 ? Optional.empty() : Optional.of(chain));
     return ACTIVITY_SCHEMA.itemToMap(ActivityItem.of(written.workspace(),
         new CardId(occurrence.aggregateId()), entry), true);
   }

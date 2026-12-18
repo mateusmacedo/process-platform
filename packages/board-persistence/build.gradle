@@ -18,6 +18,7 @@ dependencies {
   api 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb-enhanced'
   api 'io.quarkus:quarkus-arc'
   implementation 'com.fasterxml.jackson.core:jackson-databind'
+  implementation 'com.networknt:json-schema-validator:2.0.8'
 
   testImplementation 'org.mockito:mockito-core'
 }

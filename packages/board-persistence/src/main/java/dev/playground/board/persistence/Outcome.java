@@ -4,5 +4,6 @@ package dev.playground.board.persistence;
 public enum Outcome {
   CREATED,
   CHANGED,
-  DELETED
+  DELETED,
+  EXECUTED
 }

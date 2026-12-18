@@ -6,6 +6,7 @@ import dev.playground.board.core.domain.model.BindingFact.BindingRemoved;
 import dev.playground.board.core.domain.model.BoardFact;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardFact;
+import dev.playground.board.core.domain.model.AutomationFact;
 import dev.playground.board.core.domain.model.CardTypeFact;
 import dev.playground.board.core.domain.model.ColumnFact;
 import dev.playground.board.core.domain.model.CommentFact;
@@ -42,6 +43,8 @@ final class ChangeEntries {
       case BindingFact binding -> new ChangeLog.Entry(BOARD,
           Scope.NONE.withBoard(boardOf(binding)));
       case CardTypeFact type -> new ChangeLog.Entry(BOARD, inBoard(board));
+      case AutomationFact automation -> new ChangeLog.Entry(BOARD,
+          inBoard(board));
       case ColumnFact column -> new ChangeLog.Entry(COLUMN, inBoard(board));
       case CardFact card -> new ChangeLog.Entry(CARD,
           inBoard(board).withCard(aggregate));

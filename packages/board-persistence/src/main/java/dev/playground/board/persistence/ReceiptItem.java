@@ -29,6 +29,8 @@ final class ReceiptItem {
       .fromBean(CommentItem.class);
   private static final TableSchema<AttachmentItem> ATTACHMENT_SCHEMA = TableSchema
       .fromBean(AttachmentItem.class);
+  private static final TableSchema<AutomationItem> AUTOMATION_SCHEMA = TableSchema
+      .fromBean(AutomationItem.class);
 
   private ReceiptItem() {
   }
@@ -61,6 +63,13 @@ final class ReceiptItem {
         Outcome.valueOf(IdempotencyRecord.outcome(item)), stored);
   }
 
+  /** O workspace da partição do quadro, que a automação não guarda em si. */
+  private static WorkspaceId workspaceOf(Map<String, AttributeValue> image) {
+    String partition = image.get("pk").s();
+    return new WorkspaceId(partition.substring("WS#".length(),
+        partition.indexOf("#BOARD#")));
+  }
+
   private static Object resultOf(Map<String, AttributeValue> image) {
     String sort = image.get("sk").s();
     if (BoardTable.BOARD_SORT_KEY.equals(sort)) {
@@ -77,6 +86,10 @@ final class ReceiptItem {
     }
     if (sort.startsWith(BoardTable.ATTACHMENT_PREFIX)) {
       return ATTACHMENT_SCHEMA.mapToItem(image).toAttachment();
+    }
+    if (sort.startsWith(BoardTable.AUTOMATION_PREFIX)) {
+      return AUTOMATION_SCHEMA.mapToItem(image)
+          .toAutomation(workspaceOf(image));
     }
     if (sort.startsWith(BoardTable.BINDING_PREFIX)) {
       return DynamoBindings.BINDING_SCHEMA.mapToItem(image).toBinding();
