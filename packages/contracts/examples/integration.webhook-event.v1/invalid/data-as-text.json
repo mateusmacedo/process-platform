@@ -1,0 +1,9 @@
+{
+  "id": "1765972800000-7d3c9f2e-5b1a-4e8f-9c6d-2a4b6e8f0c1d",
+  "type": "integration.webhook-event.v1",
+  "event": "card.moved",
+  "version": 1,
+  "occurredAt": "2026-12-17T12:00:00.250Z",
+  "workspaceId": "4a1f7c2e-9d3b-4e8a-b6c5-1f2e3d4c5b6a",
+  "data": "{\"fromColumnId\": \"x\"}"
+}
