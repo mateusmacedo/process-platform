@@ -1,6 +1,13 @@
 package dev.playground.integration.consumer.adapters.out.http;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -19,20 +26,42 @@ import java.util.Objects;
  */
 final class ReservedRanges {
 
-  private static final List<Range> RANGES = Arrays.stream(new String[]{
-      "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8",
-      "0.0.0.0/8", "169.254.0.0/16", "192.0.0.0/24", "192.0.2.0/24",
-      "198.51.100.0/24", "203.0.113.0/24", "192.88.99.0/24", "198.18.0.0/15",
-      "224.0.0.0/4", "240.0.0.0/4", "255.255.255.255/32", "100.64.0.0/10",
-      "::/96", "::ffff:0:0:0/96", "::1/128", "100::/64", "2001::/23",
-      "2001:2::/48", "2001:db8::/32", "2001::/32", "fc00::/7", "fe80::/10",
-      "ff00::/8", "2002::/16", "64:ff9b::/96", "64:ff9b:1::/48", "5f00::/16",
-      "2001:10::/28", "2001:20::/28", "3fff::/20", "100:0:0:1::/64", "::/3",
-      "4000::/2", "8000::/1", "168.63.129.16/32"})
-      .map(Range::of)
-      .toList();
+  static final String RESOURCE = "/reserved-ranges.txt";
+
+  private static final List<Range> RANGES = loadRanges(
+      ReservedRanges.class.getResourceAsStream(RESOURCE));
 
   private ReservedRanges() {
+  }
+
+  static List<Range> loadRanges(InputStream source) {
+    if (source == null) {
+      throw new IllegalStateException(
+          "faixas reservadas ausentes: " + RESOURCE);
+    }
+    try (BufferedReader reader = new BufferedReader(
+        new InputStreamReader(source, StandardCharsets.UTF_8))) {
+      return parse(reader.lines().toList());
+    } catch (IOException unreadable) {
+      throw new IllegalStateException(
+          "faixas reservadas ilegíveis: " + RESOURCE, unreadable);
+    }
+  }
+
+  static List<Range> parse(List<String> lines) {
+    List<Range> ranges = new ArrayList<>();
+    for (int index = 0; index < lines.size(); index++) {
+      String entry = withoutComment(lines.get(index)).trim();
+      if (!entry.isEmpty()) {
+        ranges.add(Range.of(entry, index + 1));
+      }
+    }
+    return List.copyOf(ranges);
+  }
+
+  private static String withoutComment(String line) {
+    int hash = line.indexOf('#');
+    return hash < 0 ? line : line.substring(0, hash);
   }
 
   static boolean contains(InetAddress address) {
@@ -58,10 +87,29 @@ final class ReservedRanges {
       Objects.requireNonNull(network, "network");
     }
 
-    static Range of(String cidr) {
+    static Range of(String cidr, int lineNumber) {
       String[] parts = cidr.split("/");
-      byte[] network = literal(parts[0]);
-      return new Range(network, Integer.parseInt(parts[1]));
+      if (parts.length != 2) {
+        throw malformed(lineNumber, cidr);
+      }
+      byte[] network = literal(parts[0], lineNumber, cidr);
+      int prefix = prefixOf(parts[1], lineNumber, cidr);
+      if (prefix > network.length * 8) {
+        throw malformed(lineNumber, cidr);
+      }
+      return new Range(network, prefix);
+    }
+
+    private static int prefixOf(String text, int lineNumber, String cidr) {
+      try {
+        int prefix = Integer.parseInt(text);
+        if (prefix < 0) {
+          throw malformed(lineNumber, cidr);
+        }
+        return prefix;
+      } catch (NumberFormatException notANumber) {
+        throw malformed(lineNumber, cidr, notANumber);
+      }
     }
 
     boolean covers(byte[] address) {
@@ -78,15 +126,42 @@ final class ReservedRanges {
       return true;
     }
 
-    /** Só para os literais das faixas, que são endereços e nunca nomes. */
-    private static byte[] literal(String address) {
+    private static byte[] literal(String address, int lineNumber, String cidr) {
       try {
         return InetAddress.getByName(address).getAddress();
-      } catch (java.net.UnknownHostException malformed) {
-        throw new IllegalStateException(
-            "faixa reservada mal formada: " + address,
-            malformed);
+      } catch (UnknownHostException malformedAddress) {
+        throw malformed(lineNumber, cidr, malformedAddress);
       }
+    }
+
+    private static IllegalStateException malformed(int lineNumber,
+        String cidr) {
+      return new IllegalStateException(
+          "faixa reservada inválida na linha " + lineNumber + ": " + cidr);
+    }
+
+    private static IllegalStateException malformed(int lineNumber, String cidr,
+        Throwable cause) {
+      return new IllegalStateException(
+          "faixa reservada inválida na linha " + lineNumber + ": " + cidr,
+          cause);
+    }
+
+    @Override
+    public boolean equals(Object other) {
+      return other instanceof Range range
+          && prefix == range.prefix && Arrays.equals(network, range.network);
+    }
+
+    @Override
+    public int hashCode() {
+      return 31 * Arrays.hashCode(network) + prefix;
+    }
+
+    @Override
+    public String toString() {
+      return "Range[network=" + Arrays.toString(network) + ", prefix=" + prefix
+          + "]";
     }
   }
 }

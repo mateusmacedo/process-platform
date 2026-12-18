@@ -67,10 +67,10 @@ public final class VertxWebhookSender implements WebhookSender {
   @Override
   public Uni<SendResult> send(OutboundWebhook request) {
     return guard.check(request.url()).flatMap(verdict -> switch (verdict) {
-      case DestinationGuard.Refused refused -> Uni.createFrom()
-          .item(new SendResult.Refused(refused.code()));
-      case DestinationGuard.Unreachable unreachable -> Uni.createFrom()
-          .item(new SendResult.Failed(unreachable.reason()));
+      case DestinationGuard.Refused(String code) -> Uni.createFrom()
+          .item(new SendResult.Refused(code));
+      case DestinationGuard.Unreachable(String reason) -> Uni.createFrom()
+          .item(new SendResult.Failed(reason));
       case DestinationGuard.Pinned pinned -> exchange(request, pinned);
     });
   }

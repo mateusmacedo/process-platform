@@ -1,8 +1,11 @@
 package dev.playground.integration.consumer.adapters.out.http;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.List;
@@ -67,5 +70,44 @@ class ReservedRangesTest {
       assertFalse(ReservedRanges.contains(InetAddress.getByName(address)),
           address);
     }
+  }
+
+  @Test
+  void loadsEveryRangeOfTheClasspathResource() {
+    InputStream source = ReservedRanges.class.getResourceAsStream(
+        ReservedRanges.RESOURCE);
+
+    assertEquals(39, ReservedRanges.loadRanges(source).size());
+  }
+
+  @Test
+  void aMissingResourceFailsAtStartup() {
+    assertThrows(IllegalStateException.class,
+        () -> ReservedRanges.loadRanges(null));
+  }
+
+  @Test
+  void aMalformedLineFailsNamingTheLine() {
+    IllegalStateException error = assertThrows(IllegalStateException.class,
+        () -> ReservedRanges.parse(List.of("# cabeçalho", "", "não é faixa")));
+
+    assertTrue(error.getMessage().contains("linha 3"), error.getMessage());
+  }
+
+  @Test
+  void aPrefixBeyondTheAddressWidthFailsNamingTheLine()
+      throws UnknownHostException {
+    String zeroAddress = InetAddress.getByAddress(new byte[4]).getHostAddress();
+
+    IllegalStateException error = assertThrows(IllegalStateException.class,
+        () -> ReservedRanges.parse(List.of(zeroAddress + "/33")));
+
+    assertTrue(error.getMessage().contains("linha 1"), error.getMessage());
+  }
+
+  @Test
+  void commentsAndBlankLinesAreIgnored() {
+    assertEquals(0,
+        ReservedRanges.parse(List.of("# só comentário", "   ")).size());
   }
 }

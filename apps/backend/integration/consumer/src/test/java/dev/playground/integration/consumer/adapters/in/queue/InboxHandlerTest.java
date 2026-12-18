@@ -41,40 +41,40 @@ class InboxHandlerTest {
 
   @Test
   void fansAValidEventOutAndReportsNoFailure() throws Exception {
-    assertEquals(List.of(), failures(run(record("m-1", EVENT))));
+    assertEquals(List.of(), failures(run(sqsRecord("m-1", EVENT))));
     assertEquals(1, queued.size());
   }
 
   @Test
   void reportsAMessageThatIsNotABusEventAsFailedSoItGoesToTheDlq()
       throws Exception {
-    assertEquals(List.of("m-2"), failures(run(record("m-2", "{}"))));
+    assertEquals(List.of("m-2"), failures(run(sqsRecord("m-2", "{}"))));
   }
 
   @Test
   void reportsAMessageWhoseBodyIsNotJsonAsFailed() throws Exception {
-    assertEquals(List.of("m-3"), failures(run(record("m-3", "não é json"))));
+    assertEquals(List.of("m-3"), failures(run(sqsRecord("m-3", "não é json"))));
   }
 
   @Test
   void reportsAMessageWhoseFanOutFailsSoItIsDeliveredAgain() throws Exception {
     queueDown = true;
 
-    assertEquals(List.of("m-1"), failures(run(record("m-1", EVENT))));
+    assertEquals(List.of("m-1"), failures(run(sqsRecord("m-1", EVENT))));
   }
 
   @Test
   void acknowledgesAnEventTheServiceDoesNotSubscribe() throws Exception {
     String other = EVENT.replace("card.created.v1", "invoice.paid.v1");
 
-    assertEquals(List.of(), failures(run(record("m-4", other))));
+    assertEquals(List.of(), failures(run(sqsRecord("m-4", other))));
     assertTrue(queued.isEmpty());
   }
 
   @Test
   void keepsGoingAfterAFailedRecord() throws Exception {
-    assertEquals(List.of("m-5"), failures(run(record("m-5", "{}"),
-        record("m-6", EVENT))));
+    assertEquals(List.of("m-5"), failures(run(sqsRecord("m-5", "{}"),
+        sqsRecord("m-6", EVENT))));
     assertEquals(1, queued.size());
   }
 
@@ -86,17 +86,17 @@ class InboxHandlerTest {
     return Uni.createFrom().voidItem();
   }
 
-  private ObjectNode record(String messageId, String body) {
-    ObjectNode record = json.createObjectNode();
-    record.put("messageId", messageId);
-    record.put("body", body);
-    return record;
+  private ObjectNode sqsRecord(String messageId, String body) {
+    ObjectNode sqsEntry = json.createObjectNode();
+    sqsEntry.put("messageId", messageId);
+    sqsEntry.put("body", body);
+    return sqsEntry;
   }
 
   private JsonNode run(ObjectNode... records) throws Exception {
     ArrayNode array = json.createArrayNode();
-    for (ObjectNode record : records) {
-      array.add(record);
+    for (ObjectNode sqsEntry : records) {
+      array.add(sqsEntry);
     }
     ObjectNode batch = json.createObjectNode();
     batch.set("Records", array);

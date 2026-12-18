@@ -5,6 +5,7 @@ import io.smallrye.mutiny.Uni;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -36,8 +37,8 @@ public final class DestinationGuard {
   private static final Pattern IPV4 = Pattern.compile(
       "(?:0|[1-9]\\d{0,2})(?:\\.(?:0|[1-9]\\d{0,2})){3}");
   private static final Pattern IPV6 = Pattern.compile("[0-9A-Fa-f:.]+");
-  private static final Pattern NUMERIC_NAME = Pattern.compile(
-      "(?i)(?:0x[0-9a-f]+|[0-9]+)(?:\\.(?:0x[0-9a-f]+|[0-9]+))*");
+  private static final Pattern NUMERIC_PART = Pattern.compile(
+      "(?i)(?:0x[\\da-f]+|\\d+)");
 
   public sealed interface Verdict permits Pinned, Refused, Unreachable {
   }
@@ -83,7 +84,8 @@ public final class DestinationGuard {
       return Uni.createFrom().item(new Refused(REFUSED));
     }
     String host = hostOf(uri);
-    int port = uri.getPort() == -1 ? (tls ? 443 : 80) : uri.getPort();
+    int defaultPort = tls ? 443 : 80;
+    int port = uri.getPort() == -1 ? defaultPort : uri.getPort();
     if (host.isEmpty()) {
       return Uni.createFrom().item(new Refused(REFUSED));
     }
@@ -99,12 +101,17 @@ public final class DestinationGuard {
     if (host.contains(":")) {
       return Uni.createFrom().item(literal(host, port, tls));
     }
-    if (NUMERIC_NAME.matcher(host).matches()) {
+    if (isNumericName(host)) {
       return Uni.createFrom().item(new Refused(REFUSED));
     }
     return lookup.addressesOf(host)
         .map(addresses -> verdictOf(host, port, tls, addresses))
         .onFailure().recoverWithItem(new Unreachable(UNREACHABLE));
+  }
+
+  static boolean isNumericName(String host) {
+    return Arrays.stream(host.split("\\.", -1))
+        .allMatch(part -> NUMERIC_PART.matcher(part).matches());
   }
 
   private static Verdict verdictOf(String host, int port, boolean tls,

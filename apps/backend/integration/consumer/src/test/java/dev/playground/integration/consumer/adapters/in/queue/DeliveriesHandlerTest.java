@@ -64,7 +64,7 @@ class DeliveriesHandlerTest {
 
   @Test
   void sendsTheAttemptAndReportsNoFailure() throws Exception {
-    assertEquals(List.of(), failures(run(record("m-1", message(0)))));
+    assertEquals(List.of(), failures(run(sqsRecord("m-1", message(0)))));
     assertEquals(1, sent.size());
     assertEquals(DeliveryState.DELIVERED, scenario.store
         .delivery(Scenario.WORKSPACE, WEBHOOK, DELIVERY).orElseThrow().state());
@@ -72,20 +72,20 @@ class DeliveriesHandlerTest {
 
   @Test
   void acknowledgesAnAttemptThatNoLongerMatchesTheDelivery() throws Exception {
-    assertEquals(List.of(), failures(run(record("m-2", message(5)))));
+    assertEquals(List.of(), failures(run(sqsRecord("m-2", message(5)))));
     assertEquals(0, sent.size());
   }
 
   @Test
   void reportsAMessageThatCannotBeReadAsFailed() throws Exception {
-    assertEquals(List.of("m-3"), failures(run(record("m-3", "{\"x\":1}"))));
+    assertEquals(List.of("m-3"), failures(run(sqsRecord("m-3", "{\"x\":1}"))));
   }
 
   @Test
   void reportsAnInfrastructureFailureSoItIsDeliveredAgain() throws Exception {
     senderDown = true;
 
-    assertEquals(List.of("m-4"), failures(run(record("m-4", message(0)))));
+    assertEquals(List.of("m-4"), failures(run(sqsRecord("m-4", message(0)))));
   }
 
   private String message(int attempts) {
@@ -93,17 +93,17 @@ class DeliveriesHandlerTest {
         WEBHOOK, DELIVERY, attempts, Scenario.NOW));
   }
 
-  private ObjectNode record(String messageId, String body) {
-    ObjectNode record = json.createObjectNode();
-    record.put("messageId", messageId);
-    record.put("body", body);
-    return record;
+  private ObjectNode sqsRecord(String messageId, String body) {
+    ObjectNode sqsEntry = json.createObjectNode();
+    sqsEntry.put("messageId", messageId);
+    sqsEntry.put("body", body);
+    return sqsEntry;
   }
 
   private JsonNode run(ObjectNode... records) throws Exception {
     ArrayNode array = json.createArrayNode();
-    for (ObjectNode record : records) {
-      array.add(record);
+    for (ObjectNode sqsEntry : records) {
+      array.add(sqsEntry);
     }
     ObjectNode batch = json.createObjectNode();
     batch.set("Records", array);
