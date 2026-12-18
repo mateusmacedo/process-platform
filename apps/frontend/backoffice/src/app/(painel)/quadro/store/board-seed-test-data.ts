@@ -32,11 +32,8 @@ export const SCREEN_BOARD_NAME = 'Quadro principal';
 
 const RULE_NAMES: readonly BoardRuleName[] = [
   'parentWaitsChildren',
-  'parentFollowsChildren',
   'doneWaitsProcess',
-  'processEndMovesCard',
   'doneWaitsBlockers',
-  'childInherits',
 ];
 
 function commentSeed(comment: CardComment): CommentSeed {

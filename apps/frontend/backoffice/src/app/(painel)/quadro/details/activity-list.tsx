@@ -13,6 +13,21 @@ function formatMoment(at: string): string {
   return Number.isNaN(date.getTime()) ? '' : moment.format(date);
 }
 
+/** Quem fez o efeito: a automação, quando foi uma; senão a pessoa ou a regra. */
+function LineActor({ line }: Readonly<{ line: ActivityLineView }>) {
+  if (line.automation !== undefined) {
+    return (
+      <span className="text-body-secondary">
+        feito pela automação {line.automation},{' '}
+      </span>
+    );
+  }
+  if (!line.actor) {
+    return null;
+  }
+  return <span className="text-body-secondary">por {line.actor}, </span>;
+}
+
 export interface ActivityListProps {
   /** Do mais recente ao mais antigo. */
   readonly lines: readonly ActivityLineView[];
@@ -33,10 +48,7 @@ export function ActivityList({ lines, pages }: Readonly<ActivityListProps>) {
         <ol className="list-unstyled d-grid gap-2 mb-2 small">
           {lines.map((line) => (
             <li key={line.id}>
-              <span>{line.text}</span>{' '}
-              {line.actor ? (
-                <span className="text-body-secondary">por {line.actor}, </span>
-              ) : null}
+              <span>{line.text}</span> <LineActor line={line} />
               <time dateTime={line.at} className="text-body-secondary">
                 {formatMoment(line.at)}
               </time>

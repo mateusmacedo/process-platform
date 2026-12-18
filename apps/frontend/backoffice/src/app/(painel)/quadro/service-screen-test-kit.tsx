@@ -5,9 +5,9 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
+import type { AutomationApi } from '@/shared/api/automation-api';
 import { fakeBindingApi } from '@/shared/api/binding-api-fake';
 import { fakeConnectionApi } from '@/shared/api/connection-api-fake';
 import type { PanelApi } from '@/shared/api/panel-api';
@@ -79,6 +79,9 @@ export function renderServiceWorkspace(
     tasks: options.tasks ?? fakeTaskApi(),
     runs: options.runs ?? fakeRunApi(),
     connections: fakeConnectionApi(),
+    automations: {} as AutomationApi,
+    webhooks: {} as PanelApi['webhooks'],
+    inboundIntegrations: {} as PanelApi['inboundIntegrations'],
   };
   return render(
     <SessionProvider value={options.session ?? serviceSession()}>

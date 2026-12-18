@@ -42,11 +42,8 @@ const COLORS: ReadonlySet<string> = new Set([
 
 const RULES: ReadonlySet<string> = new Set([
   'parentWaitsChildren',
-  'parentFollowsChildren',
   'doneWaitsProcess',
-  'processEndMovesCard',
   'doneWaitsBlockers',
-  'childInherits',
 ]);
 
 function isColor(value: unknown): value is BoardColor {

@@ -22,7 +22,7 @@ describe('configureParts', () => {
       { kind: 'code-prefix', codePrefix: 'VD' },
       { kind: 'done-column', columnId: null },
       { kind: 'rule', rule: 'parentWaitsChildren', enabled: true },
-      { kind: 'rule', rule: 'childInherits', enabled: false },
+      { kind: 'rule', rule: 'doneWaitsBlockers', enabled: false },
     ]);
   });
 
@@ -32,7 +32,7 @@ describe('configureParts', () => {
       settings: {
         keyPrefix: '1',
         doneLaneId: 'done',
-        rules: { childInherits: true },
+        rules: { doneWaitsBlockers: true },
       },
     });
 

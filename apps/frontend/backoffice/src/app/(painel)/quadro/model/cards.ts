@@ -16,9 +16,9 @@ export interface NewCardData {
   readonly title: string;
   readonly parentId?: string;
   readonly number?: number;
-  /** Responsável herdado do pai (regra `childInherits`). */
+  /** Responsável herdado do pai (modelo `childInherits` de automação). */
   readonly assigneeId?: string;
-  /** Etiquetas herdadas do pai (regra `childInherits`). */
+  /** Etiquetas herdadas do pai (modelo `childInherits` de automação). */
   readonly labelIds?: readonly string[];
 }
 

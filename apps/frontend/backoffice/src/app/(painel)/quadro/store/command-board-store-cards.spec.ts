@@ -162,7 +162,11 @@ describe('createCommandBoardStore: cards e colunas', () => {
     await store.send({ kind: 'lock-column', columnId: 'doing', locked: true });
     await store.send({ kind: 'move-column', columnId: 'done', index: 0 });
     await store.send({ kind: 'done-column', columnId: 'done' });
-    await store.send({ kind: 'rule', rule: 'childInherits', enabled: true });
+    await store.send({
+      kind: 'rule',
+      rule: 'parentWaitsChildren',
+      enabled: true,
+    });
     await store.send({ kind: 'code-prefix', codePrefix: 'CMP' });
 
     const board = store.snapshot().board;
@@ -179,7 +183,7 @@ describe('createCommandBoardStore: cards e colunas', () => {
     expect(laneOf({ board, laneId: 'doing' })?.locked).toBe(true);
     expect(board?.config).toMatchObject({
       doneLaneId: 'done',
-      rules: { childInherits: true },
+      rules: { parentWaitsChildren: true },
       keyPrefix: 'CMP',
     });
     expect(service.calls.at(-1)).toMatchObject({

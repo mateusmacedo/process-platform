@@ -34,7 +34,7 @@ describe('createBoardApi', () => {
     expect(result).toEqual({
       ok: true,
       value: {
-        items: [{ ...BOARD, rules: ['childInherits'] }],
+        items: [{ ...BOARD, rules: ['parentWaitsChildren'] }],
         nextCursor: 'next',
       },
     });

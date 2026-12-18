@@ -11,9 +11,15 @@ describe('cleanRules', () => {
     expect(cleanRules(undefined)).toBeUndefined();
   });
 
-  it('conhece as seis regras do quadro', () => {
+  it('conhece as três barreiras do quadro', () => {
     const all = Object.fromEntries(BOARD_RULES.map((rule) => [rule, true]));
-    expect(Object.keys(cleanRules(all) ?? {})).toHaveLength(6);
+    expect(Object.keys(cleanRules(all) ?? {})).toHaveLength(3);
+  });
+
+  it('descarta um nome de reação antiga, que não é mais regra', () => {
+    expect(
+      cleanRules({ childInherits: true, doneWaitsBlockers: true }),
+    ).toEqual({ doneWaitsBlockers: true });
   });
 });
 
@@ -21,8 +27,10 @@ describe('setRules', () => {
   const config = testBoard({ rules: { doneWaitsProcess: true } }).config;
 
   it('troca o conjunto inteiro das regras', () => {
-    expect(setRules({ config, rules: { childInherits: true } }).rules).toEqual({
-      childInherits: true,
+    expect(
+      setRules({ config, rules: { doneWaitsBlockers: true } }).rules,
+    ).toEqual({
+      doneWaitsBlockers: true,
     });
     expect(setRules({ config, rules: {} }).rules).toBeUndefined();
   });
@@ -42,15 +50,15 @@ describe('configureBoard com regras', () => {
     const board = testBoard();
     const next = configureBoard({
       board,
-      rules: { processEndMovesCard: true },
+      rules: { parentWaitsChildren: true },
     });
-    expect(next.config.rules).toEqual({ processEndMovesCard: true });
+    expect(next.config.rules).toEqual({ parentWaitsChildren: true });
   });
 
   it('mantém o quadro quando as regras não mudam ou não vêm', () => {
-    const board = testBoard({ rules: { processEndMovesCard: true } });
+    const board = testBoard({ rules: { parentWaitsChildren: true } });
     expect(
-      configureBoard({ board, rules: { processEndMovesCard: true } }),
+      configureBoard({ board, rules: { parentWaitsChildren: true } }),
     ).toBe(board);
     expect(configureBoard({ board })).toBe(board);
   });

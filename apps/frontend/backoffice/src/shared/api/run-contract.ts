@@ -50,9 +50,9 @@ const WAITINGS: readonly ActivationWaiting[] = [
 ];
 
 /** Como a execução começou: pela coluna de início do vínculo ou à mão, no cartão. */
-export type RunTrigger = 'column' | 'manual';
+export type RunTrigger = 'column' | 'manual' | 'automation';
 
-const TRIGGERS: readonly RunTrigger[] = ['column', 'manual'];
+const TRIGGERS: readonly RunTrigger[] = ['column', 'manual', 'automation'];
 
 /** O pedido de uma pessoa que o motor ainda não confirmou. */
 export type PendingKind = 'cancel' | 'pause' | 'resume';
