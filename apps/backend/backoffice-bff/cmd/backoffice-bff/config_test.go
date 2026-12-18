@@ -11,15 +11,16 @@ func environment(values map[string]string) func(string) string {
 
 func localEnvironment() map[string]string {
 	return map[string]string{
-		envPublicBase:  "http://localhost:3000/",
-		envIssuer:      "http://localhost:4566/us-east-1_pool",
-		envClientID:    "client-1",
-		envSecretARN:   "arn:aws:secretsmanager:us-east-1:000000000000:secret:bff",
-		envAccessBase:  "http://localhost:4566/_aws/execute-api/api-1/$default",
-		envBoardBase:   "http://localhost:4566/_aws/execute-api/api-2/$default",
-		envProcessBase: "http://localhost:4566/_aws/execute-api/api-3/$default",
-		envRunBase:     "http://localhost:4566/_aws/execute-api/api-4/$default",
-		envTaskBase:    "http://localhost:4566/_aws/execute-api/api-5/$default",
+		envPublicBase:      "http://localhost:3000/",
+		envIssuer:          "http://localhost:4566/us-east-1_pool",
+		envClientID:        "client-1",
+		envSecretARN:       "arn:aws:secretsmanager:us-east-1:000000000000:secret:bff",
+		envAccessBase:      "http://localhost:4566/_aws/execute-api/api-1/$default",
+		envBoardBase:       "http://localhost:4566/_aws/execute-api/api-2/$default",
+		envProcessBase:     "http://localhost:4566/_aws/execute-api/api-3/$default",
+		envRunBase:         "http://localhost:4566/_aws/execute-api/api-4/$default",
+		envTaskBase:        "http://localhost:4566/_aws/execute-api/api-5/$default",
+		envIntegrationBase: "http://localhost:4566/_aws/execute-api/api-6/$default",
 	}
 }
 
@@ -65,6 +66,9 @@ func TestLoadConfigMontaAConfiguracaoLocal(t *testing.T) {
 	if settings.taskBaseURL != "http://localhost:4566/_aws/execute-api/api-5/$default" {
 		t.Fatalf("endereço do task inesperado: %q", settings.taskBaseURL)
 	}
+	if settings.integrationBaseURL != "http://localhost:4566/_aws/execute-api/api-6/$default" {
+		t.Fatalf("endereço do integration inesperado: %q", settings.integrationBaseURL)
+	}
 }
 
 func TestLoadConfigLigaCookiesSegurosEmHTTPS(t *testing.T) {
@@ -89,7 +93,7 @@ func TestLoadConfigListaTodosOsProblemasDeUmaVez(t *testing.T) {
 	if err == nil {
 		t.Fatal("esperava erro")
 	}
-	for _, name := range []string{envPublicBase, envIssuer, envClientID, envSecretARN, envAccessBase, envBoardBase, envProcessBase, envRunBase, envTaskBase, envLogoutURL} {
+	for _, name := range []string{envPublicBase, envIssuer, envClientID, envSecretARN, envAccessBase, envBoardBase, envProcessBase, envRunBase, envTaskBase, envIntegrationBase, envLogoutURL} {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("o erro deveria citar %s: %v", name, err)
 		}
@@ -112,6 +116,7 @@ func TestLoadConfigRecusaEnderecoInseguro(t *testing.T) {
 		"process sem host":                  {envProcessBase, "process", "não é um endereço válido"},
 		"run sem host":                      {envRunBase, "run", "não é um endereço válido"},
 		"task sem host":                     {envTaskBase, "task", "não é um endereço válido"},
+		"integration sem host":              {envIntegrationBase, "integration", "não é um endereço válido"},
 	}
 	for label, test := range cases {
 		t.Run(label, func(t *testing.T) {

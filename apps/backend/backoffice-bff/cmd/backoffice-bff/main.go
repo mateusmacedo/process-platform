@@ -72,8 +72,9 @@ const processTimeout = 10 * time.Second
 // O pior caminho desta função, chamar o serviço, renovar o token no provedor e
 // chamar de novo, fica abaixo dos 29 s dela.
 const (
-	runTimeout  = 10 * time.Second
-	taskTimeout = 10 * time.Second
+	runTimeout         = 10 * time.Second
+	taskTimeout        = 10 * time.Second
+	integrationTimeout = 10 * time.Second
 )
 
 // WHY: o canal de tempo real consulta os donos a cada ciclo de 2 s; uma
@@ -118,6 +119,7 @@ func buildRouter(
 	processHTTP := forwardingRequestID(&http.Client{Timeout: processTimeout})
 	runHTTP := forwardingRequestID(&http.Client{Timeout: runTimeout})
 	taskHTTP := forwardingRequestID(&http.Client{Timeout: taskTimeout})
+	integrationHTTP := forwardingRequestID(&http.Client{Timeout: integrationTimeout})
 	changesHTTP := forwardingRequestID(&http.Client{Timeout: changesQueryTimeout})
 	groups := []routeGroup{
 		accessRelay(sessions, sessionCookies, relay.NewClient(settings.accessBaseURL, accessHTTP, accessMaxReplyBytes)),
@@ -125,6 +127,7 @@ func buildRouter(
 		processRelay(sessions, sessionCookies, relay.NewClient(settings.processBaseURL, processHTTP, processMaxReplyBytes)),
 		runRelay(sessions, sessionCookies, relay.NewClient(settings.runBaseURL, runHTTP, runMaxReplyBytes)),
 		taskRelay(sessions, sessionCookies, relay.NewClient(settings.taskBaseURL, taskHTTP, taskMaxReplyBytes)),
+		integrationRelay(sessions, sessionCookies, relay.NewClient(settings.integrationBaseURL, integrationHTTP, integrationMaxReplyBytes)),
 		realtimeChannel(sessions, sessionCookies, changeLogs(settings, changesHTTP), newMetricsWriter(os.Stdout, metricsService)),
 	}
 	return newRouter(handlers, protection, groups...), nil
