@@ -83,8 +83,9 @@ class AutomationJsonTest {
         List.of(new AutomationAction.MoveCard(CardSubject.EVENT_CARD,
             new ColumnTarget.Fixed(new ColumnId("c-doing"))))));
 
-    assertThrows(IllegalStateException.class, () -> AutomationJson.read("Regra",
-        true, json.replace("\"kind\":\"fixed\"", "\"kind\":\"nope\"")));
+    String tampered = json.replace("\"kind\":\"fixed\"", "\"kind\":\"nope\"");
+    assertThrows(IllegalStateException.class,
+        () -> AutomationJson.read("Regra", true, tampered));
   }
 
   @Test
@@ -94,8 +95,9 @@ class AutomationJsonTest {
         List.of(new AutomationAction.AssignCard(CardSubject.EVENT_CARD,
             new AutomationAction.PersonSource.Fixed(new PersonId("p-ana"))))));
 
-    assertThrows(IllegalStateException.class, () -> AutomationJson.read("Regra",
-        true, json.replace("\"kind\":\"fixed\"", "\"kind\":\"nope\"")));
+    String tampered = json.replace("\"kind\":\"fixed\"", "\"kind\":\"nope\"");
+    assertThrows(IllegalStateException.class,
+        () -> AutomationJson.read("Regra", true, tampered));
   }
 
   @Test
@@ -105,7 +107,9 @@ class AutomationJsonTest {
         List.of(new AutomationAction.AddLabel(CardSubject.EVENT_CARD,
             new AutomationAction.LabelSource.ParentLabels()))));
 
-    assertThrows(IllegalStateException.class, () -> AutomationJson.read("Regra",
-        true, json.replace("\"kind\":\"parent_labels\"", "\"kind\":\"nope\"")));
+    String tampered = json.replace("\"kind\":\"parent_labels\"",
+        "\"kind\":\"nope\"");
+    assertThrows(IllegalStateException.class,
+        () -> AutomationJson.read("Regra", true, tampered));
   }
 }

@@ -28,6 +28,7 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
 public class AutomationRunItem {
 
   private static final ObjectMapper JSON = new ObjectMapper();
+  private static final String REASON = "reason";
 
   private String pk;
   private String sk;
@@ -74,7 +75,7 @@ public class AutomationRunItem {
       node.put("position", result.position());
       node.put("kind", result.kind());
       node.put("outcome", result.outcome().name());
-      result.reason().ifPresent(text -> node.put("reason", text));
+      result.reason().ifPresent(text -> node.put(REASON, text));
     }
     return array.toString();
   }
@@ -86,8 +87,8 @@ public class AutomationRunItem {
         results.add(new ActionResult(node.get("position").asInt(),
             node.get("kind").asText(),
             ActionOutcome.valueOf(node.get("outcome").asText()),
-            Optional.ofNullable(node.has("reason")
-                ? node.get("reason").asText()
+            Optional.ofNullable(node.has(REASON)
+                ? node.get(REASON).asText()
                 : null)));
       }
     } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
