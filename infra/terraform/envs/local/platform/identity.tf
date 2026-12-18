@@ -34,8 +34,11 @@ module "identity" {
 
   resource_servers = {
     playground-services = {
-      name   = "Serviços da plataforma"
-      scopes = { "processes.read" = "Ler versões publicadas de processos" }
+      name = "Serviços da plataforma"
+      scopes = {
+        "processes.read"      = "Ler versões publicadas de processos"
+        "integrations.ingest" = "Enviar eventos de entrada de uma integração"
+      }
     }
   }
 
