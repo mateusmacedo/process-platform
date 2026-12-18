@@ -1,5 +1,7 @@
 package dev.playground.board.consumer.adapters.in.queue;
 
+import dev.playground.board.consumer.AutomationRunsStub;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,6 +14,7 @@ import dev.playground.board.core.application.service.ApplyMilestone;
 import dev.playground.board.core.application.service.CloseCardRun;
 import dev.playground.board.core.application.service.CreateBoard;
 import dev.playground.board.core.application.service.CreateCard;
+import dev.playground.board.core.application.service.CreateCardFromIntegration;
 import dev.playground.board.core.application.service.FinishDelegatedCard;
 import dev.playground.board.core.application.service.MoveCard;
 import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
@@ -139,13 +142,23 @@ class FlociCommandsTest {
   private final ProcessVersions published = (requested, ref) -> Uni
       .createFrom()
       .item(new PublishedVersion(ref, true, Set.of("Em análise")));
-  private final CommandsHandler handler = new CommandsHandler(JSON,
-      new InboxCommands(
-          new ApplyMilestone(boards, columns, cards, bindings, waits,
-              Duration.ofHours(24), clock),
-          new CloseCardRun(boards, columns, cards, waits, clock),
-          new ReleaseDelegatedSteps(cards, clock),
-          new FinishDelegatedCard(boards, columns, cards, clock)));
+  private final InboxCommands inbox = inboxWithCardCreation();
+  private final CommandsHandler handler = new CommandsHandler(JSON, inbox);
+
+  private InboxCommands inboxWithCardCreation() {
+    return new InboxCommands(
+        new ApplyMilestone(boards, columns, cards, bindings, waits,
+            Duration.ofHours(24), clock),
+        new CloseCardRun(cards, waits, clock),
+        new ReleaseDelegatedSteps(cards, clock),
+        new FinishDelegatedCard(boards, columns, cards, clock),
+        AutomationRunsStub.none(),
+        new CreateCardFromIntegration(
+            new CreateCard(grants, boards, columns, cards,
+                new RunStarts(bindings,
+                    () -> new RunId("run-" + UUID.randomUUID())),
+                () -> new CardId("card-" + UUID.randomUUID()), clock)));
+  }
 
   /** O quadro com "A fazer", "Em revisão" (o gatilho) e "Em análise". */
   private record Contracts(BoardId board, ColumnId todo, ColumnId review,
@@ -305,6 +318,52 @@ class FlociCommandsTest {
   private ColumnId column(AddColumn addColumn, Board board, String name) {
     return awaited(addColumn.execute(
         new AddColumn.Command(workspace, board.id(), name, request()))).id();
+  }
+
+  @Test
+  void createsTheCardOnceWhenTheSameIntegrationRequestComesTwice()
+      throws IOException {
+    Contracts contracts = contracts();
+    long before = nextNumberOf(contracts.board());
+    ObjectNode body = createBody(contracts, "pedido-" + UUID.randomUUID());
+
+    assertEquals(0, failures(handle(createMessage(body))));
+    assertEquals(0, failures(handle(createMessage(body))));
+
+    assertEquals(before + 1, nextNumberOf(contracts.board()));
+  }
+
+  @Test
+  void recognisesACreateRequestToAColumnThatIsNotOnTheBoard()
+      throws IOException {
+    Contracts contracts = contracts();
+    long before = nextNumberOf(contracts.board());
+    ObjectNode body = createBody(contracts, "pedido-" + UUID.randomUUID());
+    body.put("columnId", "c-inexistente");
+
+    assertEquals(0, failures(handle(createMessage(body))));
+
+    assertEquals(before, nextNumberOf(contracts.board()));
+  }
+
+  private long nextNumberOf(BoardId board) {
+    return awaited(boards.find(workspace, board)).nextNumber();
+  }
+
+  private ObjectNode createBody(Contracts contracts, String senderKey) {
+    return JSON.createObjectNode().put("workspaceId", workspace.value())
+        .put("integrationId", "int-floci").put("integrationName",
+            "Formulário do site")
+        .put("senderKey", senderKey)
+        .put("boardId", contracts.board().value())
+        .put("columnId", contracts.todo().value())
+        .put("title", "Novo contato").put("description", "Site");
+  }
+
+  /** O pedido da integração com um eventId novo, como uma nova entrega. */
+  private ObjectNode createMessage(ObjectNode body) {
+    return message(InboxCommands.CARD_CREATE_REQUESTED,
+        UUID.randomUUID().toString(), body);
   }
 
   /** O cartão criado em "A fazer" e levado ao gatilho, com a execução. */

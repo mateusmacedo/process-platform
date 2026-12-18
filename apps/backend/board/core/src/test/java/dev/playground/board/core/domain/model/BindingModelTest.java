@@ -105,6 +105,9 @@ class BindingModelTest {
     assertEquals("allowed", ManualColumnChanges.ALLOWED.value());
     assertThrows(BoardError.class, () -> ManualColumnChanges.of("free"));
     assertEquals(Optional.of(RunTrigger.MANUAL), RunTrigger.of("manual"));
+    assertEquals(Optional.of(RunTrigger.AUTOMATION),
+        RunTrigger.of("automation"));
+    assertEquals("automation", RunTrigger.AUTOMATION.value());
     assertEquals("column", RunTrigger.COLUMN.value());
     assertEquals(Optional.empty(), RunTrigger.of("timer"));
   }

@@ -14,15 +14,15 @@ Plataforma para organizar o trabalho em quadros e processos: quadro de tarefas, 
 
 ## Visão geral
 
-| Parte                                          | Pasta                          | Situação                                                                                                           |
-| ---------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Painel administrativo                          | `apps/frontend/backoffice`     | **Existe.** Next.js 16 com o shell do CoreUI Free 5.x: quadro de tarefas e editor de processos.                    |
-| E2E do painel                                  | `apps/frontend/backoffice-e2e` | **Existe.** Playwright; o BFF, o `board` e o `process` são simulados no navegador.                                 |
-| Ambiente AWS local                             | `infra/local`                  | **Existe.** Floci, o único ambiente AWS virtualizado.                                                              |
-| Plugin Nx de Serverless                        | `tools/serverless`             | **Existe.** Targets, executors e generators para o Serverless Framework v4.                                        |
-| Serviços                                       | `apps/backend`                 | **Existe.** `backoffice-bff` (Go, BFF do painel); `access`, `board`, `process`, `run` e `task` (Java com Quarkus). |
-| Terraform do ambiente local                    | `infra/terraform`              | **Existe.** 8 módulos e 2 envs (plataforma e serviços), provados no Floci.                                         |
-| Angular, Go via `@nx-go/nx-go` e deploy na AWS | —                              | **Roadmap.** Ainda não existem.                                                                                    |
+| Parte                                          | Pasta                          | Situação                                                                                                                          |
+| ---------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Painel administrativo                          | `apps/frontend/backoffice`     | **Existe.** Next.js 16 com o shell do CoreUI Free 5.x: quadro de tarefas e editor de processos.                                   |
+| E2E do painel                                  | `apps/frontend/backoffice-e2e` | **Existe.** Playwright; o BFF, o `board` e o `process` são simulados no navegador.                                                |
+| Ambiente AWS local                             | `infra/local`                  | **Existe.** Floci, o único ambiente AWS virtualizado.                                                                             |
+| Plugin Nx de Serverless                        | `tools/serverless`             | **Existe.** Targets, executors e generators para o Serverless Framework v4.                                                       |
+| Serviços                                       | `apps/backend`                 | **Existe.** `backoffice-bff` (Go, BFF do painel); `access`, `board`, `integration`, `process`, `run` e `task` (Java com Quarkus). |
+| Terraform do ambiente local                    | `infra/terraform`              | **Existe.** 8 módulos e 2 envs (plataforma e serviços), provados no Floci.                                                        |
+| Angular, Go via `@nx-go/nx-go` e deploy na AWS | —                              | **Roadmap.** Ainda não existem.                                                                                                   |
 
 A visão completa, com diagramas, está em [`docs/architecture/overview.md`](./docs/architecture/overview.md).
 
@@ -32,7 +32,7 @@ A visão completa, com diagramas, está em [`docs/architecture/overview.md`](./d
 - **Backend serverless por preferência**, com **adapters de runtime**: o mesmo código-fonte vai para Lambda, ECS, EKS ou EC2 por opção de deploy ([ADR 0008](./docs/adr/0008-adapters-de-runtime.md)). O modelo é incremental: começa com poucos backends em EC2 e Lambdas, passa para ECS e depois para EKS.
 - **Infraestrutura compartilhada** entre os manifestos Serverless (funções e eventos) e o Terraform (plataforma, dados e backends em container), com **um dono por recurso** e referência cruzada só pelo SSM ([ADR 0004](./docs/adr/0004-serverless-e-terraform.md) e [ADR 0009](./docs/adr/0009-camadas-e-ordem-de-implantacao.md)).
 
-Hoje existem o Floci, o plugin Nx de Serverless, cujos templates já separam o núcleo do entrypoint (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), os serviços `backoffice-bff`, `access`, `board`, `process`, `run` e `task`, o worker de atividades `activity-worker` (Go, só container) e o Terraform do ambiente local, provado no Floci com `pnpm nx run infra-local:local:provision`. As imagens de container e os três estágios de L4 foram provados com os serviços de exemplo do template, já removidos: hoje nenhum serviço tem imagem. As demais camadas e o deploy na AWS estão **a implementar**.
+Hoje existem o Floci, o plugin Nx de Serverless, cujos templates já separam o núcleo do entrypoint (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), os serviços `backoffice-bff`, `access`, `board`, `integration`, `process`, `run` e `task`, o worker de atividades `activity-worker` (Go, só container) e o Terraform do ambiente local, provado no Floci com `pnpm nx run infra-local:local:provision`. As imagens de container e os três estágios de L4 foram provados com os serviços de exemplo do template, já removidos: hoje nenhum serviço tem imagem. As demais camadas e o deploy na AWS estão **a implementar**.
 
 ## Stack
 
@@ -72,7 +72,7 @@ pnpm nx dev backoffice        # painel em http://localhost:3000
 
 O ambiente AWS local fica em `http://localhost:4566`, com console web em `http://localhost:4566/_floci/ui`. Veja [`docs/onboarding/local-aws-floci.md`](./docs/onboarding/local-aws-floci.md).
 
-O painel só funciona com a API: o quadro e as definições de processo vivem nos serviços `board` e `process`. Para ele falar com a API, suba o `board`, o `process` e o `backoffice-bff`: o painel chama `/panel-api/*` na própria origem, e o BFF leva o quadro ao `board` e as definições de processo ao `process`, como mostra o [guia da API do backoffice](./docs/guides/backoffice-api.md).
+O painel só funciona com a API: o quadro e as definições de processo vivem nos serviços `board` e `process`. Para ele falar com a API, suba o `board`, o `process` e o `backoffice-bff` (e o `integration`, para a tela de Integrações): o painel chama `/panel-api/*` na própria origem, e o BFF leva o quadro ao `board` e as definições de processo ao `process`, como mostra o [guia da API do backoffice](./docs/guides/backoffice-api.md).
 
 ## Estrutura de pastas
 
@@ -81,7 +81,8 @@ O painel só funciona com a API: o quadro e as definições de processo vivem no
 ├── apps/
 │   ├── backend/             serviços (ADR 0026)
 │   │   ├── access/          API de autorização (Java com Quarkus e Gradle; núcleo em `core/`)
-│   │   └── backoffice-bff/  BFF do painel (Go)
+│   │   ├── backoffice-bff/  BFF do painel (Go)
+│   │   └── integration/     webhooks de saída e entrada externa (Java com Quarkus; núcleo em `core/`)
 │   └── frontend/            apps de frontend (ADR 0026); o mobile previsto entra aqui
 │       ├── backoffice/      painel Next.js + CoreUI
 │       └── backoffice-e2e/  testes de ponta a ponta (Playwright)
@@ -90,7 +91,8 @@ O painel só funciona com a API: o quadro e as definições de processo vivem no
 │   └── terraform/           Terraform do ambiente local: módulos e envs `platform` e `services`
 ├── packages/                libs compartilhadas
 │   ├── board-persistence/   adaptadores da tabela do board, da API e do consumidor do stream
-│   ├── contracts/           esquemas JSON Schema das mensagens entre serviços (board, run e task)
+│   ├── contracts/           esquemas JSON Schema das mensagens entre serviços (board, run e task) e da carga pública do webhook do integration, que não é mensagem do barramento
+│   ├── integration-persistence/  adaptadores da tabela do integration e do Secrets Manager, usados pela API e pelo consumidor
 │   ├── outbox/              forma do item da outbox, publicador e varredura (board, run e task)
 │   ├── process-cel/         adaptador da CEL das expressões de processo (`dev.cel`)
 │   ├── process-document/    leitura e escrita do documento das versões de processo (process e run)

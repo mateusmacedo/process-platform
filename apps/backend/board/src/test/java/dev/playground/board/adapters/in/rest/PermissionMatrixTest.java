@@ -61,6 +61,12 @@ class PermissionMatrixTest {
   private static final String COLORED = "{\"name\":\"Matriz\","
       + "\"color\":\"primary\"}";
   private static final String TEXT = "{\"text\":\"Matriz\"}";
+  private static final String AUTOMATION = "{\"name\":\"Matriz\",\"enabled\":true,"
+      + "\"trigger\":{\"kind\":\"event\",\"type\":\"card.moved\",\"version\":1},"
+      + "\"actions\":[{\"type\":\"move_card\",\"subject\":\"EVENT_CARD\","
+      + "\"target\":{\"kind\":\"done\"}}]}";
+  private static final String SAMPLE = "{\"type\":\"card.moved\",\"version\":1,"
+      + "\"card\":{\"id\":\"m-card\",\"column\":\"m-column\"}}";
 
   // NOTE: o catálogo do access (Permission.java do access-core); a pessoa da
   // matriz recebe todas, menos as que a linha tira.
@@ -90,6 +96,16 @@ class PermissionMatrixTest {
       Route.put(BOARD + "/card-types/{typeId}/fields")
           .body("{\"type\":\"object\",\"properties\":{}}").allOf(UPDATE),
       Route.delete(BOARD + "/card-types/{typeId}").allOf(UPDATE),
+      Route.get(BOARD + "/automations").allOf(READ),
+      Route.post(BOARD + "/automations").body(AUTOMATION).allOf(UPDATE),
+      Route.get(BOARD + "/automations/{automationId}").allOf(READ),
+      Route.get(BOARD + "/automations/{automationId}/executions").allOf(READ),
+      Route.patch(BOARD + "/automations/{automationId}").body(AUTOMATION)
+          .allOf(UPDATE),
+      Route.delete(BOARD + "/automations/{automationId}").allOf(UPDATE),
+      Route.post(BOARD + "/automations/{automationId}/test-runs")
+          .body(SAMPLE).allOf(UPDATE),
+      Route.get(W + "/automation-templates").allOf(READ),
       Route.get(BOARD + "/cards").query("columnId", "m-column").allOf(READ),
       Route.post(BOARD + "/cards")
           .body("{\"columnId\":\"m-column\",\"title\":\"Matriz\"}")

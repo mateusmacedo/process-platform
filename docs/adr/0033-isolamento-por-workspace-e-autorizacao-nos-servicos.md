@@ -28,3 +28,11 @@ Alternativa que ficou de fora: projeção local de pessoas e permissões em cada
 - **Ganhos**: isolamento verificável em três pontos (rota, chave e checagem), permissão sempre atual, e a regra de acesso continua só no `access`.
 - **Custos e riscos**: os serviços dependem da disponibilidade do `access` e somam a latência dele a cada comando; o worker sem pessoa precisa de credencial própria, com escopo, e de rotas de leitura que conferem esse escopo.
 - **Gatilho de revisão**: latência ou volume de consultas ao `access` que justifique a projeção local, que entra trocando só os adaptadores das portas `Grants` e `People`; a projeção também deixaria o serviço saber da saída de uma pessoa do workspace.
+
+## Adendo (17/12/2026): credencial de máquina na entrada externa
+
+Este adendo acrescenta uma exceção e não altera as decisões acima.
+
+- A rota de entrada externa do `integration` (`POST /v1/workspaces/{workspaceId}/inbound-integrations/{integrationId}/events`, [ADR 0048](./0048-servico-de-integracoes-webhooks-e-entrada-externa.md)) aceita credencial de máquina (`client_credentials`) de um app client ligado a UMA integração e a UM workspace. A ligação é a linha da tabela de integrações que guarda o `client_id`, e é conferida a cada pedido, não só na validação do token. Client sem linha ativa, ou ligado a outra integração ou a outro workspace, é recusado sem efeito.
+- Essa credencial é de quem chama de fora, e não de um serviço: não vale para as rotas dos serviços e não substitui a permissão da pessoa. O escopo é `playground-services/integrations.ingest`, criado em L1.
+- Para a regra de credencial de máquina, a exceção não muda a leitura entre serviços: ela continua restrita às rotas de leitura que o escopo libera. A entrada externa é a única rota de escrita que aceita credencial de máquina, e a checagem própria dela é o vínculo entre client, integração e workspace a cada pedido. Outra rota de escrita com credencial de máquina exige novo adendo.

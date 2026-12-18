@@ -3,8 +3,14 @@ package dev.playground.board.consumer.config;
 import dev.playground.board.core.application.service.AdmitCapacityWaits;
 import dev.playground.board.core.application.service.ApplyMilestone;
 import dev.playground.board.core.application.service.CloseCardRun;
+import dev.playground.board.core.application.service.CreateCard;
+import dev.playground.board.core.application.service.CreateCardFromIntegration;
+import dev.playground.board.core.application.service.RunStarts;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.RunId;
+import dev.playground.board.core.domain.port.out.Grants;
+import java.util.UUID;
 import dev.playground.board.core.application.service.FinishDelegatedCard;
-import dev.playground.board.core.application.service.FollowDoneChildren;
 import dev.playground.board.core.application.service.ReconcileCapacityWaits;
 import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
 import dev.playground.board.core.domain.port.out.Bindings;
@@ -18,6 +24,18 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
 import java.time.Clock;
+import dev.playground.process.cel.CelExpressionEngine;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+import dev.playground.board.core.application.service.AutomationBoardPorts;
+import dev.playground.board.core.application.service.AutomationRulePorts;
+import dev.playground.board.core.application.service.RunAutomations;
+import dev.playground.board.core.application.service.RunScheduledAutomations;
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.port.out.Automations;
+import dev.playground.board.core.domain.port.out.AutomationExecutions;
+import dev.playground.board.core.domain.port.out.CardFieldsValidator;
+import dev.playground.board.core.domain.port.out.CardTypes;
+import io.smallrye.mutiny.Uni;
 
 /**
  * WHY: os casos de uso do núcleo não conhecem CDI; aqui eles são montados à
@@ -56,13 +74,6 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  FollowDoneChildren followDoneChildren(Boards boards, Columns columns,
-      Cards cards, Clock clock) {
-    return new FollowDoneChildren(boards, columns, cards, clock);
-  }
-
-  @Produces
-  @ApplicationScoped
   ApplyMilestone applyMilestone(Boards boards, Columns columns, Cards cards,
       Bindings bindings, CapacityWaits waits, ConsumerConfig config,
       Clock clock) {
@@ -86,9 +97,8 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  CloseCardRun closeCardRun(Boards boards, Columns columns, Cards cards,
-      CapacityWaits waits, Clock clock) {
-    return new CloseCardRun(boards, columns, cards, waits, clock);
+  CloseCardRun closeCardRun(Cards cards, CapacityWaits waits, Clock clock) {
+    return new CloseCardRun(cards, waits, clock);
   }
 
   @Produces
@@ -103,4 +113,65 @@ public class UseCases {
       Cards cards, Clock clock) {
     return new FinishDelegatedCard(boards, columns, cards, clock);
   }
+
+  @Produces
+  @ApplicationScoped
+  CreateCardFromIntegration createCardFromIntegration(Boards boards,
+      Columns columns, Cards cards, Bindings bindings, Clock clock) {
+    RunStarts starts = new RunStarts(bindings,
+        () -> new RunId(UUID.randomUUID().toString()));
+    return new CreateCardFromIntegration(new CreateCard(noPersonGrants(),
+        boards, columns, cards, starts,
+        () -> new CardId(UUID.randomUUID().toString()), clock));
+  }
+
+  /**
+   * WHY: a integração não tem pessoa logada, e o caminho do consumidor só chama
+   * {@code CreateCard.createFor}, que não consulta o acesso.
+   */
+  private static Grants noPersonGrants() {
+    return workspace -> Uni.createFrom().failure(new IllegalStateException(
+        "a criação pela integração não consulta a pessoa logada"));
+  }
+
+  /**
+   * NOTE: o limite de iterações é o teto de custo que o CEL 0.13.1 aplica
+   * dentro da avaliação; o prazo de parede não é aplicado (limite conhecido,
+   * ADR 0047).
+   */
+  static final int AUTOMATION_MAX_ITERATIONS = 10_000;
+
+  @Produces
+  @ApplicationScoped
+  ExpressionEngine expressionEngine() {
+    return new CelExpressionEngine(AUTOMATION_MAX_ITERATIONS);
+  }
+
+  @Produces
+  AutomationBoardPorts automationBoardPorts(Boards boards, Columns columns,
+      CardTypes cardTypes, Bindings bindings) {
+    return new AutomationBoardPorts(boards, columns, cardTypes, bindings);
+  }
+
+  @Produces
+  AutomationRulePorts automationRulePorts(Automations automations,
+      ExpressionEngine engine, CardFieldsValidator validator) {
+    return new AutomationRulePorts(automations, engine, validator);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RunAutomations runAutomations(AutomationBoardPorts board, Cards cards,
+      AutomationRulePorts rules, AutomationExecutions executions, Clock clock) {
+    return new RunAutomations(board, cards, rules, executions, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RunScheduledAutomations runScheduledAutomations(Boards boards, Cards cards,
+      Automations automations, RunAutomations runs, Clock clock) {
+    return new RunScheduledAutomations(boards, cards, automations, runs,
+        clock);
+  }
+
 }

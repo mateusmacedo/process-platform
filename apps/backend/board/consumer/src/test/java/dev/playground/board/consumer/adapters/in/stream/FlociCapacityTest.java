@@ -1,5 +1,7 @@
 package dev.playground.board.consumer.adapters.in.stream;
 
+import dev.playground.board.consumer.AutomationRunsStub;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,7 +19,6 @@ import dev.playground.board.core.application.service.ColumnTarget;
 import dev.playground.board.core.application.service.CreateBoard;
 import dev.playground.board.core.application.service.CreateCard;
 import dev.playground.board.core.application.service.FinishDelegatedCard;
-import dev.playground.board.core.application.service.FollowDoneChildren;
 import dev.playground.board.core.application.service.MoveCard;
 import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
 import dev.playground.board.core.application.service.RunStarts;
@@ -158,12 +159,13 @@ class FlociCapacityTest {
       new InboxCommands(
           new ApplyMilestone(boards, columns, cards, bindings, waits,
               Duration.ofHours(24), clock),
-          new CloseCardRun(boards, columns, cards, waits, clock),
+          new CloseCardRun(cards, waits, clock),
           new ReleaseDelegatedSteps(cards, clock),
-          new FinishDelegatedCard(boards, columns, cards, clock)));
+          new FinishDelegatedCard(boards, columns, cards, clock),
+          AutomationRunsStub.none()));
   private final OutboxFacts stream = new OutboxFacts(
-      new FollowDoneChildren(boards, columns, cards, clock),
-      new AdmitCapacityWaits(boards, columns, cards, waits, clock), JSON);
+      new AdmitCapacityWaits(boards, columns, cards, waits, clock),
+      AutomationRunsStub.none(), JSON);
 
   /**
    * O quadro com "A fazer", "Em revisão" (o gatilho), "Em análise" (o marco,

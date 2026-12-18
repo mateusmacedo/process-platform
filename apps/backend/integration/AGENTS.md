@@ -1,0 +1,10 @@
+# integration: instruções para agentes
+
+Serviço de integrações, em Java com Quarkus: webhooks de saída e entrada externa por integração ([ADR 0048](../../../docs/adr/0048-servico-de-integracoes-webhooks-e-entrada-externa.md)). São três projetos do Nx: `integration` (esta pasta, a aplicação Quarkus da API), `integration-core` (`core/`, o núcleo em Java puro) e `integration-consumer` (`consumer/`, a aplicação Quarkus que consome o stream da tabela). Este arquivo vale para os três. O que o serviço possui e o que fica com os outros está no ADR 0048 e no [ADR 0030](../../../docs/adr/0030-fronteira-dos-servicos-de-quadros-e-processos.md); as convenções comuns de serviço, no [`AGENTS.md`](../AGENTS.md) de `apps/backend` e na rule `services-java`; rotas, estrutura e comandos, no [`README.md`](./README.md).
+
+## O que é só deste serviço
+
+- A administração de webhooks (`/v1/workspaces/{workspaceId}/webhooks`) usa a permissão `workspace:manage`, conferida a cada pedido pela porta `Grants`, com o token de quem chama (ADR 0033). A criação devolve o segredo de assinatura uma vez; nenhuma outra resposta, nenhum log e nenhum recibo o guarda.
+- Toda chave da tabela começa pelo workspace (ADR 0033). As entregas ficam na partição `WS#<ws>#SUB#<inscrição>`, com a ordem do id pelo instante.
+- A entrega de webhook fica no consumidor e segue o ADR 0048: o fan-out da fila de entrada (`inbox`), o envio assinado com a proteção de destino (`deliveries`) e a varredura das tentativas vencidas (`delivery-sweep`). A administração das integrações de entrada (`/v1/workspaces/{workspaceId}/inbound-integrations`) está pronta: criar (o `clientSecret` e o `tokenUrl` saem uma única vez, na criação), listar, alterar nome e ligado, revogar e ler as recepções. A rota de eventos de entrada (`POST .../{integrationId}/events`) existe, com tenant OIDC próprio para o escopo de ingestão e checagem por pedido do client; ela é só da entrada externa e não serve ao painel nem ao BFF.
+- O consumidor do stream só registra as mudanças (`LoggedChanges`). Os demais comportamentos do serviço seguem o ADR 0048.

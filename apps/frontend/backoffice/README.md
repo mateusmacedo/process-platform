@@ -8,16 +8,17 @@ Projeto Nx `backoffice`, com tags `scope:backoffice` e `type:app`. Os testes de 
 
 ## O que o painel faz
 
-| Rota                      | Item do menu               | O que é                                                                                                                                                                                                                                                   |
-| ------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                       | Início                     | Página inicial.                                                                                                                                                                                                                                           |
-| `/quadro`                 | Quadro                     | Quadro de tarefas: cada tarefa é um card, que pode ter cards filhos e seguir um processo. Pede `boards:read`.                                                                                                                                             |
-| `/processos`              | Processos › Editor         | Editor visual e catálogo de processos.                                                                                                                                                                                                                    |
-| `/processos/execucao`     | Processos › Execuções      | Lista das execuções do workspace (`executions:read`); com `?run=` no endereço, o diagrama de uma execução.                                                                                                                                                |
-| `/processos/tarefas`      | Processos › Minhas tarefas | "Minhas tarefas": as tarefas abertas pelas quais a pessoa responde no workspace ativo (`tasks:read`).                                                                                                                                                     |
-| `/processos/intervencoes` | Processos › Intervenções   | "Intervenções": as etapas que pararam e esperam uma pessoa resolver, no workspace ativo (`executions:read`; resolver pede `executions:manage`).                                                                                                           |
-| `/administracao/conexoes` | Administração › Conexões   | "Conexões": as conexões do workspace ativo que as atividades automáticas usam para chamar um sistema ou enviar e-mail; lista, cria, edita e remove (`workspace:manage`; no serviço, a leitura da lista aceita também `processes:read`, que o editor usa). |
-| `/sem-acesso`             | fora do menu               | Destino de quem não tem workspace e de quem abre uma área que o workspace ativo não libera.                                                                                                                                                               |
+| Rota                         | Item do menu                | O que é                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                          | Início                      | Página inicial.                                                                                                                                                                                                                                                                                                                                                                                             |
+| `/quadro`                    | Quadro                      | Quadro de tarefas: cada tarefa é um card, que pode ter cards filhos e seguir um processo. Pede `boards:read`.                                                                                                                                                                                                                                                                                               |
+| `/processos`                 | Processos › Editor          | Editor visual e catálogo de processos.                                                                                                                                                                                                                                                                                                                                                                      |
+| `/processos/execucao`        | Processos › Execuções       | Lista das execuções do workspace (`executions:read`); com `?run=` no endereço, o diagrama de uma execução.                                                                                                                                                                                                                                                                                                  |
+| `/processos/tarefas`         | Processos › Minhas tarefas  | "Minhas tarefas": as tarefas abertas pelas quais a pessoa responde no workspace ativo (`tasks:read`).                                                                                                                                                                                                                                                                                                       |
+| `/processos/intervencoes`    | Processos › Intervenções    | "Intervenções": as etapas que pararam e esperam uma pessoa resolver, no workspace ativo (`executions:read`; resolver pede `executions:manage`).                                                                                                                                                                                                                                                             |
+| `/administracao/conexoes`    | Administração › Conexões    | "Conexões": as conexões do workspace ativo que as atividades automáticas usam para chamar um sistema ou enviar e-mail; lista, cria, edita e remove (`workspace:manage`; no serviço, a leitura da lista aceita também `processes:read`, que o editor usa).                                                                                                                                                   |
+| `/administracao/integracoes` | Administração › Integrações | "Integrações", com duas abas no serviço `integration`: Webhooks, as inscrições de saída do workspace ativo (lista, cria com o segredo exibido uma vez, edita, liga ou desliga, exclui e mostra as entregas com reenvio), e Entradas, as integrações que recebem eventos de fora (lista, cria com a credencial exibida uma vez, liga ou desliga, revoga e mostra as últimas recepções) (`workspace:manage`). |
+| `/sem-acesso`                | fora do menu                | Destino de quem não tem workspace e de quem abre uma área que o workspace ativo não libera.                                                                                                                                                                                                                                                                                                                 |
 
 "Quadro" e "Processos" levam o selo "Beta" no menu. O processo é desenhado e publicado em `/processos` e executado nos cards de `/quadro`. As seções [Quadro](#quadro), [Processos](#processos) e [Onde os dados ficam](#onde-os-dados-ficam) detalham cada parte.
 
@@ -39,10 +40,11 @@ pnpm nx e2e backoffice-e2e                # Playwright (Chromium por padrão)
 
 Copie `.env.example` para `.env.local` e ajuste. O arquivo `.env` é ignorado pelo git.
 
-| Variável               | Padrão       | Descrição                                                                                   |
-| ---------------------- | ------------ | ------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_APP_NAME` | `Backoffice` | Nome do painel: título da aba, marca do menu e rodapé.                                      |
-| `NEXT_PUBLIC_STAGE`    | `local`      | Ambiente exibido no rodapé: `local`, `dev`, `homolog` ou `prod`. Outro valor falha o build. |
+| Variável                                | Padrão       | Descrição                                                                                                                                                           |
+| --------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_NAME`                  | `Backoffice` | Nome do painel: título da aba, marca do menu e rodapé.                                                                                                              |
+| `NEXT_PUBLIC_STAGE`                     | `local`      | Ambiente exibido no rodapé: `local`, `dev`, `homolog` ou `prod`. Outro valor falha o build.                                                                         |
+| `NEXT_PUBLIC_INTEGRATION_EVENTS_ORIGIN` | (vazio)      | Origem pública do serviço `integration` (sem o caminho), para a aba Entradas mostrar o endereço completo de envio; no Floci, vem do SSM `integration/api/base-url`. |
 
 Variáveis `NEXT_PUBLIC_*` **entram no bundle do navegador** no build. Nunca coloque segredo nelas. A leitura é feita em um único lugar, `src/core/config/app-config.ts`, que expõe `appConfig` (nome, ambiente e crédito do rodapé) e o enum `AppStage`.
 
@@ -71,18 +73,15 @@ O quadro vive no serviço `board` (`ServiceKanbanBoard`, sobre a porta `BoardCom
 | Dependência              | A seção "Dependências" do card lista quem o bloqueia e quem ele bloqueia. O quadro recusa a dependência que fecharia um ciclo. O card leva o selo "Bloqueado" enquanto houver bloqueador fora da coluna de conclusão.                                                                                                                                                                                                                     |
 | Relação com outro quadro | A seção "Relações com outros quadros" do card escolhe um quadro e um card dele. A relação fica nos dois cards: o serviço `board` grava as duas pontas juntas ([ADR 0038](../../../docs/adr/0038-relacao-entre-cartoes-nas-duas-pontas-numa-transacao.md)). Cada relação é um link que abre o card no quadro dele, e o card leva um selo com a contagem ([ADR 0020](../../../docs/adr/0020-relacao-entre-cards-de-quadros-diferentes.md)). |
 
-### Regras do quadro
+### Política do movimento
 
-Ficam em "Configurar quadro", todas desligadas até alguém ligar. As cinco primeiras dependem da coluna de conclusão e ficam travadas enquanto o quadro não tem uma.
+Ficam em "Configurar quadro", todas desligadas até alguém ligar. As três dependem da coluna de conclusão e ficam travadas enquanto o quadro não tem uma. As reações não são regras: são modelos de automação, configurados na tela "Automações" (no menu "Quadro"). Os modelos são "Pai acompanha os filhos", "Pai segue os filhos arquivados", "Fim do processo move o cartão" e "Filho herda do pai".
 
-| Regra                             | Efeito                                                                           |
-| --------------------------------- | -------------------------------------------------------------------------------- |
-| Card pai espera os filhos         | O card pai só entra na coluna de conclusão depois de todos os filhos.            |
-| Card pai acompanha os filhos      | Quando o último filho chega à coluna de conclusão, o serviço leva o card pai.    |
-| Conclusão espera o processo       | O card com processo em andamento não entra na coluna de conclusão.               |
-| Processo concluído conclui o card | Quando o processo termina, o card vai para a coluna de conclusão.                |
-| Conclusão espera as dependências  | O card bloqueado por outro ainda não concluído não entra na coluna de conclusão. |
-| Card filho herda do pai           | O card filho novo recebe o responsável e as etiquetas do card pai.               |
+| Barreira                         | Efeito                                                                           |
+| -------------------------------- | -------------------------------------------------------------------------------- |
+| Card pai espera os filhos        | O card pai só entra na coluna de conclusão depois de todos os filhos.            |
+| Conclusão espera o processo      | O card com processo em andamento não entra na coluna de conclusão.               |
+| Conclusão espera as dependências | O card bloqueado por outro ainda não concluído não entra na coluna de conclusão. |
 
 ### Visões
 
@@ -189,6 +188,12 @@ Responde pela tarefa a pessoa dela, quem tem o papel dela no workspace ou, na ta
 
 O segredo só vai na gravação e nunca volta: a tabela diz só "Configurado" ou "Não configurado". O cabeçalho do segredo e o segredo andam juntos, e apagar o cabeçalho de uma conexão que tem segredo remove os dois. Trocar o esquema, o servidor ou a porta do destino de uma conexão com segredo exige digitar o segredo de novo ou apagar o cabeçalho: o formulário avisa antes de enviar, e o `400` do serviço com `fields` `secret` aparece junto do campo "Segredo". A edição e a remoção levam a revisão da conexão no `If-Match`, e a remoção de uma conexão usada por uma versão publicada é recusada (`connection_in_use`). A lista tem os estados de carregando, vazio ("Nenhuma conexão neste espaço."), erro com nova tentativa, e é lida de novo depois de cada gravação e ao voltar para a aba.
 
+### Integrações
+
+"Administração › Integrações" (`/administracao/integracoes`) administra os webhooks de saída do workspace ativo, no serviço `integration`. O item do menu e a rota pedem `workspace:manage`. A tabela mostra nome, URL, eventos assinados (Card criado, Card movido, Tarefa decidida, Execução encerrada), o estado (Ligado, Desligado ou Em remoção) e as ações Editar, Ligar ou Desligar, Entregas e Excluir. A janela de criação pede nome, URL web (http ou https) e ao menos um evento; o segredo (`whsec_...`) aparece só na resposta da criação, numa janela com cópia, e some ao fechá-la (não há revelar nem girar). A janela de entregas mostra o estado, as tentativas, o último código HTTP, a próxima tentativa e o resultado, com a razão de recusa em PT-BR, e reenvia as entregas terminadas. A remoção que falhou no meio deixa o webhook em "Em remoção", que só pode ser excluído de novo. Cada gravação leva a revisão lida no `If-Match` e uma chave de idempotência por intenção.
+
+A aba "Entradas" administra as integrações de entrada do workspace ativo: um sistema de fora envia um evento e ele vira um cartão (`Cria cartão`, com quadro e coluna escolhidos na criação) ou um sinal a uma execução (`Sinaliza execução`). O tipo e o destino não mudam depois de criados; só o nome e o estado. A tabela mostra o nome, o tipo, o destino (quadro e coluna pelo nome, ou o id se a leitura falhar), o estado e as ações Ligar ou Desligar, Recepções e Revogar. A criação devolve, numa janela que some ao fechar, o endereço de envio, o `clientId`, o `clientSecret`, o escopo e o endereço do token, com um exemplo de uso em duas etapas (pedir o token com `client_credentials` e enviar o evento com `Idempotency-Key`). A janela de recepções lista, da mais recente, o instante, o resultado (aceita ou recusada), o tipo e o resumo, com "Carregar mais". Os avisos do sinal ficam na tela: só vale se a execução já espera o evento, não leva dados, e é recusado sem erro se a execução não existe, já terminou ou não tem uma única espera por esse evento. O endereço público do serviço `integration` não passa pelo BFF: a tela o compõe com `NEXT_PUBLIC_INTEGRATION_EVENTS_ORIGIN` e, sem essa variável, mostra só o caminho relativo.
+
 ## Onde os dados ficam
 
 | O quê                  | Onde fica                                                                                                                                                                                              |
@@ -245,7 +250,7 @@ apps/frontend/backoffice/
     │       │   ├── details/  # painel do card, com as seções "Processo" e "Dependências"
     │       │   ├── dialogs/  # janelas do quadro, como "Configurar quadro"
     │       │   └── toolbar/  # busca, filtros e troca de visão
-    │       ├── administracao/ # espacos/ (espaços de trabalho) e conexoes/ (rota /administracao/conexoes: "Conexões")
+    │       ├── administracao/ # espacos/ (espaços de trabalho) e conexoes/ (rota /administracao/conexoes: "Conexões") e integracoes/ (rota /administracao/integracoes: "Integrações")
     │       ├── processos/    # editor e catálogo de processos (React Flow, ADR 0016)
     │       │   ├── model/    # regras puras do desenho (a validação e a avaliação das expressões são do serviço)
     │       │   ├── nodes/, edges/, properties/   # blocos, conexões e painel de propriedades

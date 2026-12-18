@@ -6,6 +6,7 @@ const PROCESS_AREA =
 const RUN_AREA = /^(runs(\/|$)|incidents$)/;
 const CARD_RUNS = /^cards\/[^/]+\/runs$/;
 const TASK_AREA = /^(tasks(\/|$)|me\/tasks$)/;
+const INTEGRATION_AREA = /^(webhooks|inbound-integrations)(\/|$)/;
 const READ_METHOD = 'GET';
 
 /** Uma chamada do painel à API dele: o endereço e o método, que juntos dizem o serviço dono. */
@@ -52,8 +53,18 @@ export function isTaskCall({ url }: PanelCall): boolean {
 
 /** As chamadas do painel ao serviço `board`: o resto do que o BFF repassa em `/v1/workspaces/{id}/...`. */
 export function isBoardCall(call: PanelCall): boolean {
-  const owned = isProcessCall(call) || isRunCall(call) || isTaskCall(call);
+  const owned =
+    isProcessCall(call) ||
+    isRunCall(call) ||
+    isTaskCall(call) ||
+    isIntegrationCall(call);
   return workspaceAreaOf(call.url) !== null && !owned;
+}
+
+/** As chamadas do painel ao serviço `integration`: as inscrições de webhook do workspace e as entregas delas. */
+export function isIntegrationCall({ url }: PanelCall): boolean {
+  const area = workspaceAreaOf(url);
+  return area !== null && INTEGRATION_AREA.test(area);
 }
 
 /** As chamadas do painel à administração de acesso, que o BFF leva ao serviço `access` em `/access/*`, na própria origem. */

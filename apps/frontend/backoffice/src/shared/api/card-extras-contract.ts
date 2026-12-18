@@ -60,6 +60,13 @@ export interface ActivityEntryData {
   readonly correlationId: string;
   readonly causationId: string | null;
   readonly body: UnknownRecord;
+  /** A automação que fez o efeito; ausente quando foi uma pessoa. */
+  readonly automation?: ActivityAutomationData;
+}
+/** A automação de origem de um efeito do histórico. */
+export interface ActivityAutomationData {
+  readonly id: string;
+  readonly name: string;
 }
 
 /** A etiqueta com a revisão nova do quadro, que muda junto com o catálogo dele. */
@@ -127,6 +134,13 @@ export function toActivityEntry(value: unknown): ActivityEntryData | null {
   ) {
     return null;
   }
+  const automation =
+    value.automation === undefined
+      ? undefined
+      : toActivityAutomation(value.automation);
+  if (automation === null) {
+    return null;
+  }
   return {
     eventId: value.eventId,
     type: value.type,
@@ -135,7 +149,20 @@ export function toActivityEntry(value: unknown): ActivityEntryData | null {
     correlationId: text(value.correlationId),
     causationId: optionalText(value.causationId) ?? null,
     body: isRecord(value.body) ? value.body : {},
+    ...(automation === undefined ? {} : { automation }),
   };
+}
+
+/** A automação de origem, quando ela vem; `null` quando vem malformada, porque o registro inteiro então não é lido. */
+function toActivityAutomation(value: unknown): ActivityAutomationData | null {
+  if (
+    !isRecord(value) ||
+    !isFilledText(value.id) ||
+    !isFilledText(value.name)
+  ) {
+    return null;
+  }
+  return { id: value.id, name: value.name };
 }
 
 export function toRevisedLabel(value: unknown): RevisedLabelData | null {

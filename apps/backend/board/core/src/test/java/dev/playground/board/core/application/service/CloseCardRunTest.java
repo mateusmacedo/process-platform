@@ -42,8 +42,8 @@ class CloseCardRunTest {
       BindingSamples.REVIEW, 2, BindingSamples.terms(DOING));
 
   private final PurchasesBoard purchases = new PurchasesBoard();
-  private final CloseCardRun closeCardRun = new CloseCardRun(purchases.boards,
-      purchases.columns, purchases.cards, purchases.waits, CLOCK);
+  private final CloseCardRun closeCardRun = new CloseCardRun(purchases.cards,
+      purchases.waits, CLOCK);
 
   @BeforeEach
   void storeTheRunningContract() {
@@ -101,60 +101,12 @@ class CloseCardRunTest {
   }
 
   @Test
-  void movesTheCardToTheDoneColumnWhenTheProcessCompletes() {
-    purchases.storeRules(BoardRule.PROCESS_END_MOVES_CARD,
-        BoardRule.DONE_WAITS_PROCESS);
-
-    Handling handling = close("run-1", RunCause.COMPLETED);
-
-    assertEquals(Handling.Kind.APPLIED, handling.kind());
-    assertEquals(DONE, contract().column());
-    assertEquals(Optional.empty(), contract().run());
-    assertTrue(facts().get(0) instanceof CardMoved);
-    assertEquals(released("completed"), facts().get(1));
-  }
-
-  @Test
   void onlyReleasesTheCardOfACancelledRun() {
-    purchases.storeRules(BoardRule.PROCESS_END_MOVES_CARD);
 
     close("run-1", RunCause.CANCELLED);
 
     assertEquals(DOING, contract().column());
     assertEquals(List.of(released("cancelled")), facts());
-  }
-
-  @Test
-  void onlyReleasesTheCardWhenTheRuleIsOff() {
-    purchases.storeRules();
-
-    close("run-1", RunCause.COMPLETED);
-
-    assertEquals(DOING, contract().column());
-    assertEquals(Optional.empty(), contract().run());
-  }
-
-  @Test
-  void releasesTheCardEvenWhenTheDoneColumnRefusesIt() {
-    purchases.storeRules(BoardRule.PROCESS_END_MOVES_CARD);
-    purchases.storeColumn(DONE, Optional.empty(), false, true, 0);
-
-    Handling handling = close("run-1", RunCause.COMPLETED);
-
-    assertEquals("released; move refused with column_locked",
-        handling.detail());
-    assertEquals(DOING, contract().column());
-    assertEquals(Optional.empty(), contract().run());
-  }
-
-  @Test
-  void onlyReleasesTheCardAlreadyInTheDoneColumn() {
-    purchases.storeRules(BoardRule.PROCESS_END_MOVES_CARD);
-    purchases.cards.put(WORKSPACE, running(DONE));
-
-    close("run-1", RunCause.COMPLETED);
-
-    assertEquals(List.of(released("completed")), facts());
   }
 
   @Test
@@ -197,13 +149,13 @@ class CloseCardRunTest {
   }
 
   @Test
-  void endsTheWaitWhenTheEndOfTheProcessMovesTheCard() {
-    purchases.storeRules(BoardRule.PROCESS_END_MOVES_CARD);
+  void endsTheWaitWhenTheProcessCompletesAndLeavesTheMoveToTheAutomation() {
     waitingForDone();
 
-    close("run-1", RunCause.COMPLETED);
+    Handling handling = close("run-1", RunCause.COMPLETED);
 
-    assertEquals(DONE, contract().column());
+    assertEquals(Handling.Kind.APPLIED, handling.kind());
+    assertEquals(DOING, contract().column());
     assertEquals(Optional.empty(), contract().capacityWait());
     assertTrue(facts().contains(runClosed()));
     assertTrue(purchases.waits.queued().isEmpty());

@@ -3,14 +3,15 @@
 Como devolver às filas de entrada as mensagens que foram para a DLQ, preservando a identidade delas (`detail.eventId`), e o que fazer com os lotes do DynamoDB Streams que esgotaram as tentativas. A topologia está no [ADR 0040](../adr/0040-topologia-de-mensagens-da-execucao.md) e a deduplicação no [ADR 0032](../adr/0032-outbox-eventos-e-idempotencia.md).
 
 - **Responsável**: mantenedores do repositório
-- **Última revisão**: 2026-12-15
+- **Última revisão**: 2026-12-18
 - **Ambiente**: `local` (Floci); os mesmos passos valem na AWS, sem o endpoint
 - **Duração estimada**: 10 a 20 minutos
 
 ## Quando usar
 
-- A DLQ de uma fila de entrada (`playground-local-board-inbox-dlq`, `playground-local-task-inbox-dlq` ou `playground-local-run-inbox-dlq`) tem mensagens (`ApproximateNumberOfMessages` maior que zero). Uma mensagem chega lá depois de 5 entregas sem sucesso (`maxReceiveCount`).
-- A fila `FailedBatches` de uma aplicação de gatilhos (`board-consumer-local-failed-batches`, `task-consumer-local-failed-batches`, `run-consumer-local-failed-batches` ou `access-consumer-local-failed-batches`) tem mensagens: um lote do DynamoDB Streams esgotou as 5 tentativas da função `stream` ou da `publisher` (o `access-consumer` só tem a `publisher`).
+- A DLQ de uma fila de entrada (`playground-local-board-inbox-dlq`, `playground-local-task-inbox-dlq`, `playground-local-run-inbox-dlq` ou `playground-local-integration-inbox-dlq`) tem mensagens (`ApproximateNumberOfMessages` maior que zero). Uma mensagem chega lá depois de 5 entregas sem sucesso (`maxReceiveCount`).
+- A DLQ da fila de tentativas de entrega de webhook (`playground-local-integration-deliveries-dlq`) tem mensagens: o `integration-consumer` falhou antes de concluir uma tentativa (exceção ou tempo esgotado). O redrive do passo 3 vale para ela, com a ressalva da seção "Impacto". A entrega que esgotou as 8 tentativas não está nessa DLQ: ela fica com a situação "falhou" na tabela, e tem o tratamento da seção "Entrega de webhook em estado falhou".
+- A fila `FailedBatches` de uma aplicação de gatilhos (`board-consumer-local-failed-batches`, `task-consumer-local-failed-batches`, `run-consumer-local-failed-batches`, `access-consumer-local-failed-batches` ou `integration-consumer-local-failed-batches`) tem mensagens: um lote do DynamoDB Streams esgotou as 5 tentativas da função `stream` ou da `publisher` (o `access-consumer` só tem a `publisher`).
 - No log do consumidor, a mesma mensagem falhando várias vezes: `Inbox message failed` (Lambdas `commands`) ou `Mensagem da run-inbox não concluída` (worker do `run`), com o `eventId` e o `operationId` no objeto `mdc`.
 
 Reprocesse só depois de corrigir a causa: a mensagem que volta sem a correção falha de novo e, depois de 5 entregas, volta para a DLQ.
@@ -18,6 +19,8 @@ Reprocesse só depois de corrigir a causa: a mensagem que volta sem a correção
 ## Impacto
 
 - O reprocessamento não reaplica o que já foi aplicado: o consumidor descarta o `eventId` que já tem recibo. O recibo dura 30 dias (`RECEIPT_LIFETIME` nas libs `board-persistence`, `run-persistence` e `task-persistence`), acima do pior caso de uma mensagem: 4 dias na fila de entrada, 14 na DLQ e mais 4 na fila depois do redrive. No `run-inbox`, quem deduplica é o Temporal (início pelo `workflowId` igual ao `runId`, decisão e resolução como update com o `eventId` como identificador).
+- Nas filas do `integration`, a idempotência não passa pelo recibo de 30 dias. O fan-out da `integration-inbox` é idempotente pelo id derivado do par (inscrição, evento), então repetir uma mensagem não cria entrega duplicada. A tentativa da `integration-deliveries` só age se a posição dela ainda for a esperada (replace condicional sobre estado, tentativas e instante): uma tentativa já superada não envia de novo. Mesmo assim, uma tentativa reenviada pode chegar ao destino outra vez, com o mesmo `webhook-id`, e o destinatário deve deduplicar por esse id.
+- As mensagens da entrada externa (`card.create-requested.v1` na `board-inbox` e `run.external-signal-requested.v1` na `run-inbox`) são seguras de reprocessar: o `board` descarta o `eventId` que já tem recibo e também a chave `integrationId:senderKey` do pedido (a repetição cria um cartão só), e o `run` usa a mesma chave como identificador do sinal. Uma mensagem recusada de propósito (quadro ou coluna inexistente, execução que não existe ou que não espera o evento) é reconhecida e não vai para a DLQ. A idempotência de quem envia pela rota pública dura 7 dias (a janela da outbox e das recepções): repetir a mesma `Idempotency-Key` depois disso é um pedido novo.
 - A mensagem reprocessada é aplicada na ordem em que chega, não na ordem dos fatos. Os casos de uso conferem a ordem pelo estado e pela revisão: o pedido de marco mais velho que a resposta que o cartão já deu responde `milestone_superseded` sem mover o cartão; a pausa ou a retomada mais velha que a última aplicada não muda a tarefa; a mensagem que depende de outra que ainda não chegou (a retirada de uma tarefa que ainda não abriu) falha e volta pela fila.
 - A mensagem com mais de 14 dias na DLQ já foi apagada pelo SQS e não volta; o efeito dela precisa ser refeito pela tela ou por um comando novo.
 
@@ -107,6 +110,16 @@ Reprocesse só depois de corrigir a causa: a mensagem que volta sem a correção
 
 4. O teste de integração `appliesTheMilestoneOnceWhenTheMessageComesBackFromTheDlq` (`FlociCommandsTest` do `board-consumer`) faz o mesmo caminho no Floci: aplica um pedido de marco, põe a mensagem numa DLQ temporária, reprocessa com o `StartMessageMoveTask`, aplica de novo e confere um movimento, uma resposta e o recibo acima de 22 dias. Roda com `pnpm nx run board-consumer:flociTest`, com o Floci e a infraestrutura local no ar.
 
+Para as filas do `integration`, o item 2 não se aplica, porque ele fala do recibo e da outbox do `board` e do `task`. Confira o efeito pela tela de Integrações: cada evento aparece uma vez nas entregas da inscrição.
+
+## Entrega de webhook em estado "falhou"
+
+Uma entrega do `integration` (o registro `DLV#` da tabela da inscrição) fica "falhou" quando o consumidor esgota as 8 tentativas dela (`RetryPolicy.MAX_ATTEMPTS`). A varredura `delivery-sweep`, a cada minuto, republica só as tentativas vencidas; uma entrega "falhou" não tem tentativa seguinte.
+
+- Uma entrega "falhou" não se reprocessa pela DLQ, porque ela não está lá. O reenvio é manual, pelo painel, em Integrações, na inscrição da entrega (rota `POST /v1/workspaces/{workspaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/redeliveries`, que responde `202`).
+- O reenvio reutiliza o mesmo `webhook-id` da entrega original, para o destinatário reconhecer a repetição. Confira antes que a causa foi corrigida: o destino volta a responder e a URL continua aceita pela proteção de destino (IP privado e de metadados são recusados).
+- A entrega reenviada entra na fila de entregas e segue o caminho normal de tentativas.
+
 ## `FailedBatches`
 
 A mensagem de `FailedBatches` guarda só a posição do lote no stream (shard e números de sequência), e não os itens. O DynamoDB Streams guarda os registros por 24 horas: depois disso, a posição não serve para ler de novo. Nenhum caso pede reler o stream:
@@ -116,7 +129,7 @@ A mensagem de `FailedBatches` guarda só a posição do lote no stream (shard e 
 | `publisher` (as três aplicações)                                                                                                                               | Publicar no barramento os eventos da outbox                                           | Nada a fazer: o item continua pendente no índice `gsi3` até ser publicado, e a função `sweep` republica a cada minuto o que está pendente há mais de 2 minutos. Confira a medida `OutboxPending` (namespace `Playground`) ou a linha `Outbox sweep done found=...` no log voltar a zero. O item cujo corpo o esquema recusa fica com `rejectedAt` e `rejection` e não é republicado: corrija o produtor. |
 | `stream` do `board`, nos fatos `card.moved.v1`, `card.archived.v1`, `column.wip-limit-set.v1`, `column.wip-limit-removed.v1` e `card.capacity-wait-retried.v1` | Admitir os cartões que esperam vaga na coluna que abriu vaga                          | Nada a fazer: a função `reconciler` admite a cada minuto as esperas cuja vaga abriu e vence as de prazo vencido.                                                                                                                                                                                                                                                                                         |
 | `stream` do `board`, nos fatos `card.moved.v1` (com troca de coluna) e `card.archived.v1` (raiz escolhida)                                                     | Levar o cartão pai para a conclusão quando os filhos chegam lá (`FollowDoneChildren`) | Sem reconciliador: ache o cartão pai pelo `operationId` ou pelo `cardId` do log da falha e mova-o pela tela do quadro.                                                                                                                                                                                                                                                                                   |
-| `stream` do `run` e do `task`                                                                                                                                  | Só o log de cada mudança (`LoggedChanges`)                                            | Nada a fazer.                                                                                                                                                                                                                                                                                                                                                                                            |
+| `stream` do `run`, do `task` e do `integration`                                                                                                                | Só o log de cada mudança (`LoggedChanges`)                                            | Nada a fazer.                                                                                                                                                                                                                                                                                                                                                                                            |
 
 Depois de conferir, apague as mensagens de `FailedBatches` lidas (`aws sqs purge-queue --queue-url <url>`), para o próximo alerta mostrar só o que é novo.
 
@@ -141,6 +154,7 @@ Mantenedor do repositório, por issue no GitHub (`mateusmacedo/process-platform`
 
 ## Histórico
 
-| Data       | Quem         | O que mudou |
-| ---------- | ------------ | ----------- |
-| 2026-12-15 | mantenedores | Criação.    |
+| Data       | Quem         | O que mudou                                                                                                                             |
+| ---------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-15 | mantenedores | Criação.                                                                                                                                |
+| 2026-12-18 | mantenedores | Filas de entrada e de entregas do `integration`, o `FailedBatches` do `integration-consumer` e a entrega de webhook em estado "falhou". |

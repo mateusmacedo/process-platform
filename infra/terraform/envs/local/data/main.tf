@@ -6,6 +6,11 @@ locals {
   # dois alcançam só segredos com este prefixo, pelo ARN curinga do contrato.
   connections_secret_prefix = "playground/local/process/connections/"
 
+  # NOTE: prefixo dos segredos de assinatura dos webhooks do integration (ADR
+  # 0048). O serviço os cria, troca e apaga no Secrets Manager em tempo de
+  # execução; o ARN curinga deste prefixo vai ao SSM, como o das conexões.
+  webhooks_secret_prefix = "playground/local/integration/webhooks/"
+
   # NOTE: o registro de mudanças do workspace (ADR 0045), o mesmo nas tabelas
   # do board, do run e do task: a lib outbox grava as chaves em todo item da
   # outbox, com o mesmo nome nas três (como o `gsi3`), e por isso o board pula
@@ -67,9 +72,11 @@ module "access_table" {
 # NOTE: dados do serviço board (ADR 0030): quadros, colunas, cartões, idempotência
 # e outbox numa tabela só, desenhada no README do serviço (seção "Dados"). O
 # `gsi1` lista os cartões de uma coluna por posição, o `gsi2`, os quadros do
-# workspace, o `gsi3`, a outbox pendente (ADR 0040), e o `gsi5`, o registro de
-# mudanças do workspace (ADR 0045). O stream alimenta o publicador da outbox, e
-# o TTL limpa a idempotência e a outbox (ADR 0032).
+# workspace, o `gsi3`, a outbox pendente (ADR 0040), o `gsi5`, o registro de
+# mudanças do workspace (ADR 0045), e o `gsi6`, o próximo disparo das agendas
+# das automações ligadas (ADR 0047; esparso, só as agendas o têm). O stream
+# alimenta o publicador da outbox, e o TTL limpa a idempotência e a outbox
+# (ADR 0032).
 module "board_table" {
   source = "../../../modules/dynamodb-table"
 
@@ -82,6 +89,7 @@ module "board_table" {
     { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
     { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
     { name = "gsi3", hash_key = "gsi3pk", range_key = "gsi3sk" },
+    { name = "gsi6", hash_key = "gsi6pk", range_key = "gsi6sk" },
     local.changes_index,
   ]
 }
@@ -159,6 +167,28 @@ module "task_table" {
   ]
 }
 
+# NOTE: dados do serviço integration (ADR 0048): inscrições de webhook, entradas
+# externas, tentativas de entrega, idempotência e outbox numa tabela só. O `gsi1`
+# lista as entregas com nova tentativa agendada (esparso: só o item de entrega
+# com tentativa pendente leva a chave), o `gsi2` acha a integração de entrada
+# pelo client do Cognito, e o `gsi3`, a outbox pendente, é o índice fixo da lib
+# `outbox`. O stream alimenta o publicador da outbox, e o TTL limpa a
+# idempotência e a outbox (ADR 0032).
+module "integration_table" {
+  source = "../../../modules/dynamodb-table"
+
+  name                   = "${local.name}-integration"
+  deletion_protection    = false
+  point_in_time_recovery = false
+  stream_view_type       = "NEW_AND_OLD_IMAGES"
+  ttl_attribute          = "expiresAt"
+  global_secondary_indexes = [
+    { name = "gsi1", hash_key = "gsi1pk", range_key = "gsi1sk" },
+    { name = "gsi2", hash_key = "gsi2pk", range_key = "gsi2sk" },
+    { name = "gsi3", hash_key = "gsi3pk", range_key = "gsi3sk" },
+  ]
+}
+
 # NOTE: tabela própria do activity-worker (ADR 0044): o registro de efeito de
 # cada atividade (EFFECT#<chave>) e as vagas por conexão (CONN#<workspace>#<conexão>),
 # com escrita condicional, nas chaves PK e SK do desenho; o TTL limpa os
@@ -184,12 +214,12 @@ module "process_drafts" {
   force_destroy = true
 }
 
-# WHY: o catálogo de mensagens do ADR 0040 num lugar só: cada tipo e as filas de
-# entrada que o recebem. A regra do barramento e a policy de cada fila saem
+# WHY: o catálogo de mensagens dos ADRs 0040 e 0048 num lugar só: cada tipo e as
+# filas de entrada que o recebem. A regra do barramento e a policy de cada fila saem
 # daqui, então uma mensagem nova entra numa linha. O tempo de visibilidade é 6
 # vezes o timeout de 60 s do `board-consumer`, a convenção de fila de
 # `apps/backend/AGENTS.md`.
-# NOTE: as três filas são módulos separados, e não um `for_each`: a regra do
+# NOTE: as filas de entrada são módulos separados, e não um `for_each`: a regra do
 # barramento aponta para a fila, e a policy da fila aponta para a regra, e só a
 # referência a cada módulo pela saída evita o ciclo no grafo do Terraform.
 # NOTE: a visibilidade das filas consumidas por Lambda é 6 vezes o timeout da
@@ -199,7 +229,7 @@ module "process_drafts" {
 locals {
   inbox_visibility_timeout_seconds     = 360
   run_inbox_visibility_timeout_seconds = 60
-  inbox_services                       = ["run", "task", "board"]
+  inbox_services                       = ["run", "task", "board", "integration"]
 
   message_destinations = {
     "run.start-requested.v1"               = ["run"]
@@ -207,25 +237,30 @@ locals {
     "run.pause-requested.v1"               = ["run"]
     "run.resume-requested.v1"              = ["run"]
     "run.signal-requested.v1"              = ["run"]
+    "run.external-signal-requested.v1"     = ["run"]
     "run.incident-resolution-requested.v1" = ["run"]
     "card.milestone-applied.v1"            = ["run"]
     "card.capacity-wait-expired.v1"        = ["run"]
-    "task.decided.v1"                      = ["run", "board"]
+    "task.decided.v1"                      = ["run", "board", "integration"]
     "task.completion-requested.v1"         = ["task"]
     "task.dispatched.v1"                   = ["task"]
     "run.decision-rejected.v1"             = ["task"]
     "task.withdrawn.v1"                    = ["task"]
     "run.paused.v1"                        = ["task"]
     "run.resumed.v1"                       = ["task"]
-    "run.closed.v1"                        = ["task", "board"]
+    "run.closed.v1"                        = ["task", "board", "integration"]
     "card.milestone-requested.v1"          = ["board"]
+    "card.create-requested.v1"             = ["board"]
+    "card.created.v1"                      = ["integration"]
+    "card.moved.v1"                        = ["integration"]
     "workspace.deleted.v1"                 = ["run"]
   }
 
   inbox_queue_arns = {
-    run   = module.run_inbox.arn
-    task  = module.task_inbox.arn
-    board = module.board_inbox.arn
+    run         = module.run_inbox.arn
+    task        = module.task_inbox.arn
+    board       = module.board_inbox.arn
+    integration = module.integration_inbox.arn
   }
 
   inbox_rule_arns = {
@@ -266,6 +301,28 @@ module "board_inbox" {
   allowed_event_rule_arns    = local.inbox_rule_arns["board"]
 }
 
+# NOTE: fila de entrada da aplicação do integration, com a DLQ (ADR 0048). Recebe
+# os eventos assináveis do barramento, e a policy libera o envio só das regras
+# que apontam para ela.
+module "integration_inbox" {
+  source = "../../../modules/sqs-queue"
+
+  name                       = "${local.name}-integration-inbox"
+  visibility_timeout_seconds = local.inbox_visibility_timeout_seconds
+  allowed_event_rule_arns    = local.inbox_rule_arns["integration"]
+}
+
+# NOTE: fila das tentativas de entrega de webhook do integration, com a DLQ (ADR
+# 0048). Quem envia é o próprio serviço (o publicador e a varredura), e não o
+# barramento: nenhuma regra aponta para ela, então a fila não tem policy, e o
+# envio sai da role do serviço (ADR 0009).
+module "integration_deliveries" {
+  source = "../../../modules/sqs-queue"
+
+  name                       = "${local.name}-integration-deliveries"
+  visibility_timeout_seconds = local.inbox_visibility_timeout_seconds
+}
+
 # NOTE: o barramento de domínio (ADR 0040), com uma regra por tipo de mensagem,
 # entregando nas filas de entrada de `local.message_destinations`.
 module "domain_bus" {
@@ -292,41 +349,54 @@ module "contract" {
   layer  = "L2"
 
   parameters = {
-    "access/table/name"                      = module.access_table.name
-    "access/table/arn"                       = module.access_table.arn
-    "access/table/stream-arn"                = module.access_table.stream_arn
-    "board/table/name"                       = module.board_table.name
-    "board/table/arn"                        = module.board_table.arn
-    "board/table/stream-arn"                 = module.board_table.stream_arn
-    "board/attachments-bucket/name"          = module.board_attachments.name
-    "board/attachments-bucket/arn"           = module.board_attachments.arn
-    "process/table/name"                     = module.process_table.name
-    "process/table/arn"                      = module.process_table.arn
-    "run/table/name"                         = module.run_table.name
-    "run/table/arn"                          = module.run_table.arn
-    "run/table/stream-arn"                   = module.run_table.stream_arn
-    "task/table/name"                        = module.task_table.name
-    "task/table/arn"                         = module.task_table.arn
-    "task/table/stream-arn"                  = module.task_table.stream_arn
-    "events/domain-bus/name"                 = module.domain_bus.name
-    "events/domain-bus/arn"                  = module.domain_bus.arn
-    "run/inbox-queue/url"                    = module.run_inbox.url
-    "run/inbox-queue/arn"                    = module.run_inbox.arn
-    "run/inbox-dlq/url"                      = module.run_inbox.dlq_url
-    "run/inbox-dlq/arn"                      = module.run_inbox.dlq_arn
-    "task/inbox-queue/url"                   = module.task_inbox.url
-    "task/inbox-queue/arn"                   = module.task_inbox.arn
-    "task/inbox-dlq/url"                     = module.task_inbox.dlq_url
-    "task/inbox-dlq/arn"                     = module.task_inbox.dlq_arn
-    "board/inbox-queue/url"                  = module.board_inbox.url
-    "board/inbox-queue/arn"                  = module.board_inbox.arn
-    "board/inbox-dlq/url"                    = module.board_inbox.dlq_url
-    "board/inbox-dlq/arn"                    = module.board_inbox.dlq_arn
-    "process/drafts-bucket/name"             = module.process_drafts.name
-    "process/drafts-bucket/arn"              = module.process_drafts.arn
-    "process/connections-secret-prefix/name" = local.connections_secret_prefix
-    "process/connections-secret-prefix/arn"  = "arn:${data.aws_partition.current.partition}:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:${local.connections_secret_prefix}*"
-    "activity-worker/table/name"             = module.activity_worker_table.name
-    "activity-worker/table/arn"              = module.activity_worker_table.arn
+    "access/table/name"                       = module.access_table.name
+    "access/table/arn"                        = module.access_table.arn
+    "access/table/stream-arn"                 = module.access_table.stream_arn
+    "board/table/name"                        = module.board_table.name
+    "board/table/arn"                         = module.board_table.arn
+    "board/table/stream-arn"                  = module.board_table.stream_arn
+    "board/attachments-bucket/name"           = module.board_attachments.name
+    "board/attachments-bucket/arn"            = module.board_attachments.arn
+    "process/table/name"                      = module.process_table.name
+    "process/table/arn"                       = module.process_table.arn
+    "run/table/name"                          = module.run_table.name
+    "run/table/arn"                           = module.run_table.arn
+    "run/table/stream-arn"                    = module.run_table.stream_arn
+    "task/table/name"                         = module.task_table.name
+    "task/table/arn"                          = module.task_table.arn
+    "task/table/stream-arn"                   = module.task_table.stream_arn
+    "events/domain-bus/name"                  = module.domain_bus.name
+    "events/domain-bus/arn"                   = module.domain_bus.arn
+    "run/inbox-queue/url"                     = module.run_inbox.url
+    "run/inbox-queue/arn"                     = module.run_inbox.arn
+    "run/inbox-dlq/url"                       = module.run_inbox.dlq_url
+    "run/inbox-dlq/arn"                       = module.run_inbox.dlq_arn
+    "task/inbox-queue/url"                    = module.task_inbox.url
+    "task/inbox-queue/arn"                    = module.task_inbox.arn
+    "task/inbox-dlq/url"                      = module.task_inbox.dlq_url
+    "task/inbox-dlq/arn"                      = module.task_inbox.dlq_arn
+    "board/inbox-queue/url"                   = module.board_inbox.url
+    "board/inbox-queue/arn"                   = module.board_inbox.arn
+    "board/inbox-dlq/url"                     = module.board_inbox.dlq_url
+    "board/inbox-dlq/arn"                     = module.board_inbox.dlq_arn
+    "process/drafts-bucket/name"              = module.process_drafts.name
+    "process/drafts-bucket/arn"               = module.process_drafts.arn
+    "process/connections-secret-prefix/name"  = local.connections_secret_prefix
+    "process/connections-secret-prefix/arn"   = "arn:${data.aws_partition.current.partition}:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:${local.connections_secret_prefix}*"
+    "activity-worker/table/name"              = module.activity_worker_table.name
+    "activity-worker/table/arn"               = module.activity_worker_table.arn
+    "integration/table/name"                  = module.integration_table.name
+    "integration/table/arn"                   = module.integration_table.arn
+    "integration/table/stream-arn"            = module.integration_table.stream_arn
+    "integration/inbox-queue/url"             = module.integration_inbox.url
+    "integration/inbox-queue/arn"             = module.integration_inbox.arn
+    "integration/inbox-dlq/url"               = module.integration_inbox.dlq_url
+    "integration/inbox-dlq/arn"               = module.integration_inbox.dlq_arn
+    "integration/deliveries-queue/url"        = module.integration_deliveries.url
+    "integration/deliveries-queue/arn"        = module.integration_deliveries.arn
+    "integration/deliveries-dlq/url"          = module.integration_deliveries.dlq_url
+    "integration/deliveries-dlq/arn"          = module.integration_deliveries.dlq_arn
+    "integration/webhooks-secret-prefix/name" = local.webhooks_secret_prefix
+    "integration/webhooks-secret-prefix/arn"  = "arn:${data.aws_partition.current.partition}:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:${local.webhooks_secret_prefix}*"
   }
 }

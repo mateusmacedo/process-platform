@@ -4,6 +4,9 @@ import type { ExecutionPort } from './execution-port';
 import type {
   ActivityRecord,
   AttachmentRecord,
+  AutomationExecutionRecord,
+  AutomationFieldRefusal,
+  AutomationRecord,
   BoardRecord,
   CardRecord,
   ColumnRecord,
@@ -66,6 +69,7 @@ export interface ColumnKey {
 export interface ActivityEntry {
   readonly type: string;
   readonly body?: JsonObject;
+  readonly automation?: { readonly id: string; readonly name: string };
 }
 
 export interface RecordActivityParams extends ActivityEntry {
@@ -90,6 +94,12 @@ export class BoardWorld {
   private roleList: readonly WorkspaceRole[] = [];
   private boardList: readonly BoardRecord[] = [];
   private cardList: readonly CardRecord[] = [];
+  private automationList: readonly AutomationRecord[] = [];
+  private readonly executionsByAutomation = new Map<
+    string,
+    readonly AutomationExecutionRecord[]
+  >();
+  private automationRejection: readonly AutomationFieldRefusal[] | null = null;
   private commentList: readonly CommentRecord[] = [];
   private attachmentList: readonly AttachmentRecord[] = [];
   private readonly activityByCard = new Map<
@@ -115,6 +125,67 @@ export class BoardWorld {
   /** Os papéis do workspace ativo, como o `access` os devolve. */
   get roles(): readonly WorkspaceRole[] {
     return this.roleList;
+  }
+
+  /** As automações guardadas do quadro, na ordem em que entraram. */
+  automationsOf(boardId: string): readonly AutomationRecord[] {
+    return this.automationList.filter(
+      (automation) => automation.boardId === boardId,
+    );
+  }
+
+  /** Grava a automação, no fim da lista, ou troca no lugar a que tem o mesmo `id`. */
+  saveAutomation(automation: AutomationRecord): void {
+    const known = this.automationList.some(
+      (current) => current.id === automation.id,
+    );
+    this.automationList = known
+      ? this.automationList.map((current) =>
+          current.id === automation.id ? automation : current,
+        )
+      : [...this.automationList, automation];
+  }
+
+  /** Tira a automação da lista, se ela estiver lá. */
+  removeAutomation(id: string): void {
+    this.automationList = this.automationList.filter(
+      (automation) => automation.id !== id,
+    );
+  }
+
+  /**
+   * Semeia o histórico de uma automação, na ordem em que a tela deve mostrar (do mais recente ao mais antigo). Cada
+   * chamada troca o histórico anterior.
+   */
+  seedAutomationExecutions(
+    automationId: string,
+    executions: readonly AutomationExecutionRecord[],
+  ): void {
+    this.executionsByAutomation.set(automationId, executions);
+  }
+
+  /** O histórico semeado de uma automação; vazio quando ela ainda não rodou. */
+  automationExecutionsOf(
+    automationId: string,
+  ): readonly AutomationExecutionRecord[] {
+    return this.executionsByAutomation.get(automationId) ?? [];
+  }
+
+  /**
+   * A próxima gravação de automação (criação ou edição) é recusada com
+   * `422 automation_invalid` e estes campos; as seguintes voltam ao normal.
+   * A condição CEL não é avaliada aqui, então o teste escolhe o motivo que o
+   * `board` daria.
+   */
+  rejectNextAutomationSave(fields: readonly AutomationFieldRefusal[]): void {
+    this.automationRejection = fields;
+  }
+
+  /** Entrega a recusa pendente, uma vez: a próxima gravação a consome. */
+  takeAutomationRejection(): readonly AutomationFieldRefusal[] | null {
+    const fields = this.automationRejection;
+    this.automationRejection = null;
+    return fields;
   }
 
   /** Cria o papel do workspace, no fim da lista, ou troca no lugar o que tem o mesmo `id`. */
@@ -319,7 +390,12 @@ export class BoardWorld {
     return tree;
   }
 
-  recordActivity({ card, type, body = {} }: RecordActivityParams): void {
+  recordActivity({
+    card,
+    type,
+    body = {},
+    automation,
+  }: RecordActivityParams): void {
     const entry: ActivityRecord = {
       eventId: randomUUID(),
       type,
@@ -328,6 +404,7 @@ export class BoardWorld {
       correlationId: randomUUID(),
       causationId: null,
       body,
+      ...(automation === undefined ? {} : { automation }),
     };
     this.activityByCard.set(card.id, [entry, ...this.activityOf(card.id)]);
   }

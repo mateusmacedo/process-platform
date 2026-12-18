@@ -1,0 +1,34 @@
+package dev.playground.integration.core.domain.model;
+
+import dev.playground.integration.core.IntegrationError;
+import java.util.Arrays;
+
+/** O estado de uma entrega. {@link #isOpen()} marca o que ainda vai ser enviado. */
+public enum DeliveryState {
+  PENDING("pending"),
+  IN_PROGRESS("in_progress"),
+  DELIVERED("delivered"),
+  FAILED("failed");
+
+  private final String value;
+
+  DeliveryState(String value) {
+    this.value = value;
+  }
+
+  public String value() {
+    return value;
+  }
+
+  public boolean isOpen() {
+    return this == PENDING || this == IN_PROGRESS;
+  }
+
+  public static DeliveryState of(String value) {
+    return Arrays.stream(values())
+        .filter(state -> state.value.equals(value))
+        .findFirst()
+        .orElseThrow(() -> IntegrationError
+            .invalidInput("Estado de entrega desconhecido: " + value + "."));
+  }
+}

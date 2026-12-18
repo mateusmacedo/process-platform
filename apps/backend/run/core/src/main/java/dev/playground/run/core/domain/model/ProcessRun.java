@@ -79,7 +79,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     List<Activation> activations, List<Incident> incidents,
     Optional<StepStates> steps,
     Optional<Intervention> pending, Optional<Closing> closing,
-    Revision revision, Optional<ParentRun> parent) {
+    Revision revision, Optional<ParentRun> parent, CausalChain chain) {
 
   private static final String VERSION_MISSING = "A versão publicada do"
       + " processo não foi encontrada.";
@@ -128,6 +128,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Objects.requireNonNull(closing, "closing");
     Objects.requireNonNull(revision, "revision");
     Objects.requireNonNull(parent, "parent");
+    Objects.requireNonNull(chain, "chain");
     if (closing.isPresent() != (lifecycle == Lifecycle.CLOSED)) {
       throw new IllegalArgumentException(
           "só a execução encerrada tem encerramento: " + id.value());
@@ -137,6 +138,21 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       throw new IllegalArgumentException(
           "o pedido pendente não cabe no ciclo de vida: " + id.value());
     }
+  }
+
+  /** A execução sem cadeia de automações, na forma de antes da cadeia. */
+  public ProcessRun(RunId id, WorkspaceId workspace, CardId card,
+      BoardId board, ProcessRef process, Optional<String> processName,
+      BindingRef binding, List<String> milestones, Trigger trigger,
+      Optional<PersonId> cardAssignee, Actor startedBy, Instant startedAt,
+      Lifecycle lifecycle, List<Activation> activations,
+      List<Incident> incidents, Optional<StepStates> steps,
+      Optional<Intervention> pending, Optional<Closing> closing,
+      Revision revision, Optional<ParentRun> parent) {
+    this(id, workspace, card, board, process, processName, binding,
+        milestones, trigger, cardAssignee, startedBy, startedAt, lifecycle,
+        activations, incidents, steps, pending, closing, revision, parent,
+        CausalChain.person());
   }
 
   /** A execução que não é filha de outra. */
@@ -180,7 +196,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         request.milestones(), request.trigger(), request.cardAssignee(),
         by.actor(), by.at(),
         Lifecycle.ACTIVE, List.of(), List.of(), Optional.empty(),
-        Optional.empty(), Optional.empty(), Revision.unsaved());
+        Optional.empty(), Optional.empty(), Revision.unsaved(),
+        Optional.empty(), request.chain());
     RunStarted started = new RunStarted(by.occurrence(run.id.value()),
         run.card.value(), run.board.value(), run.process.processId(),
         run.process.version(), run.binding.key(), run.binding.version(),
@@ -208,7 +225,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         mother.binding(), List.of(), mother.trigger(), mother.cardAssignee(),
         by.actor(), by.at(), Lifecycle.ACTIVE, List.of(), List.of(),
         Optional.empty(), Optional.empty(), Optional.empty(),
-        Revision.unsaved(), Optional.of(start.parent()));
+        Revision.unsaved(), Optional.of(start.parent()), mother.chain());
     RunStarted started = new RunStarted(by.occurrence(run.id.value()),
         run.card.value(), run.board.value(), run.process.processId(),
         run.process.version(), run.binding.key(), run.binding.version(),
@@ -272,7 +289,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle,
         activations, incidents, Optional.of(kept), pending, closing,
-        revision, parent);
+        revision, parent, chain);
   }
 
   /**
@@ -496,6 +513,17 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
 
   public boolean isClosed() {
     return lifecycle == Lifecycle.CLOSED;
+  }
+
+  /**
+   * As ativações que esperam um sinal com esse evento. Um sinal de fora só é
+   * entregue quando a lista tem uma ativação (ADR 0043).
+   */
+  public List<ActivationId> activationsAwaitingSignal(String eventName) {
+    return activations.stream()
+        .filter(found -> found.awaitsSignal(eventName))
+        .map(Activation::id)
+        .toList();
   }
 
   private Change<ProcessRun> openStep(StepOpened opened, Authorship by) {
@@ -914,7 +942,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         startedAt,
         Lifecycle.CLOSED, List.of(), closedIncidents(),
         steps.map(StepStates::settled), Optional.empty(), Optional.of(closed),
-        revision, parent);
+        revision, parent, chain);
     RunClosed fact = new RunClosed(occurrence(author), card.value(),
         board.value(), cause.value(), outcome, closed.reason());
     return Change.of(run, fact);
@@ -957,14 +985,15 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   private ProcessRun with(Lifecycle next, Optional<Intervention> request) {
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt, next,
-        activations, incidents, steps, request, closing, revision, parent);
+        activations, incidents, steps, request, closing, revision, parent,
+        chain);
   }
 
   private ProcessRun withActivations(List<Activation> next) {
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, next, incidents, steps, pending, closing, revision,
-        parent);
+        parent, chain);
   }
 
   private ProcessRun withIncidents(List<Activation> nextActivations,
@@ -972,7 +1001,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, nextActivations, nextIncidents, steps, pending, closing,
-        revision, parent);
+        revision, parent, chain);
   }
 
   private List<Activation> adding(Activation activation) {

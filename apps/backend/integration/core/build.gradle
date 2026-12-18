@@ -1,0 +1,11 @@
+plugins {
+  id 'java-test-fixtures'
+}
+// WHY: núcleo do serviço em Java puro. Sem Quarkus no classpath, o compilador
+// barra qualquer dependência do domínio no runtime (ADR 0008). O Mutiny é a
+// única biblioteca do núcleo (ADR 0022); o BOM só fixa a versão.
+dependencies {
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  api 'io.smallrye.reactive:mutiny'
+}

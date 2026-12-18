@@ -286,10 +286,14 @@ Com o `infra-local` no ar e a plataforma aplicada (no `access`, também a camada
 ```bash
 pnpm nx deploy access                # configuration floci (padrão)
 pnpm nx deploy access-consumer       # o publicador da outbox do access
-pnpm nx deploy backoffice-bff
 pnpm nx deploy board                 # o mesmo para process, run e task
 pnpm nx deploy board-consumer        # o mesmo para run-consumer e task-consumer
+pnpm nx deploy integration           # depois do access; antes do backoffice-bff
+pnpm nx deploy integration-consumer  # lê o stream da tabela do integration
+pnpm nx deploy backoffice-bff        # lê o SSM do integration
 ```
+
+O `integration` também tem o alvo `smoke` (`pnpm nx smoke integration`), que roda no Floci com um receptor local. A ordem completa está no [guia de ordem de implantação](./ordem-de-implantacao.md).
 
 Cada rota da API é um evento `httpApi` próprio no `serverless.yml` (método e caminho), e o API Gateway responde `404` ao que não está declarado, antes de chegar à função. Rota nova no código entra também ali; os testes de unidade e o `flociTest` não passam pelo API Gateway, e quem pega a falta é o smoke do serviço no Floci.
 

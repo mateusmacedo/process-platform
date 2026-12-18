@@ -180,16 +180,27 @@ describe('sendLayoutIntent: quadro', () => {
   it('liga e desliga a regra do quadro', async () => {
     const { store } = await loadedStore();
 
-    await store.send({ kind: 'rule', rule: 'childInherits', enabled: true });
+    await store.send({
+      kind: 'rule',
+      rule: 'parentWaitsChildren',
+      enabled: true,
+    });
     await store.send({
       kind: 'rule',
       rule: 'doneWaitsBlockers',
       enabled: true,
     });
     const both = store.snapshot().board?.config.rules;
-    await store.send({ kind: 'rule', rule: 'childInherits', enabled: false });
+    await store.send({
+      kind: 'rule',
+      rule: 'parentWaitsChildren',
+      enabled: false,
+    });
 
-    expect(both).toEqual({ childInherits: true, doneWaitsBlockers: true });
+    expect(both).toEqual({
+      parentWaitsChildren: true,
+      doneWaitsBlockers: true,
+    });
     expect(store.snapshot().board?.config.rules).toEqual({
       doneWaitsBlockers: true,
     });

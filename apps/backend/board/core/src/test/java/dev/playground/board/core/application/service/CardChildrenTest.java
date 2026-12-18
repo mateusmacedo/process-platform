@@ -9,17 +9,12 @@ import static dev.playground.board.core.application.service.PurchasesBoard.TODO;
 import static dev.playground.board.core.application.service.PurchasesBoard.WORKSPACE;
 import static dev.playground.board.core.application.service.PurchasesBoard.assertFails;
 import static dev.playground.board.core.application.service.PurchasesBoard.await;
-import static dev.playground.board.core.application.service.PurchasesBoard.linked;
 import static dev.playground.board.core.application.service.PurchasesBoard.occurrence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.board.core.BoardError.Code;
-import dev.playground.board.core.domain.model.Board;
-import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardPermission;
-import dev.playground.board.core.domain.model.BoardRule;
-import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardFact.CardCreated;
 import dev.playground.board.core.domain.model.CardFact.CardParentChanged;
@@ -31,9 +26,6 @@ import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.ChecklistItem;
 import dev.playground.board.core.domain.model.ChecklistItemId;
 import dev.playground.board.core.domain.model.ChildCounts;
-import dev.playground.board.core.domain.model.CodePrefix;
-import dev.playground.board.core.domain.model.Color;
-import dev.playground.board.core.domain.model.Label;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.Position;
@@ -42,7 +34,6 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -78,13 +69,6 @@ class CardChildrenTest {
         SAVED));
   }
 
-  private void storeBoard(BoardRules rules) {
-    purchases.boards.put(new Board(ID, WORKSPACE, "Compras",
-        CodePrefix.standard(), rules, Optional.empty(),
-        new BoardLabels(List.of(new Label(URGENT, "Urgente", Color.DANGER))),
-        1, 0, SAVED));
-  }
-
   private Card stored(CardId id) {
     return purchases.cards.get(WORKSPACE, id);
   }
@@ -116,16 +100,6 @@ class CardChildrenTest {
   }
 
   @Test
-  void inheritsTheAssigneeAndTheLabelsWithTheRule() {
-    storeBoard(new BoardRules(Set.of(BoardRule.CHILD_INHERITS)));
-
-    CardView view = createUnder(MOVE);
-
-    assertEquals(List.of(URGENT), view.card().labels());
-    assertEquals(Optional.of(ANA), view.card().assignee());
-  }
-
-  @Test
   void refusesAParentThatIsMissingOrFromAnotherBoard() {
     assertFails(Code.INVALID_INPUT,
         createCard.execute(new CreateCard.Command(WORKSPACE, ID, TODO,
@@ -153,15 +127,6 @@ class CardChildrenTest {
         new ChecklistItemConverted(occurrence("card-1"), "i-1", "Caixas",
             new CardRef("card-9", "Caixas"))),
         purchases.log.facts());
-  }
-
-  @Test
-  void convertsWithTheInheritanceOfTheRule() {
-    storeBoard(new BoardRules(Set.of(BoardRule.CHILD_INHERITS)));
-
-    CardView view = convert(Optional.of(SAVED));
-
-    assertEquals(List.of(URGENT), view.card().labels());
   }
 
   @Test

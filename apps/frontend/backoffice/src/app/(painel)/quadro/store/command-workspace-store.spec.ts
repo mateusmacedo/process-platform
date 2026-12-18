@@ -127,7 +127,7 @@ describe('createCommandWorkspaceStore', () => {
     await service.board.chooseRule({
       workspaceId: 'w-1',
       boardId: 'b-1',
-      rule: 'childInherits',
+      rule: 'parentWaitsChildren',
       enabled: true,
       idempotencyKey: 'outra-aba',
     });

@@ -1,7 +1,6 @@
 package dev.playground.board.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,7 +15,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /** O pai, os filhos, os bloqueadores e a herança do cartão. */
@@ -27,7 +25,6 @@ class CardHierarchyTest {
   private static final ColumnId DONE = new ColumnId("c-done");
   private static final Authorship BY = new Authorship(new WorkspaceId("w-1"),
       Actor.of(new PersonId("p-ana")), Instant.parse("2026-12-05T12:00:00Z"));
-  private static final LabelId URGENT = new LabelId("l-urgente");
 
   private static Occurrence at(String cardId) {
     return new Occurrence("w-1", cardId, "p-ana", "2026-12-05T12:00:00Z");
@@ -211,44 +208,6 @@ class CardHierarchyTest {
   }
 
   @Test
-  void inheritsTheAssigneeAndTheLabelsTheCatalogStillHas() {
-    PersonId ana = new PersonId("p-ana");
-    Card parent = new Card(new CardId("card-1"), BOARD, TODO, 1,
-        Position.first(), "Mudança", "", Optional.empty(),
-        CardFieldValues.none(), List.of(URGENT, new LabelId("l-sumiu")),
-        Optional.empty(), Checklist.none(), Optional.of(ana), Optional.empty(),
-        0, new Revision(1));
-    BoardLabels catalog = new BoardLabels(
-        List.of(new Label(URGENT, "Urgente", Color.DANGER)));
-    Card child = card("card-2", "Caixas");
-
-    Card inherited = child.inheritFrom(parent, catalog);
-    Card bare = child.inheritFrom(card("card-3", "Sem nada"), catalog);
-
-    assertEquals(List.of(URGENT), inherited.labels());
-    assertEquals(Optional.of(ana), inherited.assignee());
-    assertEquals(List.of(), bare.labels());
-    assertEquals(Optional.empty(), bare.assignee());
-  }
-
-  @Test
-  void inheritsOnlyWithTheRuleOfTheBoard() {
-    Card parent = card("card-1", "Mudança").addLabel(URGENT,
-        new BoardLabels(List.of(new Label(URGENT, "Urgente", Color.DANGER))),
-        BY).state();
-    Card child = card("card-2", "Caixas");
-    BoardLabels catalog = new BoardLabels(
-        List.of(new Label(URGENT, "Urgente", Color.DANGER)));
-    Board plain = board(BoardRules.none(), catalog);
-    Board inheriting = board(
-        new BoardRules(Set.of(BoardRule.CHILD_INHERITS)), catalog);
-
-    assertSame(child, plain.inherited(child, parent));
-    assertEquals(List.of(URGENT),
-        inheriting.inherited(child, parent).labels());
-  }
-
-  @Test
   void convertsAChecklistItemIntoTheFactOfTheChild() {
     ChecklistItemId item = new ChecklistItemId("i-1");
     Card move = CardChecklist
@@ -268,9 +227,4 @@ class CardHierarchyTest {
         .code());
   }
 
-  private static Board board(BoardRules rules, BoardLabels labels) {
-    return new Board(BOARD, new WorkspaceId("w-1"), "Compras",
-        CodePrefix.standard(), rules, Optional.empty(), labels, 1, 0,
-        new Revision(1));
-  }
 }

@@ -1,5 +1,7 @@
 package dev.playground.board.consumer.adapters.in.queue;
 
+import dev.playground.board.consumer.AutomationRunsStub;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -44,7 +46,8 @@ class InboxCommandsTest {
   private final FinishDelegatedCard finishDelegatedCard = mock(
       FinishDelegatedCard.class);
   private final InboxCommands inbox = new InboxCommands(applyMilestone,
-      closeCardRun, releaseDelegatedSteps, finishDelegatedCard);
+      closeCardRun, releaseDelegatedSteps, finishDelegatedCard,
+      AutomationRunsStub.none());
 
   @BeforeEach
   void answerEveryCommand() {

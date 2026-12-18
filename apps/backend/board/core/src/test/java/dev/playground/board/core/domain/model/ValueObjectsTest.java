@@ -55,11 +55,11 @@ class ValueObjectsTest {
 
   @Test
   void rulesTellWhichOnesAreOn() {
-    BoardRules rules = new BoardRules(Set.of(BoardRule.CHILD_INHERITS));
+    BoardRules rules = new BoardRules(Set.of(BoardRule.PARENT_WAITS_CHILDREN));
 
-    assertTrue(rules.isOn(BoardRule.CHILD_INHERITS));
+    assertTrue(rules.isOn(BoardRule.PARENT_WAITS_CHILDREN));
     assertFalse(rules.isOn(BoardRule.DONE_WAITS_BLOCKERS));
-    assertFalse(BoardRules.none().isOn(BoardRule.CHILD_INHERITS));
+    assertFalse(BoardRules.none().isOn(BoardRule.PARENT_WAITS_CHILDREN));
     assertThrows(NullPointerException.class, () -> new BoardRules(null));
   }
 

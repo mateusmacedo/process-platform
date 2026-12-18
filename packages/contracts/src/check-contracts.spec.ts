@@ -19,8 +19,15 @@ const VALID_PATH = `examples/${MESSAGE}/valid/ok.json`;
 const INVALID_PATH = `examples/${MESSAGE}/invalid/without-name.json`;
 const MISSING_ROOT = join(PROJECT_ROOT, 'does-not-exist');
 const MESSAGE_PARTS = ['type', 'body'];
-const PUBLISHING_SERVICES = ['access', 'board', 'run', 'task'];
+const PUBLISHING_SERVICES = ['access', 'board', 'integration', 'run', 'task'];
 const PROJECT_ACTIVITIES = readContractSources(PROJECT_ROOT).activities;
+// WHY: cargas públicas que não são mensagens do barramento: ficam em schemas/
+// para serem validadas por nome, mas não seguem o envelope comum nem têm origin.
+const NON_BUS_PAYLOADS = ['integration.webhook-event.v1'];
+const BUS_SCHEMAS = readContractSources(PROJECT_ROOT).schemas.filter(
+  (schema) =>
+    !NON_BUS_PAYLOADS.some((name) => schema.path === `schemas/${name}.json`),
+);
 
 interface EnvelopeProperty {
   readonly name: string;
@@ -110,12 +117,12 @@ describe('contratos do projeto', () => {
     const report = checkContracts(readContractSources(PROJECT_ROOT));
 
     expect(report.problems).toEqual([]);
-    expect(report.schemas).toBe(15);
-    expect(report.examples).toBe(182);
+    expect(report.schemas).toBe(18);
+    expect(report.examples).toBe(214);
   });
 
   it('mantém o mesmo envelope em todos os esquemas', () => {
-    const [first, ...others] = readContractSources(PROJECT_ROOT).schemas;
+    const [first, ...others] = BUS_SCHEMAS;
 
     for (const schema of others) {
       expect(envelopeOf(schema)).toEqual(envelopeOf(first));
@@ -123,7 +130,7 @@ describe('contratos do projeto', () => {
   });
 
   it('fixa o origin de cada esquema no serviço que publica', () => {
-    for (const schema of readContractSources(PROJECT_ROOT).schemas) {
+    for (const schema of BUS_SCHEMAS) {
       const origin = JSON.parse(schema.text).properties.origin.const;
 
       expect(PUBLISHING_SERVICES).toContain(origin);
@@ -291,12 +298,15 @@ describe('readContractSources', () => {
 
     expect(read.schemas.map((schema) => schema.path)).toEqual([
       'schemas/card.capacity-wait-expired.v1.json',
+      'schemas/card.create-requested.v1.json',
       'schemas/card.created.v1.json',
       'schemas/card.milestone-applied.v1.json',
       'schemas/card.milestone-requested.v1.json',
       'schemas/card.moved.v1.json',
+      'schemas/integration.webhook-event.v1.json',
       'schemas/run.closed.v1.json',
       'schemas/run.decision-rejected.v1.json',
+      'schemas/run.external-signal-requested.v1.json',
       'schemas/run.paused.v1.json',
       'schemas/run.resumed.v1.json',
       'schemas/run.start-requested.v1.json',
@@ -328,7 +338,7 @@ describe('main', () => {
 
     expect(code).toBe(0);
     expect(log.info).toHaveBeenCalledWith(
-      'ok: 15 esquemas, 182 exemplos e 2 atividades conferidos',
+      'ok: 18 esquemas, 214 exemplos e 2 atividades conferidos',
     );
     expect(log.error).not.toHaveBeenCalled();
   });

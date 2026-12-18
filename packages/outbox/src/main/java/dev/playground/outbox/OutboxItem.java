@@ -42,6 +42,8 @@ public final class OutboxItem {
   private static final String ORIGIN = "origin";
   private static final String OCCURRED_AT = "occurredAt";
   private static final String BODY = "body";
+  private static final String CHAIN_DEPTH = "chainDepth";
+  private static final String AUTOMATION_ID = "automationId";
   private static final List<String> TEXTS = List.of(EVENT_ID, TYPE,
       WORKSPACE_ID, AGGREGATE_ID, ACTOR, CORRELATION_ID, CAUSATION_ID, ORIGIN,
       OCCURRED_AT, BODY);
@@ -83,6 +85,10 @@ public final class OutboxItem {
     item.put(ORIGIN, text(event.origin()));
     item.put(OCCURRED_AT, text(event.occurredAt()));
     item.put(BODY, text(event.body()));
+    item.put(CHAIN_DEPTH, number(event.chainDepth()));
+    if (event.automationId() != null) {
+      item.put(AUTOMATION_ID, text(event.automationId()));
+    }
     item.put(EXPIRES_AT, ItemAttributes.epochSeconds(expiresAt));
     ChangeLog.write(item, workspaceId, event, recordedAt, change);
     return item;
@@ -139,14 +145,39 @@ public final class OutboxItem {
       texts.put(attribute, value.get());
     }
     Optional<Long> version = versionOf(item);
-    if (version.isEmpty()) {
+    Optional<Integer> chainDepth = chainDepthOf(item);
+    if (version.isEmpty() || chainDepth.isEmpty()) {
       return Optional.empty();
     }
-    return Optional.of(new OutboxEvent(texts.get(EVENT_ID),
-        texts.get(TYPE), texts.get(WORKSPACE_ID), texts.get(AGGREGATE_ID),
-        version.get(), texts.get(ACTOR), texts.get(CORRELATION_ID),
-        texts.get(CAUSATION_ID), texts.get(ORIGIN),
-        texts.get(OCCURRED_AT), texts.get(BODY)));
+    try {
+      return Optional.of(new OutboxEvent(texts.get(EVENT_ID),
+          texts.get(TYPE), texts.get(WORKSPACE_ID), texts.get(AGGREGATE_ID),
+          version.get(), texts.get(ACTOR), texts.get(CORRELATION_ID),
+          texts.get(CAUSATION_ID), texts.get(ORIGIN),
+          texts.get(OCCURRED_AT), texts.get(BODY), chainDepth.get(),
+          automationOf(item)));
+    } catch (IllegalArgumentException inconsistent) {
+      return Optional.empty();
+    }
+  }
+
+  /** Itens gravados antes da cadeia de automações valem profundidade 0. */
+  private static Optional<Integer> chainDepthOf(
+      Map<String, AttributeValue> item) {
+    Optional<String> stored = numberOf(item, CHAIN_DEPTH);
+    if (stored.isEmpty()) {
+      return Optional.of(0);
+    }
+    try {
+      return Optional.of(Integer.parseInt(stored.get()));
+    } catch (NumberFormatException notAWholeNumber) {
+      return Optional.empty();
+    }
+  }
+
+  private static String automationOf(Map<String, AttributeValue> item) {
+    return textOf(item, AUTOMATION_ID).filter(text -> !text.isBlank())
+        .orElse(null);
   }
 
   private static Optional<Long> versionOf(Map<String, AttributeValue> item) {

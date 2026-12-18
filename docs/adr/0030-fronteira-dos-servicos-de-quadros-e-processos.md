@@ -33,3 +33,7 @@ Alternativa que ficou de fora: um serviço modular com quatro contextos, que man
 - **Ganhos**: cada assunto evolui, escala e é implantado sozinho; a fronteira de dados fica explícita (tabela por serviço); o motor fica restrito ao `run`.
 - **Custos e riscos**: o início da execução passa a ser eventual, e o cartão precisa mostrar o estado intermediário; quatro serviços para gerar, implantar e observar; o BFF ganha uma tabela de rotas por recurso; o contrato entre serviços (eventos e comandos) precisa de esquema e de versão.
 - **Gatilho de revisão**: uma regra de negócio que exija atomicidade entre quadro e execução que a mensagem com deduplicação não resolva.
+
+## Adendo de 17/12/2026: serviço de integrações
+
+A decisão acima lista quatro serviços Java. O [ADR 0048](./0048-servico-de-integracoes-webhooks-e-entrada-externa.md) acrescenta o `integration` (Java com Quarkus, com o `integration-core`), que não consta da tabela. Ele é dono das inscrições de webhook de saída, dos segredos de assinatura, das integrações de entrada externa e dos app clients que cria para cada integração. Tem tabela própria, com chaves que começam pelo workspace, e não lê a tabela de outro serviço. Lê o barramento de domínio e troca mensagens com sistemas de fora; o efeito nos outros serviços sai só por mensagem ([ADR 0024](./0024-consulta-entre-servicos-e-operacoes-por-mensagem.md)). O texto acima não muda.

@@ -6,7 +6,7 @@ export const BOARD = {
   id: 'b-1',
   name: 'Compras',
   codePrefix: 'CP',
-  rules: ['childInherits', 'outra'],
+  rules: ['parentWaitsChildren', 'outra'],
   doneColumnId: 'c-3',
   labels: [{ id: 'l-1', name: 'Urgente', color: 'danger' }],
   cardCount: 4,
@@ -79,12 +79,12 @@ export const COMMANDS: readonly CommandCase[] = [
     send: (api) =>
       api.chooseRule({
         ...ON_BOARD,
-        rule: 'childInherits',
+        rule: 'parentWaitsChildren',
         enabled: true,
         ...KEY,
       }),
     answer: BOARD,
-    expected: { url: `${BASE}/rules/childInherits`, method: 'PUT' },
+    expected: { url: `${BASE}/rules/parentWaitsChildren`, method: 'PUT' },
   },
   {
     name: 'desliga uma regra',

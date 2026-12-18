@@ -1,5 +1,6 @@
 package dev.playground.run.persistence;
 
+import dev.playground.run.core.domain.model.CausalChain;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Occurrence;
 import dev.playground.run.core.domain.model.ProcessRun;
@@ -62,14 +63,20 @@ final class OutboxItem {
         .toString();
   }
 
+  /** O pedido que causou o fato: o contexto dele e a cadeia de causa. */
+  record Lineage(CommandContext context, CausalChain chain) {
+  }
+
   static Map<String, AttributeValue> of(WorkspaceId workspace, RunFact fact,
-      String eventId, Revision version, CommandContext context, Instant now,
+      String eventId, Revision version, Lineage lineage, Instant now,
       ChangeLog.Entry change) {
     Occurrence occurrence = fact.occurrence();
+    CausalChain chain = lineage.chain();
     OutboxEvent event = new OutboxEvent(eventId, fact.type(),
         occurrence.workspaceId(), occurrence.aggregateId(), version.value(),
-        occurrence.actor(), context.correlationId(), occurrence.cause(),
-        ORIGIN, occurrence.occurredAt(), EventBodies.of(fact));
+        occurrence.actor(), lineage.context().correlationId(),
+        occurrence.cause(), ORIGIN, occurrence.occurredAt(),
+        EventBodies.of(fact), chain.depth(), chain.automationId());
     return dev.playground.outbox.OutboxItem.of(workspace.value(), event, now,
         now.plus(LIFETIME), MESSAGES, change);
   }

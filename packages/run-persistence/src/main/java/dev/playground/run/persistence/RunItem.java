@@ -3,6 +3,7 @@ package dev.playground.run.persistence;
 import static dev.playground.run.persistence.RunTable.number;
 import static dev.playground.run.persistence.RunTable.text;
 
+import dev.playground.run.core.domain.model.CausalChain;
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.BindingRef;
 import dev.playground.run.core.domain.model.BoardId;
@@ -57,6 +58,8 @@ final class RunItem {
   private static final String REVISION = "revision";
   private static final String PARENT_RUN = "parentRunId";
   private static final String PARENT_ACTIVATION = "parentActivationId";
+  private static final String CHAIN_DEPTH = "chainDepth";
+  private static final String AUTOMATION_ID = "automationId";
 
   private RunItem() {
   }
@@ -104,6 +107,10 @@ final class RunItem {
       item.put(PARENT_RUN, text(parent.run().value()));
       item.put(PARENT_ACTIVATION, text(parent.activation().value()));
     });
+    item.put(CHAIN_DEPTH, number(run.chain().depth()));
+    if (run.chain().automationId() != null) {
+      item.put(AUTOMATION_ID, text(run.chain().automationId()));
+    }
     return item;
   }
 
@@ -131,7 +138,16 @@ final class RunItem {
         optionalText(item, PENDING).map(RunParts::intervention),
         optionalText(item, CLOSING).map(RunParts::closing),
         new Revision(Long.parseLong(item.get(REVISION).n())),
-        parentOf(item));
+        parentOf(item), chainOf(item));
+  }
+
+  /** Execuções gravadas antes da cadeia de automações valem a da pessoa. */
+  private static CausalChain chainOf(Map<String, AttributeValue> item) {
+    if (!item.containsKey(CHAIN_DEPTH)) {
+      return CausalChain.person();
+    }
+    return CausalChain.of(integer(item, CHAIN_DEPTH),
+        optionalText(item, AUTOMATION_ID).orElse(null));
   }
 
   private static Optional<ParentRun> parentOf(

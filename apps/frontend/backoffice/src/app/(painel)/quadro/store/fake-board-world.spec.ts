@@ -34,7 +34,7 @@ describe('mundo do serviço simulado', () => {
     const reused = await service.board.chooseRule({
       ...ON_BOARD,
       ...idempotency,
-      rule: 'childInherits',
+      rule: 'parentWaitsChildren',
       enabled: true,
     });
 

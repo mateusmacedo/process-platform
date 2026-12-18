@@ -26,6 +26,12 @@
           - 'apps/backend/task/**'
           - 'packages/task-*/**'
 
+'area:integration':
+  - changed-files:
+      - any-glob-to-any-file:
+          - 'apps/backend/integration/**'
+          - 'packages/integration-*/**'
+
 'area:access':
   - changed-files:
       - any-glob-to-any-file: 'apps/backend/access/**'
@@ -54,6 +60,7 @@
           - '!packages/process-*/**'
           - '!packages/run-*/**'
           - '!packages/task-*/**'
+          - '!packages/integration-*/**'
 
 'area:infra':
   - changed-files:

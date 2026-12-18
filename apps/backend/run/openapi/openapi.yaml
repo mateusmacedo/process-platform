@@ -397,6 +397,7 @@ components:
           enum:
           - column
           - manual
+          - automation
         startedBy:
           type: string
         startedAt:

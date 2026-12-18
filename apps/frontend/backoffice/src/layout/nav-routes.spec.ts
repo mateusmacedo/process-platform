@@ -112,6 +112,21 @@ describe('allowsRoute', () => {
       platformAdmin: route.platformAdmin ?? false,
     });
 
+  it('abre as integrações só a quem tem workspace:manage ou administra a plataforma', () => {
+    expect(
+      allows({
+        pathname: '/administracao/integracoes',
+        permissions: ['workspace:manage'],
+      }),
+    ).toBe(true);
+    expect(
+      allows({
+        pathname: '/administracao/integracoes',
+        permissions: ['boards:read'],
+      }),
+    ).toBe(false);
+  });
+
   it('abre as conexões só a quem tem workspace:manage ou administra a plataforma', () => {
     expect(
       allows({

@@ -6,6 +6,7 @@ import type { Page } from '@playwright/test';
 import { loadOpenApiContract, type OpenApiContract } from '../openapi-contract';
 import { installServiceFake, type ServiceFake } from '../openapi-service';
 import { isBoardCall } from '../panel-api-routes';
+import { AUTOMATION_HANDLERS } from './automation-handlers';
 import { BINDING_HANDLERS } from './binding-handlers';
 import { BOARD_HANDLERS } from './board-handlers';
 import { CARD_CONTENT_HANDLERS } from './card-content-handlers';
@@ -65,6 +66,7 @@ const HANDLERS: HandlerTable = withCapacityAdmission({
   ...CARD_TREE_HANDLERS,
   ...CARD_LINK_HANDLERS,
   ...CARD_CONTENT_HANDLERS,
+  ...AUTOMATION_HANDLERS,
   ...BINDING_HANDLERS,
   ...CARD_PROCESS_HANDLERS,
 });

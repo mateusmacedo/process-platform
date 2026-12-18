@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.Actor;
+import dev.playground.run.core.domain.model.CausalChain;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.PersonId;
@@ -52,7 +53,8 @@ public record InboxMessage(String eventId, String type, String workspaceId,
     try {
       CommandContext context = new CommandContext(
           actorOf(text(detail, "actor")), new IdempotencyKey(eventId),
-          digest(mapper, detail), text(detail, "correlationId"));
+          digest(mapper, detail), text(detail, "correlationId"),
+          CausalChain.of(chainDepthOf(detail), automationOf(detail)));
       return new InboxMessage(eventId, type, text(detail, "workspaceId"),
           object(detail, "body"), context);
     } catch (RunError invalid) {
@@ -80,6 +82,31 @@ public record InboxMessage(String eventId, String type, String workspaceId,
     JsonNode node = parent.path(field);
     if (!node.isTextual() || node.asText().isBlank()) {
       throw new MalformedMessage("Falta o texto " + field);
+    }
+    return node.asText();
+  }
+
+  /** Ausente vale 0, como nas mensagens de pessoa (ADR 0047). */
+  private static int chainDepthOf(JsonNode detail) {
+    JsonNode node = detail.path("chainDepth");
+    if (node.isMissingNode() || node.isNull()) {
+      return 0;
+    }
+    if (!node.isIntegralNumber() || !node.canConvertToInt()
+        || node.asInt() < 0) {
+      throw new MalformedMessage(
+          "A profundidade da cadeia não é um inteiro maior ou igual a zero");
+    }
+    return node.asInt();
+  }
+
+  private static String automationOf(JsonNode detail) {
+    JsonNode node = detail.path("automationId");
+    if (node.isMissingNode() || node.isNull()) {
+      return null;
+    }
+    if (!node.isTextual() || node.asText().isBlank()) {
+      throw new MalformedMessage("A automação da cadeia não é um texto");
     }
     return node.asText();
   }

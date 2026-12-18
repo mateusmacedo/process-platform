@@ -1,0 +1,1040 @@
+---
+openapi: 3.1.0
+components:
+  headers:
+    ETag:
+      description: "A revisão da inscrição, entre aspas (como \"3\"), que volta no\
+        \ If-Match do próximo comando."
+      schema:
+        type: string
+    Location:
+      description: "O caminho da inscrição criada (/v1/workspaces/{workspaceId}/webhooks/{webhookId})."
+      schema:
+        type: string
+  schemas:
+    ChangeInboundIntegrationRequest:
+      type: object
+      required:
+      - name
+      - enabled
+      properties:
+        name:
+          type: string
+        enabled:
+          type: boolean
+    ChangeWebhookRequest:
+      type: object
+      required:
+      - name
+      - url
+      - events
+      - enabled
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+        events:
+          type: array
+          items:
+            type: string
+        enabled:
+          type: boolean
+    CreateInboundIntegrationRequest:
+      type: object
+      required:
+      - name
+      - kind
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          pattern: CREATE_CARD|SIGNAL_RUN
+        target:
+          $ref: "#/components/schemas/InboundTargetRequest"
+        enabled:
+          type: boolean
+    CreateWebhookRequest:
+      type: object
+      required:
+      - name
+      - url
+      - events
+      properties:
+        name:
+          type: string
+        url:
+          type: string
+        events:
+          type: array
+          items:
+            type: string
+        enabled:
+          type: boolean
+    DeliveriesResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryResponse"
+        nextCursor:
+          type:
+          - string
+          - "null"
+    DeliveryResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        eventId:
+          type: string
+        eventType:
+          type: string
+        state:
+          type: string
+        attempts:
+          type: integer
+          format: int32
+        lastStatusCode:
+          type:
+          - integer
+          - "null"
+          format: int32
+        lastResponseSummary:
+          type:
+          - string
+          - "null"
+        signature:
+          type:
+          - string
+          - "null"
+        nextAttemptAt:
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/Instant"
+          - type: "null"
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+    Detail:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        requestId:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/Field"
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          $ref: "#/components/schemas/Detail"
+    Field:
+      type: object
+      properties:
+        name:
+          type: string
+        message:
+          type: string
+    InboundAcceptanceResponse:
+      type: object
+      required:
+      - messageId
+      - receivedAt
+      properties:
+        messageId:
+          type: string
+        receivedAt:
+          type: string
+          $ref: "#/components/schemas/Instant"
+    InboundIntegrationResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+        target:
+          $ref: "#/components/schemas/Target"
+        enabled:
+          type: boolean
+        removalPending:
+          type: boolean
+        clientId:
+          type: string
+        scope:
+          type: string
+        eventsPath:
+          type: string
+        revision:
+          type: integer
+          format: int64
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        updatedAt:
+          $ref: "#/components/schemas/Instant"
+        clientSecret:
+          type: string
+        tokenUrl:
+          type: string
+    InboundIntegrationsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InboundIntegrationResponse"
+    InboundReceptionsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Item"
+        nextCursor:
+          type:
+          - string
+          - "null"
+    InboundTargetRequest:
+      type: object
+      properties:
+        boardId:
+          type: string
+        columnId:
+          type: string
+    Instant:
+      type: string
+      format: date-time
+      examples:
+      - 2022-03-10T16:15:50Z
+    Item:
+      type: object
+      required:
+      - receivedAt
+      - senderKey
+      - outcome
+      properties:
+        receivedAt:
+          type: string
+          $ref: "#/components/schemas/Instant"
+        senderKey:
+          type: string
+        outcome:
+          type: string
+        reason:
+          type:
+          - string
+          - "null"
+        kind:
+          type:
+          - string
+          - "null"
+        summary:
+          type:
+          - string
+          - "null"
+    Target:
+      type: object
+      properties:
+        boardId:
+          type: string
+        columnId:
+          type: string
+    WebhookResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        url:
+          type: string
+        events:
+          type: array
+          items:
+            type: string
+        enabled:
+          type: boolean
+        removalPending:
+          type: boolean
+        revision:
+          type: integer
+          format: int64
+        createdAt:
+          $ref: "#/components/schemas/Instant"
+        updatedAt:
+          $ref: "#/components/schemas/Instant"
+        secret:
+          type: string
+    WebhooksResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookResponse"
+  securitySchemes:
+    SecurityScheme:
+      description: Authentication
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /v1/workspaces/{workspaceId}/inbound-integrations:
+    get:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Lista
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboundIntegrationsResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Inbound Integrations Resource
+      security:
+      - SecurityScheme: []
+    post:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInboundIntegrationRequest"
+        required: true
+      responses:
+        "201":
+          description: "Integração criada; o segredo e o endereço de token saem só\
+            \ nesta resposta, e a repetição com a mesma chave não os devolve"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboundIntegrationResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: A chave já foi usada com outro pedido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Campos recusados (inbound_integration_invalid) ou limite atingido
+            (inbound_integration_limit_reached)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O provedor de identidade não respondeu (identity_provider_unavailable)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Create
+      tags:
+      - Inbound Integrations Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/inbound-integrations/{integrationId}:
+    delete:
+      parameters:
+      - name: integrationId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Integração revogada
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Chave reusada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: Revisão velha
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: O provedor de identidade não respondeu (identity_provider_unavailable);
+            a integração fica marcada e a revogação pode ser repetida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove
+      tags:
+      - Inbound Integrations Resource
+      security:
+      - SecurityScheme: []
+    patch:
+      parameters:
+      - name: integrationId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeInboundIntegrationRequest"
+        required: true
+      responses:
+        "200":
+          description: "Integração alterada, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboundIntegrationResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Chave reusada ou integração em remoção
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: Revisão velha
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Campos recusados (inbound_integration_invalid)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Change
+      tags:
+      - Inbound Integrations Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/inbound-integrations/{integrationId}/events:
+    post:
+      summary: Aceita um evento de uma integração de entrada
+      operationId: acceptInboundEvent
+      parameters:
+      - name: integrationId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - description: "Identificador do remetente para este evento (1 a 63 caracteres\
+          \ visíveis, sem espaço). Repetir com a mesma chave e a mesma carga devolve\
+          \ o mesmo recibo, por 7 dias."
+        in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          maxLength: 63
+      - name: X-Request-Id
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: string
+        required: true
+      responses:
+        "202":
+          description: "Evento aceito, ou repetição idêntica da mesma chave"
+          headers:
+            X-Request-Id:
+              description: "Id da requisição, o mesmo do log"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboundAcceptanceResponse"
+        "400":
+          description: Chave ausente ou inválida (invalid_input)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Token ausente, expirado ou inválido"
+        "403":
+          description: "Token sem o escopo de ingestão, ou integração desligada, em\
+            \ remoção ou de outro workspace (forbidden)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: A chave já foi usada com outra carga (idempotency_key_reused)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Carga recusada pelo tipo do evento (inbound_message_invalid),\
+            \ com a lista de campos"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Falha temporária ao gravar (sem código de domínio)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+      tags:
+      - Inbound Events Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/inbound-integrations/{integrationId}/receptions:
+    get:
+      parameters:
+      - name: integrationId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 20
+      responses:
+        "200":
+          description: "Página das recepções, da mais recente"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboundReceptionsResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Receptions
+      tags:
+      - Inbound Integrations Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/webhooks:
+    get:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Lista
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhooksResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Webhooks Resource
+      security:
+      - SecurityScheme: []
+    post:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateWebhookRequest"
+        required: true
+      responses:
+        "201":
+          description: "Inscrição criada; o segredo sai só nesta resposta, e a repetiç\
+            ão com a mesma chave não o devolve"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: A chave já foi usada com outro pedido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: "Campos ou destino recusados (webhook_invalid, invalid_destination,\
+            \ webhook_limit_reached)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Create
+      tags:
+      - Webhooks Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/webhooks/{webhookId}:
+    delete:
+      parameters:
+      - name: webhookId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Inscrição removida
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Chave reusada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: Revisão velha
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Falha ao apagar o segredo; a inscrição fica marcada e a remoção
+            pode ser repetida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove
+      tags:
+      - Webhooks Resource
+      security:
+      - SecurityScheme: []
+    patch:
+      parameters:
+      - name: webhookId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeWebhookRequest"
+        required: true
+      responses:
+        "200":
+          description: "Inscrição alterada, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookResponse"
+        "400":
+          description: Entrada inválida
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Chave reusada ou inscrição em remoção
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: Revisão velha
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Campos ou destino recusados
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Change
+      tags:
+      - Webhooks Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/webhooks/{webhookId}/deliveries:
+    get:
+      parameters:
+      - name: webhookId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: "Uma página das entregas, das mais novas"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveriesResponse"
+        "400":
+          description: Cursor inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Não existe no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Webhook Deliveries Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/redeliveries:
+    post:
+      parameters:
+      - name: deliveryId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: webhookId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+      responses:
+        "202":
+          description: "Tentativa agendada para já, com o mesmo webhook-id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryResponse"
+        "400":
+          description: Falta a Idempotency-Key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Entrega inexistente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Tentativa pendente ou em andamento (delivery_in_progress),\
+            \ ou chave reusada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Redeliver
+      tags:
+      - Webhook Deliveries Resource
+      security:
+      - SecurityScheme: []
+info:
+  title: integration
+  version: 0.1.0-SNAPSHOT
+  description: Webhooks de saída e entradas externas
+servers:
+- url: http://localhost:8080
+  description: Auto generated value
+- url: http://0.0.0.0:8080
+  description: Auto generated value

@@ -34,7 +34,7 @@ public record RunResponse(String runId, String cardId, String boardId,
     @Schema(nullable = true) String processName, String bindingKey,
     int bindingVersion, List<String> milestones,
     @Schema(enumeration = {
-        "column", "manual"}) String trigger,
+        "column", "manual", "automation"}) String trigger,
     String startedBy, String startedAt,
     @Schema(enumeration = {"active", "paused", "cancelling",
         "closed"}) String lifecycle,

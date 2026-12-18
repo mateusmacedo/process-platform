@@ -15,17 +15,19 @@ import (
 // BFF; secureCookies só fica desligado com o painel em http://localhost;
 // accessBaseURL é o endereço da API de autorização; boardBaseURL, o do serviço
 // de quadros; processBaseURL, o do serviço de processos; runBaseURL, o do
-// serviço de execuções; taskBaseURL, o do serviço de tarefas.
+// serviço de execuções; taskBaseURL, o do serviço de tarefas; integrationBaseURL,
+// o do serviço de integrações.
 type config struct {
-	publicBaseURL   string
-	secureCookies   bool
-	clientSecretARN string
-	accessBaseURL   string
-	boardBaseURL    string
-	processBaseURL  string
-	runBaseURL      string
-	taskBaseURL     string
-	oidc            oidc.Config
+	publicBaseURL      string
+	secureCookies      bool
+	clientSecretARN    string
+	accessBaseURL      string
+	boardBaseURL       string
+	processBaseURL     string
+	runBaseURL         string
+	taskBaseURL        string
+	integrationBaseURL string
+	oidc               oidc.Config
 }
 
 const (
@@ -33,19 +35,20 @@ const (
 	signedOutPath = "/entrar"
 	defaultScopes = "openid email profile"
 
-	envPublicBase  = "PUBLIC_BASE_URL"
-	envIssuer      = "OIDC_ISSUER"
-	envClientID    = "OIDC_CLIENT_ID"
-	envSecretARN   = "OIDC_CLIENT_SECRET_ARN"
-	envScopes      = "OIDC_SCOPES"
-	envLogoutURL   = "OIDC_LOGOUT_URL"
-	envRevokeURL   = "OIDC_REVOCATION_URL"
-	envBackchannel = "OIDC_BACKCHANNEL_BASE_URL"
-	envAccessBase  = "ACCESS_BASE_URL"
-	envBoardBase   = "BOARD_BASE_URL"
-	envProcessBase = "PROCESS_BASE_URL"
-	envRunBase     = "RUN_BASE_URL"
-	envTaskBase    = "TASK_BASE_URL"
+	envPublicBase      = "PUBLIC_BASE_URL"
+	envIssuer          = "OIDC_ISSUER"
+	envClientID        = "OIDC_CLIENT_ID"
+	envSecretARN       = "OIDC_CLIENT_SECRET_ARN"
+	envScopes          = "OIDC_SCOPES"
+	envLogoutURL       = "OIDC_LOGOUT_URL"
+	envRevokeURL       = "OIDC_REVOCATION_URL"
+	envBackchannel     = "OIDC_BACKCHANNEL_BASE_URL"
+	envAccessBase      = "ACCESS_BASE_URL"
+	envBoardBase       = "BOARD_BASE_URL"
+	envProcessBase     = "PROCESS_BASE_URL"
+	envRunBase         = "RUN_BASE_URL"
+	envTaskBase        = "TASK_BASE_URL"
+	envIntegrationBase = "INTEGRATION_BASE_URL"
 )
 
 // WHY: todos os problemas voltam de uma vez, para a partida falhar com a
@@ -62,18 +65,20 @@ func loadConfig(getenv func(string) string) (config, error) {
 	processBase := environment.requiredURL(envProcessBase)
 	runBase := environment.requiredURL(envRunBase)
 	taskBase := environment.requiredURL(envTaskBase)
+	integrationBase := environment.requiredURL(envIntegrationBase)
 	secureCookies := environment.checkOrigin(envPublicBase, publicBase)
 	environment.checkOrigin(envIssuer, issuer)
 
 	settings := config{
-		publicBaseURL:   publicBase,
-		secureCookies:   secureCookies,
-		clientSecretARN: secretARN,
-		accessBaseURL:   accessBase,
-		boardBaseURL:    boardBase,
-		processBaseURL:  processBase,
-		runBaseURL:      runBase,
-		taskBaseURL:     taskBase,
+		publicBaseURL:      publicBase,
+		secureCookies:      secureCookies,
+		clientSecretARN:    secretARN,
+		accessBaseURL:      accessBase,
+		boardBaseURL:       boardBase,
+		processBaseURL:     processBase,
+		runBaseURL:         runBase,
+		taskBaseURL:        taskBase,
+		integrationBaseURL: integrationBase,
 		oidc: oidc.Config{
 			Issuer:             issuer,
 			ClientID:           clientID,

@@ -1,0 +1,23 @@
+{
+  "eventId": "7a1e2d3c-4b5a-4f6e-8d7c-9b0a1f2e3d4c",
+  "type": "card.create-requested.v1",
+  "workspaceId": "4a1f7c2e-9d3b-4e8a-b6c5-1f2e3d4c5b6a",
+  "aggregateId": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+  "aggregateVersion": 1,
+  "actor": "integration",
+  "correlationId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+  "causationId": "9f8e7d6c-5b4a-4382-9170-6f5e4d3c2b1a",
+  "origin": "integration",
+  "occurredAt": "2026-12-16T10:00:00.250Z",
+  "body": {
+    "workspaceId": "4a1f7c2e-9d3b-4e8a-b6c5-1f2e3d4c5b6a",
+    "integrationId": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+    "integrationName": "Formulário do site",
+    "senderKey": "pedido-000123",
+    "boardId": "2b3c4d5e-6f70-4812-93a4-b5c6d7e8f901",
+    "columnId": "0a1b2c3d-4e5f-4061-8273-a4b5c6d7e8f9",
+    "title": "Novo contato pelo site",
+    "description": "Enviado pelo formulário público.",
+    "channel": "email"
+  }
+}

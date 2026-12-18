@@ -15,6 +15,11 @@ export interface AppConfig {
   readonly appStage: AppStage;
   /** Crédito do rodapé: quem mantém o painel e o endereço dele. */
   readonly credit: { readonly name: string; readonly url: string };
+  /**
+   * A origem pública do serviço de integrações, para montar o endereço de envio completo. Sem ela, a tela mostra o
+   * caminho relativo. Não passa pelo BFF: é o endereço que quem envia o evento alcança.
+   */
+  readonly integrationEventsOrigin: string | null;
 }
 
 function isAppStage(value: string): value is AppStage {
@@ -41,4 +46,6 @@ export const appConfig: AppConfig = {
   appName: process.env.NEXT_PUBLIC_APP_NAME || 'Backoffice',
   appStage: parseAppStage(process.env.NEXT_PUBLIC_STAGE),
   credit: { name: 'Mateus Macedo', url: 'https://github.com/mateusmacedo' },
+  integrationEventsOrigin:
+    process.env.NEXT_PUBLIC_INTEGRATION_EVENTS_ORIGIN || null,
 };

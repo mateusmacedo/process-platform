@@ -159,20 +159,17 @@ export interface ArchiveEntry {
   readonly cards: readonly ArchivedCard[];
 }
 
-/** Regras opcionais do quadro; ausente vale desligada. Todas, menos `childInherits`, dependem da coluna de conclusão. */
+/**
+ * Política do movimento do quadro; ausente vale desligada. Todas dependem da coluna de conclusão. As reações
+ * (como o pai que segue os filhos) são automações, não regras deste tipo.
+ */
 export interface BoardRules {
   /** O pai não entra na coluna de conclusão com filha fora dela. */
   readonly parentWaitsChildren?: boolean;
-  /** A última filha concluída leva o pai para a coluna de conclusão. */
-  readonly parentFollowsChildren?: boolean;
   /** O card com processo em andamento não entra na coluna de conclusão. */
   readonly doneWaitsProcess?: boolean;
-  /** O processo concluído leva o card para a coluna de conclusão. */
-  readonly processEndMovesCard?: boolean;
   /** O card com bloqueador pendente não entra na coluna de conclusão. */
   readonly doneWaitsBlockers?: boolean;
-  /** O card filho novo herda o responsável e as etiquetas do pai. */
-  readonly childInherits?: boolean;
 }
 
 /** Configuração própria de cada quadro. */

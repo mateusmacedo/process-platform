@@ -152,7 +152,7 @@ class BoardTest {
 
   @Test
   void enablingAnEnabledRuleOrDisablingAnOffRuleChangesNothing() {
-    BoardRule rule = BoardRule.CHILD_INHERITS;
+    BoardRule rule = BoardRule.DONE_WAITS_BLOCKERS;
     Board enabled = compras().enableRule(rule, BY).state();
 
     assertTrue(enabled.enableRule(rule, BY).isEmpty());

@@ -9,14 +9,11 @@ import { WORKSPACE_ID } from './service-screen-test-kit';
 import { SCREEN_BOARD_ID } from './store/board-seed-test-data';
 import type { FakeBoardService } from './store/board-service-test-kit';
 
-/** As regras, na ordem em que a janela as mostra; só a última não depende da coluna de conclusão. */
+/** As barreiras da política do movimento, na ordem em que a janela as mostra; todas dependem da coluna de conclusão. */
 const RULE_LABELS = [
   'Card pai espera os filhos',
-  'Card pai acompanha os filhos',
   'Conclusão espera o processo',
-  'Processo concluído conclui o card',
   'Conclusão espera as dependências',
-  'Card filho herda do pai',
 ];
 
 const NEEDS_DONE_LANE =
@@ -36,7 +33,7 @@ async function openSettings(): Promise<HTMLElement> {
 }
 
 function rulesGroup(dialog: HTMLElement): HTMLElement {
-  return within(dialog).getByRole('group', { name: 'Regras do quadro' });
+  return within(dialog).getByRole('group', { name: 'Política do movimento' });
 }
 
 function rule(dialog: HTMLElement, name: string): HTMLInputElement {
@@ -86,7 +83,7 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
     localStorage.clear();
   });
 
-  it('mostra as seis regras desligadas, cada uma com a explicação dela', async () => {
+  it('mostra as três barreiras desligadas, cada uma com a explicação dela e o aviso das automações', async () => {
     await renderBoard({ board: plainBoard() });
     const dialog = await openSettings();
 
@@ -101,34 +98,25 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
     expect(ruleHelp(rule(dialog, 'Card pai espera os filhos'))).toBe(
       'O card pai só entra na coluna de conclusão depois de todos os filhos.',
     );
-    expect(ruleHelp(rule(dialog, 'Card pai acompanha os filhos'))).toBe(
-      'Quando o último filho chega à coluna de conclusão, o card pai vai junto.',
-    );
     expect(ruleHelp(rule(dialog, 'Conclusão espera o processo'))).toBe(
       'O card com processo em andamento não entra na coluna de conclusão.',
-    );
-    expect(ruleHelp(rule(dialog, 'Processo concluído conclui o card'))).toBe(
-      'Quando o processo termina, o card vai para a coluna de conclusão.',
     );
     expect(ruleHelp(rule(dialog, 'Conclusão espera as dependências'))).toBe(
       'O card bloqueado por outro ainda não concluído não entra na coluna de conclusão.',
     );
-    expect(ruleHelp(rule(dialog, 'Card filho herda do pai'))).toBe(
-      'O card filho novo recebe o responsável e as etiquetas do card pai.',
-    );
+    expect(
+      within(dialog).getByText(/configure-as na tela Automações/),
+    ).toBeTruthy();
   });
 
-  it('sem coluna de conclusão, trava as regras que dependem dela e diz o motivo', async () => {
+  it('sem coluna de conclusão, trava as três barreiras e diz o motivo', async () => {
     await renderBoard({ board: plainBoard({ withoutDoneLane: true }) });
     const dialog = await openSettings();
 
-    for (const label of RULE_LABELS.slice(0, 5)) {
+    for (const label of RULE_LABELS) {
       expect(rule(dialog, label).disabled).toBe(true);
       expect(ruleHelp(rule(dialog, label))).toContain(NEEDS_DONE_LANE);
     }
-    const inherits = rule(dialog, 'Card filho herda do pai');
-    expect(inherits.disabled).toBe(false);
-    expect(ruleHelp(inherits)).not.toContain(NEEDS_DONE_LANE);
   });
 
   it('libera as regras quando a coluna de conclusão é escolhida na janela', async () => {
@@ -143,41 +131,43 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
     }
   });
 
-  it('grava as regras marcadas, anuncia e as mostra marcadas ao reabrir a janela', async () => {
+  it('grava as barreiras marcadas, anuncia e as mostra marcadas ao reabrir a janela', async () => {
     const service = await renderBoard({ board: plainBoard() });
     const dialog = await openSettings();
     fireEvent.click(rule(dialog, 'Conclusão espera o processo'));
-    fireEvent.click(rule(dialog, 'Card filho herda do pai'));
+    fireEvent.click(rule(dialog, 'Card pai espera os filhos'));
 
     await save(dialog);
 
     expect(announcement()).toBe('Configuração do quadro salva.');
     expect(await savedRules(service)).toEqual([
-      'childInherits',
       'doneWaitsProcess',
+      'parentWaitsChildren',
     ]);
     const reopened = await openSettings();
     expect(rule(reopened, 'Conclusão espera o processo').checked).toBe(true);
-    expect(rule(reopened, 'Card filho herda do pai').checked).toBe(true);
-    expect(rule(reopened, 'Card pai espera os filhos').checked).toBe(false);
+    expect(rule(reopened, 'Card pai espera os filhos').checked).toBe(true);
+    expect(rule(reopened, 'Conclusão espera as dependências').checked).toBe(
+      false,
+    );
   });
 
-  it('desliga a regra que a pessoa desmarca', async () => {
+  it('desliga a barreira que a pessoa desmarca', async () => {
     const service = await renderBoard({
-      board: plainBoard({ rules: { childInherits: true } }),
+      board: plainBoard({ rules: { doneWaitsProcess: true } }),
     });
     const dialog = await openSettings();
 
-    fireEvent.click(rule(dialog, 'Card filho herda do pai'));
+    fireEvent.click(rule(dialog, 'Conclusão espera o processo'));
     await save(dialog);
 
     expect(await savedRules(service)).toEqual([]);
   });
 
-  it('não grava as regras marcadas quando a pessoa cancela a janela', async () => {
+  it('não grava as barreiras marcadas quando a pessoa cancela a janela', async () => {
     const service = await renderBoard({ board: plainBoard() });
     const dialog = await openSettings();
-    fireEvent.click(rule(dialog, 'Card filho herda do pai'));
+    fireEvent.click(rule(dialog, 'Card pai espera os filhos'));
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() =>
@@ -188,7 +178,7 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
 
     expect(await savedRules(service)).toEqual([]);
     const reopened = await openSettings();
-    expect(rule(reopened, 'Card filho herda do pai').checked).toBe(false);
+    expect(rule(reopened, 'Card pai espera os filhos').checked).toBe(false);
   });
 
   it('mantém ligada a regra travada quando o quadro fica sem coluna de conclusão', async () => {
@@ -209,12 +199,12 @@ describe('ServiceKanbanBoard: regras do quadro', () => {
   it('mantém o foco na caixa da regra depois de marcá-la', async () => {
     await renderBoard({ board: plainBoard() });
     const dialog = await openSettings();
-    const inherits = rule(dialog, 'Card filho herda do pai');
-    inherits.focus();
+    const parentWaits = rule(dialog, 'Card pai espera os filhos');
+    parentWaits.focus();
 
-    fireEvent.click(inherits);
+    fireEvent.click(parentWaits);
 
-    expect(inherits.checked).toBe(true);
-    expect(document.activeElement).toBe(inherits);
+    expect(parentWaits.checked).toBe(true);
+    expect(document.activeElement).toBe(parentWaits);
   });
 });

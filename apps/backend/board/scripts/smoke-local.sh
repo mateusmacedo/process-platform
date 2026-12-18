@@ -240,9 +240,14 @@ done_column="$(jq -r .id "${body}")"
 expect "escolher a coluna de conclusão responde 200" \
   "$(send_board_json PUT "${board_path}/done-column" done-column "{\"columnId\":\"${done_column}\"}")" 200
 expect "o quadro guarda a coluna de conclusão" "$(jq -r .doneColumnId "${body}")" "${done_column}"
-expect "ligar a regra do pai que acompanha os filhos responde 200" \
-  "$(send_board PUT "${board_path}/rules/parentFollowsChildren" rule)" 200
-expect "o quadro guarda a regra" "$(jq -r '.rules | index("parentFollowsChildren") != null' "${body}")" true
+expect "o catálogo oferece o modelo que acompanha os filhos" \
+  "$(call_board GET "${ws_path}/automation-templates")" 200
+jq -c '.items[] | select(.key == "parentFollowsChildren") | .definition' "${body}" >"${work_dir}/model.json"
+expect "criar a automação do modelo responde 201" \
+  "$(send_board_json POST "${board_path}/automations" automation "$(<"${work_dir}/model.json")")" 201
+automation_id="$(jq -r .id "${body}")"
+expect "a automação volta ligada, com o gatilho de movimento" \
+  "$(jq -r '.enabled and .trigger.type == "card.moved"' "${body}")" true
 expect "ver o quadro responde 200" "$(call_board GET "${board_path}")" 200
 expect "o quadro traz as duas colunas, na ordem" "$(jq -c '[.columns[].name]' "${body}")" '["A fazer","Feito"]'
 
@@ -292,10 +297,15 @@ expect "o filho fica na coluna de conclusão" "$(jq -r .columnId "${body}")" "${
 moved_at="$(millis)"
 wait_for_parent_in_done
 parent_wait_ms=$(($(millis) - moved_at))
-expect "o board-consumer leva o pai para a conclusão (em ${parent_wait_ms} ms)" "${parent_column}" "${done_column}"
+expect "a automação do pai leva o pai para a conclusão (em ${parent_wait_ms} ms)" "${parent_column}" "${done_column}"
+expect "a execução da automação responde 200" \
+  "$(call_board GET "${board_path}/automations/${automation_id}/executions")" 200
+expect "a automação registra a execução com a ação aplicada" \
+  "$(jq -r '[.items[] | select(.status == "RAN" and (.actions | map(.outcome) | index("APPLIED") != null))] | length >= 1' "${body}")" true
 expect "o histórico do pai responde 200" "$(call_board GET "${cards_path}/${parent_id}/activity")" 200
 expect "o último registro do pai é o movimento" "$(jq -r '.items[0].type' "${body}")" card.moved.v1
-expect "quem moveu o pai foi a regra do quadro" "$(jq -r '.items[0].actor' "${body}")" system
+expect "quem moveu o pai foi o sistema, pela automação" "$(jq -r '.items[0].actor' "${body}")" system
+expect "a atividade do pai diz qual automação o moveu" "$(jq -r '.items[0].automation.id' "${body}")" "${automation_id}"
 
 expect "tirar o anexo responde 204" \
   "$(send_board DELETE "${cards_path}/${child_id}/attachments/${attachment_id}" attachment-removal)" 204

@@ -1,8 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
-
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
 import { failed, succeeded } from '@/shared/api/api-result';
+import type { AutomationApi } from '@/shared/api/automation-api';
 import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardApi } from '@/shared/api/board-api';
 import type { BoardSummary, CardData } from '@/shared/api/board-contract';
@@ -124,6 +124,9 @@ export function renderInbox(params: RenderParams = {}): RenderedInbox {
     tasks,
     runs: {} as RunApi,
     connections: {} as ConnectionApi,
+    automations: {} as AutomationApi,
+    webhooks: {} as PanelApi['webhooks'],
+    inboundIntegrations: {} as PanelApi['inboundIntegrations'],
   };
   const permissions = params.permissions ?? ['tasks:read', 'tasks:complete'];
   const workspace = vi.fn(() =>

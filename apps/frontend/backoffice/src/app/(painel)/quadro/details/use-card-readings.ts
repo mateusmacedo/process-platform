@@ -37,6 +37,8 @@ export interface ActivityLineView {
   readonly at: string;
   readonly text: string;
   readonly actor?: string;
+  /** Nome da automação que fez o efeito, quando uma automação o fez. */
+  readonly automation?: string;
 }
 
 export interface CardActivityView {
@@ -66,7 +68,13 @@ function attachmentOfService(attachment: CardAttachmentView): AttachmentItem {
 }
 
 function lineOfService(line: ActivityLine): ActivityLineView {
-  return { id: line.id, at: line.at, text: line.text, actor: line.actor };
+  return {
+    id: line.id,
+    at: line.at,
+    text: line.text,
+    actor: line.actor,
+    ...(line.automation === undefined ? {} : { automation: line.automation }),
+  };
 }
 
 /** Os comentários do card, lidos aos poucos e relidos depois de comentar; fora do quadro do serviço, nenhum. */

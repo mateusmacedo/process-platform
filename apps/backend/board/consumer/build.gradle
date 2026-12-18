@@ -18,6 +18,7 @@ dependencies {
   implementation project(':board-core')
   implementation project(':board-persistence')
   implementation project(':outbox')
+  implementation project(':process-cel')
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-eventbridge'
   implementation 'software.amazon.awssdk:netty-nio-client'
   implementation 'io.quarkus:quarkus-amazon-lambda'
@@ -26,6 +27,7 @@ dependencies {
   implementation 'io.quarkus:quarkus-logging-json'
 
   testImplementation 'io.quarkus:quarkus-junit'
+  testImplementation 'org.awaitility:awaitility'
   testImplementation 'org.mockito:mockito-core'
   testImplementation 'software.amazon.awssdk:sqs'
 }

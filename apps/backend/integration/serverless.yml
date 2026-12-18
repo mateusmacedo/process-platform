@@ -1,0 +1,185 @@
+service: integration
+
+frameworkVersion: '4'
+
+# WHY: o núcleo do Serverless v4 fala com CloudFormation e S3 pelo AWS SDK v2,
+# que ignora AWS_ENDPOINT_URL; o plugin redireciona essas chamadas ao Floci.
+plugins:
+  - serverless-localstack
+
+# WHY: em custom.logRetentionInDays, sem retenção o grupo de logs da função
+# nunca expira e o custo de armazenamento só cresce; prod guarda mais para
+# investigação.
+custom:
+  localstack:
+    stages:
+      - local
+    host: http://localhost
+    edgePort: 4566
+    autostart: false
+  logRetentionInDays:
+    prod: 30
+  nxServerless:
+    language: java
+    type: http
+    gradleProject: integration
+  ssm: /playground/${sls:stage}/${aws:region}
+
+# WHY: no Floci o zip é o build JVM, rápido e leve para o ciclo de dev; nos
+# stages da AWS é o executável nativo, com cold start curto.
+# NOTE: `apiUrlPrefix` e `apiUrlSuffix` cercam o id da API no endereço que o
+# serviço publica no SSM; no Floci, a API responde num caminho do endpoint local.
+# NOTE: os parâmetros de L1 (`platform/cognito-user-pool/*`) não têm valor padrão:
+# o deploy falha se eles ainda não estiverem no SSM.
+# NOTE: `webhookPlainHttp` libera o esquema http nas URLs de webhook só no stage
+# local (ADR 0048); nos outros stages, a URL aceita só https.
+params:
+  default:
+    lambdaRuntime: provided.al2023
+    oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
+    accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
+    webhookPlainHttp: 'false'
+    apiUrlPrefix: https://
+    apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
+  local:
+    lambdaRuntime: java21
+    oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
+    accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
+    webhookPlainHttp: 'true'
+    apiUrlPrefix: http://localhost:4566/_aws/execute-api/
+    apiUrlSuffix: /$default
+
+# WHY: em provider.architecture, o native-image não faz cross-compile; o
+# executável tem a arquitetura da máquina do build, x86_64 nos runners e nas
+# máquinas de hoje.
+provider:
+  name: aws
+  stage: ${opt:stage, 'local'}
+  region: ${env:AWS_REGION, 'us-east-1'}
+  runtime: ${param:lambdaRuntime}
+  architecture: ${env:SLS_ARCH, 'x86_64'}
+  memorySize: 256
+  timeout: 29
+  logRetentionInDays: ${self:custom.logRetentionInDays.${sls:stage}, 7}
+  environment:
+    LOG_LEVEL: ${ssm:${self:custom.ssm}/integration/config/log-level, 'info'}
+    INTEGRATION_OIDC_URL: ${param:oidcUrl}
+    INTEGRATION_JWT_ISSUER: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
+    INTEGRATION_JWT_CLIENT_ID: ${ssm:${self:custom.ssm}/backoffice/cognito-client/id}
+    INTEGRATION_TABLE_NAME: ${ssm:${self:custom.ssm}/integration/table/name}
+    INTEGRATION_WEBHOOKS_SECRET_PREFIX: ${ssm:${self:custom.ssm}/integration/webhooks-secret-prefix/name}
+    INTEGRATION_WEBHOOKS_PLAIN_HTTP: ${param:webhookPlainHttp}
+    INTEGRATION_ACCESS_URL: ${param:accessUrl}
+    INTEGRATION_COGNITO_USER_POOL_ID: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
+    INTEGRATION_COGNITO_OAUTH_BASE_URL: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}
+    INTEGRATION_INGEST_SCOPE: playground-services/integrations.ingest
+  # NOTE: a transação do DynamoDB pede a permissão de cada ação que ela grava
+  # (PutItem, UpdateItem, DeleteItem e ConditionCheckItem), e o serviço só lê
+  # a tabela que a camada de dados publica. Nos segredos, o prefixo dos webhooks
+  # (ADR 0048): criar, trocar, apagar e ler o valor, na função de entrega (ADR 0048).
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            - dynamodb:ConditionCheckItem
+            - dynamodb:Query
+          Resource:
+            - ${ssm:${self:custom.ssm}/integration/table/arn}
+            - ${ssm:${self:custom.ssm}/integration/table/arn}/index/*
+        - Effect: Allow
+          Action:
+            - secretsmanager:CreateSecret
+            - secretsmanager:PutSecretValue
+            - secretsmanager:DeleteSecret
+            - secretsmanager:GetSecretValue
+          Resource:
+            - ${ssm:${self:custom.ssm}/integration/webhooks-secret-prefix/arn}
+        # NOTE: o app client de máquina de cada integração de entrada é criado e
+        # apagado no pool de L1, e só nele (menor privilégio).
+        - Effect: Allow
+          Action:
+            - cognito-idp:CreateUserPoolClient
+            - cognito-idp:DeleteUserPoolClient
+          Resource:
+            - ${ssm:${self:custom.ssm}/platform/cognito-user-pool/arn}
+
+package:
+  individually: true
+
+# NOTE: em functions.handler.handler, o runtime provided.al2023 ignora o handler
+# e executa o bootstrap.
+functions:
+  handler:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    package:
+      artifact: build/function.zip
+    events:
+      - httpApi:
+          path: /health
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/webhooks
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/webhooks
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/webhooks/{webhookId}
+          method: patch
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/webhooks/{webhookId}
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/webhooks/{webhookId}/deliveries
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/redeliveries
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/inbound-integrations
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/inbound-integrations
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/inbound-integrations/{integrationId}
+          method: patch
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/inbound-integrations/{integrationId}
+          method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/inbound-integrations/{integrationId}/receptions
+          method: get
+      # WHY: a rota de eventos é chamada pelo sistema de fora, com o token de máquina
+      # da integração (ADR 0048, decisão 2); o BFF e o painel não a usam.
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/inbound-integrations/{integrationId}/events
+          method: post
+
+# NOTE: o endereço e o id da API vão para o SSM, para o BFF e os testes do Floci
+# acharem a API sem ler o state do CloudFormation.
+resources:
+  Resources:
+    ApiBaseUrlParameter:
+      Type: AWS::SSM::Parameter
+      Properties:
+        Name: ${self:custom.ssm}/integration/api/base-url
+        Type: String
+        Value:
+          Fn::Join:
+            - ''
+            - - ${param:apiUrlPrefix}
+              - Ref: HttpApi
+              - ${param:apiUrlSuffix}
+    ApiIdParameter:
+      Type: AWS::SSM::Parameter
+      Properties:
+        Name: ${self:custom.ssm}/integration/api/id
+        Type: String
+        Value:
+          Ref: HttpApi

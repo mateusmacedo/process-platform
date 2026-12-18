@@ -68,14 +68,14 @@ describe('acceptSummary', () => {
         workspaceId: WORKSPACE_ID,
         boardId: 'b-1',
         idempotencyKey: 'k',
-        rule: 'childInherits',
+        rule: 'parentWaitsChildren',
         enabled: true,
       }),
     });
 
     expect(scope.revisions.of(boardRevisionKey('b-1'))).toBe(2);
     expect(result.ok && result.value.apply(board).config.rules).toEqual({
-      childInherits: true,
+      parentWaitsChildren: true,
     });
   });
 
@@ -89,7 +89,7 @@ describe('acceptSummary', () => {
         workspaceId: WORKSPACE_ID,
         boardId: 'b-1',
         idempotencyKey: 'k',
-        rule: 'childInherits',
+        rule: 'parentWaitsChildren',
         enabled: true,
       }),
     });

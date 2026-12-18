@@ -291,15 +291,6 @@ public record Card(CardId id, BoardId board, ColumnId column, long number,
     return withChildren(children.moved(from, to));
   }
 
-  /**
-   * O cartão novo com o responsável e as etiquetas do pai, as que o catálogo
-   * do quadro ainda tem; o que o pai não tem, o filho também não ganha.
-   */
-  public Card inheritFrom(Card from, BoardLabels catalog) {
-    return withLabels(from.labelsIn(catalog))
-        .withAssignee(from.assignee().or(() -> assignee));
-  }
-
   public boolean isArchived() {
     return archival.isPresent();
   }

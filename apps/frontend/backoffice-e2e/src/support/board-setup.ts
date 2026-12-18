@@ -10,14 +10,11 @@ import type {
 import type { BoardSeed, CardSeed, ColumnSeed } from './board-service/seeds';
 import type { BoardWorld } from './board-service/world';
 
-/** As regras opcionais do quadro, como o `board` as nomeia em `rules`. */
+/** As barreiras da política do movimento do quadro, como o `board` as nomeia em `rules`. As reações são automações. */
 export type BoardRule =
   | 'parentWaitsChildren'
-  | 'parentFollowsChildren'
   | 'doneWaitsProcess'
-  | 'processEndMovesCard'
-  | 'doneWaitsBlockers'
-  | 'childInherits';
+  | 'doneWaitsBlockers';
 
 export interface WithDoneLaneParams {
   readonly seed: BoardSeed;
