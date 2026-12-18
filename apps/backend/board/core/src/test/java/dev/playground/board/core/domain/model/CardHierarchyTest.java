@@ -1,7 +1,6 @@
 package dev.playground.board.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,7 +15,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /** O pai, os filhos, os bloqueadores e a herança do cartão. */
@@ -27,7 +25,6 @@ class CardHierarchyTest {
   private static final ColumnId DONE = new ColumnId("c-done");
   private static final Authorship BY = new Authorship(new WorkspaceId("w-1"),
       Actor.of(new PersonId("p-ana")), Instant.parse("2026-12-05T12:00:00Z"));
-  private static final LabelId URGENT = new LabelId("l-urgente");
 
   private static Occurrence at(String cardId) {
     return new Occurrence("w-1", cardId, "p-ana", "2026-12-05T12:00:00Z");
@@ -230,9 +227,4 @@ class CardHierarchyTest {
         .code());
   }
 
-  private static Board board(BoardRules rules, BoardLabels labels) {
-    return new Board(BOARD, new WorkspaceId("w-1"), "Compras",
-        CodePrefix.standard(), rules, Optional.empty(), labels, 1, 0,
-        new Revision(1));
-  }
 }

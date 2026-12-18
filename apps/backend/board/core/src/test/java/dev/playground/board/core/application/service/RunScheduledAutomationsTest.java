@@ -267,10 +267,12 @@ class RunScheduledAutomationsTest {
 
   private Report run(Instant now) {
     Clock clock = Clock.fixed(now, ZoneOffset.UTC);
-    RunAutomations runs = new RunAutomations(purchases.boards,
-        purchases.columns, purchases.cards, purchases.cardTypes,
-        purchases.validator, purchases.bindings, automations, executions,
-        engine, clock);
+    RunAutomations runs = new RunAutomations(
+        new AutomationBoardPorts(purchases.boards, purchases.columns,
+            purchases.cardTypes, purchases.bindings),
+        purchases.cards,
+        new AutomationRulePorts(automations, engine, purchases.validator),
+        executions, clock);
     RunScheduledAutomations useCase = new RunScheduledAutomations(
         purchases.boards, purchases.cards, automations, runs, clock);
     return await(useCase.execute(50));
@@ -363,8 +365,6 @@ class RunScheduledAutomationsTest {
         }
         case FAILS_WITHOUT_MESSAGE -> {
           return Uni.createFrom().failure(new IllegalStateException());
-        }
-        default -> {
         }
       }
       return super.advanceSchedule(due, nextFireAt);

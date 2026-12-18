@@ -31,6 +31,8 @@ public final class AutomationCheck {
   public static final int NAME_MAX_LENGTH = 80;
   public static final int MAX_ACTIONS = 10;
   public static final int MAX_CONDITION_LENGTH = 500;
+  private static final String TRIGGER_FIELD = "trigger";
+  private static final String CONDITION_FIELD = "condition";
 
   private final Board board;
   private final List<Column> columns;
@@ -110,7 +112,7 @@ public final class AutomationCheck {
   private void checkTrigger(AutomationTrigger trigger,
       List<FieldRefusal> refusals) {
     if (trigger instanceof AutomationTrigger.Event event && !event.isKnown()) {
-      refusals.add(new FieldRefusal("trigger", "Gatilho desconhecido: "
+      refusals.add(new FieldRefusal(TRIGGER_FIELD, "Gatilho desconhecido: "
           + event.type() + ".v" + event.version() + "."));
     }
     if (trigger instanceof AutomationTrigger.Schedule schedule) {
@@ -121,12 +123,13 @@ public final class AutomationCheck {
   private void checkSchedule(AutomationTrigger.Schedule schedule,
       List<FieldRefusal> refusals) {
     if (!schedule.isAllowed()) {
-      refusals.add(new FieldRefusal("trigger", "A agenda precisa de um"
+      refusals.add(new FieldRefusal(TRIGGER_FIELD, "A agenda precisa de um"
           + " intervalo de 1 minuto a 31 dias."));
     }
     if (!columnExists(schedule.sourceColumn().value())) {
-      refusals.add(new FieldRefusal("trigger", "A coluna de origem da agenda"
-          + " não existe neste quadro."));
+      refusals
+          .add(new FieldRefusal(TRIGGER_FIELD, "A coluna de origem da agenda"
+              + " não existe neste quadro."));
     }
   }
 
@@ -137,17 +140,17 @@ public final class AutomationCheck {
     }
     String expression = condition.get();
     if (expression.isBlank()) {
-      refusals.add(new FieldRefusal("condition", "A condição está vazia;"
+      refusals.add(new FieldRefusal(CONDITION_FIELD, "A condição está vazia;"
           + " deixe-a ausente para a automação valer sempre."));
       return;
     }
     if (expression.length() > MAX_CONDITION_LENGTH) {
-      refusals.add(new FieldRefusal("condition", "A condição tem no máximo "
+      refusals.add(new FieldRefusal(CONDITION_FIELD, "A condição tem no máximo "
           + MAX_CONDITION_LENGTH + " caracteres."));
       return;
     }
     if (engine.check(expression) instanceof ExpressionEngine.Broken broken) {
-      refusals.add(new FieldRefusal("condition", "A condição não compila: "
+      refusals.add(new FieldRefusal(CONDITION_FIELD, "A condição não compila: "
           + broken.message()));
     }
   }
@@ -183,18 +186,17 @@ public final class AutomationCheck {
   private String problemWith(AutomationAction action) {
     return switch (action) {
       case AutomationAction.MoveCard move -> problemWithColumn(move.column());
-      case AutomationAction.AssignCard assign -> problemWithPerson(
-          assign.person());
+      case AutomationAction.AssignCard assign -> problemWithPerson();
       case AutomationAction.SetField set -> problemWithSetField(set);
       case AutomationAction.AddLabel add -> problemWithLabel(add.label());
-      case AutomationAction.StartProcess start -> problemWithBinding(
-          start.binding());
+      case AutomationAction.StartProcess(var binding) ->
+        problemWithBinding(binding);
     };
   }
 
   private String problemWithColumn(ColumnTarget target) {
     return switch (target) {
-      case ColumnTarget.Fixed fixed -> columnExists(fixed.column().value())
+      case ColumnTarget.Fixed(var column) -> columnExists(column.value())
           ? null
           : "A coluna escolhida não existe neste quadro.";
       case ColumnTarget.Done done -> board.doneColumn().isEmpty()
@@ -204,7 +206,7 @@ public final class AutomationCheck {
     };
   }
 
-  private static String problemWithPerson(PersonSource source) {
+  private static String problemWithPerson() {
     return null;
   }
 
@@ -250,7 +252,7 @@ public final class AutomationCheck {
 
   private String problemWithLabel(LabelSource source) {
     return switch (source) {
-      case LabelSource.Fixed fixed -> board.labels().has(fixed.label())
+      case LabelSource.Fixed(var label) -> board.labels().has(label)
           ? null
           : "A etiqueta escolhida não existe neste quadro.";
       case LabelSource.ParentLabels parent -> null;

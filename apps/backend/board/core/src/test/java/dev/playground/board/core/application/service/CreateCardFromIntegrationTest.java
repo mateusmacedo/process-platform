@@ -91,8 +91,8 @@ class CreateCardFromIntegrationTest {
   void propagatesAFailureThatIsNotARefusal() {
     cards.failNextCreateWith(new IllegalStateException("banco"));
 
-    assertThrows(IllegalStateException.class,
-        () -> run(command(ID, "pedido-6", "Título", null)));
+    var request = command(ID, "pedido-6", "Título", null);
+    assertThrows(IllegalStateException.class, () -> run(request));
   }
 
   @Test

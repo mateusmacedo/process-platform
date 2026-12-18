@@ -141,7 +141,7 @@ public final class RunScheduledAutomations {
       Cards.Results found) {
     Instant next = schedule.nextFireAfter(due.nextFireAt(), now);
     return automations.advanceSchedule(due, next).flatMap(won -> {
-      if (!won) {
+      if (!won.booleanValue()) {
         return Uni.createFrom().item(stopped(due, Outcome.LOST_RACE));
       }
       return runCards(due, automation, board, found.cards())

@@ -40,8 +40,10 @@ class ListAutomationExecutionsTest {
   void listsTheRecordedExecutionsOfTheAutomation() {
     purchases.grants.allow(WORKSPACE, BoardPermission.READ);
     automations.put(WORKSPACE, automation());
-    executions.record(WORKSPACE, ID, AutomationExecution.ran(AUTOMATION,
-        "e-1", "card.moved", 0, NOW, List.of()), request().by(Actor.system()));
+    executions.recordExecution(WORKSPACE, ID,
+        AutomationExecution.ran(AUTOMATION,
+            "e-1", "card.moved", 0, NOW, List.of()),
+        request().by(Actor.system()));
 
     ListAutomationExecutions.Command command = new ListAutomationExecutions.Command(
         WORKSPACE, ID, AUTOMATION, Optional.empty());

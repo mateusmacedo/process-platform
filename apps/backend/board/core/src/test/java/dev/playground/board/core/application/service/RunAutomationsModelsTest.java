@@ -79,9 +79,12 @@ class RunAutomationsModelsTest {
   @BeforeEach
   void setUp() {
     storeBoard(BoardLabels.none(), Optional.of(DONE));
-    run = new RunAutomations(purchases.boards, purchases.columns,
-        purchases.cards, purchases.cardTypes, purchases.validator,
-        purchases.bindings, automations, executions, engine, CLOCK);
+    run = new RunAutomations(
+        new AutomationBoardPorts(purchases.boards, purchases.columns,
+            purchases.cardTypes, purchases.bindings),
+        purchases.cards,
+        new AutomationRulePorts(automations, engine, purchases.validator),
+        executions, CLOCK);
   }
 
   @Test
@@ -179,8 +182,9 @@ class RunAutomationsModelsTest {
   @Test
   void requiresTheWorkspaceAndTheBoardOfTheCommand() {
     RunAutomations.Trigger trigger = event("e-8", "card.moved", CHILD);
+    var boardId = Optional.of(ID);
     assertThrows(NullPointerException.class,
-        () -> new RunAutomations.Command(null, Optional.of(ID), trigger));
+        () -> new RunAutomations.Command(null, boardId, trigger));
     assertThrows(NullPointerException.class,
         () -> new RunAutomations.Command(WORKSPACE, Optional.empty(), null));
   }

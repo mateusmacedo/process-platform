@@ -49,9 +49,8 @@ final class AssignedPeople {
     }
     AutomationAction action = actions.get(index);
     Uni<Void> step = Uni.createFrom().voidItem();
-    if (action instanceof AutomationAction.AssignCard assign
-        && assign.person() instanceof PersonSource.Fixed fixed) {
-      step = people.member(workspace, fixed.person()).invoke(member -> {
+    if (action instanceof AutomationAction.AssignCard(var subject, PersonSource.Fixed(var person))) {
+      step = people.member(workspace, person).invoke(member -> {
         if (member == null) {
           refusals
               .add(new FieldRefusal("actions[" + index + "]", NOT_A_MEMBER));

@@ -9,7 +9,7 @@ import java.util.Objects;
  * que o {@code board} dá a um pedido antigo, como a admissão da espera por
  * vaga, que leva o {@code eventId} do pedido ({@code causationId}) sob uma
  * chave própria. A {@code chain} é a corrente de automações ({@link ChainLink}),
- * e carimba todo fato do pedido.
+ * e carimba cada fato do pedido.
  */
 public record CommandContext(Actor actor, IdempotencyKey idempotencyKey,
     String requestHash, String correlationId, String causationId,

@@ -55,10 +55,11 @@ class ChainLinkTest {
 
   @Test
   void anEffectNeedsItsAutomationNameAndEvent() {
+    var automation = new AutomationId("auto-1");
     assertThrows(NullPointerException.class, () -> ChainLink.effectOf(0,
-        new AutomationId("auto-1"), null, "evt-1"));
+        automation, null, "evt-1"));
     assertThrows(NullPointerException.class, () -> ChainLink.effectOf(0,
-        new AutomationId("auto-1"), "Reação", null));
+        automation, "Reação", null));
     assertThrows(NullPointerException.class, () -> ChainLink.effectOf(0, null,
         "Reação", "evt-1"));
   }

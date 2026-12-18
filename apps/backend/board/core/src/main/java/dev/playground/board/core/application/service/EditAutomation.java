@@ -59,19 +59,18 @@ public final class EditAutomation {
   private final People people;
   private final Clock clock;
 
-  public EditAutomation(Grants grants, Boards boards, Columns columns,
-      CardTypes cardTypes, Bindings bindings, Automations automations,
-      ExpressionEngine engine, CardFieldsValidator validator, People people,
-      Clock clock) {
-    this.bindings = Objects.requireNonNull(bindings, "bindings");
+  public EditAutomation(Grants grants, AutomationBoardPorts board,
+      People people, AutomationRulePorts rules, Clock clock) {
+    this.bindings = Objects.requireNonNull(board.bindings(), "bindings");
     this.people = Objects.requireNonNull(people, "people");
-    this.validator = Objects.requireNonNull(validator, "validator");
+    this.validator = Objects.requireNonNull(rules.validator(), "validator");
     this.grants = Objects.requireNonNull(grants, "grants");
-    this.boards = Objects.requireNonNull(boards, "boards");
-    this.columns = Objects.requireNonNull(columns, "columns");
-    this.cardTypes = Objects.requireNonNull(cardTypes, "cardTypes");
-    this.automations = Objects.requireNonNull(automations, "automations");
-    this.engine = Objects.requireNonNull(engine, "engine");
+    this.boards = Objects.requireNonNull(board.boards(), "boards");
+    this.columns = Objects.requireNonNull(board.columns(), "columns");
+    this.cardTypes = Objects.requireNonNull(board.cardTypes(), "cardTypes");
+    this.automations = Objects.requireNonNull(rules.automations(),
+        "automations");
+    this.engine = Objects.requireNonNull(rules.engine(), "engine");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 

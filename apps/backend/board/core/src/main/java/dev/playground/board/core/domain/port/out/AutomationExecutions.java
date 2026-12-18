@@ -19,7 +19,7 @@ public interface AutomationExecutions {
   Uni<AutomationExecution> find(WorkspaceId workspace, BoardId board,
       AutomationId automation, String eventId);
 
-  Uni<AutomationExecution> record(WorkspaceId workspace, BoardId board,
+  Uni<AutomationExecution> recordExecution(WorkspaceId workspace, BoardId board,
       AutomationExecution execution, CommandContext context);
 
   /** Uma página das execuções, da mais nova para a mais antiga. */

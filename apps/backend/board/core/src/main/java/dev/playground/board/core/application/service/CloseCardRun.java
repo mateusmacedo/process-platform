@@ -18,7 +18,6 @@ import io.smallrye.mutiny.Uni;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Encerra no cartão a execução que acabou ({@code run.closed.v1}): libera a
