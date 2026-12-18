@@ -84,7 +84,7 @@ test.describe('menu lateral: grupo Processos', () => {
     await expect(pageTitle(page, 'Editor de processos')).toBeVisible();
     await expect(currentItems(page)).toHaveText(['Editor']);
 
-    await menuLink(page, 'Quadro').click();
+    await openByMenu({ page, group: 'Quadro', item: 'Quadro' });
     await expect(pageTitle(page, 'Quadro')).toBeVisible();
     await expect(currentItems(page)).toHaveText([/^Quadro/]);
     await expect(menuLink(page, 'Processos')).toHaveAttribute(
