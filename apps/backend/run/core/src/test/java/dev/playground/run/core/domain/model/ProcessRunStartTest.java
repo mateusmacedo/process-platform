@@ -137,6 +137,7 @@ class ProcessRunStartTest {
         run.process(), run.processName(), run.binding(), run.milestones(),
         run.trigger(), run.cardAssignee(), run.startedBy(), run.startedAt(),
         lifecycle,
-        run.activations(), run.steps(), pending, closing, run.revision());
+        run.activations(), List.of(), run.steps(), pending, closing,
+        run.revision(), Optional.empty(), run.chain());
   }
 }

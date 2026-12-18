@@ -15,7 +15,16 @@ import java.util.Optional;
 public record StartRequest(WorkspaceId workspace, RunId run, CardId card,
     BoardId board, BindingRef binding, ProcessRef process,
     List<String> milestones, Trigger trigger,
-    Optional<PersonId> cardAssignee) {
+    Optional<PersonId> cardAssignee, CausalChain chain) {
+
+  /** O pedido de uma pessoa, sem cadeia de automações. */
+  public StartRequest(WorkspaceId workspace, RunId run, CardId card,
+      BoardId board, BindingRef binding, ProcessRef process,
+      List<String> milestones, Trigger trigger,
+      Optional<PersonId> cardAssignee) {
+    this(workspace, run, card, board, binding, process, milestones, trigger,
+        cardAssignee, CausalChain.person());
+  }
 
   public StartRequest {
     Objects.requireNonNull(workspace, "workspace");
