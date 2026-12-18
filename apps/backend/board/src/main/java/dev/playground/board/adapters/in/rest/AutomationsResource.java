@@ -1,5 +1,7 @@
 package dev.playground.board.adapters.in.rest;
 
+import dev.playground.board.core.application.service.AutomationQueries;
+import dev.playground.board.core.application.service.AutomationWriteCases;
 import dev.playground.board.core.application.service.CreateAutomation;
 import dev.playground.board.core.application.service.EditAutomation;
 import dev.playground.board.core.application.service.FindAutomation;
@@ -74,18 +76,15 @@ public class AutomationsResource {
   private final ListAutomationExecutions listAutomationExecutions;
   private final Commands commands;
 
-  AutomationsResource(CreateAutomation createAutomation,
-      EditAutomation editAutomation, RemoveAutomation removeAutomation,
-      ListAutomations listAutomations, FindAutomation findAutomation,
-      TestAutomation testAutomation,
-      ListAutomationExecutions listAutomationExecutions, Commands commands) {
-    this.createAutomation = createAutomation;
-    this.editAutomation = editAutomation;
-    this.removeAutomation = removeAutomation;
-    this.listAutomations = listAutomations;
-    this.findAutomation = findAutomation;
-    this.testAutomation = testAutomation;
-    this.listAutomationExecutions = listAutomationExecutions;
+  AutomationsResource(AutomationWriteCases writes, AutomationQueries queries,
+      Commands commands) {
+    this.createAutomation = writes.createAutomation();
+    this.editAutomation = writes.editAutomation();
+    this.removeAutomation = writes.removeAutomation();
+    this.listAutomations = queries.listAutomations();
+    this.findAutomation = queries.findAutomation();
+    this.testAutomation = writes.testAutomation();
+    this.listAutomationExecutions = queries.listAutomationExecutions();
     this.commands = commands;
   }
 

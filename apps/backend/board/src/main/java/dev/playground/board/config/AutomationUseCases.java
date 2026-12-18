@@ -1,5 +1,9 @@
 package dev.playground.board.config;
 
+import dev.playground.board.core.application.service.AutomationBoardPorts;
+import dev.playground.board.core.application.service.AutomationQueries;
+import dev.playground.board.core.application.service.AutomationRulePorts;
+import dev.playground.board.core.application.service.AutomationWriteCases;
 import dev.playground.board.core.application.service.CreateAutomation;
 import dev.playground.board.core.application.service.EditAutomation;
 import dev.playground.board.core.domain.port.out.Bindings;
@@ -35,24 +39,47 @@ public class AutomationUseCases {
   }
 
   @Produces
+  AutomationBoardPorts automationBoardPorts(Boards boards, Columns columns,
+      CardTypes cardTypes, Bindings bindings) {
+    return new AutomationBoardPorts(boards, columns, cardTypes, bindings);
+  }
+
+  @Produces
+  AutomationRulePorts automationRulePorts(Automations automations,
+      ExpressionEngine engine, CardFieldsValidator validator) {
+    return new AutomationRulePorts(automations, engine, validator);
+  }
+
+  @Produces
   @ApplicationScoped
-  CreateAutomation createAutomation(Grants grants, Boards boards,
-      Columns columns, CardTypes cardTypes, Bindings bindings,
-      Automations automations, ExpressionEngine engine,
-      CardFieldsValidator validator, People people, Clock clock) {
-    return new CreateAutomation(grants, boards, columns, cardTypes, bindings,
-        automations, engine, validator, people,
+  CreateAutomation createAutomation(Grants grants,
+      AutomationBoardPorts board, People people, AutomationRulePorts rules,
+      Clock clock) {
+    return new CreateAutomation(grants, board, people, rules,
         () -> new AutomationId(Ids.newId()), clock);
   }
 
   @Produces
   @ApplicationScoped
-  EditAutomation editAutomation(Grants grants, Boards boards, Columns columns,
-      CardTypes cardTypes, Bindings bindings, Automations automations,
-      ExpressionEngine engine, CardFieldsValidator validator, People people,
-      Clock clock) {
-    return new EditAutomation(grants, boards, columns, cardTypes, bindings,
-        automations, engine, validator, people, clock);
+  EditAutomation editAutomation(Grants grants, AutomationBoardPorts board,
+      People people, AutomationRulePorts rules, Clock clock) {
+    return new EditAutomation(grants, board, people, rules, clock);
+  }
+
+  @Produces
+  AutomationQueries automationQueries(ListAutomations listAutomations,
+      FindAutomation findAutomation,
+      ListAutomationExecutions listAutomationExecutions) {
+    return new AutomationQueries(listAutomations, findAutomation,
+        listAutomationExecutions);
+  }
+
+  @Produces
+  AutomationWriteCases automationWriteCases(CreateAutomation createAutomation,
+      EditAutomation editAutomation, RemoveAutomation removeAutomation,
+      TestAutomation testAutomation) {
+    return new AutomationWriteCases(createAutomation, editAutomation,
+        removeAutomation, testAutomation);
   }
 
   @Produces

@@ -13,7 +13,6 @@ import dev.playground.board.core.domain.model.AutomationTrigger;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.PersonId;
-import dev.playground.board.core.BoardError;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,6 +38,10 @@ public record AutomationBody(
     String condition,
     List<ActionBody> actions) {
 
+  private static final String TRIGGER_FIELD = "trigger";
+  private static final String FIXED_KIND = "fixed";
+  private static final String TARGET_SUFFIX = ".target";
+
   @Schema(description = "Gatilho: kind event (type e version) ou schedule"
       + " (intervalSeconds de 60 a 2678400, e sourceColumnId, a coluna cujos"
       + " cartões recebem as ações a cada disparo)")
@@ -46,9 +49,8 @@ public record AutomationBody(
       Long intervalSeconds, String sourceColumnId) {
 
     static TriggerBody of(AutomationTrigger trigger) {
-      if (trigger instanceof AutomationTrigger.Event event) {
-        return new TriggerBody("event", event.type(), event.version(), null,
-            null);
+      if (trigger instanceof AutomationTrigger.Event(var type, var version)) {
+        return new TriggerBody("event", type, version, null, null);
       }
       AutomationTrigger.Schedule schedule = (AutomationTrigger.Schedule) trigger;
       return new TriggerBody("schedule", null, null,
@@ -90,7 +92,7 @@ public record AutomationBody(
 
   private Optional<AutomationTrigger> trigger(List<FieldRefusal> refusals) {
     if (trigger == null || trigger.kind() == null) {
-      refusals.add(new FieldRefusal("trigger", "Escolha o gatilho."));
+      refusals.add(new FieldRefusal(TRIGGER_FIELD, "Escolha o gatilho."));
       return Optional.empty();
     }
     return switch (trigger.kind()) {
@@ -107,7 +109,7 @@ public record AutomationBody(
   private Optional<AutomationTrigger> eventTrigger(
       List<FieldRefusal> refusals) {
     if (trigger.type() == null || trigger.version() == null) {
-      refusals.add(new FieldRefusal("trigger", "O evento precisa de type e"
+      refusals.add(new FieldRefusal(TRIGGER_FIELD, "O evento precisa de type e"
           + " version."));
       return Optional.empty();
     }
@@ -118,12 +120,12 @@ public record AutomationBody(
   private Optional<AutomationTrigger> scheduleTrigger(
       List<FieldRefusal> refusals) {
     if (trigger.intervalSeconds() == null) {
-      refusals.add(new FieldRefusal("trigger", "A agenda precisa de"
+      refusals.add(new FieldRefusal(TRIGGER_FIELD, "A agenda precisa de"
           + " intervalSeconds."));
     }
     if (trigger.sourceColumnId() == null
         || trigger.sourceColumnId().isBlank()) {
-      refusals.add(new FieldRefusal("trigger", "Escolha a coluna de origem"
+      refusals.add(new FieldRefusal(TRIGGER_FIELD, "Escolha a coluna de origem"
           + " da agenda."));
     }
     if (!refusals.isEmpty()) {
@@ -193,12 +195,12 @@ public record AutomationBody(
       String field, List<FieldRefusal> refusals) {
     String kind = kindOf(target);
     return switch (kind) {
-      case "fixed" -> idOf(target, field, refusals)
+      case FIXED_KIND -> idOf(target, field, refusals)
           .map(id -> new ColumnTarget.Fixed(new ColumnId(id)));
       case "done" -> Optional.of(new ColumnTarget.Done());
       case "event_card_column" ->
         Optional.of(new ColumnTarget.EventCardColumn());
-      default -> refused(field + ".target", "Escolha a coluna de destino.",
+      default -> refused(field + TARGET_SUFFIX, "Escolha a coluna de destino.",
           refusals);
     };
   }
@@ -207,10 +209,10 @@ public record AutomationBody(
       String field, List<FieldRefusal> refusals) {
     String kind = kindOf(target);
     return switch (kind) {
-      case "fixed" -> idOf(target, field, refusals)
+      case FIXED_KIND -> idOf(target, field, refusals)
           .map(id -> new PersonSource.Fixed(new PersonId(id)));
       case "parent_assignee" -> Optional.of(new PersonSource.ParentAssignee());
-      default -> refused(field + ".target", "Escolha o responsável.",
+      default -> refused(field + TARGET_SUFFIX, "Escolha o responsável.",
           refusals);
     };
   }
@@ -219,10 +221,11 @@ public record AutomationBody(
       String field, List<FieldRefusal> refusals) {
     String kind = kindOf(target);
     return switch (kind) {
-      case "fixed" -> idOf(target, field, refusals)
+      case FIXED_KIND -> idOf(target, field, refusals)
           .map(id -> new LabelSource.Fixed(new LabelId(id)));
       case "parent_labels" -> Optional.of(new LabelSource.ParentLabels());
-      default -> refused(field + ".target", "Escolha a etiqueta.", refusals);
+      default ->
+        refused(field + TARGET_SUFFIX, "Escolha a etiqueta.", refusals);
     };
   }
 
