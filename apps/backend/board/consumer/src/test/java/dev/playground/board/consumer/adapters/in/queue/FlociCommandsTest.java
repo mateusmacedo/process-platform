@@ -146,19 +146,18 @@ class FlociCommandsTest {
   private final CommandsHandler handler = new CommandsHandler(JSON, inbox);
 
   private InboxCommands inboxWithCardCreation() {
-    InboxCommands commands = new InboxCommands(
+    return new InboxCommands(
         new ApplyMilestone(boards, columns, cards, bindings, waits,
             Duration.ofHours(24), clock),
         new CloseCardRun(cards, waits, clock),
         new ReleaseDelegatedSteps(cards, clock),
         new FinishDelegatedCard(boards, columns, cards, clock),
-        AutomationRunsStub.none());
-    commands.createCardFromIntegration = new CreateCardFromIntegration(
-        new CreateCard(grants, boards, columns, cards,
-            new RunStarts(bindings,
-                () -> new RunId("run-" + UUID.randomUUID())),
-            () -> new CardId("card-" + UUID.randomUUID()), clock));
-    return commands;
+        AutomationRunsStub.none(),
+        new CreateCardFromIntegration(
+            new CreateCard(grants, boards, columns, cards,
+                new RunStarts(bindings,
+                    () -> new RunId("run-" + UUID.randomUUID())),
+                () -> new CardId("card-" + UUID.randomUUID()), clock)));
   }
 
   /** O quadro com "A fazer", "Em revisão" (o gatilho) e "Em análise". */

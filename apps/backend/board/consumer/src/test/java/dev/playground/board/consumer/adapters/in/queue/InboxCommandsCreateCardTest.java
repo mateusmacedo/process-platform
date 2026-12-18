@@ -35,11 +35,10 @@ class InboxCommandsCreateCardTest {
   private final InboxCommands inbox = new InboxCommands(
       mock(ApplyMilestone.class), mock(CloseCardRun.class),
       mock(ReleaseDelegatedSteps.class), mock(FinishDelegatedCard.class),
-      AutomationRunsStub.none());
+      AutomationRunsStub.none(), createCard);
 
   @BeforeEach
   void wireTheUseCase() {
-    inbox.createCardFromIntegration = createCard;
     when(createCard.execute(any())).thenReturn(Uni.createFrom().item(DONE));
   }
 
@@ -88,8 +87,8 @@ class InboxCommandsCreateCardTest {
     ObjectNode body = body();
     body.remove("boardId");
 
-    assertThrows(RuntimeException.class,
-        () -> apply(message("w-legal", body)));
+    var inbound = message("w-legal", body);
+    assertThrows(RuntimeException.class, () -> apply(inbound));
     verify(createCard, never()).execute(any());
   }
 

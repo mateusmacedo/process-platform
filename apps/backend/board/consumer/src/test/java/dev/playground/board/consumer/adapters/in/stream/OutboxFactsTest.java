@@ -91,10 +91,11 @@ class OutboxFactsTest {
 
   @Test
   void requiresTheAdmissionAndTheReader() {
+    var noRuns = AutomationRunsStub.none();
     assertThrows(NullPointerException.class,
-        () -> new OutboxFacts(null, AutomationRunsStub.none(), JSON));
+        () -> new OutboxFacts(null, noRuns, JSON));
     assertThrows(NullPointerException.class,
-        () -> new OutboxFacts(admit, AutomationRunsStub.none(), null));
+        () -> new OutboxFacts(admit, noRuns, null));
   }
 
   private AdmitCapacityWaits.Command sentAdmission() {

@@ -9,6 +9,8 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.board.core.application.service.AddColumn;
 import dev.playground.board.core.application.service.AdmitCapacityWaits;
+import dev.playground.board.core.application.service.AutomationBoardPorts;
+import dev.playground.board.core.application.service.AutomationRulePorts;
 import dev.playground.board.core.application.service.CreateAutomation;
 import dev.playground.board.core.application.service.CreateBoard;
 import dev.playground.board.core.application.service.CreateCard;
@@ -161,9 +163,11 @@ class FlociAutomationsTest {
       .item(new WorkspaceGrants(requested, ANA, Set.of(BoardPermission.CREATE,
           BoardPermission.UPDATE, BoardPermission.READ,
           BoardPermission.START_EXECUTIONS)));
-  private final RunAutomations runs = new RunAutomations(boards, columns, cards,
-      cardTypes, new JsonSchemaCardFieldsValidator(), bindings, automations,
-      executions, engine, clock);
+  private final RunAutomations runs = new RunAutomations(
+      new AutomationBoardPorts(boards, columns, cardTypes, bindings), cards,
+      new AutomationRulePorts(automations, engine,
+          new JsonSchemaCardFieldsValidator()),
+      executions, clock);
   private final StreamHandler handler = new StreamHandler(JSON,
       new OutboxFacts(
           new AdmitCapacityWaits(boards, columns, cards, waits, clock), runs,
@@ -183,12 +187,12 @@ class FlociAutomationsTest {
   /** Um efeito só, mesmo com o registro entregue duas vezes. */
   @Test
   void aRedeliveredCreationRunsItsAutomationOnce() throws IOException {
-    Board board = board();
-    ColumnId todo = column(board, "A fazer");
-    ColumnId doing = column(board, "Fazendo");
-    AutomationId automation = automation(board, CREATED, doing);
+    Board testBoard = board();
+    ColumnId todo = column(testBoard, "A fazer");
+    ColumnId doing = column(testBoard, "Fazendo");
+    AutomationId automation = automation(testBoard, CREATED, doing);
     List<String> cursors = latestIterators();
-    CardId card = card(board, todo, "Caixas");
+    CardId card = card(testBoard, todo, "Caixas");
 
     List<Record> delivered = pullUntil(cursors, CREATED, card);
     String eventId = eventOf(delivered, CREATED, card);
@@ -208,23 +212,24 @@ class FlociAutomationsTest {
   @Test
   void aMovedCardStartsItsProcessOnceEvenWhenTheRecordIsRedelivered()
       throws IOException {
-    Board board = board();
-    ColumnId todo = column(board, "A fazer");
-    ColumnId doing = column(board, "Fazendo");
-    ColumnId review = column(board, "Revisão");
+    Board testBoard = board();
+    ColumnId todo = column(testBoard, "A fazer");
+    ColumnId doing = column(testBoard, "Fazendo");
+    ColumnId review = column(testBoard, "Revisão");
     BindingKey key = new BindingKey("contrato");
-    publishBinding(board.id(), review, key);
-    AutomationId automation = startAutomation(board, MOVED, key);
-    CardId card = card(board, todo, "Caixas");
+    publishBinding(testBoard.id(), review, key);
+    AutomationId automation = startAutomation(testBoard, MOVED, key);
+    CardId card = card(testBoard, todo, "Caixas");
     List<String> cursors = latestIterators();
     move(card, doing);
     List<Record> delivered = pullUntil(cursors, MOVED, card);
     String eventId = eventOf(delivered, MOVED, card);
     handle(delivered);
     handle(delivered);
-    List<AutomationExecution> runs = runsOf(automation, eventId);
-    assertEquals(1, runs.size());
-    assertEquals(ActionOutcome.APPLIED, runs.get(0).actions().get(0).outcome());
+    List<AutomationExecution> recorded = runsOf(automation, eventId);
+    assertEquals(1, recorded.size());
+    assertEquals(ActionOutcome.APPLIED,
+        recorded.get(0).actions().get(0).outcome());
     assertTrue(awaited(cards.find(workspace, card)).run().isPresent());
     assertEquals(1, causedBy(eventId));
   }
@@ -232,12 +237,12 @@ class FlociAutomationsTest {
   @Test
   void aLoopOfTwoAutomationsStopsAtTheLimitWithoutReactingToItsOwnEffect()
       throws IOException {
-    Board board = board();
-    ColumnId todo = column(board, "A fazer");
-    ColumnId doing = column(board, "Fazendo");
-    AutomationId toDoing = automation(board, MOVED, doing);
-    AutomationId toTodo = automation(board, MOVED, todo);
-    CardId card = card(board, todo, "Caixas");
+    Board testBoard = board();
+    ColumnId todo = column(testBoard, "A fazer");
+    ColumnId doing = column(testBoard, "Fazendo");
+    AutomationId toDoing = automation(testBoard, MOVED, doing);
+    AutomationId toTodo = automation(testBoard, MOVED, todo);
+    CardId card = card(testBoard, todo, "Caixas");
     List<String> cursors = latestIterators();
     move(card, doing);
 
@@ -300,9 +305,11 @@ class FlociAutomationsTest {
 
   private AutomationId createAutomation(Board board,
       Automation.Definition definition) {
-    return awaited(new CreateAutomation(grants, boards, columns, cardTypes,
-        bindings, automations, engine, new JsonSchemaCardFieldsValidator(),
+    return awaited(new CreateAutomation(grants,
+        new AutomationBoardPorts(boards, columns, cardTypes, bindings),
         (workspaceId, person) -> Uni.createFrom().nullItem(),
+        new AutomationRulePorts(automations, engine,
+            new JsonSchemaCardFieldsValidator()),
         () -> new AutomationId("a-" + UUID.randomUUID()), clock)
         .execute(new CreateAutomation.Command(workspace, board.id(),
             definition, request())))
