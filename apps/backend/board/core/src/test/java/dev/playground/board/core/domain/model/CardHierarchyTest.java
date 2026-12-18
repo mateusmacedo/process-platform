@@ -211,44 +211,6 @@ class CardHierarchyTest {
   }
 
   @Test
-  void inheritsTheAssigneeAndTheLabelsTheCatalogStillHas() {
-    PersonId ana = new PersonId("p-ana");
-    Card parent = new Card(new CardId("card-1"), BOARD, TODO, 1,
-        Position.first(), "Mudança", "", Optional.empty(),
-        CardFieldValues.none(), List.of(URGENT, new LabelId("l-sumiu")),
-        Optional.empty(), Checklist.none(), Optional.of(ana), Optional.empty(),
-        0, new Revision(1));
-    BoardLabels catalog = new BoardLabels(
-        List.of(new Label(URGENT, "Urgente", Color.DANGER)));
-    Card child = card("card-2", "Caixas");
-
-    Card inherited = child.inheritFrom(parent, catalog);
-    Card bare = child.inheritFrom(card("card-3", "Sem nada"), catalog);
-
-    assertEquals(List.of(URGENT), inherited.labels());
-    assertEquals(Optional.of(ana), inherited.assignee());
-    assertEquals(List.of(), bare.labels());
-    assertEquals(Optional.empty(), bare.assignee());
-  }
-
-  @Test
-  void inheritsOnlyWithTheRuleOfTheBoard() {
-    Card parent = card("card-1", "Mudança").addLabel(URGENT,
-        new BoardLabels(List.of(new Label(URGENT, "Urgente", Color.DANGER))),
-        BY).state();
-    Card child = card("card-2", "Caixas");
-    BoardLabels catalog = new BoardLabels(
-        List.of(new Label(URGENT, "Urgente", Color.DANGER)));
-    Board plain = board(BoardRules.none(), catalog);
-    Board inheriting = board(
-        new BoardRules(Set.of(BoardRule.CHILD_INHERITS)), catalog);
-
-    assertSame(child, plain.inherited(child, parent));
-    assertEquals(List.of(URGENT),
-        inheriting.inherited(child, parent).labels());
-  }
-
-  @Test
   void convertsAChecklistItemIntoTheFactOfTheChild() {
     ChecklistItemId item = new ChecklistItemId("i-1");
     Card move = CardChecklist

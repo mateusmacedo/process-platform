@@ -94,12 +94,19 @@ public final class CreateCard {
   }
 
   public Uni<CardView> execute(Command command) {
-    CardId id = ids.get();
     return grants.in(command.workspace())
         .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
-        .flatMap(context -> WriteAttempts
-            .retrying(() -> attempt(command, id, context), BUSY));
+        .flatMap(context -> createFor(command, context));
+  }
+
+  /**
+   * WHY: a integração e as automações já trazem o autor no contexto e não têm
+   * pessoa logada para conferir; quem chama confere a permissão antes.
+   */
+  public Uni<CardView> createFor(Command command, CommandContext context) {
+    CardId id = ids.get();
+    return WriteAttempts.retrying(() -> attempt(command, id, context), BUSY);
   }
 
   private Uni<CardView> attempt(Command command, CardId id,

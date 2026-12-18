@@ -90,6 +90,22 @@ final class CardPolicy {
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
+  /**
+   * WHY: as ações de automação rodam como {@code system} e só usam os caminhos
+   * {@code systemApply} e {@code systemPlanned}, que não leem a permissão; sem
+   * as concessões, {@link #run} recusa a chamada, em vez de deixar passar.
+   */
+  static CardPolicy forSystem(Boards boards, Cards cards, Clock clock) {
+    return new CardPolicy(boards, cards, clock);
+  }
+
+  private CardPolicy(Boards boards, Cards cards, Clock clock) {
+    this.grants = null;
+    this.boards = Objects.requireNonNull(boards, "boards");
+    this.cards = Objects.requireNonNull(cards, "cards");
+    this.clock = Objects.requireNonNull(clock, "clock");
+  }
+
   Uni<CardView> apply(CardTarget target, Intention intention) {
     return planned(target, (read, board, by) -> Uni.createFrom()
         .item(() -> intention.apply(read, board, by)));
@@ -98,6 +114,26 @@ final class CardPolicy {
   Uni<CardView> planned(CardTarget target, Plan plan) {
     return nested(target, (read, board, by) -> plan.apply(read, board, by)
         .map(change -> new Nesting(change, List.of())));
+  }
+
+  /**
+   * A mudança de uma automação: roda como {@code system}, sem conferir a
+   * permissão de uma pessoa, porque o gatilho já foi salvo por quem tem
+   * {@code boards:update}, e segue as mesmas gravação e tentativas do pedido de
+   * uma pessoa.
+   */
+  Uni<CardView> systemPlanned(CardTarget target, Plan plan) {
+    CommandContext context = target.request().by(Actor.system());
+    return WriteAttempts.retrying(() -> attempt(target, context,
+        (read, board, by, ctx) -> plan.apply(read, board, by)
+            .map(change -> new Nesting(change, List.of()))
+            .flatMap(nesting -> save(target, read, board, nesting, ctx))),
+        BUSY);
+  }
+
+  Uni<CardView> systemApply(CardTarget target, Intention intention) {
+    return systemPlanned(target, (read, board, by) -> Uni.createFrom()
+        .item(() -> intention.apply(read, board, by)));
   }
 
   Uni<CardView> nested(CardTarget target, NestingPlan plan) {
@@ -113,6 +149,8 @@ final class CardPolicy {
   }
 
   private Uni<CardView> run(CardTarget target, Step step) {
+    Objects.requireNonNull(grants,
+        "grants: só o caminho de pessoa lê a permissão");
     return grants.in(target.workspace())
         .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> target.request().by(Actor.of(granted.person())))

@@ -116,16 +116,6 @@ class CardChildrenTest {
   }
 
   @Test
-  void inheritsTheAssigneeAndTheLabelsWithTheRule() {
-    storeBoard(new BoardRules(Set.of(BoardRule.CHILD_INHERITS)));
-
-    CardView view = createUnder(MOVE);
-
-    assertEquals(List.of(URGENT), view.card().labels());
-    assertEquals(Optional.of(ANA), view.card().assignee());
-  }
-
-  @Test
   void refusesAParentThatIsMissingOrFromAnotherBoard() {
     assertFails(Code.INVALID_INPUT,
         createCard.execute(new CreateCard.Command(WORKSPACE, ID, TODO,
@@ -153,15 +143,6 @@ class CardChildrenTest {
         new ChecklistItemConverted(occurrence("card-1"), "i-1", "Caixas",
             new CardRef("card-9", "Caixas"))),
         purchases.log.facts());
-  }
-
-  @Test
-  void convertsWithTheInheritanceOfTheRule() {
-    storeBoard(new BoardRules(Set.of(BoardRule.CHILD_INHERITS)));
-
-    CardView view = convert(Optional.of(SAVED));
-
-    assertEquals(List.of(URGENT), view.card().labels());
   }
 
   @Test

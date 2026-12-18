@@ -28,7 +28,7 @@ import java.util.function.BiFunction;
  * Uma tentativa de mover o cartão já lido, com o quadro dele: lê as colunas
  * do quadro, confere as barreiras da coluna de conclusão ({@link DoneEntry}),
  * acha o lugar, conta o cartão no pai e grava. Serve ao comando de uma pessoa
- * ({@link MoveCard}) e ao de uma política ({@link FollowDoneChildren}), que
+ * ({@link MoveCard}) e ao de uma automação ({@link AutomationActions}), que
  * passam pelas mesmas barreiras e limites.
  *
  * <p>

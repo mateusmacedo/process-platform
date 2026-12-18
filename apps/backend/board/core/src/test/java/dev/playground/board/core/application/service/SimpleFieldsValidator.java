@@ -17,7 +17,7 @@ import java.util.Optional;
  * lista. O recorte inteiro, com o validador de JSON Schema, é testado no
  * adaptador.
  */
-class SimpleFieldsValidator implements CardFieldsValidator {
+public class SimpleFieldsValidator implements CardFieldsValidator {
 
   @Override
   public List<FieldRefusal> refusals(CardFields fields,

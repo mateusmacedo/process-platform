@@ -155,7 +155,6 @@ class FinishDelegatedCardTest {
 
   @Test
   void onlyReleasesTheLinkOfAChildAlreadyInTheDoneColumn() {
-    purchases.storeRules(BoardRule.PARENT_FOLLOWS_CHILDREN);
     purchases.cards.put(WORKSPACE, child(DONE));
 
     assertEquals(Handling.applied("link released"),
