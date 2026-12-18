@@ -1,10 +1,11 @@
 import { type RenderResult, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
-
 import { SessionProvider } from '@/core/session/session-context';
+import type { AutomationApi } from '@/shared/api/automation-api';
 import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardSummary, CardData } from '@/shared/api/board-contract';
 import type { ConnectionApi } from '@/shared/api/connection-api';
+import type { InboundIntegrationApi } from '@/shared/api/inbound-integration-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import {
   type FakeProcessApi,
@@ -12,6 +13,7 @@ import {
 } from '@/shared/api/process-api-fake';
 import { type FakeRunApi, fakeRunApi } from '@/shared/api/run-api-fake';
 import type { TaskApi } from '@/shared/api/task-api';
+import type { WebhookApi } from '@/shared/api/webhook-api';
 import {
   TEST_WORKSPACE_ID,
   testSession,
@@ -52,6 +54,9 @@ export function renderRunScreen(params: RunScreenParams): RunScreen {
     tasks: {} as TaskApi,
     runs,
     connections: {} as ConnectionApi,
+    automations: {} as AutomationApi,
+    webhooks: {} as WebhookApi,
+    inboundIntegrations: {} as InboundIntegrationApi,
   };
   const view = render(
     <SessionProvider value={testSession(TEST_WORKSPACE_ID, permissions)}>

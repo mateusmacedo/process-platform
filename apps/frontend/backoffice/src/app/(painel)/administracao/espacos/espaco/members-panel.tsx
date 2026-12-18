@@ -10,12 +10,11 @@ import {
   type WorkspaceDetails,
   type WorkspaceMember,
 } from '@/shared/api/access-contract';
+import { PersonPicker } from '@/shared/ui/person-picker';
 import { EmptyState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
-
 import { InvitePerson } from './invite-person';
 import { type MemberDialog, MemberDialogs } from './member-dialogs';
-import { PersonPicker } from './person-picker';
 import { RoleChecklist } from './role-checklist';
 
 export interface MembersPanelProps {

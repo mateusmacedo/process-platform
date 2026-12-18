@@ -61,25 +61,31 @@ describe('navItems', () => {
     expect(open).toEqual(['/', '/administracao/espacos']);
   });
 
-  it('marca o Quadro como beta', () => {
+  it('marca o grupo Quadro como beta', () => {
     const board = navItems.find(
-      (item) => item.kind === 'link' && item.href === '/quadro',
+      (item) => item.kind === 'group' && item.name === 'Quadro',
     );
     expect(board).toMatchObject({ badge: { text: 'Beta', color: 'info' } });
   });
-
-  it('libera o Quadro só a quem lê quadros', () => {
+  it('põe a rota do quadro e as automações como filhos do grupo Quadro', () => {
     const board = navItems.find(
-      (item) => item.kind === 'link' && item.href === '/quadro',
+      (item) => item.kind === 'group' && item.name === 'Quadro',
     );
-
-    expect(board).toMatchObject({ permission: 'boards:read' });
+    expect(
+      board?.kind === 'group' && board.items.map((item) => item.href),
+    ).toEqual(['/quadro', '/quadro/automacoes']);
   });
-
-  it('mostra o Quadro a quem tem boards:read e o esconde de quem não tem', () => {
+  it('libera o Quadro e as automações só a quem lê quadros', () => {
+    const board = navItems.find(
+      (item) => item.kind === 'group' && item.name === 'Quadro',
+    );
+    expect(
+      board?.kind === 'group' && board.items.map((item) => item.permission),
+    ).toEqual(['boards:read', 'boards:read']);
+  });
+  it('mostra o grupo Quadro a quem tem boards:read e o esconde de quem não tem', () => {
     const quadro = (nav: NavItem[]) =>
-      nav.some((item) => item.kind === 'link' && item.href === '/quadro');
-
+      nav.some((item) => item.kind === 'group' && item.name === 'Quadro');
     expect(quadro(buildNav(navItems, new Set(['boards:read'])))).toBe(true);
     expect(quadro(buildNav(navItems, new Set(['tasks:read'])))).toBe(false);
     expect(quadro(buildNav(navItems, new Set(), true))).toBe(true);
@@ -201,6 +207,12 @@ describe('navItems', () => {
         },
         {
           kind: 'link',
+          name: 'Integrações',
+          href: '/administracao/integracoes',
+          permission: 'workspace:manage',
+        },
+        {
+          kind: 'link',
           name: 'Pessoas',
           href: '/administracao/pessoas',
           permission: PLATFORM_ADMIN_ONLY,
@@ -229,7 +241,7 @@ describe('navItems', () => {
       item.kind === 'link' ? [item.href] : [],
     );
 
-    expect(looseLinks).toEqual(['/', '/quadro']);
+    expect(looseLinks).toEqual(['/']);
   });
 });
 

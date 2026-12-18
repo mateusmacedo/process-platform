@@ -63,12 +63,24 @@ export const navItems: readonly NavItem[] = [
     permission: ANY_SESSION,
   },
   {
-    kind: 'link',
+    kind: 'group',
     name: 'Quadro',
-    href: '/quadro',
     icon: cilColumns,
     badge: { text: 'Beta', color: 'info' },
-    permission: 'boards:read',
+    items: [
+      {
+        kind: 'link',
+        name: 'Quadro',
+        href: '/quadro',
+        permission: 'boards:read',
+      },
+      {
+        kind: 'link',
+        name: 'Automações',
+        href: '/quadro/automacoes',
+        permission: 'boards:read',
+      },
+    ],
   },
   {
     kind: 'group',
@@ -117,6 +129,12 @@ export const navItems: readonly NavItem[] = [
         kind: 'link',
         name: 'Conexões',
         href: '/administracao/conexoes',
+        permission: 'workspace:manage',
+      },
+      {
+        kind: 'link',
+        name: 'Integrações',
+        href: '/administracao/integracoes',
         permission: 'workspace:manage',
       },
       {

@@ -1,12 +1,18 @@
 import type { ApiResult } from './api-result';
+import { type AutomationApi, createAutomationApi } from './automation-api';
 import { type BindingApi, createBindingApi } from './binding-api';
 import { type BoardApi, createBoardApi } from './board-api';
 import { type CardApi, createCardApi } from './card-api';
 import { type ConnectionApi, createConnectionApi } from './connection-api';
 import { createHttpClient, type HttpClient } from './http-client';
+import {
+  createInboundIntegrationApi,
+  type InboundIntegrationApi,
+} from './inbound-integration-api';
 import { createProcessApi, type ProcessApi } from './process-api';
 import { createRunApi, type RunApi } from './run-api';
 import { createTaskApi, type TaskApi } from './task-api';
+import { createWebhookApi, type WebhookApi } from './webhook-api';
 
 /** Tudo o que o painel chama na API dele. */
 export interface PanelApi {
@@ -24,6 +30,12 @@ export interface PanelApi {
   readonly runs: RunApi;
   /** As conexões do espaço de trabalho (HTTP e e-mail) no serviço `process`. */
   readonly connections: ConnectionApi;
+  /** As automações do quadro e os modelos pré-definidos no serviço `board`. */
+  readonly automations: AutomationApi;
+  /** As inscrições de webhook de saída do espaço no serviço `integration`. */
+  readonly webhooks: WebhookApi;
+  /** As integrações de entrada do espaço (evento de fora que cria cartão ou sinaliza execução) no serviço `integration`. */
+  readonly inboundIntegrations: InboundIntegrationApi;
 }
 
 export interface PanelApiConfig {
@@ -83,6 +95,9 @@ export function createPanelApi(config: PanelApiConfig = {}): PanelApi {
     tasks: createTaskApi(client),
     runs: createRunApi(client),
     connections: createConnectionApi(client),
+    automations: createAutomationApi(client),
+    webhooks: createWebhookApi(client),
+    inboundIntegrations: createInboundIntegrationApi(client),
   };
 }
 

@@ -182,7 +182,7 @@ describe('AppSidebar', () => {
       menu.getByRole('link', { name: 'Editor' }).getAttribute('aria-current'),
     ).toBeNull();
     expect(
-      menu.getByRole('link', { name: /Quadro/ }).getAttribute('aria-current'),
+      menu.getByRole('link', { name: 'Quadro' }).getAttribute('aria-current'),
     ).toBeNull();
   });
 
