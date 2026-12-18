@@ -920,3 +920,9 @@ Retorno lido às 12:21; cada fonte citada abaixo vem do retorno do agente e é r
 
 - **Fonte**: `val-sonar4.log` (gate `PASSED`, notas em A, cobertura nova de 98,1%, duplicação de 0,45%, 0 hotspots, 1 achado aberto) e o achado restante.
 - **Achado**: `java:S9068` no produtor do `Vertx` do `integration-consumer`: o `@Singleton` com o `WHY:` em comentário de linha colado em cima continuou apontado. **Opções**: (a) trocar o comentário por outro formato (Javadoc ou comentário na mesma linha): contorno, depende de como a regra lê o texto; (b) `@ApplicationScoped`, porque o `Vertx` é uma interface e aceita o proxy do CDI, e o `@Disposes` segue fechando a instância na parada. **Escolhida**: (b), na causa; conferida a ausência de `cast` do `Vertx` no módulo, a suíte do consumer com cobertura verde e dois testes Floci que sobem o Quarkus e enviam de verdade (`FlociSecrecyFlowTest` e `FlociDeliveryFlowTest`) verdes.
+
+### Sonar local do PR 44: metas atendidas (18/12 20:15)
+
+- **Fonte**: `val-sonar5.log` (análise completa no commit `e68c9f1d4`, `check-pull-request.sh`: "metas do SonarQube atendidas no PR 44").
+- **Resultado**: quality gate `OK`; as quatro notas do código novo em A (confiabilidade, segurança, manutenibilidade e revisão de hotspots); cobertura do código novo de 98,07%; duplicação de 0,45%; **0 achados abertos e 0 hotspots a revisar**. Do primeiro gate reprovado (nota D de confiabilidade e 236 achados) ao verde foram três análises e 251 correções na causa, sem `NOSONAR`, sem marcar e sem excluir regra: 236 pelos três agentes, 14 na segunda análise e 1 na terceira (o `Vertx`), mais dois defeitos de comportamento achados no caminho (o recibo de execução de automação e a leitura velha ao mover cartão).
+- **Pendente de ação do mantenedor**: nada de código; falta só a revisão do PR (a revisão é só do mantenedor) e o merge.
