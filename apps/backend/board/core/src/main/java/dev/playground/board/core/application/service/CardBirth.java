@@ -49,11 +49,9 @@ final class CardBirth {
         .andThen(created -> CardNesting.nestUnder(created, parentState,
             Optional.empty(),
             by));
-    Change<Card> inherited = new Change<>(
-        board.inherited(child.state(), parentState), child.facts());
     Change<Card> counted = new Change<>(parentState.childEntered(column.id()),
         parent.facts());
-    return new Cards.NewCard(numbered.board(), admitted, inherited,
+    return new Cards.NewCard(numbered.board(), admitted, child,
         Optional.of(counted));
   }
 }

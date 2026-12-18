@@ -1,25 +1,19 @@
 package dev.playground.board.core.application.service;
 
-import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
-import dev.playground.board.core.domain.model.Board;
-import dev.playground.board.core.domain.model.BoardRule;
 import dev.playground.board.core.domain.model.CapacityWait;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardCapacityWaits;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardRunning;
 import dev.playground.board.core.domain.model.Change;
-import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.RunCause;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.CapacityWaits;
 import dev.playground.board.core.domain.port.out.Cards;
-import dev.playground.board.core.domain.port.out.Columns;
 import io.smallrye.mutiny.Uni;
 import java.time.Clock;
 import java.util.Objects;
@@ -29,21 +23,16 @@ import java.util.Set;
 /**
  * Encerra no cartão a execução que acabou ({@code run.closed.v1}): libera a
  * reserva só se o {@code runId} ainda for o do cartão ({@link
- * CardRunning#release}) e, com a regra {@code processEndMovesCard} ligada e a
- * execução concluída (qualquer desfecho, como o painel), leva o cartão para o
- * fim da coluna de conclusão na mesma transação, como política: com as
- * barreiras, a coluna travada e o limite. A recusa do movimento não segura a
- * reserva, que é liberada sozinha. A espera por vaga da execução, aberta ou
- * vencida, acaba junto, sem resposta, e sai da fila da coluna (ADR 0042).
+ * CardRunning#release}). A espera por vaga da execução, aberta ou vencida,
+ * acaba junto, sem resposta, e sai da fila da coluna (ADR 0042). Levar o cartão
+ * para a coluna de conclusão no fim do processo é um modelo de automação
+ * (ADR 0047), e não mais uma regra deste caso de uso.
  */
 public final class CloseCardRun {
 
   static final String POLICY = "run-closed";
   private static final String BUSY = "O cartão ou as colunas receberam outras"
       + " mudanças ao mesmo tempo.";
-  private static final Set<BoardError.Code> REFUSALS = Set.of(
-      BoardError.Code.CARD_BLOCKED, BoardError.Code.COLUMN_WIP_LIMIT,
-      BoardError.Code.COLUMN_LOCKED);
 
   /** A execução encerrada, o cartão dela e como ela terminou. */
   public record Command(Delivery delivery, RunId run, CardId card,
@@ -57,19 +46,14 @@ public final class CloseCardRun {
     }
   }
 
-  private final Boards boards;
   private final Cards cards;
   private final CapacityWaits waits;
-  private final CardMoving moving;
   private final Clock clock;
 
-  public CloseCardRun(Boards boards, Columns columns, Cards cards,
-      CapacityWaits waits, Clock clock) {
-    this.boards = Objects.requireNonNull(boards, "boards");
+  public CloseCardRun(Cards cards, CapacityWaits waits, Clock clock) {
     this.cards = Objects.requireNonNull(cards, "cards");
     this.waits = Objects.requireNonNull(waits, "waits");
     this.clock = Objects.requireNonNull(clock, "clock");
-    this.moving = new CardMoving(columns, cards, clock);
   }
 
   public Uni<Handling> execute(Command command) {
@@ -92,9 +76,7 @@ public final class CloseCardRun {
         Change<Card> released = waitEnded(card, command.run(), by)
             .andThen(ended -> CardRunning.release(ended, command.run(),
                 command.cause(), by));
-        return boards.find(workspace, card.board())
-            .flatMap(board -> closed(workspace, board, card, released,
-                command, context));
+        return closed(workspace, card, released, context);
       }
       return ignored("run does not hold the card");
     });
@@ -111,45 +93,10 @@ public final class CloseCardRun {
     return CardCapacityWaits.end(card, CardCapacityWaits.RUN_CLOSED, by);
   }
 
-  private Uni<Handling> closed(WorkspaceId workspace, Board board, Card read,
-      Change<Card> released, Command command, CommandContext context) {
-    Optional<ColumnId> done = endColumn(board, released.state(),
-        command.cause());
-    Optional<CapacityWait> left = read.capacityWait();
-    if (done.isEmpty()) {
-      return releasedOnly(workspace, released, left, context, "released");
-    }
-    CardMoving.Request toDone = new CardMoving.Request(workspace, board,
-        released.state(), done.get(), Optional.empty());
-    CardMoving.Writer writer = left.isEmpty()
-        ? cards::move
-        : (where, move, moveContext) -> waits.move(where, move, left,
-            moveContext);
-    return moving
-        .move(toDone, context,
-            (move, by) -> move
-                .andThen(card -> new Change<>(card, released.facts())),
-            writer)
-        .replaceWith(Handling.applied("released and moved to done"))
-        .onFailure(CloseCardRun::isRefusal)
-        .recoverWithUni(failure -> releasedOnly(workspace, released, left,
-            context, "released; move refused with "
-                + ((BoardError) failure).code().value()));
-  }
-
-  /**
-   * A coluna de conclusão, quando o fim do processo leva o cartão para lá:
-   * regra ligada, execução concluída, cartão nas colunas e fora dela.
-   */
-  private static Optional<ColumnId> endColumn(Board board, Card card,
-      RunCause cause) {
-    boolean moves = board != null
-        && board.rules().isOn(BoardRule.PROCESS_END_MOVES_CARD)
-        && cause == RunCause.COMPLETED && !card.isArchived();
-    if (!moves) {
-      return Optional.empty();
-    }
-    return board.doneColumn().filter(done -> !card.isIn(done));
+  private Uni<Handling> closed(WorkspaceId workspace, Card read,
+      Change<Card> released, CommandContext context) {
+    return releasedOnly(workspace, released, read.capacityWait(), context,
+        "released");
   }
 
   private Uni<Handling> releasedOnly(WorkspaceId workspace,
@@ -163,10 +110,5 @@ public final class CloseCardRun {
 
   private static Uni<Handling> ignored(String reason) {
     return Uni.createFrom().item(Handling.ignored(reason));
-  }
-
-  private static boolean isRefusal(Throwable failure) {
-    return failure instanceof BoardError error
-        && REFUSALS.contains(error.code());
   }
 }

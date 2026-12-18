@@ -1,18 +1,17 @@
 package dev.playground.board.core.domain.model;
 
 /**
- * Regras opcionais do quadro.
+ * Barreiras opcionais do movimento para a coluna de conclusão. As reações
+ * (pai que acompanha os filhos, fim do processo, herança do filho) são
+ * automações configuráveis, e não regras do quadro (ADR 0047).
  *
  * <p>
- * NOTE: {@code DONE_WAITS_PROCESS} e {@code PROCESS_END_MOVES_CARD} dependem do
- * processo do cartão. Enquanto a execução roda no navegador, o quadro só as
- * guarda, e quem as aplica é o motor do painel.
+ * NOTE: {@code DONE_WAITS_PROCESS} depende do processo do cartão: a entrada
+ * na coluna de conclusão é recusada enquanto a execução não termina
+ * ({@code DoneEntry}).
  */
 public enum BoardRule {
   PARENT_WAITS_CHILDREN,
-  PARENT_FOLLOWS_CHILDREN,
   DONE_WAITS_PROCESS,
-  PROCESS_END_MOVES_CARD,
-  DONE_WAITS_BLOCKERS,
-  CHILD_INHERITS
+  DONE_WAITS_BLOCKERS
 }

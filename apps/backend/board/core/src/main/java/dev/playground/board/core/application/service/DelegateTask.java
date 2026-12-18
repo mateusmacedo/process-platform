@@ -32,8 +32,9 @@ import java.util.function.Supplier;
 /**
  * Delega a etapa de uma tarefa aberta do processo do cartão a um cartão filho
  * novo, que a executa: o filho nasce no fim da coluna do dono, com o nome da
- * etapa, ligado à tarefa e, com a regra {@code childInherits}, com o
- * responsável e as etiquetas do dono ({@link CardDelegating}). Pede
+ * etapa, ligado à tarefa ({@link CardDelegating}). Com o modelo de automação
+ * {@code childInherits} ligado no quadro, o filho recebe depois o responsável
+ * e as etiquetas do dono, pelo próprio evento de criação. Pede
  * {@code boards:update}, porque cria um cartão, e {@code tasks:complete},
  * porque entrega a decisão a outro cartão. A tarefa é consultada no
  * {@code task} uma vez por pedido, com a credencial de quem pede; a coluna
