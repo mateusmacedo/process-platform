@@ -29,7 +29,6 @@ import dev.playground.integration.persistence.TableName;
 import dev.playground.integration.persistence.WebhookSecretPrefix;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
-import jakarta.inject.Singleton;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.UUID;
@@ -49,23 +48,17 @@ public class UseCases {
     this.config = config;
   }
 
-  // WHY: lê a configuração na partida, então o erro de configuração sai cedo.
   @Produces
-  @Singleton
   TableName tableName() {
     return new TableName(config.tableName());
   }
 
-  // WHY: lê a configuração na partida, então o erro de configuração sai cedo.
   @Produces
-  @Singleton
   WebhookSecretPrefix webhookSecretPrefix() {
     return new WebhookSecretPrefix(config.webhooks().secretPrefix());
   }
 
-  // WHY: Clock é tipo do JDK, e o relógio do sistema é único e sem estado.
   @Produces
-  @Singleton
   Clock clock() {
     return Clock.systemUTC();
   }

@@ -118,7 +118,7 @@ class FlociWebhooksTest {
     var pending = secrets.getSecretValue(GetSecretValueRequest.builder()
         .secretId(secretName).build());
     CompletionException gone = assertThrows(CompletionException.class,
-        () -> pending.join());
+        pending::join);
     assertTrue(gone.getCause() instanceof ResourceNotFoundException);
   }
 
