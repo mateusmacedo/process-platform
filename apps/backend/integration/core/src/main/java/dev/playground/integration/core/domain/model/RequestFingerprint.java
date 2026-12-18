@@ -26,7 +26,7 @@ public final class RequestFingerprint {
     return HexFormat.of().formatHex(digest.digest());
   }
 
-  /** WHY: todo JVM é obrigada a oferecer o SHA-256. */
+  /** WHY: toda JVM é obrigada a oferecer o SHA-256. */
   private static MessageDigest sha256() {
     try {
       return MessageDigest.getInstance("SHA-256");

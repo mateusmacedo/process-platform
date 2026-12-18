@@ -19,7 +19,7 @@ public final class InMemoryInboundReceptions implements InboundReceptions {
   private final List<InboundReception> stored = new ArrayList<>();
 
   @Override
-  public Uni<Void> record(WorkspaceId workspace, IntegrationId integration,
+  public Uni<Void> save(WorkspaceId workspace, IntegrationId integration,
       InboundReception reception) {
     stored.add(reception);
     return Uni.createFrom().voidItem();

@@ -49,27 +49,28 @@ public final class CreateWebhook {
     }
   }
 
+  public record Generators(Supplier<WebhookId> ids,
+      Supplier<WebhookSecret> secrets) {
+  }
+
   private final Grants grants;
   private final WebhookSubscriptions subscriptions;
   private final Receipts receipts;
   private final WebhookSecrets secrets;
   private final Clock clock;
   private final boolean plainHttpAllowed;
-  private final Supplier<WebhookId> newId;
-  private final Supplier<WebhookSecret> newSecret;
+  private final Generators generators;
 
   public CreateWebhook(Grants grants, WebhookSubscriptions subscriptions,
       Receipts receipts, WebhookSecrets secrets, Clock clock,
-      boolean plainHttpAllowed, Supplier<WebhookId> newId,
-      Supplier<WebhookSecret> newSecret) {
+      boolean plainHttpAllowed, Generators generators) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.subscriptions = Objects.requireNonNull(subscriptions, "subscriptions");
     this.receipts = Objects.requireNonNull(receipts, "receipts");
     this.secrets = Objects.requireNonNull(secrets, "secrets");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.plainHttpAllowed = plainHttpAllowed;
-    this.newId = Objects.requireNonNull(newId, "newId");
-    this.newSecret = Objects.requireNonNull(newSecret, "newSecret");
+    this.generators = Objects.requireNonNull(generators, "generators");
   }
 
   public Uni<Created> execute(Command command) {
@@ -93,8 +94,8 @@ public final class CreateWebhook {
 
   private Uni<Created> create(WorkspaceGrants granted, Command command,
       WebhookDefinition definition, String fingerprint, Instant now) {
-    WebhookId id = newId.get();
-    WebhookSecret secret = newSecret.get();
+    WebhookId id = generators.ids().get();
+    WebhookSecret secret = generators.secrets().get();
     PersonId actor = granted.person();
     IdempotencyReceipt receipt = IdempotencyReceipt.of(command.workspace(),
         actor, command.idempotencyKey(), fingerprint, id.value(), now);

@@ -12,7 +12,7 @@ import io.smallrye.mutiny.Uni;
  */
 public interface InboundReceptions {
 
-  Uni<Void> record(WorkspaceId workspace, IntegrationId integration,
+  Uni<Void> save(WorkspaceId workspace, IntegrationId integration,
       InboundReception reception);
 
   /** Lê uma página, a partir do cursor (nulo na primeira página). */

@@ -34,7 +34,7 @@ class ListInboundReceptionsTest {
     store.seed(InboundIntegration.create(ID, WORKSPACE, definition, "client-1",
         Scenario.ACTOR, CLOCK.instant()));
     for (int index = 1; index <= 3; index++) {
-      receptions.record(WORKSPACE, ID, new InboundReception(CLOCK.instant(),
+      receptions.save(WORKSPACE, ID, new InboundReception(CLOCK.instant(),
           "sender-" + index, InboundReception.Outcome.ACCEPTED, null))
           .await().indefinitely();
     }
