@@ -37,16 +37,18 @@ class SecretLeakTest extends ResourceTestBase {
   private final List<String> logged = new ArrayList<>();
   private final Handler capture = new Handler() {
     @Override
-    public void publish(LogRecord record) {
-      logged.add(record.getMessage() + " " + record.getThrown());
+    public void publish(LogRecord entry) {
+      logged.add(entry.getMessage() + " " + entry.getThrown());
     }
 
     @Override
     public void flush() {
+      throw new UnsupportedOperationException("a captura grava na hora");
     }
 
     @Override
     public void close() {
+      logged.clear();
     }
   };
 

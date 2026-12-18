@@ -33,7 +33,7 @@ class RestHeadersTest {
 
   @Test
   void theEtagQuotesTheRevision() {
-    assertEquals("\"4\"", RestHeaders.etag(4));
+    assertEquals("\"4\"", RestHeaders.revisionEtag(4));
   }
 
   @Test

@@ -27,6 +27,7 @@ import dev.playground.integration.core.domain.port.out.InboundAcceptances;
 import dev.playground.integration.core.domain.port.out.WebhookSubscriptions;
 import dev.playground.integration.persistence.TableName;
 import dev.playground.integration.persistence.WebhookSecretPrefix;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
 import java.security.SecureRandom;
@@ -37,7 +38,7 @@ import java.util.UUID;
  * A raiz de composição: liga os casos de uso do núcleo, que não conhece CDI, às
  * portas e aos adaptadores, e lê a configuração do serviço.
  */
-@Singleton
+@ApplicationScoped
 public class UseCases {
 
   private static final SecureRandom RANDOM = new SecureRandom();
@@ -48,18 +49,21 @@ public class UseCases {
     this.config = config;
   }
 
+  // WHY: lê a configuração na partida, então o erro de configuração sai cedo.
   @Produces
   @Singleton
   TableName tableName() {
     return new TableName(config.tableName());
   }
 
+  // WHY: lê a configuração na partida, então o erro de configuração sai cedo.
   @Produces
   @Singleton
   WebhookSecretPrefix webhookSecretPrefix() {
     return new WebhookSecretPrefix(config.webhooks().secretPrefix());
   }
 
+  // WHY: Clock é tipo do JDK, e o relógio do sistema é único e sem estado.
   @Produces
   @Singleton
   Clock clock() {
@@ -67,23 +71,24 @@ public class UseCases {
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ListWebhooks listWebhooks(Grants grants, WebhookSubscriptions subscriptions) {
     return new ListWebhooks(grants, subscriptions);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   CreateWebhook createWebhook(Grants grants, WebhookSubscriptions subscriptions,
       Receipts receipts, WebhookSecrets secrets, Clock clock) {
     return new CreateWebhook(grants, subscriptions, receipts, secrets, clock,
-        config.webhooks().plainHttp(), () -> new WebhookId(
+        config.webhooks().plainHttp(),
+        new CreateWebhook.Generators(() -> new WebhookId(
             UUID.randomUUID().toString()),
-        () -> WebhookSecret.generate(RANDOM));
+            () -> WebhookSecret.generate(RANDOM)));
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ChangeWebhook changeWebhook(Grants grants, WebhookSubscriptions subscriptions,
       Receipts receipts, Clock clock) {
     return new ChangeWebhook(grants, subscriptions, receipts, clock,
@@ -91,21 +96,21 @@ public class UseCases {
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   RemoveWebhook removeWebhook(Grants grants, WebhookSubscriptions subscriptions,
       Receipts receipts, WebhookSecrets secrets, Clock clock) {
     return new RemoveWebhook(grants, subscriptions, receipts, secrets, clock);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ListInboundIntegrations listInboundIntegrations(Grants grants,
       InboundIntegrations integrations) {
     return new ListInboundIntegrations(grants, integrations);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   CreateInboundIntegration createInboundIntegration(Grants grants,
       InboundIntegrations integrations, Receipts receipts,
       MachineClients clients, Clock clock) {
@@ -115,14 +120,14 @@ public class UseCases {
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ChangeInboundIntegration changeInboundIntegration(Grants grants,
       InboundIntegrations integrations, Receipts receipts, Clock clock) {
     return new ChangeInboundIntegration(grants, integrations, receipts, clock);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   RemoveInboundIntegration removeInboundIntegration(Grants grants,
       InboundIntegrations integrations, Receipts receipts,
       MachineClients clients, Clock clock) {
@@ -131,21 +136,21 @@ public class UseCases {
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ListInboundReceptions listInboundReceptions(Grants grants,
       InboundIntegrations integrations, InboundReceptions receptions) {
     return new ListInboundReceptions(grants, integrations, receptions);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   ListDeliveries listDeliveries(Grants grants,
       WebhookSubscriptions subscriptions, WebhookDeliveries deliveries) {
     return new ListDeliveries(grants, subscriptions, deliveries);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   RedeliverDelivery redeliverDelivery(Grants grants,
       WebhookSubscriptions subscriptions, WebhookDeliveries deliveries,
       Receipts receipts, Clock clock) {
@@ -154,14 +159,14 @@ public class UseCases {
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   FindActiveInboundClient findActiveInboundClient(
       InboundIntegrations integrations) {
     return new FindActiveInboundClient(integrations);
   }
 
   @Produces
-  @Singleton
+  @ApplicationScoped
   AcceptInboundMessage acceptInboundMessage(
       FindActiveInboundClient findActiveClient, InboundReceptions receptions,
       InboundAcceptances acceptances, Clock clock) {

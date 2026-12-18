@@ -69,13 +69,12 @@ public class InboundIntegrationsResource {
   }
 
   @GET
-  @APIResponses({
-      @APIResponse(responseCode = "200", description = "Lista",
-          content = @Content(schema = @Schema(
-              implementation = InboundIntegrationsResponse.class))),
-      @APIResponse(responseCode = "403", description = "Sem permissão",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class)))})
+  @APIResponse(responseCode = "200", description = "Lista",
+      content = @Content(schema = @Schema(
+          implementation = InboundIntegrationsResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<InboundIntegrationsResponse> list(@RestPath String workspaceId) {
     return listIntegrations.execute(new WorkspaceId(workspaceId))
         .map(found -> new InboundIntegrationsResponse(found.stream()
@@ -87,34 +86,33 @@ public class InboundIntegrationsResource {
   /** 201 com o segredo e o endereço de token, uma vez; a repetição não os devolve. */
   @POST
   @Consumes(MediaType.APPLICATION_JSON)
-  @APIResponses({
-      @APIResponse(responseCode = "201",
-          headers = {@Header(ref = RestHeaders.ETAG),
-              @Header(ref = RestHeaders.LOCATION)},
-          description = "Integração criada; o segredo e o endereço de token saem"
-              + " só nesta resposta, e a repetição com a mesma chave não os devolve",
-          content = @Content(schema = @Schema(
-              implementation = InboundIntegrationResponse.class))),
-      @APIResponse(responseCode = "400", description = "Entrada inválida",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "403", description = "Sem permissão",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "409",
-          description = "A chave já foi usada com outro pedido",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "422",
-          description = "Campos recusados (inbound_integration_invalid) ou"
-              + " limite atingido (inbound_integration_limit_reached)",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "503",
-          description = "O provedor de identidade não respondeu"
-              + " (identity_provider_unavailable)",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class)))})
+  @APIResponse(responseCode = "201",
+      headers = {@Header(ref = RestHeaders.ETAG),
+          @Header(ref = RestHeaders.LOCATION)},
+      description = "Integração criada; o segredo e o endereço de token saem"
+          + " só nesta resposta, e a repetição com a mesma chave não os devolve",
+      content = @Content(schema = @Schema(
+          implementation = InboundIntegrationResponse.class)))
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "A chave já foi usada com outro pedido",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "422",
+      description = "Campos recusados (inbound_integration_invalid) ou"
+          + " limite atingido (inbound_integration_limit_reached)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "503",
+      description = "O provedor de identidade não respondeu"
+          + " (identity_provider_unavailable)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<Response> create(@RestPath String workspaceId,
       @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
       @Valid @NotNull CreateInboundIntegrationRequest request) {
@@ -134,7 +132,7 @@ public class InboundIntegrationsResource {
               .header(RestHeaders.LOCATION,
                   location(workspace, created.integration().id()))
               .header(RestHeaders.ETAG,
-                  RestHeaders.etag(created.integration().revision()))
+                  RestHeaders.revisionEtag(created.integration().revision()))
               .entity(body)
               .build();
         });
@@ -143,36 +141,35 @@ public class InboundIntegrationsResource {
   @PATCH
   @Path("/{integrationId}")
   @Consumes(MediaType.APPLICATION_JSON)
-  @APIResponses({
-      @APIResponse(responseCode = "200",
-          headers = @Header(ref = RestHeaders.ETAG),
-          description = "Integração alterada, com a revisão nova no ETag",
-          content = @Content(schema = @Schema(
-              implementation = InboundIntegrationResponse.class))),
-      @APIResponse(responseCode = "400", description = "Entrada inválida",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "403", description = "Sem permissão",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "404",
-          description = "Não existe no workspace",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "409",
-          description = "Chave reusada ou integração em remoção",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "412", description = "Revisão velha",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "422",
-          description = "Campos recusados (inbound_integration_invalid)",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "428", description = "Falta o If-Match",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class)))})
+  @APIResponse(responseCode = "200",
+      headers = @Header(ref = RestHeaders.ETAG),
+      description = "Integração alterada, com a revisão nova no ETag",
+      content = @Content(schema = @Schema(
+          implementation = InboundIntegrationResponse.class)))
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404",
+      description = "Não existe no workspace",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "Chave reusada ou integração em remoção",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412", description = "Revisão velha",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "422",
+      description = "Campos recusados (inbound_integration_invalid)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<Response> change(@RestPath String workspaceId,
       @RestPath String integrationId,
       @RestHeader(RestHeaders.IF_MATCH) String ifMatch,
@@ -186,36 +183,36 @@ public class InboundIntegrationsResource {
         .map(changed -> Response
             .ok(InboundIntegrationResponse.of(changed, config.ingestScope(),
                 null, null))
-            .header(RestHeaders.ETAG, RestHeaders.etag(changed.revision()))
+            .header(RestHeaders.ETAG,
+                RestHeaders.revisionEtag(changed.revision()))
             .build());
   }
 
   @DELETE
   @Path("/{integrationId}")
-  @APIResponses({
-      @APIResponse(responseCode = "204", description = "Integração revogada"),
-      @APIResponse(responseCode = "403", description = "Sem permissão",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "404",
-          description = "Não existe no workspace",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "409", description = "Chave reusada",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "412", description = "Revisão velha",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "428", description = "Falta o If-Match",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "503",
-          description = "O provedor de identidade não respondeu"
-              + " (identity_provider_unavailable); a integração fica marcada e a"
-              + " revogação pode ser repetida",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class)))})
+  @APIResponse(responseCode = "204", description = "Integração revogada")
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404",
+      description = "Não existe no workspace",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409", description = "Chave reusada",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412", description = "Revisão velha",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "503",
+      description = "O provedor de identidade não respondeu"
+          + " (identity_provider_unavailable); a integração fica marcada e a"
+          + " revogação pode ser repetida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<Response> remove(@RestPath String workspaceId,
       @RestPath String integrationId,
       @RestHeader(RestHeaders.IF_MATCH) String ifMatch,
@@ -229,20 +226,19 @@ public class InboundIntegrationsResource {
 
   @GET
   @Path("/{integrationId}/receptions")
-  @APIResponses({
-      @APIResponse(responseCode = "200",
-          description = "Página das recepções, da mais recente",
-          content = @Content(schema = @Schema(
-              implementation = InboundReceptionsResponse.class))),
-      @APIResponse(responseCode = "400", description = "Entrada inválida",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "403", description = "Sem permissão",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "404",
-          description = "Não existe no workspace", content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class)))})
+  @APIResponse(responseCode = "200",
+      description = "Página das recepções, da mais recente",
+      content = @Content(schema = @Schema(
+          implementation = InboundReceptionsResponse.class)))
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404",
+      description = "Não existe no workspace", content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<InboundReceptionsResponse> receptions(
       @RestPath String workspaceId, @RestPath String integrationId,
       @QueryParam("limit") @DefaultValue("20") int limit,

@@ -41,18 +41,17 @@ public class WebhookDeliveriesResource {
 
   @GET
   @Path("/deliveries")
-  @APIResponses({
-      @APIResponse(responseCode = "200",
-          description = "Uma página das entregas, das mais novas"),
-      @APIResponse(responseCode = "400", description = "Cursor inválido",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "403", description = "Sem permissão",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "404",
-          description = "Não existe no workspace", content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class)))})
+  @APIResponse(responseCode = "200",
+      description = "Uma página das entregas, das mais novas")
+  @APIResponse(responseCode = "400", description = "Cursor inválido",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404",
+      description = "Não existe no workspace", content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<DeliveriesResponse> list(@RestPath String workspaceId,
       @RestPath String webhookId, @RestQuery String cursor) {
     return listDeliveries.execute(new ListDeliveries.Command(
@@ -64,26 +63,25 @@ public class WebhookDeliveriesResource {
   /** 202: a tentativa fica agendada para já; quem a envia é a entrega. */
   @POST
   @Path("/deliveries/{deliveryId}/redeliveries")
-  @APIResponses({
-      @APIResponse(responseCode = "202",
-          description = "Tentativa agendada para já, com o mesmo webhook-id",
-          content = @Content(
-              schema = @Schema(implementation = DeliveryResponse.class))),
-      @APIResponse(responseCode = "400",
-          description = "Falta a Idempotency-Key",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "403", description = "Sem permissão",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "404", description = "Entrega inexistente",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "409",
-          description = "Tentativa pendente ou em andamento"
-              + " (delivery_in_progress), ou chave reusada",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class)))})
+  @APIResponse(responseCode = "202",
+      description = "Tentativa agendada para já, com o mesmo webhook-id",
+      content = @Content(
+          schema = @Schema(implementation = DeliveryResponse.class)))
+  @APIResponse(responseCode = "400",
+      description = "Falta a Idempotency-Key",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404", description = "Entrega inexistente",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "Tentativa pendente ou em andamento"
+          + " (delivery_in_progress), ou chave reusada",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<Response> redeliver(@RestPath String workspaceId,
       @RestPath String webhookId, @RestPath String deliveryId,
       @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey) {

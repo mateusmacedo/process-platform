@@ -6,6 +6,8 @@
 # do consumidor no Floci só o alcança pelo gateway da rede; a lista de destinos
 # liberados é WEBHOOK_LOCAL_ALLOWLIST no deploy do integration-consumer.
 set -euo pipefail
+readonly json_content_type='Content-Type: application/json'
+readonly pedido_smoke_body='{"title":"Pedido smoke"}'
 
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 readonly repo_root
@@ -146,7 +148,7 @@ call_access() {
 
 send_access_json() {
   local method="$1" path="$2" json="$3"
-  call_access "${method}" "${path}" -H 'Content-Type: application/json' --data "${json}"
+  call_access "${method}" "${path}" -H "${json_content_type}" --data "${json}"
 }
 
 call_board() {
@@ -158,7 +160,7 @@ call_board() {
 send_board_json() {
   local method="$1" path="$2" key="$3" json="$4"
   call_board "${method}" "${path}" -H "Idempotency-Key: smoke-${run_id}-${key}" \
-    -H 'Content-Type: application/json' --data "${json}"
+    -H "${json_content_type}" --data "${json}"
 }
 
 call_api() {
@@ -170,7 +172,7 @@ call_api() {
 send_api_json() {
   local method="$1" path="$2" key="$3" json="$4"
   call_api "${method}" "${path}" -H "Idempotency-Key: smoke-${run_id}-${key}" \
-    -H 'Content-Type: application/json' --data "${json}"
+    -H "${json_content_type}" --data "${json}"
 }
 
 # WHY: o receptor é um servidor HTTP de biblioteca padrão, que grava cada pedido
@@ -354,7 +356,7 @@ expect "as recepções da integração respondem 200" \
   "$(call_api GET "${inbound_path}/${inbound_id}/receptions")" 200
 expect "alterar a integração com a revisão lida responde 200" \
   "$(call_api PATCH "${inbound_path}/${inbound_id}" -H "If-Match: \"${inbound_revision}\"" \
-    -H "Idempotency-Key: smoke-${run_id}-inbound-change" -H 'Content-Type: application/json' \
+    -H "Idempotency-Key: smoke-${run_id}-inbound-change" -H "${json_content_type}" \
     --data '{"name":"Entrada smoke renomeada","enabled":false}')" 200
 inbound_revision="$(jq -r .revision "${body}")"
 expect "revogar a integração responde 204" \
@@ -417,20 +419,20 @@ expect "o Cognito emite o token de máquina da integração" \
   "$([[ -n "${entry_token}" ]] && echo sim || echo nao)" sim
 
 expect "sem token, o evento responde 401" \
-  "$(request POST "${events_url}" -H 'Content-Type: application/json' \
-    -H "Idempotency-Key: evt-${run_id}-anonimo" --data '{"title":"Pedido smoke"}')" 401
+  "$(request POST "${events_url}" -H "${json_content_type}" \
+    -H "Idempotency-Key: evt-${run_id}-anonimo" --data "${pedido_smoke_body}")" 401
 expect "um token forjado responde 401" \
   "$(request POST "${events_url}" -H 'Authorization: Bearer eyJhbGciOiJSUzI1NiJ9.e30.assinatura-falsa' \
-    -H 'Content-Type: application/json' -H "Idempotency-Key: evt-${run_id}-forjado" --data '{"title":"Pedido smoke"}')" 401
+    -H "${json_content_type}" -H "Idempotency-Key: evt-${run_id}-forjado" --data "${pedido_smoke_body}")" 401
 expect "o token da pessoa (painel) não abre a rota de eventos" \
   "$(request POST "${events_url}" -H "Authorization: Bearer ${access_token}" \
-    -H 'Content-Type: application/json' -H "Idempotency-Key: evt-${run_id}-painel" --data '{"title":"Pedido smoke"}')" 403
+    -H "${json_content_type}" -H "Idempotency-Key: evt-${run_id}-painel" --data "${pedido_smoke_body}")" 403
 expect "sem Idempotency-Key o evento responde 400" \
   "$(request POST "${events_url}" -H "Authorization: Bearer ${entry_token}" \
-    -H 'Content-Type: application/json' --data '{"title":"Pedido smoke"}')" 400
+    -H "${json_content_type}" --data "${pedido_smoke_body}")" 400
 expect "um campo desconhecido responde 422 com o nome do campo" \
   "$(request POST "${events_url}" -H "Authorization: Bearer ${entry_token}" \
-    -H 'Content-Type: application/json' -H "Idempotency-Key: evt-${run_id}-campo" \
+    -H "${json_content_type}" -H "Idempotency-Key: evt-${run_id}-campo" \
     --data '{"title":"Pedido smoke","owner":"x"}')" 422
 expect "o campo recusado aparece na lista de campos do erro" \
   "$(jq -r '.error.fields[]?.name' "${body}")" owner
@@ -439,7 +441,7 @@ expect "a recusa de carga aparece nas recepções como REJECTED" \
 
 expect "o evento válido responde 202 com o recibo" \
   "$(request POST "${events_url}" -H "Authorization: Bearer ${entry_token}" \
-    -H 'Content-Type: application/json' -H "Idempotency-Key: evt-${run_id}-1" \
+    -H "${json_content_type}" -H "Idempotency-Key: evt-${run_id}-1" \
     --data '{"title":"Pedido smoke","description":"Vindo de fora"}')" 202
 receipt_message_id="$(jq -r .messageId "${body}")"
 if wait_until card_count 1; then
@@ -449,13 +451,13 @@ else
 fi
 expect "a repetição com a mesma chave responde 202 com o mesmo recibo" \
   "$(request POST "${events_url}" -H "Authorization: Bearer ${entry_token}" \
-    -H 'Content-Type: application/json' -H "Idempotency-Key: evt-${run_id}-1" \
+    -H "${json_content_type}" -H "Idempotency-Key: evt-${run_id}-1" \
     --data '{"title":"Pedido smoke","description":"Vindo de fora"}')" 202
 expect "a repetição devolve o mesmo id de mensagem" "$(jq -r .messageId "${body}")" "${receipt_message_id}"
 expect "a repetição não cria um segundo cartão" "$(card_count)" 1
 expect "a mesma chave com outra carga responde 409" \
   "$(request POST "${events_url}" -H "Authorization: Bearer ${entry_token}" \
-    -H 'Content-Type: application/json' -H "Idempotency-Key: evt-${run_id}-1" \
+    -H "${json_content_type}" -H "Idempotency-Key: evt-${run_id}-1" \
     --data '{"title":"Outro pedido"}')" 409
 
 expect "criar a integração de outro cliente responde 201" \
@@ -464,7 +466,7 @@ other_client_id="$(jq -r .clientId "${body}")"
 other_token="$(machine_token "${other_client_id}" "$(jq -r .clientSecret "${body}")")"
 expect "o token de outra integração não entra pela rota desta" \
   "$(request POST "${events_url}" -H "Authorization: Bearer ${other_token}" \
-    -H 'Content-Type: application/json' -H "Idempotency-Key: evt-${run_id}-outro" --data '{"title":"Pedido smoke"}')" 403
+    -H "${json_content_type}" -H "Idempotency-Key: evt-${run_id}-outro" --data "${pedido_smoke_body}")" 403
 
 expect "criar a integração desligada responde 201" \
   "$(send_api_json POST "${inbound_path}" off "{\"name\":\"Entrada desligada\",\"kind\":\"CREATE_CARD\",\"target\":{\"boardId\":\"${board_id}\",\"columnId\":\"${todo_column}\"},\"enabled\":false}")" 201
@@ -473,7 +475,7 @@ off_client_id="$(jq -r .clientId "${body}")"
 off_token="$(machine_token "${off_client_id}" "$(jq -r .clientSecret "${body}")")"
 expect "a integração desligada recusa o evento" \
   "$(request POST "${api_url}${inbound_path}/${off_id}/events" -H "Authorization: Bearer ${off_token}" \
-    -H 'Content-Type: application/json' -H "Idempotency-Key: evt-${run_id}-desligada" --data '{"title":"Pedido smoke"}')" 403
+    -H "${json_content_type}" -H "Idempotency-Key: evt-${run_id}-desligada" --data "${pedido_smoke_body}")" 403
 
 expect "criar a integração de sinal para uma execução responde 201" \
   "$(send_api_json POST "${inbound_path}" signal-run-entry '{"name":"Sinal de execução","kind":"SIGNAL_RUN","enabled":true}')" 201
@@ -482,7 +484,7 @@ signal_entry_client_id="$(jq -r .clientId "${body}")"
 signal_entry_token="$(machine_token "${signal_entry_client_id}" "$(jq -r .clientSecret "${body}")")"
 expect "um sinal para execução inexistente responde 202" \
   "$(request POST "${api_url}${inbound_path}/${signal_entry_id}/events" -H "Authorization: Bearer ${signal_entry_token}" \
-    -H 'Content-Type: application/json' -H "Idempotency-Key: evt-${run_id}-execucao" \
+    -H "${json_content_type}" -H "Idempotency-Key: evt-${run_id}-execucao" \
     --data '{"runId":"execucao-inexistente-smoke","eventName":"aprovado"}')" 202
 if wait_until pending_outbox_count 0; then
   ok "a outbox do workspace foi publicada no barramento (nenhum item pendente)"
@@ -495,7 +497,7 @@ expect "revogar a integração do cartão responde 204" \
     -H "Idempotency-Key: smoke-${run_id}-entry-revoke")" 204
 expect "o token antigo é recusado depois da revogação" \
   "$(request POST "${events_url}" -H "Authorization: Bearer ${entry_token}" \
-    -H 'Content-Type: application/json' -H "Idempotency-Key: evt-${run_id}-revogado" --data '{"title":"Pedido smoke"}')" 403
+    -H "${json_content_type}" -H "Idempotency-Key: evt-${run_id}-revogado" --data "${pedido_smoke_body}")" 403
 
 for client in "${other_client_id:-}" "${off_client_id:-}" "${signal_entry_client_id:-}"; do
   if [[ -n "${client}" && "${client}" != null ]]; then

@@ -36,7 +36,8 @@ aws_local() {
 }
 
 ssm_value() {
-  aws_local ssm get-parameter --name "${prefix}/$1" --query Parameter.Value --output text
+  local name="$1"
+  aws_local ssm get-parameter --name "${prefix}/${name}" --query Parameter.Value --output text
 }
 
 cleanup() {
@@ -61,12 +62,14 @@ report() {
 }
 
 is_true() {
-  [ "$1" = "true" ]
+  local value="$1"
+  [[ "${value}" = "true" ]]
 }
 
 contains_word() {
-  case " $1 " in
-    *" $2 "*) return 0 ;;
+  local haystack="$1" needle="$2"
+  case " ${haystack} " in
+    *" ${needle} "*) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -106,14 +109,15 @@ create_client() {
 }
 
 delete_client() {
+  local client_id="$1"
   aws_local cognito-idp delete-user-pool-client --user-pool-id "${pool_id}" \
-    --client-id "$1" >/dev/null
+    --client-id "${client_id}" >/dev/null
 }
 
 claim_is() {
   local response_file="$1" claim="$2" expected="$3" value
   value="$(decode_segment "$(token_segment "${response_file}" 2)" | jq -r --arg claim "${claim}" '.[$claim] // empty')"
-  [ "${value}" = "${expected}" ]
+  [[ "${value}" = "${expected}" ]]
 }
 
 claim_has_scope() {
@@ -126,7 +130,7 @@ token_not_expired() {
   local response_file="$1" exp now
   exp="$(decode_segment "$(token_segment "${response_file}" 2)" | jq -r .exp)"
   now="$(date +%s)"
-  [ "${exp}" -gt "${now}" ]
+  [[ "${exp}" -gt "${now}" ]]
 }
 
 token_key_in_jwks() {
@@ -153,7 +157,7 @@ report "o client A é criado pela API, com segredo e fluxo client_credentials" \
 
 status_a="$(token_request "${client_a_id}" "${client_a_secret}" "${work_dir}/token-a.json")"
 report "o client A obtém token client_credentials (http=${status_a})" [ "${status_a}" = "200" ]
-if [ "${status_a}" = "200" ]; then
+if [[ "${status_a}" = "200" ]]; then
   report "o token do client A traz iss do pool" claim_is "${work_dir}/token-a.json" iss "${issuer}"
   report "o token do client A traz client_id = o client A" claim_is "${work_dir}/token-a.json" client_id "${client_a_id}"
   report "o token do client A traz token_use = access" claim_is "${work_dir}/token-a.json" token_use access
@@ -169,7 +173,7 @@ report "dois clients criados em tempo de execução têm client_id diferentes" \
 
 status_b="$(token_request "${client_b_id}" "${client_b_secret}" "${work_dir}/token-b.json")"
 report "o client B obtém token client_credentials (http=${status_b})" [ "${status_b}" = "200" ]
-if [ "${status_b}" = "200" ]; then
+if [[ "${status_b}" = "200" ]]; then
   report "o token do client B traz client_id = o client B" claim_is "${work_dir}/token-b.json" client_id "${client_b_id}"
 fi
 
@@ -181,7 +185,7 @@ report "depois do delete, pedido novo do client A é recusado (http=${status_a_a
 status_b_after="$(token_request "${client_b_id}" "${client_b_secret}" "${work_dir}/token-b-after.json")"
 report "o client B, não apagado, segue obtendo token (http=${status_b_after})" [ "${status_b_after}" = "200" ]
 
-if [ "${status_a}" = "200" ]; then
+if [[ "${status_a}" = "200" ]]; then
   report "o token emitido ao client A antes do delete segue com exp no futuro" \
     token_not_expired "${work_dir}/token-a.json"
   report "o token emitido ao client A antes do delete tem a chave que o assinou no JWKS" \
@@ -190,7 +194,7 @@ fi
 
 delete_client "${client_b_id}"
 
-if [ "${failures}" -gt 0 ]; then
+if [[ "${failures}" -gt 0 ]]; then
   printf 'fail: %s verificação(ões) falharam\n' "${failures}"
   exit 1
 fi

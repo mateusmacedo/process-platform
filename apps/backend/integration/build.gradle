@@ -50,6 +50,7 @@ dependencies {
   testImplementation 'io.quarkus:quarkus-junit-mockito'
   testImplementation 'io.quarkus:quarkus-test-security-oidc'
   testImplementation 'io.rest-assured:rest-assured'
+  testImplementation 'org.awaitility:awaitility'
 }
 
 // WHY: o teste marcado com a tag floci grava na tabela e no Secrets Manager do

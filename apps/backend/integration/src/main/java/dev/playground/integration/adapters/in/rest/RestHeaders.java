@@ -33,7 +33,7 @@ final class RestHeaders {
     return Long.parseLong(text);
   }
 
-  static String etag(long revision) {
+  static String revisionEtag(long revision) {
     return "\"" + revision + "\"";
   }
 

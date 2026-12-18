@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static dev.playground.integration.core.support.TestAwait.awaitResult;
 
 import dev.playground.integration.core.domain.model.IntegrationPermission;
 import dev.playground.integration.core.domain.model.WorkspaceGrants;
@@ -64,9 +65,9 @@ class AccessGrantsTest {
     AccessClient client = authorization -> Uni.createFrom()
         .failure(new IllegalArgumentException("fora do ar"));
 
+    var pending = new AccessGrants(client, token()).in(WORKSPACE);
     Throwable failure = assertThrows(IllegalStateException.class,
-        () -> new AccessGrants(client, token()).in(WORKSPACE)
-            .await().indefinitely());
+        () -> awaitResult(pending));
 
     assertInstanceOf(IllegalArgumentException.class, failure.getCause());
   }
@@ -85,4 +86,5 @@ class AccessGrantsTest {
 
     assertEquals(1, calls.get());
   }
+
 }
