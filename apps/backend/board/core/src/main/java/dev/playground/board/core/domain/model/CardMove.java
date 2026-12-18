@@ -1,5 +1,6 @@
 package dev.playground.board.core.domain.model;
 
+import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardFact.WipLimitExceeded;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -44,6 +45,14 @@ public record CardMove(Change<Card> card, List<Column> columns,
     return new CardMove(Change.none(card), List.of(), List.of());
   }
 
+  /**
+   * WHY: o cartão e as colunas são lidos em momentos diferentes; se outro
+   * pedido já tirou o cartão da origem, a contagem dela chega a zero. É uma
+   * leitura velha, e não um erro do domínio: o conflito faz o pedido ler de
+   * novo (e, com a mesma chave, devolver a resposta gravada).
+   */
+  private static final String STALE_SOURCE = "outro pedido mudou a coluna de origem do cartão";
+
   public static CardMove of(Card card, Column source, Slot slot,
       Authorship by) {
     return of(card, source, slot, by, WipAdmission.WITHIN_LIMIT);
@@ -63,6 +72,9 @@ public record CardMove(Change<Card> card, List<Column> columns,
           ? List.of()
           : List.of(target);
       return new CardMove(moved, changed, slot.shifted());
+    }
+    if (source.occupancy() == 0) {
+      throw BoardError.conflict(STALE_SOURCE);
     }
     Column.Admission entry = admission == WipAdmission.BEYOND_LIMIT
         ? target.admitBeyondLimit()
