@@ -63,10 +63,13 @@ class AutomationActionsTest {
   private final InMemoryAutomations automations = new InMemoryAutomations(
       purchases.log);
   private final InMemoryAutomationExecutions executions = new InMemoryAutomationExecutions();
-  private final RunAutomations run = new RunAutomations(purchases.boards,
-      purchases.columns, purchases.cards, purchases.cardTypes,
-      purchases.validator, purchases.bindings, automations, executions,
-      new FakeExpressionEngine(), CLOCK);
+  private final RunAutomations run = new RunAutomations(
+      new AutomationBoardPorts(purchases.boards, purchases.columns,
+          purchases.cardTypes, purchases.bindings),
+      purchases.cards,
+      new AutomationRulePorts(automations, new FakeExpressionEngine(),
+          purchases.validator),
+      executions, CLOCK);
   private int events;
 
   @Test

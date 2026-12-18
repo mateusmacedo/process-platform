@@ -106,19 +106,20 @@ public final class RunAutomations {
   private final AutomationActions actions;
   private final Clock clock;
 
-  public RunAutomations(Boards boards, Columns columns, Cards cards,
-      CardTypes cardTypes, CardFieldsValidator validator, Bindings bindings,
-      Automations automations, AutomationExecutions executions,
-      ExpressionEngine engine, Clock clock) {
-    this.boards = Objects.requireNonNull(boards, "boards");
+  public RunAutomations(AutomationBoardPorts board, Cards cards,
+      AutomationRulePorts rules, AutomationExecutions executions, Clock clock) {
+    this.boards = Objects.requireNonNull(board.boards(), "boards");
     this.cards = Objects.requireNonNull(cards, "cards");
-    this.automations = Objects.requireNonNull(automations, "automations");
+    this.automations = Objects.requireNonNull(rules.automations(),
+        "automations");
     this.executions = Objects.requireNonNull(executions, "executions");
-    this.engine = Objects.requireNonNull(engine, "engine");
+    this.engine = Objects.requireNonNull(rules.engine(), "engine");
     this.clock = Objects.requireNonNull(clock, "clock");
     CardPolicy policy = CardPolicy.forSystem(boards, cards, clock);
-    this.actions = new AutomationActions(cards, cardTypes, validator,
-        policy, new CardMoving(columns, cards, clock), bindings, clock);
+    this.actions = new AutomationActions(cards, board.cardTypes(),
+        rules.validator(), policy,
+        new CardMoving(board.columns(), cards, clock),
+        board.bindings(), clock);
   }
 
   /**
@@ -171,9 +172,9 @@ public final class RunAutomations {
 
   private static boolean triggers(Automation automation, Trigger trigger) {
     return automation.definition()
-        .trigger() instanceof AutomationTrigger.Event event
-        && event.type().equals(trigger.type())
-        && event.version() == trigger.version();
+        .trigger() instanceof AutomationTrigger.Event(var type, var version)
+        && type.equals(trigger.type())
+        && version == trigger.version();
   }
 
   /**
@@ -207,8 +208,9 @@ public final class RunAutomations {
             return Uni.createFrom().item(Optional.<AutomationExecution>empty());
           }
           return decide(command, board, eventCard, automation, scheduledAt)
-              .flatMap(execution -> record(command, board.id(), automation,
-                  execution))
+              .flatMap(
+                  execution -> recordExecution(command, board.id(), automation,
+                      execution))
               .map(Optional::of);
         });
   }
@@ -317,14 +319,15 @@ public final class RunAutomations {
         request);
   }
 
-  private Uni<AutomationExecution> record(Command command, BoardId board,
+  private Uni<AutomationExecution> recordExecution(Command command,
+      BoardId board,
       Automation automation, AutomationExecution execution) {
     Trigger trigger = command.trigger();
     CommandRequest request = new CommandRequest(
         new IdempotencyKey(executionKey(automation.id(), trigger.eventId())),
         "execution#" + automation.id().value() + "#" + trigger.eventId(),
         trigger.correlationId());
-    return executions.record(command.workspace(), board, execution,
+    return executions.recordExecution(command.workspace(), board, execution,
         request.by(Actor.system()));
   }
 

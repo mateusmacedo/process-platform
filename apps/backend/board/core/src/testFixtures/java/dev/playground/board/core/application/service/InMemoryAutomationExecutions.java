@@ -28,7 +28,8 @@ public class InMemoryAutomationExecutions implements AutomationExecutions {
   }
 
   @Override
-  public Uni<AutomationExecution> record(WorkspaceId workspace, BoardId board,
+  public Uni<AutomationExecution> recordExecution(WorkspaceId workspace,
+      BoardId board,
       AutomationExecution execution, CommandContext context) {
     stored.put(key(execution.automation(), execution.eventId()), execution);
     return Uni.createFrom().item(execution);

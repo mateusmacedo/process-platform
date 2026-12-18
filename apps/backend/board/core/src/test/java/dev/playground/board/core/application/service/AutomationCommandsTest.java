@@ -130,15 +130,23 @@ class AutomationCommandsTest {
   }
 
   private CreateAutomation create() {
-    return new CreateAutomation(purchases.grants, purchases.boards,
-        purchases.columns, purchases.cardTypes, purchases.bindings, automations,
-        engine, new SimpleFieldsValidator(), MEMBERS, () -> RULE, CLOCK);
+    return new CreateAutomation(purchases.grants,
+        new AutomationBoardPorts(purchases.boards, purchases.columns,
+            purchases.cardTypes, purchases.bindings),
+        MEMBERS,
+        new AutomationRulePorts(automations, engine,
+            new SimpleFieldsValidator()),
+        () -> RULE, CLOCK);
   }
 
   private EditAutomation edit() {
-    return new EditAutomation(purchases.grants, purchases.boards,
-        purchases.columns, purchases.cardTypes, purchases.bindings, automations,
-        engine, new SimpleFieldsValidator(), MEMBERS, CLOCK);
+    return new EditAutomation(purchases.grants,
+        new AutomationBoardPorts(purchases.boards, purchases.columns,
+            purchases.cardTypes, purchases.bindings),
+        MEMBERS,
+        new AutomationRulePorts(automations, engine,
+            new SimpleFieldsValidator()),
+        CLOCK);
   }
 
   private RemoveAutomation remove() {

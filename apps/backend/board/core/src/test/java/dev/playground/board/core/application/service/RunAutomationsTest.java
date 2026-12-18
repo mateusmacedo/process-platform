@@ -68,9 +68,12 @@ class RunAutomationsTest {
         todo.name(), todo.position(), todo.wip(), todo.hidden(), todo.locked(),
         todo.occupancy() + 1, Optional.of(Position.first()), todo.revision()));
     purchases.bindings.put(WORKSPACE, REVIEW);
-    run = new RunAutomations(purchases.boards, purchases.columns,
-        purchases.cards, purchases.cardTypes, purchases.validator,
-        purchases.bindings, automations, executions, engine, CLOCK);
+    run = new RunAutomations(
+        new AutomationBoardPorts(purchases.boards, purchases.columns,
+            purchases.cardTypes, purchases.bindings),
+        purchases.cards,
+        new AutomationRulePorts(automations, engine, purchases.validator),
+        executions, CLOCK);
   }
 
   @Test

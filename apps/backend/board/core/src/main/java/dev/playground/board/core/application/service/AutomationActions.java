@@ -111,7 +111,7 @@ final class AutomationActions {
         .onFailure(BoardError.class)
         .recoverWithItem(failure -> new ActionResult(position, kindOf(action),
             ActionOutcome.FAILED,
-            Optional.of(((BoardError) failure).getMessage())));
+            Optional.of(failure.getMessage())));
   }
 
   private Uni<Done> perform(AutomationAction action, Effect effect) {
@@ -332,16 +332,16 @@ final class AutomationActions {
   private Optional<ColumnId> columnOf(ColumnTarget column, Card card,
       Effect effect) {
     return switch (column) {
-      case ColumnTarget.Fixed fixed -> Optional.of(fixed.column());
-      case ColumnTarget.Done done -> effect.board().doneColumn();
+      case ColumnTarget.Fixed(var fixedColumn) -> Optional.of(fixedColumn);
+      case ColumnTarget.Done() -> effect.board().doneColumn();
       case ColumnTarget.EventCardColumn event -> Optional
           .of(effect.eventCard().orElse(card).column());
     };
   }
 
   private Uni<Optional<PersonId>> personOf(PersonSource source, Effect effect) {
-    if (source instanceof PersonSource.Fixed fixed) {
-      return Uni.createFrom().item(Optional.of(fixed.person()));
+    if (source instanceof PersonSource.Fixed(var person)) {
+      return Uni.createFrom().item(Optional.of(person));
     }
     Optional<CardId> parent = effect.eventCard().flatMap(Card::parent);
     if (parent.isEmpty()) {
@@ -353,8 +353,8 @@ final class AutomationActions {
 
   private Uni<java.util.List<LabelId>> labelsOf(LabelSource source,
       Effect effect) {
-    if (source instanceof LabelSource.Fixed fixed) {
-      return Uni.createFrom().item(java.util.List.of(fixed.label()));
+    if (source instanceof LabelSource.Fixed(var label)) {
+      return Uni.createFrom().item(java.util.List.of(label));
     }
     Optional<CardId> parent = effect.eventCard().flatMap(Card::parent);
     if (parent.isEmpty()) {

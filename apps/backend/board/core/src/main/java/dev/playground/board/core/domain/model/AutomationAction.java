@@ -15,6 +15,8 @@ import java.util.Objects;
  */
 public sealed interface AutomationAction {
 
+  String SUBJECT_FIELD = "subject";
+
   /** O cartão que a ação altera: o do evento ou o pai dele. */
   enum CardSubject {
     EVENT_CARD,
@@ -26,7 +28,7 @@ public sealed interface AutomationAction {
         AutomationAction {
 
     public MoveCard {
-      Objects.requireNonNull(subject, "subject");
+      Objects.requireNonNull(subject, SUBJECT_FIELD);
       Objects.requireNonNull(column, "column");
     }
   }
@@ -36,7 +38,7 @@ public sealed interface AutomationAction {
         AutomationAction {
 
     public AssignCard {
-      Objects.requireNonNull(subject, "subject");
+      Objects.requireNonNull(subject, SUBJECT_FIELD);
       Objects.requireNonNull(person, "person");
     }
   }
@@ -46,7 +48,7 @@ public sealed interface AutomationAction {
         AutomationAction {
 
     public SetField {
-      Objects.requireNonNull(subject, "subject");
+      Objects.requireNonNull(subject, SUBJECT_FIELD);
       Objects.requireNonNull(field, "field");
       Objects.requireNonNull(value, "value");
     }
@@ -57,7 +59,7 @@ public sealed interface AutomationAction {
         AutomationAction {
 
     public AddLabel {
-      Objects.requireNonNull(subject, "subject");
+      Objects.requireNonNull(subject, SUBJECT_FIELD);
       Objects.requireNonNull(label, "label");
     }
   }

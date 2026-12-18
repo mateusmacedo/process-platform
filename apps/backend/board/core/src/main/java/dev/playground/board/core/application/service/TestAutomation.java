@@ -90,11 +90,12 @@ public final class TestAutomation {
     if (!definition.enabled()) {
       return Optional.of("A automação está desligada.");
     }
-    if (!(definition.trigger() instanceof AutomationTrigger.Event event)) {
+    if (!(definition
+        .trigger() instanceof AutomationTrigger.Event(var type, var version))) {
       return Optional.of("A agenda não é testada com um evento.");
     }
-    if (!event.type().equals(sample.type())
-        || event.version() != sample.version()) {
+    if (!type.equals(sample.type())
+        || version != sample.version()) {
       return Optional.of("O evento de exemplo não é o gatilho da automação.");
     }
     if (definition.condition().isEmpty()) {
@@ -113,7 +114,7 @@ public final class TestAutomation {
     }
     Object value = ((ExpressionEngine.Evaluated) evaluation).value();
     if (value instanceof Boolean matches) {
-      return matches
+      return matches.booleanValue()
           ? Optional.empty()
           : Optional.of("A condição é falsa para este evento.");
     }

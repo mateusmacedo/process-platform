@@ -44,8 +44,9 @@ class SetFieldLiteralTest {
   void theConverterRefusesNullArguments() {
     assertThrows(NullPointerException.class,
         () -> SetFieldLiteral.valueFor(null, "x"));
+    var text = field(CardFieldKind.TEXT);
     assertThrows(NullPointerException.class,
-        () -> SetFieldLiteral.valueFor(field(CardFieldKind.TEXT), null));
+        () -> SetFieldLiteral.valueFor(text, null));
   }
 
   @Test
