@@ -35,6 +35,11 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  */
 final class WebhookItems {
 
+  private static final String WORKSPACE_ID = "workspaceId";
+  private static final String CREATED_AT = "createdAt";
+  private static final String LAST_STATUS_CODE = "lastStatusCode";
+  private static final String NEXT_ATTEMPT_AT = "nextAttemptAt";
+
   static final String TYPE = "type";
   static final String SUBSCRIPTION_TYPE = "webhook-subscription";
   static final String DELIVERY_TYPE = "webhook-delivery";
@@ -51,7 +56,7 @@ final class WebhookItems {
     item.put(SORT, text(IntegrationTable.subscriptionSort(value.id())));
     item.put(TYPE, text(SUBSCRIPTION_TYPE));
     item.put("id", text(value.id().value()));
-    item.put("workspaceId", text(value.workspace().value()));
+    item.put(WORKSPACE_ID, text(value.workspace().value()));
     item.put("name", text(definition.name()));
     item.put("url", text(definition.url().value()));
     item.put("events", AttributeValue.builder().ss(definition.events().stream()
@@ -64,7 +69,7 @@ final class WebhookItems {
         .bool(value.removalPending()).build());
     item.put("createdBy", text(value.createdBy().value()));
     item.put("updatedBy", text(value.updatedBy().value()));
-    item.put("createdAt", text(instant(value.createdAt())));
+    item.put(CREATED_AT, text(instant(value.createdAt())));
     item.put("updatedAt", text(instant(value.updatedAt())));
     return item;
   }
@@ -78,13 +83,13 @@ final class WebhookItems {
         item.get("name").s(), new WebhookUrl(item.get("url").s()), events,
         item.get("enabled").bool());
     return new WebhookSubscription(new WebhookId(item.get("id").s()),
-        new WorkspaceId(item.get("workspaceId").s()), definition,
+        new WorkspaceId(item.get(WORKSPACE_ID).s()), definition,
         item.get("secretRef").s(),
         Long.parseLong(item.get("revision").n()),
         item.get("removalPending").bool(),
         new PersonId(item.get("createdBy").s()),
         new PersonId(item.get("updatedBy").s()),
-        Instant.parse(item.get("createdAt").s()),
+        Instant.parse(item.get(CREATED_AT).s()),
         Instant.parse(item.get("updatedAt").s()));
   }
 
@@ -95,7 +100,7 @@ final class WebhookItems {
     item.put(SORT, text(IntegrationTable.deliverySort(value.id())));
     item.put(TYPE, text(DELIVERY_TYPE));
     item.put("id", text(value.id().value()));
-    item.put("workspaceId", text(value.workspace().value()));
+    item.put(WORKSPACE_ID, text(value.workspace().value()));
     item.put("webhookId", text(value.webhook().value()));
     item.put("eventId", text(value.eventId()));
     item.put("eventType", text(value.eventType().value()));
@@ -103,10 +108,10 @@ final class WebhookItems {
     item.put("data", text(value.data()));
     item.put("state", text(value.state().value()));
     item.put("attempts", number(value.attempts()));
-    item.put("createdAt", text(instant(value.createdAt())));
+    item.put(CREATED_AT, text(instant(value.createdAt())));
     item.put(TTL, number(value.createdAt()
         .plus(IntegrationTable.DELIVERY_RETENTION).getEpochSecond()));
-    putOptional(item, "lastStatusCode", value.lastStatusCode() == null
+    putOptional(item, LAST_STATUS_CODE, value.lastStatusCode() == null
         ? null
         : number(value.lastStatusCode()));
     putOptional(item, "lastResponseSummary",
@@ -117,7 +122,7 @@ final class WebhookItems {
         ? null
         : text(value.signature()));
     if (value.nextAttemptAt() != null) {
-      item.put("nextAttemptAt", text(instant(value.nextAttemptAt())));
+      item.put(NEXT_ATTEMPT_AT, text(instant(value.nextAttemptAt())));
       item.put(SCHEDULE_PARTITION, text(SCHEDULE_VALUE));
       item.put(SCHEDULE_SORT, text(instant(value.nextAttemptAt())));
     }
@@ -125,11 +130,11 @@ final class WebhookItems {
   }
 
   static WebhookDelivery toDelivery(Map<String, AttributeValue> item) {
-    Instant nextAttemptAt = item.containsKey("nextAttemptAt")
-        ? Instant.parse(item.get("nextAttemptAt").s())
+    Instant nextAttemptAt = item.containsKey(NEXT_ATTEMPT_AT)
+        ? Instant.parse(item.get(NEXT_ATTEMPT_AT).s())
         : null;
     return new WebhookDelivery(new DeliveryId(item.get("id").s()),
-        new WorkspaceId(item.get("workspaceId").s()),
+        new WorkspaceId(item.get(WORKSPACE_ID).s()),
         new WebhookId(item.get("webhookId").s()),
         item.get("eventId").s(),
         WebhookEvent.of(item.get("eventType").s()).orElseThrow(),
@@ -137,13 +142,13 @@ final class WebhookItems {
         item.get("data").s(),
         DeliveryState.of(item.get("state").s()),
         Integer.parseInt(item.get("attempts").n()),
-        item.containsKey("lastStatusCode")
-            ? Integer.valueOf(item.get("lastStatusCode").n())
+        item.containsKey(LAST_STATUS_CODE)
+            ? Integer.valueOf(item.get(LAST_STATUS_CODE).n())
             : null,
         optionalText(item, "lastResponseSummary"),
         optionalText(item, "signature"),
         nextAttemptAt,
-        Instant.parse(item.get("createdAt").s()));
+        Instant.parse(item.get(CREATED_AT).s()));
   }
 
   static Map<String, AttributeValue> receipt(IdempotencyReceipt value) {
@@ -153,7 +158,7 @@ final class WebhookItems {
     item.put(SORT, text(IntegrationTable.receiptSort(value.actor(),
         value.key())));
     item.put(TYPE, text(RECEIPT_TYPE));
-    item.put("workspaceId", text(value.workspace().value()));
+    item.put(WORKSPACE_ID, text(value.workspace().value()));
     item.put("actorId", text(value.actor().value()));
     item.put("key", text(value.key().value()));
     item.put("fingerprint", text(value.fingerprint()));
@@ -163,7 +168,7 @@ final class WebhookItems {
   }
 
   static IdempotencyReceipt toReceipt(Map<String, AttributeValue> item) {
-    return new IdempotencyReceipt(new WorkspaceId(item.get("workspaceId").s()),
+    return new IdempotencyReceipt(new WorkspaceId(item.get(WORKSPACE_ID).s()),
         new PersonId(item.get("actorId").s()),
         new IdempotencyKey(item.get("key").s()),
         item.get("fingerprint").s(), item.get("resultId").s(),

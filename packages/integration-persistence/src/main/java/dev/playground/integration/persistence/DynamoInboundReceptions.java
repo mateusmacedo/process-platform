@@ -31,7 +31,7 @@ public class DynamoInboundReceptions implements InboundReceptions {
   }
 
   @Override
-  public Uni<Void> record(WorkspaceId workspace, IntegrationId integration,
+  public Uni<Void> save(WorkspaceId workspace, IntegrationId integration,
       InboundReception reception) {
     String partition = IntegrationTable.receptionPartition(workspace,
         integration);

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static dev.playground.integration.persistence.TestAwait.awaitResult;
 
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.DeliveryState;
@@ -80,8 +81,8 @@ class DynamoWebhookDeliveryWritesTest {
     when(dynamo.client.putItem(any(PutItemRequest.class))).thenReturn(
         CompletableFuture.failedFuture(new IllegalStateException("rede")));
 
-    assertThrows(RuntimeException.class,
-        () -> adapter.createIfAbsent(pending).await().indefinitely());
+    var outcome = adapter.createIfAbsent(pending);
+    assertThrows(RuntimeException.class, () -> awaitResult(outcome));
   }
 
   @Test
@@ -129,4 +130,5 @@ class DynamoWebhookDeliveryWritesTest {
     verify(dynamo.client).query(captor.capture());
     return captor.getValue();
   }
+
 }

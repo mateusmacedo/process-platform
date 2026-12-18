@@ -32,6 +32,7 @@ public class DynamoWebhookSubscriptions implements WebhookSubscriptions {
 
   private static final String REVISION = "#revision";
   private static final String REMOVAL = "#removal";
+  private static final String REMOVAL_PENDING = "removalPending";
 
   private final DynamoDbAsyncClient dynamo;
   private final TableName table;
@@ -102,7 +103,7 @@ public class DynamoWebhookSubscriptions implements WebhookSubscriptions {
         .transactItems(
             put(WebhookItems.subscription(subscription),
                 REVISION + " = :expected AND " + REMOVAL + " = :notMarked",
-                Map.of(REVISION, "revision", REMOVAL, "removalPending"),
+                Map.of(REVISION, "revision", REMOVAL, REMOVAL_PENDING),
                 Map.of(":expected", IntegrationTable.number(expectedRevision),
                     ":notMarked",
                     AttributeValue.builder().bool(false).build())),
@@ -124,7 +125,7 @@ public class DynamoWebhookSubscriptions implements WebhookSubscriptions {
         .updateExpression("SET " + REMOVAL + " = :marked")
         .conditionExpression("attribute_exists(pk) AND " + REVISION
             + " = :expected")
-        .expressionAttributeNames(Map.of(REMOVAL, "removalPending",
+        .expressionAttributeNames(Map.of(REMOVAL, REMOVAL_PENDING,
             REVISION, "revision"))
         .expressionAttributeValues(Map.of(
             ":marked", AttributeValue.builder().bool(true).build(),
@@ -152,7 +153,7 @@ public class DynamoWebhookSubscriptions implements WebhookSubscriptions {
                         .workspacePartition(subscription.workspace()),
                     IntegrationTable.subscriptionSort(subscription.id())))
                 .conditionExpression(REMOVAL + " = :marked")
-                .expressionAttributeNames(Map.of(REMOVAL, "removalPending"))
+                .expressionAttributeNames(Map.of(REMOVAL, REMOVAL_PENDING))
                 .expressionAttributeValues(Map.of(":marked",
                     AttributeValue.builder().bool(true).build()))
                 .build()).build(),

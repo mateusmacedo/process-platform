@@ -42,7 +42,7 @@ class DynamoInboundReceptionsTest {
     when(dynamo.client.putItem(any(PutItemRequest.class))).thenReturn(
         CompletableFuture.completedFuture(PutItemResponse.builder().build()));
 
-    adapter.record(WORKSPACE, INTEGRATION, accepted).await().indefinitely();
+    adapter.save(WORKSPACE, INTEGRATION, accepted).await().indefinitely();
 
     ArgumentCaptor<PutItemRequest> captor = ArgumentCaptor
         .forClass(PutItemRequest.class);
@@ -58,7 +58,7 @@ class DynamoInboundReceptionsTest {
     when(dynamo.client.putItem(any(PutItemRequest.class))).thenReturn(
         CompletableFuture.completedFuture(PutItemResponse.builder().build()));
 
-    adapter.record(WORKSPACE, INTEGRATION, accepted).await().indefinitely();
+    adapter.save(WORKSPACE, INTEGRATION, accepted).await().indefinitely();
 
     ArgumentCaptor<PutItemRequest> captor = ArgumentCaptor
         .forClass(PutItemRequest.class);
