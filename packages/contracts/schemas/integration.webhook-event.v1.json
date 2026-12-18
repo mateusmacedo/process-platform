@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:playground:contracts:integration.webhook-event.v1",
+  "title": "integration.webhook-event.v1",
+  "description": "Envelope público de um webhook de saída do serviço de integrações: o corpo enviado a quem assina um evento da plataforma, com a assinatura nos cabeçalhos da Standard Webhooks.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "event",
+    "version",
+    "occurredAt",
+    "workspaceId",
+    "data"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "description": "Identificador estável da entrega, igual ao cabeçalho webhook-id. Um reenvio repete o mesmo id, para o destinatário reconhecer a repetição.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do envelope.",
+      "const": "integration.webhook-event.v1"
+    },
+    "event": {
+      "description": "Tipo do evento de origem, sem a versão do esquema: card.created, card.moved, task.decided ou run.closed.",
+      "type": "string",
+      "enum": ["card.created", "card.moved", "task.decided", "run.closed"]
+    },
+    "version": {
+      "description": "Versão do esquema do evento de origem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurredAt": {
+      "description": "Instante do fato de origem, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "workspaceId": {
+      "description": "Workspace do fato.",
+      "type": "string",
+      "minLength": 1
+    },
+    "data": {
+      "description": "Corpo do evento de origem, como o barramento o publicou.",
+      "type": "object"
+    }
+  }
+}
