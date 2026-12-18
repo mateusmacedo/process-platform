@@ -18,6 +18,7 @@ dependencies {
   implementation project(':board-core')
   implementation project(':board-persistence')
   implementation project(':outbox')
+  implementation project(':process-cel')
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-eventbridge'
   implementation 'software.amazon.awssdk:netty-nio-client'
   implementation 'io.quarkus:quarkus-amazon-lambda'

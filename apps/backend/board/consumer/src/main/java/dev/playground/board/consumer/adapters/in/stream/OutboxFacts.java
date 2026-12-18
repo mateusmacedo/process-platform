@@ -5,9 +5,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.application.service.AdmitCapacityWaits;
-import dev.playground.board.core.application.service.FollowDoneChildren;
 import dev.playground.board.core.application.service.Handling;
-import dev.playground.board.core.application.service.Reaction;
+import dev.playground.board.core.application.service.RunAutomations;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.WorkspaceId;
@@ -45,23 +44,27 @@ public class OutboxFacts implements Changes {
   static final String LIMIT_SET = "column.wip-limit-set.v1";
   static final String LIMIT_REMOVED = "column.wip-limit-removed.v1";
   static final String WAIT_RETRIED = "card.capacity-wait-retried.v1";
+  static final String CREATED = "card.created.v1";
   private static final Set<String> READ = Set.of(MOVED, ARCHIVED, LIMIT_SET,
-      LIMIT_REMOVED, WAIT_RETRIED);
+      LIMIT_REMOVED, WAIT_RETRIED, CREATED);
+  private static final Set<String> AUTOMATED = Set.of(CREATED, MOVED, ARCHIVED);
+  /** Os tipos de cartão que as automações ouvem são todos da versão 1. */
+  private static final int VERSION = 1;
   private static final Set<BoardError.Code> DISPUTES = Set.of(
       BoardError.Code.CONFLICT, BoardError.Code.PRECONDITION_FAILED);
   private static final String OUTBOX_SORT_KEY = "EVENT";
   private static final String OUTBOX_PARTITION = "#OUTBOX#";
   private static final Logger LOG = Logger.getLogger(OutboxFacts.class);
 
-  private final FollowDoneChildren followDoneChildren;
   private final AdmitCapacityWaits admitCapacityWaits;
+  private final RunAutomations runAutomations;
   private final ObjectMapper json;
 
   @Inject
-  public OutboxFacts(FollowDoneChildren followDoneChildren,
-      AdmitCapacityWaits admitCapacityWaits, ObjectMapper json) {
-    this.followDoneChildren = Objects.requireNonNull(followDoneChildren,
-        "followDoneChildren");
+  public OutboxFacts(AdmitCapacityWaits admitCapacityWaits,
+      RunAutomations runAutomations, ObjectMapper json) {
+    this.runAutomations = Objects.requireNonNull(runAutomations,
+        "runAutomations");
     this.admitCapacityWaits = Objects.requireNonNull(admitCapacityWaits,
         "admitCapacityWaits");
     this.json = Objects.requireNonNull(json, "json");
@@ -77,7 +80,7 @@ public class OutboxFacts implements Changes {
       return Uni.createFrom().voidItem();
     }
     OutboxFact fact = read.get();
-    return followed(fact, change).chain(() -> admitted(fact, change));
+    return admitted(fact, change).chain(() -> automated(fact));
   }
 
   private static boolean isOutboxInsert(ChangeRecord change) {
@@ -93,7 +96,8 @@ public class OutboxFacts implements Changes {
     if (type.isEmpty() || !READ.contains(type.get())) {
       return Optional.empty();
     }
-    Optional<String> eventId = filled(change, "eventId");
+    Optional<String> eventId = filled(change, "eventId")
+        .filter(OutboxFacts::isIdempotencyKey);
     Optional<String> workspaceId = filled(change, "workspaceId");
     Optional<String> aggregateId = filled(change, "aggregateId");
     Optional<String> correlationId = filled(change, "correlationId");
@@ -108,7 +112,21 @@ public class OutboxFacts implements Changes {
     }
     return Optional.of(new OutboxFact(eventId.get(), type.get(),
         workspaceId.get(), aggregateId.get(), correlationId.get(),
-        body.get()));
+        body.get(), change.integer("chainDepth"),
+        change.text("automationId").orElse(null)));
+  }
+
+  /**
+   * WHY: o id do evento vira chave de efeito e de idempotência; um id que o
+   * núcleo recusa descarta o fato na leitura, como o caminho da política fazia.
+   */
+  private static boolean isIdempotencyKey(String value) {
+    try {
+      new IdempotencyKey(value);
+      return true;
+    } catch (BoardError | IllegalArgumentException invalid) {
+      return false;
+    }
   }
 
   private static Optional<String> filled(ChangeRecord change,
@@ -120,41 +138,6 @@ public class OutboxFacts implements Changes {
     try {
       return Optional.of(json.readTree(body));
     } catch (JsonProcessingException malformed) {
-      return Optional.empty();
-    }
-  }
-
-  private Uni<Void> followed(OutboxFact fact, ChangeRecord change) {
-    if (!followsChildren(fact)) {
-      return Uni.createFrom().voidItem();
-    }
-    Optional<FollowDoneChildren.Command> command = followCommandOf(fact,
-        change);
-    if (command.isEmpty()) {
-      return Uni.createFrom().voidItem();
-    }
-    return followDoneChildren.execute(command.get())
-        .invoke(reaction -> logged(fact, reaction)).replaceWithVoid();
-  }
-
-  private static boolean followsChildren(OutboxFact fact) {
-    if (MOVED.equals(fact.type())) {
-      return fact.changesColumn();
-    }
-    return ARCHIVED.equals(fact.type()) && fact.isChosenRoot();
-  }
-
-  private static Optional<FollowDoneChildren.Command> followCommandOf(
-      OutboxFact fact, ChangeRecord change) {
-    try {
-      return Optional.of(new FollowDoneChildren.Command(
-          new WorkspaceId(fact.workspaceId()),
-          new CardId(fact.aggregateId()), new IdempotencyKey(fact.eventId()),
-          fact.correlationId()));
-    } catch (BoardError | IllegalArgumentException invalid) {
-      LOG.warnf("Malformed outbox fact discarded sequenceNumber=%s"
-          + " eventId=%s reason=%s", change.sequenceNumber(), fact.eventId(),
-          invalid.getMessage());
       return Optional.empty();
     }
   }
@@ -177,6 +160,47 @@ public class OutboxFacts implements Changes {
         }).replaceWithVoid();
   }
 
+  /**
+   * Roda as automações do quadro para o cartão do fato. Só a falha de
+   * infraestrutura sobe; a falha de regra vira resultado da execução.
+   */
+  private Uni<Void> automated(OutboxFact fact) {
+    if (!AUTOMATED.contains(fact.type()) || !firesAutomations(fact)) {
+      return Uni.createFrom().voidItem();
+    }
+    RunAutomations.Trigger trigger = new RunAutomations.Trigger(
+        fact.eventId(), eventNameOf(fact.type()), VERSION,
+        fact.correlationId(), fact.chainDepth(),
+        Optional.ofNullable(fact.automationId()),
+        Optional.of(new CardId(fact.aggregateId())));
+    return runAutomations.execute(new RunAutomations.Command(
+        new WorkspaceId(fact.workspaceId()), Optional.empty(), trigger))
+        .invoke(runs -> LOG.infof("Automations ran eventId=%s type=%s"
+            + " executions=%d", fact.eventId(), fact.type(), runs.size()))
+        .replaceWithVoid();
+  }
+
+  /**
+   * WHY: o gatilho {@code card.moved} é a troca de coluna; reordenar dentro da
+   * mesma coluna não dispara automação. O {@code card.archived} é só do cartão
+   * escolhido: os descendentes que saem junto não disparam, como a política
+   * antiga fazia.
+   */
+  static boolean firesAutomations(OutboxFact fact) {
+    if (MOVED.equals(fact.type())) {
+      return fact.changesColumn();
+    }
+    if (ARCHIVED.equals(fact.type())) {
+      return fact.isChosenRoot();
+    }
+    return true;
+  }
+
+  /** O nome do evento sem a versão: {@code card.moved.v1} é {@code card.moved}. */
+  static String eventNameOf(String type) {
+    return type.substring(0, type.lastIndexOf(".v"));
+  }
+
   private static boolean isDispute(Throwable failure) {
     return failure instanceof BoardError error
         && DISPUTES.contains(error.code());
@@ -191,16 +215,4 @@ public class OutboxFacts implements Changes {
     }
   }
 
-  private static void logged(OutboxFact fact, Reaction reaction) {
-    if (reaction.kind() == Reaction.Kind.MOVED) {
-      LOG.infof("Parent card followed its children to the done column"
-          + " eventId=%s childId=%s parentId=%s", fact.eventId(),
-          fact.aggregateId(), reaction.moved().get().card().id().value());
-    }
-    if (reaction.kind() == Reaction.Kind.REFUSED) {
-      LOG.infof("Parent card stayed: the board refused the move eventId=%s"
-          + " childId=%s code=%s", fact.eventId(), fact.aggregateId(),
-          reaction.refusal().get().code().value());
-    }
-  }
 }

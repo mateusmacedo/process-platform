@@ -1,5 +1,7 @@
 package dev.playground.board.consumer.adapters.in.queue;
 
+import dev.playground.board.consumer.AutomationRunsStub;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -162,7 +164,7 @@ class CommandsHandlerObservabilityTest {
         .item(new Handling(Handling.Kind.APPLIED, "moved")));
     InboxCommands inbox = new InboxCommands(applyMilestone,
         mock(CloseCardRun.class), mock(ReleaseDelegatedSteps.class),
-        mock(FinishDelegatedCard.class));
+        mock(FinishDelegatedCard.class), AutomationRunsStub.none());
 
     inbox.apply(InboxMessage.of("msg-1", event(MILESTONE, null))
         .orElseThrow()).await().indefinitely();

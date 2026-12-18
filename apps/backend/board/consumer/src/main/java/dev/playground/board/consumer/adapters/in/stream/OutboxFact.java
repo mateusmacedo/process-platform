@@ -5,7 +5,8 @@ import java.util.Optional;
 
 /** O envelope de um fato da outbox que chegou pelo stream, com o corpo lido. */
 record OutboxFact(String eventId, String type, String workspaceId,
-    String aggregateId, String correlationId, JsonNode body) {
+    String aggregateId, String correlationId, JsonNode body, int chainDepth,
+    String automationId) {
 
   /** O texto do campo do corpo, vazio quando ele falta ou está em branco. */
   Optional<String> text(String field) {

@@ -15,7 +15,8 @@ import java.util.Optional;
  */
 public record InboxMessage(String messageId, String type, String eventId,
     String workspaceId, String correlationId, long aggregateVersion,
-    Optional<Instant> occurredAt, JsonNode body) {
+    Optional<Instant> occurredAt, JsonNode body, int chainDepth,
+    Optional<String> automationId) {
 
   public InboxMessage {
     Objects.requireNonNull(messageId, "messageId");
@@ -25,13 +26,14 @@ public record InboxMessage(String messageId, String type, String eventId,
     Objects.requireNonNull(correlationId, "correlationId");
     Objects.requireNonNull(occurredAt, "occurredAt");
     Objects.requireNonNull(body, "body");
+    Objects.requireNonNull(automationId, "automationId");
   }
 
   /** A mensagem sem a revisão nem o instante do fato. */
   public InboxMessage(String messageId, String type, String eventId,
       String workspaceId, String correlationId, JsonNode body) {
     this(messageId, type, eventId, workspaceId, correlationId, 0,
-        Optional.empty(), body);
+        Optional.empty(), body, 0, Optional.empty());
   }
 
   /**
@@ -53,7 +55,16 @@ public record InboxMessage(String messageId, String type, String eventId,
     }
     return Optional.of(new InboxMessage(messageId, type, eventId, workspaceId,
         correlationId, Math.max(0, detail.path("aggregateVersion").asLong(0)),
-        instantOf(detail.path("occurredAt").asText("")), body));
+        instantOf(detail.path("occurredAt").asText("")), body,
+        Math.max(0, detail.path("chainDepth").asInt(0)),
+        automationIdOf(detail)));
+  }
+
+  private static Optional<String> automationIdOf(JsonNode detail) {
+    String automationId = detail.path("automationId").asText("");
+    return automationId.isBlank()
+        ? Optional.empty()
+        : Optional.of(automationId);
   }
 
   private static Optional<Instant> instantOf(String text) {

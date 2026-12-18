@@ -37,6 +37,12 @@ public record ChangeRecord(String sequenceNumber, String eventName,
     return INSERT.equals(eventName);
   }
 
+  /** O número do atributo da imagem nova, zero quando ele falta ou não é número. */
+  public int integer(String attribute) {
+    JsonNode value = newImage.path(attribute).path("N");
+    return value.isTextual() ? Integer.parseInt(value.asText()) : 0;
+  }
+
   /** O texto do atributo da imagem nova, vazio quando ele falta ou não é texto. */
   public Optional<String> text(String attribute) {
     JsonNode value = newImage.path(attribute).path("S");

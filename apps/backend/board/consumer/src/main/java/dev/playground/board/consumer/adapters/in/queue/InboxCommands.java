@@ -2,11 +2,15 @@ package dev.playground.board.consumer.adapters.in.queue;
 
 import dev.playground.board.core.application.service.ApplyMilestone;
 import dev.playground.board.core.application.service.CloseCardRun;
+import dev.playground.board.core.application.service.CreateCardFromIntegration;
 import dev.playground.board.core.application.service.Delivery;
 import dev.playground.board.core.application.service.FinishDelegatedCard;
 import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
+import dev.playground.board.core.application.service.RunAutomations;
 import dev.playground.board.core.application.service.Handling;
+import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.RunCause;
 import dev.playground.board.core.domain.model.RunId;
@@ -17,6 +21,7 @@ import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * As mensagens que a {@code board-inbox} recebe (ADR 0040), cada uma no caso
@@ -30,6 +35,7 @@ import java.util.Objects;
 public class InboxCommands implements Inbox {
 
   static final String MILESTONE_REQUESTED = "card.milestone-requested.v1";
+  static final String CARD_CREATE_REQUESTED = "card.create-requested.v1";
   static final String RUN_CLOSED = "run.closed.v1";
   static final String TASK_DECIDED = "task.decided.v1";
 
@@ -37,11 +43,21 @@ public class InboxCommands implements Inbox {
   private final CloseCardRun closeCardRun;
   private final ReleaseDelegatedSteps releaseDelegatedSteps;
   private final FinishDelegatedCard finishDelegatedCard;
+  private final RunAutomations runAutomations;
+
+  /**
+   * WHY: injetado por campo para que os construtores existentes, usados pelos
+   * testes de outras mensagens, continuem os mesmos.
+   */
+  @Inject
+  CreateCardFromIntegration createCardFromIntegration;
 
   @Inject
   public InboxCommands(ApplyMilestone applyMilestone,
       CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
-      FinishDelegatedCard finishDelegatedCard) {
+      FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations) {
+    this.runAutomations = Objects.requireNonNull(runAutomations,
+        "runAutomations");
     this.applyMilestone = Objects.requireNonNull(applyMilestone,
         "applyMilestone");
     this.closeCardRun = Objects.requireNonNull(closeCardRun, "closeCardRun");
@@ -55,6 +71,7 @@ public class InboxCommands implements Inbox {
   public Uni<Handling> apply(InboxMessage message) {
     return switch (message.type()) {
       case MILESTONE_REQUESTED -> milestone(message);
+      case CARD_CREATE_REQUESTED -> createFromIntegration(message);
       case RUN_CLOSED -> closed(message);
       case TASK_DECIDED -> decided(message);
       default -> Uni.createFrom().failure(new MalformedMessage(
@@ -71,6 +88,28 @@ public class InboxCommands implements Inbox {
         .flatMap(applyMilestone::execute);
   }
 
+  /**
+   * WHY: o corpo de outro workspace é recusa, e não falha: a mensagem é
+   * reconhecida e não volta para a fila.
+   */
+  private Uni<Handling> createFromIntegration(InboxMessage message) {
+    if (!message.workspaceId().equals(message.text("workspaceId"))) {
+      return Uni.createFrom().item(new Handling(Handling.Kind.REFUSED,
+          "workspace_mismatch"));
+    }
+    return Uni.createFrom()
+        .item(() -> new CreateCardFromIntegration.Command(
+            new WorkspaceId(message.workspaceId()),
+            new BoardId(required(message, "boardId")),
+            new ColumnId(required(message, "columnId")),
+            required(message, "integrationId"),
+            required(message, "senderKey"),
+            required(message, "title"),
+            message.text("description"),
+            message.correlationId()))
+        .flatMap(createCardFromIntegration::execute);
+  }
+
   private Uni<Handling> closed(InboxMessage message) {
     return Uni.createFrom()
         .item(() -> new CloseCardRun.Command(deliveryOf(message),
@@ -83,7 +122,9 @@ public class InboxCommands implements Inbox {
             .flatMap(owner -> releaseDelegatedSteps
                 .execute(new ReleaseDelegatedSteps.Command(close.delivery(),
                     close.run(), close.card(), close.cause()))
-                .map(children -> both(owner, children))));
+                .map(children -> both(owner, children)))
+            .flatMap(handled -> automated(message, RUN_CLOSED,
+                Optional.of(close.card()), handled)));
   }
 
   /**
@@ -98,15 +139,45 @@ public class InboxCommands implements Inbox {
         "owner: " + owner.detail() + "; children: " + children.detail());
   }
 
+  /**
+   * A decisão leva o cartão da delegação que o board guarda para a tarefa, lido
+   * antes de a etapa fechar, porque fechar a etapa desfaz a delegação.
+   */
   private Uni<Handling> decided(InboxMessage message) {
+    TaskId task = new TaskId(message.text("taskId"));
+    return runAutomations.delegatedCard(
+        new WorkspaceId(message.workspaceId()), task)
+        .flatMap(card -> finished(message, task)
+            .flatMap(handled -> automated(message, TASK_DECIDED, card,
+                handled)));
+  }
+
+  private Uni<Handling> finished(InboxMessage message, TaskId task) {
     return Uni.createFrom()
-        .item(() -> new FinishDelegatedCard.Command(deliveryOf(message),
-            new TaskId(message.text("taskId")),
+        .item(() -> new FinishDelegatedCard.Command(deliveryOf(message), task,
             TaskAction.of(message.text("action"))
                 .orElseThrow(() -> new MalformedMessage(
                     "ação de decisão desconhecida")),
             message.flag("interrupting", true)))
         .flatMap(finishDelegatedCard::execute);
+  }
+
+  /** Roda as automações do evento e devolve o desfecho do comando. */
+  private Uni<Handling> automated(InboxMessage message, String type,
+      Optional<CardId> card, Handling handled) {
+    if (card.isEmpty()) {
+      return Uni.createFrom().item(handled);
+    }
+    String name = type.substring(0, type.lastIndexOf(".v"));
+    Optional<String> cause = RUN_CLOSED.equals(type)
+        ? Optional.of(message.text("cause"))
+        : Optional.empty();
+    RunAutomations.Trigger trigger = new RunAutomations.Trigger(
+        message.eventId(), name, 1, message.correlationId(),
+        message.chainDepth(), message.automationId(), card, cause);
+    return runAutomations.execute(new RunAutomations.Command(
+        new WorkspaceId(message.workspaceId()), Optional.empty(), trigger))
+        .replaceWith(handled);
   }
 
   private static Delivery deliveryOf(InboxMessage message) {

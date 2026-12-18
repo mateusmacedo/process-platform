@@ -195,6 +195,15 @@ functions:
     events:
       - schedule: rate(1 minute)
 
+  schedule-sweep:
+    handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
+    package:
+      artifact: build/function.zip
+    environment:
+      QUARKUS_LAMBDA_HANDLER: schedule-sweep
+    events:
+      - schedule: rate(1 minute)
+
   commands:
     handler: io.quarkus.amazon.lambda.runtime.QuarkusStreamHandler::handleRequest
     package:
