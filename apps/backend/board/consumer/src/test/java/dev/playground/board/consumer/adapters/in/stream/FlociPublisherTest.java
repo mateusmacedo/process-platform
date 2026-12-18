@@ -79,8 +79,10 @@ import software.amazon.awssdk.services.dynamodb.model.Shard;
 import software.amazon.awssdk.services.dynamodb.model.ShardIteratorType;
 import software.amazon.awssdk.services.dynamodb.streams.DynamoDbStreamsAsyncClient;
 import software.amazon.awssdk.services.eventbridge.EventBridgeAsyncClient;
+import software.amazon.awssdk.services.eventbridge.model.Target;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.model.Message;
+import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
 
 /**
  * O publicador e a varredura da outbox contra o Floci, sem implantar nada:
@@ -96,13 +98,18 @@ import software.amazon.awssdk.services.sqs.model.Message;
  * {@link FlociFollowChildrenTest}, porque o consumidor só tem o runtime da
  * Lambda. A fila é lida com visibilidade de 1 s, para a mensagem de outro
  * teste voltar logo para quem a espera, e só a deste teste é apagada.
+ *
+ * <p>
+ * WHY: o teste da varredura não lê a {@code run-inbox} real, porque o
+ * run-worker implantado consome essa fila e apaga a mensagem antes do teste; o
+ * evento chega a uma fila temporária ligada ao barramento por uma regra de
+ * teste, que é apagada no fim.
  */
 @Tag("floci")
 class FlociPublisherTest {
 
   private static final String TABLE = "playground-local-board";
   private static final String BUS = "playground-local-domain";
-  private static final String INBOX = "playground-local-run-inbox";
   private static final String START = "run.start-requested.v1";
   private static final URI FLOCI = URI.create("http://localhost:4566");
   private static final Duration PATIENCE = Duration.ofSeconds(60);
@@ -173,40 +180,48 @@ class FlociPublisherTest {
     Contracts contracts = contracts();
     CardId card = card(contracts);
     List<String> iterators = latestIterators();
+    TemporaryStartInbox inbox = startInbox();
+    try {
+      move(card, contracts.review());
+      List<Record> delivered = recordsUntilTheStart(iterators, card);
+      String eventId = startOf(card);
 
-    move(card, contracts.review());
-    List<Record> delivered = recordsUntilTheStart(iterators, card);
-    String eventId = startOf(card);
-
-    assertEquals(0, handle(delivered).path("batchItemFailures").size());
-    JsonNode message = messageInTheInbox(eventId);
-    assertEquals(START, message.path("detail-type").asText());
-    assertEquals("dev.playground.board", message.path("source").asText());
-    JsonNode detail = message.path("detail");
-    assertEquals(workspace.value(), detail.path("workspaceId").asText());
-    assertEquals(card.value(), detail.path("aggregateId").asText());
-    assertEquals(card.value(), detail.path("body").path("cardId").asText());
-    assertEquals("contract-review",
-        detail.path("body").path("bindingKey").asText());
-    assertEquals("column", detail.path("body").path("trigger").asText());
-    assertFalse(isPending(eventId));
+      assertEquals(0, handle(delivered).path("batchItemFailures").size());
+      JsonNode message = messageIn(inbox.queueUrl(), eventId);
+      assertEquals(START, message.path("detail-type").asText());
+      assertEquals("dev.playground.board", message.path("source").asText());
+      JsonNode detail = message.path("detail");
+      assertEquals(workspace.value(), detail.path("workspaceId").asText());
+      assertEquals(card.value(), detail.path("aggregateId").asText());
+      assertEquals(card.value(), detail.path("body").path("cardId").asText());
+      assertEquals("contract-review",
+          detail.path("body").path("bindingKey").asText());
+      assertEquals("column", detail.path("body").path("trigger").asText());
+      assertFalse(isPending(eventId));
+    } finally {
+      removeStartInbox(inbox);
+    }
   }
 
   @Test
   void sendsTheStartThatThePublisherMissedThroughTheSweep() {
     Contracts contracts = contracts();
     CardId card = card(contracts);
+    TemporaryStartInbox inbox = startInbox();
+    try {
+      move(card, contracts.review());
+      String eventId = startOf(card);
+      assertTrue(isPending(eventId),
+          "o item já saiu do índice: um publicador implantado no Floci o pegou");
 
-    move(card, contracts.review());
-    String eventId = startOf(card);
-    assertTrue(isPending(eventId),
-        "o item já saiu do índice: um publicador implantado no Floci o pegou");
+      sweepUntilSent(eventId);
 
-    sweepUntilSent(eventId);
-
-    JsonNode detail = messageInTheInbox(eventId).path("detail");
-    assertEquals(card.value(), detail.path("body").path("cardId").asText());
-    assertFalse(isPending(eventId));
+      JsonNode detail = messageIn(inbox.queueUrl(), eventId).path("detail");
+      assertEquals(card.value(), detail.path("body").path("cardId").asText());
+      assertFalse(isPending(eventId));
+    } finally {
+      removeStartInbox(inbox);
+    }
   }
 
   /**
@@ -294,10 +309,8 @@ class FlociPublisherTest {
     return item.containsKey("gsi3pk");
   }
 
-  /** A mensagem do evento na fila de entrada do {@code run}, apagada dela. */
-  private JsonNode messageInTheInbox(String eventId) {
-    String queueUrl = awaited(sqs.getQueueUrl(request -> request
-        .queueName(INBOX))).queueUrl();
+  /** A mensagem do evento na fila dada, apagada dela. */
+  private JsonNode messageIn(String queueUrl, String eventId) {
     long deadline = System.nanoTime() + WAIT.toNanos();
     while (System.nanoTime() < deadline) {
       List<Message> received = awaited(sqs.receiveMessage(request -> request
@@ -313,7 +326,57 @@ class FlociPublisherTest {
       }
     }
     throw new AssertionError("o evento " + eventId + " não chegou à fila "
-        + INBOX);
+        + queueUrl);
+  }
+
+  /**
+   * WHY: o run-worker implantado consome a run-inbox, então a mensagem real
+   * some antes do teste; a fila temporária recebe o mesmo tipo de evento
+   * pela regra de teste, e só ela é apagada.
+   */
+  private TemporaryStartInbox startInbox() {
+    String name = "publisher-start-" + UUID.randomUUID().toString()
+        .substring(0, 8);
+    String ruleArn = awaited(events.putRule(request -> request.name(name)
+        .eventBusName(BUS).eventPattern(startPattern()))).ruleArn();
+    String queueUrl = awaited(sqs.createQueue(request -> request
+        .queueName(name).attributes(Map.of(QueueAttributeName.POLICY,
+            startQueuePolicy(name, ruleArn)))))
+        .queueUrl();
+    awaited(events.putTargets(request -> request.eventBusName(BUS).rule(name)
+        .targets(Target.builder().id("temp").arn(arnOf(queueUrl)).build())));
+    return new TemporaryStartInbox(name, queueUrl);
+  }
+
+  private void removeStartInbox(TemporaryStartInbox inbox) {
+    awaited(events.removeTargets(request -> request.eventBusName(BUS)
+        .rule(inbox.name()).ids("temp")));
+    awaited(events.deleteRule(request -> request.eventBusName(BUS)
+        .name(inbox.name())));
+    awaited(sqs.deleteQueue(request -> request.queueUrl(inbox.queueUrl())));
+  }
+
+  private String startPattern() {
+    return "{\"detail-type\":[\"" + START
+        + "\"],\"detail\":{\"workspaceId\":[\""
+        + workspace.value() + "\"]}}";
+  }
+
+  private static String startQueuePolicy(String name, String ruleArn) {
+    return "{\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":"
+        + "\"events.amazonaws.com\"},\"Action\":\"sqs:SendMessage\","
+        + "\"Resource\":\"arn:aws:sqs:us-east-1:000000000000:" + name + "\","
+        + "\"Condition\":{\"ArnEquals\":{\"aws:SourceArn\":\"" + ruleArn
+        + "\"}}}]}";
+  }
+
+  private String arnOf(String queueUrl) {
+    return awaited(sqs.getQueueAttributes(request -> request.queueUrl(queueUrl)
+        .attributeNames(QueueAttributeName.QUEUE_ARN))).attributes()
+        .get(QueueAttributeName.QUEUE_ARN);
+  }
+
+  private record TemporaryStartInbox(String name, String queueUrl) {
   }
 
   private static JsonNode parsed(String body) {

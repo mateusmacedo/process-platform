@@ -1,5 +1,7 @@
 package dev.playground.board.consumer.adapters.in.stream;
 
+import dev.playground.board.consumer.AutomationRunsStub;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -15,8 +17,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.application.service.AdmitCapacityWaits;
+import dev.playground.board.core.application.service.RunAutomations;
 import dev.playground.board.core.application.service.CardView;
-import dev.playground.board.core.application.service.FollowDoneChildren;
 import dev.playground.board.core.application.service.Handling;
 import dev.playground.board.core.application.service.Reaction;
 import dev.playground.board.core.domain.model.BoardId;
@@ -45,14 +47,12 @@ class OutboxFactsTest {
   private static final String EVENT = "8f8c1a52-7c1e-4a6e-9a51-1c2f6c1f0a01";
   private static final Duration TIMEOUT = Duration.ofSeconds(1);
 
-  private final FollowDoneChildren follow = mock(FollowDoneChildren.class);
   private final AdmitCapacityWaits admit = mock(AdmitCapacityWaits.class);
-  private final OutboxFacts facts = new OutboxFacts(follow, admit, JSON);
+  private final RunAutomations runs = AutomationRunsStub.none();
+  private final OutboxFacts facts = new OutboxFacts(admit, runs, JSON);
 
   @BeforeEach
   void answerWithNothingToDo() {
-    when(follow.execute(any())).thenReturn(Uni.createFrom().item(
-        new Reaction(Reaction.Kind.NONE, Optional.empty(), Optional.empty())));
     when(admit.execute(any())).thenReturn(
         Uni.createFrom().item(new Handling(Handling.Kind.IGNORED, "none")));
   }
@@ -89,69 +89,19 @@ class OutboxFactsTest {
     assertNull(facts.apply(change).await().atMost(TIMEOUT));
   }
 
-  private FollowDoneChildren.Command sentCommand() {
-    ArgumentCaptor<FollowDoneChildren.Command> sent = ArgumentCaptor
-        .forClass(FollowDoneChildren.Command.class);
-    verify(follow).execute(sent.capture());
+  @Test
+  void requiresTheAdmissionAndTheReader() {
+    assertThrows(NullPointerException.class,
+        () -> new OutboxFacts(null, AutomationRunsStub.none(), JSON));
+    assertThrows(NullPointerException.class,
+        () -> new OutboxFacts(admit, AutomationRunsStub.none(), null));
+  }
+
+  private AdmitCapacityWaits.Command sentAdmission() {
+    ArgumentCaptor<AdmitCapacityWaits.Command> sent = ArgumentCaptor
+        .forClass(AdmitCapacityWaits.Command.class);
+    verify(admit).execute(sent.capture());
     return sent.getValue();
-  }
-
-  private static CardView movedParent() {
-    Card parent = new Card(new CardId("card-p"), new BoardId("b-1"),
-        new ColumnId("c-done"), 1, Position.first(), "Mudança", "",
-        Optional.empty(), CardFieldValues.none(), List.of(), Optional.empty(),
-        Checklist.none(), Optional.empty(), Optional.empty(), List.of(),
-        ChildCounts.none(), 0, new Revision(2));
-    return new CardView(parent, "QD-1", List.of(), 0);
-  }
-
-  @Test
-  void sendsTheChildThatChangedColumnToThePolicyWithTheFactCause() {
-    apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
-
-    FollowDoneChildren.Command command = sentCommand();
-    assertEquals(new WorkspaceId("w-1"), command.workspace());
-    assertEquals(new CardId("card-c"), command.child());
-    assertEquals(new IdempotencyKey(EVENT), command.cause());
-    assertEquals("correlation-9", command.correlationId());
-  }
-
-  @Test
-  void ignoresTheMoveInsideTheSameColumn() {
-    apply(inserted(outbox(OutboxFacts.MOVED, moved("c-done", "c-done"))));
-
-    verify(follow, never()).execute(any());
-  }
-
-  @Test
-  void sendsTheArchivedCardThatWasChosenButNotItsDescendants() {
-    apply(inserted(outbox(OutboxFacts.ARCHIVED,
-        "{\"columnId\":\"c-todo\",\"with\":null}")));
-    apply(inserted(outbox(OutboxFacts.ARCHIVED, "{\"columnId\":\"c-todo\","
-        + "\"with\":{\"cardId\":\"card-r\",\"title\":\"Raiz\"}}")));
-    apply(inserted(outbox(OutboxFacts.ARCHIVED, "{\"columnId\":\"c-todo\"}")));
-
-    verify(follow, times(2)).execute(any());
-  }
-
-  @Test
-  void ignoresWhatIsNotTheInsertOfAFactThePolicyFollows() {
-    apply(inserted(outbox("card.created.v1", "{}")));
-    apply(new ChangeRecord("101", "MODIFY",
-        outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
-    ObjectNode card = outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"));
-    text(card, "sk", "CARD");
-    apply(inserted(card));
-    ObjectNode activity = outbox(OutboxFacts.MOVED,
-        moved("c-doing", "c-done"));
-    text(activity, "pk", "WS#w-1#CARD#card-c");
-    apply(inserted(activity));
-    ObjectNode untyped = outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"));
-    untyped.remove("type");
-    apply(inserted(untyped));
-    apply(inserted(JSON.createObjectNode()));
-
-    verify(follow, never()).execute(any());
   }
 
   @Test
@@ -170,51 +120,28 @@ class OutboxFactsTest {
     text(invalidKey, "eventId", "event with spaces");
     apply(inserted(invalidKey));
 
-    verify(follow, never()).execute(any());
+    verify(admit, never()).execute(any());
+    verify(runs, never()).execute(any());
   }
 
   @Test
-  void completesAfterThePolicyMovedOrWasRefused() {
-    when(follow.execute(any())).thenReturn(
-        Uni.createFrom().item(new Reaction(Reaction.Kind.MOVED,
-            Optional.of(movedParent()), Optional.empty())),
-        Uni.createFrom()
-            .item(new Reaction(Reaction.Kind.REFUSED, Optional.empty(),
-                Optional.of(BoardError.cardBlocked("bloqueado")))));
+  void ignoresWhatIsNotTheInsertOfAFactThePolicyFollows() {
+    apply(new ChangeRecord("101", "MODIFY",
+        outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
+    ObjectNode card = outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"));
+    text(card, "sk", "CARD");
+    apply(inserted(card));
+    ObjectNode activity = outbox(OutboxFacts.MOVED,
+        moved("c-doing", "c-done"));
+    text(activity, "pk", "WS#w-1#CARD#card-c");
+    apply(inserted(activity));
+    ObjectNode untyped = outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"));
+    untyped.remove("type");
+    apply(inserted(untyped));
+    apply(inserted(JSON.createObjectNode()));
 
-    apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
-    apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
-
-    verify(follow, times(2)).execute(any());
-  }
-
-  @Test
-  void failsTheRecordWhenThePolicyFails() {
-    when(follow.execute(any())).thenReturn(
-        Uni.createFrom().failure(BoardError.conflict("ocupado")));
-
-    ChangeRecord change = inserted(
-        outbox(OutboxFacts.MOVED, moved("c-doing", "c-done")));
-
-    assertThrows(BoardError.class,
-        () -> facts.apply(change).await().atMost(TIMEOUT));
-  }
-
-  @Test
-  void requiresThePolicyTheAdmissionAndTheReader() {
-    assertThrows(NullPointerException.class,
-        () -> new OutboxFacts(null, admit, JSON));
-    assertThrows(NullPointerException.class,
-        () -> new OutboxFacts(follow, null, JSON));
-    assertThrows(NullPointerException.class,
-        () -> new OutboxFacts(follow, admit, null));
-  }
-
-  private AdmitCapacityWaits.Command sentAdmission() {
-    ArgumentCaptor<AdmitCapacityWaits.Command> sent = ArgumentCaptor
-        .forClass(AdmitCapacityWaits.Command.class);
-    verify(admit).execute(sent.capture());
-    return sent.getValue();
+    verify(admit, never()).execute(any());
+    verify(runs, never()).execute(any());
   }
 
   @Test
@@ -239,7 +166,6 @@ class OutboxFactsTest {
 
     assertEquals(AdmitCapacityWaits.Command.openedBy(new WorkspaceId("w-1"),
         new CardId("card-c"), new ColumnId("c-todo")), sentAdmission());
-    verify(follow, never()).execute(any());
   }
 
   @Test
@@ -250,7 +176,6 @@ class OutboxFactsTest {
 
     assertEquals(AdmitCapacityWaits.Command.openedBy(new WorkspaceId("w-1"),
         new CardId("card-c"), new ColumnId("c-doing")), sentAdmission());
-    verify(follow, never()).execute(any());
   }
 
   @Test
