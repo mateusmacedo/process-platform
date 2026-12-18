@@ -1,6 +1,5 @@
 package dev.playground.integration.floci;
 
-import io.quarkus.test.junit.QuarkusTestProfile;
 import java.util.HashMap;
 import java.util.Map;
 

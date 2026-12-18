@@ -53,13 +53,12 @@ public class WebhooksResource {
   }
 
   @GET
-  @APIResponses({
-      @APIResponse(responseCode = "200", description = "Lista",
-          content = @Content(
-              schema = @Schema(implementation = WebhooksResponse.class))),
-      @APIResponse(responseCode = "403", description = "Sem permissão",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class)))})
+  @APIResponse(responseCode = "200", description = "Lista",
+      content = @Content(
+          schema = @Schema(implementation = WebhooksResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<WebhooksResponse> list(@RestPath String workspaceId) {
     return listWebhooks.execute(new WorkspaceId(workspaceId))
         .map(found -> new WebhooksResponse(found.stream()
@@ -69,29 +68,28 @@ public class WebhooksResource {
   /** 201 com o segredo, uma vez; a repetição com a mesma chave não o devolve. */
   @POST
   @Consumes(MediaType.APPLICATION_JSON)
-  @APIResponses({
-      @APIResponse(responseCode = "201",
-          headers = {@Header(ref = RestHeaders.ETAG),
-              @Header(ref = RestHeaders.LOCATION)},
-          description = "Inscrição criada; o segredo sai só nesta resposta,"
-              + " e a repetição com a mesma chave não o devolve",
-          content = @Content(
-              schema = @Schema(implementation = WebhookResponse.class))),
-      @APIResponse(responseCode = "400", description = "Entrada inválida",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "403", description = "Sem permissão",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "409",
-          description = "A chave já foi usada com outro pedido",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "422",
-          description = "Campos ou destino recusados (webhook_invalid,"
-              + " invalid_destination, webhook_limit_reached)",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class)))})
+  @APIResponse(responseCode = "201",
+      headers = {@Header(ref = RestHeaders.ETAG),
+          @Header(ref = RestHeaders.LOCATION)},
+      description = "Inscrição criada; o segredo sai só nesta resposta,"
+          + " e a repetição com a mesma chave não o devolve",
+      content = @Content(
+          schema = @Schema(implementation = WebhookResponse.class)))
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "A chave já foi usada com outro pedido",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "422",
+      description = "Campos ou destino recusados (webhook_invalid,"
+          + " invalid_destination, webhook_limit_reached)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<Response> create(@RestPath String workspaceId,
       @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
       @Valid @NotNull CreateWebhookRequest request) {
@@ -104,7 +102,7 @@ public class WebhooksResource {
             .header(RestHeaders.LOCATION,
                 location(workspace, created.subscription().id()))
             .header(RestHeaders.ETAG,
-                RestHeaders.etag(created.subscription().revision()))
+                RestHeaders.revisionEtag(created.subscription().revision()))
             .entity(
                 WebhookResponse.of(created.subscription(), created.secret()))
             .build());
@@ -113,36 +111,35 @@ public class WebhooksResource {
   @PATCH
   @Path("/{webhookId}")
   @Consumes(MediaType.APPLICATION_JSON)
-  @APIResponses({
-      @APIResponse(responseCode = "200",
-          headers = @Header(ref = RestHeaders.ETAG),
-          description = "Inscrição alterada, com a revisão nova no ETag",
-          content = @Content(
-              schema = @Schema(implementation = WebhookResponse.class))),
-      @APIResponse(responseCode = "400", description = "Entrada inválida",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "403", description = "Sem permissão",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "404",
-          description = "Não existe no workspace",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "409",
-          description = "Chave reusada ou inscrição em remoção",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "412", description = "Revisão velha",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "422",
-          description = "Campos ou destino recusados",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "428", description = "Falta o If-Match",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class)))})
+  @APIResponse(responseCode = "200",
+      headers = @Header(ref = RestHeaders.ETAG),
+      description = "Inscrição alterada, com a revisão nova no ETag",
+      content = @Content(
+          schema = @Schema(implementation = WebhookResponse.class)))
+  @APIResponse(responseCode = "400", description = "Entrada inválida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404",
+      description = "Não existe no workspace",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "Chave reusada ou inscrição em remoção",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412", description = "Revisão velha",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "422",
+      description = "Campos ou destino recusados",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<Response> change(@RestPath String workspaceId,
       @RestPath String webhookId,
       @RestHeader(RestHeaders.IF_MATCH) String ifMatch,
@@ -156,35 +153,34 @@ public class WebhooksResource {
         request.enabled()))
         .map(changed -> Response.ok(WebhookResponse.of(changed))
             .header(RestHeaders.ETAG,
-                RestHeaders.etag(changed.revision()))
+                RestHeaders.revisionEtag(changed.revision()))
             .build());
   }
 
   @DELETE
   @Path("/{webhookId}")
-  @APIResponses({
-      @APIResponse(responseCode = "204", description = "Inscrição removida"),
-      @APIResponse(responseCode = "403", description = "Sem permissão",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "404",
-          description = "Não existe no workspace",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "409", description = "Chave reusada",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "412", description = "Revisão velha",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "428", description = "Falta o If-Match",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "500",
-          description = "Falha ao apagar o segredo; a inscrição fica marcada"
-              + " e a remoção pode ser repetida",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class)))})
+  @APIResponse(responseCode = "204", description = "Inscrição removida")
+  @APIResponse(responseCode = "403", description = "Sem permissão",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "404",
+      description = "Não existe no workspace",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409", description = "Chave reusada",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "412", description = "Revisão velha",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "500",
+      description = "Falha ao apagar o segredo; a inscrição fica marcada"
+          + " e a remoção pode ser repetida",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<Response> remove(@RestPath String workspaceId,
       @RestPath String webhookId,
       @RestHeader(RestHeaders.IF_MATCH) String ifMatch,

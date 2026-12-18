@@ -115,9 +115,10 @@ class FlociWebhooksTest {
         new IdempotencyKey("remove-" + run), 1)).await().indefinitely();
 
     assertTrue(list.execute(workspace).await().indefinitely().isEmpty());
+    var pending = secrets.getSecretValue(GetSecretValueRequest.builder()
+        .secretId(secretName).build());
     CompletionException gone = assertThrows(CompletionException.class,
-        () -> secrets.getSecretValue(GetSecretValueRequest.builder()
-            .secretId(secretName).build()).join());
+        () -> pending.join());
     assertTrue(gone.getCause() instanceof ResourceNotFoundException);
   }
 

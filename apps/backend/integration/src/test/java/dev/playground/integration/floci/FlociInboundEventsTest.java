@@ -3,7 +3,6 @@ package dev.playground.integration.floci;
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 import dev.playground.integration.adapters.out.identity.CognitoMachineClients;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
@@ -25,6 +24,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -58,8 +59,8 @@ class FlociInboundEventsTest {
   private static final Pattern ACCESS_TOKEN = Pattern
       .compile("\"access_token\"\\s*:\\s*\"([^\"]+)\"");
   private static final String VALID_CARD = "{\"title\":\"Pedido Floci\"}";
-  private static final int POLL_ATTEMPTS = 40;
-  private static final long POLL_MILLIS = 500;
+  private static final Duration POLL_TIMEOUT = Duration.ofSeconds(20);
+  private static final Duration POLL_INTERVAL = Duration.ofMillis(500);
 
   @Inject
   CognitoMachineClients clients;
@@ -189,34 +190,18 @@ class FlociInboundEventsTest {
 
   /** NOTE: o índice do client é eventualmente consistente; a espera é limitada. */
   private void awaitActive(String clientId) {
-    for (int attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
-      if (integrations.findByClientId(clientId).await()
-          .indefinitely() != null) {
-        return;
-      }
-      pause();
-    }
-    fail("a integração do client " + clientId + " não apareceu no índice");
+    Awaitility.await("a integração do client " + clientId
+        + " não apareceu no índice")
+        .atMost(POLL_TIMEOUT).pollInterval(POLL_INTERVAL)
+        .until(() -> integrations.findByClientId(clientId).await()
+            .indefinitely() != null);
   }
 
   private void awaitGone(String clientId) {
-    for (int attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
-      if (integrations.findByClientId(clientId).await()
-          .indefinitely() == null) {
-        return;
-      }
-      pause();
-    }
-    fail("a integração revogada continuou no índice do client");
-  }
-
-  private static void pause() {
-    try {
-      Thread.sleep(POLL_MILLIS);
-    } catch (InterruptedException interrupted) {
-      Thread.currentThread().interrupt();
-      fail("espera interrompida");
-    }
+    Awaitility.await("a integração revogada continuou no índice do client")
+        .atMost(POLL_TIMEOUT).pollInterval(POLL_INTERVAL)
+        .until(() -> integrations.findByClientId(clientId).await()
+            .indefinitely() == null);
   }
 
   private static String machineToken(MachineClient client) throws Exception {

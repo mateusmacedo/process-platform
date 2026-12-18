@@ -50,18 +50,16 @@ public class InboundEventsResource {
   private static final String REQUEST_ID_HEADER = "X-Request-Id";
   private static final String CLIENT_ID_CLAIM = "client_id";
 
-  @Inject
-  SecurityIdentity identity;
-
-  @Inject
-  ObjectMapper json;
-
+  private final SecurityIdentity identity;
+  private final ObjectMapper json;
   private final AcceptInboundMessage acceptMessage;
   private final JsonWebToken token;
 
   @Inject
-  public InboundEventsResource(AcceptInboundMessage acceptMessage,
-      JsonWebToken token) {
+  public InboundEventsResource(SecurityIdentity identity, ObjectMapper json,
+      AcceptInboundMessage acceptMessage, JsonWebToken token) {
+    this.identity = identity;
+    this.json = json;
     this.acceptMessage = acceptMessage;
     this.token = token;
   }
@@ -79,38 +77,37 @@ public class InboundEventsResource {
           + " caracteres visíveis, sem espaço). Repetir com a mesma chave e a"
           + " mesma carga devolve o mesmo recibo, por 7 dias.",
       schema = @Schema(maxLength = 63))
-  @APIResponses({
-      @APIResponse(responseCode = "202",
-          description = "Evento aceito, ou repetição idêntica da mesma chave",
-          headers = @Header(name = "X-Request-Id",
-              description = "Id da requisição, o mesmo do log"),
-          content = @Content(schema = @Schema(
-              implementation = InboundAcceptanceResponse.class))),
-      @APIResponse(responseCode = "400",
-          description = "Chave ausente ou inválida (invalid_input)",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "401",
-          description = "Token ausente, expirado ou inválido"),
-      @APIResponse(responseCode = "403",
-          description = "Token sem o escopo de ingestão, ou integração"
-              + " desligada, em remoção ou de outro workspace (forbidden)",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "409",
-          description = "A chave já foi usada com outra carga"
-              + " (idempotency_key_reused)",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "422",
-          description = "Carga recusada pelo tipo do evento"
-              + " (inbound_message_invalid), com a lista de campos",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class))),
-      @APIResponse(responseCode = "503",
-          description = "Falha temporária ao gravar (sem código de domínio)",
-          content = @Content(
-              schema = @Schema(implementation = ErrorResponse.class)))})
+  @APIResponse(responseCode = "202",
+      description = "Evento aceito, ou repetição idêntica da mesma chave",
+      headers = @Header(name = "X-Request-Id",
+          description = "Id da requisição, o mesmo do log"),
+      content = @Content(schema = @Schema(
+          implementation = InboundAcceptanceResponse.class)))
+  @APIResponse(responseCode = "400",
+      description = "Chave ausente ou inválida (invalid_input)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "401",
+      description = "Token ausente, expirado ou inválido")
+  @APIResponse(responseCode = "403",
+      description = "Token sem o escopo de ingestão, ou integração"
+          + " desligada, em remoção ou de outro workspace (forbidden)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "A chave já foi usada com outra carga"
+          + " (idempotency_key_reused)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "422",
+      description = "Carga recusada pelo tipo do evento"
+          + " (inbound_message_invalid), com a lista de campos",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "503",
+      description = "Falha temporária ao gravar (sem código de domínio)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<Response> accept(@RestPath String workspaceId,
       @RestPath String integrationId,
       @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,

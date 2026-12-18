@@ -23,10 +23,13 @@ import dev.playground.integration.persistence.DynamoInboundReceptions;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -42,8 +45,8 @@ import org.junit.jupiter.api.Test;
 class FlociInboundPersistenceTest {
 
   private static final int LIMIT = InboundIntegration.MAX_PER_WORKSPACE;
-  private static final long POLL_ATTEMPTS = 40;
-  private static final long POLL_MILLIS = 250;
+  private static final Duration POLL_TIMEOUT = Duration.ofSeconds(10);
+  private static final Duration POLL_INTERVAL = Duration.ofMillis(250);
 
   @Inject
   DynamoInboundIntegrations integrations;
@@ -132,7 +135,7 @@ class FlociInboundPersistenceTest {
   void receptionsAreReadNewestFirstInPages() {
     IntegrationId id = new IntegrationId("int-rec");
     for (int i = 0; i < 3; i++) {
-      receptions.record(workspace, id, new InboundReception(
+      receptions.save(workspace, id, new InboundReception(
           now.plusMillis(i), "sender", InboundReception.Outcome.ACCEPTED,
           null)).await().indefinitely();
     }
@@ -154,7 +157,7 @@ class FlociInboundPersistenceTest {
   void fiveReceptionsReadInPagesOfTwoWithTheCursorUntilTheLastPage() {
     IntegrationId id = new IntegrationId("int-pages");
     for (int i = 0; i < 5; i++) {
-      receptions.record(workspace, id, new InboundReception(
+      receptions.save(workspace, id, new InboundReception(
           now.plusMillis(i), "sender-" + i, InboundReception.Outcome.ACCEPTED,
           null)).await().indefinitely();
     }
@@ -216,22 +219,14 @@ class FlociInboundPersistenceTest {
 
   /** NOTE: o índice gsi2 é eventualmente consistente; a espera é limitada. */
   private InboundIntegration byClient(String clientId) {
-    for (long attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
-      InboundIntegration found = integrations.findByClientId(clientId)
-          .await().indefinitely();
-      if (found != null) {
-        return found;
-      }
-      pause();
-    }
-    return null;
+    AtomicReference<InboundIntegration> found = new AtomicReference<>();
+    Awaitility.await().atMost(POLL_TIMEOUT).pollInterval(POLL_INTERVAL)
+        .until(() -> {
+          found.set(integrations.findByClientId(clientId).await()
+              .indefinitely());
+          return found.get() != null;
+        });
+    return found.get();
   }
 
-  private static void pause() {
-    try {
-      Thread.sleep(POLL_MILLIS);
-    } catch (InterruptedException interrupted) {
-      Thread.currentThread().interrupt();
-    }
-  }
 }

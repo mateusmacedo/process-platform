@@ -266,13 +266,13 @@ class InboundIntegrationsResourceTest extends ResourceTestBase {
     String id = createdId("Entrada de pedidos", "in-key-27");
     WorkspaceId workspace = new WorkspaceId("w-1");
     IntegrationId integration = new IntegrationId(id);
-    inbound.record(workspace, integration, new InboundReception(
+    inbound.save(workspace, integration, new InboundReception(
         Instant.parse("2026-12-18T10:00:01Z"), "sender-1",
         InboundReception.Outcome.ACCEPTED, null));
-    inbound.record(workspace, integration, new InboundReception(
+    inbound.save(workspace, integration, new InboundReception(
         Instant.parse("2026-12-18T10:00:02Z"), "sender-2",
         InboundReception.Outcome.ACCEPTED, null));
-    inbound.record(workspace, integration, new InboundReception(
+    inbound.save(workspace, integration, new InboundReception(
         Instant.parse("2026-12-18T10:00:03Z"), "sender-3",
         InboundReception.Outcome.ACCEPTED, null, InboundKind.CREATE_CARD,
         "Novo contato"));

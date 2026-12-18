@@ -99,9 +99,9 @@ public class InMemoryInboundStore
   }
 
   @Override
-  public Uni<Void> record(WorkspaceId workspace, IntegrationId integration,
+  public Uni<Void> save(WorkspaceId workspace, IntegrationId integration,
       InboundReception reception) {
-    return receptions.record(workspace, integration, reception);
+    return receptions.save(workspace, integration, reception);
   }
 
   @Override
