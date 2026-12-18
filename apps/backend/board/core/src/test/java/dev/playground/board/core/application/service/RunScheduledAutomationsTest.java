@@ -355,17 +355,15 @@ class RunScheduledAutomationsTest {
     @Override
     public Uni<Boolean> advanceSchedule(ScheduledAutomation due,
         Instant nextFireAt) {
-      switch (race) {
-        case OTHER_ADVANCES -> await(super.advanceSchedule(due, nextFireAt));
-        case DISABLED_FIRST -> put(WORKSPACE, agenda(false, due.board(),
-            MOVE_TO_DOING));
-        case FAILS_ON_ADVANCE -> {
-          return Uni.createFrom()
-              .failure(new IllegalStateException("store down"));
-        }
-        case FAILS_WITHOUT_MESSAGE -> {
-          return Uni.createFrom().failure(new IllegalStateException());
-        }
+      if (race == Race.OTHER_ADVANCES) {
+        await(super.advanceSchedule(due, nextFireAt));
+      } else if (race == Race.DISABLED_FIRST) {
+        put(WORKSPACE, agenda(false, due.board(), MOVE_TO_DOING));
+      } else if (race == Race.FAILS_ON_ADVANCE) {
+        return Uni.createFrom()
+            .failure(new IllegalStateException("store down"));
+      } else if (race == Race.FAILS_WITHOUT_MESSAGE) {
+        return Uni.createFrom().failure(new IllegalStateException());
       }
       return super.advanceSchedule(due, nextFireAt);
     }
