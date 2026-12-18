@@ -15,6 +15,8 @@ import dev.playground.board.core.application.service.AssignCard;
 import dev.playground.board.core.application.service.BoardTarget;
 import dev.playground.board.core.application.service.CardTarget;
 import dev.playground.board.core.application.service.ChooseDoneColumn;
+import dev.playground.board.core.application.service.AutomationBoardPorts;
+import dev.playground.board.core.application.service.AutomationRulePorts;
 import dev.playground.board.core.application.service.CreateAutomation;
 import dev.playground.board.core.application.service.CreateBoard;
 import dev.playground.board.core.application.service.CreateCard;
@@ -162,9 +164,11 @@ public abstract class FlociAutomationScenario {
           BoardPermission.START_EXECUTIONS)));
   protected final People people = (workspaceId, person) -> Uni.createFrom()
       .item(new WorkspaceMember(workspaceId, person, "Ana"));
-  protected final RunAutomations runs = new RunAutomations(boards, columns,
-      cards, cardTypes, new JsonSchemaCardFieldsValidator(), bindings,
-      automations, executions, engine, clock);
+  protected final RunAutomations runs = new RunAutomations(
+      new AutomationBoardPorts(boards, columns, cardTypes, bindings), cards,
+      new AutomationRulePorts(automations, engine,
+          new JsonSchemaCardFieldsValidator()),
+      executions, clock);
   private final StreamHandler handler = new StreamHandler(JSON,
       new OutboxFacts(
           new AdmitCapacityWaits(boards, columns, cards, waits, clock), runs,
@@ -259,9 +263,12 @@ public abstract class FlociAutomationScenario {
   protected final AutomationId install(Board board, String templateKey) {
     Automation.Definition definition = AutomationTemplate.find(templateKey)
         .orElseThrow().definition();
-    return awaited(new CreateAutomation(grants, boards, columns, cardTypes,
-        bindings, automations, engine, new JsonSchemaCardFieldsValidator(),
-        people, () -> new AutomationId("a-" + UUID.randomUUID()), clock)
+    return awaited(new CreateAutomation(grants,
+        new AutomationBoardPorts(boards, columns, cardTypes, bindings),
+        people,
+        new AutomationRulePorts(automations, engine,
+            new JsonSchemaCardFieldsValidator()),
+        () -> new AutomationId("a-" + UUID.randomUUID()), clock)
         .execute(new CreateAutomation.Command(workspace, board.id(), definition,
             request())))
         .id();

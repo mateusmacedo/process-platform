@@ -6,6 +6,15 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import dev.playground.board.consumer.config.ConsumerConfig;
+import dev.playground.board.core.application.service.AutomationBoardPorts;
+import dev.playground.board.core.application.service.AutomationRulePorts;
+import dev.playground.board.core.domain.port.out.Automations;
+import dev.playground.board.core.domain.port.out.Bindings;
+import dev.playground.board.core.domain.port.out.CardFieldsValidator;
+import dev.playground.board.core.domain.port.out.CardTypes;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.Columns;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import jakarta.enterprise.inject.Produces;
 import java.lang.reflect.Method;
 import java.time.Clock;
@@ -48,6 +57,14 @@ class UseCasesTest {
           .thenReturn("arn:aws:events:us-east-1:0:bus/test");
       when(config.capacityWaitTimeout()).thenReturn(Duration.ofHours(24));
       return config;
+    }
+    if (type == AutomationBoardPorts.class) {
+      return new AutomationBoardPorts(mock(Boards.class), mock(Columns.class),
+          mock(CardTypes.class), mock(Bindings.class));
+    }
+    if (type == AutomationRulePorts.class) {
+      return new AutomationRulePorts(mock(Automations.class),
+          mock(ExpressionEngine.class), mock(CardFieldsValidator.class));
     }
     return mock(type);
   }

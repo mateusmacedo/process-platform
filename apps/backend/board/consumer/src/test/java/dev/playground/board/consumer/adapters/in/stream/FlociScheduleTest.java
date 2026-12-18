@@ -1,11 +1,14 @@
 package dev.playground.board.consumer.adapters.in.stream;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.playground.board.core.application.service.AddColumn;
+import dev.playground.board.core.application.service.AutomationBoardPorts;
+import dev.playground.board.core.application.service.AutomationRulePorts;
 import dev.playground.board.core.application.service.CreateAutomation;
 import dev.playground.board.core.application.service.CreateBoard;
 import dev.playground.board.core.application.service.CreateCard;
@@ -225,9 +228,11 @@ class FlociScheduleTest {
 
   private RunScheduledAutomations useCase(Instant now) {
     Clock at = Clock.fixed(now, ZoneOffset.UTC);
-    RunAutomations runs = new RunAutomations(boards, columns, cards, cardTypes,
-        new JsonSchemaCardFieldsValidator(), bindings, automations, executions,
-        engine, at);
+    RunAutomations runs = new RunAutomations(
+        new AutomationBoardPorts(boards, columns, cardTypes, bindings), cards,
+        new AutomationRulePorts(automations, engine,
+            new JsonSchemaCardFieldsValidator()),
+        executions, at);
     return new RunScheduledAutomations(boards, cards, automations, runs, at);
   }
 
@@ -242,18 +247,16 @@ class FlociScheduleTest {
    * {@code gsi6} mostrá-la, porque a leitura dele é eventualmente consistente.
    */
   private Instant nextFire(AutomationId automation) {
-    Instant deadline = Instant.now().plus(WAIT);
-    while (Instant.now().isBefore(deadline)) {
-      Optional<Instant> fire = awaited(automations.dueSchedules(
-          clock.instant().plus(Duration.ofDays(1)), 1000)).stream()
-          .filter(due -> due.id().equals(automation))
-          .map(ScheduledAutomation::nextFireAt).findFirst();
-      if (fire.isPresent()) {
-        return fire.get();
-      }
-      pause();
-    }
-    throw new AssertionError("the schedule never showed up in the gsi6");
+    return await("the schedule never showed up in the gsi6").atMost(WAIT)
+        .pollInterval(POLL)
+        .until(() -> nextFireOf(automation), Optional::isPresent).get();
+  }
+
+  private Optional<Instant> nextFireOf(AutomationId automation) {
+    return awaited(automations.dueSchedules(
+        clock.instant().plus(Duration.ofDays(1)), 1000)).stream()
+        .filter(due -> due.id().equals(automation))
+        .map(ScheduledAutomation::nextFireAt).findFirst();
   }
 
   /**
@@ -261,27 +264,14 @@ class FlociScheduleTest {
    * é eventualmente consistente) antes de cada varredura.
    */
   private void awaitInColumn(Board board, ColumnId column, int count) {
-    Instant deadline = Instant.now().plus(WAIT);
-    while (Instant.now().isBefore(deadline)) {
-      List<Card> found = awaited(cards.list(workspace, new Cards.Listing(
-          board.id(), column, CardSearch.of(null, board.codePrefix()), null,
-          100))).cards();
-      if (found.size() == count) {
-        return;
-      }
-      pause();
-    }
-    throw new AssertionError("the column never showed " + count + " cards");
+    await("the column never showed " + count + " cards").atMost(WAIT)
+        .pollInterval(POLL)
+        .until(() -> cardsIn(board, column).size() == count);
   }
 
-  private static void pause() {
-    try {
-      Thread.sleep(POLL.toMillis());
-    } catch (InterruptedException interrupted) {
-      Thread.currentThread().interrupt();
-      throw new AssertionError("interrupted while waiting for Floci",
-          interrupted);
-    }
+  private List<Card> cardsIn(Board board, ColumnId column) {
+    return awaited(cards.list(workspace, new Cards.Listing(board.id(), column,
+        CardSearch.of(null, board.codePrefix()), null, 100))).cards();
   }
 
   private ColumnId column(CardId card) {
@@ -319,9 +309,11 @@ class FlociScheduleTest {
         new AutomationTrigger.Schedule(INTERVAL, source), Optional.empty(),
         List.of(new AutomationAction.MoveCard(CardSubject.EVENT_CARD,
             new ColumnTarget.Fixed(target))));
-    return awaited(new CreateAutomation(grants, boards, columns, cardTypes,
-        bindings, automations, engine, new JsonSchemaCardFieldsValidator(),
+    return awaited(new CreateAutomation(grants,
+        new AutomationBoardPorts(boards, columns, cardTypes, bindings),
         (workspaceId, person) -> Uni.createFrom().nullItem(),
+        new AutomationRulePorts(automations, engine,
+            new JsonSchemaCardFieldsValidator()),
         () -> new AutomationId("a-" + UUID.randomUUID()), clock)
         .execute(new CreateAutomation.Command(workspace, board.id(),
             definition, request())));
@@ -334,9 +326,12 @@ class FlociScheduleTest {
         current.definition().name(), enabled, current.definition().trigger(),
         Optional.empty(), List.of(new AutomationAction.MoveCard(
             CardSubject.EVENT_CARD, new ColumnTarget.Fixed(target))));
-    return awaited(new EditAutomation(grants, boards, columns, cardTypes,
-        bindings, automations, engine, new JsonSchemaCardFieldsValidator(),
-        (workspaceId, person) -> Uni.createFrom().nullItem(), clock)
+    return awaited(new EditAutomation(grants,
+        new AutomationBoardPorts(boards, columns, cardTypes, bindings),
+        (workspaceId, person) -> Uni.createFrom().nullItem(),
+        new AutomationRulePorts(automations, engine,
+            new JsonSchemaCardFieldsValidator()),
+        clock)
         .execute(new EditAutomation.Command(workspace, current.board(),
             current.id(), current.revision(), definition, request())));
   }

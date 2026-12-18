@@ -26,6 +26,8 @@ import jakarta.inject.Singleton;
 import java.time.Clock;
 import dev.playground.process.cel.CelExpressionEngine;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+import dev.playground.board.core.application.service.AutomationBoardPorts;
+import dev.playground.board.core.application.service.AutomationRulePorts;
 import dev.playground.board.core.application.service.RunAutomations;
 import dev.playground.board.core.application.service.RunScheduledAutomations;
 import dev.playground.board.core.BoardError;
@@ -146,13 +148,22 @@ public class UseCases {
   }
 
   @Produces
+  AutomationBoardPorts automationBoardPorts(Boards boards, Columns columns,
+      CardTypes cardTypes, Bindings bindings) {
+    return new AutomationBoardPorts(boards, columns, cardTypes, bindings);
+  }
+
+  @Produces
+  AutomationRulePorts automationRulePorts(Automations automations,
+      ExpressionEngine engine, CardFieldsValidator validator) {
+    return new AutomationRulePorts(automations, engine, validator);
+  }
+
+  @Produces
   @ApplicationScoped
-  RunAutomations runAutomations(Boards boards, Columns columns, Cards cards,
-      CardTypes cardTypes, CardFieldsValidator validator, Bindings bindings,
-      Automations automations, AutomationExecutions executions,
-      ExpressionEngine engine, Clock clock) {
-    return new RunAutomations(boards, columns, cards, cardTypes, validator,
-        bindings, automations, executions, engine, clock);
+  RunAutomations runAutomations(AutomationBoardPorts board, Cards cards,
+      AutomationRulePorts rules, AutomationExecutions executions, Clock clock) {
+    return new RunAutomations(board, cards, rules, executions, clock);
   }
 
   @Produces

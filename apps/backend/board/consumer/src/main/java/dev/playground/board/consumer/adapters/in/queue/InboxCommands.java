@@ -44,18 +44,25 @@ public class InboxCommands implements Inbox {
   private final ReleaseDelegatedSteps releaseDelegatedSteps;
   private final FinishDelegatedCard finishDelegatedCard;
   private final RunAutomations runAutomations;
+  private final CreateCardFromIntegration createCardFromIntegration;
 
   /**
-   * WHY: injetado por campo para que os construtores existentes, usados pelos
-   * testes de outras mensagens, continuem os mesmos.
+   * WHY: os testes de outras mensagens montam o comando sem a criação de cartão
+   * por integração, que fica nula; o construtor injetado recebe a dependência.
    */
-  @Inject
-  CreateCardFromIntegration createCardFromIntegration;
+  public InboxCommands(ApplyMilestone applyMilestone,
+      CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
+      FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations) {
+    this(applyMilestone, closeCardRun, releaseDelegatedSteps,
+        finishDelegatedCard, runAutomations, null);
+  }
 
   @Inject
   public InboxCommands(ApplyMilestone applyMilestone,
       CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
-      FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations) {
+      FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations,
+      CreateCardFromIntegration createCardFromIntegration) {
+    this.createCardFromIntegration = createCardFromIntegration;
     this.runAutomations = Objects.requireNonNull(runAutomations,
         "runAutomations");
     this.applyMilestone = Objects.requireNonNull(applyMilestone,

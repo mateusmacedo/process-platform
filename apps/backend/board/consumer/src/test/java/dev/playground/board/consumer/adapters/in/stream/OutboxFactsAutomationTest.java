@@ -128,9 +128,12 @@ class OutboxFactsAutomationTest {
   void aFailedRunFailsTheRecordSoTheStreamRetriesIt() {
     when(runs.execute(any())).thenReturn(Uni.createFrom()
         .failure(new IllegalStateException("tabela indisponível")));
-    assertThrows(RuntimeException.class, () -> facts
-        .apply(inserted(outbox("card.created.v1", "{}"))).await()
-        .atMost(TIMEOUT));
+    var pending = facts.apply(inserted(outbox("card.created.v1", "{}")));
+    assertThrows(RuntimeException.class, () -> awaitWithin(pending));
+  }
+
+  private static void awaitWithin(Uni<Void> pending) {
+    pending.await().atMost(TIMEOUT);
   }
 
   private RunAutomations.Command captured() {

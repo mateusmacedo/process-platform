@@ -27,6 +27,7 @@ dependencies {
   implementation 'io.quarkus:quarkus-logging-json'
 
   testImplementation 'io.quarkus:quarkus-junit'
+  testImplementation 'org.awaitility:awaitility'
   testImplementation 'org.mockito:mockito-core'
   testImplementation 'software.amazon.awssdk:sqs'
 }
