@@ -27,9 +27,10 @@ class CommandContextChainTest {
 
   @Test
   void refusesAContextWithoutChain() {
+    var actor = Actor.system();
+    var key = new IdempotencyKey("k-1");
     assertThrows(NullPointerException.class,
-        () -> new CommandContext(Actor.system(),
-            new IdempotencyKey("k-1"), "hash", "corr-1", null));
+        () -> new CommandContext(actor, key, "hash", "corr-1", null));
   }
 
   @Test
