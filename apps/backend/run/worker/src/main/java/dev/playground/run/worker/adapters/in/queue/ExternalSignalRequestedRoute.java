@@ -50,9 +50,9 @@ public class ExternalSignalRequestedRoute implements InboxRoute {
 
   private static void logRefusal(ExternalSignalVerdict verdict,
       InboxMessage message, String runId, String integrationId) {
-    if (verdict instanceof ExternalSignalVerdict.Refused refused) {
+    if (verdict instanceof ExternalSignalVerdict.Refused(var reason)) {
       LOG.warnf("Sinal externo recusado sem repetir: motivo=%s execução=%s"
-          + " integração=%s eventId=%s", refused.reason().value(), runId,
+          + " integração=%s eventId=%s", reason.value(), runId,
           integrationId, message.eventId());
     }
   }
