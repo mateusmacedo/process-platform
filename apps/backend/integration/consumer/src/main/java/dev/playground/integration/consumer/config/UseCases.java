@@ -16,7 +16,6 @@ import io.vertx.core.Vertx;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Produces;
-import jakarta.inject.Singleton;
 import java.time.Clock;
 import java.util.Arrays;
 import java.util.Optional;
@@ -69,9 +68,8 @@ public class UseCases {
     return new OutboxSettings(tableName, domainBusArn);
   }
 
-  // WHY: o Vertx é fechado por @Disposes na parada, e a instância é única.
-  @Singleton
   @Produces
+  @ApplicationScoped
   public Vertx vertx() {
     return Vertx.vertx();
   }
