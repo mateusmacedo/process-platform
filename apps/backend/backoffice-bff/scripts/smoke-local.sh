@@ -191,6 +191,7 @@ sign_in_at_provider() {
 [[ -n "${PROCESS_BASE_URL}" ]] || { fail "o process não está implantado no Floci (pnpm nx deploy process)"; exit 1; }
 [[ -n "${RUN_BASE_URL}" ]] || { fail "o run não está implantado no Floci (pnpm nx deploy run)"; exit 1; }
 [[ -n "${TASK_BASE_URL}" ]] || { fail "o task não está implantado no Floci (pnpm nx deploy task)"; exit 1; }
+[[ -n "${INTEGRATION_BASE_URL}" ]] || { fail "o integration não está implantado no Floci (pnpm nx deploy integration)"; exit 1; }
 lambda_api_id="$(aws apigatewayv2 get-apis --query "Items[?Name=='local-backoffice-bff'].ApiId | [0]" --output text)"
 [[ -n "${lambda_api_id}" && "${lambda_api_id}" != None ]] ||
   { fail "o BFF não está implantado no Floci (pnpm nx deploy backoffice-bff)"; exit 1; }
@@ -209,6 +210,8 @@ aws cognito-idp admin-add-user-to-group --user-pool-id "${pool_id}" --username "
   --group-name platform-admins
 
 expect "sem sessão, /auth/session responde 401" "$(status_of "${bff}/auth/session")" 401
+expect "sem sessão, as entradas externas respondem 401" \
+  "$(status_of "${bff}/panel-api/v1/workspaces/sem-sessao/inbound-integrations")" 401
 
 authorize_url="$(redirect_of "${bff}/auth/login?returnTo=/quadro")"
 expect "/auth/login manda para o provedor" "${authorize_url%%\?*}" "${AWS_ENDPOINT_URL}/cognito-idp/oauth2/authorize"
@@ -299,6 +302,9 @@ expect "o run responde a lista de execuções pelo BFF" \
   "$(call_panel GET "${bff}/panel-api/v1/workspaces/${workspace_id}/runs")" 200
 expect "o task responde a lista de tarefas pelo BFF" \
   "$(call_panel GET "${bff}/panel-api/v1/workspaces/${workspace_id}/tasks")" 200
+expect "as entradas externas respondem a lista pelo BFF" \
+  "$(call_panel GET "${bff}/panel-api/v1/workspaces/${workspace_id}/inbound-integrations")" 200
+expect "a lista de entradas do workspace novo vem vazia" "$(jq -c .items "${work_dir}/body")" "[]"
 
 readonly lambda_cards_url="${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/cards"
 expect "na Lambda, a lista de quadros responde 200" \
@@ -311,6 +317,8 @@ expect "na Lambda, a lista de execuções responde 200" \
   "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/runs")" 200
 expect "na Lambda, a lista de tarefas responde 200" \
   "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/tasks")" 200
+expect "na Lambda, a lista de entradas externas responde 200" \
+  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/inbound-integrations")" 200
 expect "na Lambda, anexar 500 KB responde 201" \
   "$(write_panel POST "${lambda_cards_url}/${card_id}/attachments" lambda-attachment -H "${json_content_type}" \
     --data-binary "@${upload_json}")" 201
