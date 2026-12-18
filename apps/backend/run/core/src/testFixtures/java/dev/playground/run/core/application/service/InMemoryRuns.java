@@ -201,7 +201,8 @@ public class InMemoryRuns implements Runs {
         run.process(), run.processName(), run.binding(), run.milestones(),
         run.trigger(), run.cardAssignee(), run.startedBy(), run.startedAt(),
         run.lifecycle(), run.activations(), run.incidents(), run.steps(),
-        run.pending(), run.closing(), run.revision().next(), run.parent());
+        run.pending(), run.closing(), run.revision().next(), run.parent(),
+        run.chain());
   }
 
   private Map<RunId, ProcessRun> of(WorkspaceId workspace) {

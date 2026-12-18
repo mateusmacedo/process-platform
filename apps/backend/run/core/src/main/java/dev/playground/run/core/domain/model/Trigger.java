@@ -2,11 +2,12 @@ package dev.playground.run.core.domain.model;
 
 /**
  * Como a execução começou: pelo movimento de uma pessoa para a coluna de
- * gatilho ou pelo início manual no cartão.
+ * gatilho, pelo início manual no cartão ou por uma automação do quadro.
  */
 public enum Trigger {
   COLUMN("column"),
-  MANUAL("manual");
+  MANUAL("manual"),
+  AUTOMATION("automation");
 
   private final String value;
 
