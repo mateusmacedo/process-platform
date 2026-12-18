@@ -16,7 +16,8 @@
         "{workspaceRoot}/apps/backend/run/openapi/openapi.yaml",
         "{workspaceRoot}/apps/backend/task/openapi/openapi.yaml",
         "{workspaceRoot}/apps/backend/integration/openapi/openapi.yaml"
-      ]
+      ],
+      "options": { "command": "go test -race -cover -count=1 ./..." }
     },
     "serve": {
       "executor": "nx:run-commands",
