@@ -3,13 +3,11 @@
 import { CButton } from '@coreui/react';
 import { useCallback, useRef, useState } from 'react';
 import { usePanelApi } from '@/shared/api/panel-api-context';
-import type {
-  WebhookData,
-  WebhookDelivery,
-} from '@/shared/api/webhook-contract';
 import {
   WEBHOOK_EVENT_LABELS,
   WEBHOOK_EVENTS,
+  type WebhookData,
+  type WebhookDelivery,
   type WebhookEventType,
 } from '@/shared/api/webhook-contract';
 import { webhookErrorMessage } from '@/shared/api/webhook-errors';

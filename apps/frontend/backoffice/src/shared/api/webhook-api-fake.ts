@@ -73,6 +73,19 @@ function problemOf({ code, status }: FakeWebhookFailure): Problem | undefined {
 }
 
 /** Cria o falso com as inscrições que o teste precisa, em memória e de uso único por teste. */
+function kindOf(status: number): ApiErrorKind {
+  if (status === 409 || status === 412) {
+    return 'conflict';
+  }
+  if (status === 404) {
+    return 'not-found';
+  }
+  if (status === 400 || status === 422) {
+    return 'invalid';
+  }
+  return status >= 500 ? 'server' : 'unexpected';
+}
+
 export function createFakeWebhookApi(
   seed: readonly WebhookData[] = [],
 ): FakeWebhookApi {
@@ -99,19 +112,6 @@ export function createFakeWebhookApi(
           status: failure.status,
           problem: problemOf(failure),
         });
-  }
-
-  function kindOf(status: number): ApiErrorKind {
-    if (status === 409 || status === 412) {
-      return 'conflict';
-    }
-    if (status === 404) {
-      return 'not-found';
-    }
-    if (status === 400 || status === 422) {
-      return 'invalid';
-    }
-    return status >= 500 ? 'server' : 'unexpected';
   }
 
   function staleFailure(

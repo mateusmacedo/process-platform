@@ -31,7 +31,7 @@ export function useInboundTargetNames(
     new Map(),
   );
   const boardIdsKey = [...new Set(targets.map((target) => target.boardId))]
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join('\n');
 
   useEffect(() => {

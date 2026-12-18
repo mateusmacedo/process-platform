@@ -51,9 +51,13 @@ interface TestResultProps {
 
 function TestResult({ result }: Readonly<TestResultProps>) {
   return (
-    <div className="alert alert-info mt-3 mb-0" role="status">
-      <strong>{resultTitle(result)}</strong>
-      {result.reason !== null && <div>{result.reason}</div>}
+    <div className="alert alert-info mt-3 mb-0">
+      <output className="d-block">
+        <strong>{resultTitle(result)}</strong>
+        {result.reason !== null && (
+          <span className="d-block">{result.reason}</span>
+        )}
+      </output>
       {result.plan.length > 0 && (
         <ol className="mb-0 mt-2">
           {result.plan.map((step) => (

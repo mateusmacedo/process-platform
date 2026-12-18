@@ -213,7 +213,9 @@ export function draftOf(definition: AutomationDefinitionData): AutomationDraft {
     intervalUnit: interval.unit,
     sourceColumnId: trigger.sourceColumnId ?? '',
     condition: definition.condition ?? '',
-    actions: definition.actions.map(draftActionOf),
+    actions: definition.actions.map((action, index) =>
+      draftActionOf(action, index),
+    ),
   };
 }
 

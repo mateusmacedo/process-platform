@@ -65,8 +65,8 @@ export const TEST_PERSON = {
 /** O seletor de pessoas: a busca devolve a pessoa de teste. */
 export function fakeAccess(): AccessApi {
   return {
-    searchPeople: async () =>
-      succeeded({ items: [TEST_PERSON], nextCursor: null }),
+    searchPeople: () =>
+      Promise.resolve(succeeded({ items: [TEST_PERSON], nextCursor: null })),
   } as unknown as AccessApi;
 }
 
@@ -101,8 +101,10 @@ export function renderAutomations(
   const permissions = canEdit
     ? ['boards:read', 'boards:update']
     : ['boards:read'];
-  const viewBoard = async () =>
-    boardFails ? failed({ kind: 'server', status: 500 }) : succeeded(board);
+  const viewBoard = () =>
+    Promise.resolve(
+      boardFails ? failed({ kind: 'server', status: 500 }) : succeeded(board),
+    );
   const api = {
     bindings: fakeBindingApi(),
     board: { viewBoard },
