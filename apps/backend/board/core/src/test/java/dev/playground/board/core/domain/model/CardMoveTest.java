@@ -83,6 +83,17 @@ class CardMoveTest {
   }
 
   @Test
+  void turnsASourceColumnThatReadsEmptyIntoARetryableConflict() {
+    Column todo = column(TODO, Optional.empty(), false, 0);
+    Slot slot = Slot.atEnd(column(DOING, Optional.empty(), false, 0));
+
+    BoardError error = assertThrows(BoardError.class,
+        () -> CardMove.of(card(), todo, slot, BY));
+
+    assertEquals(Code.CONFLICT, error.code());
+  }
+
+  @Test
   void refusesToLeaveALockedColumn() {
     Column todo = column(TODO, Optional.empty(), true, 1);
     Slot slot = Slot.atEnd(column(DOING, Optional.empty(), false, 0));
