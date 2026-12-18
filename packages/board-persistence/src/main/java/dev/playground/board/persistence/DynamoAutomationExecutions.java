@@ -42,7 +42,7 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
 public class DynamoAutomationExecutions implements AutomationExecutions {
 
   static final java.time.Duration LIFETIME = CommandRecords.RECEIPT_LIFETIME;
-  private static final TableSchema<AutomationRunItem> RUN_SCHEMA = TableSchema
+  static final TableSchema<AutomationRunItem> RUN_SCHEMA = TableSchema
       .fromBean(AutomationRunItem.class);
   private static final String PARTITION = "pk";
   private static final String SORT = "sk";
@@ -79,7 +79,8 @@ public class DynamoAutomationExecutions implements AutomationExecutions {
   }
 
   @Override
-  public Uni<AutomationExecution> record(WorkspaceId workspace, BoardId board,
+  public Uni<AutomationExecution> recordExecution(WorkspaceId workspace,
+      BoardId board,
       AutomationExecution execution, CommandContext context) {
     Instant expiresAt = clock.instant().plus(LIFETIME);
     Map<String, AttributeValue> image = RUN_SCHEMA.itemToMap(
@@ -105,7 +106,7 @@ public class DynamoAutomationExecutions implements AutomationExecutions {
             AttributeValue.builder().s(partition).build(), ":prefix",
             AttributeValue.builder().s(prefix).build()))
         .limit(limit).consistentRead(true);
-    if (start != null) {
+    if (!start.isEmpty()) {
       request.exclusiveStartKey(start);
     }
     return Uni.createFrom()
@@ -130,7 +131,7 @@ public class DynamoAutomationExecutions implements AutomationExecutions {
   private static Map<String, AttributeValue> startKey(String partition,
       String prefix, String cursor) {
     if (cursor == null) {
-      return null;
+      return Map.of();
     }
     String sort = decode(cursor);
     if (!sort.startsWith(prefix)) {

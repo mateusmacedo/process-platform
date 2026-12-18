@@ -94,6 +94,14 @@ final class ReceiptItem {
     if (sort.startsWith(BoardTable.BINDING_PREFIX)) {
       return DynamoBindings.BINDING_SCHEMA.mapToItem(image).toBinding();
     }
-    return COLUMN_SCHEMA.mapToItem(image).toColumn();
+    if (sort.startsWith(BoardTable.EXECUTION_PREFIX)) {
+      return DynamoAutomationExecutions.RUN_SCHEMA.mapToItem(image)
+          .toExecution();
+    }
+    if (sort.startsWith(BoardTable.COLUMN_PREFIX)) {
+      return COLUMN_SCHEMA.mapToItem(image).toColumn();
+    }
+    throw new IllegalStateException(
+        "resultado de recibo de um tipo desconhecido: " + sort);
   }
 }

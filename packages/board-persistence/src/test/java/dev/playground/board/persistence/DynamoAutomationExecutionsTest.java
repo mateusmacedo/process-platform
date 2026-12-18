@@ -62,7 +62,7 @@ class DynamoAutomationExecutionsTest {
     dynamo.acceptsWrites();
 
     assertEquals(ran("e-2"),
-        await(executions.record(WORKSPACE, BOARD, ran("e-2"),
+        await(executions.recordExecution(WORKSPACE, BOARD, ran("e-2"),
             CONTEXT)));
 
     List<TransactWriteItem> written = dynamo.transaction().transactItems();
@@ -110,6 +110,34 @@ class DynamoAutomationExecutionsTest {
 
   private DynamoAutomationExecutions.Page page(String cursor) {
     return await(executions.of(WORKSPACE, BOARD, RULE, cursor, 50));
+  }
+
+  @Test
+  void readsTheReceiptWhoseResultIsARecordedExecution() {
+    Map<String, AttributeValue> image = DynamoAutomationExecutions.RUN_SCHEMA
+        .itemToMap(AutomationRunItem.of(WORKSPACE, BOARD, ran("e-3"),
+            NOW.plusSeconds(60)), true);
+
+    Receipt receipt = ReceiptItem.toReceipt(ReceiptItem.of(WORKSPACE, CONTEXT,
+        Outcome.EXECUTED, image, NOW.plusSeconds(60)));
+
+    assertEquals(Outcome.EXECUTED, receipt.outcome());
+    assertEquals(ran("e-3"), receipt.result());
+  }
+
+  @Test
+  void refusesAReceiptWhoseResultIsOfAnUnknownKind() {
+    Map<String, AttributeValue> image = Map.of("pk",
+        AttributeValue.builder().s("WS#w-1#BOARD#b-1").build(), "sk",
+        AttributeValue.builder().s("OTHER#x").build());
+    Map<String, AttributeValue> item = ReceiptItem.of(WORKSPACE, CONTEXT,
+        Outcome.CREATED, image, NOW.plusSeconds(60));
+
+    IllegalStateException failure = assertThrows(IllegalStateException.class,
+        () -> ReceiptItem.toReceipt(item));
+
+    assertEquals("resultado de recibo de um tipo desconhecido: OTHER#x",
+        failure.getMessage());
   }
 
   private static AutomationExecution ran(String eventId) {
