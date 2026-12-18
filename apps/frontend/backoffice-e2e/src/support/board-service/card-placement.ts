@@ -160,7 +160,7 @@ interface NewCard {
   readonly parent?: CardRecord;
 }
 
-/** Cria o card no fim da coluna, com o número seguinte do quadro e, com `childInherits`, as etiquetas do pai. */
+/** Cria o card no fim da coluna, com o número seguinte do quadro. A herança do pai é uma automação, e esta simulação não a faz. */
 export function placeNewCard({
   world,
   board,
@@ -169,8 +169,6 @@ export function placeNewCard({
   description = '',
   parent,
 }: NewCard): CardRecord {
-  const inherits =
-    parent !== undefined && board.rules.includes('childInherits');
   const card = world.addCard({
     id: newId('card'),
     boardId: board.id,
@@ -180,7 +178,7 @@ export function placeNewCard({
     description,
     typeId: null,
     fields: {},
-    labelIds: inherits ? [...parent.labelIds] : [],
+    labelIds: [],
     dueDate: null,
     dueDone: false,
     checklist: [],

@@ -1,7 +1,7 @@
 import type { BindingRecord, CardRecord } from './records';
 
 /** Como a execução começou: o card entrou na coluna de início do vínculo, ou uma pessoa a iniciou no card. */
-export type RunTrigger = 'column' | 'manual';
+export type RunTrigger = 'column' | 'manual' | 'automation';
 
 /** A execução que o `board` reservou para o card, no vínculo em uso, e que o `run` começa. */
 export interface RunReservation {

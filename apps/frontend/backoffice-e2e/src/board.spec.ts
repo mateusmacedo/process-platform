@@ -10,7 +10,7 @@ import {
 } from './support/board-screen';
 import type { BoardWorld } from './support/board-service/world';
 import { test } from './support/session-test';
-import { menuLink } from './support/side-menu';
+import { openMenuGroup, sideMenu } from './support/side-menu';
 
 // NOTE: as 3 colunas da base do e2e e a coluna automática dos arquivados.
 const BASE_LANES_WITH_ARCHIVE = 4;
@@ -42,7 +42,10 @@ async function waitForServerTitles({
 test.describe('quadro kanban', () => {
   test('abre pelo menu lateral com título e colunas', async ({ page }) => {
     await page.goto('/');
-    await menuLink(page, 'Quadro').click();
+    await openMenuGroup(page, 'Quadro Beta');
+    await sideMenu(page)
+      .getByRole('link', { name: 'Quadro', exact: true })
+      .click();
 
     await expect(page).toHaveTitle(/^Quadro · .+/);
     await expect(
