@@ -149,8 +149,8 @@ final class ReservedRanges {
 
     @Override
     public boolean equals(Object other) {
-      return other instanceof Range range
-          && prefix == range.prefix && Arrays.equals(network, range.network);
+      return other instanceof Range(var otherNetwork, var otherPrefix)
+          && prefix == otherPrefix && Arrays.equals(network, otherNetwork);
     }
 
     @Override
