@@ -1,0 +1,218 @@
+package dev.playground.integration.persistence;
+
+import static dev.playground.integration.core.application.service.Scenario.ACTOR;
+import static dev.playground.integration.core.application.service.Scenario.KEY;
+import static dev.playground.integration.core.application.service.Scenario.NOW;
+import static dev.playground.integration.core.application.service.Scenario.WORKSPACE;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import dev.playground.integration.core.IntegrationError;
+import dev.playground.integration.core.domain.model.IdempotencyReceipt;
+import dev.playground.integration.core.domain.model.InboundDefinition;
+import dev.playground.integration.core.domain.model.InboundIntegration;
+import dev.playground.integration.core.domain.model.InboundKind;
+import dev.playground.integration.core.domain.model.IntegrationId;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
+
+class DynamoInboundIntegrationsTest {
+
+  private static final IntegrationId ID = new IntegrationId("int-1");
+  private static final String CLIENT_ID = "client-1";
+
+  private final MockedDynamo dynamo = new MockedDynamo();
+  private final DynamoInboundIntegrations adapter = new DynamoInboundIntegrations(
+      dynamo.client, new TableName("integ"));
+  private final InboundIntegration integration = InboundIntegration.create(ID,
+      WORKSPACE,
+      InboundDefinition.of("Fila de pedidos", InboundKind.CREATE_CARD,
+          "board-1", "column-1", true),
+      CLIENT_ID, ACTOR, NOW);
+  private final IdempotencyReceipt receipt = IdempotencyReceipt.of(WORKSPACE,
+      ACTOR, KEY, "fingerprint", ID.value(), NOW);
+
+  @Test
+  void listsTheIntegrationsOfTheWorkspace() {
+    dynamo.query(List.of(InboundItems.integration(integration)), null);
+
+    assertEquals(List.of(integration),
+        adapter.listIn(WORKSPACE).await().indefinitely());
+  }
+
+  @Test
+  void findReturnsTheIntegration() {
+    dynamo.item(InboundItems.integration(integration));
+
+    assertEquals(integration,
+        adapter.find(WORKSPACE, ID).await().indefinitely());
+  }
+
+  @Test
+  void findReturnsNullWhenTheIntegrationDoesNotExist() {
+    dynamo.noItem();
+
+    assertNull(adapter.find(WORKSPACE, ID).await().indefinitely());
+  }
+
+  @Test
+  void findByClientIdReturnsTheIntegrationOfTheClient() {
+    dynamo.item(InboundItems.integration(integration));
+    dynamo.query(List.of(InboundItems.integration(integration)), null);
+
+    assertEquals(integration,
+        adapter.findByClientId(CLIENT_ID).await().indefinitely());
+  }
+
+  @Test
+  void findByClientIdReturnsNullWhenNoIntegrationHasTheClient() {
+    dynamo.query(List.of(), null);
+
+    assertNull(adapter.findByClientId(CLIENT_ID).await().indefinitely());
+  }
+
+  @Test
+  void findByClientIdQueriesTheClientIndex() {
+    dynamo.query(List.of(), null);
+
+    adapter.findByClientId(CLIENT_ID).await().indefinitely();
+
+    org.mockito.Mockito.verify(dynamo.client).query(
+        org.mockito.ArgumentMatchers.argThat(
+            (QueryRequest request) -> "gsi2".equals(request.indexName())
+                && "CLIENT#client-1".equals(request.expressionAttributeValues()
+                    .get(":client").s())));
+  }
+
+  @Test
+  void addCommitsTheIntegrationWithItsReceipt() {
+    dynamo.transactionCommitted();
+
+    adapter.add(integration, receipt).await().indefinitely();
+  }
+
+  @Test
+  void addRefusesWhenTheWorkspaceReachedTheLimit() {
+    dynamo.transactionCanceled(MockedDynamo.CONDITION_FAILED, "None", "None");
+
+    assertCode(IntegrationError.Code.INBOUND_INTEGRATION_LIMIT_REACHED,
+        () -> adapter.add(integration, receipt).await().indefinitely());
+  }
+
+  @Test
+  void addRefusesAKeyReusedForAnotherRequest() {
+    dynamo.transactionCanceled("None", "None", MockedDynamo.CONDITION_FAILED);
+
+    assertCode(IntegrationError.Code.IDEMPOTENCY_KEY_REUSED,
+        () -> adapter.add(integration, receipt).await().indefinitely());
+  }
+
+  @Test
+  void changeCommitsTheDefinitionWhenTheRevisionMatches() {
+    dynamo.transactionCommitted();
+
+    adapter.change(integration, 1, receipt).await().indefinitely();
+  }
+
+  @Test
+  void changeRefusesAStaleRevision() {
+    dynamo.transactionCanceled(MockedDynamo.CONDITION_FAILED, "None");
+
+    assertCode(IntegrationError.Code.PRECONDITION_FAILED,
+        () -> adapter.change(integration, 1, receipt).await().indefinitely());
+  }
+
+  @Test
+  void markRemovalSetsTheFlagWhenTheRevisionMatches() {
+    dynamo.updateCommitted();
+
+    adapter.markRemoval(integration, 1).await().indefinitely();
+  }
+
+  @Test
+  void markRemovalRefusesAStaleRevision() {
+    dynamo.updateConditionFailed();
+
+    assertCode(IntegrationError.Code.PRECONDITION_FAILED,
+        () -> adapter.markRemoval(integration, 1).await().indefinitely());
+  }
+
+  @Test
+  void removeDeletesTheMarkedIntegration() {
+    dynamo.transactionCommitted();
+
+    adapter.remove(integration, receipt).await().indefinitely();
+  }
+
+  @Test
+  void removeRefusesAnIntegrationNotMarkedForRemoval() {
+    dynamo.transactionCanceled(MockedDynamo.CONDITION_FAILED, "None", "None");
+
+    assertCode(IntegrationError.Code.NOT_FOUND,
+        () -> adapter.remove(integration, receipt).await().indefinitely());
+  }
+
+  @Test
+  void keepsTheClientIndexKeysInTheItemWrittenByAdd() {
+    Map<String, AttributeValue> item = InboundItems.integration(integration);
+
+    assertEquals("CLIENT#client-1", item.get("gsi2pk").s());
+    assertEquals("WS#" + WORKSPACE.value() + "#IN#int-1",
+        item.get("gsi2sk").s());
+  }
+
+  @Test
+  void findByClientIdReturnsNullWhenTheReadItemIsGone() {
+    dynamo.query(List.of(InboundItems.integration(integration)), null);
+    dynamo.noItem();
+
+    assertNull(adapter.findByClientId(CLIENT_ID).await().indefinitely());
+  }
+
+  @Test
+  void findByClientIdReturnsNullWhenTheReadItemHasAnotherClient() {
+    InboundIntegration rotated = InboundIntegration.create(ID, WORKSPACE,
+        integration.definition(), "client-rotated", ACTOR, NOW);
+    dynamo.query(List.of(InboundItems.integration(integration)), null);
+    dynamo.item(InboundItems.integration(rotated));
+
+    assertNull(adapter.findByClientId(CLIENT_ID).await().indefinitely());
+  }
+
+  @Test
+  void findByClientIdReturnsTheMarkedIntegrationSoItRefusesMessages() {
+    InboundIntegration marked = integration.markedForRemoval();
+    dynamo.query(List.of(InboundItems.integration(integration)), null);
+    dynamo.item(InboundItems.integration(marked));
+
+    InboundIntegration found = adapter.findByClientId(CLIENT_ID)
+        .await().indefinitely();
+
+    assertEquals(true, found.removalPending());
+    assertEquals(false, found.acceptsMessages());
+  }
+
+  @Test
+  void findByClientIdReturnsTheDisabledIntegrationSoItRefusesMessages() {
+    InboundIntegration disabled = InboundIntegration.create(ID, WORKSPACE,
+        InboundDefinition.of("Fila", InboundKind.SIGNAL_RUN, null, null, false),
+        CLIENT_ID, ACTOR, NOW);
+    dynamo.query(List.of(InboundItems.integration(integration)), null);
+    dynamo.item(InboundItems.integration(disabled));
+
+    InboundIntegration found = adapter.findByClientId(CLIENT_ID)
+        .await().indefinitely();
+
+    assertEquals(false, found.acceptsMessages());
+  }
+
+  private static void assertCode(IntegrationError.Code expected,
+      Runnable call) {
+    IntegrationError error = assertThrows(IntegrationError.class, call::run);
+    assertEquals(expected, error.code());
+  }
+}
