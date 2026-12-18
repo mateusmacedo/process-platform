@@ -94,3 +94,7 @@ No Floci ([ADR 0002](./0002-floci-ambiente-aws-local.md)), o `envs/local` do Ter
 - **Custos**: o valor de um parâmetro pode divergir entre local e nuvem; o `contract:check` existe para pegar a divergência de **nome**.
 - **Segredos**: os parâmetros do bootstrap são `String`, sem criptografia. Segredos ficam no Secrets Manager.
 - **Gatilho de revisão**: um recurso que não se encaixe em nenhuma das cinco regras.
+
+## Adendo de 17/12/2026: app client criado em tempo de execução
+
+A regra 3 põe o Cognito no Terraform, e isso continua valendo para o user pool, o servidor de recursos e o escopo, em L1. O [ADR 0048](./0048-servico-de-integracoes-webhooks-e-entrada-externa.md) cria um app client por integração de entrada externa, em tempo de execução, pelo serviço `integration`. Esse client não é declarado no Terraform, cujos clients de máquina são os de `machine_clients`: é dado de aplicação, criado e apagado pelo `integration` com o ciclo da integração (nasce com ela e sai na revogação). Não é recurso do Serverless, e `sls remove` não o apaga. O vínculo entre o client, a integração e o workspace fica na tabela do `integration`. Este é o caso previsto no gatilho de revisão acima, e a exceção vale só para clients com esse ciclo criados pela aplicação; os demais continuam no Terraform.
