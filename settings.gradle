@@ -82,3 +82,15 @@ project(':process-document').projectDir =
 include ':access-consumer'
 project(':access-consumer').projectDir =
     file('apps/backend/access/consumer')
+include ':integration'
+project(':integration').projectDir =
+    file('apps/backend/integration')
+include ':integration-core'
+project(':integration-core').projectDir =
+    file('apps/backend/integration/core')
+include ':integration-consumer'
+project(':integration-consumer').projectDir =
+    file('apps/backend/integration/consumer')
+include ':integration-persistence'
+project(':integration-persistence').projectDir =
+    file('packages/integration-persistence')
