@@ -1,0 +1,64 @@
+plugins {
+  id 'io.quarkus'
+}
+
+// WHY: o consumidor do stream é uma aplicação separada, só com a extensão
+// quarkus-amazon-lambda, porque a quarkus-amazon-lambda-http recusa outra
+// classe de handler no mesmo artefato (ADR 0008). Ele roda só na Lambda e usa
+// o núcleo do serviço do qual faz parte, e nunca a aplicação HTTP dele.
+dependencies {
+  implementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  implementation enforcedPlatform(
+      "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
+  implementation project(':integration-core')
+  implementation project(':integration-persistence')
+  implementation 'io.quarkus:quarkus-amazon-lambda'
+  implementation 'io.quarkus:quarkus-arc'
+  implementation 'io.quarkus:quarkus-jackson'
+  implementation 'io.quarkus:quarkus-logging-json'
+  // WHY: as entregas saem pelo cliente do Vert.x core, que o BOM do Quarkus
+  // gerencia; a proteção de destino usa o resolvedor de nomes dele e fixa o
+  // IP validado na conexão (ADR 0048, decisão 1).
+  implementation 'io.vertx:vertx-core'
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-sqs'
+  // WHY: o publicador e a varredura da outbox (lib outbox) publicam no barramento
+  // de domínio pelo cliente do EventBridge, como o board-consumer (ADR 0040).
+  implementation project(':outbox')
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-eventbridge'
+  implementation 'software.amazon.awssdk:netty-nio-client'
+
+  testImplementation testFixtures(project(':integration-core'))
+  testImplementation 'io.quarkus:quarkus-junit'
+  testImplementation 'org.mockito:mockito-core'
+  // WHY: o teste confere o corpo entregue contra o esquema de packages/contracts
+  // pela mesma lib que o outbox usa; a lib já está no grafo do serviço.
+  testImplementation project(':outbox')
+}
+
+// WHY: os testes com a tag floci gravam na tabela, nas filas e no Secrets Manager
+// do Floci e ficam fora do test, que o CI roda sem o Floci (ADR 0028). O flociTest
+// roda só eles, sempre de novo, porque o resultado depende do estado do Floci.
+def flociTag = 'floci'
+tasks.named('test') {
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+  useJUnitPlatform {
+    excludeTags flociTag
+  }
+}
+
+tasks.register('flociTest', Test) {
+  description = 'Roda os testes de entrega contra o Floci.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform {
+    includeTags flociTag
+  }
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+  outputs.upToDateWhen { false }
+  testLogging {
+    showStandardStreams = true
+  }
+  shouldRunAfter 'test'
+}

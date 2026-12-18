@@ -1,0 +1,85 @@
+package dev.playground.integration.consumer.adapters.in.queue;
+
+import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.playground.integration.core.application.service.FanOutEvent;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import org.jboss.logging.Logger;
+
+/**
+ * A função {@code inbox}: o lote da {@code integration-inbox}. Cada evento vai
+ * ao fan-out, que cria uma entrega por inscrição assinante e a põe na fila de
+ * entregas. A resposta lista em {@code batchItemFailures} só as mensagens que
+ * falharam, e a que não é um evento do barramento também falha, para não sumir
+ * em silêncio: a fila a entrega de novo e, depois das tentativas, leva à DLQ.
+ *
+ * <p>
+ * WHY: o lote é conservador (5 mensagens) para o pior caso caber no tempo da
+ * função. Repetir uma mensagem não duplica entrega: o fan-out é idempotente
+ * pelo id derivado do par (inscrição, evento).
+ */
+@Named("inbox")
+public class InboxHandler implements RequestStreamHandler {
+
+  static final Duration MESSAGE_TIMEOUT = Duration.ofSeconds(10);
+
+  private static final Logger LOG = Logger.getLogger(InboxHandler.class);
+
+  private final ObjectMapper json;
+  private final FanOutEvent fanOut;
+
+  @Inject
+  public InboxHandler(ObjectMapper json, FanOutEvent fanOut) {
+    this.json = Objects.requireNonNull(json, "json");
+    this.fanOut = Objects.requireNonNull(fanOut, "fanOut");
+  }
+
+  @Override
+  public void handleRequest(InputStream input, OutputStream output,
+      Context context) throws IOException {
+    JsonNode batch = json.readTree(input);
+    List<String> failed = new ArrayList<>();
+    for (JsonNode record : batch.path("Records")) {
+      String messageId = record.path("messageId").asText("");
+      if (!handled(messageId, record.path("body").asText(""))) {
+        failed.add(messageId);
+      }
+    }
+    LOG.infof("Inbox batch handled messages=%d failed=%d",
+        batch.path("Records").size(), failed.size());
+    json.writeValue(output, BatchResponse.of(json, failed));
+  }
+
+  private boolean handled(String messageId, String body) {
+    try {
+      Optional<FanOutEvent.InboundEvent> event = BusEvent.of(
+          json.readTree(body));
+      if (event.isEmpty()) {
+        LOG.warnf("Inbox message without the bus event; it goes back to the"
+            + " queue and then to the DLQ messageId=%s", messageId);
+        return false;
+      }
+      int receivers = fanOut.execute(event.get()).await()
+          .atMost(MESSAGE_TIMEOUT);
+      LOG.infof("Inbox message fanned out messageId=%s eventId=%s type=%s"
+          + " subscriptions=%d", messageId, event.get().eventId(),
+          event.get().type(), receivers);
+      return true;
+    } catch (IOException | RuntimeException failure) {
+      LOG.warnf(failure, "Inbox message failed; SQS delivers it again"
+          + " messageId=%s", messageId);
+      return false;
+    }
+  }
+}
