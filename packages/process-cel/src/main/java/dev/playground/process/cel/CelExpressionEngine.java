@@ -37,18 +37,68 @@ import java.util.Map;
  */
 public class CelExpressionEngine implements ExpressionEngine {
 
-  private static final CelOptions OPTIONS = CelOptions.current().build();
   private static final CelType DATA_GROUP = MapType.create(SimpleType.STRING,
       SimpleType.DYN);
-  private static final CelCompiler COMPILER = CelCompilerFactory
-      .standardCelCompilerBuilder().setOptions(OPTIONS)
-      .setStandardMacros(CelStandardMacro.STANDARD_MACROS)
-      .addVar(STEPS_ROOT, DATA_GROUP).addVar(INPUT_ROOT, DATA_GROUP).build();
-  private static final CelRuntime RUNTIME = CelRuntimeFactory
-      .standardCelRuntimeBuilder().setOptions(OPTIONS).build();
+  private static final CelExpressionEngine DEFAULT = new CelExpressionEngine(
+      CelOptions.current().build(), 0);
+
+  /** Tamanho máximo da expressão no limite opt-in; sem limite, zero. */
+  public static final int MAX_EXPRESSION_LENGTH = 500;
+
+  private final CelCompiler compiler;
+  private final CelRuntime runtime;
+  private final int maxExpressionLength;
+
+  /**
+   * NOTE: sem limite de iterações, como o {@code process} e o {@code run-worker}
+   * já usam. O limite é opt-in pelo construtor com {@code maxIterations}.
+   */
+  public CelExpressionEngine() {
+    this(DEFAULT.compiler, DEFAULT.runtime, 0);
+  }
+
+  /**
+   * Limite de iterações das macros de lista ({@code all}, {@code exists},
+   * {@code map}, {@code filter}) por avaliação. Quando estoura, a avaliação vira
+   * {@link NotEvaluated} com o motivo de limite, e não exceção.
+   *
+   * <p>
+   * WHY: a 0.13.1 não tem limite de custo em tempo de execução; o limite de
+   * iterações é o único teto que a biblioteca aplica dentro da avaliação. Um
+   * prazo de parede fica com quem chama, e ele não interrompe a thread do CEL.
+   */
+  public CelExpressionEngine(int maxIterations) {
+    this(CelOptions.current().comprehensionMaxIterations(maxIterations).build(),
+        MAX_EXPRESSION_LENGTH);
+  }
+
+  private CelExpressionEngine(CelOptions options, int maxExpressionLength) {
+    this(buildCompiler(options), buildRuntime(options), maxExpressionLength);
+  }
+
+  private CelExpressionEngine(CelCompiler compiler, CelRuntime runtime,
+      int maxExpressionLength) {
+    this.compiler = compiler;
+    this.runtime = runtime;
+    this.maxExpressionLength = maxExpressionLength;
+  }
+
+  private static CelCompiler buildCompiler(CelOptions options) {
+    return CelCompilerFactory.standardCelCompilerBuilder().setOptions(options)
+        .setStandardMacros(CelStandardMacro.STANDARD_MACROS)
+        .addVar(STEPS_ROOT, DATA_GROUP).addVar(INPUT_ROOT, DATA_GROUP).build();
+  }
+
+  private static CelRuntime buildRuntime(CelOptions options) {
+    return CelRuntimeFactory.standardCelRuntimeBuilder().setOptions(options)
+        .build();
+  }
 
   @Override
   public Evaluation evaluate(String expression, Scope scope) {
+    if (tooLong(expression)) {
+      return new NotEvaluated(FailureMessages.tooLong(maxExpressionLength));
+    }
     CelAbstractSyntaxTree parsed;
     try {
       parsed = parse(expression);
@@ -60,6 +110,9 @@ public class CelExpressionEngine implements ExpressionEngine {
 
   @Override
   public Check check(String expression) {
+    if (tooLong(expression)) {
+      return new Broken(FailureMessages.tooLong(maxExpressionLength), 0);
+    }
     try {
       return new Checked(DataReferences.of(parse(expression)));
     } catch (CelValidationException e) {
@@ -68,22 +121,25 @@ public class CelExpressionEngine implements ExpressionEngine {
     }
   }
 
-  private static Evaluation run(CelAbstractSyntaxTree parsed, Scope scope) {
+  private boolean tooLong(String expression) {
+    return maxExpressionLength > 0 && expression.length() > maxExpressionLength;
+  }
+
+  private Evaluation run(CelAbstractSyntaxTree parsed, Scope scope) {
     try {
       CelAbstractSyntaxTree decimal = DecimalSizes
           .of(DecimalLiterals.of(parsed));
-      CelAbstractSyntaxTree checked = COMPILER.check(decimal).getAst();
-      Object result = RUNTIME.createProgram(checked)
-          .eval(variables(scope));
+      CelAbstractSyntaxTree checked = compiler.check(decimal).getAst();
+      Object result = runtime.createProgram(checked).eval(variables(scope));
       return new Evaluated(plain(result));
     } catch (CelException e) {
       return new NotEvaluated(FailureMessages.notComputed(e));
     }
   }
 
-  private static CelAbstractSyntaxTree parse(String expression)
+  private CelAbstractSyntaxTree parse(String expression)
       throws CelValidationException {
-    return COMPILER.parse(expression).getAst();
+    return compiler.parse(expression).getAst();
   }
 
   private static Map<String, Object> variables(Scope scope) {

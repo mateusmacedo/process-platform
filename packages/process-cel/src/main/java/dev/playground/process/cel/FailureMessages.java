@@ -22,6 +22,7 @@ final class FailureMessages {
 
   private static final String BADLY_WRITTEN = "A expressão tem um erro de escrita";
   private static final String DIVIDES_BY_ZERO = "A expressão divide por zero.";
+  private static final String ITERATION_LIMIT = "A expressão excedeu o limite de cálculo.";
   private static final Pattern MISSING_DATA = Pattern
       .compile("(?:key|Error resolving field) '([^']+)'");
   private static final Pattern NO_OVERLOAD = Pattern.compile(
@@ -38,6 +39,10 @@ final class FailureMessages {
   private FailureMessages() {
   }
 
+  static String tooLong(int maxLength) {
+    return "A expressão passa de " + maxLength + " caracteres.";
+  }
+
   static String badlyWritten(int column) {
     return BADLY_WRITTEN + " perto da posição " + column + ".";
   }
@@ -46,6 +51,9 @@ final class FailureMessages {
     String text = failure.getMessage();
     if (failure.getErrorCode() == CelErrorCode.DIVIDE_BY_ZERO) {
       return DIVIDES_BY_ZERO;
+    }
+    if (failure.getErrorCode() == CelErrorCode.ITERATION_BUDGET_EXCEEDED) {
+      return ITERATION_LIMIT;
     }
     Matcher missing = MISSING_DATA.matcher(text);
     if (failure.getErrorCode() == CelErrorCode.ATTRIBUTE_NOT_FOUND
