@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-
 import type { Session } from '@/core/session/session';
 import { SessionProvider } from '@/core/session/session-context';
+import type { AutomationApi } from '@/shared/api/automation-api';
 import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardApi } from '@/shared/api/board-api';
 import type { CardApi } from '@/shared/api/card-api';
@@ -35,6 +35,9 @@ export function panelApiOf(processes: ProcessApi): PanelApi {
     tasks: {} as TaskApi,
     runs: {} as RunApi,
     connections: fakeConnectionApi(),
+    automations: {} as AutomationApi,
+    webhooks: {} as PanelApi['webhooks'],
+    inboundIntegrations: {} as PanelApi['inboundIntegrations'],
   };
 }
 

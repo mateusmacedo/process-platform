@@ -146,8 +146,8 @@ describe('usePeopleSearch', () => {
     expect(result.current.found?.people).toEqual([ANA]);
 
     act(() => result.current.search('bia'));
-    await waitFor(() => expect(result.current.failure).toBeNull());
-    expect(result.current.found?.people).toEqual([BIA]);
+    await waitFor(() => expect(result.current.found?.people).toEqual([BIA]));
+    expect(result.current.failure).toBeNull();
   });
 
   it('mostra uma lista dada, como a da pessoa criada, e limpa o aviso', async () => {
