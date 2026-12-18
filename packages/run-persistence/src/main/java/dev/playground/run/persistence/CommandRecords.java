@@ -117,7 +117,8 @@ public class CommandRecords {
       actions.add(TransactionActions.putIfAbsent(table,
           OutboxItem.of(workspace, facts.get(position),
               eventIdOf(written, position), written.version(),
-              written.context(), state.chain(), now, change)));
+              new OutboxItem.Lineage(written.context(), state.chain()), now,
+              change)));
     }
     for (int position = 0; position < facts.size(); position++) {
       actions.add(TransactionActions.putIfAbsent(table,

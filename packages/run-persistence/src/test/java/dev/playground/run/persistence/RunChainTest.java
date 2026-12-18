@@ -65,7 +65,7 @@ class RunChainTest {
         FACT.toString());
     return OutboxItem.of(WORKSPACE,
         new PauseRequested(occurrence, Optional.empty()), "e-1", STORED,
-        RunSamples.context(ANA, "k-pause"), chain, FACT,
+        new OutboxItem.Lineage(RunSamples.context(ANA, "k-pause"), chain), FACT,
         OutboxItem.changeOf(RunSamples.activeRun()));
   }
 
