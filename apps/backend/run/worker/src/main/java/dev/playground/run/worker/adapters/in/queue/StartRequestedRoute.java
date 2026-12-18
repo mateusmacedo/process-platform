@@ -49,7 +49,8 @@ public class StartRequestedRoute implements InboxRoute {
         new BindingRef(body.text("bindingKey"), body.integer("bindingVersion")),
         new ProcessRef(body.text("processId"), body.integer("processVersion")),
         body.texts("milestones"), triggerOf(body.text("trigger")),
-        body.optionalText("cardAssignee").map(PersonId::new));
+        body.optionalText("cardAssignee").map(PersonId::new),
+        message.context().chain());
   }
 
   private static Trigger triggerOf(String value) {

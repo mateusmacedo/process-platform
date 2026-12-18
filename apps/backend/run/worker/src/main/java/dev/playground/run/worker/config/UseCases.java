@@ -4,6 +4,7 @@ import dev.playground.run.core.application.service.ApplyEngineResult;
 import dev.playground.run.core.application.service.CancelWorkspaceRuns;
 import dev.playground.run.core.application.service.ConfirmMilestone;
 import dev.playground.run.core.application.service.DeliverDecision;
+import dev.playground.run.core.application.service.DeliverExternalSignal;
 import dev.playground.run.core.application.service.DeliverResolution;
 import dev.playground.run.core.application.service.DeliverSignal;
 import dev.playground.run.core.application.service.ForwardIntervention;
@@ -74,6 +75,13 @@ public class UseCases {
   DeliverSignal deliverSignal(Runs runs, RunTimeline timeline,
       ExecutionEngine engine, Clock clock) {
     return new DeliverSignal(runs, timeline, engine, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DeliverExternalSignal deliverExternalSignal(Runs runs,
+      DeliverSignal deliverSignal) {
+    return new DeliverExternalSignal(runs, deliverSignal);
   }
 
   @Produces

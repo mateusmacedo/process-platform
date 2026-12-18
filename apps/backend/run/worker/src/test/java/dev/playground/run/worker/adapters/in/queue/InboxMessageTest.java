@@ -11,11 +11,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.run.core.domain.model.Actor;
+import dev.playground.run.core.domain.model.CausalChain;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.PersonId;
 import org.junit.jupiter.api.Test;
 
 class InboxMessageTest {
+
+  private static final String CHAIN_DEPTH_REFUSED = "A profundidade da cadeia não é um inteiro maior ou igual a zero";
 
   @Test
   void readsTheEnvelopeFromTheEventBridgeDetail() {
@@ -117,5 +120,70 @@ class InboxMessageTest {
 
     assertThrows(MalformedMessage.class,
         () -> InboxMessage.parse(MAPPER, raw));
+  }
+
+  @Test
+  void readsAPersonEventAsDepthZeroWithoutAutomation() {
+    CommandContext context = InboxMessage
+        .parse(MAPPER, event(START, "evt-1")).context();
+
+    assertEquals(CausalChain.person(), context.chain());
+  }
+
+  @Test
+  void readsTheChainOfAnAutomationEvent() {
+    ObjectNode detail = envelope(START, "evt-1", "person-1");
+    detail.put("chainDepth", 2).put("automationId", "auto-1");
+
+    CommandContext context = InboxMessage
+        .parse(MAPPER, event(START, detail)).context();
+
+    assertEquals(CausalChain.of(2, "auto-1"), context.chain());
+  }
+
+  @Test
+  void refusesANegativeChainDepth() {
+    ObjectNode detail = envelope(START, "evt-1", "person-1");
+    detail.put("chainDepth", -1).put("automationId", "auto-1");
+
+    MalformedMessage refused = assertThrows(MalformedMessage.class,
+        () -> InboxMessage.parse(MAPPER, event(START, detail)));
+
+    assertEquals(CHAIN_DEPTH_REFUSED, refused.getMessage());
+  }
+
+  @Test
+  void refusesAChainDepthThatIsText() {
+    ObjectNode detail = envelope(START, "evt-1", "person-1");
+    detail.put("chainDepth", "1").put("automationId", "auto-1");
+
+    MalformedMessage refused = assertThrows(MalformedMessage.class,
+        () -> InboxMessage.parse(MAPPER, event(START, detail)));
+
+    assertEquals(CHAIN_DEPTH_REFUSED, refused.getMessage());
+  }
+
+  @Test
+  void refusesABlankAutomation() {
+    ObjectNode detail = envelope(START, "evt-1", "person-1");
+    detail.put("chainDepth", 1).put("automationId", " ");
+
+    MalformedMessage refused = assertThrows(MalformedMessage.class,
+        () -> InboxMessage.parse(MAPPER, event(START, detail)));
+
+    assertEquals("A automação da cadeia não é um texto",
+        refused.getMessage());
+  }
+
+  @Test
+  void refusesAnAutomationWithoutDepth() {
+    ObjectNode detail = envelope(START, "evt-1", "person-1");
+    detail.put("automationId", "auto-1");
+
+    MalformedMessage refused = assertThrows(MalformedMessage.class,
+        () -> InboxMessage.parse(MAPPER, event(START, detail)));
+
+    assertEquals("A profundidade e a automação da cadeia não batem",
+        refused.getMessage());
   }
 }
