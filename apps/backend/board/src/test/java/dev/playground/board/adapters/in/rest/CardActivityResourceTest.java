@@ -2,8 +2,10 @@ package dev.playground.board.adapters.in.rest;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -21,6 +23,7 @@ import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardActivity;
 import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.ChainLink;
 import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.ChildCounts;
 import dev.playground.board.core.domain.model.CodePrefix;
@@ -126,6 +129,26 @@ class CardActivityResourceTest {
         .body("items[0].causationId", is("e-0"))
         .body("items[0].body.toColumnId", is("c-done"))
         .body("nextCursor", nullValue());
+  }
+
+  @Test
+  void answersTheAutomationThatMadeTheFact() {
+    activities.add(LEGAL, COFFEE_ID, new CardActivity("e-2",
+        "card.moved.v1", "system", START, "req-2", Optional.of("e-1"), "{}",
+        Optional.of(new ChainLink(1, "auto-1", "Mover ao fazer", "e-1"))));
+
+    given().when().get(ACTIVITY).then().statusCode(200)
+        .body("items[0].automation.id", is("auto-1"))
+        .body("items[0].automation.name", is("Mover ao fazer"));
+  }
+
+  @Test
+  void leavesTheAutomationOutOfAPersonFact() {
+    activities.add(LEGAL, COFFEE_ID, new CardActivity("e-3",
+        "card.moved.v1", "p-1", START, "req-3", Optional.empty(), "{}"));
+
+    given().when().get(ACTIVITY).then().statusCode(200)
+        .body("items[0]", not(hasKey("automation")));
   }
 
   @Test
