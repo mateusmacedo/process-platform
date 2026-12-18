@@ -33,6 +33,9 @@ import java.util.Optional;
 final class AutomationJson {
 
   private static final ObjectMapper JSON = JsonMapper.builder().build();
+  private static final String CONDITION_KEY = "condition";
+  private static final String SUBJECT_KEY = "subject";
+  private static final String FIXED_KIND = "fixed";
 
   private AutomationJson() {
   }
@@ -41,8 +44,8 @@ final class AutomationJson {
     ObjectNode root = JSON.createObjectNode();
     root.set("trigger", trigger(definition.trigger()));
     definition.condition().ifPresentOrElse(
-        condition -> root.put("condition", condition),
-        () -> root.putNull("condition"));
+        condition -> root.put(CONDITION_KEY, condition),
+        () -> root.putNull(CONDITION_KEY));
     ArrayNode actions = root.putArray("actions");
     definition.actions().forEach(action -> actions.add(action(action)));
     try {
@@ -57,7 +60,7 @@ final class AutomationJson {
     JsonNode root = parse(json);
     List<AutomationAction> actions = new ArrayList<>();
     root.get("actions").forEach(node -> actions.add(action(node)));
-    JsonNode condition = root.get("condition");
+    JsonNode condition = root.get(CONDITION_KEY);
     return new Definition(name, enabled, trigger(root.get("trigger")),
         condition == null || condition.isNull()
             ? Optional.empty()
@@ -67,10 +70,10 @@ final class AutomationJson {
 
   private static ObjectNode trigger(AutomationTrigger trigger) {
     ObjectNode node = JSON.createObjectNode();
-    if (trigger instanceof AutomationTrigger.Event event) {
+    if (trigger instanceof AutomationTrigger.Event(var type, var version)) {
       node.put("kind", "event");
-      node.put("type", event.type());
-      node.put("version", event.version());
+      node.put("type", type);
+      node.put("version", version);
     } else if (trigger instanceof AutomationTrigger.Schedule schedule) {
       node.put("kind", "schedule");
       node.put("intervalSeconds", schedule.interval().getSeconds());
@@ -93,30 +96,30 @@ final class AutomationJson {
   private static ObjectNode action(AutomationAction action) {
     ObjectNode node = JSON.createObjectNode();
     switch (action) {
-      case AutomationAction.MoveCard move -> {
+      case AutomationAction.MoveCard(var subject, var target) -> {
         node.put("type", "move_card");
-        node.put("subject", move.subject().name());
-        node.set("column", column(move.column()));
+        node.put(SUBJECT_KEY, subject.name());
+        node.set("column", column(target));
       }
-      case AutomationAction.AssignCard assign -> {
+      case AutomationAction.AssignCard(var subject, var assignee) -> {
         node.put("type", "assign_card");
-        node.put("subject", assign.subject().name());
-        node.set("person", person(assign.person()));
+        node.put(SUBJECT_KEY, subject.name());
+        node.set("person", person(assignee));
       }
-      case AutomationAction.SetField set -> {
+      case AutomationAction.SetField(var subject, var field, var value) -> {
         node.put("type", "set_field");
-        node.put("subject", set.subject().name());
-        node.put("field", set.field());
-        node.put("value", set.value());
+        node.put(SUBJECT_KEY, subject.name());
+        node.put("field", field);
+        node.put("value", value);
       }
-      case AutomationAction.AddLabel add -> {
+      case AutomationAction.AddLabel(var subject, var labelSource) -> {
         node.put("type", "add_label");
-        node.put("subject", add.subject().name());
-        node.set("label", label(add.label()));
+        node.put(SUBJECT_KEY, subject.name());
+        node.set("label", label(labelSource));
       }
-      case AutomationAction.StartProcess start -> {
+      case AutomationAction.StartProcess(var binding) -> {
         node.put("type", "start_process");
-        node.put("binding", start.binding().value());
+        node.put("binding", binding.value());
       }
     }
     return node;
@@ -141,9 +144,9 @@ final class AutomationJson {
   private static ObjectNode column(ColumnTarget target) {
     ObjectNode node = JSON.createObjectNode();
     switch (target) {
-      case ColumnTarget.Fixed fixed -> {
-        node.put("kind", "fixed");
-        node.put("id", fixed.column().value());
+      case ColumnTarget.Fixed(var column) -> {
+        node.put("kind", FIXED_KIND);
+        node.put("id", column.value());
       }
       case ColumnTarget.Done done -> node.put("kind", "done");
       case ColumnTarget.EventCardColumn eventColumn ->
@@ -154,7 +157,7 @@ final class AutomationJson {
 
   private static ColumnTarget column(JsonNode node) {
     return switch (node.get("kind").asText()) {
-      case "fixed" -> new ColumnTarget.Fixed(new ColumnId(node.get("id")
+      case FIXED_KIND -> new ColumnTarget.Fixed(new ColumnId(node.get("id")
           .asText()));
       case "done" -> new ColumnTarget.Done();
       case "event_card_column" -> new ColumnTarget.EventCardColumn();
@@ -165,9 +168,9 @@ final class AutomationJson {
   private static ObjectNode person(PersonSource source) {
     ObjectNode node = JSON.createObjectNode();
     switch (source) {
-      case PersonSource.Fixed fixed -> {
-        node.put("kind", "fixed");
-        node.put("id", fixed.person().value());
+      case PersonSource.Fixed(var person) -> {
+        node.put("kind", FIXED_KIND);
+        node.put("id", person.value());
       }
       case PersonSource.ParentAssignee parent ->
         node.put("kind", "parent_assignee");
@@ -177,7 +180,7 @@ final class AutomationJson {
 
   private static PersonSource person(JsonNode node) {
     return switch (node.get("kind").asText()) {
-      case "fixed" -> new PersonSource.Fixed(new PersonId(node.get("id")
+      case FIXED_KIND -> new PersonSource.Fixed(new PersonId(node.get("id")
           .asText()));
       case "parent_assignee" -> new PersonSource.ParentAssignee();
       default -> throw corrupt("responsável");
@@ -187,9 +190,9 @@ final class AutomationJson {
   private static ObjectNode label(LabelSource source) {
     ObjectNode node = JSON.createObjectNode();
     switch (source) {
-      case LabelSource.Fixed fixed -> {
-        node.put("kind", "fixed");
-        node.put("id", fixed.label().value());
+      case LabelSource.Fixed(var label) -> {
+        node.put("kind", FIXED_KIND);
+        node.put("id", label.value());
       }
       case LabelSource.ParentLabels parent -> node.put("kind", "parent_labels");
     }
@@ -198,7 +201,7 @@ final class AutomationJson {
 
   private static LabelSource label(JsonNode node) {
     return switch (node.get("kind").asText()) {
-      case "fixed" -> new LabelSource.Fixed(new LabelId(node.get("id")
+      case FIXED_KIND -> new LabelSource.Fixed(new LabelId(node.get("id")
           .asText()));
       case "parent_labels" -> new LabelSource.ParentLabels();
       default -> throw corrupt("etiqueta");
@@ -206,7 +209,7 @@ final class AutomationJson {
   }
 
   private static CardSubject subject(JsonNode node) {
-    return CardSubject.valueOf(node.get("subject").asText());
+    return CardSubject.valueOf(node.get(SUBJECT_KEY).asText());
   }
 
   private static JsonNode parse(String json) {
