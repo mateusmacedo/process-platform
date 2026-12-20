@@ -125,18 +125,30 @@ public final class CardRunning {
         held.bindingVersion(), swap.process(), held.trigger(),
         held.requestedBy(), held.requestKey(), held.reservedAt());
     return Change.of(card.withRun(Optional.of(moved)),
-        answer(swap, RunSwapped.SWAPPED, null, cause, by));
+        swapped(swap, cause, by));
   }
 
   /**
-   * A resposta da troca que não muda o cartão: a repetição de uma troca feita
-   * ({@code swapped}) ou a recusa com o motivo ({@code refused}).
+   * A resposta {@code swapped}, da troca feita ou da repetição de uma troca
+   * que já aconteceu; não leva motivo.
    */
-  public static CardFact.RunSwapped answer(Swap swap, String result,
+  public static CardFact.RunSwapped swapped(Swap swap, Causation cause,
+      Authorship by) {
+    return answered(swap, RunSwapped.SWAPPED, null, cause, by);
+  }
+
+  /** A resposta {@code refused}, que sempre leva o motivo da recusa. */
+  public static CardFact.RunSwapped refusedSwap(Swap swap,
       SwapRefusal refusal, Causation cause, Authorship by) {
+    Objects.requireNonNull(refusal, "refusal");
+    return answered(swap, RunSwapped.REFUSED, refusal.code(), cause, by);
+  }
+
+  /** NOTE: {@code refusalCode} é nulo só na resposta {@code swapped}. */
+  private static CardFact.RunSwapped answered(Swap swap, String result,
+      String refusalCode, Causation cause, Authorship by) {
     return new RunSwapped(by.occurrence(swap.card().value()).causedBy(cause),
         swap.migrationId(), swap.card().value(), swap.from().value(),
-        swap.to().value(), result,
-        refusal == null ? null : refusal.code());
+        swap.to().value(), result, refusalCode);
   }
 }
