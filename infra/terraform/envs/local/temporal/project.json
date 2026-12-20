@@ -1,0 +1,136 @@
+{
+  "name": "infra-local-temporal",
+  "$schema": "../../../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "infra/terraform/envs/local/temporal",
+  "tags": ["scope:infra", "type:tool"],
+  "implicitDependencies": ["infra-local-platform", "infra-local-data"],
+  "namedInputs": {
+    "terraform": [
+      "{projectRoot}/*.tf",
+      "{projectRoot}/*.tfvars",
+      "{projectRoot}/.terraform.lock.hcl",
+      "{workspaceRoot}/infra/terraform/modules/temporal-server/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/temporal-server/scripts/*.sh",
+      "{workspaceRoot}/infra/terraform/modules/ssm-contract/*.tf",
+      {
+        "runtime": "terraform version -json"
+      }
+    ],
+    "terraformModuleTests": [
+      "{workspaceRoot}/infra/terraform/modules/temporal-server/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/temporal-server/scripts/*.sh",
+      "{workspaceRoot}/infra/terraform/modules/temporal-server/.terraform.lock.hcl",
+      "{workspaceRoot}/infra/terraform/modules/temporal-server/tests/*.tftest.hcl",
+      {
+        "runtime": "terraform version -json"
+      }
+    ]
+  },
+  "targets": {
+    "init": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-temporal"
+        },
+        "command": "terraform init -input=false"
+      }
+    },
+    "fmt": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["terraform"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "terraform fmt -check -recursive . ../../../modules/temporal-server"
+      }
+    },
+    "validate": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["terraform"],
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-temporal"
+        },
+        "command": "terraform validate"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "terraform",
+        "{workspaceRoot}/.tflint.hcl",
+        {
+          "runtime": "tflint --version"
+        }
+      ],
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-temporal"
+        },
+        "command": "tflint --config=../../../../../.tflint.hcl"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["terraformModuleTests"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "export TF_DATA_DIR=../../../../tmp/terraform/infra-local-temporal-temporal-server; terraform -chdir=../../../modules/temporal-server init -backend=false -input=false -lockfile=readonly && terraform -chdir=../../../modules/temporal-server test"
+      }
+    },
+    "plan": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-temporal"
+        },
+        "command": "terraform plan -input=false"
+      }
+    },
+    "apply": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-temporal"
+        },
+        "command": "terraform apply -input=false -auto-approve"
+      }
+    },
+    "destroy": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-temporal"
+        },
+        "command": "terraform destroy -input=false -auto-approve"
+      }
+    },
+    "images:push-floci": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash infra/terraform/envs/local/temporal/scripts/push-images-floci.sh"
+      }
+    }
+  }
+}
