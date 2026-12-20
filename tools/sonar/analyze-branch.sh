@@ -129,12 +129,30 @@ pull_request_of_branch() {
   gh pr view --json number --jq '.number' 2>/dev/null || true
 }
 
+main_checked_out_elsewhere() {
+  git worktree list --porcelain | grep -qx 'branch refs/heads/main'
+}
+
+require_current_main() {
+  if [[ "$(git rev-parse main)" != "$(git rev-parse origin/main)" ]]; then
+    echo "A main local difere da origin/main e está aberta em outra worktree: atualize-a lá (git merge --ff-only origin/main)." >&2
+    exit 1
+  fi
+}
+
 # NOTE: o scanner compara a branch com a `main` local para achar o código novo.
+# WHY: o git recusa buscar para a `main` aberta em outra worktree; ali, a análise
+# só confere que a `main` local já é a `origin/main`, sem mexer naquele checkout.
 refresh_main() {
   git fetch --quiet origin main
-  if [[ "$(git rev-parse --abbrev-ref HEAD)" != "main" ]]; then
-    git fetch --quiet origin main:main
+  if [[ "$(git rev-parse --abbrev-ref HEAD)" == "main" ]]; then
+    return
   fi
+  if main_checked_out_elsewhere; then
+    require_current_main
+    return
+  fi
+  git fetch --quiet origin main:main
 }
 
 main() {
