@@ -17,7 +17,7 @@ const STALE_STATUS = 409;
 const STALE_CODE = 'migration_analysis_stale';
 const NOT_MIGRATABLE_CODE = 'run_not_migratable';
 const FORBIDDEN_STATUS = 403;
-const REJECTED_STATUSES: readonly number[] = [412, 422];
+const REJECTED_STATUSES: ReadonlySet<number> = new Set([412, 422]);
 
 const STALE_TEXT =
   'A análise ficou vencida. Reanalise antes de confirmar a migração.';
@@ -37,7 +37,7 @@ export function confirmRefusalOf(error: ApiError): ConfirmRefusal {
   if (error.status === FORBIDDEN_STATUS) {
     return { kind: 'forbidden', text: migrationErrorText(error) };
   }
-  if (error.status !== undefined && REJECTED_STATUSES.includes(error.status)) {
+  if (error.status !== undefined && REJECTED_STATUSES.has(error.status)) {
     return { kind: 'rejected', text: error.problem?.title ?? error.message };
   }
   return { kind: 'other', text: migrationErrorText(error) };

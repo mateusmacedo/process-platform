@@ -7,7 +7,8 @@ import type {
   MigrationPlan,
 } from '@/shared/api/migration-contract';
 
-const UNSTUBBED_CALL = async () => failed({ kind: 'unexpected' as const });
+const UNSTUBBED_CALL = () =>
+  Promise.resolve(failed({ kind: 'unexpected' as const }));
 
 /** Um `MigrationApi` que recusa tudo, salvo o que o teste substitui; a tela nunca chama o que o teste não preparou. */
 export function createMigrationApiFake(
