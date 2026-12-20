@@ -321,3 +321,11 @@ Workers no servidor novo, com o `temporal` do compose ainda no ar (sem uso).
 - **Opções**: 1) restaurar o arquivo pelo git e repetir o push, com o painel fora do `affected`; ganha: o hook confere só o que a #39 mudou; perde: nada, o arquivo volta ao versionado. 2) commitar o arquivo; perde: leva ao PR uma mudança do modo dev, que o build reescreve de volta. 3) repetir o push com o arquivo alterado; perde: a suíte do painel de novo sob disputa de CPU, a falha que o `AGENTS.md` descreve.
 - **Escolhida**: 1.
 - **Fonte**: log do push (`NX 87 tasks: 86 succeeded ... 1 failed`, `backoffice:test 10m 54s`); `git diff apps/frontend/backoffice/next-env.d.ts`.
+
+## PR (20/12/2026, 17:16 em diante)
+
+- Push da branch com o `pre-push` verde (82 de 82 tarefas, 73 do cache), depois de restaurar o `next-env.d.ts`.
+- PR [#54](https://github.com/mateusmacedo/process-platform/pull/54) aberto em rascunho pelo `tools/ai/github/pr-create.mjs`, com o título `feat(infra-local): [GH-39] run the temporal server on the floci ecs and rds`, as labels `Improvement`, `area:infra` e `area:run`, a milestone `Transversal` e o Project em `In Progress`.
+- A definição nova do mantenedor (16:57) virou a issue [#53](https://github.com/mateusmacedo/process-platform/issues/53) (Improvement, Transversal, P1, estimativa 13), com o plano em revisão pelo mantenedor; o plano e o relatório dela ficam em arquivos próprios (`GH-53-...`) quando o trabalho começar.
+- Análise local do Sonar no PR 54 (`tools/sonar/analyze-branch.sh --pull-request 54`, pelo `heavy-run` com 6 GB, 1476 s): quality gate `OK`; confiabilidade, segurança, manutenibilidade e revisão de hotspots em A no código novo; duplicação nova de 0%; nenhum achado aberto e nenhum hotspot a revisar.
+- Este registro entra num commit só de Markdown; a análise roda de novo com `--analysis-only` no commit novo antes do `gh pr ready`, para a esteira ver a cabeça do PR analisada (rule `local-ci-first`).
