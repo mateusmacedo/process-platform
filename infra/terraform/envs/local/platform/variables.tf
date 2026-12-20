@@ -42,6 +42,12 @@ variable "public_subnets" {
   type        = map(string)
 }
 
+variable "service_discovery_namespace" {
+  description = "Domínio privado do Cloud Map na VPC, onde os serviços de container se registram."
+  type        = string
+  default     = "local.playground.internal"
+}
+
 variable "container_services" {
   description = "Serviços de container; cada um ganha o repositório ECR playground-<serviço>."
   type        = set(string)
