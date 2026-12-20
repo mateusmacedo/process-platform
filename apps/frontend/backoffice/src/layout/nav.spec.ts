@@ -1,5 +1,6 @@
 import {
   ANY_SESSION,
+  allowsRoute,
   buildNav,
   type NavItem,
   navItems,
@@ -29,6 +30,7 @@ const PERMISSION_CATALOG: readonly string[] = [
   'executions:read',
   'executions:start',
   'executions:manage',
+  'executions:migrate',
   'tasks:read',
   'tasks:assign',
   'tasks:complete',
@@ -118,8 +120,38 @@ describe('navItems', () => {
           href: '/processos/intervencoes',
           permission: 'executions:read',
         },
+        {
+          kind: 'link',
+          name: 'Migração de execuções',
+          href: '/processos/migracoes',
+          permission: 'executions:migrate',
+        },
       ],
     });
+  });
+  it('mostra a migração de execuções só a quem tem executions:migrate ou administra a plataforma', () => {
+    const migrations = (nav: NavItem[]) =>
+      nav
+        .flatMap((item) => (item.kind === 'group' ? item.items : []))
+        .some((link) => link.href === '/processos/migracoes');
+    expect(migrations(buildNav(navItems, new Set(['executions:read'])))).toBe(
+      false,
+    );
+    expect(
+      migrations(buildNav(navItems, new Set(['executions:migrate']))),
+    ).toBe(true);
+    expect(migrations(buildNav(navItems, new Set(), true))).toBe(true);
+  });
+  it('recusa a rota de migração na URL direta a quem não tem executions:migrate', () => {
+    const route = (permissions: string[]) =>
+      allowsRoute({
+        pathname: '/processos/migracoes',
+        items: navItems,
+        permissions: new Set(permissions),
+        platformAdmin: false,
+      });
+    expect(route(['executions:read'])).toBe(false);
+    expect(route(['executions:migrate'])).toBe(true);
   });
 
   it('libera o editor de processos só a quem lê processos', () => {
