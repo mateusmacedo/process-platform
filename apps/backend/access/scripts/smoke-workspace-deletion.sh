@@ -12,6 +12,8 @@ readonly endpoint="${AWS_ENDPOINT_URL:-http://localhost:4566}"
 readonly region="${AWS_REGION:-us-east-1}"
 readonly wait_seconds="${SMOKE_WAIT_SECONDS:-120}"
 readonly temporal_namespace="${TEMPORAL_NAMESPACE:-playground-local}"
+TEMPORAL_ADDRESS="$(bash "${repo_root}/infra/local/scripts/temporal-address.sh")"
+export TEMPORAL_ADDRESS
 suffix="$(date +%s).$$"
 readonly suffix
 readonly email="access-deletion.${suffix}@example.com"
@@ -175,8 +177,8 @@ worker_handled_deletion() {
 }
 
 workflow_status() {
-  docker compose -f "${repo_root}/infra/local/docker-compose.yml" exec -T temporal \
-    temporal --address 127.0.0.1:7233 -n "${temporal_namespace}" workflow describe --workflow-id "${run}" -o json |
+  TEMPORAL_NAMESPACE="${temporal_namespace}" bash "${repo_root}/infra/local/scripts/temporal-cli.sh" \
+    workflow describe --workflow-id "${run}" -o json |
     jq -r '.workflowExecutionInfo.status'
 }
 
