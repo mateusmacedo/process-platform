@@ -11,8 +11,8 @@ Pré-requisitos: Docker com Compose v2 e, para os comandos de verificação, o A
 Os comandos rodam pelo Nx, sem cache:
 
 ```bash
-pnpm nx run infra-local:up        # sobe o Floci e o Temporal, espera os dois ficarem saudáveis e roda o bootstrap
-pnpm nx run infra-local:status    # containers, /_floci/health e a saúde do Temporal
+pnpm nx run infra-local:up        # sobe o Floci, espera ele ficar saudável e roda o bootstrap
+pnpm nx run infra-local:status    # containers, /_floci/health e a saúde do Temporal (no ECS do Floci)
 pnpm nx run infra-local:logs      # segue os logs
 pnpm nx run infra-local:down      # para e remove os containers, inclusive os que o Floci criou (mantém os dados)
 pnpm nx run infra-local:reset     # apaga o volume de dados e sobe de novo
@@ -76,8 +76,6 @@ Com os padrões, o bootstrap grava estes parâmetros (prefixo `/playground/local
 | `/shared/sample-events-queue/url` | `http://localhost:4566/000000000000/playground-local-sample-events`     |
 | `/shared/sample-events-queue/arn` | `arn:aws:sqs:us-east-1:000000000000:playground-local-sample-events`     |
 | `/shared/sample-events-dlq/arn`   | `arn:aws:sqs:us-east-1:000000000000:playground-local-sample-events-dlq` |
-| `/temporal/frontend/address`      | `temporal:7233` (endereço na rede `playground-floci`)                   |
-| `/temporal/namespace/name`        | `playground-local` (de `TEMPORAL_NAMESPACE`)                            |
 
 Por tipo de recurso, os atributos que o seed publica são:
 
@@ -92,7 +90,19 @@ Para listar tudo: `aws ssm get-parameters-by-path --path /playground/local --rec
 
 ## Temporal
 
-O motor de execução de processos ([ADR 0029](../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)) roda em container ao lado do Floci, no serviço `temporal` do compose: o Temporal não emula a AWS, e o Floci continua sendo o único emulador. É o `temporal server start-dev`, com o banco em SQLite no volume `temporal-data` (sobrevive ao `down` e some no `reset`), o namespace `TEMPORAL_NAMESPACE` e o atributo de busca `workspaceId` (`Keyword`) criados na partida. No host, o gRPC fica em `localhost:7233` e a interface web em `http://localhost:8233` (portas em `TEMPORAL_GRPC_PORT` e `TEMPORAL_UI_PORT`, só no loopback); na rede `playground-floci`, em `temporal:7233`, o endereço que o bootstrap publica no SSM.
+O motor de execução de processos ([ADR 0029](../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)) roda no próprio Floci, como na AWS, e não no compose: o banco Postgres no RDS do Floci (env `infra-local-data`), o servidor no ECS do Floci (env `infra-local-temporal`, com o schema, o namespace `playground-local` e o atributo de busca `workspaceId` criados com ele) e o endereço estável no Cloud Map, `temporal.local.playground.internal:7233`, que o Terraform publica em `temporal/frontend/address`. Sobe pelo `pnpm nx run infra-local:local:provision`, depois do espelho das imagens (`pnpm nx run infra-local-temporal:images:push-floci`; ordem no [guia](../../docs/guides/ordem-de-implantacao.md)).
+
+O nome do Cloud Map só resolve pelo DNS da VPC, que as tarefas do ECS usam e o host não. Do host:
+
+```bash
+bash infra/local/scripts/temporal-address.sh           # ip:porta da tarefa do servidor, lido no Cloud Map
+bash infra/local/scripts/temporal-cli.sh workflow list # CLI do Temporal (imagem admin-tools) na rede playground-floci
+TEMPORAL_NAMESPACE=outro bash infra/local/scripts/temporal-cli.sh operator namespace describe
+```
+
+O host Linux alcança o IP da tarefa, porque roteia para as redes do Docker; no Docker Desktop, não. Não há interface web: rode a do Temporal à parte, se precisar, apontada para o endereço do `temporal-address.sh`.
+
+Duas opções do compose servem ao Temporal e valem para todo o Floci: `FLOCI_SERVICES_RDS_ENDPOINTS_IN_VPC`, que faz cada instância do RDS responder no próprio endereço da VPC, com o nome do RDS e a porta pedida (só tarefas na VPC e o host o alcançam), e `FLOCI_SERVICES_ECS_SHARED_TASK_NETWORK`, que põe os containers de uma tarefa numa rede só, como no Fargate (o IP da tarefa passa a ser o do container auxiliar `floci-aws-playground-netns-<tarefa>`).
 
 ## Rede e `FLOCI_HOSTNAME`
 
