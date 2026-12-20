@@ -52,6 +52,12 @@ variable "port" {
   default     = 5432
 }
 
+variable "password_version" {
+  description = "Versão da senha do usuário mestre: subir o número gera e grava uma senha nova no banco e no segredo."
+  type        = number
+  default     = 1
+}
+
 variable "backup_retention_days" {
   description = "Dias de backup automático; 0 desliga."
   type        = number

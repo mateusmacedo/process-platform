@@ -28,8 +28,9 @@ resource "aws_vpc_security_group_ingress_rule" "from_services" {
 }
 
 # WHY: sem caracteres especiais, a senha entra em DSN e em variável de ambiente
-# sem escape; o RDS recusa /, @, " e espaço.
-resource "random_password" "master" {
+# sem escape; o RDS recusa /, @, " e espaço. Efêmera, ela não fica no state: só
+# o banco e o segredo a recebem, pelos atributos só de escrita.
+ephemeral "random_password" "master" {
   length  = 32
   special = false
 }
@@ -45,8 +46,9 @@ resource "aws_secretsmanager_secret" "master" {
 }
 
 resource "aws_secretsmanager_secret_version" "master" {
-  secret_id     = aws_secretsmanager_secret.master.id
-  secret_string = random_password.master.result
+  secret_id                = aws_secretsmanager_secret.master.id
+  secret_string_wo         = ephemeral.random_password.master.result
+  secret_string_wo_version = var.password_version
 }
 
 # WHY: o banco guarda dado que sobrevive ao código (ADR 0004): nasce cifrado,
@@ -62,8 +64,9 @@ resource "aws_db_instance" "this" {
   allocated_storage = var.allocated_storage
   storage_encrypted = true
 
-  username = var.username
-  password = random_password.master.result
+  username            = var.username
+  password_wo         = ephemeral.random_password.master.result
+  password_wo_version = var.password_version
 
   db_subnet_group_name   = aws_db_subnet_group.this.name
   vpc_security_group_ids = [aws_security_group.this.id]
