@@ -302,3 +302,15 @@ Workers no servidor novo, com o `temporal` do compose ainda no ar (sem uso).
 - **Reinício do Floci** (`docker restart`, 16:05): saudável em 23 s; o banco subiu antes das tarefas, o servidor partiu sem nova tentativa (o schema já existia) e ficou saudável 9 s depois; a execução aberta seguiu `RUNNING`; os workers voltaram. `run-worker:smoke` (17 s) e `run-worker:smoke:activities` (192 s) passaram. O `run:smoke` repetiu as 2 falhas de partida a frio da API do `run` (o `access` leva de 5,0 s a 6,6 s para partir, medido no log dele, com carga entre 3 e 4) e passou na segunda volta, aquecido (24 de 24, 42 s). As mudanças da #39 não tocam as Lambdas nem a rede delas: as duas opções novas do compose valem para o RDS e para as tarefas ECS.
 - **Jornada** (`run:smoke:journey`, sozinha, limite de 30 minutos): 49 conferências, nenhuma falha, 16m13s, com carga entre 3 e 4. A da manhã, no `start-dev`, levou 12m51s; a diferença é uma amostra só, com a máquina mais carregada, e fica registrada como medida, sem ajuste.
 - A execução aberta da prova (`gh39-open-1`) foi terminada no fim.
+
+## Esteira local (20/12/2026, 16:34 a 16:58)
+
+`pnpm format:check`, `node tools/ai/check-instructions.mjs`, `bash tools/lint-actions.sh`, `pnpm nx sync:check`, `pnpm nx affected -t lint` (10 tarefas), `-t typecheck`, `-t test` (360 s), `-t build`, `pnpm nx run run-worker:spotlessCheck` e `pnpm nx e2e backoffice-e2e` (16m20s) passaram, um por vez, pela trava e pelo `heavy-run`. Projetos afetados: `access`, `activity-worker`, `run-worker`, `backoffice-e2e`, `playground` e os cinco do `infra-local`.
+
+### Definição nova do mantenedor durante a entrega (20/12/2026, 16:57)
+
+- **O que veio**: "TODA a INFRA deve subir no floci, nada deve subir no host mesmo em desenvolvimento, criar issue e plano para garantir isso agora e nos futuros desenvolvimentos".
+- **Questão para a #39**: a #39 tira o Temporal do compose e o põe no Floci, mas mantém o que já rodava no host em desenvolvimento (o modo dev do `run-worker`, agora com `TEMPORAL_ADDRESS` do `temporal-address.sh`, e o `flociTest`, que é teste e não serviço).
+- **Opções**: 1) a #39 segue como está, e a definição nova vira issue própria, com o plano dela (inventário do que roda no host, rule, mecanismo de garantia e cada fluxo levado ao Floci), sem misturar os dois PRs; ganha: a #39 entra na `main` validada, e a mudança de fluxo de desenvolvimento tem plano e decisões próprios; perde: o README do `run-worker` descreve por um tempo o modo dev no host, que a issue nova retira. 2) estender a #39; perde: mistura uma mudança de processo, ainda sem plano aprovado, num PR validado do zero.
+- **Escolhida**: 1. A issue nova cita a #39 como base.
+- **Fonte**: mensagem do mantenedor (16:57); `apps/backend/run/worker/README.md` (modo dev); `apps/backend/backoffice-bff/README.md` e `apps/frontend/backoffice/README.md` (`pnpm nx serve backoffice-bff` no host).
