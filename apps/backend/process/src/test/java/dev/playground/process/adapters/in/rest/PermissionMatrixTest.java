@@ -63,7 +63,8 @@ class PermissionMatrixTest {
       "roles:manage", "members:manage", "boards:read", "boards:create",
       "boards:update", "boards:delete", "processes:read", "processes:create",
       "processes:update", "processes:publish", "executions:read",
-      "executions:start", "executions:manage", "tasks:read", "tasks:assign",
+      "executions:start", "executions:manage", "executions:migrate",
+      "tasks:read", "tasks:assign",
       "tasks:complete");
 
   private static final List<Route> MATRIX = List.of(
