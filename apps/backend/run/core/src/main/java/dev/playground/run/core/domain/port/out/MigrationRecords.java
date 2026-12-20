@@ -21,7 +21,8 @@ public interface MigrationRecords {
   Uni<List<MigrationRecord>> listUnfinished(WorkspaceId workspace,
       MigrationPlanId plan);
 
-  Uni<MigrationRecord> save(WorkspaceId workspace, MigrationRecord record);
+  Uni<MigrationRecord> save(WorkspaceId workspace,
+      MigrationRecord migrationRecord);
 
   /** Os registros ainda não terminados de todos os planos, para o reconciliador. */
   Uni<List<OpenMigration>> listOpen();

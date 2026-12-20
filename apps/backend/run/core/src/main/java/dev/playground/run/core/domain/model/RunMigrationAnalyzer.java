@@ -139,11 +139,11 @@ public final class RunMigrationAnalyzer {
       blocks.add(MigrationBlock.NODE_UNMAPPED);
       return;
     }
-    collectTargetBlocks(input, activation, origin.get(), target.get(), blocks);
+    collectTargetBlocks(input, origin.get(), target.get(), blocks);
   }
 
-  private void collectTargetBlocks(Input input, Activation activation,
-      RunStep origin, String target, List<MigrationBlock> blocks) {
+  private void collectTargetBlocks(Input input, RunStep origin, String target,
+      List<MigrationBlock> blocks) {
     if (!input.targetActive()) {
       blocks.add(MigrationBlock.TARGET_INACTIVE);
     }

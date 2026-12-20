@@ -36,6 +36,10 @@ public sealed interface RunFact {
     String incidentId();
   }
 
+  /** O fato da migração da execução para outra versão (ADR 0049). */
+  sealed interface AboutMigration extends RunFact {
+  }
+
   /**
    * A etapa parou e espera uma pessoa resolver (ADR 0043): a tarefa vencida
    * com a política de abrir incidente ({@code task-expired}), a espera por
@@ -255,7 +259,9 @@ public sealed interface RunFact {
   }
 
   /** O pedido de migração ficou pendente na execução pausada. */
-  record MigrationRequested(Occurrence occurrence) implements RunFact {
+  record MigrationRequested(Occurrence occurrence)
+      implements
+        AboutMigration {
 
     @Override
     public String type() {
@@ -264,7 +270,9 @@ public sealed interface RunFact {
   }
 
   /** O pedido de migração pendente foi desfeito antes do ponto sem volta. */
-  record MigrationAborted(Occurrence occurrence) implements RunFact {
+  record MigrationAborted(Occurrence occurrence)
+      implements
+        AboutMigration {
 
     @Override
     public String type() {
@@ -280,7 +288,7 @@ public sealed interface RunFact {
       String cardId, String boardId, String fromRunId, String toRunId,
       String processId, int toVersion, List<String> milestoneKeys)
       implements
-        RunFact {
+        AboutMigration {
 
     public MigrationSwapRequested {
       milestoneKeys = List.copyOf(milestoneKeys);
@@ -300,7 +308,7 @@ public sealed interface RunFact {
       int fromVersion, int toVersion, String cardId, String boardId,
       String activationId, String requestedBy, String migrationId)
       implements
-        RunFact {
+        AboutMigration {
 
     @Override
     public String type() {

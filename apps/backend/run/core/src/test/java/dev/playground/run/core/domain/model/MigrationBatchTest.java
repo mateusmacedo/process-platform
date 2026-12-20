@@ -31,7 +31,7 @@ class MigrationBatchTest {
         MigrationBatch.DEFAULT_MAX_ITEMS, maxInFlight, ANA, AT);
   }
 
-  private static MigrationRecord record(RunId run, MigrationStage stage,
+  private static MigrationRecord recordAt(RunId run, MigrationStage stage,
       String reason) {
     return new MigrationRecord(PLAN, Optional.of(BATCH), run,
         new RunId(run.value() + "-n"), stage, Optional.empty(), false, ANA,
@@ -106,11 +106,11 @@ class MigrationBatchTest {
     MigrationBatch created = batch(1, 1);
 
     assertEquals(BatchItemStatus.PENDING, created.statusOf(Optional.of(
-        record(new RunId("r-1"), MigrationStage.REQUESTED, null))));
+        recordAt(new RunId("r-1"), MigrationStage.REQUESTED, null))));
     assertEquals(BatchItemStatus.DONE, created.statusOf(Optional.of(
-        record(new RunId("r-1"), MigrationStage.DONE, null))));
+        recordAt(new RunId("r-1"), MigrationStage.DONE, null))));
     assertEquals(BatchItemStatus.FAILED, created.statusOf(Optional.of(
-        record(new RunId("r-1"), MigrationStage.FAILED, "recusada"))));
+        recordAt(new RunId("r-1"), MigrationStage.FAILED, "recusada"))));
   }
 
   @Test
@@ -118,15 +118,15 @@ class MigrationBatchTest {
     MigrationBatch created = batch(1, 1);
 
     assertEquals(BatchItemStatus.CANCELLED, created.statusOf(Optional.of(
-        record(new RunId("r-1"), MigrationStage.ABORTED,
+        recordAt(new RunId("r-1"), MigrationStage.ABORTED,
             MigrationBatch.CANCELLED_REASON))));
     assertEquals(BatchItemStatus.FAILED, created.statusOf(Optional.of(
-        record(new RunId("r-1"), MigrationStage.ABORTED, "outro"))));
+        recordAt(new RunId("r-1"), MigrationStage.ABORTED, "outro"))));
   }
 
   @Test
   void aRecordInProgressReadsAsInProgress() {
     assertEquals(BatchItemStatus.IN_PROGRESS, batch(1, 1).statusOf(Optional.of(
-        record(new RunId("r-1"), MigrationStage.PREPARED, null))));
+        recordAt(new RunId("r-1"), MigrationStage.PREPARED, null))));
   }
 }

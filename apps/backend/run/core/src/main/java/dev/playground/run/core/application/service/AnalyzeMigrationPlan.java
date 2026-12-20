@@ -44,9 +44,6 @@ public final class AnalyzeMigrationPlan {
   static final String FAILED_NOTE = "A análise falhou ao ler as execuções. Tente de novo.";
   static final String PLAN_MISSING_NOTE = "O plano de migração não foi encontrado.";
 
-  private static final List<Lifecycle> OPEN = List.of(Lifecycle.ACTIVE,
-      Lifecycle.PAUSED);
-
   private final MigrationAnalyses analyses;
   private final MigrationPlans plans;
   private final Runs runs;

@@ -26,23 +26,23 @@ public class InMemoryMigrationRecords implements MigrationRecords {
       MigrationPlanId plan, RunId run) {
     return Uni.createFrom()
         .item(Optional.ofNullable(records.get(new Key(plan, run)))
-            .map(OpenMigration::record));
+            .map(OpenMigration::migrationRecord));
   }
 
   @Override
   public Uni<List<MigrationRecord>> listUnfinished(WorkspaceId workspace,
       MigrationPlanId plan) {
     return Uni.createFrom().item(records.values().stream()
-        .map(OpenMigration::record)
-        .filter(record -> record.plan().equals(plan))
-        .filter(record -> !record.stage().terminal())
+        .map(OpenMigration::migrationRecord)
+        .filter(migrationRecord -> migrationRecord.plan().equals(plan))
+        .filter(migrationRecord -> !migrationRecord.stage().terminal())
         .collect(Collectors.toList()));
   }
 
   @Override
   public Uni<List<OpenMigration>> listOpen() {
     return Uni.createFrom().item(records.values().stream()
-        .filter(open -> !open.record().stage().terminal())
+        .filter(open -> !open.migrationRecord().stage().terminal())
         .collect(Collectors.toList()));
   }
 
@@ -52,19 +52,20 @@ public class InMemoryMigrationRecords implements MigrationRecords {
    */
   @Override
   public Uni<MigrationRecord> save(WorkspaceId workspace,
-      MigrationRecord record) {
-    Key key = new Key(record.plan(), record.run());
+      MigrationRecord migrationRecord) {
+    Key key = new Key(migrationRecord.plan(), migrationRecord.run());
     OpenMigration stored = records.get(key);
-    long expected = record.revision().value() - 1;
-    boolean fits = record.revision().value() == 0
+    long expected = migrationRecord.revision().value() - 1;
+    boolean fits = migrationRecord.revision().value() == 0
         ? stored == null
-        : stored != null && stored.record().revision().value() == expected;
+        : stored != null
+            && stored.migrationRecord().revision().value() == expected;
     if (!fits) {
       return Uni.createFrom().failure(RunError.conflict(
           "O registro de migração mudou desde a leitura. Recarregue e tente de novo."));
     }
-    records.put(key, new OpenMigration(workspace, record));
-    return Uni.createFrom().item(record);
+    records.put(key, new OpenMigration(workspace, migrationRecord));
+    return Uni.createFrom().item(migrationRecord);
   }
 
   public void clear() {
