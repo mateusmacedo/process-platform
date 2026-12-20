@@ -35,8 +35,9 @@ public class FlociProfile implements QuarkusTestProfile {
     Map<String, String> config = new HashMap<>();
     config.put("quarkus.arc.exclude-types",
         "dev.playground.run.worker.adapters.out.engine.TestTemporal");
-    config.put("run-worker.temporal.address", "localhost:7233");
-    config.put("run-worker.temporal.namespace", "playground-local");
+    config.put("run-worker.temporal.address", required("TEMPORAL_ADDRESS"));
+    config.put("run-worker.temporal.namespace",
+        required("TEMPORAL_NAMESPACE"));
     config.put("run-worker.temporal.task-queue", TASK_QUEUE);
     config.put("run-worker.inbox.enabled", "false");
     config.put("run-worker.projection.table-name", required("RUN_TABLE_NAME"));

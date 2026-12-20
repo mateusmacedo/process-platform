@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Marca a versão da imagem implantada (IMAGE_TAG ou image-tag.sh) como a
-# corrente da deployment run-worker no Temporal local, depois do apply, quando
+# corrente da deployment run-worker no Temporal do Floci, depois do apply, quando
 # o worker novo já busca tarefas: só a corrente recebe workflows novos
 # (Worker Versioning, ADR 0029; README do run-worker).
 set -euo pipefail
@@ -13,9 +13,11 @@ readonly wait_seconds="${PROMOTE_WAIT_SECONDS:-180}"
 build_id="${IMAGE_TAG:-$(bash "${repo_root}/tools/container/image-tag.sh")}"
 readonly build_id
 
+TEMPORAL_ADDRESS="$(bash "${repo_root}/infra/local/scripts/temporal-address.sh")"
+export TEMPORAL_ADDRESS
+
 temporal_cli() {
-  docker compose -f "${repo_root}/infra/local/docker-compose.yml" exec -T \
-    temporal temporal --address 127.0.0.1:7233 -n "${namespace}" "$@"
+  TEMPORAL_NAMESPACE="${namespace}" bash "${repo_root}/infra/local/scripts/temporal-cli.sh" "$@"
 }
 
 version_registered() {
