@@ -25,13 +25,22 @@ floci_aws() {
     --endpoint-url "${endpoint}" --region "${region}" --output text "$@"
 }
 
+# WHY: o Floci não autentica, e qualquer container da rede playground-floci grava
+# no SSM e no Cloud Map; o que vem de lá só entra num comando depois de casar com
+# o formato esperado, e o IP e a porta chegam ao bash -c como argumentos.
+readonly dns_label='[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
+readonly ipv4='^([0-9]{1,3}\.){3}[0-9]{1,3}$'
+# shellcheck disable=SC2016 # o $1 e o $2 são do bash -c, que recebe o IP e a porta por argumento.
+readonly tcp_probe='exec 3<>"/dev/tcp/$1/$2"'
+
 # WHY: o Floci 2.6.0 pode deixar no Cloud Map o registro de uma tarefa que caiu
 # sozinha; vale o primeiro endereço que aceita conexão na porta.
 first_reachable() {
   local port="$1" ip
   shift
   for ip in "$@"; do
-    if timeout 2 bash -c "exec 3<>/dev/tcp/${ip}/${port}" 2>/dev/null; then
+    [[ "${ip}" =~ ${ipv4} ]] || continue
+    if timeout 2 bash -c "${tcp_probe}" _ "${ip}" "${port}" 2>/dev/null; then
       printf '%s:%s\n' "${ip}" "${port}"
       return 0
     fi
@@ -46,6 +55,8 @@ host="${address%:*}"
 port="${address##*:}"
 service="${host%%.*}"
 namespace="${host#*.}"
+[[ "${port}" =~ ^[0-9]{1,5}$ && "${service}" =~ ^${dns_label}$ && "${namespace}" =~ ^(${dns_label}\.)+${dns_label}$ ]] ||
+  die "temporal/frontend/address fora do formato <serviço>.<namespace>:<porta>: '${address}'"
 
 namespace_id="$(floci_aws servicediscovery list-namespaces \
   --query "Namespaces[?Name=='${namespace}'].Id | [0]")"
