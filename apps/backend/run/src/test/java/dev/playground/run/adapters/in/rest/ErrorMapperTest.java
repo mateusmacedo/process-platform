@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import dev.playground.run.core.RunError;
+import dev.playground.run.core.domain.model.MigrationError;
 import dev.playground.rest.errors.ErrorResponse;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
@@ -50,8 +51,59 @@ class ErrorMapperTest {
             (Function<String, RunError>) RunError::idempotencyKeyReused, 409,
             "idempotency_key_reused"),
         Arguments.of(
+            (Function<String, RunError>) RunError::migrationInProgress, 409,
+            "migration_in_progress"),
+        Arguments.of(
             (Function<String, RunError>) RunError::changesCursorExpired, 410,
-            "changes_cursor_expired"));
+            "changes_cursor_expired"),
+        Arguments.of(
+            (Function<String, RunError>) RunError::runNotMigratable, 409,
+            "run_not_migratable"),
+        Arguments.of(
+            (Function<String, RunError>) RunError::preconditionFailed, 412,
+            "precondition_failed"),
+        Arguments.of(
+            (Function<String, RunError>) RunError::preconditionRequired, 428,
+            "precondition_required"));
+  }
+
+  static Stream<Arguments> migrationErrors() {
+    return Stream.of(
+        Arguments.of(
+            (Function<String, MigrationError>) MigrationError::invalidInput,
+            400, "invalid_input"),
+        Arguments.of(
+            (Function<String, MigrationError>) MigrationError::planInvalid,
+            422, "migration_plan_invalid"),
+        Arguments.of(
+            (Function<String, MigrationError>) MigrationError::planStale,
+            412, "migration_plan_stale"),
+        Arguments.of(
+            (Function<String, MigrationError>) MigrationError::targetNotResumable,
+            422, "migration_target_not_resumable"),
+        Arguments.of(
+            (Function<String, MigrationError>) MigrationError::analysisStale,
+            409,
+            "migration_analysis_stale"),
+        Arguments.of(
+            (Function<String, MigrationError>) MigrationError::transitionRefused,
+            409, "migration_transition_refused"),
+        Arguments.of(
+            (Function<String, MigrationError>) MigrationError::batchLimit,
+            422, "migration_batch_limit"));
+  }
+
+  @ParameterizedTest(name = "{2} vira {1}")
+  @MethodSource("migrationErrors")
+  void translatesEachMigrationErrorToItsStatusAndCode(
+      Function<String, MigrationError> error, int status, String code) {
+    when(headers.getHeaderString("X-Request-Id")).thenReturn("req-2");
+
+    Response response = mapper.migration(error.apply("Motivo"), headers);
+
+    assertEquals(status, response.getStatus());
+    assertEquals(ErrorResponse.of(code, "Motivo", "req-2"),
+        response.getEntity());
   }
 
   @ParameterizedTest(name = "{2} vira {1}")

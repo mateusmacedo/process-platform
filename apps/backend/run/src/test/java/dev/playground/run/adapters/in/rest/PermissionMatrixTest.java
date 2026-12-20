@@ -50,6 +50,7 @@ class PermissionMatrixTest {
   private static final String W = "/v1/workspaces/{workspaceId}";
   private static final String READ = "executions:read";
   private static final String MANAGE = "executions:manage";
+  private static final String MIGRATE = "executions:migrate";
 
   // NOTE: o catálogo do access (Permission.java do access-core); a pessoa da
   // matriz recebe todas, menos as que a linha tira.
@@ -57,7 +58,8 @@ class PermissionMatrixTest {
       "roles:manage", "members:manage", "boards:read", "boards:create",
       "boards:update", "boards:delete", "processes:read", "processes:create",
       "processes:update", "processes:publish", "executions:read",
-      "executions:start", "executions:manage", "tasks:read", "tasks:assign",
+      "executions:start", "executions:manage", "executions:migrate",
+      "tasks:read", "tasks:assign",
       "tasks:complete");
 
   static final List<Route> MATRIX = List.of(
@@ -75,7 +77,23 @@ class PermissionMatrixTest {
           .body("{\"activationId\":\"m-activation\",\"eventName\":\"paid\"}")
           .allOf(MANAGE),
       Route.post(W + "/runs/{runId}/incidents/{incidentId}/resolutions")
-          .body("{\"kind\":\"retry\"}").allOf(MANAGE));
+          .body("{\"kind\":\"retry\"}").allOf(MANAGE),
+      Route.post(W + "/migration-plans")
+          .body("{\"processId\":\"m-process\",\"fromVersion\":1,"
+              + "\"toVersion\":2}")
+          .allOf(MIGRATE),
+      Route.get(W + "/migration-plans/{planId}").allOf(MIGRATE),
+      Route.patch(W + "/migration-plans/{planId}")
+          .body("{\"nodeMap\":{}}").allOf(MIGRATE),
+      Route.post(W + "/migration-plans/{planId}/analyses").allOf(MIGRATE),
+      Route.get(W + "/migration-plans/{planId}/analyses/{analysisId}")
+          .allOf(MIGRATE),
+      Route.post(W + "/migration-plans/{planId}/batches")
+          .body("{\"analysisId\":\"m-analysis\",\"runIds\":[\"m-run\"]}")
+          .allOf(MIGRATE),
+      Route.get(W + "/migration-batches/{batchId}").allOf(MIGRATE),
+      Route.post(W + "/migration-batches/{batchId}/cancellations")
+          .body("{}").allOf(MIGRATE));
 
   @InjectMock
   @RestClient
@@ -191,6 +209,11 @@ class PermissionMatrixTest {
 
     static Route post(String path) {
       return new Route("POST", path, null, Rule.ALL_OF, List.of(), 403,
+          "forbidden");
+    }
+
+    static Route patch(String path) {
+      return new Route("PATCH", path, null, Rule.ALL_OF, List.of(), 403,
           "forbidden");
     }
 

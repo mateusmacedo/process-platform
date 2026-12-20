@@ -20,12 +20,14 @@ params:
     lambdaRuntime: provided.al2023
     oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
+    processUrl: ${ssm:${self:custom.ssm}/process/api/base-url}
     apiUrlPrefix: https://
     apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
   local:
     lambdaRuntime: java21
     oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
     accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
+    processUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/process/api/id}/$default
     apiUrlPrefix: http://localhost:4566/_aws/execute-api/
     apiUrlSuffix: /$default
 
@@ -69,6 +71,7 @@ provider:
     RUN_OIDC_URL: ${param:oidcUrl}
     RUN_TABLE_NAME: ${ssm:${self:custom.ssm}/run/table/name}
     RUN_ACCESS_URL: ${param:accessUrl}
+    RUN_PROCESS_URL: ${param:processUrl}
   iam:
     role:
       statements:
@@ -132,6 +135,30 @@ functions:
       - httpApi:
           path: /v1/workspaces/{workspaceId}/cards/{cardId}/runs
           method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/migration-plans
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/migration-plans/{planId}
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/migration-plans/{planId}
+          method: patch
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/migration-plans/{planId}/analyses
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/migration-plans/{planId}/analyses/{analysisId}
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/migration-plans/{planId}/batches
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/migration-batches/{batchId}
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/migration-batches/{batchId}/cancellations
+          method: post
 
 # WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o
 # contrato entre as camadas (ADR 0004); o id serve a quem monta o endereço por
