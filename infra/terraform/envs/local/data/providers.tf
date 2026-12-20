@@ -11,12 +11,15 @@ provider "aws" {
   s3_use_path_style           = true
 
   endpoints {
-    dynamodb = var.endpoint
-    events   = var.endpoint
-    s3       = var.endpoint
-    sqs      = var.endpoint
-    ssm      = var.endpoint
-    sts      = var.endpoint
+    dynamodb       = var.endpoint
+    ec2            = var.endpoint
+    events         = var.endpoint
+    rds            = var.endpoint
+    s3             = var.endpoint
+    secretsmanager = var.endpoint
+    sqs            = var.endpoint
+    ssm            = var.endpoint
+    sts            = var.endpoint
   }
 
   default_tags {
