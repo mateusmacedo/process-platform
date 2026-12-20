@@ -11,8 +11,8 @@ readonly script_dir
 readonly images_file="${script_dir}/../../terraform/envs/local/temporal/images.auto.tfvars"
 
 image="$(sed -n 's/^admin_tools_image *= *"\([^"]*\)"$/\1/p' "${images_file}")"
-[[ -n "${image}" ]] || {
-  echo "temporal-cli: admin_tools_image não está em ${images_file}" >&2
+[[ "${image}" =~ ^[a-z0-9./_-]+:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}$ ]] || {
+  echo "temporal-cli: admin_tools_image ausente ou fora do formato <imagem>:<tag>@sha256:<digest> em ${images_file}" >&2
   exit 1
 }
 address="${TEMPORAL_ADDRESS:-$(bash "${script_dir}/temporal-address.sh")}"
