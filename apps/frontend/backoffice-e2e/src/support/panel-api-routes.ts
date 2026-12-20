@@ -3,7 +3,8 @@ const ACCESS_PREFIX = '/access';
 const WORKSPACE_API = /^\/panel-api\/v1\/workspaces\/[^/]+\//;
 const PROCESS_AREA =
   /^(processes(\/|$)|connections(\/|$)|node-types$|activity-types$)/;
-const RUN_AREA = /^(runs(\/|$)|incidents$)/;
+const RUN_AREA =
+  /^(runs(\/|$)|incidents$|migration-plans(\/|$)|migration-batches(\/|$))/;
 const CARD_RUNS = /^cards\/[^/]+\/runs$/;
 const TASK_AREA = /^(tasks(\/|$)|me\/tasks$)/;
 const INTEGRATION_AREA = /^(webhooks|inbound-integrations)(\/|$)/;

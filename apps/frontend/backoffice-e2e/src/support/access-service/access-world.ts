@@ -32,6 +32,7 @@ export const PERMISSION_CATALOG: readonly string[] = [
   'executions:read',
   'executions:start',
   'executions:manage',
+  'executions:migrate',
 ];
 
 /** A pessoa logada por padrão: a mesma do e2e, que administra a plataforma. */

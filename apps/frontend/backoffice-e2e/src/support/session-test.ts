@@ -77,6 +77,9 @@ export const EXECUTION_PERMISSIONS: readonly string[] = [
   'executions:manage',
 ];
 
+/** A permissão de migrar execuções entre versões no catálogo do `access`. */
+export const MIGRATION_PERMISSIONS: readonly string[] = ['executions:migrate'];
+
 /**
  * A pessoa logada por padrão no e2e: administra a plataforma, então vê o menu inteiro, e tem as permissões do quadro,
  * dos processos, das tarefas e das execuções no workspace ativo.
@@ -92,6 +95,7 @@ export const SIGNED_IN_ADMIN: BffSessionBody = {
         ...PROCESS_PERMISSIONS,
         ...TASK_PERMISSIONS,
         ...EXECUTION_PERMISSIONS,
+        ...MIGRATION_PERMISSIONS,
       ],
     },
   ],

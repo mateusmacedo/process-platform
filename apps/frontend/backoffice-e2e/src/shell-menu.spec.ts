@@ -26,7 +26,7 @@ test.describe('menu lateral: grupo Processos', () => {
       'false',
     );
     await expect(menuLink(page, 'Editor')).toBeHidden();
-    await expect(menuLink(page, 'Execuções')).toBeHidden();
+    await expect(menuLink(page, 'Execuções', true)).toBeHidden();
 
     await openMenuGroup(page, 'Processos');
 
@@ -34,7 +34,7 @@ test.describe('menu lateral: grupo Processos', () => {
       'href',
       '/processos',
     );
-    await expect(menuLink(page, 'Execuções')).toHaveAttribute(
+    await expect(menuLink(page, 'Execuções', true)).toHaveAttribute(
       'href',
       '/processos/execucao',
     );
@@ -145,8 +145,8 @@ test.describe('menu lateral estreito', () => {
     await expect(menuLink(page, 'Editor')).toBeFocused();
     await expect(menuLink(page, 'Editor')).toBeVisible();
     await page.keyboard.press('Tab');
-    await expect(menuLink(page, 'Execuções')).toBeFocused();
-    await expect(menuLink(page, 'Execuções')).toBeVisible();
+    await expect(menuLink(page, 'Execuções', true)).toBeFocused();
+    await expect(menuLink(page, 'Execuções', true)).toBeVisible();
 
     await page.keyboard.press('Enter');
     await expect(pageTitle(page, 'Execuções')).toBeVisible();
