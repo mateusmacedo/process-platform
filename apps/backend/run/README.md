@@ -137,8 +137,8 @@ pnpm nx deploy run    # deploy no Floci
 pnpm nx smoke run     # health, 401 sem token e 200 com token de verdade, no Floci
 pnpm nx smoke:journey run        # o percurso inteiro no Floci: vínculo, movimento, tarefa com o valor inicial, tarefa de um papel com duas pessoas, decisões, espera por vaga no marco, encerramento e dados, e depois o controle da execução (temporizador, sinal, pausa, incidente, mãe e filha, compensação); leva cerca de 20 minutos
 pnpm nx test run-worker
-pnpm nx docker:run run-worker    # o worker em container, na rede do Floci e do Temporal local
-pnpm nx smoke run-worker         # health e um workflow de verificação no Temporal local
+pnpm nx docker:run run-worker    # o worker em container, na rede do Floci, com o Temporal pelo IP da tarefa do servidor
+pnpm nx smoke run-worker         # health e um workflow de verificação no Temporal do Floci
 pnpm nx smoke:activities run-worker   # atividades automáticas no Floci: http.request.v1 no próprio Floci e email.send.v1
 ```
 

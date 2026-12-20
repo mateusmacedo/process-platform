@@ -31,6 +31,7 @@ Sempre pelo Nx, na raiz:
 | Conferir o Cognito                                       | `pnpm nx run infra-local-platform:smoke`                        |
 | Conferir o ALB                                           | `pnpm nx run infra-local-services:smoke`                        |
 | Espelhar as imagens do Temporal no ECR do Floci (L3)     | `pnpm nx run infra-local-temporal:images:push-floci`            |
+| Esperar o namespace e o `workspaceId` do Temporal        | `pnpm nx run infra-local-temporal:smoke`                        |
 | Ligar o EKS (estágio 3; o k3s consome perto de 500 MB)   | `TF_VAR_enable_eks=true pnpm nx run infra-local-platform:apply` |
 
 - `fmt`, `validate`, `lint` e `test` usam o cache do Nx; as entradas são os `.tf` do env e dos módulos que ele chama, o lock, a versão do Terraform e, no `lint`, o `.tflint.hcl` e a versão do tflint. `init`, `plan`, `apply`, `destroy` e `smoke` não usam cache.
