@@ -59,13 +59,14 @@ export type PendingKind = 'cancel' | 'pause' | 'resume';
 
 const PENDING_KINDS: readonly PendingKind[] = ['cancel', 'pause', 'resume'];
 
-/** Por que a execução acabou: chegou ao fim, foi cancelada ou falhou. */
-export type ClosingCause = 'completed' | 'cancelled' | 'failed';
+/** Por que a execução acabou: chegou ao fim, foi cancelada, falhou ou foi migrada para outra execução. */
+export type ClosingCause = 'completed' | 'cancelled' | 'failed' | 'migrated';
 
 const CLOSING_CAUSES: readonly ClosingCause[] = [
   'completed',
   'cancelled',
   'failed',
+  'migrated',
 ];
 
 export type OutcomeKind =
@@ -156,6 +157,10 @@ export interface RunData {
   readonly parentRunId: string | null;
   /** A etapa da mãe (`activationId`) que originou esta filha; `null` na execução que não é filha. */
   readonly parentActivationId: string | null;
+  /** A execução de origem, quando esta foi criada por uma migração; `null` na execução que não veio de migração. */
+  readonly migratedFrom?: string | null;
+  /** A execução que recebeu o trabalho desta, quando ela foi migrada; `null` enquanto não foi migrada. */
+  readonly migratedTo?: string | null;
 }
 
 /** Um fato da linha do tempo da execução, como o serviço o gravou. */
@@ -341,6 +346,8 @@ export function toRun(value: unknown): RunData | null {
     closing: toClosing(value.closing),
     parentRunId: textOrNull(value.parentRunId),
     parentActivationId: textOrNull(value.parentActivationId),
+    migratedFrom: textOrNull(value.migratedFrom),
+    migratedTo: textOrNull(value.migratedTo),
   };
 }
 

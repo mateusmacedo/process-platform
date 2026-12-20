@@ -110,6 +110,54 @@ describe('timelineText', () => {
     );
   });
 
+  it('diz a migração: o pedido, o desfazer, a execução nova e a origem da nova', () => {
+    expect(
+      timelineText(
+        fakeTimelineEntry({
+          type: 'run.migration-requested.v1',
+          body: { requestedBy: 'Maria' },
+        }),
+      ),
+    ).toBe('Migração pedida por Maria');
+    expect(
+      timelineText(
+        fakeTimelineEntry({ type: 'run.migration-aborted.v1', body: {} }),
+      ),
+    ).toBe('Pedido de migração desfeito');
+    expect(
+      timelineText(
+        fakeTimelineEntry({ type: 'card.run-swap-requested.v1', body: {} }),
+      ),
+    ).toBe('Troca da reserva do cartão pedida para a execução nova');
+    expect(
+      timelineText(
+        fakeTimelineEntry({
+          type: 'run.migrated.v1',
+          body: { toVersion: 3, migratedTo: 'run-2' },
+        }),
+      ),
+    ).toBe('Migrada para a versão 3, execução run-2');
+    expect(
+      timelineText(
+        fakeTimelineEntry({
+          type: 'run.started.v1',
+          body: { trigger: 'manual', migratedFrom: 'run-0' },
+        }),
+      ),
+    ).toBe('Iniciada por migração da execução run-0');
+  });
+
+  it('diz que a execução acabou migrada, e não concluída', () => {
+    expect(
+      timelineText(
+        fakeTimelineEntry({
+          type: 'run.closed.v1',
+          body: { cause: 'migrated' },
+        }),
+      ),
+    ).toBe('Processo migrado para outra execução');
+  });
+
   it('mostra o tipo do fato que a tela não conhece', () => {
     const unknown = fakeTimelineEntry({ type: 'run.algo-novo.v1' });
 

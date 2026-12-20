@@ -34,6 +34,7 @@ describe('página Integrações', () => {
       automations: {} as AutomationApi,
       webhooks,
       inboundIntegrations: {} as PanelApi['inboundIntegrations'],
+      migrations: {} as PanelApi['migrations'],
     };
     render(
       <SessionProvider

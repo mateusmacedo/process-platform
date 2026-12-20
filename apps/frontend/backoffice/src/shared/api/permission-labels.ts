@@ -14,6 +14,7 @@ const PERMISSION_LABELS: Readonly<Record<string, string>> = {
   'executions:read': 'Ver execuções',
   'executions:start': 'Iniciar execuções',
   'executions:manage': 'Gerenciar execuções',
+  'executions:migrate': 'Migrar execuções',
   'tasks:read': 'Ver tarefas',
   'tasks:assign': 'Atribuir tarefas',
   'tasks:complete': 'Concluir tarefas',

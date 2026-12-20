@@ -38,6 +38,7 @@ export function panelApiOf(processes: ProcessApi): PanelApi {
     automations: {} as AutomationApi,
     webhooks: {} as PanelApi['webhooks'],
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
+    migrations: {} as PanelApi['migrations'],
   };
 }
 

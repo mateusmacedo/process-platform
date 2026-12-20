@@ -14,6 +14,7 @@ import type { BoardApi } from '@/shared/api/board-api';
 import type { CardApi } from '@/shared/api/card-api';
 import type { ConnectionApi } from '@/shared/api/connection-api';
 import type { InboundIntegrationApi } from '@/shared/api/inbound-integration-api';
+import type { MigrationApi } from '@/shared/api/migration-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import {
   type FakeProcessApi,
@@ -124,6 +125,7 @@ export function renderProcessScreen(
     automations: {} as AutomationApi,
     webhooks: {} as WebhookApi,
     inboundIntegrations: {} as InboundIntegrationApi,
+    migrations: {} as MigrationApi,
   };
   const view = render(
     <SessionProvider value={testSession(TEST_WORKSPACE_ID, permissions)}>

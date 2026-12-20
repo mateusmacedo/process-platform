@@ -68,6 +68,7 @@ export function renderField(params: RenderParams = {}): Rendered {
     automations: {} as AutomationApi,
     webhooks: {} as PanelApi['webhooks'],
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
+    migrations: {} as PanelApi['migrations'],
   };
   render(
     <SessionProvider value={testSession()}>

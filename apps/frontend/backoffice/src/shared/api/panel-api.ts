@@ -9,6 +9,7 @@ import {
   createInboundIntegrationApi,
   type InboundIntegrationApi,
 } from './inbound-integration-api';
+import { createMigrationApi, type MigrationApi } from './migration-api';
 import { createProcessApi, type ProcessApi } from './process-api';
 import { createRunApi, type RunApi } from './run-api';
 import { createTaskApi, type TaskApi } from './task-api';
@@ -36,6 +37,8 @@ export interface PanelApi {
   readonly webhooks: WebhookApi;
   /** As integrações de entrada do espaço (evento de fora que cria cartão ou sinaliza execução) no serviço `integration`. */
   readonly inboundIntegrations: InboundIntegrationApi;
+  /** As migrações de execuções entre versões (planos, análises e lotes) no serviço `run`. */
+  readonly migrations: MigrationApi;
 }
 
 export interface PanelApiConfig {
@@ -98,6 +101,7 @@ export function createPanelApi(config: PanelApiConfig = {}): PanelApi {
     automations: createAutomationApi(client),
     webhooks: createWebhookApi(client),
     inboundIntegrations: createInboundIntegrationApi(client),
+    migrations: createMigrationApi(client),
   };
 }
 
