@@ -90,13 +90,26 @@ public sealed interface TaskFact {
     }
   }
 
-  record TaskSuperseded(Occurrence occurrence, String reason)
-      implements
-        TaskFact {
+  record TaskSuperseded(Occurrence occurrence, String reason,
+      Optional<String> successor) implements TaskFact {
+
+    public TaskSuperseded(Occurrence occurrence, String reason) {
+      this(occurrence, reason, Optional.empty());
+    }
 
     @Override
     public String type() {
       return "task.superseded.v1";
+    }
+  }
+
+  /** NOTE: {@code predecessor} é o {@code taskId} da tarefa antiga. */
+  record TaskInherited(Occurrence occurrence, String predecessor,
+      String assignee) implements TaskFact {
+
+    @Override
+    public String type() {
+      return "task.inherited.v1";
     }
   }
 

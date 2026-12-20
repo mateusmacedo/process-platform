@@ -5,10 +5,12 @@ import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.RunStatus;
 import dev.playground.task.core.domain.model.TaskDispatch;
+import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
 import java.time.Clock;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Abre a tarefa que a execução pediu ({@code task.dispatched.v1}), no estado
@@ -60,9 +62,27 @@ public final class OpenTask {
   private Uni<HumanTask> opened(RunStatus status, Command command) {
     TaskDispatch dispatch = command.dispatch();
     CommandContext context = command.context();
-    Authorship by = new Authorship(dispatch.workspace(), context.actor(),
-        context.key(), clock.instant());
-    return tasks.create(dispatch.workspace(),
-        HumanTask.open(dispatch, status, by), status, context);
+    return predecessorOf(status, dispatch)
+        .flatMap(predecessor -> tasks.create(dispatch.workspace(),
+            HumanTask.open(dispatch, status, Optional.ofNullable(predecessor),
+                authorship(command)),
+            status, context));
+  }
+
+  /** WHY: a execução antiga da migração é lida pela mesma ativação. */
+  private Uni<HumanTask> predecessorOf(RunStatus status,
+      TaskDispatch dispatch) {
+    if (status.predecessor().isEmpty()) {
+      return Uni.createFrom().nullItem();
+    }
+    return tasks.find(dispatch.workspace(),
+        TaskId.of(status.predecessor().get(), dispatch.activation()));
+  }
+
+  private Authorship authorship(Command command) {
+    TaskDispatch dispatch = command.dispatch();
+    CommandContext context = command.context();
+    return new Authorship(dispatch.workspace(), context.actor(), context.key(),
+        clock.instant());
   }
 }

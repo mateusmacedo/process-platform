@@ -127,7 +127,8 @@ public class InMemoryTasks implements Tasks {
       statusWrites++;
       requireUnchanged(workspace, status);
       RunStatus saved = new RunStatus(status.run(), status.pause(),
-          status.closed(), status.closedVersion(), status.revision().next());
+          status.closed(), status.closedVersion(), status.revision().next(),
+          status.predecessor(), status.migratedTo());
       putRunStatus(workspace, saved);
       return saved;
     });
@@ -303,7 +304,7 @@ public class InMemoryTasks implements Tasks {
         task.step(), task.stepName(), task.form(), task.state(),
         task.runPause(), task.decided(), task.openedAt(),
         task.revision().next(), task.rejection(), task.assignee(),
-        task.claim(), task.dueAt());
+        task.claim(), task.dueAt(), task.successor(), task.handedOver());
   }
 
   private void requireUnchanged(WorkspaceId workspace, RunStatus read) {
