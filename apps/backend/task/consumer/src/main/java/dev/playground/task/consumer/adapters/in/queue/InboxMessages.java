@@ -49,13 +49,12 @@ public class InboxMessages {
 
   public InboxMessages(OpenTask openTask, BlockRunTasks blockRunTasks,
       ReleaseRunTasks releaseRunTasks,
-      ApplyDecisionRejection applyDecisionRejection,
-      CloseRunTasks closeRunTasks,
+      ApplyDecisionRejection applyDecisionRejection, RunEndings runEndings,
       CompleteDelegatedTask completeDelegatedTask,
-      WithdrawTask withdrawTask,
-      SupersedeMigratedTasks supersedeMigratedTasks) {
-    this.supersedeMigratedTasks = Objects
-        .requireNonNull(supersedeMigratedTasks, "supersedeMigratedTasks");
+      WithdrawTask withdrawTask) {
+    Objects.requireNonNull(runEndings, "runEndings");
+    this.supersedeMigratedTasks = runEndings.migrated();
+    this.closeRunTasks = runEndings.close();
     this.openTask = Objects.requireNonNull(openTask, "openTask");
     this.blockRunTasks = Objects.requireNonNull(blockRunTasks,
         "blockRunTasks");
@@ -63,8 +62,6 @@ public class InboxMessages {
         "releaseRunTasks");
     this.applyDecisionRejection = Objects
         .requireNonNull(applyDecisionRejection, "applyDecisionRejection");
-    this.closeRunTasks = Objects.requireNonNull(closeRunTasks,
-        "closeRunTasks");
     this.completeDelegatedTask = Objects.requireNonNull(completeDelegatedTask,
         "completeDelegatedTask");
     this.withdrawTask = Objects.requireNonNull(withdrawTask, "withdrawTask");
