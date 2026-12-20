@@ -7,7 +7,9 @@ import dev.playground.run.core.domain.model.DecisionVerdict;
 import dev.playground.run.core.domain.model.EngineState;
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.MilestoneResult;
+import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.run.core.domain.model.ProcessRun;
+import java.util.Optional;
 import dev.playground.run.core.domain.model.Resolution;
 import dev.playground.run.core.domain.model.ResolutionVerdict;
 import dev.playground.run.core.domain.model.Signal;
@@ -58,13 +60,19 @@ public class FakeExecutionEngine implements ExecutionEngine {
   }
 
   @Override
-  public Uni<Void> start(ProcessRun run, CommandContext cause) {
+  public Uni<Void> start(ProcessRun run, CommandContext cause,
+      Optional<ResumeEntry> resume) {
     return called("start " + run.id().value() + " " + cause.key().value());
   }
 
   @Override
   public Uni<Boolean> cancel(ProcessRun run) {
     return called("cancel " + run.id().value()).replaceWith(knowsTheRun);
+  }
+
+  @Override
+  public Uni<Void> terminate(ProcessRun run, String reason) {
+    return called("terminate " + run.id().value());
   }
 
   @Override

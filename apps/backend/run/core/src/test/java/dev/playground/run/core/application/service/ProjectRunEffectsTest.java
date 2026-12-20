@@ -116,7 +116,9 @@ class ProjectRunEffectsTest {
     DecisionTaken route = new DecisionTaken(Optional.empty(), "n-route",
         "Rota", List.of("x-big"));
 
-    ProcessRun run = await(projectRunEffects.execute(effects(route)));
+    ProcessRun run = await(projectRunEffects.execute(
+        new ProjectRunEffects.Command(WORKSPACE, RUN, List.of(route),
+            Optional.empty(), context(Actor.system(), "evt-route"))));
 
     assertEquals(Optional.of(APPROVAL_OPEN), run.steps());
     assertEquals(2, runs.writes());
