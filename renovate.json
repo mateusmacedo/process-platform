@@ -53,6 +53,11 @@
         "github.com/awslabs/aws-lambda-go-api-proxy"
       ],
       "groupName": "aws-lambda-go"
+    },
+    {
+      "description": "O servidor do Temporal e as ferramentas dele (schema e CLI) andam na mesma versão: um único PR para as duas imagens.",
+      "matchPackageNames": ["temporalio/server", "temporalio/admin-tools"],
+      "groupName": "temporal-server"
     }
   ],
   "customManagers": [
@@ -81,6 +86,16 @@
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\s+(?:terraform|tflint)_version: (?<currentValue>[0-9.]+)"
       ],
       "extractVersionTemplate": "^v?(?<version>.+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Imagens oficiais do Temporal espelhadas no ECR do Floci, fixadas por tag e digest no env temporal, cada uma marcada com `# renovate:` na linha de cima.",
+      "managerFilePatterns": [
+        "/^infra/terraform/envs/local/temporal/images\\.auto\\.tfvars$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\w+ = \"[^:\"]+:(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ]
     }
   ]
 }
