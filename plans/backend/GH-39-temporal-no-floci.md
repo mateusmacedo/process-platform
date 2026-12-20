@@ -1,6 +1,6 @@
 # GH-39. Servidor do Temporal como recurso do Floci (ECS e RDS)
 
-Estado: em planejamento | Issue: [#39](https://github.com/mateusmacedo/process-platform/issues/39) (transversal, milestone `Transversal`) | Depende de: 03 (Temporal, [ADR 0029](../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)) | Relatório: [GH-39-relatorio-de-decisoes.md](./GH-39-relatorio-de-decisoes.md)
+Estado: implementado e validado, em PR ([#54](https://github.com/mateusmacedo/process-platform/pull/54)) | Issue: [#39](https://github.com/mateusmacedo/process-platform/issues/39) (transversal, milestone `Transversal`) | Depende de: 03 (Temporal, [ADR 0029](../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)) | Relatório: [GH-39-relatorio-de-decisoes.md](./GH-39-relatorio-de-decisoes.md)
 
 ## Objetivo
 
@@ -64,7 +64,7 @@ ADR 0029 (o ambiente local e o "pelo Terraform"), ADR 0009 se a ordem dentro do 
 - [x] **8. Marco A**: `local:provision` com o servidor novo, os workers apontados para ele, o `promote` e os smokes verdes, com o `temporal` do compose ainda no ar; o que falhar ajusta o dynamic config.
 - [x] **9. Retirada do compose**: serviço `temporal`, volume `temporal-data`, `TEMPORAL_*` do `.env.example`, `03-temporal.sh`, alvos `up` e `status` do `infra-local`.
 - [x] **10. Do zero e reinício**: `reset` e `local:provision` duas vezes (conferir se o volume do RDS sobra ou volta com a senha antiga), reinício do Floci com tudo no ECS e os smokes de novo.
-- [ ] **11. Documentação**: ADR 0029 e 0009, `infra/local` e `infra/terraform` (README e AGENTS), READMEs do `run`, do `run-worker` e do `activity-worker`, guia de ordem de implantação.
+- [x] **11. Documentação**: ADR 0029 e 0009, `infra/local` e `infra/terraform` (README e AGENTS), READMEs do `run`, do `run-worker` e do `activity-worker`, guia de ordem de implantação.
 - [ ] **12. Esteira local inteira e PR** (rule `local-ci-first`), merge por rebase e fechamento da issue.
 
 ## Validação
@@ -90,9 +90,9 @@ ADR 0029 (o ambiente local e o "pelo Terraform"), ADR 0009 se a ordem dentro do 
 - **Sem volta para os dados**: as execuções do SQLite não migram; os shards ficam fixos na criação do banco. O `DeleteDBInstance` deixou o volume do RDS nas provas: o passo 10 confere o que o `reset` faz com ele.
 - **Voltar atrás**: o serviço `temporal` do compose volta pelo git (revert do PR), com um SQLite novo, e o `03-temporal.sh` volta a publicar o endereço.
 
-## Decisões pendentes (com recomendação)
+## Decisões (todas tomadas: a D1 pelo mantenedor, as demais pelo caminho recomendado; o detalhe está no relatório)
 
-| #   | Questão                                                                                                         | Recomendação (provisória até a prova)                                                                                                            |
+| #   | Questão                                                                                                         | Recomendação feita antes da prova (a escolha final está no relatório)                                                                            |
 | --- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | D1  | Endereço estável do servidor                                                                                    | Cloud Map (`serviceRegistries`): a 0b passou; risco dos registros mortos de tarefas que caem (Floci 2.6.0)                                       |
 | D2  | Quem publica `temporal/*` e em qual env do Terraform                                                            | Depois da D1; o `plan` do `services` exige o parâmetro antes                                                                                     |
