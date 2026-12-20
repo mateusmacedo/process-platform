@@ -62,12 +62,15 @@ Regras que valem sempre:
 ```bash
 pnpm nx run infra-local:reset                         # Floci vazio, com o bootstrap (bucket, fila, SSM)
 pnpm nx run infra-local-platform:apply                # L1: rede, cluster, Cloud Map e os repositórios do ECR
-pnpm nx docker:build run-worker && pnpm nx docker:push-floci run-worker            # L3
-pnpm nx docker:build activity-worker && pnpm nx docker:push-floci activity-worker  # L3
+pnpm nx docker:push-floci run-worker                  # L3: build e push (o push depende do build)
+pnpm nx docker:push-floci activity-worker             # L3
 pnpm nx run infra-local-temporal:images:push-floci    # L3: espelho das imagens oficiais do Temporal
+pnpm nx run infra-local-data:apply                    # L2: as tabelas, as filas e o banco do Temporal, que os deploys leem
+pnpm nx run infra-local-temporal:apply                # L4: o servidor do Temporal
+pnpm nx run infra-local-temporal:smoke                # espera o namespace e o workspaceId
 pnpm nx deploy access                                 # L4: Lambda no Floci, configuration floci
 pnpm nx deploy process                                # consulta o access; o run-worker lê process/api/base-url
-pnpm nx run infra-local:local:provision               # L1, L2, L4 em container (o Temporal e os workers) e smoke (L6)
+pnpm nx run infra-local:local:provision               # reaplica L1, L2 e o Temporal sem mudança e sobe os workers (L4) e o smoke (L6)
 pnpm nx promote run-worker                            # versão corrente do worker no Temporal
 pnpm nx deploy access-consumer                        # lê o stream da tabela do access (L2) e publica a outbox
 pnpm nx deploy task                                   # consulta o access
@@ -83,7 +86,7 @@ pnpm nx deploy backoffice-bff                         # lê o SSM de todos os se
 
 Com o ambiente de pé, uma mudança só repete o passo que ela toca: o `local:provision` reaplica tudo sem efeito no que não mudou.
 
-O servidor do Temporal sobe no L4 antes dos workers, no `infra-local-temporal`, que publica o endereço que o `infra-local-services` lê ([ADR 0029](../adr/0029-motor-de-execucao-temporal-auto-hospedado.md)); as imagens dele são as oficiais, espelhadas no ECR do Floci com a tag de origem. Os workers de container (`run-worker` e `activity-worker`) sobem no L4 com uma tag só, a de `tools/container/image-tag.sh`, que muda com o conteúdo de `apps/backend` e `packages`: publique as duas imagens (`pnpm nx docker:push-floci <serviço>`) antes do `apply` do `infra-local-services`, que o `local:provision` também faz, com a mesma `IMAGE_TAG` exportada nos três passos, e marque a versão do `run-worker` com `pnpm nx promote run-worker` ([guia de imagens](./imagens-de-container.md)). O `run-worker` consome o `workspace.deleted.v1` que o `access-consumer` publica: implante o worker antes do `access-consumer`, para nenhum evento ir à DLQ da `run-inbox` por falta de rota.
+O servidor do Temporal sobe no L4 antes dos workers, no `infra-local-temporal`, que publica o endereço que o `infra-local-services` lê ([ADR 0029](../adr/0029-motor-de-execucao-temporal-auto-hospedado.md)); as imagens dele são as oficiais, espelhadas no ECR do Floci com a tag de origem e o começo do digest. Os workers de container (`run-worker` e `activity-worker`) sobem no L4 com uma tag só, a de `tools/container/image-tag.sh`, que muda com o conteúdo de `apps/backend` e `packages`: publique as duas imagens (`pnpm nx docker:push-floci <serviço>`) antes do `apply` do `infra-local-services`, que o `local:provision` também faz, com a mesma `IMAGE_TAG` exportada nos três passos, e marque a versão do `run-worker` com `pnpm nx promote run-worker` ([guia de imagens](./imagens-de-container.md)). O `run-worker` consome o `workspace.deleted.v1` que o `access-consumer` publica: implante o worker antes do `access-consumer`, para nenhum evento ir à DLQ da `run-inbox` por falta de rota.
 
 **Alvo** (a implementar): o `local:provision` cobrir também L2 e L5 quando existirem. Aí o bucket de uploads e a fila `sample-events` saem do bootstrap de `infra/local` para o Terraform.
 
