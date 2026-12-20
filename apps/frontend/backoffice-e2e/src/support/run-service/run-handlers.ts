@@ -17,6 +17,7 @@ import type {
   ServiceRequest,
 } from '../service-types';
 import { INCIDENT_HANDLERS } from './incident-handlers';
+import { MIGRATION_HANDLERS } from './migration-service';
 
 const OK = 200;
 const ACCEPTED = 202;
@@ -96,6 +97,8 @@ export function runView(run: RunRecord): JsonObject {
     lifecycle: run.lifecycle,
     parentRunId: run.parentRunId ?? null,
     parentActivationId: run.parentActivationId ?? null,
+    migratedFrom: run.migratedFrom ?? null,
+    migratedTo: run.closing?.migratedTo ?? null,
     activations: run.activations.map(activationView),
     data: dataView(run),
     ...stepStatesView(run),
@@ -104,9 +107,11 @@ export function runView(run: RunRecord): JsonObject {
       run.closing === null
         ? null
         : {
-            ...run.closing,
+            cause: run.closing.cause,
             outcome:
               run.closing.outcome === null ? null : { ...run.closing.outcome },
+            reason: run.closing.reason,
+            closedAt: run.closing.closedAt,
           },
   };
 }
@@ -195,4 +200,5 @@ export const RUN_HANDLERS: ServiceHandlers<ExecutionWorld> = {
   'post /runs/{runId}/resumptions': intervention('resume'),
   'post /runs/{runId}/signals': signal,
   ...INCIDENT_HANDLERS,
+  ...MIGRATION_HANDLERS,
 };

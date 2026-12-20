@@ -87,7 +87,7 @@ test.describe('processos: lista de execuções', () => {
       page.getByRole('heading', { level: 1, name: 'Execução do processo' }),
     ).toBeVisible();
     await expectCurrentStep({ page, step: 'Preencher o pedido' });
-    await expect(menuLink(page, 'Execuções')).toHaveAttribute(
+    await expect(menuLink(page, 'Execuções', true)).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -163,7 +163,7 @@ test.describe('processos: lista de execuções vazia ou com falha', () => {
     ).toHaveAttribute('href', '/quadro');
     await expect(runsTable(page)).toHaveCount(0);
     await expect(
-      sideMenu(page).getByRole('link', { name: 'Execuções' }),
+      sideMenu(page).getByRole('link', { name: 'Execuções', exact: true }),
     ).toHaveAttribute('aria-current', 'page');
   });
 

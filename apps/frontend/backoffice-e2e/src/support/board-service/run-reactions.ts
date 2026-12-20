@@ -106,6 +106,30 @@ export function closeCardRun(params: RunClosedParams): void {
   releaseDelegatedSteps(params);
 }
 
+export interface RunSwapParams {
+  readonly world: BoardWorld;
+  readonly cardId: string;
+  readonly fromRunId: string;
+  readonly toRunId: string;
+}
+
+/**
+ * A troca da reserva na migração (`card.run-swap-requested.v1`): o card passa a reservar a execução nova, com o mesmo
+ * vínculo fixado, só se a reserva ainda for a da execução antiga; a repetição não muda nada.
+ */
+export function swapCardRun(params: RunSwapParams): void {
+  const { world, cardId, fromRunId, toRunId } = params;
+  const card = liveCard({ world, cardId });
+  if (card?.run?.runId !== fromRunId) {
+    return;
+  }
+  saveChanged({
+    world,
+    card,
+    changes: { run: { ...card.run, runId: toRunId } },
+  });
+}
+
 export interface MilestoneParams {
   readonly world: BoardWorld;
   readonly cardId: string;

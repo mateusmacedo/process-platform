@@ -84,13 +84,15 @@ export interface OutcomeRecord {
   readonly label: string;
 }
 
-export type ClosingCause = 'completed' | 'cancelled' | 'failed';
+export type ClosingCause = 'completed' | 'cancelled' | 'failed' | 'migrated';
 
 export interface ClosingRecord {
   readonly cause: ClosingCause;
   readonly outcome: OutcomeRecord | null;
   readonly reason: string | null;
   readonly closedAt: string;
+  /** A execução nova que recebeu a migração, só na execução fechada como `migrated`. */
+  readonly migratedTo?: string | null;
 }
 
 /** Um item da lista de valores nos dados: texto (a data como `AAAA-MM-DD`) ou número. */
@@ -163,6 +165,8 @@ export interface RunRecord {
   readonly parentRunId?: string;
   /** A ativação da mãe que espera esta filha, só na filha. */
   readonly parentActivationId?: string;
+  /** A execução de origem, só na execução que nasceu de uma migração. */
+  readonly migratedFrom?: string;
   /** As etapas concluídas com o que desfazer, na ordem em que concluíram; no cancelamento, saem da última para a primeira. */
   readonly compensable?: readonly CompensableStep[];
   /** O andamento dos Laços que o roteiro deu na parada em curso, pelo endereço do Laço; sem ele, nenhum. */
