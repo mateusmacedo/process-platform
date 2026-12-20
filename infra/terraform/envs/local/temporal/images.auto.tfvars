@@ -1,5 +1,6 @@
 # Imagens oficiais do Temporal, espelhadas no ECR do Floci (L3) por
-# scripts/push-images-floci.sh, com a tag de origem. O servidor e as
+# scripts/push-images-floci.sh, com a tag de origem seguida dos 12 primeiros
+# caracteres do digest. O servidor e as
 # ferramentas mudam juntos, na mesma versão; o Renovate acompanha as duas
 # linhas (custom manager do renovate.json).
 

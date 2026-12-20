@@ -33,3 +33,7 @@ module "temporal" {
 - `start_order = "retry"` (`WORKAROUND(floci-2.6.0)`): a tarefa só entra na rede da VPC depois de todos os containers partirem, e o banco, só alcançável na VPC, fica fora de alcance enquanto um `dependsOn` espera; o Floci também não repassa o health check do container ao ECS. No modo `retry`, os três containers partem juntos, o servidor tenta de novo a cada 3 s até o schema existir ([scripts/start-server.sh](./scripts/start-server.sh), que repassa o SIGTERM), e o `namespace` espera o servidor no próprio laço. Na AWS, o padrão `depends_on`.
 - A troca 100/0 parte a tarefa nova antes de parar a velha: os dois servidores ficam juntos por cerca de 4 s.
 - Uma tarefa que cai sozinha deixa o registro no Cloud Map até o reinício do Floci, e o DNS devolve o endereço morto junto; o modo `retry` evita a queda por falta de schema, e o `infra/local/scripts/temporal-address.sh` usa só o endereço que aceita conexão.
+
+## Antes de uma conta AWS
+
+O módulo atende ao ambiente local. Para uma conta real, ainda faltam: TLS entre o servidor e o Postgres e no frontend gRPC, um autorizador no frontend, um usuário do banco próprio do Temporal no lugar do mestre, subnets privadas sem IP público e a rotação do segredo.
