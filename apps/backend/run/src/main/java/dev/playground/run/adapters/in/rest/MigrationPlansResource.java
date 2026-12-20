@@ -41,7 +41,6 @@ import org.jboss.resteasy.reactive.RestResponse;
 public class MigrationPlansResource {
 
   static final String LOCATION = "Location";
-  private static final int CREATED = 201;
 
   private final CreateMigrationPlan create;
   private final GetMigrationPlan get;
@@ -96,7 +95,7 @@ public class MigrationPlansResource {
         .header(LOCATION, "/v1/workspaces/" + workspaceId
             + "/migration-plans/" + plan.id().value())
         .header(MigrationIfMatch.ETAG,
-            MigrationIfMatch.etag(plan.revision().value()))
+            MigrationIfMatch.entityTag(plan.revision().value()))
         .build();
   }
 }

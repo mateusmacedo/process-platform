@@ -7,7 +7,6 @@ import static dev.playground.run.adapters.in.rest.MigrationBodies.ReportResponse
 
 import dev.playground.run.core.application.service.CancelMigrationBatch;
 import dev.playground.run.core.application.service.GetMigrationBatch;
-import dev.playground.run.core.application.service.MigrationBatchView;
 import dev.playground.run.core.application.service.StartMigrationBatch;
 import dev.playground.run.core.domain.model.CommandRequest;
 import dev.playground.run.core.domain.model.IdempotencyKey;
