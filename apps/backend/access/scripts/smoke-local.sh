@@ -274,7 +274,7 @@ expect "a lista de quem administra a plataforma traz a pessoa do smoke" \
   "$(jq -r --arg id "${person_id}" '[.items[] | select(.id == $id)] | length' "${body}")" 1
 
 expect "o catálogo de permissões responde 200" "$(authorized GET /permissions)" 200
-expect "o catálogo tem 17 permissões" "$(jq length "${body}")" 17
+expect "o catálogo tem 18 permissões" "$(jq length "${body}")" 18
 
 expect "buscar pessoas pelo e-mail responde 200" "$(authorized GET "/people?query=${email}")" 200
 expect "a busca acha quem já entrou" "$(jq -r '.items[0].id' "${body}")" "${person_id}"
@@ -285,13 +285,13 @@ expect "o erro de validação aponta o campo" "$(jq -r '.error.fields[0].name' "
 
 expect "criar workspace responde 201" "$(send_json POST /workspaces "{\"name\":\"${workspace_name}\"}")" 201
 workspace_id="$(jq -r .id "${body}")"
-expect "quem administra a plataforma tem todas as permissões" "$(jq '.permissions | length' "${body}")" 17
+expect "quem administra a plataforma tem todas as permissões" "$(jq '.permissions | length' "${body}")" 18
 
 expect "o /me responde 200 para quem administra a plataforma" "$(authorized GET /me)" 200
 expect "o /me traz o workspace a quem administra a plataforma, mesmo sem ser membro" \
   "$(jq -r --arg id "${workspace_id}" '[.workspaces[] | select(.id == $id)] | length' "${body}")" 1
 expect "no /me, quem administra a plataforma tem todas as permissões no workspace" \
-  "$(jq -r --arg id "${workspace_id}" '.workspaces[] | select(.id == $id) | .permissions | length' "${body}")" 17
+  "$(jq -r --arg id "${workspace_id}" '.workspaces[] | select(.id == $id) | .permissions | length' "${body}")" 18
 
 expect "listar workspaces responde 200" "$(authorized GET /workspaces)" 200
 list_workspace_pages

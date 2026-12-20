@@ -127,13 +127,15 @@ class ValueObjectsTest {
 
   @Test
   void permissionCodesAreTheContractOfTheCatalog() {
-    assertEquals(17, Permission.all().size());
+    assertEquals(18, Permission.all().size());
     assertEquals("tasks:assign", Permission.TASKS_ASSIGN.code());
     assertEquals(Permission.PROCESSES_PUBLISH,
         Permission.fromCode("processes:publish"));
     assertEquals(Permission.EXECUTIONS_MANAGE,
         Permission.fromCode("executions:manage"));
     assertEquals(Permission.TASKS_ASSIGN, Permission.fromCode("tasks:assign"));
+    assertEquals(Permission.EXECUTIONS_MIGRATE,
+        Permission.fromCode("executions:migrate"));
     assertFails(Code.INVALID_INPUT, () -> Permission.fromCode("boards:fly"));
     for (Permission permission : Permission.values()) {
       assertTrue(permission.code().matches("[a-z]+:[a-z]+"),
