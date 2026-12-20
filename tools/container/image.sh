@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build, execução local e push no ECR do Floci das imagens dos serviços.
+# Build, execução local e push no ECR do Floci das imagens dos serviços, e o
+# espelho de imagens de terceiros fixadas por digest.
 # Imagem: playground/<projeto>:<tag>, com a tag de image-tag.sh (ADR 0008).
 # Repositório no ECR: playground-<projeto>, criado pelo Terraform.
 
@@ -22,6 +23,7 @@ uso:
   image.sh build <projeto> <dockerfile> [opções do docker build]
   image.sh run <projeto> [--network <rede>] [--env-from <script>]
   image.sh push-floci <projeto>
+  image.sh mirror-floci <projeto> <imagem>:<tag>@sha256:<digest>
 EOF
   exit 2
 }
@@ -135,8 +137,45 @@ docker_push() {
   docker push "${image_ref}"
 }
 
+# WHY: o repositório é do Terraform (dono único do recurso); se não existe,
+# criar aqui geraria um segundo dono. Define REPOSITORY_URI e MUTABILITY em
+# variáveis globais, pelo mesmo motivo do resolve_image.
+lookup_repository() {
+  local repository="$1" lookup
+  if ! lookup="$(floci_aws ecr describe-repositories --repository-names "${repository}" \
+    --query 'repositories[0].[repositoryUri,imageTagMutability]' --output text 2>&1)"; then
+    [[ "${lookup}" == *RepositoryNotFoundException* ]] &&
+      die "repositório '${repository}' não existe no ECR do Floci (${FLOCI_ENDPOINT}); crie-o com 'pnpm nx run infra-local:local:provision' (ou só a plataforma: 'pnpm nx run infra-local-platform:apply') e rode de novo"
+    die "falha ao consultar o ECR do Floci em ${FLOCI_ENDPOINT}: ${lookup}"
+  fi
+  read -r REPOSITORY_URI MUTABILITY <<<"${lookup}"
+}
+
+# WHY: no Floci, repositório IMMUTABLE recusa até o push do mesmo manifest. A
+# tag identifica o conteúdo, então a já publicada vale como feita.
+publish_image() {
+  local repository="$1" source_ref="$2"
+  if [[ "${MUTABILITY}" == "IMMUTABLE" ]] &&
+    floci_aws ecr describe-images --repository-name "${repository}" \
+      --image-ids "imageTag=${TAG}" >/dev/null 2>&1; then
+    echo "aviso: ${REPOSITORY_URI}:${TAG} já existe em repositório IMMUTABLE; nada a publicar." >&2
+    return 0
+  fi
+
+  retry ecr_login "${REPOSITORY_URI%%/*}"
+
+  docker tag "${source_ref}" "${REPOSITORY_URI}:${TAG}"
+  retry docker_push "${REPOSITORY_URI}:${TAG}"
+
+  floci_aws ecr describe-images --repository-name "${repository}" \
+    --image-ids "imageTag=${TAG}" \
+    --query 'imageDetails[0].{digest:imageDigest,tags:imageTags,bytes:imageSizeInBytes}' \
+    --output json
+  echo "publicada: ${REPOSITORY_URI}:${TAG}"
+}
+
 cmd_push_floci() {
-  local project="$1" repository repository_uri mutability lookup
+  local project="$1" repository
   resolve_image "${project}"
   use_floci_endpoint
   repository="${IMAGE_NAMESPACE}-${project}"
@@ -144,35 +183,30 @@ cmd_push_floci() {
   docker image inspect "${LOCAL_REF}" >/dev/null 2>&1 ||
     die "imagem ${LOCAL_REF} não existe localmente; rode 'pnpm nx docker:build ${project}'"
 
-  # WHY: o repositório é do Terraform (dono único do recurso); se não existe,
-  # criar aqui geraria um segundo dono.
-  if ! lookup="$(floci_aws ecr describe-repositories --repository-names "${repository}" \
-    --query 'repositories[0].[repositoryUri,imageTagMutability]' --output text 2>&1)"; then
-    [[ "${lookup}" == *RepositoryNotFoundException* ]] &&
-      die "repositório '${repository}' não existe no ECR do Floci (${FLOCI_ENDPOINT}); crie-o com 'pnpm nx run infra-local:local:provision' (ou só a plataforma: 'pnpm nx run infra-local-platform:apply') e rode de novo"
-    die "falha ao consultar o ECR do Floci em ${FLOCI_ENDPOINT}: ${lookup}"
-  fi
-  read -r repository_uri mutability <<<"${lookup}"
+  lookup_repository "${repository}"
+  publish_image "${repository}" "${LOCAL_REF}"
+}
 
-  # WHY: no Floci, repositório IMMUTABLE recusa até o push do mesmo manifest. A
-  # tag identifica o conteúdo (image-tag.sh), então a já publicada vale como feita.
-  if [[ "${mutability}" == "IMMUTABLE" ]] &&
-    floci_aws ecr describe-images --repository-name "${repository}" \
-      --image-ids "imageTag=${TAG}" >/dev/null 2>&1; then
-    echo "aviso: ${repository_uri}:${TAG} já existe em repositório IMMUTABLE; nada a publicar." >&2
-    return 0
-  fi
+docker_pull() {
+  local image_ref="$1"
+  docker pull --quiet "${image_ref}"
+}
 
-  retry ecr_login "${repository_uri%%/*}"
+# WHY: imagem de terceiro (o servidor do Temporal, por exemplo) entra no ECR do
+# Floci como artefato de L3 (ADR 0009), com a tag de origem; a origem vem fixada
+# por tag@digest, então o pull traz sempre o mesmo conteúdo.
+cmd_mirror_floci() {
+  local project="$1" source_ref="$2" repository
+  [[ "${project}" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "nome de projeto inválido: '${project}'"
+  [[ "${source_ref}" =~ ^[a-z0-9./_-]+:([A-Za-z0-9._-]+)@sha256:[a-f0-9]{64}$ ]] ||
+    die "origem '${source_ref}' não está no formato <imagem>:<tag>@sha256:<digest>"
+  TAG="${BASH_REMATCH[1]}"
+  use_floci_endpoint
+  repository="${IMAGE_NAMESPACE}-${project}"
 
-  docker tag "${LOCAL_REF}" "${repository_uri}:${TAG}"
-  retry docker_push "${repository_uri}:${TAG}"
-
-  floci_aws ecr describe-images --repository-name "${repository}" \
-    --image-ids "imageTag=${TAG}" \
-    --query 'imageDetails[0].{digest:imageDigest,tags:imageTags,bytes:imageSizeInBytes}' \
-    --output json
-  echo "publicada: ${repository_uri}:${TAG}"
+  lookup_repository "${repository}"
+  retry docker_pull "${source_ref}"
+  publish_image "${repository}" "${source_ref}"
 }
 
 main() {
@@ -190,6 +224,10 @@ main() {
   push-floci)
     [[ $# -eq 1 ]] || usage
     cmd_push_floci "$@"
+    ;;
+  mirror-floci)
+    [[ $# -eq 2 ]] || usage
+    cmd_mirror_floci "$@"
     ;;
   *) usage ;;
   esac
