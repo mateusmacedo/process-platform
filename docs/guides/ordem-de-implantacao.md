@@ -2,19 +2,19 @@
 
 Em que ordem a infraestrutura e os serviços são criados, promovidos e destruídos, do Floci à produção. A decisão está no [ADR 0009](../adr/0009-camadas-e-ordem-de-implantacao.md); a divisão de donos, no [ADR 0004](../adr/0004-serverless-e-terraform.md); os destinos de runtime, no [ADR 0008](../adr/0008-adapters-de-runtime.md).
 
-> **Estado atual.** Só existe o ambiente local: o Floci (`infra-local`), o deploy de serviços Serverless nele e o Terraform local (`infra-local-platform` e `infra-local-services`), encadeados pelo `local:provision` ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)). L0, L2, L5, os ambientes da AWS e o `contract:check` estão **a implementar**. As seções abaixo marcam o que é de hoje e o que é alvo.
+> **Estado atual.** Só existe o ambiente local: o Floci (`infra-local`), o deploy de serviços Serverless nele e o Terraform local (`infra-local-platform`, `infra-local-data`, `infra-local-temporal` e `infra-local-services`), encadeados pelo `local:provision` ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)). L0, L5, os ambientes da AWS e o `contract:check` estão **a implementar**. As seções abaixo marcam o que é de hoje e o que é alvo.
 
 ## As camadas
 
-| Camada             | Dono                               | O que cria                                                                       | Existe hoje?                                                                                                                                                                                                                                    |
-| ------------------ | ---------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **L0 bootstrap**   | Terraform                          | Bucket e KMS do state, role OIDC do GitHub, budgets                              | A implementar                                                                                                                                                                                                                                   |
-| **L1 platform**    | Terraform                          | Rede, KMS, Cognito, ACM, Route 53, ECR, clusters ECS e EKS, ALB com listener 404 | Só local: rede, ECR, ALB com listener 404, Cognito e clusters ECS e EKS (`infra-local-platform`).                                                                                                                                               |
-| **L2 data**        | Terraform                          | DynamoDB, RDS, buckets, SQS, SNS, EventBridge (com `prevent_destroy`)            | Só local: as tabelas do `access`, do `board` e do `integration`, o bucket dos anexos do `board` e as filas de entrada e de entregas do `integration` (`infra-local-data`). O bootstrap do Floci ainda cria buckets, filas e tabelas de exemplo. |
-| **L3 artefatos**   | Build do Nx                        | Zip da Lambda, imagem OCI com a tag `sha-<commit>`                               | Parcial: zips de Lambda de Go e Java. Nenhum serviço tem imagem OCI hoje (o `docker:build` foi provado com os serviços de exemplo do template, já removidos).                                                                                   |
-| **L4 serviços**    | Serverless ou Terraform `services` | Funções, rotas, gatilhos, role do serviço, target group                          | Parcial: Lambdas com Serverless no Floci e containers em EC2, ECS ou EKS do Floci (`infra-local-services`).                                                                                                                                     |
-| **L5 edge**        | Terraform                          | CloudFront, domínios, mapeamentos de API, WAF                                    | A implementar                                                                                                                                                                                                                                   |
-| **L6 verificação** | Nx e CI                            | Smoke tests e `contract:check`                                                   | Parcial: smoke do ALB no Floci (`infra-local-services:smoke`); `contract:check` a implementar.                                                                                                                                                  |
+| Camada             | Dono                                            | O que cria                                                                       | Existe hoje?                                                                                                                                                                                                                                                                         |
+| ------------------ | ----------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **L0 bootstrap**   | Terraform                                       | Bucket e KMS do state, role OIDC do GitHub, budgets                              | A implementar                                                                                                                                                                                                                                                                        |
+| **L1 platform**    | Terraform                                       | Rede, KMS, Cognito, ACM, Route 53, ECR, clusters ECS e EKS, ALB com listener 404 | Só local: rede, ECR, ALB com listener 404, Cognito e clusters ECS e EKS (`infra-local-platform`).                                                                                                                                                                                    |
+| **L2 data**        | Terraform                                       | DynamoDB, RDS, buckets, SQS, SNS, EventBridge (com `prevent_destroy`)            | Só local: as tabelas do `access`, do `board` e do `integration`, o bucket dos anexos do `board`, as filas de entrada e de entregas do `integration` e o banco Postgres do Temporal no RDS (`infra-local-data`). O bootstrap do Floci ainda cria buckets, filas e tabelas de exemplo. |
+| **L3 artefatos**   | Build do Nx                                     | Zip da Lambda, imagem OCI com a tag `sha-<commit>`                               | Parcial: zips de Lambda de Go e Java. Nenhum serviço tem imagem OCI hoje (o `docker:build` foi provado com os serviços de exemplo do template, já removidos).                                                                                                                        |
+| **L4 serviços**    | Serverless ou Terraform `services` e `temporal` | Funções, rotas, gatilhos, role do serviço, target group                          | Parcial: Lambdas com Serverless no Floci e containers em EC2, ECS ou EKS do Floci (`infra-local-services`).                                                                                                                                                                          |
+| **L5 edge**        | Terraform                                       | CloudFront, domínios, mapeamentos de API, WAF                                    | A implementar                                                                                                                                                                                                                                                                        |
+| **L6 verificação** | Nx e CI                                         | Smoke tests e `contract:check`                                                   | Parcial: smoke do ALB no Floci (`infra-local-services:smoke`); `contract:check` a implementar.                                                                                                                                                                                       |
 
 O frontend Next é um serviço de L4 (Lambda `webApps` ou container). O CloudFront fica em L5 e os assets estáticos, em um bucket de L2. **Hoje o backoffice não tem deploy**: roda só com `next dev` e `next start`.
 
@@ -57,21 +57,33 @@ Regras que valem sempre:
 
 ## Ambiente local (Floci)
 
-**Hoje**, o fluxo é este:
+**Hoje**, do zero, o fluxo é este:
 
 ```bash
-pnpm nx up infra-local                     # sobe o Floci e roda o bootstrap (bucket, fila, SSM)
-pnpm nx run infra-local:local:provision    # L1, L2, L4 em container (os workers) e smoke (L6)
-pnpm nx deploy access                      # L4: Lambda no Floci, configuration floci
-pnpm nx deploy access-consumer             # lê o stream da tabela do access (L2) e publica a outbox
-pnpm nx deploy board                       # consulta o access: depois dele
-pnpm nx deploy board-consumer              # lê o stream da tabela do board (L2)
-pnpm nx deploy integration                 # consulta o access: depois dele
-pnpm nx deploy integration-consumer        # lê o stream da tabela do integration (L2)
-pnpm nx deploy backoffice-bff              # lê o SSM do integration: depois dele
+pnpm nx run infra-local:reset                         # Floci vazio, com o bootstrap (bucket, fila, SSM)
+pnpm nx run infra-local-platform:apply                # L1: rede, cluster, Cloud Map e os repositórios do ECR
+pnpm nx docker:build run-worker && pnpm nx docker:push-floci run-worker            # L3
+pnpm nx docker:build activity-worker && pnpm nx docker:push-floci activity-worker  # L3
+pnpm nx run infra-local-temporal:images:push-floci    # L3: espelho das imagens oficiais do Temporal
+pnpm nx deploy access                                 # L4: Lambda no Floci, configuration floci
+pnpm nx deploy process                                # consulta o access; o run-worker lê process/api/base-url
+pnpm nx run infra-local:local:provision               # L1, L2, L4 em container (o Temporal e os workers) e smoke (L6)
+pnpm nx promote run-worker                            # versão corrente do worker no Temporal
+pnpm nx deploy access-consumer                        # lê o stream da tabela do access (L2) e publica a outbox
+pnpm nx deploy task                                   # consulta o access
+pnpm nx deploy board                                  # consulta o access, o process e o task
+pnpm nx deploy board-consumer                         # lê o stream da tabela do board (L2)
+pnpm nx deploy run                                    # consulta o access e o process
+pnpm nx deploy run-consumer                           # lê o stream da tabela do run (L2)
+pnpm nx deploy task-consumer                          # lê o stream da tabela do task (L2)
+pnpm nx deploy integration                            # consulta o access
+pnpm nx deploy integration-consumer                   # lê o stream da tabela do integration (L2)
+pnpm nx deploy backoffice-bff                         # lê o SSM de todos os serviços: por último
 ```
 
-Os workers de container (`run-worker` e `activity-worker`) sobem no L4 com uma tag só, a de `tools/container/image-tag.sh`, que muda com o conteúdo de `apps/backend` e `packages`: publique as duas imagens (`pnpm nx docker:push-floci <serviço>`) antes do `apply` do `infra-local-services`, que o `local:provision` também faz, com a mesma `IMAGE_TAG` exportada nos três passos, e marque a versão do `run-worker` com `pnpm nx promote run-worker` ([guia de imagens](./imagens-de-container.md)). O `run-worker` consome o `workspace.deleted.v1` que o `access-consumer` publica: implante o worker antes do `access-consumer`, para nenhum evento ir à DLQ da `run-inbox` por falta de rota.
+Com o ambiente de pé, uma mudança só repete o passo que ela toca: o `local:provision` reaplica tudo sem efeito no que não mudou.
+
+O servidor do Temporal sobe no L4 antes dos workers, no `infra-local-temporal`, que publica o endereço que o `infra-local-services` lê ([ADR 0029](../adr/0029-motor-de-execucao-temporal-auto-hospedado.md)); as imagens dele são as oficiais, espelhadas no ECR do Floci com a tag de origem. Os workers de container (`run-worker` e `activity-worker`) sobem no L4 com uma tag só, a de `tools/container/image-tag.sh`, que muda com o conteúdo de `apps/backend` e `packages`: publique as duas imagens (`pnpm nx docker:push-floci <serviço>`) antes do `apply` do `infra-local-services`, que o `local:provision` também faz, com a mesma `IMAGE_TAG` exportada nos três passos, e marque a versão do `run-worker` com `pnpm nx promote run-worker` ([guia de imagens](./imagens-de-container.md)). O `run-worker` consome o `workspace.deleted.v1` que o `access-consumer` publica: implante o worker antes do `access-consumer`, para nenhum evento ir à DLQ da `run-inbox` por falta de rota.
 
 **Alvo** (a implementar): o `local:provision` cobrir também L2 e L5 quando existirem. Aí o bucket de uploads e a fila `sample-events` saem do bootstrap de `infra/local` para o Terraform.
 
@@ -102,13 +114,14 @@ Tudo roda no Floci, **inclusive a implantação do frontend** como se fosse na A
 
 ## Projetos Nx
 
-Hoje existem `infra-local-platform` (L1) e `infra-local-services` (L4), com `plan`, `apply` e `destroy` sem cache e `fmt`, `validate` e `lint` com cache ([`infra/terraform`](../../infra/terraform/README.md)). Previstos, a implementar:
+Hoje existem `infra-local-platform` (L1), `infra-local-data` (L2), `infra-local-temporal` (L4, o servidor do Temporal) e `infra-local-services` (L4), com `plan`, `apply` e `destroy` sem cache e `fmt`, `validate` e `lint` com cache ([`infra/terraform`](../../infra/terraform/README.md)). Previstos, a implementar:
 
 | Projeto                   | Camada         | Targets         |
 | ------------------------- | -------------- | --------------- |
 | `infra-<stage>-bootstrap` | L0             | `plan`, `apply` |
 | `infra-<stage>-platform`  | L1             | `plan`, `apply` |
 | `infra-<stage>-data`      | L2             | `plan`, `apply` |
+| `infra-<stage>-temporal`  | L4 (container) | `plan`, `apply` |
 | `infra-<stage>-services`  | L4 (container) | `plan`, `apply` |
 | `infra-<stage>-edge`      | L5             | `plan`, `apply` |
 
