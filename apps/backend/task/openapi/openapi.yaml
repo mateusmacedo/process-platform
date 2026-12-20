@@ -355,6 +355,10 @@ components:
           type:
           - string
           - "null"
+        successor:
+          type:
+          - string
+          - "null"
         item:
           anyOf:
           - $ref: "#/components/schemas/Item"
