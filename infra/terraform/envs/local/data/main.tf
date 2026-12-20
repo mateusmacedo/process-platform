@@ -341,6 +341,41 @@ module "domain_bus" {
   }
 }
 
+# NOTE: a fundação de rede vem do contrato da plataforma (L1), a dependência
+# para baixo do ADR 0009. O contrato só tem String com identificadores, por isso
+# a leitura é o `insecure_value`, que não marca o valor como sensível.
+data "aws_ssm_parameter" "platform" {
+  for_each = toset([
+    "platform/vpc/id",
+    "platform/public-subnets/ids",
+    "platform/services-security-group/id",
+  ])
+
+  name = "/playground/local/${var.region}/${each.key}"
+}
+
+# Banco do servidor do Temporal (ADR 0029): o servidor cria nele os bancos
+# `temporal` e `temporal_visibility` ao partir. No Floci, o endereço é o do RDS
+# na VPC (`FLOCI_SERVICES_RDS_ENDPOINTS_IN_VPC` no compose), alcançado pelas
+# tarefas ECS nas subnets da plataforma.
+#
+# NOTE: o Floci é descartável; a proteção contra exclusão fica desligada, como a
+# das tabelas, para o destroy local levar o banco junto. O
+# sg_reference_account_id é o contorno do Floci 2.6.0 da regra do security
+# group, o mesmo do módulo network.
+module "temporal_database" {
+  source = "../../../modules/rds-postgres"
+
+  name                       = "${local.name}-temporal"
+  vpc_id                     = data.aws_ssm_parameter.platform["platform/vpc/id"].insecure_value
+  subnet_ids                 = split(",", data.aws_ssm_parameter.platform["platform/public-subnets/ids"].insecure_value)
+  allowed_security_group_ids = [data.aws_ssm_parameter.platform["platform/services-security-group/id"].insecure_value]
+  username                   = "temporal"
+  backup_retention_days      = 0
+  deletion_protection        = false
+  sg_reference_account_id    = "000000000000"
+}
+
 data "aws_caller_identity" "current" {}
 
 data "aws_partition" "current" {}
@@ -403,6 +438,10 @@ module "contract" {
     "integration/deliveries-dlq/url"          = module.integration_deliveries.dlq_url
     "integration/deliveries-dlq/arn"          = module.integration_deliveries.dlq_arn
     "integration/webhooks-secret-prefix/name" = local.webhooks_secret_prefix
+    "temporal/database/address"               = module.temporal_database.address
+    "temporal/database/port"                  = tostring(module.temporal_database.port)
+    "temporal/database/username"              = module.temporal_database.username
+    "temporal/database/secret-arn"            = module.temporal_database.secret_arn
     "integration/webhooks-secret-prefix/arn"  = "arn:${data.aws_partition.current.partition}:secretsmanager:${var.region}:${data.aws_caller_identity.current.account_id}:secret:${local.webhooks_secret_prefix}*"
   }
 }

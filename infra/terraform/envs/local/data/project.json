@@ -14,6 +14,7 @@
       "{workspaceRoot}/infra/terraform/modules/s3-bucket/*.tf",
       "{workspaceRoot}/infra/terraform/modules/sqs-queue/*.tf",
       "{workspaceRoot}/infra/terraform/modules/event-bus/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/rds-postgres/*.tf",
       {
         "runtime": "terraform version -json"
       }
@@ -34,6 +35,9 @@
       "{workspaceRoot}/infra/terraform/modules/event-bus/*.tf",
       "{workspaceRoot}/infra/terraform/modules/event-bus/.terraform.lock.hcl",
       "{workspaceRoot}/infra/terraform/modules/event-bus/tests/*.tftest.hcl",
+      "{workspaceRoot}/infra/terraform/modules/rds-postgres/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/rds-postgres/.terraform.lock.hcl",
+      "{workspaceRoot}/infra/terraform/modules/rds-postgres/tests/*.tftest.hcl",
       {
         "runtime": "terraform version -json"
       }
@@ -57,7 +61,7 @@
       "inputs": ["terraform"],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "terraform fmt -check -recursive . ../../../modules/dynamodb-table ../../../modules/ssm-contract ../../../modules/s3-bucket ../../../modules/sqs-queue ../../../modules/event-bus"
+        "command": "terraform fmt -check -recursive . ../../../modules/dynamodb-table ../../../modules/ssm-contract ../../../modules/s3-bucket ../../../modules/sqs-queue ../../../modules/event-bus ../../../modules/rds-postgres"
       }
     },
     "validate": {
@@ -98,7 +102,7 @@
       "inputs": ["terraformModuleTests"],
       "options": {
         "cwd": "{projectRoot}",
-        "command": "for m in dynamodb-table ssm-contract s3-bucket sqs-queue event-bus; do export TF_DATA_DIR=../../../../tmp/terraform/infra-local-data-$m; terraform -chdir=../../../modules/$m init -backend=false -input=false -lockfile=readonly && terraform -chdir=../../../modules/$m test || exit 1; done"
+        "command": "for m in dynamodb-table ssm-contract s3-bucket sqs-queue event-bus rds-postgres; do export TF_DATA_DIR=../../../../tmp/terraform/infra-local-data-$m; terraform -chdir=../../../modules/$m init -backend=false -input=false -lockfile=readonly && terraform -chdir=../../../modules/$m test || exit 1; done"
       }
     },
     "plan": {
