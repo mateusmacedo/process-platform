@@ -2,7 +2,7 @@
 
 Cada serviço confere, a cada pedido, quem é a pessoa e o que ela pode fazer no workspace da rota; a checagem fica no serviço, e não no painel nem no BFF ([ADR 0033](../adr/0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)). Este guia é a matriz de todas as operações do OpenAPI de cada serviço: a permissão que libera a rota, o que recebe quem não a tem e as regras que valem além dela.
 
-As permissões são as 17 do catálogo do `access` (`Permission.java` do `access-core`, servido em `GET /permissions`). Os serviços de domínio leem as do workspace do pedido no `GET /me` do `access` e ignoram as que não são deles.
+As permissões são as 18 do catálogo do `access` (`Permission.java` do `access-core`, servido em `GET /permissions`). Os serviços de domínio leem as do workspace do pedido no `GET /me` do `access` e ignoram as que não são deles.
 
 ## Como a matriz é garantida
 
@@ -138,20 +138,28 @@ Caminhos relativos a `/v1/workspaces/{workspaceId}`. O client de máquina do `ru
 
 Caminhos relativos a `/v1/workspaces/{workspaceId}`.
 
-| Método | Caminho                                            | Permissão           | Sem ela         | Além da permissão |
-| ------ | -------------------------------------------------- | ------------------- | --------------- | ----------------- |
-| GET    | `/changes`                                         | `executions:read`   | 403 `forbidden` | -                 |
-| GET    | `/cards/{cardId}/runs`                             | `executions:read`   | 403 `forbidden` | -                 |
-| GET    | `/incidents`                                       | `executions:read`   | 403 `forbidden` | -                 |
-| GET    | `/runs`                                            | `executions:read`   | 403 `forbidden` | -                 |
-| GET    | `/runs/{runId}`                                    | `executions:read`   | 403 `forbidden` | -                 |
-| GET    | `/runs/{runId}/children`                           | `executions:read`   | 403 `forbidden` | -                 |
-| GET    | `/runs/{runId}/timeline`                           | `executions:read`   | 403 `forbidden` | -                 |
-| POST   | `/runs/{runId}/cancellations`                      | `executions:manage` | 403 `forbidden` | -                 |
-| POST   | `/runs/{runId}/pauses`                             | `executions:manage` | 403 `forbidden` | -                 |
-| POST   | `/runs/{runId}/resumptions`                        | `executions:manage` | 403 `forbidden` | -                 |
-| POST   | `/runs/{runId}/signals`                            | `executions:manage` | 403 `forbidden` | -                 |
-| POST   | `/runs/{runId}/incidents/{incidentId}/resolutions` | `executions:manage` | 403 `forbidden` | -                 |
+| Método | Caminho                                            | Permissão            | Sem ela         | Além da permissão                                                                                                                                                                                                                       |
+| ------ | -------------------------------------------------- | -------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/changes`                                         | `executions:read`    | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| GET    | `/cards/{cardId}/runs`                             | `executions:read`    | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| GET    | `/incidents`                                       | `executions:read`    | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| GET    | `/runs`                                            | `executions:read`    | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| GET    | `/runs/{runId}`                                    | `executions:read`    | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| GET    | `/runs/{runId}/children`                           | `executions:read`    | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| GET    | `/runs/{runId}/timeline`                           | `executions:read`    | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| POST   | `/runs/{runId}/cancellations`                      | `executions:manage`  | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| POST   | `/runs/{runId}/pauses`                             | `executions:manage`  | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| POST   | `/runs/{runId}/resumptions`                        | `executions:manage`  | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| POST   | `/runs/{runId}/signals`                            | `executions:manage`  | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| POST   | `/runs/{runId}/incidents/{incidentId}/resolutions` | `executions:manage`  | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| POST   | `/migration-plans`                                 | `executions:migrate` | 403 `forbidden` | Lê as duas versões no `process` com o token de quem pede; sem `processes:read` o `process` recusa e vira 403 `forbidden`. Versão inexistente: 422 `migration_plan_invalid`.                                                             |
+| GET    | `/migration-plans/{planId}`                        | `executions:migrate` | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| PATCH  | `/migration-plans/{planId}`                        | `executions:migrate` | 403 `forbidden` | `If-Match` com a revisão lida: sem ele 428 `precondition_required`; revisão velha 412 `migration_plan_stale`.                                                                                                                           |
+| POST   | `/migration-plans/{planId}/analyses`               | `executions:migrate` | 403 `forbidden` | `Idempotency-Key`; responde 202 com `Location`.                                                                                                                                                                                         |
+| GET    | `/migration-plans/{planId}/analyses/{analysisId}`  | `executions:migrate` | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| POST   | `/migration-plans/{planId}/batches`                | `executions:migrate` | 403 `forbidden` | `Idempotency-Key`; análise não concluída 409 `migration_analysis_stale`; execução não migrável 409 `run_not_migratable`; outro pedido com a mesma chave 409 `idempotency_key_reused`; lote acima do limite 422 `migration_batch_limit`. |
+| GET    | `/migration-batches/{batchId}`                     | `executions:migrate` | 403 `forbidden` | -                                                                                                                                                                                                                                       |
+| POST   | `/migration-batches/{batchId}/cancellations`       | `executions:migrate` | 403 `forbidden` | Cancela só os itens ainda não iniciados.                                                                                                                                                                                                |
 
 ## task
 
