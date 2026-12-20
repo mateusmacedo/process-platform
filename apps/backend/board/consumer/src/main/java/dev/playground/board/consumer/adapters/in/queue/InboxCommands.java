@@ -6,11 +6,14 @@ import dev.playground.board.core.application.service.CreateCardFromIntegration;
 import dev.playground.board.core.application.service.Delivery;
 import dev.playground.board.core.application.service.FinishDelegatedCard;
 import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
-import dev.playground.board.core.application.service.RunAutomations;
 import dev.playground.board.core.application.service.Handling;
+import dev.playground.board.core.application.service.RunAutomations;
+import dev.playground.board.core.application.service.SwapCardRun;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.CardRunning;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.ProcessVersionRef;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.RunCause;
 import dev.playground.board.core.domain.model.RunId;
@@ -20,6 +23,7 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -38,6 +42,7 @@ public class InboxCommands implements Inbox {
   static final String CARD_CREATE_REQUESTED = "card.create-requested.v1";
   static final String RUN_CLOSED = "run.closed.v1";
   static final String TASK_DECIDED = "task.decided.v1";
+  static final String RUN_SWAP_REQUESTED = "card.run-swap-requested.v1";
 
   private final ApplyMilestone applyMilestone;
   private final CloseCardRun closeCardRun;
@@ -45,6 +50,7 @@ public class InboxCommands implements Inbox {
   private final FinishDelegatedCard finishDelegatedCard;
   private final RunAutomations runAutomations;
   private final CreateCardFromIntegration createCardFromIntegration;
+  private final SwapCardRun swapCardRun;
 
   /**
    * WHY: os testes de outras mensagens montam o comando sem a criação de cartão
@@ -57,12 +63,22 @@ public class InboxCommands implements Inbox {
         finishDelegatedCard, runAutomations, null);
   }
 
-  @Inject
   public InboxCommands(ApplyMilestone applyMilestone,
       CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
       FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations,
       CreateCardFromIntegration createCardFromIntegration) {
+    this(applyMilestone, closeCardRun, releaseDelegatedSteps,
+        finishDelegatedCard, runAutomations, createCardFromIntegration, null);
+  }
+
+  @Inject
+  public InboxCommands(ApplyMilestone applyMilestone,
+      CloseCardRun closeCardRun, ReleaseDelegatedSteps releaseDelegatedSteps,
+      FinishDelegatedCard finishDelegatedCard, RunAutomations runAutomations,
+      CreateCardFromIntegration createCardFromIntegration,
+      SwapCardRun swapCardRun) {
     this.createCardFromIntegration = createCardFromIntegration;
+    this.swapCardRun = swapCardRun;
     this.runAutomations = Objects.requireNonNull(runAutomations,
         "runAutomations");
     this.applyMilestone = Objects.requireNonNull(applyMilestone,
@@ -81,9 +97,31 @@ public class InboxCommands implements Inbox {
       case CARD_CREATE_REQUESTED -> createFromIntegration(message);
       case RUN_CLOSED -> closed(message);
       case TASK_DECIDED -> decided(message);
+      case RUN_SWAP_REQUESTED -> swapRun(message);
       default -> Uni.createFrom().failure(new MalformedMessage(
           "o board não consome o tipo " + message.type()));
     };
+  }
+
+  private Uni<Handling> swapRun(InboxMessage message) {
+    return Uni.createFrom()
+        .item(() -> new SwapCardRun.Command(deliveryOf(message),
+            new CardRunning.Swap(new CardId(required(message, "cardId")),
+                new RunId(required(message, "fromRunId")),
+                new RunId(required(message, "toRunId")),
+                new ProcessVersionRef(required(message, "processId"),
+                    version(message, "toVersion")),
+                required(message, "migrationId")),
+            message.texts("milestoneKeys")))
+        .flatMap(swapCardRun::execute);
+  }
+
+  private static int version(InboxMessage message, String field) {
+    try {
+      return Integer.parseInt(required(message, field));
+    } catch (NumberFormatException failure) {
+      throw new MalformedMessage("o corpo traz " + field + " fora do número");
+    }
   }
 
   private Uni<Handling> milestone(InboxMessage message) {

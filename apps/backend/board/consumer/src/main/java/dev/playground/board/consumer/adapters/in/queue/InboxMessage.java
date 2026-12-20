@@ -3,6 +3,8 @@ package dev.playground.board.consumer.adapters.in.queue;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -78,6 +80,13 @@ public record InboxMessage(String messageId, String type, String eventId,
   /** O texto de um campo do corpo; vazio quando ele falta. */
   String text(String field) {
     return body.path(field).asText("");
+  }
+
+  /** Os textos de um campo do corpo que é lista; vazia quando ele falta. */
+  List<String> texts(String field) {
+    List<String> values = new ArrayList<>();
+    body.path(field).forEach(item -> values.add(item.asText()));
+    return values;
   }
 
   /** O booleano de um campo do corpo; {@code absent} quando ele falta. */
