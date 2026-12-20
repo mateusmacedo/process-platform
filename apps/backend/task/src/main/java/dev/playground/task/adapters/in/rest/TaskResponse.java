@@ -6,6 +6,7 @@ import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskClaim;
 import dev.playground.task.core.domain.model.TaskForm;
+import dev.playground.task.core.domain.model.TaskId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -148,7 +149,7 @@ public record TaskResponse(String taskId, String runId, String cardId,
         task.openedAt().toString(), task.rejection().orElse(null),
         Assignee.of(task.assignee()), task.claim().map(Claim::of).orElse(null),
         task.dueAt().map(Object::toString).orElse(null),
-        task.successor().map(successor -> successor.value()).orElse(null),
+        task.successor().map(TaskId::value).orElse(null),
         form.item().map(item -> new Item(item.index(), item.value()))
             .orElse(null),
         form.description().orElse(null));
