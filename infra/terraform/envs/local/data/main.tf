@@ -239,8 +239,11 @@ locals {
     "run.signal-requested.v1"              = ["run"]
     "run.external-signal-requested.v1"     = ["run"]
     "run.incident-resolution-requested.v1" = ["run"]
+    "run.migrate-requested.v1"             = ["run"]
+    "run.analysis-requested.v1"            = ["run"]
     "card.milestone-applied.v1"            = ["run"]
     "card.capacity-wait-expired.v1"        = ["run"]
+    "card.run-swapped.v1"                  = ["run"]
     "task.decided.v1"                      = ["run", "board", "integration"]
     "task.completion-requested.v1"         = ["task"]
     "task.dispatched.v1"                   = ["task"]
@@ -249,7 +252,9 @@ locals {
     "run.paused.v1"                        = ["task"]
     "run.resumed.v1"                       = ["task"]
     "run.closed.v1"                        = ["task", "board", "integration"]
+    "run.migrated.v1"                      = ["task"]
     "card.milestone-requested.v1"          = ["board"]
+    "card.run-swap-requested.v1"           = ["board"]
     "card.create-requested.v1"             = ["board"]
     "card.created.v1"                      = ["integration"]
     "card.moved.v1"                        = ["integration"]
@@ -362,6 +367,7 @@ module "contract" {
     "run/table/name"                          = module.run_table.name
     "run/table/arn"                           = module.run_table.arn
     "run/table/stream-arn"                    = module.run_table.stream_arn
+    "run/table/index-arn"                     = "${module.run_table.arn}/index/*"
     "task/table/name"                         = module.task_table.name
     "task/table/arn"                          = module.task_table.arn
     "task/table/stream-arn"                   = module.task_table.stream_arn

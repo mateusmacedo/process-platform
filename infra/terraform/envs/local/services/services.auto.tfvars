@@ -69,6 +69,10 @@ services = {
         resource_parameters = ["run/table/arn"]
       },
       {
+        actions             = ["dynamodb:Query"]
+        resource_parameters = ["run/table/index-arn"]
+      },
+      {
         actions             = ["secretsmanager:GetSecretValue"]
         resource_parameters = ["run/cognito-client/secret-arn"]
       },
