@@ -225,9 +225,9 @@ class SupersedeMigratedTasksTest {
 
   @Test
   void openingAnOldRunTaskAfterItsMigrationStartsSuperseded() {
-    RunStatus migrated = RunStatus.unknown(RUN)
+    RunStatus migratedRun = RunStatus.unknown(RUN)
         .migratedTo(NEW_RUN, MIGRATION_VERSION).orElseThrow();
-    tasks.putRunStatus(WORKSPACE, migrated);
+    tasks.putRunStatus(WORKSPACE, migratedRun);
 
     HumanTask opened = await(new OpenTask(tasks, CLOCK).execute(
         new OpenTask.Command(dispatch(RUN), context(Actor.system(),
