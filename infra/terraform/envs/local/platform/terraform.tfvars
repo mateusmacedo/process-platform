@@ -5,7 +5,9 @@ public_subnets = {
   us-east-1b = "10.20.1.0/24"
 }
 
-container_services = ["run-worker", "activity-worker"]
+# NOTE: temporal-server e temporal-admin-tools guardam o espelho das imagens
+# oficiais do Temporal (L3), que o env temporal usa (ADR 0029).
+container_services = ["run-worker", "activity-worker", "temporal-server", "temporal-admin-tools"]
 
 # Estágio 3 (EKS): TF_VAR_enable_eks=true no apply da plataforma.
 enable_eks = false

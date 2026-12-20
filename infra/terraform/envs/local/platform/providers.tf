@@ -11,18 +11,19 @@ provider "aws" {
   s3_use_path_style           = true
 
   endpoints {
-    acm            = var.endpoint
-    cognitoidp     = var.endpoint
-    ec2            = var.endpoint
-    ecr            = var.endpoint
-    ecs            = var.endpoint
-    eks            = var.endpoint
-    elbv2          = var.endpoint
-    iam            = var.endpoint
-    s3             = var.endpoint
-    secretsmanager = var.endpoint
-    ssm            = var.endpoint
-    sts            = var.endpoint
+    acm              = var.endpoint
+    cognitoidp       = var.endpoint
+    ec2              = var.endpoint
+    ecr              = var.endpoint
+    ecs              = var.endpoint
+    eks              = var.endpoint
+    elbv2            = var.endpoint
+    iam              = var.endpoint
+    s3               = var.endpoint
+    secretsmanager   = var.endpoint
+    servicediscovery = var.endpoint
+    ssm              = var.endpoint
+    sts              = var.endpoint
   }
 
   default_tags {

@@ -73,6 +73,14 @@ resource "aws_ecs_cluster" "this" {
   name = local.name
 }
 
+# NOTE: os nomes dos serviços de container na VPC (Cloud Map), resolvidos pelo
+# DNS da VPC; o servidor do Temporal registra as tarefas nele (ADR 0029).
+resource "aws_service_discovery_private_dns_namespace" "this" {
+  name        = var.service_discovery_namespace
+  description = "Nomes dos serviços de container na VPC ${local.name}."
+  vpc         = module.network.vpc_id
+}
+
 data "aws_caller_identity" "current" {}
 
 data "aws_partition" "current" {}
@@ -109,6 +117,9 @@ module "contract" {
       "platform/services-security-group/id"       = module.network.services_security_group_id
       "platform/ecs-cluster/name"                 = aws_ecs_cluster.this.name
       "platform/ecs-cluster/arn"                  = aws_ecs_cluster.this.arn
+      "platform/service-discovery-namespace/id"   = aws_service_discovery_private_dns_namespace.this.id
+      "platform/service-discovery-namespace/arn"  = aws_service_discovery_private_dns_namespace.this.arn
+      "platform/service-discovery-namespace/name" = aws_service_discovery_private_dns_namespace.this.name
       "platform/cognito-user-pool/id"             = module.identity.user_pool_id
       "platform/cognito-user-pool/arn"            = module.identity.user_pool_arn
       "platform/cognito-user-pool/issuer"         = module.identity.issuer
