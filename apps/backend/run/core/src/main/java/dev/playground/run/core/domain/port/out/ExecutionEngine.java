@@ -10,9 +10,11 @@ import dev.playground.run.core.domain.model.MilestoneResult;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.Resolution;
 import dev.playground.run.core.domain.model.ResolutionVerdict;
+import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.run.core.domain.model.Signal;
 import dev.playground.run.core.domain.model.SignalVerdict;
 import io.smallrye.mutiny.Uni;
+import java.util.Optional;
 
 /**
  * O motor que executa o processo, na língua da execução (ADR 0029); o SDK do
@@ -41,9 +43,25 @@ import io.smallrye.mutiny.Uni;
  */
 public interface ExecutionEngine {
 
-  Uni<Void> start(ProcessRun run, CommandContext cause);
+  /** Começa a execução no Início, sem entrada de retomada. */
+  default Uni<Void> start(ProcessRun run, CommandContext cause) {
+    return start(run, cause, Optional.empty());
+  }
+
+  /**
+   * Começa a execução; com a entrada de retomada, ela começa na etapa de
+   * destino da migração, e não no Início.
+   */
+  Uni<Void> start(ProcessRun run, CommandContext cause,
+      Optional<ResumeEntry> resume);
 
   Uni<Boolean> cancel(ProcessRun run);
+
+  /**
+   * Encerra a execução no motor sem compensação e sem fato: idempotente, sem
+   * falha quando a execução já terminou ou nunca chegou ao motor.
+   */
+  Uni<Void> terminate(ProcessRun run, String reason);
 
   Uni<Void> pause(ProcessRun run);
 

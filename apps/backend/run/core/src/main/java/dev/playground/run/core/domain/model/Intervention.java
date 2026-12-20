@@ -14,7 +14,8 @@ public record Intervention(Kind kind, Actor by, Optional<String> reason,
   public enum Kind {
     CANCEL,
     PAUSE,
-    RESUME
+    RESUME,
+    MIGRATE
   }
 
   public Intervention {

@@ -31,7 +31,11 @@ public final class RunError extends RuntimeException {
     RESOLUTION_NOT_ALLOWED("resolution_not_allowed"),
     RUN_IS_CHILD("run_is_child"),
     IDEMPOTENCY_KEY_REUSED("idempotency_key_reused"),
-    CHANGES_CURSOR_EXPIRED("changes_cursor_expired");
+    CHANGES_CURSOR_EXPIRED("changes_cursor_expired"),
+    MIGRATION_IN_PROGRESS("migration_in_progress"),
+    RUN_NOT_MIGRATABLE("run_not_migratable"),
+    PRECONDITION_FAILED("precondition_failed"),
+    PRECONDITION_REQUIRED("precondition_required");
 
     private final String value;
 
@@ -101,6 +105,22 @@ public final class RunError extends RuntimeException {
 
   public static RunError changesCursorExpired(String message) {
     return new RunError(Code.CHANGES_CURSOR_EXPIRED, message);
+  }
+
+  public static RunError migrationInProgress(String message) {
+    return new RunError(Code.MIGRATION_IN_PROGRESS, message);
+  }
+
+  public static RunError runNotMigratable(String message) {
+    return new RunError(Code.RUN_NOT_MIGRATABLE, message);
+  }
+
+  public static RunError preconditionFailed(String message) {
+    return new RunError(Code.PRECONDITION_FAILED, message);
+  }
+
+  public static RunError preconditionRequired(String message) {
+    return new RunError(Code.PRECONDITION_REQUIRED, message);
   }
 
   public Code code() {

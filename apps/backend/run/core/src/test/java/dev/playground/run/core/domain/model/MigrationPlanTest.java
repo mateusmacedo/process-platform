@@ -1,0 +1,61 @@
+package dev.playground.run.core.domain.model;
+
+import static dev.playground.run.core.RunSamples.BRUNO;
+import static dev.playground.run.core.RunSamples.NOW;
+import static dev.playground.run.core.RunSamples.WORKSPACE;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeKind;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class MigrationPlanTest {
+
+  private static final MigrationPlanId PLAN = new MigrationPlanId("plan-1");
+  private static final ProcessRef V2 = new ProcessRef("p-buy", 2);
+  private static final ProcessRef V3 = new ProcessRef("p-buy", 3);
+
+  @Test
+  void startsWithTheStableIdsThatExistInBothVersions() {
+    Graph from = Graph.of(List.of(Node.of("a", NodeKind.TASK, "A"),
+        Node.of("b", NodeKind.TASK, "B")), List.of());
+    Graph to = Graph.of(List.of(Node.of("a", NodeKind.TASK, "A"),
+        Node.of("c", NodeKind.TASK, "C")), List.of());
+    MigrationPlan plan = MigrationPlan.create(PLAN, WORKSPACE, V2, V3, from,
+        to, Actor.of(BRUNO), NOW);
+    assertEquals(Map.of("a", "a"), plan.nodeMap());
+    assertEquals(Optional.empty(), plan.targetOf("b"));
+    assertEquals(Revision.unsaved(), plan.revision());
+  }
+
+  @Test
+  void refusesTheSameVersionAsOriginAndTarget() {
+    assertThrows(MigrationError.class, () -> new MigrationPlan(PLAN, WORKSPACE,
+        V2, V2, Map.of(), Revision.unsaved(), Actor.of(BRUNO), NOW));
+  }
+
+  @Test
+  void refusesVersionsOfDifferentProcesses() {
+    assertThrows(MigrationError.class, () -> new MigrationPlan(PLAN, WORKSPACE,
+        V2, new ProcessRef("outro", 3), Map.of(), Revision.unsaved(),
+        Actor.of(BRUNO), NOW));
+  }
+
+  @Test
+  void editingRaisesTheRevisionAndRefusesAStaleRead() {
+    MigrationPlan created = new MigrationPlan(PLAN, WORKSPACE, V2, V3,
+        Map.of("a", "a"), Revision.unsaved(), Actor.of(BRUNO), NOW);
+    MigrationPlan edited = created.withNodeMap(Map.of("a", "c"),
+        created.revision(), Actor.of(BRUNO), NOW);
+    assertEquals(new Revision(1), edited.revision());
+    assertEquals(Optional.of("c"), edited.targetOf("a"));
+    assertThrows(MigrationError.class, () -> created.withNodeMap(
+        Map.of("a", "b"), created.revision(), Actor.of(BRUNO), NOW)
+        .withNodeMap(Map.of(), created.revision(), Actor.of(BRUNO), NOW));
+  }
+}

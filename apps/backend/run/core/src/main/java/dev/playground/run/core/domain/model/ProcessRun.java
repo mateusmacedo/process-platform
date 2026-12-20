@@ -25,10 +25,13 @@ import dev.playground.run.core.domain.model.InterpreterEffect.TimerStarted;
 import dev.playground.run.core.domain.model.Intervention.Kind;
 import dev.playground.run.core.domain.model.RunFact.CancellationRequested;
 import dev.playground.run.core.domain.model.RunFact.DecisionRejected;
+import dev.playground.run.core.domain.model.RunFact.MigrationAborted;
+import dev.playground.run.core.domain.model.RunFact.MigrationRequested;
 import dev.playground.run.core.domain.model.RunFact.MilestoneRequested;
 import dev.playground.run.core.domain.model.RunFact.PauseRequested;
 import dev.playground.run.core.domain.model.RunFact.ResumeRequested;
 import dev.playground.run.core.domain.model.RunFact.RunClosed;
+import dev.playground.run.core.domain.model.RunFact.RunMigrated;
 import dev.playground.run.core.domain.model.RunFact.RunPaused;
 import dev.playground.run.core.domain.model.RunFact.RunResumed;
 import dev.playground.run.core.domain.model.RunFact.RunStarted;
@@ -79,7 +82,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     List<Activation> activations, List<Incident> incidents,
     Optional<StepStates> steps,
     Optional<Intervention> pending, Optional<Closing> closing,
-    Revision revision, Optional<ParentRun> parent, CausalChain chain) {
+    Revision revision, Optional<ParentRun> parent, CausalChain chain,
+    Optional<RunId> migratedFrom, Optional<RunId> migratedTo) {
 
   private static final String VERSION_MISSING = "A versão publicada do"
       + " processo não foi encontrada.";
@@ -90,6 +94,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   private static final String BEING_CANCELLED = "A execução está sendo"
       + " cancelada.";
   private static final String ALREADY_PAUSED = "A execução já está pausada.";
+  private static final String ANOTHER_MIGRATION = "another_migration_open";
   private static final String NOT_PAUSED = "A execução não está pausada.";
   private static final String NOT_WAITING = "A etapa não espera esse sinal.";
   private static final String PAUSED = "A execução está pausada.";
@@ -106,6 +111,14 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   private static final String IS_CHILD = "Esta é uma execução filha: pausar e"
       + " retomar valem na execução mãe.";
   private static final String UNDO_PREFIX = "Desfazer: ";
+  private static final String MIGRATION_IN_PROGRESS = "A execução está sendo"
+      + " migrada.";
+  private static final String HAS_PENDING_REQUEST = "A execução já tem um"
+      + " pedido pendente.";
+  private static final String NO_MIGRATION = "A execução não tem migração"
+      + " pendente.";
+  private static final String ALREADY_MIGRATED = "A execução já foi migrada"
+      + " para outra execução.";
 
   public ProcessRun {
     Objects.requireNonNull(id, "id");
@@ -129,15 +142,31 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Objects.requireNonNull(revision, "revision");
     Objects.requireNonNull(parent, "parent");
     Objects.requireNonNull(chain, "chain");
+    Objects.requireNonNull(migratedFrom, "migratedFrom");
+    Objects.requireNonNull(migratedTo, "migratedTo");
     if (closing.isPresent() != (lifecycle == Lifecycle.CLOSED)) {
       throw new IllegalArgumentException(
           "só a execução encerrada tem encerramento: " + id.value());
     }
-    Optional<Kind> awaited = pending.map(Intervention::kind);
-    if (awaited.isPresent() && !awaited.equals(requestAwaitedIn(lifecycle))) {
+    if (pending.isPresent() && !pendingFits(pending.get().kind(), lifecycle)) {
       throw new IllegalArgumentException(
           "o pedido pendente não cabe no ciclo de vida: " + id.value());
     }
+  }
+
+  /** A execução que não foi migrada, na forma de antes da migração. */
+  public ProcessRun(RunId id, WorkspaceId workspace, CardId card,
+      BoardId board, ProcessRef process, Optional<String> processName,
+      BindingRef binding, List<String> milestones, Trigger trigger,
+      Optional<PersonId> cardAssignee, Actor startedBy, Instant startedAt,
+      Lifecycle lifecycle, List<Activation> activations,
+      List<Incident> incidents, Optional<StepStates> steps,
+      Optional<Intervention> pending, Optional<Closing> closing,
+      Revision revision, Optional<ParentRun> parent, CausalChain chain) {
+    this(id, workspace, card, board, process, processName, binding,
+        milestones, trigger, cardAssignee, startedBy, startedAt, lifecycle,
+        activations, incidents, steps, pending, closing, revision, parent,
+        chain, Optional.empty(), Optional.empty());
   }
 
   /** A execução sem cadeia de automações, na forma de antes da cadeia. */
@@ -197,7 +226,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         by.actor(), by.at(),
         Lifecycle.ACTIVE, List.of(), List.of(), Optional.empty(),
         Optional.empty(), Optional.empty(), Revision.unsaved(),
-        Optional.empty(), request.chain());
+        Optional.empty(), request.chain(), Optional.empty(), Optional.empty());
     RunStarted started = new RunStarted(by.occurrence(run.id.value()),
         run.card.value(), run.board.value(), run.process.processId(),
         run.process.version(), run.binding.key(), run.binding.version(),
@@ -225,7 +254,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         mother.binding(), List.of(), mother.trigger(), mother.cardAssignee(),
         by.actor(), by.at(), Lifecycle.ACTIVE, List.of(), List.of(),
         Optional.empty(), Optional.empty(), Optional.empty(),
-        Revision.unsaved(), Optional.of(start.parent()), mother.chain());
+        Revision.unsaved(), Optional.of(start.parent()), mother.chain(),
+        Optional.empty(), Optional.empty());
     RunStarted started = new RunStarted(by.occurrence(run.id.value()),
         run.card.value(), run.board.value(), run.process.processId(),
         run.process.version(), run.binding.key(), run.binding.version(),
@@ -289,7 +319,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle,
         activations, incidents, Optional.of(kept), pending, closing,
-        revision, parent, chain);
+        revision, parent, chain, migratedFrom, migratedTo);
   }
 
   /**
@@ -312,6 +342,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     if (lifecycle == Lifecycle.CLOSED) {
       throw RunError.runClosed(ALREADY_CLOSED);
     }
+    requireNoMigration();
     if (lifecycle == Lifecycle.CANCELLING) {
       return Change.none(this);
     }
@@ -328,6 +359,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       Authorship by) {
     requireNotChild();
     requireNotClosing();
+    requireNoMigration();
     if (lifecycle == Lifecycle.PAUSED) {
       throw RunError.runPaused(ALREADY_PAUSED);
     }
@@ -347,6 +379,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       Authorship by) {
     requireNotChild();
     requireNotClosing();
+    requireNoMigration();
     if (lifecycle == Lifecycle.ACTIVE) {
       throw RunError.runNotPaused(NOT_PAUSED);
     }
@@ -369,6 +402,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       String eventName, Authorship by) {
     Texts.require(eventName, "o evento do sinal");
     requireNotClosing();
+    requireNoMigration();
     Activation waiting = activation(activationId)
         .filter(found -> found.awaitsSignal(eventName))
         .orElseThrow(() -> RunError.activationNotWaiting(NOT_WAITING));
@@ -414,6 +448,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   public Change<ProcessRun> requestResolution(IncidentId incidentId,
       ResolutionRequest request, Authorship by) {
     requireNotClosing();
+    requireNoMigration();
     if (lifecycle == Lifecycle.PAUSED || awaits(Kind.PAUSE)) {
       throw RunError.runPaused(PAUSED);
     }
@@ -513,6 +548,146 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
 
   public boolean isClosed() {
     return lifecycle == Lifecycle.CLOSED;
+  }
+
+  public boolean isPaused() {
+    return lifecycle == Lifecycle.PAUSED;
+  }
+
+  /**
+   * Pede a migração de uma execução pausada. O pedido {@code MIGRATE} fica
+   * pendente até a migração fechar a execução ou ser abortada, e enquanto
+   * isso cancelar, pausar, retomar, sinalizar, resolver e decidir são
+   * recusados.
+   */
+  public Change<ProcessRun> requestMigration(Authorship by) {
+    return requestMigration(by, null);
+  }
+
+  /**
+   * Como {@link #requestMigration(Authorship)}, com o dono do pedido: o registro
+   * de migração que o fez. Outro dono não recebe o pedido pendente.
+   */
+  public Change<ProcessRun> requestMigration(Authorship by, String owner) {
+    requireNotChild();
+    requireNotClosing();
+    if (lifecycle != Lifecycle.PAUSED) {
+      throw RunError.runNotPaused(NOT_PAUSED);
+    }
+    if (awaits(Kind.MIGRATE)) {
+      if (owner == null || owner.equals(migrationOwner().orElse(null))) {
+        return Change.none(this);
+      }
+      throw RunError.conflict(ANOTHER_MIGRATION);
+    }
+    if (pending.isPresent()) {
+      throw RunError.conflict(HAS_PENDING_REQUEST);
+    }
+    Intervention request = Intervention.of(Kind.MIGRATE,
+        Optional.ofNullable(owner), by);
+    return Change.of(with(lifecycle, Optional.of(request)),
+        new MigrationRequested(occurrence(by)));
+  }
+
+  /** O dono do pedido {@code MIGRATE} pendente, ou vazio se não há pedido. */
+  public Optional<String> migrationOwner() {
+    return pending.filter(request -> request.kind() == Kind.MIGRATE)
+        .flatMap(Intervention::reason);
+  }
+
+  /** Desfaz o pedido de migração pendente, se ele é do dono dado; sem dono, qualquer um. */
+  public Change<ProcessRun> abortMigration(Authorship by) {
+    return abortMigration(by, null);
+  }
+
+  public Change<ProcessRun> abortMigration(Authorship by, String owner) {
+    if (!awaits(Kind.MIGRATE) || owner != null
+        && !owner.equals(migrationOwner().orElse(null))) {
+      return Change.none(this);
+    }
+    return Change.of(with(lifecycle, Optional.empty()),
+        new MigrationAborted(occurrence(by)));
+  }
+
+  /**
+   * A execução sem o pedido {@code MIGRATE} que o dono dado fez, para a análise
+   * ver o estado de antes do pedido; não é gravada.
+   */
+  public ProcessRun withoutMigrationOf(String owner) {
+    if (!awaits(Kind.MIGRATE) || !owner.equals(migrationOwner().orElse(null))) {
+      return this;
+    }
+    return with(lifecycle, Optional.empty());
+  }
+
+  /**
+   * Fecha a antiga como migrada, com {@code run.migrated.v1} no lugar de
+   * {@code run.closed.v1}, porque a migração não é fim de processo. Repetir a
+   * mesma migração não muda nada; outra causa ou outro destino é recusado.
+   */
+  public Change<ProcessRun> closeMigrated(RunId newRun, int toVersion,
+      ActivationId activationId, Actor requestedBy, String migrationId,
+      Authorship by) {
+    return closeMigrated(newRun, toVersion, activationId, requestedBy,
+        migrationId, by, null);
+  }
+
+  public Change<ProcessRun> closeMigrated(RunId newRun, int toVersion,
+      ActivationId activationId, Actor requestedBy, String migrationId,
+      Authorship by, String owner) {
+    if (isClosed()) {
+      return closedAfterMigration(newRun);
+    }
+    if (!awaits(Kind.MIGRATE)) {
+      throw RunError.conflict(NO_MIGRATION);
+    }
+    if (owner != null && !owner.equals(migrationOwner().orElse(null))) {
+      throw RunError.conflict(ANOTHER_MIGRATION);
+    }
+    Closing closed = new Closing(Closing.Cause.MIGRATED, Optional.empty(),
+        Optional.empty(), by.at());
+    ProcessRun run = new ProcessRun(id, workspace, card, board, process,
+        processName, binding, milestones, trigger, cardAssignee, startedBy,
+        startedAt, Lifecycle.CLOSED, List.of(), closedIncidents(),
+        steps.map(StepStates::settled), Optional.empty(), Optional.of(closed),
+        revision, parent, chain, migratedFrom, Optional.of(newRun));
+    RunMigrated fact = new RunMigrated(occurrence(by), newRun.value(),
+        process.processId(), process.version(), toVersion, card.value(),
+        board.value(), activationId.value(), requestedBy.value(), migrationId);
+    return Change.of(run, fact);
+  }
+
+  /**
+   * Registra a execução nova que toma o lugar da antiga, fechada como migrada
+   * para ela ou por outra causa, herdando cartão, vínculo, gatilho, responsável
+   * e cadeia. A antiga só não pode ter sido migrada para outra execução.
+   */
+  public static Change<ProcessRun> startMigrated(RunId newRun,
+      ProcessRun previous, ProcessRef to, Optional<PublishedVersion> version,
+      List<String> milestones, Authorship by) {
+    if (previous.migratedTo.filter(next -> !next.equals(newRun)).isPresent()) {
+      throw new IllegalArgumentException(
+          "a execução antiga foi migrada para outra execução: "
+              + previous.migratedTo.get().value());
+    }
+    ProcessRun run = new ProcessRun(newRun, previous.workspace, previous.card,
+        previous.board, to, version.map(PublishedVersion::processName),
+        previous.binding, milestones, previous.trigger,
+        previous.cardAssignee, by.actor(), by.at(), Lifecycle.ACTIVE,
+        List.of(), List.of(), Optional.empty(), Optional.empty(),
+        Optional.empty(), Revision.unsaved(), Optional.empty(), previous.chain,
+        Optional.of(previous.id), Optional.empty());
+    RunStarted started = new RunStarted(by.occurrence(newRun.value()),
+        run.card.value(), run.board.value(), run.process.processId(),
+        run.process.version(), run.binding.key(), run.binding.version(),
+        run.trigger.value(), Optional.of(previous.id.value()));
+    Change<ProcessRun> recorded = Change.of(run, started);
+    Optional<String> refusal = startRefusal(version);
+    if (refusal.isEmpty()) {
+      return recorded;
+    }
+    return recorded.andThen(state -> state.close(Closing.Cause.FAILED,
+        Optional.empty(), refusal, by.bySystem()));
   }
 
   /**
@@ -942,7 +1117,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         startedAt,
         Lifecycle.CLOSED, List.of(), closedIncidents(),
         steps.map(StepStates::settled), Optional.empty(), Optional.of(closed),
-        revision, parent, chain);
+        revision, parent, chain, migratedFrom, migratedTo);
     RunClosed fact = new RunClosed(occurrence(author), card.value(),
         board.value(), cause.value(), outcome, closed.reason());
     return Change.of(run, fact);
@@ -961,6 +1136,35 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     if (lifecycle == Lifecycle.CANCELLING) {
       throw RunError.runClosed(BEING_CANCELLED);
     }
+  }
+
+  private void requireNoMigration() {
+    if (awaits(Kind.MIGRATE)) {
+      throw RunError.migrationInProgress(MIGRATION_IN_PROGRESS);
+    }
+  }
+
+  private Change<ProcessRun> closedAfterMigration(RunId newRun) {
+    boolean migrated = closing.map(Closing::cause)
+        .filter(cause -> cause == Closing.Cause.MIGRATED).isPresent();
+    if (!migrated) {
+      throw RunError.runClosed(ALREADY_CLOSED);
+    }
+    if (migratedTo.equals(Optional.of(newRun))) {
+      return Change.none(this);
+    }
+    throw RunError.runClosed(ALREADY_MIGRATED);
+  }
+
+  /**
+   * Só o pedido de migração cabe na execução pausada com pedido pendente de
+   * migração; os demais pedidos seguem o ciclo de vida de antes.
+   */
+  private static boolean pendingFits(Kind kind, Lifecycle lifecycle) {
+    if (kind == Kind.MIGRATE) {
+      return lifecycle == Lifecycle.PAUSED;
+    }
+    return Optional.of(kind).equals(requestAwaitedIn(lifecycle));
   }
 
   /** Quem fez o pedido que o motor cumpriu; sem pedido, quem informou. */
@@ -986,14 +1190,14 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt, next,
         activations, incidents, steps, request, closing, revision, parent,
-        chain);
+        chain, migratedFrom, migratedTo);
   }
 
   private ProcessRun withActivations(List<Activation> next) {
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, next, incidents, steps, pending, closing, revision,
-        parent, chain);
+        parent, chain, migratedFrom, migratedTo);
   }
 
   private ProcessRun withIncidents(List<Activation> nextActivations,
@@ -1001,7 +1205,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, nextActivations, nextIncidents, steps, pending, closing,
-        revision, parent, chain);
+        revision, parent, chain, migratedFrom, migratedTo);
   }
 
   private List<Activation> adding(Activation activation) {

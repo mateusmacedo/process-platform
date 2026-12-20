@@ -18,7 +18,8 @@ public record Closing(Cause cause, Optional<Outcome> outcome,
   public enum Cause {
     COMPLETED("completed"),
     CANCELLED("cancelled"),
-    FAILED("failed");
+    FAILED("failed"),
+    MIGRATED("migrated");
 
     private final String value;
 

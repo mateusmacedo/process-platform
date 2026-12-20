@@ -5,7 +5,8 @@ import java.util.Optional;
 /** Permissões do catálogo do {@code access} que valem para execuções. */
 public enum RunPermission {
   READ("executions:read"),
-  MANAGE("executions:manage");
+  MANAGE("executions:manage"),
+  MIGRATE("executions:migrate");
 
   private final String value;
 
