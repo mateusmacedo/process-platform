@@ -68,13 +68,14 @@ class MigrationRoutesTest {
     engine = new FakeExecutionEngine();
     Clock clock = Clock.fixed(AT, ZoneOffset.UTC);
     conductor = new MigrationConductor(runs, records,
-        new InMemoryMigrationPlans(),
-        (workspace, plan) -> Uni.createFrom()
-            .failure(new IllegalStateException()),
-        (workspace, plan, run, phase) -> Uni.createFrom()
-            .failure(new IllegalStateException()),
-        engine, advancerOn(records), clock, Duration.ofMinutes(5),
-        Duration.ofSeconds(30));
+        new MigrationConductor.PlanLookups(new InMemoryMigrationPlans(),
+            (workspace, plan) -> Uni.createFrom()
+                .failure(new IllegalStateException()),
+            (workspace, plan, run, phase) -> Uni.createFrom()
+                .failure(new IllegalStateException())),
+        engine, advancerOn(records), clock,
+        new MigrationConductor.Timings(Duration.ofMinutes(5),
+            Duration.ofSeconds(30)));
     runs.put(WORKSPACE, activeRun());
   }
 
@@ -114,9 +115,9 @@ class MigrationRoutesTest {
     route.deliver(message).await().indefinitely();
     route.deliver(message).await().indefinitely();
 
-    MigrationRecord record = records.find(WORKSPACE, PLAN, OLD)
+    MigrationRecord migrationRecord = records.find(WORKSPACE, PLAN, OLD)
         .await().indefinitely().orElseThrow();
-    assertEquals(MigrationStage.PAUSING, record.stage());
+    assertEquals(MigrationStage.PAUSING, migrationRecord.stage());
     assertEquals(1, runs.facts().stream()
         .filter(fact -> fact.type().equals("run.pause-requested.v1")).count());
   }
