@@ -56,6 +56,8 @@ final class TaskItem {
   private static final String CLAIMED_BY = "claimedBy";
   private static final String CLAIMED_AT = "claimedAt";
   private static final String DUE_AT = "dueAt";
+  private static final String SUCCESSOR = "successorId";
+  private static final String HANDED_OVER = "handedOver";
 
   private TaskItem() {
   }
@@ -99,6 +101,9 @@ final class TaskItem {
       item.put(CLAIMED_AT, text(claim.at().toString()));
     });
     task.dueAt().ifPresent(due -> item.put(DUE_AT, text(due.toString())));
+    task.successor().ifPresent(
+        successor -> item.put(SUCCESSOR, text(successor.value())));
+    item.put(HANDED_OVER, AttributeValue.fromBool(task.handedOver()));
     item.put(REVISION, number(stored.value()));
     return item;
   }
@@ -132,7 +137,24 @@ final class TaskItem {
         Instant.parse(item.get(OPENED_AT).s()),
         new Revision(Long.parseLong(item.get(REVISION).n())),
         Optional.ofNullable(item.get(REJECTION)).map(AttributeValue::s),
-        assigneeOf(item), claimOf(item), dueOf(item));
+        assigneeOf(item), claimOf(item), dueOf(item), successorOf(item),
+        handedOverOf(item));
+  }
+
+  /**
+   * WHY: item gravado antes deste campo é tratado como já tocado, para a
+   * migração nunca trocar o responsável de quem talvez já agiu nele.
+   */
+  private static boolean handedOverOf(Map<String, AttributeValue> item) {
+    AttributeValue stored = item.get(HANDED_OVER);
+    return stored == null || stored.bool();
+  }
+
+  /** Vazio em item gravado antes da migração de versão. */
+  private static Optional<TaskId> successorOf(
+      Map<String, AttributeValue> item) {
+    return Optional.ofNullable(item.get(SUCCESSOR)).map(AttributeValue::s)
+        .map(TaskId::new);
   }
 
   private static TaskAssignee assigneeOf(Map<String, AttributeValue> item) {

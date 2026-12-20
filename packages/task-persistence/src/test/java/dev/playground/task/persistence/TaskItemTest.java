@@ -17,6 +17,7 @@ import dev.playground.task.core.domain.model.TaskForm;
 import dev.playground.task.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.task.core.domain.model.TaskForm.Resolution;
 import dev.playground.task.core.domain.model.TaskForm.StepKind;
+import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskState;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -82,6 +83,18 @@ class TaskItemTest {
     assertFalse(item.containsKey("claimedBy"));
     assertFalse(item.containsKey("claimedAt"));
     assertFalse(item.containsKey("dueAt"));
+  }
+
+  @Test
+  void readsTheSuccessorOfATaskSupersededByTheMigration() {
+    Map<String, AttributeValue> item = new HashMap<>(
+        TaskItem.of(WORKSPACE, TaskSamples.openTask(), STORED));
+    assertEquals(Optional.empty(), TaskItem.toTask(item).successor());
+
+    item.put("successorId", AttributeValue.fromS("r-2.token-1"));
+
+    assertEquals(Optional.of(new TaskId("r-2.token-1")),
+        TaskItem.toTask(item).successor());
   }
 
   @Test
