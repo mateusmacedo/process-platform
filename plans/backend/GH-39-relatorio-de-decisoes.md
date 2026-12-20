@@ -395,3 +395,20 @@ PR [#54](https://github.com/mateusmacedo/process-platform/pull/54) com os 12 che
 - **Opções**: 1) o delta do PR #56 são dois Markdown em `plans/`, fora do `sonar.sources`: não há o que o Sonar analise nele, então a etapa local fica sem escopo e o PR segue para o `ready`, com a análise do CI como protocolo; ganha: cumpre a definição sem esperar uma mudança de ferramenta; perde: nada analisável fica de fora. 2) esperar o modo de delta do script; perde: segura um PR só de documentação por uma mudança de ferramenta ainda sem plano aprovado. 3) a análise completa; perde: contraria a definição.
 - **Escolhida**: 1. O modo de delta do script e a rule `local-ci-first` viram issue e plano próprios.
 - **Fonte**: mensagem do mantenedor (19:53); `git diff --stat origin/main...HEAD` do PR #56; `tools/sonar/analyze-branch.sh` e `sonar-project.properties`.
+
+### Falha transitória do CI do PR #56 (20/12/2026, 19:59)
+
+- **O que houve**: na primeira rodada, as execuções do CI, do SonarQube, do actionlint e do `PR rules` do PR #56 vieram canceladas ou puladas (`gh run list`: todas criadas às 22:55:36 e 22:55:37 UTC), e os checks do PR ficaram em `skipping`. O push do último commit (com o PR ainda em rascunho, cujos workflows pulam) e o `gh pr ready` saíram no mesmo segundo, e o grupo de concorrência do workflow cancelou a execução do `ready_for_review` em favor da do `synchronize`, que pulou por ser rascunho. No PR #54 houve intervalo entre os dois, e a esteira passou de primeira.
+- **Opções**: 1) voltar o PR a rascunho e marcar pronto de novo, para um evento `ready_for_review` sozinho; 2) `gh run rerun` das execuções canceladas; perde: rodaria de novo a do evento cancelado, sujeita ao mesmo grupo. Escolhida: 1; às 22:59 UTC, os 12 checks passaram.
+- **Passo de processo** (rule `local-ci-first`): depois do push para um PR em rascunho, esperar as execuções do push terminarem (`gh run list --branch <branch>`) antes do `gh pr ready`. Fica neste relatório; a #57, que revê a rule `local-ci-first`, leva o passo à rule.
+- **Fonte**: `gh run list -R mateusmacedo/process-platform --branch docs/GH-55-gh39-post-merge-record`.
+
+### Corpo do PR #54 corrigido depois do merge (20/12/2026, por volta das 20:08)
+
+- O corpo marcava o `flociTest` como feito sem a ressalva: o item foi escrito com o teste ainda rodando, e o resultado foi 26 de 27, com o `FlociForEachTest` falhando por causa anterior à #39. Também dizia 5 runs no `rds-postgres`, em vez de 6. Corrigido pelo `gh api -X PATCH`, com a ressalva e a contagem certa. Sem alternativa: o registro do PR precisa dizer o que aconteceu.
+
+### `main` depois dos merges (20/12/2026, por volta das 20:16)
+
+- `40bf619fa` (PR #54): CI, SonarQube e CodeQL verdes. `5f3707438` (PR #56): CI e CodeQL verdes, e o SonarQube da `main` ainda em andamento na conferência. Gate da `main` no SonarQube Cloud: `OK` (cobertura nova de 97,3%, duplicação nova de 0,7%, notas em A e hotspots revisados), sem achado aberto.
+- **Achado, sem mudança**: o workflow `Issue rules` falha em todo PR (desde o da #46, pelo menos), porque roda o `check-issue.mjs` no número do PR como se fosse issue. Relatado ao mantenedor, fora do escopo da #39.
+- **Imagens dos workers no ambiente local**: o ambiente roda `sha-40bf619`, a tag do merge da #39. A regra do `image-tag.sh` segue a `HEAD` mesmo em commit só de documentação, então o próximo `local:provision` sem `docker:push-floci` dos dois workers antes pede uma tag que não existe no ECR; a saída é o push dos dois, ou `IMAGE_TAG=sha-40bf619`.
