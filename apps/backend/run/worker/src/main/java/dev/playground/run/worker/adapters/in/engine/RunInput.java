@@ -1,5 +1,6 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import dev.playground.process.graph.domain.model.ResumeEntry;
 import java.util.List;
 
 /**
@@ -17,14 +18,26 @@ import java.util.List;
  * a ele. {@code startedBy} é o id interno da pessoa que iniciou a execução
  * (a filha herda o da mãe), a origem que a atividade do worker Go registra
  * (ADR 0044); falta quando o sistema a iniciou e no histórico anterior a ele.
+ * {@code resume} é a entrada de retomada da migração, que faz a execução
+ * começar numa etapa de espera; falta nas execuções que começam no Início e
+ * no histórico anterior a ele.
  */
 public record RunInput(String workspaceId, String runId, String processId,
     int processVersion, List<String> milestones, String cause,
     String correlationId, String cardAssignee, Integer depth,
-    String startedBy) {
+    String startedBy, ResumeEntry resume) {
 
   public RunInput {
     milestones = List.copyOf(milestones);
+  }
+
+  /** A entrada que começa no Início, sem retomada. */
+  public RunInput(String workspaceId, String runId, String processId,
+      int processVersion, List<String> milestones, String cause,
+      String correlationId, String cardAssignee, Integer depth,
+      String startedBy) {
+    this(workspaceId, runId, processId, processVersion, milestones, cause,
+        correlationId, cardAssignee, depth, startedBy, null);
   }
 
   /** A entrada sem a pessoa que iniciou a execução. */
