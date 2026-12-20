@@ -193,14 +193,15 @@ docker_pull() {
 }
 
 # WHY: imagem de terceiro (o servidor do Temporal, por exemplo) entra no ECR do
-# Floci como artefato de L3 (ADR 0009), com a tag de origem; a origem vem fixada
-# por tag@digest, então o pull traz sempre o mesmo conteúdo.
+# Floci como artefato de L3 (ADR 0009), fixada por tag@digest; a tag do espelho é
+# a de origem com os 12 primeiros caracteres do digest, para um digest novo na
+# mesma tag virar tag nova num repositório IMMUTABLE.
 cmd_mirror_floci() {
   local project="$1" source_ref="$2" repository
   [[ "${project}" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "nome de projeto inválido: '${project}'"
-  [[ "${source_ref}" =~ ^[a-z0-9./_-]+:([A-Za-z0-9._-]+)@sha256:[a-f0-9]{64}$ ]] ||
+  [[ "${source_ref}" =~ ^[a-z0-9./_-]+:([A-Za-z0-9._-]+)@sha256:([a-f0-9]{64})$ ]] ||
     die "origem '${source_ref}' não está no formato <imagem>:<tag>@sha256:<digest>"
-  TAG="${BASH_REMATCH[1]}"
+  TAG="${BASH_REMATCH[1]}-${BASH_REMATCH[2]:0:12}"
   use_floci_endpoint
   repository="${IMAGE_NAMESPACE}-${project}"
 
