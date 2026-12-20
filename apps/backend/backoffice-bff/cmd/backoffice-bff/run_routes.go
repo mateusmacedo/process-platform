@@ -20,6 +20,14 @@ var runRoutePatterns = []string{
 	"POST /panel-api/v1/workspaces/{workspaceId}/runs/{runId}/incidents/{incidentId}/resolutions",
 	"GET /panel-api/v1/workspaces/{workspaceId}/incidents",
 	"GET /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/runs",
+	"POST /panel-api/v1/workspaces/{workspaceId}/migration-plans",
+	"GET /panel-api/v1/workspaces/{workspaceId}/migration-plans/{planId}",
+	"PATCH /panel-api/v1/workspaces/{workspaceId}/migration-plans/{planId}",
+	"POST /panel-api/v1/workspaces/{workspaceId}/migration-plans/{planId}/analyses",
+	"GET /panel-api/v1/workspaces/{workspaceId}/migration-plans/{planId}/analyses/{analysisId}",
+	"POST /panel-api/v1/workspaces/{workspaceId}/migration-plans/{planId}/batches",
+	"GET /panel-api/v1/workspaces/{workspaceId}/migration-batches/{batchId}",
+	"POST /panel-api/v1/workspaces/{workspaceId}/migration-batches/{batchId}/cancellations",
 }
 
 // WHY: o teto impede que um pedido grande ocupe a memória da função e fica
