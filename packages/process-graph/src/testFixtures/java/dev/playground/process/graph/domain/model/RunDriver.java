@@ -53,6 +53,17 @@ public final class RunDriver {
     return new RunDriver(plan, new ScriptedExpressions());
   }
 
+  private RunDriver(RunLevel plan, ResumeEntry entry) {
+    this.interpreter = new Interpreter(new ScriptedExpressions());
+    this.plan = plan;
+    accept(interpreter.resume(plan, entry));
+  }
+
+  /** A execução retomada numa etapa de espera, como a migração a começa. */
+  public static RunDriver resumed(RunLevel plan, ResumeEntry entry) {
+    return new RunDriver(plan, entry);
+  }
+
   public RunDriver apply(RunEvent event) {
     accept(interpreter.apply(plan, state, event));
     return this;

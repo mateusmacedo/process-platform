@@ -159,6 +159,20 @@ final class RunFlow {
     return token;
   }
 
+  /**
+   * Reabre a ficha numa etapa de espera com o id que a execução anterior
+   * usava, para a tarefa manter a mesma ativação; não gera id novo.
+   */
+  RunToken reopen(RunPlace place, String tokenId) {
+    RunToken token = new RunToken(tokenId, place.ref(),
+        RunToken.State.PENDING);
+    tokens.add(token);
+    RunStep step = place.step();
+    addEffect(new RunEffect.StepOpened(place.ref(), token.id(), step.kind(),
+        step.name(), step.waiting()));
+    return token;
+  }
+
   /** Encerra um caminho; na raiz, o desfecho vale para a execução. */
   void endPath(RunPlace place, RunStep.Outcome ending) {
     addEffect(new RunEffect.PathEnded(place.ref(), place.step().name(),

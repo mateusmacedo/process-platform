@@ -43,6 +43,22 @@ public record RunRefusal(String code, String message) {
       "unknown-event", "Esta exceção não existe nesta etapa.");
   public static final RunRefusal NOT_BY_TIME = new RunRefusal(
       "unknown-event", "Esta exceção não vence por tempo.");
+  public static final RunRefusal RESUME_KIND = new RunRefusal("resume-kind",
+      "Só tarefa humana, aprovação, espera por evento e temporizador aceitam "
+          + "receber uma execução migrada.");
+  public static final RunRefusal RESUME_INSIDE_BLOCK = new RunRefusal(
+      "resume-inside-block",
+      "A etapa está dentro de um bloco (subprocesso, para cada ou laço).");
+  public static final RunRefusal RESUME_IN_PARALLEL = new RunRefusal(
+      "resume-in-parallel",
+      "A etapa está num ramo paralelo, à espera dos outros ramos.");
+  public static final RunRefusal RESUME_SEMANTICS = new RunRefusal(
+      "resume-semantics",
+      "A etapa espera de outro jeito nesta versão do processo.");
+  public static final RunRefusal RESUME_TOKEN = new RunRefusal("resume-token",
+      "A ficha da execução migrada não tem um número válido.");
+  public static final RunRefusal RESUME_DUE = new RunRefusal("resume-due",
+      "O temporizador da execução migrada não tem prazo.");
   public static final RunRefusal ENDLESS_LOOP = new RunRefusal(
       "endless-loop",
       "O processo entrou num laço sem nenhuma etapa que espere uma ação.");

@@ -1,6 +1,7 @@
 package dev.playground.process.graph.domain.model;
 
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -29,6 +30,29 @@ public final class Interpreter {
     RunFlow flow = RunFlow.open(plan, RunState.initial(), expressions);
     flow.addEffect(new RunEffect.ProcessStarted());
     flow.arrive(start);
+    return RunSettle.conclude(flow);
+  }
+
+  /**
+   * Retoma a execução numa etapa de espera, sem passar pelo Início: a ficha
+   * reabre na etapa de destino com o id que a execução anterior usava, e o
+   * estado é o que a entrada traz. Emite só a abertura da etapa, sem o
+   * início do processo, e recusa quando a etapa não pode receber a retomada.
+   */
+  public InterpreterResult resume(RunLevel plan, ResumeEntry entry) {
+    RunPlace place = RunPlace.locate(plan, entry.step());
+    if (place == null) {
+      return refused(RunRefusal.UNKNOWN_STEP);
+    }
+    RunRefusal refusal = RunResume.refusal(plan, place, entry);
+    if (refusal != null) {
+      return refused(refusal);
+    }
+    RunState state = new RunState(RunState.Status.RUNNING, List.of(),
+        entry.nextToken(), entry.takenExits(), entry.data(), null, null,
+        entry.passes());
+    RunFlow flow = RunFlow.open(plan, state, expressions);
+    flow.reopen(place, entry.activationId());
     return RunSettle.conclude(flow);
   }
 
