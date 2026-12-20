@@ -14,6 +14,7 @@ import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.process.graph.domain.model.RunOpenStep;
 import dev.playground.process.graph.domain.model.RunState;
 import dev.playground.process.graph.domain.model.RunStep;
+import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.process.graph.domain.model.RunToken;
 import dev.playground.process.graph.domain.model.StepAssignee;
 import dev.playground.process.graph.domain.model.SubprocessCalls;
@@ -624,7 +625,9 @@ public class InterpreterWorkflow implements RunWorkflow {
     } catch (RunDocuments.InvalidVersion invalid) {
       return fail(invalid.getMessage());
     }
-    InterpreterResult first = interpreter.start(plan);
+    InterpreterResult first = input.resume() == null
+        ? interpreter.start(plan)
+        : interpreter.resume(plan, input.resume());
     if (first instanceof InterpreterResult.Refused(var refused)) {
       return fail(refused.message());
     }
@@ -1439,14 +1442,24 @@ public class InterpreterWorkflow implements RunWorkflow {
       dispatched.put(step.token(), new Dispatched(step, timerDue, Wait.TIMER));
       return EffectViews.timerStarted(step, timerDue);
     }
+    ResumeEntry resumed = resumeAt(step);
     if (waitsForSignal(step)) {
-      Instant signalDue = EffectViews.dueAt(now(), step.times().deadline());
+      Instant signalDue = resumed != null
+          ? resumed.dueAt()
+          : EffectViews.dueAt(now(), step.times().deadline());
       dispatched.put(step.token(),
           new Dispatched(step, signalDue, Wait.SIGNAL));
       return EffectViews.signalWaitStarted(step, signalDue);
     }
-    Instant dueAt = EffectViews.dueAt(now(), step.times().dueIn());
+    Instant dueAt = resumed != null
+        ? resumed.dueAt()
+        : EffectViews.dueAt(now(), step.times().dueIn());
     dispatched.put(step.token(), new Dispatched(step, dueAt, Wait.TASK));
+    if (resumed != null) {
+      return EffectViews.reopened(step,
+          EffectViews.assigneeOf(resumed.assignee(), input.cardAssignee()),
+          dueAt);
+    }
     if (openIncidents.isReassigned(step.token())) {
       return EffectViews.reopened(step,
           openIncidents.takeAssignee(step.token()),
@@ -1811,7 +1824,22 @@ public class InterpreterWorkflow implements RunWorkflow {
     if (!waitsByItself || !realTimersOn()) {
       return null;
     }
+    ResumeEntry resumed = resumeAt(step);
+    if (resumed != null) {
+      return resumed.dueAt();
+    }
     return EffectViews.timerDueAt(now(), step.times());
+  }
+
+  /**
+   * A entrada da retomada, se ela reabre esta etapa aberta; sem retomada, ou
+   * com a ficha de outra etapa, {@code null}.
+   */
+  private ResumeEntry resumeAt(RunOpenStep step) {
+    ResumeEntry resumed = input.resume();
+    return resumed != null && resumed.activationId().equals(step.token())
+        ? resumed
+        : null;
   }
 
   private static boolean realTimersOn() {

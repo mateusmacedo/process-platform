@@ -31,6 +31,8 @@ import org.junit.jupiter.api.Test;
 
 class EngineWorkerTest {
 
+  private static final MigrationReconcileActivities MIGRATION_RECONCILER = () -> new MigrationRound(
+      0, 0, 0);
   private static final String TASK_QUEUE = "run-worker";
 
   private record Settings(String address, String namespace, String taskQueue,
@@ -67,7 +69,7 @@ class EngineWorkerTest {
   @Test
   void runsTheVerificationWorkflowFromTheTaskQueue() {
     EngineWorker worker = new EngineWorker(environment.getWorkerFactory(),
-        SETTINGS, UNVERSIONED, ACTIVITIES, RECONCILER);
+        SETTINGS, UNVERSIONED, ACTIVITIES, RECONCILER, MIGRATION_RECONCILER);
 
     worker.start(new StartupEvent());
     VerificationWorkflow workflow = environment.getWorkflowClient()
@@ -103,7 +105,7 @@ class EngineWorkerTest {
   void drainsTheTasksInProgressOnShutdown() {
     WorkerFactory factory = environment.getWorkerFactory();
     EngineWorker worker = new EngineWorker(factory, SETTINGS, UNVERSIONED,
-        ACTIVITIES, RECONCILER);
+        ACTIVITIES, RECONCILER, MIGRATION_RECONCILER);
     worker.start(new StartupEvent());
 
     worker.drain(new ShutdownEvent());
@@ -115,7 +117,7 @@ class EngineWorkerTest {
   void skipsTheDrainWhenTheWorkerNeverStarted() {
     WorkerFactory factory = mock(WorkerFactory.class);
     EngineWorker worker = new EngineWorker(factory, SETTINGS, UNVERSIONED,
-        ACTIVITIES, RECONCILER);
+        ACTIVITIES, RECONCILER, MIGRATION_RECONCILER);
 
     worker.drain(new ShutdownEvent());
 
@@ -128,7 +130,7 @@ class EngineWorkerTest {
     when(factory.isStarted()).thenReturn(true);
     when(factory.isTerminated()).thenReturn(false);
     EngineWorker worker = new EngineWorker(factory, SETTINGS, UNVERSIONED,
-        ACTIVITIES, RECONCILER);
+        ACTIVITIES, RECONCILER, MIGRATION_RECONCILER);
 
     worker.drain(new ShutdownEvent());
 

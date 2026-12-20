@@ -42,15 +42,18 @@ public class EngineWorker {
   private final VersioningSettings versioning;
   private final RunActivities activities;
   private final ReconcilerActivities reconciler;
+  private final MigrationReconcileActivities migrationReconcile;
 
   public EngineWorker(WorkerFactory factory, TemporalSettings settings,
       VersioningSettings versioning, RunActivities activities,
-      ReconcilerActivities reconciler) {
+      ReconcilerActivities reconciler,
+      MigrationReconcileActivities migrationReconcile) {
     this.factory = factory;
     this.settings = settings;
     this.versioning = versioning;
     this.activities = activities;
     this.reconciler = reconciler;
+    this.migrationReconcile = migrationReconcile;
   }
 
   void start(
@@ -58,8 +61,10 @@ public class EngineWorker {
     Worker worker = factory.newWorker(settings.taskQueue(),
         optionsOf(versioning));
     worker.registerWorkflowImplementationTypes(EchoVerification.class,
-        InterpreterWorkflow.class, ClosedRunsReconciliation.class);
-    worker.registerActivitiesImplementations(activities, reconciler);
+        InterpreterWorkflow.class, ClosedRunsReconciliation.class,
+        MigrationReconciliation.class);
+    worker.registerActivitiesImplementations(activities, reconciler,
+        migrationReconcile);
     Set<String> catalog = ActivityCatalog.BUILT_IN.names();
     factory.start();
     LOG.infof(

@@ -207,8 +207,7 @@ class EngineActivitiesTest {
     assertEquals(1, run.activations().size());
     assertEquals("evt-1", runs.contexts().get(0).key().value());
     assertEquals(Actor.system(), runs.contexts().get(0).actor());
-    assertEquals(runs.contexts().get(0).requestHash(),
-        runs.contexts().get(1).requestHash());
+    assertEquals(1, runs.contexts().size());
     RunFact.TaskDispatched dispatched = assertInstanceOf(
         RunFact.TaskDispatched.class, runs.facts().get(0));
     assertEquals(new TaskForm(TaskForm.StepKind.APPROVAL,

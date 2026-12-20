@@ -14,6 +14,7 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.Resolution;
 import dev.playground.run.core.domain.model.ResolutionRequest;
 import dev.playground.run.core.domain.model.ResolutionVerdict;
+import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.Signal;
 import dev.playground.run.core.domain.model.SignalVerdict;
@@ -85,9 +86,10 @@ public class TemporalExecutionEngine implements ExecutionEngine {
   }
 
   @Override
-  public Uni<Void> start(ProcessRun run, CommandContext cause) {
+  public Uni<Void> start(ProcessRun run, CommandContext cause,
+      Optional<ResumeEntry> resume) {
     return blocking(() -> {
-      startWorkflow(run, cause);
+      startWorkflow(run, cause, resume.orElse(null));
       return null;
     });
   }
@@ -95,6 +97,14 @@ public class TemporalExecutionEngine implements ExecutionEngine {
   @Override
   public Uni<Boolean> cancel(ProcessRun run) {
     return blocking(() -> cancelled(stubOf(run), run));
+  }
+
+  @Override
+  public Uni<Void> terminate(ProcessRun run, String reason) {
+    return blocking(() -> {
+      terminated(stubOf(run), reason);
+      return null;
+    });
   }
 
   @Override
@@ -160,7 +170,8 @@ public class TemporalExecutionEngine implements ExecutionEngine {
     return blocking(() -> stateOf(stubOf(run)));
   }
 
-  private void startWorkflow(ProcessRun run, CommandContext cause) {
+  private void startWorkflow(ProcessRun run, CommandContext cause,
+      ResumeEntry resume) {
     WorkflowOptions options = WorkflowOptions.newBuilder()
         .setWorkflowId(run.id().value()).setTaskQueue(settings.taskQueue())
         .setWorkflowIdReusePolicy(
@@ -175,7 +186,7 @@ public class TemporalExecutionEngine implements ExecutionEngine {
         run.process().processId(), run.process().version(), run.milestones(),
         cause.key().value(), cause.correlationId(),
         run.cardAssignee().map(PersonId::value).orElse(null), null,
-        run.startedBy().person().map(PersonId::value).orElse(null));
+        run.startedBy().person().map(PersonId::value).orElse(null), resume);
     try {
       WorkflowClient.start(workflow::run, input);
       LOG.infof("Workflow iniciado run=%s processo=%s versão=%d",
@@ -341,6 +352,20 @@ public class TemporalExecutionEngine implements ExecutionEngine {
       return true;
     } catch (WorkflowNotFoundException notOpen) {
       return existed(stub, run);
+    }
+  }
+
+  /**
+   * WHY: encerrar um workflow já fechado ou que nunca começou não tem o que
+   * fazer; a repetição do encerramento, depois de uma falha no meio da
+   * migração, precisa seguir sem erro.
+   */
+  private void terminated(WorkflowStub stub, String reason) {
+    try {
+      stub.terminate(reason);
+    } catch (WorkflowNotFoundException notOpen) {
+      LOG.infof("Workflow já encerrado ou desconhecido; o encerramento não "
+          + "muda nada");
     }
   }
 

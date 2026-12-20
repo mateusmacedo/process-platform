@@ -45,6 +45,10 @@ No modo dev (`quarkusDev`), o endereço e o namespace têm o padrão do servidor
 
 O worker do ECS trabalha na versão `run-worker:<tag da imagem>` da deployment `run-worker` do Temporal ([ADR 0029](../../../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)), e cada workflow fica preso à versão em que começou (`PINNED`). Um workflow novo só vai à versão **corrente**, que a implantação marca depois do `apply` com `pnpm nx promote run-worker` (`scripts/promote-version.sh`: espera a versão aparecer na deployment e roda `temporal worker deployment set-current-version` pela CLI do container do Temporal local). Até essa marca, os workflows novos esperam. A troca da imagem tira do ar a versão antiga, e as execuções abertas nela param até essa versão voltar a ter worker ou serem movidas de versão (`temporal workflow update-options`); no Floci, os dados são locais. O `docker:run` e os testes rodam sem versão: com uma versão corrente marcada, o worker sem versão não recebe workflow novo da fila `run-worker`.
 
+### Migração de execuções
+
+O worker conduz a migração ([ADR 0049](../../../../docs/adr/0049-migracao-de-execucoes-entre-versoes.md)): as rotas `run.migrate-requested.v1`, `run.analysis-requested.v1` e `card.run-swapped.v1` da `run-inbox`, e a agenda `run-migration-reconciler` do Temporal (`MigrationReconcileWorkflow`, a cada 15 s), que reavança os registros parados. Configuração, prefixo `run-worker.migration.` (padrões entre parênteses): `pause-timeout` (PT5M), `quiet-period` (PT10S), `swap-resend-after` (PT30S) e `reconcile-every` (PT15S). O `terminate` do workflow antigo e o início da nova execução com a entrada de retomada passam pela porta `ExecutionEngine`. O IAM do `run-worker` precisa de `dynamodb:Query` no índice da tabela (parâmetro SSM `run/table/index-arn`), porque o reconciliador lista os registros abertos pelo `gsi4`.
+
 ## Comandos
 
 ```bash

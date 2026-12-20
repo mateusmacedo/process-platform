@@ -12,6 +12,7 @@ import dev.playground.process.graph.domain.model.RunOpenSteps;
 import dev.playground.process.graph.domain.model.RunOutputs;
 import dev.playground.process.graph.domain.model.RunState;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+import dev.playground.process.graph.domain.model.ResumeEntry;
 import java.util.List;
 import java.util.Map;
 
@@ -32,6 +33,10 @@ final class RunInterpreter {
 
   InterpreterResult start(RunLevel plan) {
     return interpreter.start(plan);
+  }
+
+  InterpreterResult resume(RunLevel plan, ResumeEntry entry) {
+    return interpreter.resume(plan, entry);
   }
 
   InterpreterResult apply(RunLevel plan, RunState state, RunEvent event) {

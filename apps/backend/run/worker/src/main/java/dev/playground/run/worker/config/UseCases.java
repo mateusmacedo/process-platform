@@ -1,5 +1,10 @@
 package dev.playground.run.worker.config;
 
+import dev.playground.run.core.application.service.AdvanceMigrationBatch;
+import dev.playground.run.core.application.service.AnalyzeMigrationPlan;
+import dev.playground.run.core.domain.port.out.MigrationBatches;
+import dev.playground.run.core.domain.port.out.MigrationAnalyses;
+import dev.playground.run.core.domain.port.out.MigrationRequests;
 import dev.playground.run.core.application.service.ApplyEngineResult;
 import dev.playground.run.core.application.service.CancelWorkspaceRuns;
 import dev.playground.run.core.application.service.ConfirmMilestone;
@@ -8,7 +13,9 @@ import dev.playground.run.core.application.service.DeliverExternalSignal;
 import dev.playground.run.core.application.service.DeliverResolution;
 import dev.playground.run.core.application.service.DeliverSignal;
 import dev.playground.run.core.application.service.ForwardIntervention;
+import dev.playground.run.core.application.service.MigrationConductor;
 import dev.playground.run.core.application.service.ProjectRunEffects;
+import dev.playground.run.core.application.service.ReconcileMigrations;
 import dev.playground.run.core.application.service.ReconcileRun;
 import dev.playground.run.core.application.service.RecordChildRun;
 import dev.playground.run.core.application.service.RecordRunStart;
@@ -17,6 +24,10 @@ import dev.playground.run.core.application.service.RejectResolution;
 import dev.playground.run.core.application.service.ReportCapacityExpiry;
 import dev.playground.run.core.application.service.RejectSignal;
 import dev.playground.run.core.domain.port.out.ExecutionEngine;
+import dev.playground.run.core.domain.port.out.MigrationPlans;
+import dev.playground.run.core.domain.port.out.MigrationRecords;
+import dev.playground.run.core.domain.port.out.MigrationReanalysis;
+import dev.playground.run.core.domain.port.out.MigrationTargets;
 import dev.playground.run.core.domain.port.out.ProcessVersions;
 import dev.playground.run.core.domain.port.out.RunTimeline;
 import dev.playground.run.core.domain.port.out.Runs;
@@ -151,5 +162,43 @@ public class UseCases {
   @ApplicationScoped
   ReconcileRun reconcileRun(Runs runs, ExecutionEngine engine, Clock clock) {
     return new ReconcileRun(runs, engine, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AdvanceMigrationBatch advanceMigrationBatch(MigrationBatches batches,
+      MigrationRecords records, MigrationAnalyses analyses,
+      MigrationRequests requests, Clock clock) {
+    return new AdvanceMigrationBatch(batches, records, analyses, requests,
+        clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AnalyzeMigrationPlan analyzeMigrationPlan(MigrationAnalyses analyses,
+      MigrationPlans plans, Runs runs, MigrationReanalysis reanalysis,
+      Clock clock) {
+    return new AnalyzeMigrationPlan(analyses, plans, runs, reanalysis, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  MigrationConductor migrationConductor(Runs runs, MigrationRecords records,
+      MigrationPlans plans, MigrationTargets targets,
+      MigrationReanalysis reanalysis, ExecutionEngine engine,
+      AdvanceMigrationBatch batchAdvance, Clock clock,
+      MigrationSettings settings) {
+    return new MigrationConductor(runs, records, plans, targets, reanalysis,
+        engine, batchAdvance, clock, settings.pauseTimeout(),
+        settings.swapResendAfter());
+  }
+
+  @Produces
+  @ApplicationScoped
+  ReconcileMigrations reconcileMigrations(MigrationRecords records,
+      MigrationConductor conductor, AdvanceMigrationBatch batchAdvance,
+      Clock clock, MigrationSettings settings) {
+    return new ReconcileMigrations(records, conductor, batchAdvance, clock,
+        settings.quietPeriod());
   }
 }
