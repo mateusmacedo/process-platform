@@ -73,6 +73,21 @@ describe('runStatusText', () => {
     expect(runStatusText(run)).toBe('Em cancelamento');
   });
 
+  it('encerrada por migração, diz que foi migrada e não que foi concluída', () => {
+    const migrated = fakeRun({
+      lifecycle: 'closed',
+      activations: [],
+      closing: {
+        cause: 'migrated',
+        outcome: null,
+        reason: null,
+        closedAt: CLOSED_AT,
+      },
+    });
+
+    expect(runStatusText(migrated)).toBe('Migrada para outra execução');
+  });
+
   it('encerrada, diz como acabou', () => {
     const closed = (closing: RunClosing) =>
       fakeRun({ lifecycle: 'closed', activations: [], closing });

@@ -12,27 +12,41 @@ import {
 } from '@/shared/process/run-links';
 import { LoadingState } from '@/shared/ui/states';
 
-import { RunDiagram } from './run-diagram';
+import { RunDiagram, type RunLinks } from './run-diagram';
 import { RunList } from './run-list';
 
 const LIST_TITLE = 'Execuções';
 
 interface RunHeaderProps {
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
-  /** A execução mãe, quando a mostrada é uma filha; sem ela, só o link da lista. */
-  readonly parentRunId: string | null;
+  /** Os vínculos da execução mostrada: a mãe (quando é filha) e as de origem e destino da migração. */
+  readonly links: RunLinks;
 }
 
-/** O título da execução, com o link da execução mãe (quando é filha) e o da lista. */
-function RunHeader({ headingRef, parentRunId }: Readonly<RunHeaderProps>) {
+/** O título da execução, com os links da execução mãe, da origem e do destino da migração, e o da lista. */
+function RunHeader({ headingRef, links }: Readonly<RunHeaderProps>) {
   return (
     <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
       <h1 ref={headingRef} tabIndex={-1} className="h4 mb-0">
         Execução do processo
       </h1>
       <span className="d-flex flex-wrap gap-3">
-        {parentRunId === null ? null : (
-          <Link href={runDiagramHref(parentRunId)}>Execução mãe</Link>
+        {links.parentRunId === null ? null : (
+          <Link href={runDiagramHref(links.parentRunId)}>Execução mãe</Link>
+        )}
+        {links.migratedFrom === null ? null : (
+          <Link href={runDiagramHref(links.migratedFrom)}>
+            {links.migratedFromVersion === null
+              ? 'Migrada de outra execução'
+              : `Migrada da versão ${links.migratedFromVersion}`}
+          </Link>
+        )}
+        {links.migratedTo === null ? null : (
+          <Link href={runDiagramHref(links.migratedTo)}>
+            {links.migratedToVersion === null
+              ? 'Migrada para outra execução'
+              : `Migrada para a versão ${links.migratedToVersion}`}
+          </Link>
         )}
         <Link href={RUNS_HREF}>Todas as execuções</Link>
       </span>
@@ -75,8 +89,8 @@ function RunsByAddress() {
     <RunDiagram
       key={runId}
       runId={runId}
-      renderHeader={(parentRunId) => (
-        <RunHeader headingRef={headingRef} parentRunId={parentRunId} />
+      renderHeader={(links) => (
+        <RunHeader headingRef={headingRef} links={links} />
       )}
     />
   );

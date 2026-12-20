@@ -3,6 +3,7 @@ import { activityActivations } from '@/shared/process/activity-text';
 import { childActivations } from '@/shared/process/child-wait';
 import { compensationActivations } from '@/shared/process/compensation';
 import { incidentActivations } from '@/shared/process/incident-wait';
+import type { LinkedRunVersions } from '@/shared/process/use-linked-run-version';
 
 import {
   lastChangeOf,
@@ -52,7 +53,10 @@ function endedSituation(
 ): RunSituation {
   const closing = run.closing;
   const lastChange = closing
-    ? { at: closing.closedAt, text: timelineTextOfClosing(run) }
+    ? {
+        at: closing.closedAt,
+        text: timelineTextOfClosing(run, params.linkedVersions),
+      }
     : lastChangeOf(params.latest);
   if (closing?.cause === 'failed') {
     return {
@@ -67,14 +71,17 @@ function endedSituation(
   return {
     kind: 'ended',
     title: 'Movimento salvo',
-    cause: timelineTextOfClosing(run),
+    cause: timelineTextOfClosing(run, params.linkedVersions),
     lastChange,
     nextAction:
       'Nenhum processo em curso. Inicie outro aqui ou pela coluna de início de um vínculo.',
   };
 }
 
-function timelineTextOfClosing(run: RunData): string {
+function timelineTextOfClosing(
+  run: RunData,
+  versions: LinkedRunVersions | undefined,
+): string {
   const closing = run.closing;
   if (closing === null) {
     return 'O processo terminou.';
@@ -83,6 +90,9 @@ function timelineTextOfClosing(run: RunData): string {
     return closing.reason
       ? `O processo foi cancelado: ${closing.reason}`
       : 'O processo foi cancelado.';
+  }
+  if (closing.cause === 'migrated') {
+    return migratedToText(versions);
   }
   const label = closing.outcome?.label;
   return label ? `O processo terminou: ${label}.` : 'O processo terminou.';
@@ -217,5 +227,33 @@ export function runSituation(params: RunSituationParams): RunSituation {
   if (run.lifecycle === 'closed') {
     return endedSituation(params, run);
   }
-  return activeSituation(params, run);
+  const situation = activeSituation(params, run);
+  if (run.migratedFrom === undefined || run.migratedFrom === null) {
+    return situation;
+  }
+  return {
+    ...situation,
+    cause: `${migratedFromText(params.linkedVersions)} ${situation.cause}`,
+  };
+}
+
+/**
+ * WHY: a versão da origem vem da leitura da execução de origem; sem ela (carregando ou falha), o texto diz só a origem.
+ */
+function migratedFromText(versions: LinkedRunVersions | undefined): string {
+  const version = versions?.from ?? null;
+  return version === null
+    ? 'Migrada de outra execução.'
+    : `Migrada da versão ${version}.`;
+}
+
+/**
+ * WHY: a versão do destino vem da leitura da execução de destino; sem ela (carregando ou falha), o texto diz só que
+ * foi migrado.
+ */
+function migratedToText(versions: LinkedRunVersions | undefined): string {
+  const version = versions?.to ?? null;
+  return version === null
+    ? 'O processo foi migrado para outra execução.'
+    : `O processo foi migrado para a versão ${version}.`;
 }

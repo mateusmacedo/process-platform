@@ -2,6 +2,7 @@ import type { RunData, TimelineEntry } from '@/shared/api/run-contract';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
 import type { ChildLink } from '@/shared/process/child-wait';
 import { timelineText } from '@/shared/process/timeline-text';
+import type { LinkedRunVersions } from '@/shared/process/use-linked-run-version';
 
 import type { BoardLane, CardCapacityWait, CardRunRef } from '../model/board';
 
@@ -56,6 +57,8 @@ export interface RunSituation {
 }
 
 export interface RunSituationParams {
+  /** As versões das execuções de origem e de destino da migração, quando lidas; sem elas, o texto fica sem o número. */
+  readonly linkedVersions?: LinkedRunVersions;
   /** A execução reservada no card, como o `board` a guarda. */
   readonly reserved?: CardRunRef;
   /** A execução mostrada: a da reserva ou, sem reserva, a última do card; `null` quando não há nenhuma. */

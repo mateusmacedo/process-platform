@@ -8,6 +8,7 @@ import { useRealtime } from '@/shared/hooks/use-realtime';
 import { ProcessTimeline } from '@/shared/process/process-timeline';
 import { RunControls } from '@/shared/process/run-controls';
 import { runDiagramHref } from '@/shared/process/run-links';
+import { useLinkedRunVersions } from '@/shared/process/use-linked-run-version';
 import { useRunIncidents } from '@/shared/process/use-run-incidents';
 import { useTaskViewer } from '@/shared/process/use-task-viewer';
 import { RealtimeNote } from '@/shared/ui/realtime-note';
@@ -68,9 +69,15 @@ function LoadedProcess({
   });
   const { viewer } = useTaskViewer();
   const incidents = useRunIncidents({ workspaceId, run });
+  const linkedVersions = useLinkedRunVersions({
+    workspaceId,
+    migratedFrom: run?.migratedFrom ?? null,
+    migratedTo: run?.migratedTo ?? null,
+  });
   const situation = runSituation({
     reserved: card.run,
     run,
+    linkedVersions,
     latest: reading.timeline[0],
     canDecide: permissions.decide,
     respondsToStep: respondsToAStep({ run, readings, viewer }),
