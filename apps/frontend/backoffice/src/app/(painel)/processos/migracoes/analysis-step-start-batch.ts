@@ -23,7 +23,7 @@ export interface UseStartBatch {
 }
 
 /** Recusas que dizem que a tentativa acabou: a próxima confirmação usa uma chave nova. */
-const FINAL_STATUSES: readonly number[] = [403, 409, 412, 422];
+const FINAL_STATUSES: ReadonlySet<number> = new Set([403, 409, 412, 422]);
 
 /**
  * WHY: a chave de idempotência é da intenção de confirmar. Falha de rede ou timeout repete com a mesma chave, para o
@@ -36,9 +36,7 @@ export function useStartBatch(params: UseStartBatchParams): UseStartBatch {
   const keyRef = useRef<string | null>(null);
 
   async function submit(runIds: readonly string[]): Promise<void> {
-    if (keyRef.current === null) {
-      keyRef.current = crypto.randomUUID();
-    }
+    keyRef.current ??= crypto.randomUUID();
     setSubmitting(true);
     setRefusal(null);
     const result = await api.startBatch({
@@ -69,5 +67,5 @@ export function useStartBatch(params: UseStartBatchParams): UseStartBatch {
 }
 
 function isFinal(error: ApiError): boolean {
-  return error.status !== undefined && FINAL_STATUSES.includes(error.status);
+  return error.status !== undefined && FINAL_STATUSES.has(error.status);
 }

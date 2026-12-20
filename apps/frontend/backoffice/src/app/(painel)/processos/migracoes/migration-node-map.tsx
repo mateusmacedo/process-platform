@@ -128,9 +128,9 @@ export function MigrationNodeMap(props: Readonly<MigrationNodeMapProps>) {
         </tbody>
       </table>
       {notice === null ? null : (
-        <div role="status" className={`alert alert-${notice.tone} mb-0`}>
+        <output className={`alert alert-${notice.tone} mb-0 d-block`}>
           {notice.text}
-        </div>
+        </output>
       )}
       <div>
         <CButton

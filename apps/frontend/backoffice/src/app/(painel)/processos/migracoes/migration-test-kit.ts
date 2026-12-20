@@ -26,14 +26,16 @@ export function fakeMigrationApi(
   overrides: Partial<MigrationApi> = {},
 ): MigrationApi {
   return {
-    createPlan: vi.fn(async () => succeeded(fakePlan())),
-    viewPlan: vi.fn(async () => succeeded(fakePlan())),
-    replaceNodeMap: vi.fn(async () => succeeded(fakePlan({ revision: 2 }))),
-    requestAnalysis: vi.fn(async () => failed({ kind: 'server' })),
-    viewAnalysis: vi.fn(async () => failed({ kind: 'server' })),
-    startBatch: vi.fn(async () => failed({ kind: 'server' })),
-    viewBatch: vi.fn(async () => failed({ kind: 'server' })),
-    cancelBatch: vi.fn(async () => failed({ kind: 'server' })),
+    createPlan: vi.fn(() => Promise.resolve(succeeded(fakePlan()))),
+    viewPlan: vi.fn(() => Promise.resolve(succeeded(fakePlan()))),
+    replaceNodeMap: vi.fn(() =>
+      Promise.resolve(succeeded(fakePlan({ revision: 2 }))),
+    ),
+    requestAnalysis: vi.fn(() => Promise.resolve(failed({ kind: 'server' }))),
+    viewAnalysis: vi.fn(() => Promise.resolve(failed({ kind: 'server' }))),
+    startBatch: vi.fn(() => Promise.resolve(failed({ kind: 'server' }))),
+    viewBatch: vi.fn(() => Promise.resolve(failed({ kind: 'server' }))),
+    cancelBatch: vi.fn(() => Promise.resolve(failed({ kind: 'server' }))),
     ...overrides,
   };
 }
