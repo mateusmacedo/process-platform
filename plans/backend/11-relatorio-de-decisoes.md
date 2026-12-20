@@ -2446,3 +2446,231 @@ Escopo deste retorno: camada de API do painel (contrato, cliente, motivos). A te
 - **Atribuição nos commits e no PR**. O lembrete do ambiente pede um rodapé de sessão nos commits e no PR; a regra global do mantenedor proíbe qualquer rodapé de atribuição e qualquer menção a ferramenta de geração, e o próprio lembrete dá precedência à instrução do mantenedor. Opções: (a) acrescentar o rodapé; (b) não acrescentar. **Escolhida**: (b). **Fonte**: `CLAUDE.md` global (PRs e commits: zero menção).
 - **Os ganchos do git**. O `commit-msg` (commitlint) carrega o grafo do Nx, que chama o Gradle, e o `pre-push` roda `nx affected -t lint typecheck test` com três alvos juntos. Opções: (a) deixar os ganchos rodarem soltos; (b) `--no-verify` (proibido); (c) rodar os commits e o push pelo `heavy-run`, com a trava, `GRADLE_OPTS` sem daemon e `EXIT=` dentro do comando. **Escolhida**: (c). **Por quê**: mantém o teto de 4 GB e o limite de duas validações da máquina, e o conteúdo é o mesmo do gate final, então o cache do Nx responde quase tudo. **Fonte**: `lefthook.yml`, rules `agent-orchestration` e `resource-safety`.
 - **O primeiro push falhou depois de o gancho passar (20/12 01:19)**. O `pre-push` rodou 9 min 22 s e passou (296 tarefas, 277 vindas do cache), mas a conexão SSH com o GitHub foi fechada pelo servidor enquanto o gancho rodava (`Connection to github.com closed by remote host`) e o push saiu com código 141 sem enviar nada (`git ls-remote` não acha a branch). Opções: (a) `--no-verify` (proibido); (b) rodar o `nx affected` à parte e empurrar com o gancho desligado por variável (contorna o gancho, também proibido); (c) repetir o push com `ServerAliveInterval` no SSH e com o cache do Nx já quente, de modo que o gancho termine em poucos segundos, antes de o servidor fechar a conexão ociosa. **Escolhida**: (c). **Por quê**: mantém o gancho como barreira e ataca a causa (conexão aberta durante um gancho longo); o conteúdo é o mesmo, então o gancho agora vem do cache. **Fonte**: `/tmp/claude-1000/s/931799186370/scratchpad/push.log`, `git ls-remote origin feat/GH-14-run-migration-between-versions` (vazio), `git config core.sshCommand`.
+### Primeira análise do Sonar local no PR 45: 114 achados (20/12 01:48)
+
+- **Questão**: PR #45 aberto em rascunho (`Closes #14`, milestone 11, Project 6 em `In Progress`; `feat/GH-14` na `origin`, 26 commits). A análise local (`analyze-branch.sh --pull-request 45`, 5 min 6 s depois dos testes com cobertura) reprovou o gate: nota de confiabilidade C (um defeito, `javabugs:S2259` em `SwapCardRun`), 114 achados abertos, 0 hotspots, cobertura nova de 90,96% e duplicação nova de 0,12%. A rule `ci-quality` e a `github-tracking` pedem a correção na causa, qualquer que seja o esforço, sem marcar nem suprimir. **Fonte**: `/tmp/claude-1000/s/931799186370/scratchpad/sonar-1.log`, `/tmp/claude-1000/s/931799186370/scratchpad/sonar-issues-1.json` (API `/api/issues/search` do PR 45).
+- **Achados por regra**: `java:S6213` identificador restrito (`record`) em 59 pontos; `typescript:S7503` função assíncrona sem `await` (9); `java:S9068` `@Singleton` em fakes de teste (6); `shell:S7679` parâmetro posicional no smoke (5); `java:S1612` referência de método (5); `java:S1128` import sem uso (4); `java:S107` método com mais de 7 parâmetros (4); `java:S1172` parâmetro sem uso (3); mais 17 regras com 1 a 2 ocorrências (o defeito `S2259`, `S1845`, `S1192` duas vezes, `S1479`, `S6878`, `S5778` e outras).
+- **Como corrigir**. Opções: (a) marcar como aceitos ou suprimir (proibido pela rule `ci-quality`); (b) um agente só para os 114 (cabe, mas serializa 114 edições e as validações); (c) dividir por arquivos exclusivos: um agente para `run-core` e `run-worker` (58 achados, quase todos a renomeação de `record`), um para `run`, `run-persistence` e o smoke (34) e eu mesmo para `board`, `task` e o painel (22, onde está o defeito de `SwapCardRun`, que pede leitura do comportamento). **Escolhida**: (c). **Por quê**: listas de arquivos sem cruzamento (rule `agent-orchestration`), no máximo 3 trabalhando, uma validação pesada por vez pela trava, e o defeito de comportamento fica comigo para a leitura não ser delegada a quem corrige renomeação. Os agentes não fazem commit nem push, e cada um grava as decisões (opções, escolhida, por quê, fonte) no arquivo `decisoes-sonar-<letra>.md` do scratchpad, que entra aqui assim que o retorno é lido.
+- **Regra de validação das correções**: cada agente roda uma vez, no fim, só o que mudou (Gradle sem daemon dos módulos tocados, `spotlessCheck` e, no painel, o teste do arquivo); o gate completo (format, lint, typecheck, testes, Gradle com cobertura, build e e2e) e a nova análise do Sonar são meus, depois de todas as correções.
+#### Correções minhas: `board`, `task` e painel (20/12 01:52, gravadas logo depois de aplicadas e antes de validar)
+
+- **`javabugs:S2259` em `SwapCardRun` (a causa da nota C de confiabilidade)**. **Questão**: `CardRunning.answer(swap, result, refusal, ...)` aceitava `refusal` nulo (a resposta `swapped` passava `null` e a função fazia `refusal == null ? null : refusal.code()`), e o `refused` de `SwapCardRun` lia `refusal.code()` na linha seguinte; o analisador lê a verificação de nulo como prova de que o motivo pode ser nulo. Nenhum chamador passava nulo para `refused`, então o defeito era de contrato, não de comportamento observado. **Opções**: (a) `Objects.requireNonNull(refusal)` só no `refused` (cala o analisador, mas deixa o contrato ambíguo e o `null` literal na repetição e na troca); (b) trocar o motivo por `Optional<SwapRefusal>` (parâmetro opcional, que o repositório evita); (c) separar a resposta em duas fábricas, `CardRunning.swapped(swap, cause, by)` (sem motivo) e `CardRunning.refusedSwap(swap, refusal, cause, by)` (motivo obrigatório, `requireNonNull`), com um ajudante privado comum. **Escolhida**: (c). **Por quê**: o tipo passa a dizer que `swapped` não tem motivo e `refused` tem, some o `null` literal e a causa do achado. **Fonte**: `CardRunning.java`, `SwapCardRun.java`, `sonar-issues-1.json` (`javabugs:S2259`, linha 145). Os testes não chamavam `answer` (`grep` em `apps/backend/board` e `packages/board-persistence`).
+- **`java:S107` em `SwapCardRun` (8 parâmetros em `refused`)** e **`java:S5411`** (`Boolean` na condição) e **`java:S1128`** (imports `Change` e `RunSwapped`). **Opções**: (a) `@SuppressWarnings` (proibido); (b) objeto com todos os argumentos; (c) um `record Stamp(cause, by, context)` privado, criado uma vez por tentativa, que leva o que acompanha toda resposta e toda gravação; `refused` cai para 6 parâmetros, `swapWhenMapped` e `repeated` também. **Escolhida**: (c); a condição passa a `Boolean.TRUE.equals(delegated)` e os dois imports saem. **Por quê**: três valores sempre juntos viram um conceito com nome, sem mudar o comportamento. **Fonte**: `SwapCardRun.java`.
+- **`java:S107` em `InboxMessages` do `task-consumer` (8 parâmetros no construtor)**. **Opções**: (a) dividir o roteador em dois (muda as rotas e os testes de ordem); (b) agrupar os dois casos de uso que encerram as tarefas de uma execução, `CloseRunTasks` e `SupersedeMigratedTasks`, num `record RunEndings(close, migrated)`, produzido como `@Singleton` pela `UseCases` (um record não aceita proxy, como o `OutboxSettings` ao lado); (c) agrupar os cinco casos de uso de execução. **Escolhida**: (b). **Por quê**: o fechamento e a migração são as duas formas de a execução acabar para as tarefas, e o construtor volta a 7; os dois testes de borda apenas montam o `RunEndings`. **Fonte**: `InboxMessages.java`, `RunEndings.java`, `UseCases.java`, `CommandsHandlerTest.java`, `CommandsHandlerOrderTest.java`.
+- **Os demais do `board` e do `task`**: `java:S1128` e `java:S1192` em `InboxCommands` (import `List` sem uso; constante `CARD_ID` no lugar de `"cardId"` repetido 3 vezes), `java:S1612` em `TaskResponse` (`TaskId::value`) e `java:S1117` em `SupersedeMigratedTasksTest` (a variável local `migrated` escondia o campo de mesmo nome; passa a `migratedRun`). Sem opção real: é a forma que a regra pede.
+- **Painel (`processos/migracoes`)**: `typescript:S7503` (função assíncrona sem `await` em 9 lugares do fake e do kit de teste): `async () => x` vira `() => Promise.resolve(x)`, o mesmo tipo e o mesmo efeito; `typescript:S7776` (listas de status viram `ReadonlySet<number>` com `.has`) em `analysis-step-start-batch.ts` e `confirm-refusal.ts`; `typescript:S6606` (`keyRef.current ??= ...`); `typescript:S6819`: o aviso de `migration-node-map.tsx` troca `<div role="status">` por `<output className="... d-block">`, o padrão que o painel já usa em `states.tsx`, `task-history.tsx` e outros (o `<output>` tem o papel `status` implícito, então os testes por papel seguem valendo). **Opções** para o `S6819`: (a) manter o `div` e marcar o achado (proibido); (b) `<output>` com `d-block`. **Escolhida**: (b), pela convenção do painel.
+
+#### Decisões dos agentes das correções do Sonar (20/12 02:03, gravadas ao ler os retornos)
+
+- **Origem**: agentes `sonar-A` (`run-core` e `run-worker`, 58 achados) e `sonar-B` (`run`, `run-persistence` e o smoke, 34 achados), briefados com a regra do relatório e o formato Opções/Escolhida/Por quê/Fonte; os blocos abaixo entram como os agentes os escreveram, com os retornos em `retorno-sonar-A.md` e `retorno-sonar-B.md` do scratchpad. O sonar-A fechou os 58 (380 testes do `run-core` e 303 do `run-worker` verdes); o sonar-B fechou 33 de 34 e deixou o `java:S1479` (`EventBodies`) para quem orquestra, por exigir `RunFact.java`, de outro dono.
+
+Fonte comum: lista `/tmp/claude-1000/s/931799186370/scratchpad/sonar-lista-A.txt` (58 achados) e o código lido em `apps/backend/run/core/**` e `apps/backend/run/worker/**`.
+
+##### S6213: nome que revele o conteúdo no lugar de `record`
+
+- **Questão**: 46 achados `java:S6213` pedem para tirar o identificador restrito `record` de variáveis, parâmetros, lambdas, métodos e de um componente de record. Que nome usar?
+- **Opções**:
+  - (a) `migrationRecord` em todo o main (o tipo é `MigrationRecord`): ganha um nome único e igual em todos os arquivos, fácil de buscar; perde brevidade (o Spotless reformata as linhas que passam de 80 colunas).
+  - (b) nome curto genérico (`entry`, `row`, `item`): ganha linhas curtas; perde clareza, porque `entry` já é o `ResumeEntry` de `migratable.entry()` e `item` é o item do lote.
+  - (c) `migration`: ganha brevidade; perde, porque em `SwapAnswer` `migration` já é o id do plano (`MigrationPlanId`), e a mesma palavra passaria a significar duas coisas na mesma classe.
+  - (d) nos testes, nome pelo papel (`requestedRecord`, `swappedRecord`, `storedRecord`) quando o papel é evidente; `migrationRecord` quando não é.
+- **Escolhida**: (a) no código de produção, nas portas e nas fixtures; (d) nos testes, com `migrationRecord` como padrão. **Por quê**: o nome do tipo já diz o que o valor é, e o mesmo nome em todos os arquivos evita um segundo vocabulário para a mesma coisa; (b) e (c) criam ambiguidade dentro do próprio `MigrationConductor`.
+- **Fonte**: `MigrationConductor.java` (`ResumeEntry` em `migratable.entry()`; `SwapAnswer.migration` é `MigrationPlanId`), lista A, regra `java:S6213`.
+- **Arquivos**: `AdvanceMigrationBatch`, `BatchViews`, `MigrationConductor`, `ReconcileMigrations`, `MigrationBatch`, `OpenMigration`, `MigrationRecords`, `InMemoryMigrationRecords`, `AdvanceMigrationBatchTest`, `MigrationBatchEndToEndTest`, `MigrationConductorTest`, `MigrationRecordTest`, `MigrationRoutesTest`.
+
+##### S6213: o componente `record` de `OpenMigration` vira `migrationRecord` (muda o acessor)
+
+- **Questão**: `OpenMigration(WorkspaceId workspace, MigrationRecord record)` é um record de Java, e o componente `record` gera o acessor `open.record()`. Renomear o componente muda o acessor para os chamadores.
+- **Opções**:
+  - (a) renomear o componente para `migrationRecord` e o acessor junto: ganha a correção na causa; perde a compatibilidade do acessor, mas só 6 chamadas em 2 arquivos o usam (`ReconcileMigrations` e `InMemoryMigrationRecords`).
+  - (b) manter o componente e mudar só o parâmetro do construtor: impossível, o parâmetro canônico de um record tem o nome do componente.
+  - (c) trocar o record por classe com campo `entry`: ganha acessor livre; perde o `equals` e o `toString` do record, que os testes de `run-persistence` usam em `assertEquals(new OpenMigration(...))`.
+- **Escolhida**: (a). **Por quê**: o construtor é posicional em todos os usos (`MigrationItems.openOf`, `InMemoryMigrationRecords`, testes de persistência), então só os acessores `.record()` e as referências `OpenMigration::record` precisam mudar, todos dentro de `run-core`. `packages/run-persistence` (do sonar-B) não usa o acessor: confirmado por `rg '\.record\(\)'`.
+- **Fonte**: `rg -n '\.record\(\)'` e `rg -n 'OpenMigration' --glob '*.java'` no repositório.
+
+##### S6213: métodos de teste chamados `record`
+
+- **Questão**: três auxiliares de teste se chamam `record` (`MigrationConductorTest.record()`, `MigrationUseCaseGuardsTest.record(...)`, `MigrationBatchTest.record(...)`). Que nome dar?
+- **Opções**: (a) `storedRecord()` para o que lê o registro gravado, `saveRecord(...)` para o que grava e `recordAt(...)` para o que só monta um registro num estágio; (b) `migrationRecord(...)` nos três: nome igual, mas esconde a diferença entre ler, gravar e montar.
+- **Escolhida**: (a). **Por quê**: o verbo ou o papel diz o que cada auxiliar faz; antes de usar `saveRecord` conferi que o arquivo `MigrationUseCaseGuardsTest` não tem outro método com esse nome.
+- **Fonte**: `rg -n '\brecord\('` nos testes (chamadas nas linhas 89 a 374 do `MigrationConductorTest`, 175 e 292 do `MigrationUseCaseGuardsTest`, 109 a 130 do `MigrationBatchTest`).
+
+##### S1128: import sem uso em `AdvanceMigrationBatch`
+
+- **Questão**: `MigrationAnalysisId` importado e não usado.
+- **Opções**: (a) remover o import; (b) manter e usar: não há uso a fazer.
+- **Escolhida**: (a). **Por quê**: `rg MigrationAnalysisId` no arquivo só acha a linha do import.
+- **Fonte**: `AdvanceMigrationBatch.java:8`, regra `java:S1128`.
+
+##### S1068: campo privado `OPEN` sem uso em `AnalyzeMigrationPlan`
+
+- **Questão**: `private static final List<Lifecycle> OPEN` nunca é lido.
+- **Opções**: (a) remover a constante; (b) usá-la em `candidates(...)` no lugar das duas chamadas separadas com `Lifecycle.ACTIVE` e `Lifecycle.PAUSED`: mudaria a forma de paginar, ou seja, o comportamento.
+- **Escolhida**: (a). **Por quê**: correção de forma, sem mudar comportamento; `Lifecycle` e `List` continuam importados porque outros trechos do arquivo os usam.
+- **Fonte**: `AnalyzeMigrationPlan.java:47` e `rg '\bOPEN\b'` (só a declaração).
+
+##### S1135: o "todo" de `MigrationAccess` é a palavra portuguesa
+
+- **Questão**: o Sonar acusa uma tarefa TODO em `MigrationAccess.java:9`, mas não há TODO no código.
+- **Opções**: (a) reescrever o Javadoc sem a palavra: "que cada pedido de migração faz"; (b) marcar o achado como falso positivo: proibido pela regra do projeto; (c) manter e aceitar o achado: proibido pela regra `ci-quality`.
+- **Escolhida**: (a). **Por quê**: o texto é `/** A conferência de permissão e de autor que todo pedido de migração faz. */`, e "todo" (todos os) casa com o padrão de TODO do Sonar; a reescrita mantém o sentido e é a correção na causa. `rg -i '\btodo\b'` em `core` e `worker` mostra que é a única ocorrência.
+- **Fonte**: `MigrationAccess.java:9`, regra `java:S1135`.
+
+##### S1172: parâmetro `record` de `MigrationConductor.mutate`
+
+- **Questão**: `mutate(Step step, MigrationRecord record, String operation, Function change)` não usa `record`.
+- **Opções**: (a) remover o parâmetro e ajustar as 7 chamadas (`PAUSE`, `MIGRATE`, `SWAP`, `SETTLE`, `CLOSE`, `ABORT_MIGRATE`, `ABORT_RESUME`); (b) manter e usar o registro no corpo: mudaria o comportamento.
+- **Escolhida**: (a). **Por quê**: o corpo só usa `step`, `operation` e `change`; as chamadas continuam capturando o registro nos lambdas que o usam.
+- **Fonte**: `MigrationConductor.java:458`.
+
+##### S1172: parâmetro `activation` de `RunMigrationAnalyzer.collectTargetBlocks`
+
+- **Questão**: o método privado recebe `Activation activation` e não o usa.
+- **Opções**: (a) remover o parâmetro e ajustar a única chamada (linha 142); (b) manter para uso futuro: é o que a regra proíbe.
+- **Escolhida**: (a). **Por quê**: método privado com um chamador, sem efeito na API.
+- **Fonte**: `RunMigrationAnalyzer.java:145`.
+
+##### S1172: parâmetro `batch` de `MigrationBatchEndToEndTest.drive`
+
+- **Questão**: `drive(MigrationBatchId batch)` não usa `batch`.
+- **Opções**: (a) remover o parâmetro e ajustar as duas chamadas (linhas 114 e 136); (b) usar `batch` no laço: mudaria o que o teste confere.
+- **Escolhida**: (a). **Por quê**: o teste não muda de comportamento; os `batch` dos chamadores continuam usados em `report(batch.id())`.
+- **Fonte**: `MigrationBatchEndToEndTest.java:166`.
+
+##### S5778: lambda do `assertThrows` em `ProcessRunMigrationTest`
+
+- **Questão**: o lambda de `theNewRunIsRefusedWhenTheOldRunWasNotMigratedToIt` chama `new RunId`, `migrated()`, `new ProcessRef`, `Optional.empty()`, `List.of()`, `byAna` e `startMigrated`.
+- **Opções**: (a) extrair todos os argumentos para variáveis com nome antes do lambda, deixando só `ProcessRun.startMigrated(...)`; (b) extrair só os construtores: o Sonar pode continuar acusando `Optional.empty()` e `List.of()`, e eu não consigo rodar a análise do Sonar daqui para conferir.
+- **Escolhida**: (a). **Por quê**: garante uma só chamada dentro do lambda sem depender de heurística da regra; o teste confere a mesma exceção com os mesmos argumentos.
+- **Fonte**: `ProcessRunMigrationTest.java:175`, regra `java:S5778`.
+
+##### S107: construtor do `MigrationConductor` (10 parâmetros, limite 7)
+
+- **Questão**: `MigrationConductor(runs, records, plans, targets, reanalysis, engine, batchAdvance, clock, pauseTimeout, swapResendAfter)` precisa de no máximo 7 parâmetros, sem mudar comportamento.
+- **Opções**:
+  - (a) dois records aninhados na própria classe, como já são `Step` e `SwapAnswer`: `PlanLookups(plans, targets, reanalysis)` (as três portas que o condutor consulta a partir do plano: achar o plano, resolver o destino, reanalisar a execução) e `Timings(pauseTimeout, swapResendAfter)` (os dois prazos). O construtor passa a ter 7 parâmetros (`runs`, `records`, `lookups`, `engine`, `batchAdvance`, `clock`, `timings`). Ganha nomes do domínio, núcleo puro e o corpo da classe quase intocado (os campos `plans`, `targets`, `reanalysis`, `pauseTimeout`, `swapResendAfter` continuam). Perde: dois tipos novos e os chamadores (3 testes e a raiz de composição) mudam.
+  - (b) só `Timings`: o construtor ficaria com 9 parâmetros e o achado continuaria.
+  - (c) um único record com todas as portas (`MigrationPorts`): ganha um parâmetro só; perde coesão, porque junta portas de assuntos diferentes (execução, registro, motor) num saco.
+  - (d) quebrar o condutor em duas classes: ganha responsabilidades menores; perde porque é refatoração de comportamento e de testes, fora do escopo de "correções de forma".
+- **Escolhida**: (a). **Por quê**: as três portas do plano (`MigrationPlans`, `MigrationTargets`, `MigrationReanalysis`) são sempre usadas juntas em `withPlan`, `swapRequested`, `resendSwap`, `openNew` e `analyze`, e os dois prazos só existem para `expired` e `quietSince`; juntam-se pelo mesmo motivo para mudar. A convenção de record aninhado vem do próprio arquivo (`Step`, `SwapAnswer`) e a rule `services-java` não cria pasta nova: ficam em `application/service`.
+- **Fonte**: `MigrationConductor.java:105`, regra `java:S107`, rule `services-java` (seção Pacotes).
+- **Arquivos**: `MigrationConductor`, `MigrationConductorTest:397`, `MigrationBatchEndToEndTest:96`, `MigrationRoutesTest:70`, `worker/config/UseCases`.
+
+##### S107: produtor `migrationConductor` de `UseCases` do worker (9 parâmetros, limite 7)
+
+- **Questão**: o método produtor injeta 9 beans (`runs`, `records`, `plans`, `targets`, `reanalysis`, `engine`, `batchAdvance`, `clock`, `settings`) e monta o condutor.
+- **Opções**:
+  - (a) um produtor novo `@Singleton` para `MigrationConductor.PlanLookups` (3 portas), e o produtor do condutor injeta o grupo no lugar das três portas e monta o `Timings` a partir de `settings`: o produtor do condutor fica com 7 parâmetros (`runs`, `records`, `lookups`, `engine`, `batchAdvance`, `clock`, `settings`) e o novo com 3. Ganha o limite sem mudar o contrato do CDI; é o mesmo padrão do `tableName` (record é final e não aceita proxy, por isso `@Singleton`). Perde um produtor a mais.
+  - (b) injeção por campo em `UseCases`: ganha menos parâmetros; perde o padrão da classe (todo produtor recebe os beans por parâmetro) e o campo de Quarkus precisa ser package-private.
+  - (c) produzir também `Timings` como bean: ganha um parâmetro a menos; perde um bean a mais que só serve para este uso (o `MigrationSettings` já é o bean de configuração).
+- **Escolhida**: (a). **Por quê**: mantém a injeção por parâmetro, fecha o limite com o menor número de beans novos, e o grupo já existe no núcleo por causa do construtor.
+- **Fonte**: `worker/.../config/UseCases.java:186`, `UseCases.java:49-54` (precedente `@Singleton` para record).
+
+##### Como validar e o que o Spotless mexeu
+
+- **Questão**: como conferir as 58 correções sem rodar a análise do Sonar (que é do orquestrador).
+- **Opções**: (a) o comando único do briefing (`spotlessApply` e `test` de `run-core` e `run-worker`, mais `compileJava` e `compileTestJava` de `run`), sob `flock` e `heavy-run`, uma vez, depois de todas as edições; (b) rodar após cada arquivo editado: proibido pela rule `agent-orchestration`.
+- **Escolhida**: (a). **Por quê**: as mudanças de assinatura (`MigrationConductor`, `OpenMigration.migrationRecord()`, `MigrationRecords.save`) podem quebrar o app `run`, e o `compileJava`/`compileTestJava` dele cobre isso sem rodar os testes do REST (do sonar-B).
+- **Resultado**: `EXIT=0`, `BUILD SUCCESSFUL`; `run-core` 380 testes e `run-worker` 303 testes, 0 falhas, 0 erros, 0 ignorados; o `spotlessApply` reformatou as linhas que passaram de 80 colunas depois dos renomes.
+- **Fonte**: `/tmp/claude-1000/s/931799186370/scratchpad/sonar-A-validacao.log`.
+
+**Origem**: `decisoes-sonar-A.md` (sonar-A).
+
+Registro incremental: cada entrada foi gravada antes de a correção ser aplicada.
+
+##### Identificador restrito `record` (java:S6213, 10 achados)
+
+- **Questão**: `record` é identificador restrito do Java; variáveis, parâmetros e métodos com esse nome saem como achado em `DynamoMigrationRecords` (63, 80), `MigrationItems` (183, 218), `DynamoMigrationsTest` (82, 100, 231) e `MigrationItemsTest` (69, 88, 122).
+- **Opções**: (a) `migrationRecord`, o nome do tipo (`MigrationRecord`) em minúscula inicial: revela o conteúdo e dá a mesma leitura de antes (`MigrationRecord record = record(...)` vira `MigrationRecord migrationRecord = migrationRecord(...)` nos testes); ganha clareza e coerência com o domínio, perde um pouco de largura nas linhas do `MigrationItems.recordImage` (o Spotless reformata). (b) `entry` ou `item`: mais curto, mas colide em sentido com `MigrationAnalysis.Entry` e com os itens do lote. (c) `stored`: descreve o estado, não o conteúdo, e não serve para o parâmetro de `save`.
+- **Escolhida**: (a), em todos os usos dentro do escopo de cada declaração (parâmetro, lambda, variável local e o método auxiliar dos testes). **Por quê**: o nome do tipo já é o nome do conceito no domínio, e a troca é mecânica, sem mudar comportamento.
+- **Fonte**: `sonar-lista-B.txt` (java:S6213); `rg -w record` nos dois projetos mostrou todos os usos como identificador.
+
+##### `@Singleton` nos fakes de migração do `:run` (java:S9068, 6 achados)
+
+- **Questão**: `MigrationFakes` anota os seis fakes com `@Mock @Singleton`; o Sonar pede `@ApplicationScoped` ou um comentário que explique o `@Singleton`.
+- **Opções**: (a) trocar por `@ApplicationScoped`: o bean continua único no contêiner (as rotas e o teste veem o mesmo estado), ganha o proxy de cliente do CDI (inicialização preguiçosa, substituição por `@InjectMock` possível) e perde nada de relevante nos fakes; risco: o `Requests` tem construtor com argumentos e o ArC precisa gerar o construtor sem argumentos do proxy. (b) manter `@Singleton` com `WHY:` acima de cada declaração: não muda nada, mas seis comentários repetidos para justificar algo que não é necessário. (c) `@Dependent`: cada ponto de injeção recebe outra instância e o estado deixa de ser compartilhado, o que quebra a razão de ser dos fakes.
+- **Escolhida**: (a) nos seis. **Por quê**: o padrão do repositório para fakes de teste Quarkus é `@Mock @ApplicationScoped` (`task`, `integration`, `access` e `board`), e não há razão técnica para o `@Singleton` aqui. Se a validação mostrar que o proxy do `Requests` não sobe, esse fake volta para `@Singleton` com `WHY:` e a decisão é reaberta neste relatório.
+- **Fonte**: `MigrationFakes.java:24-51`; `rg '@Mock' -A2 apps/backend` (os fakes de `task`, `integration` e `access` já usam `@ApplicationScoped`); `show_rule java:S9068`.
+
+##### Reabertura do S9068: o fake `Requests` volta para `@Singleton`, com `NOTE:` (java:S9068, 1 dos 6 achados)
+
+- **Questão**: a validação (`:run:test`) falhou na subida do Quarkus: `DeploymentException: It's not possible to automatically add a synthetic no-args constructor to an unproxyable bean class ... MigrationFakes$Requests`. A superclasse `InMemoryMigrationRequests` (`core/src/testFixtures`) só tem o construtor com três argumentos, então o `Requests` não aceita o proxy de um bean de escopo normal.
+- **Opções**: (a) `Requests` volta para `@Singleton` com um `NOTE:` em Javadoc acima da declaração, no mesmo formato dos fakes `InMemoryColumns` (`board`) e `InMemoryTasks` (`task`), que já justificam o `@Singleton` pelo mesmo motivo, e que o próprio Sonar aceita ("add a comment indicating why"); (b) dar ao `Requests` um construtor sem argumentos que chama `super(null, null, null)` só para o proxy: esconde um estado inválido (campos nulos) numa classe de teste e é código a mais para calar a regra; (c) mudar o `InMemoryMigrationRequests` para ter construtor sem argumentos: está em `apps/backend/run/core/**`, fora do meu escopo.
+- **Escolhida**: (a). **Por quê**: é o padrão que o repositório já usa para o mesmo caso, não esconde nada e não toca arquivo de outro dono. Os outros cinco fakes seguem em `@ApplicationScoped` (o `:run:test` só apontou o `Requests`, e o `:run-persistence:test` passou).
+- **Fonte**: `sonar-B-validacao.log` (erro do ArC em `Beans.cannotAddSyntheticNoArgsConstructor`); `apps/backend/board/src/test/.../InMemoryColumns.java:8-16` e `apps/backend/task/src/test/.../InMemoryTasks.java:20-23`.
+
+##### Referências de método no lugar de lambdas (java:S1612, 4 achados)
+
+- **Questão**: `card -> card.value()`, `run -> run.value()` e `from -> from.value()` em `MigrationBodies` (62, 95) e `RunResponse` (152, 153).
+- **Opções**: (a) `CardId::value` e `RunId::value`, com o import do tipo em `MigrationBodies` (o `RunResponse` já importa `RunId`); (b) deixar a lambda: o Sonar reprova e não há ganho.
+- **Escolhida**: (a). **Por quê**: troca equivalente, sem mudar comportamento; os tipos são os que o Sonar indicou.
+- **Fonte**: `sonar-lista-B.txt` (java:S1612); `MigrationBodies.java:62,95`; `RunResponse.java:152-153`.
+
+##### Import sem uso e campo sem uso (java:S1128 e java:S1068)
+
+- **Questão**: `MigrationBatchesResource` importa `MigrationBatchView` sem usar; `MigrationPlansResource` declara `CREATED = 201` sem usar.
+- **Opções**: (a) remover os dois; (b) manter o campo como documentação do status: o código já usa `RestResponse.Status.CREATED`, então o campo seria só ruído.
+- **Escolhida**: (a). **Por quê**: confirmado por `rg` que nenhum dos dois é referenciado no arquivo (o campo `CREATED` aparece só na declaração e como `RestResponse.Status.CREATED`).
+- **Fonte**: `rg -n CREATED MigrationPlansResource.java`; `rg -n MigrationBatchView MigrationBatchesResource.java` (só o import).
+
+##### Método `etag` e constante `ETAG` (java:S1845, BLOCKER)
+
+- **Questão**: em `MigrationIfMatch`, o método `etag(long)` e a constante `ETAG` diferem só pela caixa.
+- **Opções**: (a) renomear o método para `entityTag`, que diz o que ele devolve (o valor do cabeçalho, a revisão entre aspas) e deixa `ETAG` como o nome do cabeçalho, ao lado de `IF_MATCH`; (b) renomear a constante para `ETAG_HEADER`: quebra a simetria com `IF_MATCH` (também nome de cabeçalho) e obriga mudar quem usa a constante; (c) os dois: mudança maior sem ganho.
+- **Escolhida**: (a). **Por quê**: o escopo da mudança é um chamador (`MigrationPlansResource`) mais o teste `MigrationIfMatchTest`, ambos em `apps/backend/run/src`, e a constante continua simétrica a `IF_MATCH`.
+- **Fonte**: `rg 'etag\(|ETAG'` (chamadores: `MigrationPlansResource.java:98-99` e `MigrationIfMatchTest.java:38`).
+
+##### Lambda do `assertThrows` com várias chamadas (java:S5778)
+
+- **Questão**: `ProcessGraphsAdapterTest.java:70` (`anOtherFailureGoesThroughAsItIs`) tem `() -> adapter(client).find(WORKSPACE, VERSION).await().indefinitely()` dentro do `assertThrows(IllegalStateException.class, ...)`.
+- **Opções**: (a) montar `adapter(client).find(...).await()` antes (tipo `UniAwait<?>`) e passar `awaiting::indefinitely` ao `assertThrows`: sobra uma única chamada que pode lançar, a leitura do `Uni`, que é o que o teste quer provar; (b) montar só o `Uni` antes e manter `read.await().indefinitely()` na lambda: ainda são duas chamadas na lambda e o Sonar provavelmente reprova de novo; (c) trocar por try/catch: mais código e o mesmo problema.
+- **Escolhida**: (a), só no teste que o Sonar apontou (os outros dois `assertThrows` do arquivo têm a mesma forma, mas não foram apontados e ficam como estão, pela regra de escopo). **Por quê**: `Uni.await()` apenas cria o objeto de espera, sem assinar o `Uni`; a falha continua sendo entregue por `indefinitely()`, dentro do `assertThrows`, e o comportamento do teste não muda.
+- **Fonte**: `ProcessGraphsAdapterTest.java:65-74`; `show_rule java:S5778`.
+
+##### Padrão de registro em vez de variável de padrão (java:S6878, 2 achados)
+
+- **Questão**: `MigrationVerdicts.verdictEntry` usa `case RunMigrationVerdict.Migratable migratable -> ... migratable.entry() ... .warnings() ... .affectedTasks()` e `case NotMigratable blocked -> ... blocked.blocks()`.
+- **Opções**: (a) record pattern com todos os componentes: `case Migratable(var entry, var warnings, var affectedTasks)` e `case NotMigratable(var blocks)`; (b) manter a variável de padrão: o Sonar reprova.
+- **Escolhida**: (a). **Por quê**: os dois tipos são `record`s (`RunMigrationVerdict.java:13,22`), o Java 21 do build suporta o padrão de registro, e os componentes usados são os mesmos que os acessores devolvem, então o resultado não muda. Os nomes `entry`, `warnings`, `affectedTasks` e `blocks` não colidem com nada no método.
+- **Fonte**: `RunMigrationVerdict.java:13-29`; `MigrationVerdicts.java:63-73`; `build.gradle:54` (Java 21).
+
+##### Consumer Builder no pedido de gravação em transação (java:S6244)
+
+- **Questão**: `DynamoMigrationRequests.put(PutItemRequest)` monta um `Put.Builder` com `if`s e o entrega por `TransactWriteItem.builder().put(put.build())`.
+- **Opções**: (a) lambda com bloco dentro de `.put(builder -> { ... })`, com os `if`s dentro: o Consumer Builder, mas o corpo de decisões fica numa lambda; (b) extrair o preenchimento para um método estático de nome revelador (`fillPut(Put.Builder, PutItemRequest)`) e chamar `.put(builder -> fillPut(builder, request))`: mantém os `if`s num método com nome, no padrão do projeto de funções pequenas; (c) deixar como está: o Sonar reprova.
+- **Escolhida**: (b). **Por quê**: o Consumer Builder do SDK cria o `Put.builder()`, aplica o consumidor e chama `build()`, o mesmo resultado de hoje; o método com nome evita o bloco com condicionais dentro da lambda.
+- **Fonte**: `DynamoMigrationRequests.java:127-140`.
+
+##### Constante `PROCESS` em vez do literal (java:S1192)
+
+- **Questão**: `EventBodies.swapRequested` escreve `.put("processId", swap.processId())` com o literal que a constante `PROCESS` (`"processId"`) já define na linha 63.
+- **Opções**: (a) usar `PROCESS`; (b) deixar o literal: o Sonar reprova (CRITICAL).
+- **Escolhida**: (a). **Por quê**: mesma string, sem mudar o corpo do evento.
+- **Fonte**: `EventBodies.java:63,197`.
+
+##### Parâmetro posicional em variável local no smoke (shell:S7679, 5 achados)
+
+- **Questão**: `ssm_value` (33), `card_in_milestone_column` (218), `run_is_closed` (223) e `run_waits_on_step` (228, 229) usam `$1` e `$2` direto no corpo.
+- **Opções**: (a) `local` no começo de cada função, com o nome que o resto do script já usa para o mesmo conceito: `card` (igual a `open_task_of` e `approval_in_box_of`), `run` (já usado como nome de `--arg` do `jq`), `step` e `parameter`; (b) nomes mais longos (`card_id`, `run_ref`): mais descritivos, mas fogem do padrão do script; (c) reusar `run_id`: proibido, é variável global `readonly` (linha 14) e o `local` falharia.
+- **Escolhida**: (a). **Por quê**: o script usa `local card="$1"` nas funções irmãs; `card`, `run`, `step` e `parameter` não existem como variáveis globais (conferido com `rg`), então o escopo dinâmico do bash não faz a função esconder uma variável que `request` leia.
+- **Fonte**: `smoke-migration.sh:13-14,200,209,217-230`; `rg` dos nomes no script.
+
+##### Reduzir os 32 casos do `switch` de `EventBodies.of` para no máximo 30 (java:S1479)
+
+- **Questão**: o `switch (fact)` de `EventBodies.of` tem 32 casos; o limite do Sonar é 30. As quatro coisas que se pode fazer em Java 21 estão abaixo.
+- **Opções**: (a) criar sub-interfaces seladas em `RunFact` (por exemplo `AboutChild` para `ChildStarted`/`ChildClosed`/`ChildWithdrawn` e `AboutActivity` para as três de atividade, como o `AboutIncident` que já existe) e um `switch` aninhado por tema (`child(...)`, `activity(...)`): ganha o `switch` exaustivo checado pelo compilador nos dois níveis e a divisão por tema legível, mas exige editar `RunFact` (`apps/backend/run/core/**`, que não é do escopo do sonar-B); (b) dois `switch` em `EventBodies`, o primeiro com `default -> outros(fact)` e o segundo com `default -> throw`: fica dentro do meu escopo, mas perde a checagem de exaustividade em tempo de compilação, e um fato novo só falharia na execução; (c) padrão sem nome (`case RunPaused _, RunResumed _, ...`) para juntar os quatro fatos que só têm o `runId`: é Java 22, e o build usa Java 21; (d) extrair os corpos dos casos para métodos: não reduz o número de casos.
+- **Escolhida**: nenhuma por enquanto. (a) é a recomendada e depende de autorização do orquestrador para editar `RunFact.java`; (b) e (c) estão descartadas pelos motivos acima. A correção fica PARADA e entra no retorno como pendência.
+- **Por quê**: a regra da tarefa manda parar quando a correção exige arquivo de outro dono, e a alternativa dentro do escopo (b) troca uma garantia do compilador por um erro em tempo de execução.
+- **Fonte**: `EventBodies.java:85-170` (32 casos contados), `RunFact.java:27,34` (só o `AboutIncident` é sub-interface), `build.gradle:54` (Java 21).
+
+**Origem**: `decisoes-sonar-B.md` (sonar-B).
+
+#### `java:S1479` em `EventBodies` (switch com 32 casos): decisão do orquestrador (20/12 02:03, antes de editar)
+
+- **Questão**: o sonar-B parou nesse achado porque a correção toca `RunFact.java` (do `run-core`, de outro dono na rodada). Os dois agentes já tinham encerrado, então a correção é minha, sem cruzar lista com ninguém. A entrega acrescentou quatro fatos ao switch (`RunMigrated`, `MigrationRequested`, `MigrationAborted` e `MigrationSwapRequested`), e foi isso que passou o limite de 30 casos.
+- **Opções**: (a) a proposta do sonar-B: sub-interfaces seladas `AboutChild` e `AboutActivity` para seis fatos que já existiam (mexe em fatos fora da entrega para pagar uma conta que a entrega abriu); (b) dois switches com `default -> throw` (perde a exaustividade checada pelo compilador, a garantia de que um fato novo não fica sem corpo); (c) uma sub-interface selada `AboutMigration` para os quatro fatos da migração, no molde do `AboutIncident` que já existe, com o switch aninhado `migration(AboutMigration)`; o switch principal cai de 32 para 29 casos e continua exaustivo. **Escolhida**: (c). **Por quê**: agrupa pelo conceito de domínio que a entrega criou, repete o padrão do repositório e não toca fato antigo; qualquer outro `switch` sobre os fatos folha continua compilando, porque a selagem é transitiva. **Fonte**: `/tmp/claude-1000/s/931799186370/scratchpad/retorno-sonar-B.md` (pendência e proposta), `RunFact.java` (`AboutIncident`), `EventBodies.java:86`.
+#### Gate local depois das correções do Sonar e commits das correções (20/12 02:48)
+
+- **Gate sobre a árvore com as correções**, um alvo por vez, pela trava e pelo `heavy-run`, com `EXIT=` dentro de cada comando: `nx sync:check`, `nx affected -t lint` e `-t typecheck` EXIT=0; `nx affected -t test` (28 projetos e 258 tarefas) EXIT=0; o Gradle completo com `-Pcoverage` (`test`, `jacocoTestCoverageVerification`, `spotlessCheck`) EXIT=0, BUILD SUCCESSFUL em 9 min 35 s; e2e completo no Chromium, 322 testes, EXIT=0; `nx affected -t build` (28 projetos) EXIT=0 na segunda rodada. O `format:check` reprovou só o relatório (linha em branco depois dos títulos que acrescentei), corrigido com `biome format --write` e repetido: EXIT=0, mais `check-instructions` EXIT=0. Os agentes validaram a parte deles (sonar-A: 380 testes do `run-core` e 303 do `run-worker`; sonar-B: 180 do `run` e 147 do `run-persistence`); os meus (`board`, `task` e painel): Gradle dos cinco módulos EXIT=0 e 65 testes do painel em `processos/migracoes`.
+- **A primeira rodada do `build` falhou (EXIT=1)**. **Questão**: o `nx affected -t build` com o paralelismo padrão reprovou com `Failed to read ...packages/outbox/build/libs/outbox-0.1.0-SNAPSHOT.jar` (dois Gradle do lote Nx escrevendo e lendo o mesmo jar) e trouxe, na saída reaproveitada do cache, um `spotlessJavaCheck` do `integration-persistence` de um lote antigo (o arquivo atual já está formatado, `git diff origin/main` vazio). **Opções**: (a) tratar como defeito do código e mexer em arquivo da entrega 10; (b) repetir a suíte inteira; (c) repetir só o alvo `build` com `--parallel=1`, como a entrega 10 fez (31 projetos), por ser disputa entre processos Gradle e não falha do código. **Escolhida**: (c): EXIT=0, "Successfully ran target build for 28 projects". **Por quê**: a causa é a escrita concorrente do jar, o arquivo apontado não tem alteração, e a regra `resource-safety` proíbe repetir a suíte inteira por falha que não é do código. **Fonte**: `gate2-7-build.log`, `gate2-7b-build.log`, `git diff origin/main -- packages/integration-persistence` (vazio). Fica registrado como sugestão: rodar o `build` do gate com `--parallel=1` no `local-ci-first`.
+- **Commits das correções**. **Opções**: (a) um commit só; (b) um por projeto, como no PR 44 ("clear the sonar findings"). **Escolhida**: (b), na ordem das dependências (`board-core`, `board-consumer`, `run-core`, `run-worker`, `run-persistence`, `run`, `task-core`, `task-consumer`, `task`, `backoffice`) e o relatório por último. O do `board-core` leva o prefixo `fix`, porque corrige o defeito de contrato achado pelo analisador; os outros são `refactor`.
