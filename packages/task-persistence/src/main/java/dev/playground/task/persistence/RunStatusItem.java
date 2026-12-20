@@ -10,6 +10,7 @@ import dev.playground.task.core.domain.model.RunStatus;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 
@@ -34,6 +35,8 @@ final class RunStatusItem {
   private static final String CLOSED = "runClosed";
   private static final String CLOSED_VERSION = "closedVersion";
   private static final String REVISION = "revision";
+  private static final String PREDECESSOR = "predecessorRunId";
+  private static final String MIGRATED_TO = "migratedToRunId";
 
   private RunStatusItem() {
   }
@@ -55,15 +58,27 @@ final class RunStatusItem {
     item.put(CLOSED, AttributeValue.fromBool(status.closed()));
     item.put(CLOSED_VERSION, number(status.closedVersion()));
     item.put(REVISION, number(stored.value()));
+    status.predecessor().ifPresent(
+        previous -> item.put(PREDECESSOR, text(previous.value())));
+    status.migratedTo().ifPresent(
+        successor -> item.put(MIGRATED_TO, text(successor.value())));
     return item;
   }
 
+  /** Os campos da migração faltam em registro gravado antes dela. */
   static RunStatus toStatus(Map<String, AttributeValue> item) {
     RunPause pause = new RunPause(item.get(PAUSED).bool(),
         Long.parseLong(item.get(PAUSE_VERSION).n()));
     return new RunStatus(new RunId(item.get(RUN).s()), pause,
         item.get(CLOSED).bool(), Long.parseLong(item.get(CLOSED_VERSION).n()),
-        new Revision(Long.parseLong(item.get(REVISION).n())));
+        new Revision(Long.parseLong(item.get(REVISION).n())),
+        runIdOf(item, PREDECESSOR), runIdOf(item, MIGRATED_TO));
+  }
+
+  private static Optional<RunId> runIdOf(Map<String, AttributeValue> item,
+      String name) {
+    return Optional.ofNullable(item.get(name)).map(AttributeValue::s)
+        .map(RunId::new);
   }
 
   /** Grava o registro inteiro, só se a revisão gravada ainda for a lida. */

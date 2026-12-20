@@ -12,6 +12,7 @@ import dev.playground.task.core.domain.model.TaskFact.TaskExpired;
 import dev.playground.task.core.domain.model.TaskFact.TaskOpened;
 import dev.playground.task.core.domain.model.TaskFact.TaskReleased;
 import dev.playground.task.core.domain.model.TaskFact.TaskReopened;
+import dev.playground.task.core.domain.model.TaskFact.TaskInherited;
 import dev.playground.task.core.domain.model.TaskFact.TaskSuperseded;
 import dev.playground.task.core.domain.model.TaskFact.TaskUnclaimed;
 
@@ -41,8 +42,10 @@ final class EventBodies {
       case TaskReleased released -> task(released).put(RUN_VERSION,
           released.runVersion());
       case TaskReopened reopened -> reopened(reopened);
-      case TaskSuperseded superseded -> task(superseded).put("reason",
-          superseded.reason());
+      case TaskSuperseded superseded -> superseded(superseded);
+      case TaskInherited inherited -> task(inherited)
+          .put("predecessorId", inherited.predecessor())
+          .put("assignee", inherited.assignee());
       case TaskClosed closed -> task(closed);
       case TaskClaimed claimed -> task(claimed);
       case TaskUnclaimed unclaimed -> task(unclaimed);
@@ -65,6 +68,13 @@ final class EventBodies {
         .put("processId", opened.processId())
         .put("processVersion", opened.processVersion())
         .put(STEP, opened.step()).put("stepName", opened.stepName());
+  }
+
+  private static ObjectNode superseded(TaskSuperseded superseded) {
+    ObjectNode body = task(superseded).put("reason", superseded.reason());
+    superseded.successor().ifPresent(
+        successor -> body.put("successorId", successor));
+    return body;
   }
 
   private static ObjectNode reopened(TaskReopened reopened) {
