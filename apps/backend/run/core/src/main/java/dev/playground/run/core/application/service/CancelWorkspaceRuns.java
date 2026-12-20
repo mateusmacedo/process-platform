@@ -44,6 +44,7 @@ public final class CancelWorkspaceRuns {
 
   static final String REASON = "O workspace foi excluído";
 
+  static final String IN_MIGRATION = "Há execução em migração: o cancelamento volta a ser entregue depois.";
   private static final List<Lifecycle> OPEN = List.of(Lifecycle.ACTIVE,
       Lifecycle.PAUSED);
 
@@ -69,8 +70,11 @@ public final class CancelWorkspaceRuns {
         .flatMap(ids -> Multi.createFrom().iterable(ids).onItem()
             .transformToUni(id -> cancel(command, id)).merge(CONCURRENCY)
             .collect().asList())
-        .map(results -> (int) results.stream().filter(Boolean::booleanValue)
-            .count());
+        .flatMap(outcomes -> outcomes.contains(Outcome.IN_MIGRATION)
+            ? Uni.createFrom().failure(RunError.migrationInProgress(
+                IN_MIGRATION))
+            : Uni.createFrom().item((int) outcomes.stream()
+                .filter(outcome -> outcome == Outcome.CANCELLED).count()));
   }
 
   private Uni<List<RunId>> openRuns(WorkspaceId workspace) {
@@ -95,7 +99,7 @@ public final class CancelWorkspaceRuns {
     });
   }
 
-  private Uni<Boolean> cancel(Command command, RunId id) {
+  private Uni<Outcome> cancel(Command command, RunId id) {
     WorkspaceId workspace = command.workspace();
     CommandContext context = perRun(command.context(), id);
     return RunWrites.retrying(() -> RunLookup.require(runs, workspace, id)
@@ -103,9 +107,29 @@ public final class CancelWorkspaceRuns {
           Change<ProcessRun> change = run.requestCancellation(
               Optional.of(REASON), authorship(command));
           return RunWrites.save(runs, workspace, change, context)
-              .replaceWith(!change.isEmpty());
+              .replaceWith(change.isEmpty()
+                  ? Outcome.IGNORED
+                  : Outcome.CANCELLED);
         }))
-        .onFailure(CancelWorkspaceRuns::isClosed).recoverWithItem(false);
+        .onFailure(CancelWorkspaceRuns::isClosed)
+        .recoverWithItem(Outcome.IGNORED)
+        .onFailure(CancelWorkspaceRuns::isInMigration)
+        .recoverWithItem(Outcome.IN_MIGRATION);
+  }
+
+  /**
+   * O que aconteceu a uma execução: cancelada, já encerrada, ou em migração
+   * (o pedido de cancelamento é recusado e o evento volta a ser entregue).
+   */
+  private enum Outcome {
+    CANCELLED,
+    IGNORED,
+    IN_MIGRATION
+  }
+
+  private static boolean isInMigration(Throwable failure) {
+    return failure instanceof RunError error
+        && error.code() == RunError.Code.MIGRATION_IN_PROGRESS;
   }
 
   private static boolean isClosed(Throwable failure) {

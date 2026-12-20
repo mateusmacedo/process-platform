@@ -64,6 +64,8 @@ public final class ForwardIntervention {
           command.context());
       case PAUSE -> engine.pause(run);
       case RESUME -> engine.resume(run);
+      case MIGRATE -> Uni.createFrom().failure(new IllegalStateException(
+          "o pedido de migração não é encaminhado por esta rota"));
     };
   }
 }

@@ -5,16 +5,20 @@ import static dev.playground.run.core.RunSamples.RUN;
 import static dev.playground.run.core.RunSamples.WORKSPACE;
 import static dev.playground.run.core.RunSamples.activeRun;
 import static dev.playground.run.core.RunSamples.await;
+import static dev.playground.run.core.RunSamples.byAna;
 import static dev.playground.run.core.RunSamples.bySystem;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.playground.run.core.domain.model.Actor;
+import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.EngineState;
 import dev.playground.run.core.domain.model.Lifecycle;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunFact;
+import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import java.util.List;
 import java.util.Optional;
@@ -65,6 +69,23 @@ class ReconcileRunTest {
     ProcessRun closed = activeRun().reconcile(TERMINATED, bySystem("evt-x"))
         .state();
     runs.put(WORKSPACE, closed);
+
+    assertFalse(reconcile(WORKSPACE));
+    assertEquals(List.of(), engine.calls());
+    assertEquals(0, runs.writes());
+  }
+
+  @Test
+  void aRunMigratedAwayIsNotClosedAsFailedWhenTheEngineTerminatesIt() {
+    ProcessRun migrated = activeRun()
+        .reconcile(new EngineState.Paused(), bySystem("evt-paused")).state()
+        .requestMigration(byAna("k-migrate")).state()
+        .closeMigrated(new RunId("run-new"), 2,
+            new ActivationId("act-1"), Actor.system(), "mig-1",
+            bySystem("evt-migrated"))
+        .state();
+    runs.put(WORKSPACE, migrated);
+    engine.describeAs(TERMINATED);
 
     assertFalse(reconcile(WORKSPACE));
     assertEquals(List.of(), engine.calls());

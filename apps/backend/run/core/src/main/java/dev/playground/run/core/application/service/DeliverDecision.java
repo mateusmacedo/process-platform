@@ -1,10 +1,12 @@
 package dev.playground.run.core.application.service;
 
+import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Decision;
 import dev.playground.run.core.domain.model.DecisionVerdict;
 import dev.playground.run.core.domain.model.DecisionVerdict.Accepted;
 import dev.playground.run.core.domain.model.DecisionVerdict.Rejected;
+import dev.playground.run.core.domain.model.Intervention;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
@@ -47,6 +49,8 @@ public final class DeliverDecision {
     }
   }
 
+  private static final String MIGRATION_IN_PROGRESS = "A execução está sendo migrada.";
+
   private final Runs runs;
   private final RunTimeline timeline;
   private final ExecutionEngine engine;
@@ -70,6 +74,10 @@ public final class DeliverDecision {
   private Uni<DecisionVerdict> verdictOn(ProcessRun run, Command command) {
     if (run.isClosed()) {
       return onClosedRun(command);
+    }
+    if (run.awaits(Intervention.Kind.MIGRATE)) {
+      return Uni.createFrom().failure(
+          RunError.migrationInProgress(MIGRATION_IN_PROGRESS));
     }
     return engine.deliver(run, command.decision(), command.context().key())
         .call(verdict -> recorded(verdict, command));
