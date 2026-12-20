@@ -15,6 +15,7 @@ import dev.playground.outbox.MetricLines;
 import dev.playground.task.core.application.service.ApplyDecisionRejection;
 import dev.playground.task.core.application.service.BlockRunTasks;
 import dev.playground.task.core.application.service.CloseRunTasks;
+import dev.playground.task.core.application.service.SupersedeMigratedTasks;
 import dev.playground.task.core.application.service.CompleteDelegatedTask;
 import dev.playground.task.core.application.service.InMemoryTasks;
 import dev.playground.task.core.application.service.OpenTask;
@@ -56,7 +57,8 @@ class CommandsHandlerOrderTest {
       new OpenTask(tasks, CLOCK), new BlockRunTasks(tasks, CLOCK),
       new ReleaseRunTasks(tasks, CLOCK),
       new ApplyDecisionRejection(tasks, CLOCK), new CloseRunTasks(tasks, CLOCK),
-      new CompleteDelegatedTask(tasks, CLOCK), new WithdrawTask(tasks, CLOCK)) {
+      new CompleteDelegatedTask(tasks, CLOCK), new WithdrawTask(tasks, CLOCK),
+      new SupersedeMigratedTasks(tasks, CLOCK)) {
 
     @Override
     public Uni<Void> apply(InboxMessage message) {

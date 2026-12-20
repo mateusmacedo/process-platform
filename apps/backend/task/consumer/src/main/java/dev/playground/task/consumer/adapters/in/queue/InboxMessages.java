@@ -6,6 +6,7 @@ import dev.playground.task.core.application.service.CloseRunTasks;
 import dev.playground.task.core.application.service.CompleteDelegatedTask;
 import dev.playground.task.core.application.service.OpenTask;
 import dev.playground.task.core.application.service.ReleaseRunTasks;
+import dev.playground.task.core.application.service.SupersedeMigratedTasks;
 import dev.playground.task.core.application.service.WithdrawTask;
 import dev.playground.task.core.domain.model.ActivationId;
 import dev.playground.task.core.domain.model.HumanTask;
@@ -34,6 +35,7 @@ public class InboxMessages {
   static final String RUN_CLOSED = "run.closed.v1";
   static final String COMPLETION_REQUESTED = "task.completion-requested.v1";
   static final String TASK_WITHDRAWN = "task.withdrawn.v1";
+  static final String RUN_MIGRATED = "run.migrated.v1";
   private static final Logger LOG = Logger.getLogger(InboxMessages.class);
 
   private final OpenTask openTask;
@@ -43,13 +45,17 @@ public class InboxMessages {
   private final CloseRunTasks closeRunTasks;
   private final CompleteDelegatedTask completeDelegatedTask;
   private final WithdrawTask withdrawTask;
+  private final SupersedeMigratedTasks supersedeMigratedTasks;
 
   public InboxMessages(OpenTask openTask, BlockRunTasks blockRunTasks,
       ReleaseRunTasks releaseRunTasks,
       ApplyDecisionRejection applyDecisionRejection,
       CloseRunTasks closeRunTasks,
       CompleteDelegatedTask completeDelegatedTask,
-      WithdrawTask withdrawTask) {
+      WithdrawTask withdrawTask,
+      SupersedeMigratedTasks supersedeMigratedTasks) {
+    this.supersedeMigratedTasks = Objects
+        .requireNonNull(supersedeMigratedTasks, "supersedeMigratedTasks");
     this.openTask = Objects.requireNonNull(openTask, "openTask");
     this.blockRunTasks = Objects.requireNonNull(blockRunTasks,
         "blockRunTasks");
@@ -97,6 +103,12 @@ public class InboxMessages {
               taskOf(message), runOf(message),
               new ActivationId(message.text("activationId")),
               withdrawalOf(message), message.context()))
+          .replaceWithVoid();
+      case RUN_MIGRATED -> supersedeMigratedTasks
+          .execute(new SupersedeMigratedTasks.Command(message.workspace(),
+              runOf(message), new RunId(message.text("migratedTo")),
+              new ActivationId(message.text("activationId")),
+              message.aggregateVersion(), message.context()))
           .replaceWithVoid();
       default -> Uni.createFrom().failure(new IllegalArgumentException(
           "tipo de mensagem sem caso de uso no task: " + message.type()));
