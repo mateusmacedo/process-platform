@@ -7,6 +7,7 @@ import dev.playground.task.core.application.service.CloseRunTasks;
 import dev.playground.task.core.application.service.CompleteDelegatedTask;
 import dev.playground.task.core.application.service.OpenTask;
 import dev.playground.task.core.application.service.ReleaseRunTasks;
+import dev.playground.task.core.application.service.SupersedeMigratedTasks;
 import dev.playground.task.core.application.service.WithdrawTask;
 import dev.playground.task.core.domain.port.out.Tasks;
 import dev.playground.task.persistence.TableName;
@@ -73,6 +74,12 @@ public class UseCases {
   @ApplicationScoped
   CloseRunTasks closeRunTasks(Tasks tasks, Clock clock) {
     return new CloseRunTasks(tasks, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  SupersedeMigratedTasks supersedeMigratedTasks(Tasks tasks, Clock clock) {
+    return new SupersedeMigratedTasks(tasks, clock);
   }
 
   @Produces

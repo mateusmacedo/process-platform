@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.task.core.application.service.ApplyDecisionRejection;
 import dev.playground.task.core.application.service.BlockRunTasks;
 import dev.playground.task.core.application.service.CloseRunTasks;
+import dev.playground.task.core.application.service.SupersedeMigratedTasks;
 import dev.playground.task.core.application.service.CompleteDelegatedTask;
 import dev.playground.task.core.application.service.InMemoryTasks;
 import dev.playground.task.core.application.service.OpenTask;
@@ -66,7 +67,8 @@ class CommandsHandlerTest {
           new ApplyDecisionRejection(tasks, CLOCK),
           new CloseRunTasks(tasks, CLOCK),
           new CompleteDelegatedTask(tasks, CLOCK),
-          new WithdrawTask(tasks, CLOCK)));
+          new WithdrawTask(tasks, CLOCK),
+          new SupersedeMigratedTasks(tasks, CLOCK)));
 
   private List<String> failedIn(byte[] batch, Context context)
       throws IOException {
@@ -390,6 +392,22 @@ class CommandsHandlerTest {
         rejected("run_closed"))));
 
     assertEquals(TaskState.SUPERSEDED, stateOf(TASK));
+  }
+
+  @Test
+  void supersedesTheOpenTaskWhenTheRunMigratesToANewVersion()
+      throws IOException {
+    failedIn(batch(dispatch("evt-1", "token-1")));
+    ObjectNode migration = ofRun().put("migratedTo", "r-2")
+        .put("activationId", "token-1");
+
+    assertEquals(List.of(), failedIn(batch(
+        ofTheRun("run.migrated.v1", "evt-6", 15, migration))));
+
+    HumanTask superseded = tasks.get(WORKSPACE, TASK);
+    assertEquals(TaskState.SUPERSEDED, superseded.state());
+    assertEquals(Optional.of(new TaskId("r-2.token-1")),
+        superseded.successor());
   }
 
   @Test
