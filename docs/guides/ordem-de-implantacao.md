@@ -29,6 +29,8 @@ O frontend Next é um serviço de L4 (Lambda `webApps` ou container). O CloudFro
 
 As regras do barramento de domínio que entregam na `integration-inbox` são as de `card.created.v1`, `card.moved.v1`, `task.decided.v1` e `run.closed.v1`. As duas últimas também entregam nas filas de entrada de `run`, `task` e `board`. Duas regras partem do próprio `integration`, pela outbox do `integration-consumer`, para a entrada externa: `card.create-requested.v1` entrega na `board-inbox` e `run.external-signal-requested.v1`, na `run-inbox`.
 
+As mensagens da migração de execuções entre versões seguem a mesma ordem: os consumidores (`run`, `board` e `task`) são implantados antes do roteamento, e o roteamento antes do produtor. `run.migrate-requested.v1` e `card.run-swapped.v1` entregam na `run-inbox`; `card.run-swap-requested.v1` entrega na `board-inbox`; `run.migrated.v1` entrega na `task-inbox`. A `integration` fica de fora dessas mensagens. Quem lê a tabela do `run` (a API, o `run-consumer` e o `run-worker`) é implantado antes de quem grava o ciclo de vida `closed` com a causa `migrated` e o pedido pendente `MIGRATE`: o `RunTable` recusa valor desconhecido na leitura, então desfazer o escritor depois da primeira migração derruba a listagem do espaço, e o caminho de volta é voltar o leitor junto.
+
 ## A ordem
 
 ```text
