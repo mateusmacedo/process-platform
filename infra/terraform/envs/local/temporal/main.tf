@@ -10,7 +10,7 @@ locals {
 
   required_parameters = toset([
     "platform/public-subnets/ids",
-    "platform/services-security-group/id",
+    "platform/temporal-security-group/id",
     "platform/ecs-cluster/arn",
     "platform/service-discovery-namespace/id",
     "platform/service-discovery-namespace/name",
@@ -51,17 +51,18 @@ data "aws_ssm_parameters_by_path" "contract" {
 }
 
 locals {
-  # NOTE: o provider marca values como sensível por cobrir SecureString; o
-  # contrato só tem String com identificadores.
-  contract_values = nonsensitive(data.aws_ssm_parameters_by_path.contract.values)
-
+  # NOTE: o provider marca values como sensível por cobrir SecureString; a marca
+  # sai só das chaves que este env usa, todas String com identificadores.
   contract = {
     for index, name in data.aws_ssm_parameters_by_path.contract.names :
-    trimprefix(name, "${local.ssm_prefix}/") => local.contract_values[index]
+    trimprefix(name, "${local.ssm_prefix}/") => nonsensitive(data.aws_ssm_parameters_by_path.contract.values[index])
+    if contains(local.required_parameters, trimprefix(name, "${local.ssm_prefix}/"))
   }
 
-  server_tag      = regex("^[^@]+:([^:@]+)@", var.server_image)[0]
-  admin_tools_tag = regex("^[^@]+:([^:@]+)@", var.admin_tools_image)[0]
+  # NOTE: a tag do espelho é a de origem com os 12 primeiros caracteres do
+  # digest, a mesma regra do tools/container/image.sh mirror-floci.
+  server_tag      = join("-", regex("^[^@]+:([^:@]+)@sha256:([a-f0-9]{12})", var.server_image))
+  admin_tools_tag = join("-", regex("^[^@]+:([^:@]+)@sha256:([a-f0-9]{12})", var.admin_tools_image))
 }
 
 # Servidor do Temporal (ADR 0029), no L4, antes dos workers do env services,
@@ -76,7 +77,7 @@ module "temporal" {
 
   cluster_arn        = local.contract["platform/ecs-cluster/arn"]
   subnet_ids         = split(",", local.contract["platform/public-subnets/ids"])
-  security_group_ids = [local.contract["platform/services-security-group/id"]]
+  security_group_ids = [local.contract["platform/temporal-security-group/id"]]
   assign_public_ip   = true
 
   server_image      = "${local.contract["temporal-server/ecr-repository/url"]}:${local.server_tag}"

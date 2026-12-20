@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Espelha no ECR do Floci (L3) as imagens oficiais do Temporal fixadas em
-# images.auto.tfvars, com a tag de origem, antes do apply deste env.
+# images.auto.tfvars, com a tag de origem e o começo do digest, antes do apply
+# deste env.
 set -euo pipefail
 
 env_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

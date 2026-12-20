@@ -92,6 +92,7 @@
           "pnpm nx run infra-local-platform:smoke",
           "pnpm nx run infra-local-data:apply",
           "pnpm nx run infra-local-temporal:apply",
+          "pnpm nx run infra-local-temporal:smoke",
           "pnpm nx run infra-local-services:apply",
           "pnpm nx run infra-local-services:smoke"
         ]
