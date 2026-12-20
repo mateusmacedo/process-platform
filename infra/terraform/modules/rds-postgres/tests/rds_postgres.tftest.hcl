@@ -1,7 +1,5 @@
 mock_provider "aws" {}
 
-mock_provider "random" {}
-
 variables {
   name                       = "playground-local-temporal"
   vpc_id                     = "vpc-123"
@@ -36,6 +34,20 @@ run "private_encrypted_and_protected_by_default" {
   assert {
     condition     = aws_db_instance.this.backup_retention_period == 7
     error_message = "O backup automático guarda 7 dias por padrão."
+  }
+}
+
+run "password_only_through_write_only_attributes" {
+  command = plan
+
+  assert {
+    condition     = aws_db_instance.this.password == null && aws_db_instance.this.password_wo_version == 1
+    error_message = "A senha chega ao banco só pelo atributo só de escrita, na versão 1."
+  }
+
+  assert {
+    condition     = aws_secretsmanager_secret_version.master.secret_string == null && aws_secretsmanager_secret_version.master.secret_string_wo_version == 1
+    error_message = "A senha chega ao segredo só pelo atributo só de escrita, na mesma versão."
   }
 }
 
