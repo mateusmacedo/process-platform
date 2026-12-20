@@ -15,14 +15,16 @@ contract_value() {
     --name "/playground/local/${region}/${contract_path}" --query Parameter.Value --output text
 }
 
-temporal_address="$(contract_value temporal/frontend/address)"
+repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
+temporal_address="$(bash "${repo_root}/infra/local/scripts/temporal-address.sh")"
 temporal_namespace="$(contract_value temporal/namespace/name)"
 table_name="$(contract_value activity-worker/table/name)"
 secret_prefix="$(contract_value process/connections-secret-prefix/name)"
 sender_address="$(contract_value platform/ses/sender-address)"
 
-# WHY: na rede playground-floci, o Floci e o Temporal atendem pelo nome do
-# serviço do compose; o endereço do Temporal no contrato já é o da rede. A
+# WHY: na rede playground-floci, o Floci atende pelo nome do serviço do compose;
+# o Temporal, pelo IP da tarefa do ECS (temporal-address.sh), porque o nome do
+# contrato, no Cloud Map, só resolve pelo DNS da VPC. A
 # lista de destinos internos do conector HTTP só existe aqui, no local, e o
 # worker só a aceita com STAGE=local.
 cat <<EOF
