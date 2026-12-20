@@ -23,7 +23,6 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -43,6 +42,7 @@ public class InboxCommands implements Inbox {
   static final String RUN_CLOSED = "run.closed.v1";
   static final String TASK_DECIDED = "task.decided.v1";
   static final String RUN_SWAP_REQUESTED = "card.run-swap-requested.v1";
+  private static final String CARD_ID = "cardId";
 
   private final ApplyMilestone applyMilestone;
   private final CloseCardRun closeCardRun;
@@ -106,7 +106,7 @@ public class InboxCommands implements Inbox {
   private Uni<Handling> swapRun(InboxMessage message) {
     return Uni.createFrom()
         .item(() -> new SwapCardRun.Command(deliveryOf(message),
-            new CardRunning.Swap(new CardId(required(message, "cardId")),
+            new CardRunning.Swap(new CardId(required(message, CARD_ID)),
                 new RunId(required(message, "fromRunId")),
                 new RunId(required(message, "toRunId")),
                 new ProcessVersionRef(required(message, "processId"),
@@ -128,7 +128,7 @@ public class InboxCommands implements Inbox {
     return Uni.createFrom()
         .item(() -> new ApplyMilestone.Command(deliveryOf(message),
             new RunId(message.text("runId")),
-            new CardId(message.text("cardId")),
+            new CardId(message.text(CARD_ID)),
             required(message, "milestone"), message.aggregateVersion()))
         .flatMap(applyMilestone::execute);
   }
@@ -159,7 +159,7 @@ public class InboxCommands implements Inbox {
     return Uni.createFrom()
         .item(() -> new CloseCardRun.Command(deliveryOf(message),
             new RunId(message.text("runId")),
-            new CardId(message.text("cardId")),
+            new CardId(message.text(CARD_ID)),
             RunCause.of(message.text("cause"))
                 .orElseThrow(() -> new MalformedMessage(
                     "causa de encerramento desconhecida"))))
