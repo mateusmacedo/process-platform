@@ -1,0 +1,99 @@
+package dev.playground.run.core.domain.model;
+
+import dev.playground.process.graph.domain.model.Branch;
+import dev.playground.process.graph.domain.model.Duration;
+import dev.playground.process.graph.domain.model.Edge;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.Ports;
+import dev.playground.process.graph.domain.model.StepField;
+import java.util.List;
+
+/** Grafos mínimos das versões de teste da migração. */
+final class MigrationTestGraphs {
+
+  private MigrationTestGraphs() {
+  }
+
+  /** Início, uma tarefa humana, Fim. */
+  static Graph humanTask() {
+    return line(task("t1"));
+  }
+
+  /** Abertura paralela com duas tarefas que se juntam antes do Fim. */
+  static Graph parallel() {
+    Node split = Node.of("p", NodeKind.PARALLEL_SPLIT, "Abertura paralela")
+        .with(NodeField.BRANCHES, List.of(Branch.named("a", "Ramo a"),
+            Branch.named("b", "Ramo b")));
+    Node join = Node.of("j", NodeKind.PARALLEL_JOIN, "Junção paralela");
+    return Graph.of(List.of(start(), split, task("ta"), task("tb"), join,
+        end()),
+        List.of(link("s", "p"), link("p", "a", "ta"),
+            link("p", "b", "tb"), link("ta", "j"), link("tb", "j"),
+            link("j", "e")));
+  }
+
+  /** Um subprocesso com uma tarefa dentro: a tarefa é "sub/in" no pai. */
+  static Graph subprocess() {
+    Graph inner = Graph.of(List.of(
+        Node.of("is", NodeKind.START, "Início"),
+        task("in"),
+        Node.of("ie", NodeKind.END, "Fim")
+            .with(NodeField.OUTCOME, "completed")),
+        List.of(link("is", "in"), link("in", "ie")));
+    return line(Node.of("sub", NodeKind.SUBPROCESS, "Subprocesso")
+        .with(NodeField.PROCESS, inner));
+  }
+
+  /** Início, uma tarefa com um campo número obrigatório, Fim. */
+  static Graph form() {
+    return line(task("t1").with(NodeField.FIELDS, List.of(
+        new StepField("q", "Campo q", "number", true, null, null, null))));
+  }
+
+  /** Início, um temporizador de duas horas, Fim. */
+  static Graph timer() {
+    return line(Node.of("t1", NodeKind.TIMER, "Espera")
+        .with(NodeField.DURATION, new Duration(2, "hours")));
+  }
+
+  /** Início, uma espera por sinal com o evento "evento-x", Fim. */
+  static Graph signal() {
+    return line(Node.of("t1", NodeKind.WAIT_EVENT, "Sinal")
+        .with(NodeField.EVENT_NAME, "evento-x"));
+  }
+
+  /** Início, um nó de junção (não espera), Fim. */
+  static Graph merge() {
+    return line(Node.of("t1", NodeKind.MERGE, "Convergência"));
+  }
+
+  private static Node task(String id) {
+    return Node.of(id, NodeKind.TASK, "Tarefa " + id);
+  }
+
+  private static Node start() {
+    return Node.of("s", NodeKind.START, "Início");
+  }
+
+  private static Node end() {
+    return Node.of("e", NodeKind.END, "Fim")
+        .with(NodeField.OUTCOME, "completed");
+  }
+
+  private static Graph line(Node middle) {
+    return Graph.of(List.of(start(), middle, end()),
+        List.of(link("s", middle.id()), link(middle.id(), "e")));
+  }
+
+  private static Edge link(String source, String target) {
+    return link(source, Ports.SINGLE_OUTPUT, target);
+  }
+
+  private static Edge link(String source, String port, String target) {
+    return new Edge(source + "-" + port + "-" + target, source, port, target,
+        Ports.INPUT, null);
+  }
+}

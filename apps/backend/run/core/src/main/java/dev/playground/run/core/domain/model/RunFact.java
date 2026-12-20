@@ -237,11 +237,74 @@ public sealed interface RunFact {
 
   record RunStarted(Occurrence occurrence, String cardId, String boardId,
       String processId, int processVersion, String bindingKey,
-      int bindingVersion, String trigger) implements RunFact {
+      int bindingVersion, String trigger, Optional<String> migratedFrom)
+      implements
+        RunFact {
+
+    public RunStarted(Occurrence occurrence, String cardId, String boardId,
+        String processId, int processVersion, String bindingKey,
+        int bindingVersion, String trigger) {
+      this(occurrence, cardId, boardId, processId, processVersion, bindingKey,
+          bindingVersion, trigger, Optional.empty());
+    }
 
     @Override
     public String type() {
       return "run.started.v1";
+    }
+  }
+
+  /** O pedido de migração ficou pendente na execução pausada. */
+  record MigrationRequested(Occurrence occurrence) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.migration-requested.v1";
+    }
+  }
+
+  /** O pedido de migração pendente foi desfeito antes do ponto sem volta. */
+  record MigrationAborted(Occurrence occurrence) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.migration-aborted.v1";
+    }
+  }
+
+  /**
+   * O pedido de troca da reserva do cartão para a execução nova, que o
+   * {@code board} responde com {@code card.run-swapped.v1}.
+   */
+  record MigrationSwapRequested(Occurrence occurrence, String migrationId,
+      String cardId, String boardId, String fromRunId, String toRunId,
+      String processId, int toVersion, List<String> milestoneKeys)
+      implements
+        RunFact {
+
+    public MigrationSwapRequested {
+      milestoneKeys = List.copyOf(milestoneKeys);
+    }
+
+    @Override
+    public String type() {
+      return "card.run-swap-requested.v1";
+    }
+  }
+
+  /**
+   * A execução foi fechada pela migração e a execução nova tomou o lugar dela
+   * no cartão; é o fato de {@code run.migrated.v1}, sem {@code run.closed.v1}.
+   */
+  record RunMigrated(Occurrence occurrence, String migratedTo, String processId,
+      int fromVersion, int toVersion, String cardId, String boardId,
+      String activationId, String requestedBy, String migrationId)
+      implements
+        RunFact {
+
+    @Override
+    public String type() {
+      return "run.migrated.v1";
     }
   }
 

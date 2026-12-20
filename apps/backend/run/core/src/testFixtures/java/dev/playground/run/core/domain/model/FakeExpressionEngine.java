@@ -1,0 +1,21 @@
+package dev.playground.run.core.domain.model;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+import java.util.List;
+
+/**
+ * Expressões que os grafos de teste não usam: nenhuma avalia, e toda
+ * checagem passa.
+ */
+public final class FakeExpressionEngine implements ExpressionEngine {
+
+  @Override
+  public Evaluation evaluate(String expression, Scope scope) {
+    return new NotEvaluated("sem expressões nos testes");
+  }
+
+  @Override
+  public Check check(String expression) {
+    return new Checked(List.of());
+  }
+}
