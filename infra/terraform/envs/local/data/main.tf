@@ -348,14 +348,15 @@ data "aws_ssm_parameter" "platform" {
   for_each = toset([
     "platform/vpc/id",
     "platform/public-subnets/ids",
-    "platform/services-security-group/id",
+    "platform/temporal-security-group/id",
   ])
 
   name = "/playground/local/${var.region}/${each.key}"
 }
 
 # Banco do servidor do Temporal (ADR 0029): o servidor cria nele os bancos
-# `temporal` e `temporal_visibility` ao partir. No Floci, o endereço é o do RDS
+# `temporal` e `temporal_visibility` ao partir, e só o security group dele, do
+# L1, alcança a porta. No Floci, o endereço é o do RDS
 # na VPC (`FLOCI_SERVICES_RDS_ENDPOINTS_IN_VPC` no compose), alcançado pelas
 # tarefas ECS nas subnets da plataforma.
 #
@@ -369,7 +370,7 @@ module "temporal_database" {
   name                       = "${local.name}-temporal"
   vpc_id                     = data.aws_ssm_parameter.platform["platform/vpc/id"].insecure_value
   subnet_ids                 = split(",", data.aws_ssm_parameter.platform["platform/public-subnets/ids"].insecure_value)
-  allowed_security_group_ids = [data.aws_ssm_parameter.platform["platform/services-security-group/id"].insecure_value]
+  allowed_security_group_ids = [data.aws_ssm_parameter.platform["platform/temporal-security-group/id"].insecure_value]
   username                   = "temporal"
   backup_retention_days      = 0
   deletion_protection        = false

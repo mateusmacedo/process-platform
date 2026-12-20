@@ -75,6 +75,36 @@ resource "aws_ecs_cluster" "this" {
 
 # NOTE: os nomes dos serviços de container na VPC (Cloud Map), resolvidos pelo
 # DNS da VPC; o servidor do Temporal registra as tarefas nele (ADR 0029).
+# NOTE: o security group do servidor do Temporal é fundação de rede (L1), para o
+# banco do L2 aceitar só ele (ADR 0009: o L2 lê o L1). O servidor aceita a 7233
+# só dos serviços de container, os workers.
+resource "aws_security_group" "temporal" {
+  name        = "${local.name}-temporal"
+  description = "Temporal server: gRPC frontend only from the container services"
+  vpc_id      = module.network.vpc_id
+
+  tags = { Name = "${local.name}-temporal" }
+}
+
+# WORKAROUND(floci-2.6.0): com skip_requesting_account_id, o provider lê a
+# referência ao SG de origem como "<conta>/sg-..."; a conta fixa do Floci no
+# formato lido evita a diferença em todo plan, como no módulo network.
+resource "aws_vpc_security_group_ingress_rule" "temporal_from_services" {
+  security_group_id            = aws_security_group.temporal.id
+  description                  = "Temporal gRPC from the container services"
+  ip_protocol                  = "tcp"
+  from_port                    = 7233
+  to_port                      = 7233
+  referenced_security_group_id = "000000000000/${module.network.services_security_group_id}"
+}
+
+resource "aws_vpc_security_group_egress_rule" "temporal_all" {
+  security_group_id = aws_security_group.temporal.id
+  description       = "Database, image pulls and AWS APIs"
+  ip_protocol       = "-1"
+  cidr_ipv4         = "0.0.0.0/0"
+}
+
 resource "aws_service_discovery_private_dns_namespace" "this" {
   name        = var.service_discovery_namespace
   description = "Nomes dos serviços de container na VPC ${local.name}."
@@ -115,6 +145,7 @@ module "contract" {
       "platform/alb/https-listener-port"          = tostring(module.alb.https_listener_port)
       "platform/alb-security-group/id"            = module.network.alb_security_group_id
       "platform/services-security-group/id"       = module.network.services_security_group_id
+      "platform/temporal-security-group/id"       = aws_security_group.temporal.id
       "platform/ecs-cluster/name"                 = aws_ecs_cluster.this.name
       "platform/ecs-cluster/arn"                  = aws_ecs_cluster.this.arn
       "platform/service-discovery-namespace/id"   = aws_service_discovery_private_dns_namespace.this.id
