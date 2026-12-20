@@ -28,6 +28,10 @@ function withReason(text: string, reason: unknown): string {
 }
 
 function startedText(entry: TimelineEntry): string {
+  const origin = textOf(entry.body.migratedFrom);
+  if (origin !== '') {
+    return `Iniciada por migração da execução ${origin}`;
+  }
   return entry.body.trigger === 'manual'
     ? 'Processo iniciado à mão no cartão'
     : 'Processo iniciado pela coluna do vínculo';
@@ -60,8 +64,27 @@ function closedText(entry: TimelineEntry): string {
   if (cause === 'failed') {
     return withReason('Falha ao executar', reason);
   }
+  if (cause === 'migrated') {
+    return 'Processo migrado para outra execução';
+  }
   const label = isRecord(outcome) ? textOf(outcome.label) : '';
   return label === '' ? 'Processo concluído' : `Processo concluído: ${label}`;
+}
+
+function migrationRequestedText(entry: TimelineEntry): string {
+  const requester = textOf(entry.body.requestedBy);
+  return requester === ''
+    ? 'Migração pedida'
+    : `Migração pedida por ${requester}`;
+}
+
+function migratedText(entry: TimelineEntry): string {
+  const version = entry.body.toVersion;
+  const target = textOf(entry.body.migratedTo);
+  const versionShown = typeof version === 'number' ? ` ${version}` : '';
+  return target === ''
+    ? `Migrada para a versão${versionShown}`
+    : `Migrada para a versão${versionShown}, execução ${target}`;
 }
 
 function withdrawnText(entry: TimelineEntry): string {
@@ -219,6 +242,11 @@ const TEXTS: Readonly<Record<string, EntryText>> = {
     withReason('Pausa pedida', entry.body.reason),
   'run.resume-requested.v1': (entry) =>
     withReason('Retomada pedida', entry.body.reason),
+  'run.migration-requested.v1': migrationRequestedText,
+  'run.migration-aborted.v1': () => 'Pedido de migração desfeito',
+  'card.run-swap-requested.v1': () =>
+    'Troca da reserva do cartão pedida para a execução nova',
+  'run.migrated.v1': migratedText,
   'run.paused.v1': () => 'Processo pausado',
   'run.resumed.v1': () => 'Processo retomado',
   'run.closed.v1': closedText,

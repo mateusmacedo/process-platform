@@ -81,6 +81,7 @@ export function renderIntegrations(
     automations: {} as AutomationApi,
     webhooks,
     inboundIntegrations: inbound,
+    migrations: {} as PanelApi['migrations'],
   };
   const view = render(
     <SessionProvider value={testSession(workspaceId, MANAGER_PERMISSIONS)}>

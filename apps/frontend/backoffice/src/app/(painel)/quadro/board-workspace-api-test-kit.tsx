@@ -63,6 +63,7 @@ export function workspaceTree(params: TreeParams): ReactElement {
     automations: {} as AutomationApi,
     webhooks: {} as PanelApi['webhooks'],
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
+    migrations: {} as PanelApi['migrations'],
   };
   return (
     <SessionProvider value={session}>

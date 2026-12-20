@@ -6,6 +6,7 @@ import type { BindingApi } from '@/shared/api/binding-api';
 import type { BoardSummary, CardData } from '@/shared/api/board-contract';
 import type { ConnectionApi } from '@/shared/api/connection-api';
 import type { InboundIntegrationApi } from '@/shared/api/inbound-integration-api';
+import type { MigrationApi } from '@/shared/api/migration-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import {
   type FakeProcessApi,
@@ -57,6 +58,7 @@ export function renderRunScreen(params: RunScreenParams): RunScreen {
     automations: {} as AutomationApi,
     webhooks: {} as WebhookApi,
     inboundIntegrations: {} as InboundIntegrationApi,
+    migrations: {} as MigrationApi,
   };
   const view = render(
     <SessionProvider value={testSession(TEST_WORKSPACE_ID, permissions)}>

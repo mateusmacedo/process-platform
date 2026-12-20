@@ -127,6 +127,7 @@ export function renderInbox(params: RenderParams = {}): RenderedInbox {
     automations: {} as AutomationApi,
     webhooks: {} as PanelApi['webhooks'],
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
+    migrations: {} as PanelApi['migrations'],
   };
   const permissions = params.permissions ?? ['tasks:read', 'tasks:complete'];
   const workspace = vi.fn(() =>

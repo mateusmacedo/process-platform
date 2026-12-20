@@ -82,6 +82,7 @@ export function renderServiceWorkspace(
     automations: {} as AutomationApi,
     webhooks: {} as PanelApi['webhooks'],
     inboundIntegrations: {} as PanelApi['inboundIntegrations'],
+    migrations: {} as PanelApi['migrations'],
   };
   return render(
     <SessionProvider value={options.session ?? serviceSession()}>
