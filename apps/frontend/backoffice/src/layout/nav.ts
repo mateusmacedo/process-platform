@@ -112,6 +112,12 @@ export const navItems: readonly NavItem[] = [
         href: '/processos/intervencoes',
         permission: 'executions:read',
       },
+      {
+        kind: 'link',
+        name: 'Migração de execuções',
+        href: '/processos/migracoes',
+        permission: 'executions:migrate',
+      },
     ],
   },
   {
