@@ -26,11 +26,12 @@ class MigrationRecordTest {
   }
 
   private static MigrationRecord at(MigrationStage stage) {
-    MigrationRecord record = requested();
-    while (record.stage() != stage) {
-      record = record.advance(record.stage().next(), NOW);
+    MigrationRecord migrationRecord = requested();
+    while (migrationRecord.stage() != stage) {
+      migrationRecord = migrationRecord.advance(migrationRecord.stage().next(),
+          NOW);
     }
-    return record;
+    return migrationRecord;
   }
 
   @Test
@@ -43,15 +44,16 @@ class MigrationRecordTest {
 
   @Test
   void repeatingTheCurrentStageChangesNothing() {
-    MigrationRecord record = at(MigrationStage.SWAPPED);
-    assertEquals(record, record.advance(MigrationStage.SWAPPED, NOW));
+    MigrationRecord swappedRecord = at(MigrationStage.SWAPPED);
+    assertEquals(swappedRecord,
+        swappedRecord.advance(MigrationStage.SWAPPED, NOW));
   }
 
   @Test
   void refusesToSkipOrGoBack() {
-    MigrationRecord record = requested();
+    MigrationRecord requestedRecord = requested();
     assertThrows(MigrationError.class,
-        () -> record.advance(MigrationStage.PREPARED, NOW));
+        () -> requestedRecord.advance(MigrationStage.PREPARED, NOW));
     MigrationRecord swapped = at(MigrationStage.SWAPPED);
     assertThrows(MigrationError.class,
         () -> swapped.advance(MigrationStage.PREPARED, NOW));

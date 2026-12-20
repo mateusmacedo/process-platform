@@ -114,15 +114,18 @@ class AdvanceMigrationBatchTest {
   }
 
   private MigrationRecord saveRecord(RunId run) {
-    MigrationRecord record = MigrationRecord.request(PLAN, Optional.of(BATCH),
+    MigrationRecord migrationRecord = MigrationRecord.request(PLAN,
+        Optional.of(BATCH),
         run, MigrationIds.newRun(BATCH, run), false, Actor.system(), AT,
         Optional.of(new Revision(1)));
-    return records.save(WORKSPACE, record).await().indefinitely();
+    return records.save(WORKSPACE, migrationRecord).await().indefinitely();
   }
 
   private void finish(RunId run) {
-    MigrationRecord record = saveRecord(run);
-    records.save(WORKSPACE, record.end(MigrationStage.ABORTED, "finished", AT))
+    MigrationRecord migrationRecord = saveRecord(run);
+    records
+        .save(WORKSPACE,
+            migrationRecord.end(MigrationStage.ABORTED, "finished", AT))
         .await().indefinitely();
   }
 

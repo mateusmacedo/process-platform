@@ -6,7 +6,7 @@ import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
 
-/** A conferência de permissão e de autor que todo pedido de migração faz. */
+/** A conferência de permissão e de autor que cada pedido de migração faz. */
 final class MigrationAccess {
 
   private MigrationAccess() {

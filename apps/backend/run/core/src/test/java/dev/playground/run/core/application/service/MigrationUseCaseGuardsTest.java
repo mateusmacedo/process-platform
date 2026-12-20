@@ -104,7 +104,7 @@ class MigrationUseCaseGuardsTest {
         .await().indefinitely();
   }
 
-  private void record(RunId run, MigrationStage stage, String reason) {
+  private void saveRecord(RunId run, MigrationStage stage, String reason) {
     Optional<MigrationRecord> existing = records.find(WORKSPACE, PLAN, run)
         .await().indefinitely();
     MigrationRecord next = existing.isPresent()
@@ -172,7 +172,7 @@ class MigrationUseCaseGuardsTest {
   void startRefusesARunThatAlreadyHasAMigration() {
     plan();
     analysis(MigrationAnalysis.Status.DONE, new RunId("r-1"));
-    record(new RunId("r-1"), MigrationStage.PREPARED, null);
+    saveRecord(new RunId("r-1"), MigrationStage.PREPARED, null);
 
     Throwable failure = failureOf(start(List.of(new RunId("r-1")),
         Optional.empty()));
@@ -289,7 +289,7 @@ class MigrationUseCaseGuardsTest {
     analysis(MigrationAnalysis.Status.DONE, new RunId("r-1"));
     MigrationBatch started = start(List.of(new RunId("r-1")),
         Optional.empty()).await().indefinitely();
-    record(new RunId("r-1"), MigrationStage.FAILED, "recusada");
+    saveRecord(new RunId("r-1"), MigrationStage.FAILED, "recusada");
 
     var view = new GetMigrationBatch(grants, batches, records).execute(
         WORKSPACE, started.id()).await().indefinitely();

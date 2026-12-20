@@ -5,7 +5,6 @@ import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.MigrationAnalysis;
-import dev.playground.run.core.domain.model.MigrationAnalysisId;
 import dev.playground.run.core.domain.model.MigrationBatch;
 import dev.playground.run.core.domain.model.MigrationBatchId;
 import dev.playground.run.core.domain.model.MigrationRecord;
@@ -106,10 +105,10 @@ public final class AdvanceMigrationBatch {
     int inFlight = 0;
     List<RunId> missing = new ArrayList<>();
     for (int index = 0; index < batch.runs().size(); index++) {
-      Optional<MigrationRecord> record = current.get(index);
-      if (record.isEmpty()) {
+      Optional<MigrationRecord> migrationRecord = current.get(index);
+      if (migrationRecord.isEmpty()) {
         missing.add(batch.runs().get(index));
-      } else if (!record.get().stage().terminal()) {
+      } else if (!migrationRecord.get().stage().terminal()) {
         inFlight++;
       }
     }

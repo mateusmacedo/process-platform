@@ -93,9 +93,10 @@ class MigrationBatchEndToEndTest {
     engine = new FakeExecutionEngine();
     advance = new AdvanceMigrationBatch(batches, records, analyses, requests,
         clock);
-    conductor = new MigrationConductor(runs, records, plans, targets(),
-        reanalysis(), engine, advance, clock, PAUSE_TIMEOUT,
-        SWAP_RESEND_AFTER);
+    conductor = new MigrationConductor(runs, records,
+        new MigrationConductor.PlanLookups(plans, targets(), reanalysis()),
+        engine, advance, clock,
+        new MigrationConductor.Timings(PAUSE_TIMEOUT, SWAP_RESEND_AFTER));
     for (int index = 1; index <= RUN_COUNT; index++) {
       RunId run = new RunId(String.format("run-%02d", index));
       runIds.add(run);
@@ -111,7 +112,7 @@ class MigrationBatchEndToEndTest {
   void nineteenRunsMigrateAndTheFailingOneIsReportedWithItsReason() {
     MigrationBatch batch = startBatch(analysedAll());
 
-    drive(batch.id());
+    drive();
 
     MigrationBatch.Report report = report(batch.id());
     assertEquals(RUN_COUNT - 1, report.done());
@@ -133,7 +134,7 @@ class MigrationBatchEndToEndTest {
       conductor.advanceUntilWait(step(run), 16).await().indefinitely();
     }
 
-    drive(batch.id());
+    drive();
 
     MigrationBatch.Report report = report(batch.id());
     assertEquals(0, report.done());
@@ -163,7 +164,7 @@ class MigrationBatchEndToEndTest {
   }
 
   /** Entrega as mensagens dos itens até nenhum estar em curso. */
-  private void drive(MigrationBatchId batch) {
+  private void drive() {
     for (int round = 0; round < 400; round++) {
       boolean moved = false;
       for (RunId run : runIds) {
@@ -185,8 +186,8 @@ class MigrationBatchEndToEndTest {
     throw new AssertionError("o lote não terminou em 400 rodadas");
   }
 
-  private void answerIfSwapping(RunId run, MigrationRecord record) {
-    if (record.stage() == MigrationStage.SWAP_REQUESTED) {
+  private void answerIfSwapping(RunId run, MigrationRecord migrationRecord) {
+    if (migrationRecord.stage() == MigrationStage.SWAP_REQUESTED) {
       conductor.answerSwap(new MigrationConductor.SwapAnswer(WORKSPACE, PLAN,
           run, true, Optional.empty(), "corr-1")).await().indefinitely();
     }

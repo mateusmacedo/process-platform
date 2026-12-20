@@ -86,7 +86,7 @@ class MigrationConductorTest {
   void migratesAPausedRunThroughEveryStep() {
     advance();
     assertEquals(MigrationStage.PAUSING, stage());
-    assertTrue(record().pausedByMigration());
+    assertTrue(storedRecord().pausedByMigration());
     advance();
     assertTrue(runs.get(WORKSPACE, OLD).awaits(Kind.PAUSE));
 
@@ -241,7 +241,8 @@ class MigrationConductorTest {
     advance();
 
     assertEquals(MigrationStage.ABORTED, stage());
-    assertEquals(Optional.of("run_changed_before_swap"), record().reason());
+    assertEquals(Optional.of("run_changed_before_swap"),
+        storedRecord().reason());
     assertEquals(0, countFacts("card.run-swap-requested.v1"));
   }
 
@@ -251,10 +252,11 @@ class MigrationConductorTest {
     requestRecord(fresh, PLAN, Optional.of(new Revision(99)));
     conductorOn(fresh).advance(step()).await().indefinitely();
 
-    MigrationRecord record = fresh.find(WORKSPACE, PLAN, OLD)
+    MigrationRecord abortedRecord = fresh.find(WORKSPACE, PLAN, OLD)
         .await().indefinitely().orElseThrow();
-    assertEquals(MigrationStage.ABORTED, record.stage());
-    assertEquals(Optional.of("migration_analysis_stale"), record.reason());
+    assertEquals(MigrationStage.ABORTED, abortedRecord.stage());
+    assertEquals(Optional.of("migration_analysis_stale"),
+        abortedRecord.reason());
     assertFalse(runs.get(WORKSPACE, OLD).awaits(Kind.PAUSE));
   }
 
@@ -265,7 +267,7 @@ class MigrationConductorTest {
 
     assertEquals(MigrationStage.ABORTED, stage());
     assertEquals(Optional.of("board_refused:milestones_unmapped"),
-        record().reason());
+        storedRecord().reason());
     ProcessRun run = runs.get(WORKSPACE, OLD);
     assertFalse(run.awaits(Kind.MIGRATE));
     assertTrue(run.awaits(Kind.RESUME));
@@ -279,7 +281,7 @@ class MigrationConductorTest {
     advance();
 
     assertEquals(MigrationStage.ABORTED, stage());
-    assertEquals(Optional.of("pause_timeout"), record().reason());
+    assertEquals(Optional.of("pause_timeout"), storedRecord().reason());
     assertFalse(runs.get(WORKSPACE, OLD).awaits(Kind.RESUME));
   }
 
@@ -291,7 +293,7 @@ class MigrationConductorTest {
     advance();
 
     assertEquals(MigrationStage.ABORTED, stage());
-    assertEquals(Optional.of("not_migratable"), record().reason());
+    assertEquals(Optional.of("not_migratable"), storedRecord().reason());
     assertTrue(runs.get(WORKSPACE, OLD).awaits(Kind.RESUME));
   }
 
@@ -333,7 +335,7 @@ class MigrationConductorTest {
     advance();
 
     assertEquals(MigrationStage.ABORTED, stage());
-    assertEquals(Optional.of("target_not_active"), record().reason());
+    assertEquals(Optional.of("target_not_active"), storedRecord().reason());
     assertEquals(0, countFacts("card.run-swap-requested.v1"));
   }
 
@@ -357,7 +359,7 @@ class MigrationConductorTest {
 
     assertEquals(MigrationStage.SWAP_REQUESTED, stage());
     assertEquals(2, countFacts("card.run-swap-requested.v1"));
-    assertEquals(clock.instant(), record().updatedAt());
+    assertEquals(clock.instant(), storedRecord().updatedAt());
   }
 
   @Test
@@ -371,7 +373,7 @@ class MigrationConductorTest {
 
     assertEquals(MigrationStage.ABORTED, stage());
     assertTrue(runs.get(WORKSPACE, OLD).awaits(Kind.RESUME));
-    assertFalse(record().pausedByMigration());
+    assertFalse(storedRecord().pausedByMigration());
   }
 
   @Test
@@ -394,8 +396,10 @@ class MigrationConductorTest {
         new MigrationTarget(TO, targetVersion, List.of("ativo")));
     MigrationReanalysis reanalysis = (ws, plan, run, phase) -> Uni.createFrom()
         .item(verdict);
-    return new MigrationConductor(runs, store, plans, targets, reanalysis,
-        engine, advancerOn(store), clock, PAUSE_TIMEOUT, SWAP_RESEND_AFTER);
+    return new MigrationConductor(runs, store,
+        new MigrationConductor.PlanLookups(plans, targets, reanalysis), engine,
+        advancerOn(store), clock,
+        new MigrationConductor.Timings(PAUSE_TIMEOUT, SWAP_RESEND_AFTER));
   }
 
   private AdvanceMigrationBatch advancerOn(MigrationRecords store) {
@@ -477,13 +481,13 @@ class MigrationConductorTest {
         key + "#" + contexts, "corr-1");
   }
 
-  private MigrationRecord record() {
+  private MigrationRecord storedRecord() {
     return records.find(WORKSPACE, PLAN, OLD).await().indefinitely()
         .orElseThrow();
   }
 
   private MigrationStage stage() {
-    return record().stage();
+    return storedRecord().stage();
   }
 
   private long countFacts(String type) {
@@ -557,13 +561,13 @@ class MigrationConductorTest {
 
     @Override
     public Uni<MigrationRecord> save(WorkspaceId workspace,
-        MigrationRecord record) {
+        MigrationRecord migrationRecord) {
       if (failNextSave) {
         failNextSave = false;
         return Uni.createFrom()
             .failure(new IllegalStateException("escrita perdida"));
       }
-      return super.save(workspace, record);
+      return super.save(workspace, migrationRecord);
     }
   }
 }

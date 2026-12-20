@@ -120,11 +120,11 @@ public record MigrationBatch(MigrationBatchId id, MigrationPlanId plan,
    * O estado de um item a partir do registro da execução no plano; sem
    * registro, o item está pendente, ou cancelado quando o lote foi cancelado.
    */
-  public BatchItemStatus statusOf(Optional<MigrationRecord> record) {
-    if (record.isEmpty()) {
+  public BatchItemStatus statusOf(Optional<MigrationRecord> migrationRecord) {
+    if (migrationRecord.isEmpty()) {
       return cancelled ? BatchItemStatus.CANCELLED : BatchItemStatus.PENDING;
     }
-    MigrationRecord current = record.get();
+    MigrationRecord current = migrationRecord.get();
     return switch (current.stage()) {
       case REQUESTED -> BatchItemStatus.PENDING;
       case DONE -> BatchItemStatus.DONE;

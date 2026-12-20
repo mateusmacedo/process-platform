@@ -27,10 +27,10 @@ final class BatchViews {
   private static Uni<MigrationBatchView.Item> item(WorkspaceId workspace,
       MigrationBatch batch, RunId run, MigrationRecords records) {
     return records.find(workspace, batch.plan(), run).map(found -> {
-      Optional<MigrationRecord> record = found;
-      return new MigrationBatchView.Item(run, batch.statusOf(record),
-          record.flatMap(MigrationRecord::reason),
-          record.map(MigrationRecord::newRun));
+      Optional<MigrationRecord> migrationRecord = found;
+      return new MigrationBatchView.Item(run, batch.statusOf(migrationRecord),
+          migrationRecord.flatMap(MigrationRecord::reason),
+          migrationRecord.map(MigrationRecord::newRun));
     });
   }
 }

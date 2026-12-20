@@ -172,10 +172,16 @@ class ProcessRunMigrationTest {
 
   @Test
   void theNewRunIsRefusedWhenTheOldRunWasNotMigratedToIt() {
+    RunId otherRun = new RunId("run-other");
+    ProcessRun previous = migrated();
+    ProcessRef target = new ProcessRef("processo", 2);
+    Optional<PublishedVersion> noVersion = Optional.empty();
+    List<String> noMilestones = List.of();
+    Authorship by = byAna("k-start");
+
     assertThrows(IllegalArgumentException.class,
-        () -> ProcessRun.startMigrated(new RunId("run-other"), migrated(),
-            new ProcessRef("processo", 2), Optional.empty(), List.of(),
-            byAna("k-start")));
+        () -> ProcessRun.startMigrated(otherRun, previous, target, noVersion,
+            noMilestones, by));
   }
 
   @Test

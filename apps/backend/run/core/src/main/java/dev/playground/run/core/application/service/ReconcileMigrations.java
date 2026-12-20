@@ -65,9 +65,9 @@ public final class ReconcileMigrations {
    */
   private Uni<Void> advanceBatches(List<OpenMigration> open) {
     List<BatchRef> batches = open.stream()
-        .filter(item -> item.record().batch().isPresent())
+        .filter(item -> item.migrationRecord().batch().isPresent())
         .map(item -> new BatchRef(item.workspace(),
-            item.record().batch().get()))
+            item.migrationRecord().batch().get()))
         .distinct()
         .toList();
     return Multi.createFrom().iterable(batches)
@@ -84,7 +84,7 @@ public final class ReconcileMigrations {
 
   private boolean quiet(OpenMigration open) {
     Instant cutoff = clock.instant().minus(quietPeriod);
-    return open.record().updatedAt().isBefore(cutoff);
+    return open.migrationRecord().updatedAt().isBefore(cutoff);
   }
 
   private Uni<int[]> advanceAll(List<OpenMigration> pending, int advanced,
@@ -99,11 +99,11 @@ public final class ReconcileMigrations {
   }
 
   private Uni<Outcome> advanceOne(OpenMigration open) {
-    MigrationRecord record = open.record();
+    MigrationRecord migrationRecord = open.migrationRecord();
     MigrationConductor.Step step = new MigrationConductor.Step(open.workspace(),
-        record.plan(), record.run(), CORRELATION);
+        migrationRecord.plan(), migrationRecord.run(), CORRELATION);
     return conductor.advance(step)
-        .map(after -> after.stage() == record.stage()
+        .map(after -> after.stage() == migrationRecord.stage()
             ? Outcome.WAITING
             : Outcome.ADVANCED)
         .onFailure().recoverWithItem(Outcome.FAILED);
