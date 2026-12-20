@@ -65,10 +65,10 @@ class CommandsHandlerTest {
       new InboxMessages(new OpenTask(tasks, CLOCK),
           new BlockRunTasks(tasks, CLOCK), new ReleaseRunTasks(tasks, CLOCK),
           new ApplyDecisionRejection(tasks, CLOCK),
-          new CloseRunTasks(tasks, CLOCK),
+          new RunEndings(new CloseRunTasks(tasks, CLOCK),
+              new SupersedeMigratedTasks(tasks, CLOCK)),
           new CompleteDelegatedTask(tasks, CLOCK),
-          new WithdrawTask(tasks, CLOCK),
-          new SupersedeMigratedTasks(tasks, CLOCK)));
+          new WithdrawTask(tasks, CLOCK)));
 
   private List<String> failedIn(byte[] batch, Context context)
       throws IOException {

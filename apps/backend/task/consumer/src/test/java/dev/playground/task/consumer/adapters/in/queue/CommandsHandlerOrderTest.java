@@ -56,9 +56,10 @@ class CommandsHandlerOrderTest {
   private final InboxMessages messages = new InboxMessages(
       new OpenTask(tasks, CLOCK), new BlockRunTasks(tasks, CLOCK),
       new ReleaseRunTasks(tasks, CLOCK),
-      new ApplyDecisionRejection(tasks, CLOCK), new CloseRunTasks(tasks, CLOCK),
-      new CompleteDelegatedTask(tasks, CLOCK), new WithdrawTask(tasks, CLOCK),
-      new SupersedeMigratedTasks(tasks, CLOCK)) {
+      new ApplyDecisionRejection(tasks, CLOCK),
+      new RunEndings(new CloseRunTasks(tasks, CLOCK),
+          new SupersedeMigratedTasks(tasks, CLOCK)),
+      new CompleteDelegatedTask(tasks, CLOCK), new WithdrawTask(tasks, CLOCK)) {
 
     @Override
     public Uni<Void> apply(InboxMessage message) {

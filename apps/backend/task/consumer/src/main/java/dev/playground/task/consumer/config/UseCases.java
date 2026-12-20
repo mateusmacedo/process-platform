@@ -1,6 +1,7 @@
 package dev.playground.task.consumer.config;
 
 import dev.playground.outbox.OutboxSettings;
+import dev.playground.task.consumer.adapters.in.queue.RunEndings;
 import dev.playground.task.core.application.service.ApplyDecisionRejection;
 import dev.playground.task.core.application.service.BlockRunTasks;
 import dev.playground.task.core.application.service.CloseRunTasks;
@@ -80,6 +81,14 @@ public class UseCases {
   @ApplicationScoped
   SupersedeMigratedTasks supersedeMigratedTasks(Tasks tasks, Clock clock) {
     return new SupersedeMigratedTasks(tasks, clock);
+  }
+
+  /** NOTE: {@code Singleton}, porque um record não aceita proxy. */
+  @Produces
+  @Singleton
+  RunEndings runEndings(CloseRunTasks closeRunTasks,
+      SupersedeMigratedTasks supersedeMigratedTasks) {
+    return new RunEndings(closeRunTasks, supersedeMigratedTasks);
   }
 
   @Produces
