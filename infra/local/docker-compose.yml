@@ -23,6 +23,15 @@ services:
       # Floci; o prefixo evita colisão com órfãos de outros projetos Floci.
       FLOCI_SERVICES_DOCKER_NETWORK: playground-floci
       FLOCI_DOCKER_RESOURCE_NAMESPACE: playground
+      # WHY: cada instância do RDS responde no próprio endereço da VPC, na porta
+      # pedida e com o nome do RDS, como na AWS; sem isto, o endpoint é o IP do
+      # Floci numa porta de proxy (7001 a 7099), que muda quando o container é
+      # recriado. Só tarefas na VPC e o host alcançam o endereço.
+      FLOCI_SERVICES_RDS_ENDPOINTS_IN_VPC: 'true'
+      # WHY: como no Fargate, os containers de uma tarefa awsvpc dividem a rede
+      # e se alcançam por localhost (o servidor do Temporal e o container que
+      # cria o namespace); sem isto, cada container do Floci tem a sua.
+      FLOCI_SERVICES_ECS_SHARED_TASK_NETWORK: 'true'
       FLOCI_SERVICES_LAMBDA_DEFAULT_TIMEOUT_SECONDS: ${FLOCI_LAMBDA_TIMEOUT:-60}
       FLOCI_SERVICES_LAMBDA_HOT_RELOAD_ENABLED: ${FLOCI_LAMBDA_HOT_RELOAD:-false}
       FLOCI_SERVICES_CLOUDFORMATION_ALLOW_STUB_UNSUPPORTED_RESOURCE_TYPES: ${FLOCI_CFN_ALLOW_STUBS:-true}
@@ -37,45 +46,6 @@ services:
       # NOTE: acesso ao socket equivale a root no host; o Floci o usa para
       # criar os containers de Lambda, RDS e do console.
       - /var/run/docker.sock:/var/run/docker.sock
-    stop_grace_period: 30s
-    restart: unless-stopped
-
-  temporal:
-    # Tag e digest do índice multi-arch: atualizar os dois juntos. CLI 1.10.1
-    # com o servidor 1.32.2, a imagem da prova do motor (ADR 0029).
-    image: docker.io/temporalio/temporal:1.10.1@sha256:b228dadf9cdb6c7c02a1394b89dd76f827aac9760e458fce42f0899a10141225
-    command:
-      - server
-      - start-dev
-      - --ip
-      - 0.0.0.0
-      - --db-filename
-      - /home/temporal/temporal.db
-      - --namespace
-      - ${TEMPORAL_NAMESPACE:-playground-local}
-      - --search-attribute
-      - workspaceId=Keyword
-    ports:
-      - '127.0.0.1:${TEMPORAL_GRPC_PORT:-7233}:7233'
-      - '127.0.0.1:${TEMPORAL_UI_PORT:-8233}:8233'
-    volumes:
-      # WHY: /home/temporal é o único diretório da imagem do usuário temporal
-      # (uid 1000); o volume novo herda esse dono, e o SQLite consegue gravar.
-      - temporal-data:/home/temporal
-    healthcheck:
-      test:
-        [
-          'CMD',
-          'temporal',
-          'operator',
-          'cluster',
-          'health',
-          '--address',
-          '127.0.0.1:7233',
-        ]
-      interval: 5s
-      timeout: 5s
-      retries: 24
     stop_grace_period: 30s
     restart: unless-stopped
 
@@ -102,7 +72,6 @@ services:
       FLOCI_SEED_QUEUE_MAX_RECEIVES: ${FLOCI_SEED_QUEUE_MAX_RECEIVES:-5}
       FLOCI_SEED_TABLES: ${FLOCI_SEED_TABLES-}
       FLOCI_SEED_SSM_PARAMETERS: ${FLOCI_SEED_SSM_PARAMETERS-backoffice/app/name=Playground Backoffice}
-      TEMPORAL_NAMESPACE: ${TEMPORAL_NAMESPACE:-playground-local}
     entrypoint: ['/bin/sh', '-c']
     command: ['bash /init/floci/bootstrap.sh']
     volumes:
@@ -111,7 +80,6 @@ services:
 
 volumes:
   floci-data:
-  temporal-data:
 
 networks:
   default:

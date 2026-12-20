@@ -11,7 +11,7 @@
         "cwd": "{projectRoot}",
         "parallel": false,
         "commands": [
-          "docker compose up -d --wait floci temporal",
+          "docker compose up -d --wait --remove-orphans floci",
           "docker compose run --rm -T floci-bootstrap"
         ]
       }
@@ -60,7 +60,7 @@
         "commands": [
           "docker compose ps -a",
           "curl -fsS --connect-timeout 3 --max-time 10 http://localhost:4566/_floci/health",
-          "docker compose exec -T temporal temporal operator cluster health --address 127.0.0.1:7233"
+          "bash scripts/temporal-cli.sh operator cluster health"
         ]
       }
     },
@@ -91,6 +91,7 @@
           "pnpm nx run infra-local-platform:apply",
           "pnpm nx run infra-local-platform:smoke",
           "pnpm nx run infra-local-data:apply",
+          "pnpm nx run infra-local-temporal:apply",
           "pnpm nx run infra-local-services:apply",
           "pnpm nx run infra-local-services:smoke"
         ]
@@ -104,6 +105,7 @@
         "parallel": false,
         "commands": [
           "pnpm nx run infra-local-services:destroy",
+          "pnpm nx run infra-local-temporal:destroy",
           "pnpm nx run infra-local-data:destroy",
           "pnpm nx run infra-local-platform:destroy"
         ]
