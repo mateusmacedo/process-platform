@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Smoke test do run-worker no ar (`pnpm nx docker:run run-worker`, ou a task do
 # ECS com HEALTH_URL): o health e um workflow de verificação executado do
-# começo ao fim no Temporal local, pela CLI do container do servidor.
+# começo ao fim no Temporal local, pela CLI do infra/local/scripts/temporal-cli.sh.
 set -euo pipefail
 
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -19,9 +19,11 @@ fail() {
   failed=1
 }
 
+TEMPORAL_ADDRESS="$(bash "${repo_root}/infra/local/scripts/temporal-address.sh")"
+export TEMPORAL_ADDRESS
+
 temporal_cli() {
-  docker compose -f "${repo_root}/infra/local/docker-compose.yml" exec -T \
-    temporal temporal --address 127.0.0.1:7233 -n "${namespace}" "$@"
+  TEMPORAL_NAMESPACE="${namespace}" bash "${repo_root}/infra/local/scripts/temporal-cli.sh" "$@"
 }
 
 health="$(curl -s --max-time 5 "${health_url}" || true)"

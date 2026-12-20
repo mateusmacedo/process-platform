@@ -237,6 +237,8 @@ PROVE_WORKSPACE_ID="${workspace_id}" PROVE_PROCESS_ID="${process_id}" \
   PROVE_SIGNAL_PROCESS_ID="${signal_process_id}" PROVE_PAIR_PROCESS_ID="${pair_process_id}" \
   TASK_TABLE_NAME="${task_table}" TASK_BASE_URL="${task_url}" RUN_BASE_URL="${run_url}" \
   RUN_TABLE_NAME="${run_table}" PROCESS_BASE_URL="${process_url}" \
+  TEMPORAL_ADDRESS="$(bash "${repo_root}/infra/local/scripts/temporal-address.sh")" \
+  TEMPORAL_NAMESPACE="$(ssm_value temporal/namespace/name)" \
   OAUTH_BASE_URL="$(ssm_value platform/cognito-user-pool/oauth-base-url)" \
   RUN_MACHINE_CLIENT_ID="$(ssm_value run/cognito-client/id)" \
   RUN_MACHINE_SECRET_ARN="$(ssm_value run/cognito-client/secret-arn)" \

@@ -39,7 +39,7 @@ Pacotes da rule `services-java` de `apps/backend`, em `dev.playground.run.worker
 | `AWS_REGION`             | Região (padrão `us-east-1`)                                                                    |
 | `LOG_LEVEL`              | Nível do log (padrão `INFO`)                                                                   |
 
-No modo dev (`quarkusDev`), o endereço e o namespace têm o padrão do servidor local (`localhost:7233`, `playground-local`). No ECS, o Terraform do `infra-local-services` resolve as chaves do SSM e põe a tag da imagem em `RUN_WORKER_BUILD_ID`; no `docker:run`, o `scripts/container-env.sh`, sem build id.
+No modo dev (`quarkusDev`), o namespace tem o padrão `playground-local`, e o endereço vem de `TEMPORAL_ADDRESS`: o IP da tarefa do servidor no ECS do Floci, que o `infra/local/scripts/temporal-address.sh` lê no Cloud Map (`TEMPORAL_ADDRESS="$(bash infra/local/scripts/temporal-address.sh)"`), porque o nome do contrato só resolve pelo DNS da VPC. No ECS, o Terraform do `infra-local-services` resolve as chaves do SSM e põe a tag da imagem em `RUN_WORKER_BUILD_ID`; no `docker:run`, o `scripts/container-env.sh`, sem build id.
 
 ### Worker Versioning
 
@@ -57,7 +57,7 @@ pnpm nx spotlessCheck run-worker
 ./gradlew --no-daemon -Pcoverage :run-worker:test :run-worker:jacocoTestCoverageVerification
 pnpm nx docker:build run-worker       # imagem playground/run-worker:<tag>
 pnpm nx docker:run run-worker         # na rede playground-floci, com as variáveis de scripts/container-env.sh
-pnpm nx smoke run-worker              # /health e um workflow de verificação pela CLI do Temporal local
+pnpm nx smoke run-worker              # /health e um workflow de verificação pela CLI do Temporal (infra/local/scripts/temporal-cli.sh)
 docker stop playground-run-worker     # SIGTERM: drena e sai
 pnpm nx docker:push-floci run-worker  # publica no ECR do Floci (playground-run-worker)
 pnpm nx apply infra-local-services    # serviço ECS do worker, sem ALB (services.auto.tfvars)
@@ -81,7 +81,7 @@ RECORD_HISTORIES="$PWD/apps/backend/run/worker/src/test/resources/histories" ./g
 RECORD_HISTORIES="$PWD/apps/backend/run/worker/src/test/resources/histories" ./gradlew --no-daemon :run-worker:test --tests '*InterpreterWorkflowActivitiesTest.theActivityRunsInTheWorkerAndItsOutputReachesTheNextStep'
 ```
 
-O `smoke` aceita `HEALTH_URL` para conferir outro endereço.
+O `smoke` aceita `HEALTH_URL` para conferir outro endereço. O worker do ECS responde no IP da tarefa, que no Floci fica no container auxiliar da rede da tarefa: `HEALTH_URL=http://$(docker inspect floci-aws-playground-netns-<tarefa> -f '{{(index .NetworkSettings.Networks "playground-floci").IPAddress}}'):8080/health`.
 
 ## Dependências
 
