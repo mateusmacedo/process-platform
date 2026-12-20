@@ -1,5 +1,19 @@
 package dev.playground.run.config;
 
+import dev.playground.run.core.application.service.CancelMigrationBatch;
+import dev.playground.run.core.application.service.CreateMigrationPlan;
+import dev.playground.run.core.application.service.GetMigrationAnalysis;
+import dev.playground.run.core.application.service.GetMigrationBatch;
+import dev.playground.run.core.application.service.GetMigrationPlan;
+import dev.playground.run.core.application.service.RequestMigrationAnalysis;
+import dev.playground.run.core.application.service.StartMigrationBatch;
+import dev.playground.run.core.application.service.UpdateMigrationPlan;
+import dev.playground.run.core.domain.port.out.MigrationAnalyses;
+import dev.playground.run.core.domain.port.out.MigrationBatches;
+import dev.playground.run.core.domain.port.out.MigrationPlans;
+import dev.playground.run.core.domain.port.out.MigrationRecords;
+import dev.playground.run.core.domain.port.out.MigrationRequests;
+import dev.playground.run.core.domain.port.out.ProcessGraphs;
 import dev.playground.run.core.application.service.ListChanges;
 import dev.playground.run.core.application.service.ListIncidents;
 import dev.playground.run.core.application.service.ListChildRuns;
@@ -113,5 +127,64 @@ public class UseCases {
   @ApplicationScoped
   ListIncidents listIncidents(Grants grants, Incidents incidents) {
     return new ListIncidents(grants, incidents);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CreateMigrationPlan createMigrationPlan(Grants grants, MigrationPlans plans,
+      ProcessGraphs graphs, Clock clock) {
+    return new CreateMigrationPlan(grants, plans, graphs, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  UpdateMigrationPlan updateMigrationPlan(Grants grants, MigrationPlans plans,
+      ProcessGraphs graphs, Clock clock) {
+    return new UpdateMigrationPlan(grants, plans, graphs, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  GetMigrationPlan getMigrationPlan(Grants grants, MigrationPlans plans) {
+    return new GetMigrationPlan(grants, plans);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RequestMigrationAnalysis requestMigrationAnalysis(Grants grants,
+      MigrationPlans plans, MigrationAnalyses analyses,
+      MigrationRequests requests, Clock clock) {
+    return new RequestMigrationAnalysis(grants, plans, analyses, requests,
+        clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  GetMigrationAnalysis getMigrationAnalysis(Grants grants,
+      MigrationAnalyses analyses) {
+    return new GetMigrationAnalysis(grants, analyses);
+  }
+
+  @Produces
+  @ApplicationScoped
+  StartMigrationBatch startMigrationBatch(Grants grants, MigrationPlans plans,
+      MigrationAnalyses analyses, MigrationBatches batches,
+      MigrationRecords records, MigrationRequests requests, Clock clock) {
+    return new StartMigrationBatch(grants, plans, analyses, batches, records,
+        requests, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  GetMigrationBatch getMigrationBatch(Grants grants, MigrationBatches batches,
+      MigrationRecords records) {
+    return new GetMigrationBatch(grants, batches, records);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CancelMigrationBatch cancelMigrationBatch(Grants grants,
+      MigrationBatches batches, MigrationRecords records, Clock clock) {
+    return new CancelMigrationBatch(grants, batches, records, clock);
   }
 }

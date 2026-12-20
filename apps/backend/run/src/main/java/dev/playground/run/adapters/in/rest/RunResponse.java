@@ -44,7 +44,9 @@ public record RunResponse(String runId, String cardId, String boardId,
     @Schema(nullable = true) RunPending pending,
     @Schema(nullable = true) RunClosing closing,
     @Schema(nullable = true) String parentRunId,
-    @Schema(nullable = true) String parentActivationId) {
+    @Schema(nullable = true) String parentActivationId,
+    @Schema(nullable = true) String migratedFrom,
+    @Schema(nullable = true) String migratedTo) {
 
   /**
    * O estado de cada etapa alcançada, pelo endereço dela no desenho
@@ -119,7 +121,7 @@ public record RunResponse(String runId, String cardId, String boardId,
   /** O encerramento: a causa, o desfecho do Fim e o motivo. */
   public record RunClosing(
       @Schema(enumeration = {
-          "completed", "cancelled", "failed"}) String cause,
+          "completed", "cancelled", "failed", "migrated"}) String cause,
       @Schema(nullable = true) RunOutcome outcome,
       @Schema(nullable = true) String reason, String closedAt) {
   }
@@ -146,7 +148,9 @@ public record RunResponse(String runId, String cardId, String boardId,
         run.closing().map(RunResponse::closingOf).orElse(null),
         run.parent().map(parent -> parent.run().value()).orElse(null),
         run.parent().map(parent -> parent.activation().value())
-            .orElse(null));
+            .orElse(null),
+        run.migratedFrom().map(from -> from.value()).orElse(null),
+        run.migratedTo().map(to -> to.value()).orElse(null));
   }
 
   private static List<RunActivation> activationsOf(ProcessRun run) {

@@ -1,6 +1,64 @@
 ---
 components:
   schemas:
+    AnalysisResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        planId:
+          type: string
+        status:
+          type: string
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/EntryResponse"
+        note:
+          type: string
+    BatchBody:
+      type: object
+      required:
+      - analysisId
+      - runIds
+      properties:
+        analysisId:
+          type: string
+          pattern: \S
+        runIds:
+          type: array
+          items:
+            type: string
+            pattern: \S
+          minItems: 1
+          maxItems: 75
+        maxItems:
+          type: integer
+          format: int32
+          maximum: 75
+          minimum: 1
+        maxInFlight:
+          type: integer
+          format: int32
+          maximum: 20
+          minimum: 1
+    BatchResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        planId:
+          type: string
+        analysisId:
+          type: string
+        cancelled:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemResponse"
+        report:
+          $ref: "#/components/schemas/ReportResponse"
     ChangeEntryResponse:
       type: object
       properties:
@@ -60,6 +118,21 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Field"
+    EntryResponse:
+      type: object
+      properties:
+        runId:
+          type: string
+        verdict:
+          type: string
+        reasons:
+          type: array
+          items:
+            type: string
+        cardId:
+          type: string
+        stepRef:
+          type: string
     ErrorResponse:
       type: object
       properties:
@@ -174,9 +247,87 @@ components:
           - string
           - "null"
           maxLength: 500
+    ItemResponse:
+      type: object
+      properties:
+        runId:
+          type: string
+        status:
+          type: string
+        reason:
+          type: string
+        newRunId:
+          type: string
     JsonObject:
       type: object
       additionalProperties: true
+    PlanBody:
+      type: object
+      required:
+      - processId
+      properties:
+        processId:
+          type: string
+          pattern: \S
+        fromVersion:
+          type: integer
+          format: int32
+          minimum: 1
+        toVersion:
+          type: integer
+          format: int32
+          minimum: 1
+        nodeMap:
+          type: object
+          additionalProperties:
+            type: string
+    PlanPatchBody:
+      type: object
+      required:
+      - nodeMap
+      properties:
+        nodeMap:
+          type: object
+          additionalProperties:
+            type: string
+    PlanResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        processId:
+          type: string
+        fromVersion:
+          type: integer
+          format: int32
+        toVersion:
+          type: integer
+          format: int32
+        nodeMap:
+          type: object
+          additionalProperties:
+            type: string
+        revision:
+          type: integer
+          format: int64
+    ReportResponse:
+      type: object
+      properties:
+        done:
+          type: integer
+          format: int32
+        failed:
+          type: integer
+          format: int32
+        cancelled:
+          type: integer
+          format: int32
+        pending:
+          type: integer
+          format: int32
+        inProgress:
+          type: integer
+          format: int32
     ResolutionAssignee:
       type: object
       required:
@@ -309,6 +460,7 @@ components:
           - completed
           - cancelled
           - failed
+          - migrated
         outcome:
           anyOf:
           - $ref: "#/components/schemas/RunOutcome"
@@ -436,6 +588,14 @@ components:
           - string
           - "null"
         parentActivationId:
+          type:
+          - string
+          - "null"
+        migratedFrom:
+          type:
+          - string
+          - "null"
+        migratedTo:
           type:
           - string
           - "null"
@@ -740,6 +900,291 @@ paths:
         "401":
           description: Not Authorized
       summary: List
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/migration-batches/{batchId}:
+    get:
+      parameters:
+      - name: batchId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchResponse"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Read
+      tags:
+      - Migration Batches Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/migration-batches/{batchId}/cancellations:
+    post:
+      parameters:
+      - name: batchId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchResponse"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Cancel
+      tags:
+      - Migration Batches Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/migration-plans:
+    post:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanBody"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanResponse"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
+      summary: Create
+      tags:
+      - Migration Plans Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/migration-plans/{planId}:
+    patch:
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanPatchBody"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanResponse"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Replace Map
+      tags:
+      - Migration Plans Resource
+      security:
+      - SecurityScheme: []
+    get:
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanResponse"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Read
+      tags:
+      - Migration Plans Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/migration-plans/{planId}/analyses:
+    post:
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisResponse"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Request
+      tags:
+      - Migration Analyses Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/migration-plans/{planId}/analyses/{analysisId}:
+    get:
+      parameters:
+      - name: analysisId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisResponse"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Read
+      tags:
+      - Migration Analyses Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/migration-plans/{planId}/batches:
+    post:
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchBody"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchResponse"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
+      summary: Start
+      tags:
+      - Migration Batches Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/runs:

@@ -28,6 +28,7 @@ dependencies {
       "${quarkusPlatformGroupId}:quarkus-amazon-services-bom:${quarkusPlatformVersion}")
   implementation project(':run-core')
   implementation project(':run-persistence')
+  implementation project(':process-document')
   implementation project(':rest-errors')
   implementation 'software.amazon.awssdk:netty-nio-client'
   implementation 'io.quarkus:quarkus-oidc'

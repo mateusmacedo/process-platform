@@ -30,6 +30,20 @@ No registro de mudanças ([ADR 0045](../../../docs/adr/0045-tempo-real-do-painel
 
 As três intervenções recebem o corpo `{"reason": "..."}` (motivo opcional, até 500 caracteres) e a `Idempotency-Key`; a repetição com o mesmo pedido responde de novo do recibo, sem gravar, e outro pedido com a mesma chave recebe `409 idempotency_key_reused` ([ADR 0032](../../../docs/adr/0032-outbox-eventos-e-idempotencia.md)). A gravação leva, na mesma transação, o pedido (quem pediu, o motivo, a chave) e o comando interno para o worker (`run.cancel-requested.v1`, `run.pause-requested.v1` ou `run.resume-requested.v1`); o cancelamento põe a execução em cancelamento na hora, e a pausa e a retomada ficam pendentes até o motor cumprir. O cancelamento de uma execução cujo workflow nunca começou (o início ainda na fila ou na DLQ) a fecha como cancelada no worker, e o início que chega depois não inicia o workflow.
 
+## Migração de execuções entre versões
+
+Ação explícita e autorizada (`executions:migrate`), nunca automática ([ADR 0049](../../../docs/adr/0049-migracao-de-execucoes-entre-versoes.md)): a execução em curso é pausada, analisada, encerrada com a causa `migrated` (fato `run.migrated.v1`, **sem** `run.closed.v1`) e substituída por uma execução nova, com `runId` novo, na versão de destino, que reabre a mesma espera com os dados, o responsável e o prazo levados. Rotas, todas sob `/v1/workspaces/{workspaceId}/`:
+
+| Rota                                                                                                                          | Faz                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST migration-plans`, `GET` e `PATCH migration-plans/{planId}`                                                              | Plano (processo, versão de origem e de destino e o mapa de nós, que começa pelos IDs iguais); o `PATCH` exige `If-Match` (`412` e `428`)                                        |
+| `POST migration-plans/{planId}/analyses` e `GET .../analyses/{analysisId}`                                                    | Análise assíncrona das execuções abertas do processo e da versão (`202` com `Idempotency-Key`; até 500 execuções); o relatório traz, por execução, migrável ou não e os motivos |
+| `POST migration-plans/{planId}/batches`, `GET migration-batches/{batchId}` e `POST migration-batches/{batchId}/cancellations` | Lote de até 75 execuções (`202` com `Idempotency-Key`), no máximo 5 em curso por vez; o cancelamento vale só para os itens que ainda não começaram                              |
+
+Por baixo, o condutor (`MigrationConductor`) dá um passo curto por mensagem (`run.migrate-requested.v1`, comando interno sem esquema), troca a reserva do cartão pelo par `card.run-swap-requested.v1` e `card.run-swapped.v1` com o `board` (a resposta `swapped` é o ponto sem volta) e, daí em diante, só avança; o reconciliador de migração (agenda `run-migration-reconciler`, rodada de 15 s) conclui o que parar. A análise roda pelo comando interno `run.analysis-requested.v1`. O `task` supera a tarefa antiga (`run.migrated.v1`) e a reabertura herda responsável, assunção e prazo. Implante os leitores (API, `run-consumer`, `run-worker`) antes dos escritores ([guia](../../../docs/guides/ordem-de-implantacao.md)).
+
+O smoke da migração é `pnpm nx smoke:migration run` (precisa dos mesmos serviços do `smoke:journey` implantados): `KEEP_ON_FAILURE=1` guarda o que o roteiro criou quando ele falha, para ler o estado, e `SEED_ONLY=1` só prepara duas execuções paradas e a versão 2, guardando tudo, para a conferência pela tela.
+
 ## Controle da execução
 
 A decisão e os motivos estão no [ADR 0043](../../../docs/adr/0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md).

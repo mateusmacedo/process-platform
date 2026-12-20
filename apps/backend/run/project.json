@@ -17,6 +17,13 @@
       "options": {
         "command": "bash {projectRoot}/scripts/smoke-journey.sh"
       }
+    },
+    "smoke:migration": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash {projectRoot}/scripts/smoke-migration.sh"
+      }
     }
   }
 }
