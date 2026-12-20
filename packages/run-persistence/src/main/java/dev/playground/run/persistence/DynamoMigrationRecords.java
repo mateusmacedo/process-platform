@@ -60,7 +60,7 @@ public class DynamoMigrationRecords implements MigrationRecords {
     return MigrationWrites.allItems(dynamo, query)
         .map(items -> items.stream()
             .map(MigrationItems::recordOf)
-            .filter(record -> !record.stage().terminal())
+            .filter(migrationRecord -> !migrationRecord.stage().terminal())
             .toList());
   }
 
@@ -77,11 +77,11 @@ public class DynamoMigrationRecords implements MigrationRecords {
 
   @Override
   public Uni<MigrationRecord> save(WorkspaceId workspace,
-      MigrationRecord record) {
+      MigrationRecord migrationRecord) {
     Map<String, AttributeValue> image = MigrationItems.recordImage(workspace,
-        record);
+        migrationRecord);
     return MigrationWrites.conditional(dynamo,
-        MigrationWrites.over(table, image, record.revision().value()))
-        .replaceWith(record);
+        MigrationWrites.over(table, image, migrationRecord.revision().value()))
+        .replaceWith(migrationRecord);
   }
 }

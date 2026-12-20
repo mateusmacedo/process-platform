@@ -180,45 +180,51 @@ final class MigrationItems {
   }
 
   static Map<String, AttributeValue> recordImage(WorkspaceId workspace,
-      MigrationRecord record) {
+      MigrationRecord migrationRecord) {
     Map<String, AttributeValue> image = new HashMap<>(
-        RunTable.keyOf(plans(workspace, record.plan()),
-            recordSortKey(record.run())));
-    image.put(PLAN_ID, RunTable.text(record.plan().value()));
+        RunTable.keyOf(plans(workspace, migrationRecord.plan()),
+            recordSortKey(migrationRecord.run())));
+    image.put(PLAN_ID, RunTable.text(migrationRecord.plan().value()));
     image.put(WORKSPACE, RunTable.text(workspace.value()));
-    image.put(RUN, RunTable.text(record.run().value()));
-    image.put(NEW_RUN, RunTable.text(record.newRun().value()));
-    record.batch().ifPresent(
+    image.put(RUN, RunTable.text(migrationRecord.run().value()));
+    image.put(NEW_RUN, RunTable.text(migrationRecord.newRun().value()));
+    migrationRecord.batch().ifPresent(
         batch -> image.put(BATCH, RunTable.text(batch.value())));
-    image.put(STAGE, RunTable.text(record.stage().name()));
-    record.resume().ifPresent(resume -> image.put(RESUME,
+    image.put(STAGE, RunTable.text(migrationRecord.stage().name()));
+    migrationRecord.resume().ifPresent(resume -> image.put(RESUME,
         RunTable.text(MigrationVerdicts.resume(resume))));
     image.put(PAUSED_BY_MIGRATION,
-        AttributeValue.builder().bool(record.pausedByMigration()).build());
-    image.put(REQUESTED_BY, RunTable.text(record.requestedBy().value()));
-    record.reason().ifPresent(
+        AttributeValue.builder().bool(migrationRecord.pausedByMigration())
+            .build());
+    image.put(REQUESTED_BY,
+        RunTable.text(migrationRecord.requestedBy().value()));
+    migrationRecord.reason().ifPresent(
         reason -> image.put(REASON, RunTable.text(reason)));
-    image.put(REQUESTED_AT, RunTable.text(record.requestedAt().toString()));
-    image.put(UPDATED_AT, RunTable.text(record.updatedAt().toString()));
-    image.put(REVISION, RunTable.number(record.revision().value()));
-    record.runRevision().ifPresent(revision -> image.put(RUN_REVISION,
+    image.put(REQUESTED_AT,
+        RunTable.text(migrationRecord.requestedAt().toString()));
+    image.put(UPDATED_AT,
+        RunTable.text(migrationRecord.updatedAt().toString()));
+    image.put(REVISION, RunTable.number(migrationRecord.revision().value()));
+    migrationRecord.runRevision().ifPresent(revision -> image.put(RUN_REVISION,
         RunTable.number(revision.value())));
-    record.analysedRevision().ifPresent(analysed -> image.put(ANALYSED_REVISION,
-        RunTable.number(analysed.value())));
-    if (open(record)) {
+    migrationRecord.analysedRevision()
+        .ifPresent(analysed -> image.put(ANALYSED_REVISION,
+            RunTable.number(analysed.value())));
+    if (open(migrationRecord)) {
       image.put(OPEN_PARTITION_KEY, RunTable.text(OPEN_PARTITION));
       image.put(OPEN_SORT_KEY,
-          RunTable.text(RunTable.sortable(record.updatedAt())
-              + "#" + record.plan().value() + "#" + record.run().value()));
+          RunTable.text(RunTable.sortable(migrationRecord.updatedAt())
+              + "#" + migrationRecord.plan().value() + "#"
+              + migrationRecord.run().value()));
     }
     return image;
   }
 
   /** Não terminado, ou abortado com a pausa da migração ainda por desfazer. */
-  private static boolean open(MigrationRecord record) {
-    return !record.stage().terminal()
-        || record.stage() == MigrationStage.ABORTED
-            && record.pausedByMigration();
+  private static boolean open(MigrationRecord migrationRecord) {
+    return !migrationRecord.stage().terminal()
+        || migrationRecord.stage() == MigrationStage.ABORTED
+            && migrationRecord.pausedByMigration();
   }
 
   static OpenMigration openOf(Map<String, AttributeValue> item) {

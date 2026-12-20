@@ -125,8 +125,12 @@ public class DynamoMigrationRequests implements MigrationRequests {
   }
 
   private static TransactWriteItem put(PutItemRequest request) {
-    Put.Builder put = Put.builder().tableName(request.tableName())
-        .item(request.item());
+    return TransactWriteItem.builder().put(put -> fillPut(put, request))
+        .build();
+  }
+
+  private static void fillPut(Put.Builder put, PutItemRequest request) {
+    put.tableName(request.tableName()).item(request.item());
     if (request.conditionExpression() != null) {
       put.conditionExpression(request.conditionExpression());
     }
@@ -136,7 +140,6 @@ public class DynamoMigrationRequests implements MigrationRequests {
     if (request.hasExpressionAttributeValues()) {
       put.expressionAttributeValues(request.expressionAttributeValues());
     }
-    return TransactWriteItem.builder().put(put.build()).build();
   }
 
   private Uni<Void> submit(List<TransactWriteItem> actions) {

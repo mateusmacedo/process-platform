@@ -62,13 +62,13 @@ final class MigrationVerdicts {
 
   private static VerdictEntry verdictEntry(RunMigrationVerdict verdict) {
     return switch (verdict) {
-      case RunMigrationVerdict.Migratable migratable -> new VerdictEntry(
-          MIGRATABLE, resumeEntry(migratable.entry()), migratable.warnings(),
-          migratable.affectedTasks().stream().map(TaskId::value).toList(),
-          List.of());
-      case RunMigrationVerdict.NotMigratable blocked -> new VerdictEntry(
+      case RunMigrationVerdict.Migratable(var entry, var warnings, var affectedTasks) ->
+        new VerdictEntry(MIGRATABLE,
+            resumeEntry(entry), warnings,
+            affectedTasks.stream().map(TaskId::value).toList(), List.of());
+      case RunMigrationVerdict.NotMigratable(var blocks) -> new VerdictEntry(
           NOT_MIGRATABLE, null, List.of(), List.of(),
-          blocked.blocks().stream().map(MigrationBlock::code).toList());
+          blocks.stream().map(MigrationBlock::code).toList());
     };
   }
 
