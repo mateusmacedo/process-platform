@@ -163,6 +163,70 @@ describe('runSituation', () => {
     expect(situation.title).toBe('Cancelamento pedido');
   });
 
+  it('encerrada por migração, diz que o processo foi migrado para outra execução', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        lifecycle: 'closed',
+        closing: {
+          cause: 'migrated',
+          outcome: null,
+          reason: null,
+          closedAt: '2026-12-19T10:00:00.000Z',
+        },
+      }),
+      canDecide: false,
+    });
+
+    expect(situation.kind).toBe('ended');
+    expect(situation.cause).toBe('O processo foi migrado para outra execução.');
+  });
+
+  it('em execução migrada de outra, diz a origem antes da situação atual', () => {
+    const situation = runSituation({
+      run: fakeRun({ lifecycle: 'active', migratedFrom: 'run-0' }),
+      canDecide: false,
+    });
+
+    expect(situation.cause.startsWith('Migrada de outra execução.')).toBe(true);
+  });
+
+  it('em execução migrada, diz a versão da origem quando a leitura dela chegou', () => {
+    const situation = runSituation({
+      run: fakeRun({ lifecycle: 'active', migratedFrom: 'run-0' }),
+      canDecide: false,
+      linkedVersions: { from: 2, to: null },
+    });
+
+    expect(situation.cause.startsWith('Migrada da versão 2.')).toBe(true);
+  });
+
+  it('encerrada por migração, diz a versão de destino quando a leitura dela chegou', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        lifecycle: 'closed',
+        closing: {
+          cause: 'migrated',
+          outcome: null,
+          reason: null,
+          closedAt: '2026-12-19T10:00:00.000Z',
+        },
+      }),
+      canDecide: false,
+      linkedVersions: { from: null, to: 3 },
+    });
+
+    expect(situation.cause).toBe('O processo foi migrado para a versão 3.');
+  });
+
+  it('em execução que não veio de migração, não diz origem', () => {
+    const situation = runSituation({
+      run: fakeRun({ lifecycle: 'active', migratedFrom: null }),
+      canDecide: false,
+    });
+
+    expect(situation.cause).not.toContain('Migrada');
+  });
+
   it('encerrada por cancelamento, diz o motivo e quando', () => {
     const situation = runSituation({
       run: fakeRun({

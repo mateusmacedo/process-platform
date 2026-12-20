@@ -51,6 +51,9 @@ export function runStatusText(run: RunData): string {
   if (closing.cause === 'cancelled') {
     return 'Cancelada';
   }
+  if (closing.cause === 'migrated') {
+    return 'Migrada para outra execução';
+  }
   return closing.outcome?.label
     ? `Concluída: ${closing.outcome.label}`
     : 'Concluída';

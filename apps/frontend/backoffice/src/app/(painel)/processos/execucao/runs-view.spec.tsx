@@ -1,6 +1,8 @@
 import { screen, waitFor } from '@testing-library/react';
 
+import { fakeProcessApi } from '@/shared/api/process-api-fake';
 import { fakeRun, fakeRunApi } from '@/shared/api/run-api-fake';
+import { runDiagramHref } from '@/shared/process/run-links';
 
 import ProcessRunsPage, { metadata } from './page';
 import { renderRunScreen } from './run-screen-test-kit';
@@ -33,6 +35,30 @@ describe('RunsView', () => {
       await screen.findByRole('heading', { level: 1, name: 'Execuções' }),
     ).toBeTruthy();
     expect(await screen.findByRole('table')).toBeTruthy();
+  });
+
+  it('com a execução migrada, mostra a versão da origem e leva às duas execuções', async () => {
+    openAddress('?run=run-x');
+    const runs = fakeRunApi([
+      fakeRun({ runId: 'run-x', migratedFrom: 'run-0', migratedTo: 'run-2' }),
+      fakeRun({ runId: 'run-0', processVersion: 2 }),
+    ]);
+
+    const processes = fakeProcessApi([
+      { id: 'p-1', name: 'Compras', versions: [{ document: {} }] },
+    ]);
+
+    renderRunScreen({ runs, processes, children: <RunsView /> });
+
+    const from = await screen.findByRole('link', {
+      name: 'Migrada da versão 2',
+    });
+    const to = screen.getByRole('link', {
+      name: 'Migrada para outra execução',
+    });
+    expect(from.getAttribute('href')).toBe(runDiagramHref('run-0'));
+    expect(to.getAttribute('href')).toBe(runDiagramHref('run-2'));
+    expect(screen.queryByRole('link', { name: 'Execução mãe' })).toBeNull();
   });
 
   it('com a execução no endereço, mostra o diagrama dela e o caminho de volta para a lista', async () => {

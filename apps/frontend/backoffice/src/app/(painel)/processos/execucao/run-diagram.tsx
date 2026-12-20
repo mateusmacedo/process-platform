@@ -5,7 +5,12 @@ import { type ReactNode, useState } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
 import type { RealtimeStatus } from '@/shared/api/realtime-channel';
+import type { RunData } from '@/shared/api/run-contract';
 import { RUNS_HREF } from '@/shared/process/run-links';
+import {
+  type LinkedRunVersions,
+  useLinkedRunVersions,
+} from '@/shared/process/use-linked-run-version';
 import { RealtimeNote } from '@/shared/ui/realtime-note';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
@@ -16,8 +21,38 @@ import {
   useRunView,
 } from './use-run-view';
 
-/** O cabeçalho da página; `parentRunId` é a execução mãe, ou `null` enquanto lê e quando a execução não é filha. */
-export type RenderRunHeader = (parentRunId: string | null) => ReactNode;
+/** Os vínculos da execução com as outras: a mãe (quando é filha) e as de origem e destino da migração. */
+export interface RunLinks {
+  readonly parentRunId: string | null;
+  readonly migratedFrom: string | null;
+  readonly migratedTo: string | null;
+  /** A versão do processo na execução de origem; `null` enquanto lê ou se a leitura falhar. */
+  readonly migratedFromVersion: number | null;
+  /** A versão do processo na execução de destino; `null` enquanto lê ou se a leitura falhar. */
+  readonly migratedToVersion: number | null;
+}
+
+/** Sem vínculos: enquanto a execução é lida, ou quando não há execução. */
+export const NO_RUN_LINKS: RunLinks = {
+  parentRunId: null,
+  migratedFrom: null,
+  migratedTo: null,
+  migratedFromVersion: null,
+  migratedToVersion: null,
+};
+
+/** O cabeçalho da página, com os vínculos da execução; `NO_RUN_LINKS` enquanto lê. */
+export type RenderRunHeader = (links: RunLinks) => ReactNode;
+
+function runLinksOf(run: RunData, versions: LinkedRunVersions): RunLinks {
+  return {
+    parentRunId: run.parentRunId,
+    migratedFrom: run.migratedFrom ?? null,
+    migratedTo: run.migratedTo ?? null,
+    migratedFromVersion: versions.from,
+    migratedToVersion: versions.to,
+  };
+}
 
 interface RunReadingProps {
   readonly reading: RunViewReading;
@@ -88,11 +123,20 @@ function WorkspaceRunDiagram({
     workspaceId,
     runId,
   });
-  const parentRunId =
-    reading.kind === 'ready' ? reading.view.run.parentRunId : null;
+  const linked = useLinkedRunVersions({
+    workspaceId,
+    migratedFrom:
+      reading.kind === 'ready' ? (reading.view.run.migratedFrom ?? null) : null,
+    migratedTo:
+      reading.kind === 'ready' ? (reading.view.run.migratedTo ?? null) : null,
+  });
+  const links =
+    reading.kind === 'ready'
+      ? runLinksOf(reading.view.run, linked)
+      : NO_RUN_LINKS;
   return (
     <>
-      {renderHeader?.(parentRunId)}
+      {renderHeader?.(links)}
       <RunReading
         reading={reading}
         reload={reload}
@@ -118,7 +162,7 @@ export function RunDiagram({ runId, renderHeader }: Readonly<RunDiagramProps>) {
   if (!workspaceId) {
     return (
       <>
-        {renderHeader?.(null)}
+        {renderHeader?.(NO_RUN_LINKS)}
         <EmptyState message="Escolha um espaço de trabalho para ver a execução." />
       </>
     );

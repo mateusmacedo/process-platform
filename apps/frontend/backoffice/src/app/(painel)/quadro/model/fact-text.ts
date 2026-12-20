@@ -229,6 +229,25 @@ function waitEndedText(fact: FactContext): string {
     : `A espera por vaga em ${lane} acabou.`;
 }
 
+const SWAP_REFUSALS: Readonly<Record<string, string>> = {
+  reservation_not_held: 'o cartão não está reservado para ela',
+  milestones_unmapped:
+    'a nova versão do processo tem marcos sem coluna neste quadro',
+  delegated_step: 'uma etapa delegada ainda está aberta',
+  card_not_found: 'o cartão não existe mais',
+};
+
+function runSwappedText(body: UnknownRecord): string {
+  if (text({ body, key: 'result' }) === 'swapped') {
+    return 'Execução migrada para a nova versão do processo.';
+  }
+  const reason = text({ body, key: 'reason' });
+  const cause = Object.hasOwn(SWAP_REFUSALS, reason)
+    ? SWAP_REFUSALS[reason]
+    : 'o motivo não foi informado';
+  return `A migração da execução foi recusada: ${cause}.`;
+}
+
 type FactWriter = (fact: FactContext) => string;
 
 /** A frase de cada tipo de fato do histórico do card, pelo nome do contrato. */
@@ -279,6 +298,7 @@ const FACT_WRITERS: Readonly<Record<string, FactWriter>> = {
   'card.archived.v1': ({ body }) => archiveText(body),
   'card.restored.v1': restoreText,
   'card.copied.v1': ({ body }) => copiedText(body),
+  'card.run-swapped.v1': ({ body }) => runSwappedText(body),
 };
 
 /**

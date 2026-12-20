@@ -365,4 +365,28 @@ export const FACT_CASES: readonly FactCase[] = [
     { milestone: 'Entrega', columnId: 'done', outcome: 'outro' },
     'A espera por vaga em Concluído acabou.',
   ],
+  [
+    'execução migrada para a nova versão',
+    'card.run-swapped.v1',
+    { result: 'swapped' },
+    'Execução migrada para a nova versão do processo.',
+  ],
+  [
+    'migração recusada por marco sem coluna',
+    'card.run-swapped.v1',
+    { result: 'refused', reason: 'milestones_unmapped' },
+    'A migração da execução foi recusada: a nova versão do processo tem marcos sem coluna neste quadro.',
+  ],
+  [
+    'migração recusada por etapa delegada',
+    'card.run-swapped.v1',
+    { result: 'refused', reason: 'delegated_step' },
+    'A migração da execução foi recusada: uma etapa delegada ainda está aberta.',
+  ],
+  [
+    'migração recusada sem motivo conhecido',
+    'card.run-swapped.v1',
+    { result: 'refused', reason: 'outro' },
+    'A migração da execução foi recusada: o motivo não foi informado.',
+  ],
 ];
