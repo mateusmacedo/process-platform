@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.playground.run.core.domain.model.Outcome;
 import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.RunFact.AboutIncident;
+import dev.playground.run.core.domain.model.RunFact.AboutMigration;
 import dev.playground.run.core.domain.model.RunFact.ActivityCompleted;
 import dev.playground.run.core.domain.model.RunFact.ActivityStarted;
 import dev.playground.run.core.domain.model.RunFact.ActivityWithdrawn;
@@ -122,10 +123,7 @@ final class EventBodies {
       case RunPaused paused -> run(paused);
       case RunResumed resumed -> run(resumed);
       case RunClosed closed -> closed(closed);
-      case RunMigrated migrated -> migrated(migrated);
-      case MigrationRequested requested -> run(requested);
-      case MigrationAborted aborted -> run(aborted);
-      case MigrationSwapRequested swap -> swapRequested(swap);
+      case AboutMigration about -> migration(about);
       case DecisionRejected rejected -> rejected(rejected);
       case TaskWithdrawn withdrawn -> run(withdrawn)
           .put(TASK, withdrawn.taskId())
@@ -171,6 +169,15 @@ final class EventBodies {
     return JsonText.write(body);
   }
 
+  private static ObjectNode migration(AboutMigration fact) {
+    return switch (fact) {
+      case RunMigrated migrated -> migrated(migrated);
+      case MigrationRequested requested -> run(requested);
+      case MigrationAborted aborted -> run(aborted);
+      case MigrationSwapRequested swap -> swapRequested(swap);
+    };
+  }
+
   private static ObjectNode incident(AboutIncident fact) {
     return switch (fact) {
       case IncidentOpened opened -> incidentOpened(opened);
@@ -194,7 +201,7 @@ final class EventBodies {
   private static ObjectNode swapRequested(MigrationSwapRequested swap) {
     ObjectNode body = JsonText.object().put(CARD, swap.cardId())
         .put(BOARD, swap.boardId()).put("fromRunId", swap.fromRunId())
-        .put("toRunId", swap.toRunId()).put("processId", swap.processId())
+        .put("toRunId", swap.toRunId()).put(PROCESS, swap.processId())
         .put("toVersion", swap.toVersion())
         .put("migrationId", swap.migrationId());
     var keys = body.putArray("milestoneKeys");

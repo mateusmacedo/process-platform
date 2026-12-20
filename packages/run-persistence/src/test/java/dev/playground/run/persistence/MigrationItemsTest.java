@@ -66,7 +66,7 @@ class MigrationItemsTest {
         Map.of("aprovar", 1), null, AT, "aprovado");
   }
 
-  private static MigrationRecord record(Optional<ResumeEntry> resume) {
+  private static MigrationRecord migrationRecord(Optional<ResumeEntry> resume) {
     return new MigrationRecord(PLAN,
         Optional.of(new MigrationBatchId("lote-1")),
         OLD, NEW, MigrationStage.PREPARED, resume, true, Actor.system(),
@@ -85,10 +85,10 @@ class MigrationItemsTest {
 
   @Test
   void readsBackARecordWithItsResumeEntryAndRevision() {
-    MigrationRecord record = record(Optional.of(resume()));
+    MigrationRecord migrationRecord = migrationRecord(Optional.of(resume()));
 
-    assertEquals(record, MigrationItems.recordOf(
-        MigrationItems.recordImage(WORKSPACE, record)));
+    assertEquals(migrationRecord, MigrationItems.recordOf(
+        MigrationItems.recordImage(WORKSPACE, migrationRecord)));
   }
 
   @Test
@@ -119,12 +119,13 @@ class MigrationItemsTest {
 
   @Test
   void readsBackARecordWithoutResumeEntryOrReason() {
-    MigrationRecord record = new MigrationRecord(PLAN, Optional.empty(), OLD,
+    MigrationRecord migrationRecord = new MigrationRecord(PLAN,
+        Optional.empty(), OLD,
         NEW, MigrationStage.REQUESTED, Optional.empty(), false,
         Actor.system(), Optional.empty(), Revision.unsaved(), AT, AT);
 
-    assertEquals(record, MigrationItems.recordOf(
-        MigrationItems.recordImage(WORKSPACE, record)));
+    assertEquals(migrationRecord, MigrationItems.recordOf(
+        MigrationItems.recordImage(WORKSPACE, migrationRecord)));
   }
 
   @Test

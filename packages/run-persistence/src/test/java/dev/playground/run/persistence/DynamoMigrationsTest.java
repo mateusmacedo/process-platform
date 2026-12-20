@@ -79,10 +79,11 @@ class DynamoMigrationsTest {
 
   @Test
   void aRecordIsReadBackFromItsItem() {
-    MigrationRecord record = record(OLD, MigrationStage.REQUESTED);
-    dynamo.reads(MigrationItems.recordImage(WORKSPACE, record));
+    MigrationRecord migrationRecord = migrationRecord(OLD,
+        MigrationStage.REQUESTED);
+    dynamo.reads(MigrationItems.recordImage(WORKSPACE, migrationRecord));
 
-    assertEquals(Optional.of(record),
+    assertEquals(Optional.of(migrationRecord),
         await(records().find(WORKSPACE, PLAN, OLD)));
   }
 
@@ -97,11 +98,13 @@ class DynamoMigrationsTest {
   @Test
   void aRecordIsWrittenOverItsPreviousRevision() {
     acceptsPuts();
-    MigrationRecord record = new MigrationRecord(PLAN, Optional.empty(), OLD,
+    MigrationRecord migrationRecord = new MigrationRecord(PLAN,
+        Optional.empty(), OLD,
         NEW, MigrationStage.PAUSING, Optional.empty(), false, Actor.system(),
         Optional.empty(), new Revision(2), AT, AT);
 
-    assertEquals(record, await(records().save(WORKSPACE, record)));
+    assertEquals(migrationRecord,
+        await(records().save(WORKSPACE, migrationRecord)));
   }
 
   @Test
@@ -109,13 +112,15 @@ class DynamoMigrationsTest {
     refusesPuts();
 
     assertThrows(RunError.class, () -> await(
-        records().save(WORKSPACE, record(OLD, MigrationStage.PREPARED))));
+        records().save(WORKSPACE,
+            migrationRecord(OLD, MigrationStage.PREPARED))));
   }
 
   @Test
   void theOpenRecordsOfAPlanAreListedAcrossPages() {
-    MigrationRecord open = record(OLD, MigrationStage.PREPARED);
-    MigrationRecord done = record(new RunId("r-3"), MigrationStage.DONE);
+    MigrationRecord open = migrationRecord(OLD, MigrationStage.PREPARED);
+    MigrationRecord done = migrationRecord(new RunId("r-3"),
+        MigrationStage.DONE);
     Map<String, AttributeValue> doneItem = MigrationItems.recordImage(
         WORKSPACE, done);
     when(dynamo.client.query(any(QueryRequest.class)))
@@ -131,7 +136,7 @@ class DynamoMigrationsTest {
 
   @Test
   void theOpenRecordsOfEveryPlanAreListedFromTheOpenIndex() {
-    MigrationRecord open = record(OLD, MigrationStage.PREPARED);
+    MigrationRecord open = migrationRecord(OLD, MigrationStage.PREPARED);
     when(dynamo.client.query(any(QueryRequest.class)))
         .thenReturn(CompletableFuture.completedFuture(QueryResponse.builder()
             .items(List.of(MigrationItems.recordImage(WORKSPACE, open)))
@@ -228,7 +233,8 @@ class DynamoMigrationsTest {
         Actor.system(), AT);
   }
 
-  private static MigrationRecord record(RunId run, MigrationStage stage) {
+  private static MigrationRecord migrationRecord(RunId run,
+      MigrationStage stage) {
     return new MigrationRecord(PLAN, Optional.empty(), run, NEW, stage,
         Optional.empty(), false, Actor.system(), Optional.empty(),
         new Revision(1), AT, AT);
