@@ -67,7 +67,7 @@ O `${terraform:outputs}` do Serverless foi **rejeitado**: ele não lê state loc
 
 ```text
 infra/terraform/modules/*
-infra/terraform/envs/local/{platform,data,services}
+infra/terraform/envs/local/{platform,data,temporal,services}
 apps/backend/<svc>/serverless.yml
 ```
 
