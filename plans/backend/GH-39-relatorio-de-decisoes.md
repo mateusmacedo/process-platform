@@ -314,3 +314,10 @@ Workers no servidor novo, com o `temporal` do compose ainda no ar (sem uso).
 - **Opções**: 1) a #39 segue como está, e a definição nova vira issue própria, com o plano dela (inventário do que roda no host, rule, mecanismo de garantia e cada fluxo levado ao Floci), sem misturar os dois PRs; ganha: a #39 entra na `main` validada, e a mudança de fluxo de desenvolvimento tem plano e decisões próprios; perde: o README do `run-worker` descreve por um tempo o modo dev no host, que a issue nova retira. 2) estender a #39; perde: mistura uma mudança de processo, ainda sem plano aprovado, num PR validado do zero.
 - **Escolhida**: 1. A issue nova cita a #39 como base.
 - **Fonte**: mensagem do mantenedor (16:57); `apps/backend/run/worker/README.md` (modo dev); `apps/backend/backoffice-bff/README.md` e `apps/frontend/backoffice/README.md` (`pnpm nx serve backoffice-bff` no host).
+
+### Push recusado pelo `pre-push` (20/12/2026, 17:15)
+
+- **O que houve**: o hook `pre-push` (`nx affected -t lint typecheck test`) falhou só no `backoffice:test` (86 de 87 tarefas passaram), depois de 10m54s, com carga de 4,5. O painel só entrou no `affected` porque o `next dev` do e2e reescreveu `apps/frontend/backoffice/next-env.d.ts` (os imports de `.next/types` viraram `.next/dev/types`), arquivo gerado que o próprio Next marca como "não editar", e que não faz parte da #39.
+- **Opções**: 1) restaurar o arquivo pelo git e repetir o push, com o painel fora do `affected`; ganha: o hook confere só o que a #39 mudou; perde: nada, o arquivo volta ao versionado. 2) commitar o arquivo; perde: leva ao PR uma mudança do modo dev, que o build reescreve de volta. 3) repetir o push com o arquivo alterado; perde: a suíte do painel de novo sob disputa de CPU, a falha que o `AGENTS.md` descreve.
+- **Escolhida**: 1.
+- **Fonte**: log do push (`NX 87 tasks: 86 succeeded ... 1 failed`, `backoffice:test 10m 54s`); `git diff apps/frontend/backoffice/next-env.d.ts`.
