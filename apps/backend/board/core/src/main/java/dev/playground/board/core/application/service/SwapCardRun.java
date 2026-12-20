@@ -5,11 +5,9 @@ import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardBindingVersion;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Card;
-import dev.playground.board.core.domain.model.CardFact.RunSwapped;
 import dev.playground.board.core.domain.model.CardRunning;
 import dev.playground.board.core.domain.model.CardRunning.SwapRefusal;
 import dev.playground.board.core.domain.model.Causation;
-import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.RunReservation;
@@ -38,6 +36,14 @@ public final class SwapCardRun {
       + " mudanças ao mesmo tempo.";
   private static final String SWAPPED = "swapped";
   private static final long FIRST_REVISION = 1;
+
+  /**
+   * A causa, a autoria e o contexto de escrita da tentativa, que acompanham
+   * cada resposta e cada gravação.
+   */
+  private record Stamp(Causation cause, Authorship by,
+      CommandContext context) {
+  }
 
   /**
    * O pedido de troca e os marcos que a versão de destino exige; a entrega
@@ -80,33 +86,31 @@ public final class SwapCardRun {
         clock.instant());
     Causation cause = new Causation(delivery.eventId().value(),
         delivery.correlationId());
+    Stamp stamp = new Stamp(cause, by, context);
     return cards.find(delivery.workspace(), swap.card()).flatMap(card -> {
       if (card == null) {
         return refused(delivery.workspace(), swap, SwapRefusal.CARD_NOT_FOUND,
-            new Revision(FIRST_REVISION), Optional.empty(), cause, by,
-            context);
+            new Revision(FIRST_REVISION), Optional.empty(), stamp);
       }
       if (heldBy(card, swap.to())) {
-        return repeated(delivery.workspace(), card, swap, cause, by, context);
+        return repeated(delivery.workspace(), card, swap, stamp);
       }
       if (!heldBy(card, swap.from()) || waitsForRun(card, swap)) {
         return refused(delivery.workspace(), swap,
             SwapRefusal.RESERVATION_NOT_HELD, card.revision(),
-            Optional.of(card.board()), cause, by, context);
+            Optional.of(card.board()), stamp);
       }
       return delegatesTo(delivery.workspace(), card, swap).flatMap(
-          delegated -> delegated
+          delegated -> Boolean.TRUE.equals(delegated)
               ? refused(delivery.workspace(), swap,
                   SwapRefusal.DELEGATED_STEP, card.revision(),
-                  Optional.of(card.board()), cause, by, context)
-              : swapWhenMapped(delivery.workspace(), card, command, cause,
-                  by, context));
+                  Optional.of(card.board()), stamp)
+              : swapWhenMapped(delivery.workspace(), card, command, stamp));
     });
   }
 
   private Uni<Handling> swapWhenMapped(WorkspaceId workspace, Card card,
-      Command command, Causation cause, Authorship by,
-      CommandContext context) {
+      Command command, Stamp stamp) {
     RunReservation held = card.run().orElseThrow();
     return bindings
         .version(workspace, card.board(), held.binding(),
@@ -115,33 +119,33 @@ public final class SwapCardRun {
           if (!mapped(version, command.milestoneKeys())) {
             return refused(workspace, command.swap(),
                 SwapRefusal.MILESTONES_UNMAPPED, card.revision(),
-                Optional.of(card.board()), cause, by, context);
+                Optional.of(card.board()), stamp);
           }
           Uni<Card> write = cards.save(workspace,
-              CardRunning.swap(card, command.swap(), cause, by), context);
+              CardRunning.swap(card, command.swap(), stamp.cause(),
+                  stamp.by()),
+              stamp.context());
           return WriteAttempts.stale(write)
               .replaceWith(Handling.applied(SWAPPED));
         });
   }
 
   private Uni<Handling> repeated(WorkspaceId workspace, Card card,
-      CardRunning.Swap swap, Causation cause, Authorship by,
-      CommandContext context) {
+      CardRunning.Swap swap, Stamp stamp) {
     return answers
         .answer(workspace,
-            CardRunning.answer(swap, RunSwapped.SWAPPED, null, cause, by),
-            card.revision(), Optional.of(card.board()), context)
+            CardRunning.swapped(swap, stamp.cause(), stamp.by()),
+            card.revision(), Optional.of(card.board()), stamp.context())
         .replaceWith(Handling.applied("already in the new run"));
   }
 
   private Uni<Handling> refused(WorkspaceId workspace, CardRunning.Swap swap,
       SwapRefusal refusal, Revision revision, Optional<BoardId> board,
-      Causation cause, Authorship by, CommandContext context) {
+      Stamp stamp) {
     return answers
         .answer(workspace,
-            CardRunning.answer(swap, RunSwapped.REFUSED, refusal, cause,
-                by),
-            revision, board, context)
+            CardRunning.refusedSwap(swap, refusal, stamp.cause(), stamp.by()),
+            revision, board, stamp.context())
         .replaceWith(Handling.refused(refusal.code()));
   }
 
