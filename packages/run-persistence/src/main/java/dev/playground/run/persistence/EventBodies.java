@@ -24,7 +24,11 @@ import dev.playground.run.core.domain.model.RunFact.MilestoneRequested;
 import dev.playground.run.core.domain.model.RunFact.MilestoneSettled;
 import dev.playground.run.core.domain.model.RunFact.PauseRequested;
 import dev.playground.run.core.domain.model.RunFact.ResumeRequested;
+import dev.playground.run.core.domain.model.RunFact.MigrationAborted;
+import dev.playground.run.core.domain.model.RunFact.MigrationSwapRequested;
+import dev.playground.run.core.domain.model.RunFact.MigrationRequested;
 import dev.playground.run.core.domain.model.RunFact.RunClosed;
+import dev.playground.run.core.domain.model.RunFact.RunMigrated;
 import dev.playground.run.core.domain.model.RunFact.RunPaused;
 import dev.playground.run.core.domain.model.RunFact.RunResumed;
 import dev.playground.run.core.domain.model.RunFact.RunStarted;
@@ -72,6 +76,8 @@ final class EventBodies {
   private static final String CAUSE = "cause";
   private static final String ACTIVITY_TITLE = "activityTitle";
   private static final String MESSAGE = "message";
+  private static final String MIGRATED_FROM = "migratedFrom";
+  private static final String MIGRATED_TO = "migratedTo";
 
   private EventBodies() {
   }
@@ -116,6 +122,10 @@ final class EventBodies {
       case RunPaused paused -> run(paused);
       case RunResumed resumed -> run(resumed);
       case RunClosed closed -> closed(closed);
+      case RunMigrated migrated -> migrated(migrated);
+      case MigrationRequested requested -> run(requested);
+      case MigrationAborted aborted -> run(aborted);
+      case MigrationSwapRequested swap -> swapRequested(swap);
       case DecisionRejected rejected -> rejected(rejected);
       case TaskWithdrawn withdrawn -> run(withdrawn)
           .put(TASK, withdrawn.taskId())
@@ -180,7 +190,18 @@ final class EventBodies {
     };
   }
 
-  /** O corpo com a execução, o campo que cada evento do serviço leva. */
+  /** O corpo do pedido de troca da reserva, {@code card.run-swap-requested.v1}. */
+  private static ObjectNode swapRequested(MigrationSwapRequested swap) {
+    ObjectNode body = JsonText.object().put(CARD, swap.cardId())
+        .put(BOARD, swap.boardId()).put("fromRunId", swap.fromRunId())
+        .put("toRunId", swap.toRunId()).put("processId", swap.processId())
+        .put("toVersion", swap.toVersion())
+        .put("migrationId", swap.migrationId());
+    var keys = body.putArray("milestoneKeys");
+    swap.milestoneKeys().forEach(keys::add);
+    return body;
+  }
+
   private static ObjectNode run(RunFact fact) {
     return JsonText.object().put(RUN, fact.occurrence().aggregateId());
   }
@@ -229,12 +250,25 @@ final class EventBodies {
   }
 
   private static ObjectNode started(RunStarted started) {
-    return run(started).put(CARD, started.cardId())
+    ObjectNode body = run(started).put(CARD, started.cardId())
         .put(BOARD, started.boardId()).put(PROCESS, started.processId())
         .put(PROCESS_VERSION, started.processVersion())
         .put("bindingKey", started.bindingKey())
         .put("bindingVersion", started.bindingVersion())
         .put("trigger", started.trigger());
+    started.migratedFrom().ifPresent(from -> body.put(MIGRATED_FROM, from));
+    return body;
+  }
+
+  private static ObjectNode migrated(RunMigrated migrated) {
+    return run(migrated).put(MIGRATED_TO, migrated.migratedTo())
+        .put(PROCESS, migrated.processId())
+        .put("fromVersion", migrated.fromVersion())
+        .put("toVersion", migrated.toVersion())
+        .put(CARD, migrated.cardId()).put(BOARD, migrated.boardId())
+        .put(ACTIVATION, migrated.activationId())
+        .put("requestedBy", migrated.requestedBy())
+        .put("migrationId", migrated.migrationId());
   }
 
   private static ObjectNode dispatched(TaskDispatched dispatched) {
