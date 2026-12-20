@@ -81,6 +81,18 @@ class OutboxFactsAutomationTest {
   }
 
   @Test
+  void theSwapAnswerOfTheRunMigrationRunsNothing() {
+    facts.apply(inserted(outbox("card.run-swapped.v1",
+        "{\"result\":\"swapped\"}"))).await().atMost(TIMEOUT);
+    facts.apply(inserted(outbox("card.run-swapped.v1",
+        "{\"result\":\"refused\",\"reason\":\"delegated_step\"}")))
+        .await().atMost(TIMEOUT);
+
+    verify(runs, never()).execute(any());
+    verify(admit, never()).execute(any());
+  }
+
+  @Test
   void ignoresTheMoveInsideTheSameColumn() {
     facts.apply(inserted(outbox("card.moved.v1",
         "{\"fromColumnId\":\"c-a\",\"toColumnId\":\"c-a\"}")))

@@ -6,6 +6,8 @@ import dev.playground.board.core.application.service.CloseCardRun;
 import dev.playground.board.core.application.service.CreateCard;
 import dev.playground.board.core.application.service.CreateCardFromIntegration;
 import dev.playground.board.core.application.service.RunStarts;
+import dev.playground.board.core.application.service.SwapCardRun;
+import dev.playground.board.core.domain.port.out.RunSwapAnswers;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.port.out.Grants;
@@ -99,6 +101,13 @@ public class UseCases {
   @ApplicationScoped
   CloseCardRun closeCardRun(Cards cards, CapacityWaits waits, Clock clock) {
     return new CloseCardRun(cards, waits, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  SwapCardRun swapCardRun(Cards cards, Bindings bindings,
+      RunSwapAnswers answers, Clock clock) {
+    return new SwapCardRun(cards, bindings, answers, clock);
   }
 
   @Produces
