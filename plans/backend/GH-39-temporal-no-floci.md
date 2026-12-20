@@ -1,6 +1,6 @@
 # GH-39. Servidor do Temporal como recurso do Floci (ECS e RDS)
 
-Estado: implementado e validado, em PR ([#54](https://github.com/mateusmacedo/process-platform/pull/54)) | Issue: [#39](https://github.com/mateusmacedo/process-platform/issues/39) (transversal, milestone `Transversal`) | Depende de: 03 (Temporal, [ADR 0029](../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)) | Relatório: [GH-39-relatorio-de-decisoes.md](./GH-39-relatorio-de-decisoes.md)
+Estado: concluído, PR [#54](https://github.com/mateusmacedo/process-platform/pull/54) mesclado em 20/12/2026 (`40bf619fa`) | Issue: [#39](https://github.com/mateusmacedo/process-platform/issues/39) (transversal, milestone `Transversal`) | Depende de: 03 (Temporal, [ADR 0029](../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)) | Relatório: [GH-39-relatorio-de-decisoes.md](./GH-39-relatorio-de-decisoes.md)
 
 ## Objetivo
 
@@ -65,7 +65,7 @@ ADR 0029 (o ambiente local e o "pelo Terraform"), ADR 0009 se a ordem dentro do 
 - [x] **9. Retirada do compose**: serviço `temporal`, volume `temporal-data`, `TEMPORAL_*` do `.env.example`, `03-temporal.sh`, alvos `up` e `status` do `infra-local`.
 - [x] **10. Do zero e reinício**: `reset` e `local:provision` duas vezes (conferir se o volume do RDS sobra ou volta com a senha antiga), reinício do Floci com tudo no ECS e os smokes de novo.
 - [x] **11. Documentação**: ADR 0029 e 0009, `infra/local` e `infra/terraform` (README e AGENTS), READMEs do `run`, do `run-worker` e do `activity-worker`, guia de ordem de implantação.
-- [ ] **12. Esteira local inteira e PR** (rule `local-ci-first`), merge por rebase e fechamento da issue.
+- [x] **12. Esteira local inteira e PR** (rule `local-ci-first`), merge por rebase e fechamento da issue.
 
 ## Validação
 
@@ -110,3 +110,4 @@ ADR 0029 (o ambiente local e o "pelo Terraform"), ADR 0009 se a ordem dentro do 
 
 - 20/12/2026: plano criado depois do levantamento e da decisão do mantenedor sobre o local do relatório; passo 0 à espera da aprovação.
 - 20/12/2026, 12:39: plano e passo 0 aprovados pelo mantenedor; 12:51 a 13:40: passo 0 feito, com os smokes verdes no fim; decisões D1 a D5 e D11 em seguida, uma por vez.
+- 20/12/2026, 18:57: PR #54 mesclado por rebase, com o CI verde de primeira; 19:16: subida do zero a partir da `main` verde (relatório, seção "Depois do merge").
