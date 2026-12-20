@@ -458,6 +458,36 @@ public sealed interface CardFact extends DomainFact {
   }
 
   /**
+   * A resposta do board à troca de reserva da migração, com {@code swapped} ou
+   * {@code refused} e, na recusa, o motivo. É a confirmação do ponto sem volta.
+   */
+  record RunSwapped(Occurrence occurrence, String migrationId, String cardId,
+      String fromRunId, String toRunId, String result, String reason)
+      implements
+        CardFact {
+
+    public static final String SWAPPED = "swapped";
+    public static final String REFUSED = "refused";
+
+    public RunSwapped {
+      Objects.requireNonNull(migrationId, "migrationId");
+      Objects.requireNonNull(cardId, "cardId");
+      Objects.requireNonNull(fromRunId, "fromRunId");
+      Objects.requireNonNull(toRunId, "toRunId");
+      Objects.requireNonNull(result, "result");
+      if (SWAPPED.equals(result) == (reason != null)) {
+        throw new IllegalArgumentException(
+            "a troca tem motivo só quando é recusada: " + result);
+      }
+    }
+
+    @Override
+    public String type() {
+      return "card.run-swapped.v1";
+    }
+  }
+
+  /**
    * O cartão foi para a coluna do marco que a execução pediu, ou já estava
    * nela: a resposta ao {@code card.milestone-requested.v1}, com o resultado
    * {@code applied}.

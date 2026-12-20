@@ -3,6 +3,7 @@ package dev.playground.board.core.domain.model;
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardFact.RunReleased;
 import dev.playground.board.core.domain.model.CardFact.RunStartRequested;
+import dev.playground.board.core.domain.model.CardFact.RunSwapped;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -76,5 +77,66 @@ public final class CardRunning {
     return Change.of(card.withRun(Optional.empty()),
         new RunReleased(by.occurrence(card.id().value()), run.value(),
             cause.value()));
+  }
+
+  /**
+   * O pedido de troca da migração: a reserva do cartão sai da execução
+   * {@code from} e vai para {@code to}, que roda a versão {@code process}.
+   */
+  public record Swap(CardId card, RunId from, RunId to,
+      ProcessVersionRef process, String migrationId) {
+
+    public Swap {
+      Objects.requireNonNull(card, "card");
+      Objects.requireNonNull(from, "from");
+      Objects.requireNonNull(to, "to");
+      Objects.requireNonNull(process, "process");
+      Objects.requireNonNull(migrationId, "migrationId");
+    }
+  }
+
+  /** O motivo de recusa que o contrato {@code card.run-swapped.v1} aceita. */
+  public enum SwapRefusal {
+    RESERVATION_NOT_HELD("reservation_not_held"),
+    MILESTONES_UNMAPPED("milestones_unmapped"),
+    DELEGATED_STEP("delegated_step"),
+    CARD_NOT_FOUND("card_not_found");
+
+    private final String code;
+
+    SwapRefusal(String code) {
+      this.code = code;
+    }
+
+    public String code() {
+      return code;
+    }
+  }
+
+  /**
+   * Passa a reserva para a execução nova, com a versão de destino e a revisão
+   * de marcos zerada, e responde {@code swapped}. A reserva precisa estar na
+   * execução {@code from}; quem chama confere isso antes.
+   */
+  public static Change<Card> swap(Card card, Swap swap, Causation cause,
+      Authorship by) {
+    RunReservation held = card.run().orElseThrow();
+    RunReservation moved = new RunReservation(swap.to(), held.binding(),
+        held.bindingVersion(), swap.process(), held.trigger(),
+        held.requestedBy(), held.requestKey(), held.reservedAt());
+    return Change.of(card.withRun(Optional.of(moved)),
+        answer(swap, RunSwapped.SWAPPED, null, cause, by));
+  }
+
+  /**
+   * A resposta da troca que não muda o cartão: a repetição de uma troca feita
+   * ({@code swapped}) ou a recusa com o motivo ({@code refused}).
+   */
+  public static CardFact.RunSwapped answer(Swap swap, String result,
+      SwapRefusal refusal, Causation cause, Authorship by) {
+    return new RunSwapped(by.occurrence(swap.card().value()).causedBy(cause),
+        swap.migrationId(), swap.card().value(), swap.from().value(),
+        swap.to().value(), result,
+        refusal == null ? null : refusal.code());
   }
 }
