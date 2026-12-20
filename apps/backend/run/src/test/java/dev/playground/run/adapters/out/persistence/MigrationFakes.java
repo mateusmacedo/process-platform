@@ -7,6 +7,7 @@ import dev.playground.run.core.application.service.InMemoryMigrationRecords;
 import dev.playground.run.core.application.service.InMemoryMigrationRequests;
 import dev.playground.run.core.application.service.InMemoryProcessGraphs;
 import io.quarkus.test.Mock;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 
@@ -22,30 +23,34 @@ public final class MigrationFakes {
   }
 
   @Mock
-  @Singleton
+  @ApplicationScoped
   public static class Plans extends InMemoryMigrationPlans {
   }
 
   @Mock
-  @Singleton
+  @ApplicationScoped
   public static class Analyses extends InMemoryMigrationAnalyses {
   }
 
   @Mock
-  @Singleton
+  @ApplicationScoped
   public static class Batches extends InMemoryMigrationBatches {
   }
 
   @Mock
-  @Singleton
+  @ApplicationScoped
   public static class Records extends InMemoryMigrationRecords {
   }
 
   @Mock
-  @Singleton
+  @ApplicationScoped
   public static class Graphs extends InMemoryProcessGraphs {
   }
 
+  /**
+   * NOTE: {@code Singleton}, porque o fake do núcleo não tem construtor sem
+   * argumentos e por isso não aceita o proxy de um bean de escopo normal.
+   */
   @Mock
   @Singleton
   public static class Requests extends InMemoryMigrationRequests {

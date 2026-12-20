@@ -35,7 +35,7 @@ final class MigrationIfMatch {
     }
   }
 
-  static String etag(long revision) {
+  static String entityTag(long revision) {
     return "\"" + revision + "\"";
   }
 }

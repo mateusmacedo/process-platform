@@ -30,7 +30,8 @@ aws_local() {
 }
 
 ssm_value() {
-  aws_local ssm get-parameter --name "/playground/local/${region}/$1" --query Parameter.Value --output text
+  local parameter="$1"
+  aws_local ssm get-parameter --name "/playground/local/${region}/${parameter}" --query Parameter.Value --output text
 }
 
 ok() { printf 'ok     %s\n' "$1"; }
@@ -215,18 +216,21 @@ approval_in_box_of() {
 }
 
 card_in_milestone_column() {
-  [[ "$(request GET "${board_url}${ws_path_suffix}/${workspace_id}/cards/$1")" == 200 ]] || return 1
+  local card="$1"
+  [[ "$(request GET "${board_url}${ws_path_suffix}/${workspace_id}/cards/${card}")" == 200 ]] || return 1
   [[ "$(jq -r .columnId "${body}")" == "${done_column}" ]]
 }
 
 run_is_closed() {
-  [[ "$(request GET "${run_url}${ws_path_suffix}/${workspace_id}/runs/$1")" == 200 ]] || return 1
+  local run="$1"
+  [[ "$(request GET "${run_url}${ws_path_suffix}/${workspace_id}/runs/${run}")" == 200 ]] || return 1
   [[ "$(jq -r .lifecycle "${body}")" == closed ]]
 }
 
 run_waits_on_step() {
-  [[ "$(request GET "${run_url}${ws_path_suffix}/${workspace_id}/runs/$1")" == 200 ]] || return 1
-  jq -e --arg step "$2" '[.activations[] | select(.step == $step)] | length == 1' "${body}" >/dev/null
+  local run="$1" step="$2"
+  [[ "$(request GET "${run_url}${ws_path_suffix}/${workspace_id}/runs/${run}")" == 200 ]] || return 1
+  jq -e --arg step "${step}" '[.activations[] | select(.step == $step)] | length == 1' "${body}" >/dev/null
 }
 
 # Lê o campo com o mesmo caminho do run; falha com a lista de campos se o caminho não existir.

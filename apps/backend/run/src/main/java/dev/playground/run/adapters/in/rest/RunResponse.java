@@ -149,8 +149,8 @@ public record RunResponse(String runId, String cardId, String boardId,
         run.parent().map(parent -> parent.run().value()).orElse(null),
         run.parent().map(parent -> parent.activation().value())
             .orElse(null),
-        run.migratedFrom().map(from -> from.value()).orElse(null),
-        run.migratedTo().map(to -> to.value()).orElse(null));
+        run.migratedFrom().map(RunId::value).orElse(null),
+        run.migratedTo().map(RunId::value).orElse(null));
   }
 
   private static List<RunActivation> activationsOf(ProcessRun run) {

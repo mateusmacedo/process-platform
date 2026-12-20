@@ -14,6 +14,7 @@ import dev.playground.run.core.domain.model.MigrationError;
 import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.groups.UniAwait;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import java.util.Optional;
@@ -67,8 +68,10 @@ class ProcessGraphsAdapterTest {
     ProcessClient client = answering(Uni.createFrom().failure(
         new IllegalStateException("process fora do ar")));
 
+    UniAwait<?> reading = adapter(client).find(WORKSPACE, VERSION).await();
+
     IllegalStateException failure = assertThrows(IllegalStateException.class,
-        () -> adapter(client).find(WORKSPACE, VERSION).await().indefinitely());
+        reading::indefinitely);
 
     assertEquals("process fora do ar", failure.getMessage());
   }

@@ -35,6 +35,6 @@ class MigrationIfMatchTest {
 
   @Test
   void theEtagIsTheRevisionBetweenQuotes() {
-    assertEquals("\"5\"", MigrationIfMatch.etag(5));
+    assertEquals("\"5\"", MigrationIfMatch.entityTag(5));
   }
 }

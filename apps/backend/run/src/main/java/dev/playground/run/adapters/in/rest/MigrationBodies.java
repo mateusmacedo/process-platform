@@ -1,10 +1,12 @@
 package dev.playground.run.adapters.in.rest;
 
 import dev.playground.run.core.application.service.MigrationBatchView;
+import dev.playground.run.core.domain.model.CardId;
 import dev.playground.run.core.domain.model.MigrationAnalysis;
 import dev.playground.run.core.domain.model.MigrationBatch;
 import dev.playground.run.core.domain.model.MigrationBlock;
 import dev.playground.run.core.domain.model.MigrationPlan;
+import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.RunMigrationVerdict;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -59,7 +61,7 @@ final class MigrationBodies {
       String cardId, String stepRef) {
 
     static EntryResponse of(MigrationAnalysis.Entry entry) {
-      String cardId = entry.card().map(card -> card.value()).orElse(null);
+      String cardId = entry.card().map(CardId::value).orElse(null);
       String stepRef = entry.stepRef().orElse(null);
       if (entry
           .verdict() instanceof RunMigrationVerdict.Migratable migratable) {
@@ -92,7 +94,7 @@ final class MigrationBodies {
     static ItemResponse of(MigrationBatchView.Item item) {
       return new ItemResponse(item.run().value(), item.status().name(),
           item.reason().orElse(null),
-          item.newRun().map(run -> run.value()).orElse(null));
+          item.newRun().map(RunId::value).orElse(null));
     }
   }
 
