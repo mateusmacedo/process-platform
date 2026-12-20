@@ -4,7 +4,11 @@
   "projectType": "application",
   "sourceRoot": "infra/terraform/envs/local/services",
   "tags": ["scope:infra", "type:tool"],
-  "implicitDependencies": ["infra-local-platform", "infra-local-data"],
+  "implicitDependencies": [
+    "infra-local-platform",
+    "infra-local-data",
+    "infra-local-temporal"
+  ],
   "namedInputs": {
     "terraform": [
       "{projectRoot}/*.tf",
