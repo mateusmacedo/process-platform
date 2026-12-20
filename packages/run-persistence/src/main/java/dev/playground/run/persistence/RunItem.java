@@ -60,6 +60,8 @@ final class RunItem {
   private static final String PARENT_ACTIVATION = "parentActivationId";
   private static final String CHAIN_DEPTH = "chainDepth";
   private static final String AUTOMATION_ID = "automationId";
+  private static final String MIGRATED_FROM = "migratedFrom";
+  private static final String MIGRATED_TO = "migratedTo";
 
   private RunItem() {
   }
@@ -111,6 +113,9 @@ final class RunItem {
     if (run.chain().automationId() != null) {
       item.put(AUTOMATION_ID, text(run.chain().automationId()));
     }
+    run.migratedFrom().ifPresent(
+        from -> item.put(MIGRATED_FROM, text(from.value())));
+    run.migratedTo().ifPresent(to -> item.put(MIGRATED_TO, text(to.value())));
     return item;
   }
 
@@ -138,7 +143,9 @@ final class RunItem {
         optionalText(item, PENDING).map(RunParts::intervention),
         optionalText(item, CLOSING).map(RunParts::closing),
         new Revision(Long.parseLong(item.get(REVISION).n())),
-        parentOf(item), chainOf(item));
+        parentOf(item), chainOf(item),
+        optionalText(item, MIGRATED_FROM).map(RunId::new),
+        optionalText(item, MIGRATED_TO).map(RunId::new));
   }
 
   /** Execuções gravadas antes da cadeia de automações valem a da pessoa. */

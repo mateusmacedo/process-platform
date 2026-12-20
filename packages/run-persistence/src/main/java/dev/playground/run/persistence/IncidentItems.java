@@ -58,7 +58,8 @@ final class IncidentItems {
       if (fact instanceof RunFact.AboutIncident about) {
         cited.add(about.incidentId());
       }
-      closing = closing || fact instanceof RunFact.RunClosed;
+      closing = closing || fact instanceof RunFact.RunClosed
+          || fact instanceof RunFact.RunMigrated;
     }
     List<TransactWriteItem> writes = new ArrayList<>();
     for (Incident incident : run.incidents()) {

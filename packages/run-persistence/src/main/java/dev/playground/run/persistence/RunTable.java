@@ -31,7 +31,11 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  * {@code TIMELINE#<revisão>#<posição>}, como cada incidente, em
  * {@code INCIDENT#<incidentId>}; o índice esparso {@code gsi4} lista os
  * incidentes abertos, sob {@code WS#<ws>#INCIDENTS#open} e ordenados por
- * {@code <abertoEm>#<runId>#<incidentId>} (ADR 0043).
+ * {@code <abertoEm>#<runId>#<incidentId>} (ADR 0043). Na mesma partição
+ * {@code MIGRATIONS#OPEN}, o {@code gsi4} lista os registros de migração não
+ * terminados de todos os workspaces, para o reconciliador; essa partição é
+ * única, sem o prefixo do workspace, porque a varredura é global (decisão
+ * registrada no relatório da entrega 11).
  */
 final class RunTable {
 
