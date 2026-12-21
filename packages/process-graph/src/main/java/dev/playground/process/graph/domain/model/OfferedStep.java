@@ -1,6 +1,5 @@
 package dev.playground.process.graph.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -8,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
 
 /**
  * Um nó que produz dados para os seguintes, com a chave pela qual as

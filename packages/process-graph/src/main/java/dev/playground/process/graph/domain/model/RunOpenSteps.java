@@ -1,11 +1,12 @@
 package dev.playground.process.graph.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine.Scope;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Scope;
 
 /**
  * As fichas da execução em andamento, na ordem em que pararam, cada uma com

@@ -1,11 +1,12 @@
 package dev.playground.process.graph.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
 
 /**
  * O que a publicação na semântica 3 confere em cada bloco de atividade

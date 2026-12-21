@@ -1,9 +1,10 @@
 package dev.playground.process.graph.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
 
 /**
  * Um nível do desenho como o interpretador o executa: o processo principal

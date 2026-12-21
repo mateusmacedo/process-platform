@@ -16,12 +16,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine.Evaluated;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Evaluated;
 
 class InterpreterDecisionTest {
 

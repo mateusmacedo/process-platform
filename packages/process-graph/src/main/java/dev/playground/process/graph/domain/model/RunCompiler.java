@@ -1,6 +1,5 @@
 package dev.playground.process.graph.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -9,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
 
 /**
  * Resolve o grafo nas etapas que o interpretador executa, como o

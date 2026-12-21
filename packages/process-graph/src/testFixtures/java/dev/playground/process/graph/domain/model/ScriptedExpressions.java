@@ -1,11 +1,12 @@
 package dev.playground.process.graph.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.regex.Pattern;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * Falso da linguagem de expressão para a execução: cada expressão tem o

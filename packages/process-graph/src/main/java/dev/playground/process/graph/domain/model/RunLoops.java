@@ -101,7 +101,9 @@ final class RunLoops {
     return previous;
   }
 
-  /** As etapas alcançadas a partir de {@code from}, sem entrar em {@code avoid}. */
+  /**
+   * As etapas alcançadas a partir de {@code from}, sem entrar em {@code avoid}.
+   */
   private static Set<String> walk(List<String> from,
       Map<String, List<String>> links, String avoid) {
     Set<String> visited = new HashSet<>();
