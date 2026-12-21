@@ -1,9 +1,10 @@
 package dev.playground.access.core.domain.model;
 
-import dev.playground.access.core.AccessError;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Set;
+
+import dev.playground.access.core.AccessError;
 
 /**
  * NOTE: catálogo fixo, no formato {@code <recurso>:<ação>}. Os papéis de um

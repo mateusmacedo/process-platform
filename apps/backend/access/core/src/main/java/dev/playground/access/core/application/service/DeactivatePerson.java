@@ -1,5 +1,7 @@
 package dev.playground.access.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.Actor;
 import dev.playground.access.core.domain.model.ExternalIdentity;
@@ -7,7 +9,6 @@ import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.port.out.IdentityAdministration;
 import dev.playground.access.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * Desativa a pessoa: a marca como inativa no {@code access}, desativa a

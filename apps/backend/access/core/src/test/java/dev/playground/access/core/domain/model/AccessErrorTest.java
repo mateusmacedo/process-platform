@@ -2,8 +2,9 @@ package dev.playground.access.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.playground.access.core.AccessError;
 import org.junit.jupiter.api.Test;
+
+import dev.playground.access.core.AccessError;
 
 class AccessErrorTest {
 

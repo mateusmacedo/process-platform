@@ -1,6 +1,5 @@
 package dev.playground.access.core.domain.model;
 
-import dev.playground.access.core.AccessError;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Collections;
@@ -9,6 +8,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.playground.access.core.AccessError;
 
 /**
  * O que um ator pode fazer num workspace, e as regras de delegação: ninguém

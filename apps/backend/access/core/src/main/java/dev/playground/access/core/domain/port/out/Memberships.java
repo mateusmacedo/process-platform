@@ -1,10 +1,11 @@
 package dev.playground.access.core.domain.port.out;
 
+import java.util.List;
+
 import dev.playground.access.core.domain.model.Membership;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
 
 /**
  * NOTE: {@code find} emite {@code null} quando a pessoa não participa do

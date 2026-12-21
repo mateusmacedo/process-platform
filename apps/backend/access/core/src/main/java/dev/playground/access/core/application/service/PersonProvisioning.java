@@ -1,13 +1,14 @@
 package dev.playground.access.core.application.service;
 
+import java.util.Objects;
+import java.util.function.Supplier;
+
 import dev.playground.access.core.domain.model.Person;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.Profile;
 import dev.playground.access.core.domain.port.out.IdentityAdministration;
 import dev.playground.access.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * Cria a pessoa no provedor de identidade, que manda o convite, e a registra no

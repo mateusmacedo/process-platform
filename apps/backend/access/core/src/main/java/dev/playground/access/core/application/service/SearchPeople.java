@@ -1,12 +1,13 @@
 package dev.playground.access.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.Actor;
 import dev.playground.access.core.domain.model.Permission;
 import dev.playground.access.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Busca pessoas por nome ou e-mail, para incluí-las num workspace.

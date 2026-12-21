@@ -14,13 +14,15 @@ import static dev.playground.access.core.application.service.LegalWorkspace.awai
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.core.AccessError.Code;
 import dev.playground.access.core.domain.model.Actor;
 import dev.playground.access.core.domain.model.Permission;
 import dev.playground.access.core.domain.model.Role;
 import dev.playground.access.core.domain.model.RoleId;
-import java.util.Set;
-import org.junit.jupiter.api.Test;
 
 class DeleteRoleTest {
 

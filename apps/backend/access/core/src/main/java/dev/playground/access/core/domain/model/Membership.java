@@ -1,9 +1,10 @@
 package dev.playground.access.core.domain.model;
 
-import dev.playground.access.core.AccessError;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Set;
+
+import dev.playground.access.core.AccessError;
 
 /**
  * NOTE: {@code version} é a versão gravada que foi lida, e zero para um vínculo

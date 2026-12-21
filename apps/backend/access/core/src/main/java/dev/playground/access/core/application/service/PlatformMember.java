@@ -1,5 +1,9 @@
 package dev.playground.access.core.application.service;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.ExternalIdentity;
 import dev.playground.access.core.domain.model.PersonId;
@@ -8,9 +12,6 @@ import dev.playground.access.core.domain.port.out.IdentityAdministration;
 import dev.playground.access.core.domain.port.out.People;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * NOTE: acha a identidade do provedor da pessoa que entra ou sai do grupo, e

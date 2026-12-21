@@ -1,9 +1,10 @@
 package dev.playground.access.core.domain.model;
 
-import dev.playground.access.core.AccessError;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+
+import dev.playground.access.core.AccessError;
 
 /**
  * Quem administra a plataforma, como o provedor lista o grupo.

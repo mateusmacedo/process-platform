@@ -3,9 +3,10 @@ package dev.playground.access.core.domain.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.AccessError.Code;
-import org.junit.jupiter.api.Test;
 
 class ProfileTest {
 

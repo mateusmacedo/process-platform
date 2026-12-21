@@ -9,15 +9,17 @@ import static dev.playground.access.core.application.service.LegalWorkspace.WORK
 import static dev.playground.access.core.application.service.LegalWorkspace.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.core.domain.model.Membership;
 import dev.playground.access.core.domain.model.Permission;
 import dev.playground.access.core.domain.model.Role;
 import dev.playground.access.core.domain.model.RoleId;
 import dev.playground.access.core.domain.model.Workspace;
 import dev.playground.access.core.domain.model.WorkspaceId;
-import java.util.List;
-import java.util.Set;
-import org.junit.jupiter.api.Test;
 
 class ListMyWorkspacesTest {
 

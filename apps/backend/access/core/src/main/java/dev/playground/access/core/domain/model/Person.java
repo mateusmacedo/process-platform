@@ -1,7 +1,8 @@
 package dev.playground.access.core.domain.model;
 
-import dev.playground.access.core.AccessError;
 import java.util.Objects;
+
+import dev.playground.access.core.AccessError;
 
 /**
  * NOTE: {@code active} é falso para a pessoa desativada: ela continua

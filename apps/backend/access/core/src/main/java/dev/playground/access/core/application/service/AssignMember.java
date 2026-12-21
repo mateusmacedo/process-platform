@@ -1,5 +1,8 @@
 package dev.playground.access.core.application.service;
 
+import java.util.Objects;
+import java.util.Set;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.Actor;
 import dev.playground.access.core.domain.model.Grants;
@@ -11,8 +14,6 @@ import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.access.core.domain.port.out.Memberships;
 import dev.playground.access.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
-import java.util.Set;
 
 /**
  * NOTE: serve tanto para incluir uma pessoa quanto para trocar os papéis de

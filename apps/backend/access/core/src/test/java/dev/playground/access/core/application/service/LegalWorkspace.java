@@ -3,6 +3,10 @@ package dev.playground.access.core.application.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Duration;
+import java.util.EnumSet;
+import java.util.Set;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.Actor;
 import dev.playground.access.core.domain.model.ExternalIdentity;
@@ -16,9 +20,6 @@ import dev.playground.access.core.domain.model.RoleId;
 import dev.playground.access.core.domain.model.Workspace;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.time.Duration;
-import java.util.EnumSet;
-import java.util.Set;
 
 /**
  * NOTE: o workspace Jurídico tem três papéis: o administrador, um gestor que

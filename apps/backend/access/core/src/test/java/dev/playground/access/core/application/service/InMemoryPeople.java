@@ -1,15 +1,16 @@
 package dev.playground.access.core.application.service;
 
-import dev.playground.access.core.domain.model.ExternalIdentity;
-import dev.playground.access.core.domain.model.Person;
-import dev.playground.access.core.domain.model.PersonId;
-import dev.playground.access.core.domain.port.out.People;
-import io.smallrye.mutiny.Uni;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+
+import dev.playground.access.core.domain.model.ExternalIdentity;
+import dev.playground.access.core.domain.model.Person;
+import dev.playground.access.core.domain.model.PersonId;
+import dev.playground.access.core.domain.port.out.People;
+import io.smallrye.mutiny.Uni;
 
 public class InMemoryPeople implements People {
 

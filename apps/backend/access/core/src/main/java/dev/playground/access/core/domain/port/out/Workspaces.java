@@ -1,11 +1,12 @@
 package dev.playground.access.core.domain.port.out;
 
+import java.util.List;
+
 import dev.playground.access.core.domain.model.Role;
 import dev.playground.access.core.domain.model.Workspace;
 import dev.playground.access.core.domain.model.WorkspaceDeleted;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
 
 /**
  * NOTE: {@code find} emite {@code null} quando o workspace não existe.
