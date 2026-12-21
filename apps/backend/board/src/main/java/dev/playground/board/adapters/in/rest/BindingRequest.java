@@ -1,5 +1,9 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.AutomatedMoveAtCapacity;
 import dev.playground.board.core.domain.model.BindingTerms;
 import dev.playground.board.core.domain.model.BindingTrigger;
@@ -15,9 +19,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * A versão nova do vínculo. Sem {@code cardTypeMatch}, vale para qualquer

@@ -1,9 +1,11 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.List;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.ColumnId;
-import java.util.List;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * NOTE: {@code revision} é a mesma do cabeçalho {@code ETag}, e quem altera ou

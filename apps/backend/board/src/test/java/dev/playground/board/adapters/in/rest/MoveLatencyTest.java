@@ -5,15 +5,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.outbox.MetricLines;
-import jakarta.ws.rs.container.ContainerResponseContext;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+
 import org.jboss.resteasy.reactive.server.SimpleResourceInfo;
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.playground.outbox.MetricLines;
+import jakarta.ws.rs.container.ContainerResponseContext;
 
 class MoveLatencyTest {
 

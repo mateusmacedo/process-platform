@@ -1,11 +1,12 @@
 package dev.playground.board.adapters.in.rest;
 
-import jakarta.enterprise.context.RequestScoped;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
+
+import jakarta.enterprise.context.RequestScoped;
 
 /**
  * O pedido em curso, como chegou: o método, o caminho e o corpo, para o hash

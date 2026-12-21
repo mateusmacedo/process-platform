@@ -1,13 +1,23 @@
 package dev.playground.board.adapters.in.rest;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import dev.playground.board.adapters.out.persistence.InMemoryBoards;
 import dev.playground.board.adapters.out.persistence.InMemoryCardTypes;
@@ -27,9 +37,9 @@ import dev.playground.board.core.domain.model.CardFields;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardType;
 import dev.playground.board.core.domain.model.CardTypeId;
-import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.CodePrefix;
+import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.DomainFact;
@@ -47,14 +57,6 @@ import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
-import java.time.Instant;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @TestSecurity(user = "sub-ana")
@@ -511,6 +513,7 @@ class CardsResourceTest {
     return new Column(id, PURCHASES, id.value(), Position.first(),
         Optional.empty(), false, false, 0, Optional.empty(), SAVED);
   }
+
   @Test
   void putsTheCardInATypeWithTheValuesOfItsFields() {
     grantInLegal("boards:update", "boards:read");

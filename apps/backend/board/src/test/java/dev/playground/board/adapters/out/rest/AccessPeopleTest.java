@@ -9,15 +9,17 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
+
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.model.WorkspaceMember;
 import io.smallrye.mutiny.Uni;
 import jakarta.ws.rs.WebApplicationException;
-import java.time.Duration;
-import org.eclipse.microprofile.jwt.JsonWebToken;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class AccessPeopleTest {
 

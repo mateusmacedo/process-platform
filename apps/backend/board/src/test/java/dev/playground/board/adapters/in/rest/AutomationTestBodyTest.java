@@ -3,18 +3,20 @@ package dev.playground.board.adapters.in.rest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.board.adapters.in.rest.AutomationTestBody.SampleCardBody;
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.domain.model.AutomationSample;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.Arguments;
-import java.util.stream.Stream;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import dev.playground.board.adapters.in.rest.AutomationTestBody.SampleCardBody;
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.AutomationSample;
 
 class AutomationTestBodyTest {
 

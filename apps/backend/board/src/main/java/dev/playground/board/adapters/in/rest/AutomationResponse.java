@@ -1,13 +1,15 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.time.Instant;
+import java.util.List;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.board.core.domain.model.Automation;
 import dev.playground.board.core.domain.model.AutomationAction;
 import dev.playground.board.core.domain.model.AutomationAction.ColumnTarget;
 import dev.playground.board.core.domain.model.AutomationAction.LabelSource;
 import dev.playground.board.core.domain.model.AutomationAction.PersonSource;
-import java.time.Instant;
-import java.util.List;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /** Uma automação lida do quadro, com os ids e a autoria. */
 @Schema(description = "Uma automação do quadro")

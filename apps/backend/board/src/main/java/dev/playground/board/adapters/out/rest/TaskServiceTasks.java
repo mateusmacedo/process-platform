@@ -1,5 +1,12 @@
 package dev.playground.board.adapters.out.rest;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.jboss.logging.Logger;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.ProcessTask;
@@ -12,11 +19,6 @@ import dev.playground.board.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.ws.rs.WebApplicationException;
-import java.util.List;
-import java.util.Optional;
-import org.eclipse.microprofile.jwt.JsonWebToken;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-import org.jboss.logging.Logger;
 
 /**
  * A porta {@link Tasks} pelo REST do {@code task}, com o token de quem pede: a

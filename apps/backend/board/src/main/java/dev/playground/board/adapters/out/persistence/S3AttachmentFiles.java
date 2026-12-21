@@ -1,5 +1,7 @@
 package dev.playground.board.adapters.out.persistence;
 
+import org.jboss.logging.Logger;
+
 import dev.playground.board.config.BoardConfig;
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.AttachmentContent;
@@ -7,7 +9,6 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.AttachmentFiles;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.jboss.logging.Logger;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.async.AsyncRequestBody;
 import software.amazon.awssdk.core.async.AsyncResponseTransformer;

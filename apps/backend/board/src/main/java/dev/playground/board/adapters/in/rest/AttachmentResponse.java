@@ -1,9 +1,10 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.Attachment.StoredFile;
 import dev.playground.board.core.domain.model.Attachment.WebLink;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * NOTE: {@code kind} é {@code file} ou {@code link}. O arquivo traz

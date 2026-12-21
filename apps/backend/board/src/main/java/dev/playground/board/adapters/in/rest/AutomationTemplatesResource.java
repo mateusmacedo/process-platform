@@ -1,8 +1,17 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.List;
+
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.jboss.resteasy.reactive.RestPath;
+
 import dev.playground.board.core.application.service.ListAutomationTemplates;
 import dev.playground.board.core.domain.model.AutomationTemplate;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
 import jakarta.validation.constraints.NotBlank;
@@ -10,13 +19,6 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import java.util.List;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.jboss.resteasy.reactive.RestPath;
-import dev.playground.rest.errors.ErrorResponse;
 
 /** Os modelos pré-definidos de automação, para quem pode ler o workspace. */
 @APIResponse(responseCode = "403", description = "Sem permissão",

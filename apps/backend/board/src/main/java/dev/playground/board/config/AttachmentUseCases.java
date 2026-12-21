@@ -1,5 +1,7 @@
 package dev.playground.board.config;
 
+import java.time.Clock;
+
 import dev.playground.board.core.application.service.AttachFile;
 import dev.playground.board.core.application.service.AttachLink;
 import dev.playground.board.core.application.service.DownloadAttachment;
@@ -12,7 +14,6 @@ import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
-import java.time.Clock;
 
 /** Os casos de uso dos anexos do cartão. */
 @ApplicationScoped

@@ -1,5 +1,13 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.AddCardBlocker;
 import dev.playground.board.core.application.service.RemoveCardBlocker;
 import dev.playground.board.core.domain.model.CardId;
@@ -16,13 +24,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * Os bloqueadores do cartão, comandos de política (ADR 0037): o
@@ -67,8 +68,7 @@ public class CardBlockersResource {
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "O bloqueador passou a bloquear o cartão, com a revisão"
           + " nova no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @PUT
   @Path("/{blockerId}")
   public Uni<RestResponse<CardResponse>> add(
@@ -89,8 +89,7 @@ public class CardBlockersResource {
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "O bloqueador deixou de bloquear o cartão, com a revisão"
           + " nova no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @DELETE
   @Path("/{blockerId}")
   public Uni<RestResponse<CardResponse>> remove(

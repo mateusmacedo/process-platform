@@ -1,5 +1,10 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.FieldRefusal;
 import dev.playground.rest.errors.ErrorReplies;
@@ -7,9 +12,6 @@ import dev.playground.rest.errors.ErrorResponse;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.util.ArrayList;
-import java.util.List;
-import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 /**
  * NOTE: traduz o erro de domínio do serviço para o status HTTP, com os campos

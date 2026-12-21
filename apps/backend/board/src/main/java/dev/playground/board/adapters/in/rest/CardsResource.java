@@ -1,12 +1,20 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.persistence.Outcome;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.CardView;
 import dev.playground.board.core.application.service.EditCard;
 import dev.playground.board.core.application.service.MoveCard;
 import dev.playground.board.core.application.service.ViewCard;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.persistence.Outcome;
 import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
@@ -22,13 +30,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * NOTE: o cartão pelo id, no workspace da rota; o de outro workspace responde
@@ -63,8 +64,7 @@ public class CardsResource {
 
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "O cartão, com a revisão no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @GET
   @Path("/{cardId}")
   public Uni<RestResponse<CardResponse>> view(
@@ -78,8 +78,7 @@ public class CardsResource {
 
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão alterado, com a revisão nova no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
       description = "Entrada inválida ou If-Match ausente",
       content = @Content(
@@ -121,8 +120,7 @@ public class CardsResource {
       description = "Cartão no lugar novo, com a revisão nova no ETag; na"
           + " coluna de gatilho de um vínculo, com a execução reservada em"
           + " runId e startPending verdadeiro",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
       description = "Entrada inválida, coluna ou cartão de referência fora do"
           + " quadro, ou Idempotency-Key ausente",

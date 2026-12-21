@@ -1,5 +1,14 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.ArchiveCard;
 import dev.playground.board.core.application.service.RestoreCard;
 import dev.playground.rest.errors.ErrorResponse;
@@ -14,14 +23,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * O arquivamento do cartão, com os descendentes que estão nas colunas
@@ -55,8 +56,7 @@ public class CardArchivalResource {
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão arquivado com os descendentes que estavam nas"
           + " colunas, com a revisão nova no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
       description = "Entrada inválida ou Idempotency-Key ausente",
       content = @Content(
@@ -93,8 +93,7 @@ public class CardArchivalResource {
       description = "Cartão restaurado com os descendentes que saíram com"
           + " ele, cada um no fim da coluna de onde saiu, com a revisão nova"
           + " no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
       description = "Entrada inválida ou Idempotency-Key ausente",
       content = @Content(

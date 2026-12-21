@@ -1,13 +1,16 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.Optional;
+
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardFieldChanges;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.util.Optional;
-import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * O que muda no cartão; o campo ausente fica como está. {@code description}

@@ -1,6 +1,13 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.persistence.Receipt;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestQuery;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.AddComment;
 import dev.playground.board.core.application.service.ListComments;
 import dev.playground.board.core.application.service.RemoveComment;
@@ -8,6 +15,7 @@ import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Comment;
 import dev.playground.board.core.domain.model.CommentId;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.persistence.Receipt;
 import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
@@ -22,13 +30,6 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestQuery;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * Os comentários do cartão, recurso próprio dele. NOTE: o comentário não se
@@ -104,8 +105,7 @@ public class CardCommentsResource {
   }
 
   @APIResponse(responseCode = "204", description = "Comentário removido")
-  @APIResponse(responseCode = "400",
-      description = "Idempotency-Key ausente",
+  @APIResponse(responseCode = "400", description = "Idempotency-Key ausente",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",

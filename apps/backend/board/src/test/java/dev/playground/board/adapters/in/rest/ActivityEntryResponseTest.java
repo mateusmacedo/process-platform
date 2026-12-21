@@ -4,13 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.board.core.domain.model.CardActivity;
-import dev.playground.board.core.domain.model.ChainLink;
 import java.time.Instant;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.playground.board.core.domain.model.CardActivity;
+import dev.playground.board.core.domain.model.ChainLink;
 
 class ActivityEntryResponseTest {
 

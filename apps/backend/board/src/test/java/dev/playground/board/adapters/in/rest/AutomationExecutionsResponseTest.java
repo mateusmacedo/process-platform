@@ -3,16 +3,18 @@ package dev.playground.board.adapters.in.rest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.AutomationExecution;
 import dev.playground.board.core.domain.model.AutomationExecution.ActionOutcome;
 import dev.playground.board.core.domain.model.AutomationExecution.ActionResult;
 import dev.playground.board.core.domain.model.AutomationExecution.Status;
 import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.port.out.AutomationExecutions;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class AutomationExecutionsResponseTest {
 

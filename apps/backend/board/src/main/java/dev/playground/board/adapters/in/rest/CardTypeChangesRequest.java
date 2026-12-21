@@ -1,11 +1,13 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.Optional;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.board.core.domain.model.CardType;
 import dev.playground.board.core.domain.model.Color;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.util.Optional;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * O que muda no tipo de cartão; o campo ausente fica como está. Os campos do

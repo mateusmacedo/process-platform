@@ -1,5 +1,7 @@
 package dev.playground.board.config;
 
+import java.time.Clock;
+
 import dev.playground.board.core.application.service.AddColumn;
 import dev.playground.board.core.application.service.EditColumn;
 import dev.playground.board.core.application.service.HideColumn;
@@ -17,7 +19,6 @@ import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Grants;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
-import java.time.Clock;
 
 /** Os casos de uso das colunas do quadro. */
 @ApplicationScoped

@@ -1,5 +1,13 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.AddCardRelation;
 import dev.playground.board.core.application.service.ListCardRelations;
 import dev.playground.board.core.application.service.RemoveCardRelation;
@@ -19,13 +27,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * As relações do cartão com cartões de outros quadros do workspace (ADR
@@ -77,8 +78,7 @@ public class CardRelationsResource {
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "O cartão passou a se relacionar com o da outra ponta,"
           + " que também o lista, com a revisão nova no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
       description = "Entrada inválida, o próprio cartão, cartão do mesmo"
           + " quadro, que não existe ou de outro workspace, ou"
@@ -115,8 +115,7 @@ public class CardRelationsResource {
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "O cartão e o da outra ponta deixaram de se relacionar,"
           + " com a revisão nova no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
       description = "Entrada inválida ou Idempotency-Key ausente",
       content = @Content(

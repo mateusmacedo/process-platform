@@ -1,5 +1,7 @@
 package dev.playground.board.config;
 
+import java.time.Clock;
+
 import dev.playground.board.core.application.service.ActivateBinding;
 import dev.playground.board.core.application.service.ListBindings;
 import dev.playground.board.core.application.service.RemoveBinding;
@@ -14,7 +16,6 @@ import dev.playground.board.core.domain.port.out.Grants;
 import dev.playground.board.core.domain.port.out.ProcessVersions;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
-import java.time.Clock;
 
 /**
  * Os casos de uso do vínculo entre coluna e processo e do início manual da

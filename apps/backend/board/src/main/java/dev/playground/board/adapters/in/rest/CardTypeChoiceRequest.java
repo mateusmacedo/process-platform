@@ -1,11 +1,14 @@
 package dev.playground.board.adapters.in.rest;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.playground.board.core.domain.model.CardTypeId;
-import jakarta.validation.constraints.NotBlank;
 import java.util.Map;
+
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.playground.board.core.domain.model.CardTypeId;
+import jakarta.validation.constraints.NotBlank;
 
 /**
  * O tipo do catálogo do quadro em que o cartão entra e os valores dos campos

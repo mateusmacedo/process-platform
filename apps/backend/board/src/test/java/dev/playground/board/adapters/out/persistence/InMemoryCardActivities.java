@@ -1,5 +1,12 @@
 package dev.playground.board.adapters.out.persistence;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardActivity;
 import dev.playground.board.core.domain.model.CardId;
@@ -8,12 +15,6 @@ import dev.playground.board.core.domain.port.out.CardActivities;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Segue o contrato da porta (do registro mais recente ao mais antigo, o mesmo

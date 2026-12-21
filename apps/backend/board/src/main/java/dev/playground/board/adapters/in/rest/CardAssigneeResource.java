@@ -1,5 +1,13 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.AssignCard;
 import dev.playground.board.core.application.service.UnassignCard;
 import dev.playground.rest.errors.ErrorResponse;
@@ -16,13 +24,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * O responsável do cartão, comando de política (ADR 0037): o {@code If-Match}
@@ -65,8 +66,7 @@ public class CardAssigneeResource {
 
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão com o responsável, com a revisão nova no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @PUT
   public Uni<RestResponse<CardResponse>> assign(
       @RestPath @NotBlank String workspaceId,
@@ -86,8 +86,7 @@ public class CardAssigneeResource {
 
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão sem responsável, com a revisão nova no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @DELETE
   public Uni<RestResponse<CardResponse>> unassign(
       @RestPath @NotBlank String workspaceId,

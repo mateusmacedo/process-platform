@@ -1,5 +1,15 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.Optional;
+
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestQuery;
+
 import dev.playground.board.core.application.service.ListChanges;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.rest.errors.ErrorResponse;
@@ -10,18 +20,11 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import java.util.Optional;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestQuery;
 
 /**
  * O registro de mudanças do workspace (ADR 0045), com a permissão
- * {@code boards:read}: as mudanças dos quadros, das colunas e dos cartões depois de um cursor, para quem
+ * {@code boards:read}: as mudanças dos quadros, das colunas e dos cartões
+ * depois de um cursor, para quem
  * acompanha o workspace (o canal de tempo real do BFF) reler o que mudou. O
  * {@code after} vazio é o mesmo que ausente.
  */

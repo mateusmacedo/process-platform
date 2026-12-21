@@ -1,5 +1,10 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.List;
+import java.util.Map;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.board.core.application.service.CardView;
 import dev.playground.board.core.domain.model.Archival;
 import dev.playground.board.core.domain.model.CapacityWait;
@@ -11,9 +16,6 @@ import dev.playground.board.core.domain.model.ChecklistItem;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.PersonId;
-import java.util.List;
-import java.util.Map;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * NOTE: {@code code} é o código do cartão pelo prefixo atual do quadro
@@ -29,7 +31,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * {@code null}; {@code blockedBy} são os cartões que bloqueiam este, na ordem
  * em que entraram; {@code relatedCardIds} são os cartões de outros quadros
  * relacionados a este, na ordem em que entraram, com o resumo de cada um em
- * {@code .../relations}; e {@code children} conta os filhos diretos e os que estão
+ * {@code .../relations}; e {@code children} conta os filhos diretos e os que
+ * estão
  * na coluna de conclusão do quadro. Nas colunas, {@code archived} é
  * {@code null}; arquivado, traz quando e com qual cartão ele saiu.
  * {@code runId} é a execução principal reservada no cartão, ou {@code null};

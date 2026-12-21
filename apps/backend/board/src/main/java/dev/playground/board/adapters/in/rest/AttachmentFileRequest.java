@@ -1,12 +1,14 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.Base64;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Attachment;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.util.Base64;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * O arquivo anexado ao cartão: o nome, o tipo de mídia (sem ele, o arquivo é

@@ -1,8 +1,10 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.core.application.service.ListCards;
 import java.util.List;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.board.core.application.service.ListCards;
 
 /**
  * Uma página da coluna; {@code nextCursor} é nulo na última. Com busca, a

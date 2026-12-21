@@ -1,9 +1,11 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
+
 import dev.playground.board.core.domain.model.ChangeScope;
 import dev.playground.board.core.domain.model.ResourceChange;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * NOTE: uma mudança do registro: {@code resource} é o recurso que o fato

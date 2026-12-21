@@ -1,15 +1,17 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.persistence.Outcome;
+import java.util.function.Function;
+
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.CardTarget;
 import dev.playground.board.core.application.service.CardView;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.persistence.Outcome;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.function.Function;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * Os comandos de política do cartão (etiquetas, prazo, checklist, pai e

@@ -1,23 +1,25 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.FieldRefusal;
 import dev.playground.board.core.domain.model.Automation.Definition;
-import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.AutomationAction;
-import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.AutomationAction.CardSubject;
 import dev.playground.board.core.domain.model.AutomationAction.ColumnTarget;
 import dev.playground.board.core.domain.model.AutomationAction.LabelSource;
 import dev.playground.board.core.domain.model.AutomationAction.PersonSource;
 import dev.playground.board.core.domain.model.AutomationTrigger;
+import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.PersonId;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * A definição de uma automação no corpo do pedido e na resposta. Os campos

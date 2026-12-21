@@ -4,10 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -19,7 +15,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 
 /**
  * Paridade entre o contrato versionado e os eventos {@code httpApi} do
@@ -192,7 +194,8 @@ class GatewayRoutesParityTest {
   }
 
   // WHY: o API Gateway roteia pelo molde do caminho, e não pelo nome do
-  // parâmetro; por isso a comparação ignora o nome e a mensagem mostra o original.
+  // parâmetro; por isso a comparação ignora o nome e a mensagem mostra o
+  // original.
   private static List<Route> unmatched(Set<Route> routes, Set<Route> others) {
     Set<String> templates = templatesOf(others);
     List<Route> missing = new ArrayList<>();

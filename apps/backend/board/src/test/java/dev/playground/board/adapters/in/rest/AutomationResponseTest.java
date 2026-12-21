@@ -2,6 +2,8 @@ package dev.playground.board.adapters.in.rest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.adapters.in.rest.AutomationBody.ActionBody;
 import dev.playground.board.adapters.in.rest.AutomationBody.RefBody;
 import dev.playground.board.core.domain.model.AutomationAction;
@@ -13,7 +15,6 @@ import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.PersonId;
-import org.junit.jupiter.api.Test;
 
 class AutomationResponseTest {
 
