@@ -4,6 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.domain.model.DeliveryAttempt;
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.DeliveryState;
@@ -18,12 +26,6 @@ import dev.playground.integration.core.domain.model.WebhookSignature;
 import dev.playground.integration.core.domain.model.WebhookSubscription;
 import dev.playground.integration.core.domain.port.out.WebhookSender;
 import io.smallrye.mutiny.Uni;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class AttemptDeliveryTest {
 

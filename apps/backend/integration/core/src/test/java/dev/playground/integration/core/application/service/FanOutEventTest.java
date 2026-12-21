@@ -3,6 +3,13 @@ package dev.playground.integration.core.application.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.domain.model.DeliveryAttempt;
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.DeliveryState;
@@ -10,11 +17,6 @@ import dev.playground.integration.core.domain.model.WebhookDefinition;
 import dev.playground.integration.core.domain.model.WebhookId;
 import dev.playground.integration.core.domain.model.WebhookSubscription;
 import io.smallrye.mutiny.Uni;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class FanOutEventTest {
 

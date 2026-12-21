@@ -1,5 +1,9 @@
 package dev.playground.integration.core.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
 import dev.playground.integration.core.domain.model.IdempotencyReceipt;
@@ -14,13 +18,11 @@ import dev.playground.integration.core.domain.port.out.InboundIntegrations;
 import dev.playground.integration.core.domain.port.out.MachineClients;
 import dev.playground.integration.core.domain.port.out.Receipts;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.Objects;
 
 /**
  * Revoga uma integração de entrada em três passos: marca a integração para
- * recusar mensagens, apaga o app client e apaga a integração com a vaga do limite
+ * recusar mensagens, apaga o app client e apaga a integração com a vaga do
+ * limite
  * e o recibo.
  *
  * <p>

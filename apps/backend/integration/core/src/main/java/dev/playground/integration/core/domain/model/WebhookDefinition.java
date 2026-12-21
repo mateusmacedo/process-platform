@@ -1,13 +1,14 @@
 package dev.playground.integration.core.domain.model;
 
-import dev.playground.integration.core.IntegrationError;
-import dev.playground.integration.core.IntegrationError.FieldRefusal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.playground.integration.core.IntegrationError;
+import dev.playground.integration.core.IntegrationError.FieldRefusal;
 
 /**
  * A definição de uma inscrição que a pessoa escreve: nome, destino, eventos e

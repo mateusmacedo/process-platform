@@ -1,5 +1,7 @@
 package dev.playground.integration.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.IntegrationId;
 import dev.playground.integration.core.domain.model.IntegrationPermission;
@@ -9,10 +11,10 @@ import dev.playground.integration.core.domain.port.out.Grants;
 import dev.playground.integration.core.domain.port.out.InboundIntegrations;
 import dev.playground.integration.core.domain.port.out.InboundReceptions;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
- * Lê uma página das recepções de uma integração de entrada, da mais recente para a
+ * Lê uma página das recepções de uma integração de entrada, da mais recente
+ * para a
  * mais antiga. O tamanho da página vai de 1 a 100.
  */
 public final class ListInboundReceptions {

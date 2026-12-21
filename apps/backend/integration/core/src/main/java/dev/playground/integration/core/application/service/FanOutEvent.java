@@ -1,5 +1,11 @@
 package dev.playground.integration.core.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.integration.core.domain.model.DeliveryAttempt;
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.WebhookDelivery;
@@ -11,15 +17,11 @@ import dev.playground.integration.core.domain.port.out.WebhookDeliveries;
 import dev.playground.integration.core.domain.port.out.WebhookSubscriptions;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Leva um evento do barramento às inscrições que o assinam: uma entrega por
- * inscrição ligada, e uma tentativa na fila para cada uma. Um evento de tipo que
+ * inscrição ligada, e uma tentativa na fila para cada uma. Um evento de tipo
+ * que
  * o serviço não assina, ou um workspace sem inscrição, não faz nada.
  *
  * <p>

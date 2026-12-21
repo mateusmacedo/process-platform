@@ -9,6 +9,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.InboundAcceptance;
 import dev.playground.integration.core.domain.model.InboundDefinition;
@@ -17,10 +23,6 @@ import dev.playground.integration.core.domain.model.InboundKind;
 import dev.playground.integration.core.domain.model.InboundReception;
 import dev.playground.integration.core.domain.model.IntegrationId;
 import dev.playground.integration.core.domain.model.WorkspaceId;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class AcceptInboundMessageTest {
 

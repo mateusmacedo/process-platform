@@ -1,5 +1,12 @@
 package dev.playground.integration.core.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.DoubleSupplier;
+
 import dev.playground.integration.core.domain.model.DeliveryAttempt;
 import dev.playground.integration.core.domain.model.OutboundWebhook;
 import dev.playground.integration.core.domain.model.RetryPolicy;
@@ -14,12 +21,6 @@ import dev.playground.integration.core.domain.port.out.WebhookSecrets;
 import dev.playground.integration.core.domain.port.out.WebhookSender;
 import dev.playground.integration.core.domain.port.out.WebhookSubscriptions;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.function.DoubleSupplier;
 
 /**
  * Faz uma tentativa de envio de uma entrega: marca a tentativa em andamento,
@@ -35,8 +36,10 @@ import java.util.function.DoubleSupplier;
  * <p>
  * NOTE: transições. Pendente ou em andamento, na posição esperada: marca em
  * andamento e conta a tentativa; sem inscrição ou com a inscrição desligada ou
- * removida: falha definitiva; 2xx: entregue; destino recusado: falha definitiva;
- * outra resposta ou falha de rede: pendente na próxima data, ou falha ao esgotar
+ * removida: falha definitiva; 2xx: entregue; destino recusado: falha
+ * definitiva;
+ * outra resposta ou falha de rede: pendente na próxima data, ou falha ao
+ * esgotar
  * o limite. Qualquer posição diferente: nada.
  */
 public final class AttemptDelivery {

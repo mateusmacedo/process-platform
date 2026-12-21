@@ -1,11 +1,12 @@
 package dev.playground.integration.core.domain.port.out;
 
+import java.util.List;
+
 import dev.playground.integration.core.domain.model.IdempotencyReceipt;
 import dev.playground.integration.core.domain.model.InboundIntegration;
 import dev.playground.integration.core.domain.model.IntegrationId;
 import dev.playground.integration.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
 
 /**
  * As integrações de entrada do workspace. Cada escrita que tem recibo de

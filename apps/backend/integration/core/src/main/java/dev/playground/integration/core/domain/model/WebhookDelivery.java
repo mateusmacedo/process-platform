@@ -1,7 +1,8 @@
 package dev.playground.integration.core.domain.model;
 
-import dev.playground.integration.core.IntegrationError;
 import java.time.Instant;
+
+import dev.playground.integration.core.IntegrationError;
 
 /**
  * Uma entrega de evento a uma inscrição, com o estado da última tentativa

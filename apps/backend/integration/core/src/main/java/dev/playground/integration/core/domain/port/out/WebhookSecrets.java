@@ -22,6 +22,9 @@ public interface WebhookSecrets {
   /** Apaga o segredo; não falha quando ele já não existe. */
   Uni<Void> remove(WorkspaceId workspace, WebhookId webhook);
 
-  /** Lê o segredo para assinar um envio; devolve {@code null} quando ele não existe. */
+  /**
+   * Lê o segredo para assinar um envio; devolve {@code null} quando ele não
+   * existe.
+   */
   Uni<WebhookSecret> read(WorkspaceId workspace, WebhookId webhook);
 }

@@ -4,13 +4,18 @@ import static dev.playground.integration.core.application.service.Scenario.ACTOR
 import static dev.playground.integration.core.application.service.Scenario.CLOCK;
 import static dev.playground.integration.core.application.service.Scenario.KEY;
 import static dev.playground.integration.core.application.service.Scenario.WORKSPACE;
+import static dev.playground.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static dev.playground.integration.core.support.TestAwait.awaitResult;
+
+import java.util.EnumSet;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.Test;
 
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
@@ -19,9 +24,6 @@ import dev.playground.integration.core.domain.model.InboundIntegration;
 import dev.playground.integration.core.domain.model.InboundKind;
 import dev.playground.integration.core.domain.model.IntegrationId;
 import dev.playground.integration.core.domain.model.IntegrationPermission;
-import java.util.EnumSet;
-import java.util.stream.IntStream;
-import org.junit.jupiter.api.Test;
 
 class CreateInboundIntegrationTest {
 

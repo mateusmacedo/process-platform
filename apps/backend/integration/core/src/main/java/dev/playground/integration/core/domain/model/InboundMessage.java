@@ -10,7 +10,8 @@ import java.util.UUID;
 
 /**
  * A mensagem que a entrada grava na outbox: o envelope do ADR 0032 e o corpo do
- * esquema do tipo, com o workspace, o destino e a integração vindos do cadastro.
+ * esquema do tipo, com o workspace, o destino e a integração vindos do
+ * cadastro.
  *
  * <p>
  * WHY: o {@code eventId} é derivado de {@code integrationId:senderKey}. A mesma

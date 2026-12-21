@@ -1,11 +1,12 @@
 package dev.playground.integration.core.application.service;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.MachineClient;
 import dev.playground.integration.core.domain.port.out.MachineClients;
 import io.smallrye.mutiny.Uni;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * Os app clients em memória, com a falha de apagar ligada pelo teste. O segredo

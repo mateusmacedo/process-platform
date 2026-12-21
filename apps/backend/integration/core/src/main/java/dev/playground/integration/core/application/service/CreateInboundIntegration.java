@@ -1,5 +1,10 @@
 package dev.playground.integration.core.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.function.Supplier;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
 import dev.playground.integration.core.domain.model.IdempotencyReceipt;
@@ -17,13 +22,10 @@ import dev.playground.integration.core.domain.port.out.InboundIntegrations;
 import dev.playground.integration.core.domain.port.out.MachineClients;
 import dev.playground.integration.core.domain.port.out.Receipts;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
- * Cria uma integração de entrada e o app client dela. O segredo do client sai na
+ * Cria uma integração de entrada e o app client dela. O segredo do client sai
+ * na
  * resposta uma vez; a repetição com a mesma {@code Idempotency-Key} devolve a
  * integração sem ele.
  *

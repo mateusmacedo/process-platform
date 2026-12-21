@@ -8,14 +8,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.EnumSet;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.InboundDefinition;
 import dev.playground.integration.core.domain.model.InboundIntegration;
 import dev.playground.integration.core.domain.model.InboundKind;
 import dev.playground.integration.core.domain.model.IntegrationId;
 import dev.playground.integration.core.domain.model.IntegrationPermission;
-import java.util.EnumSet;
-import org.junit.jupiter.api.Test;
 
 class ChangeInboundIntegrationTest {
 

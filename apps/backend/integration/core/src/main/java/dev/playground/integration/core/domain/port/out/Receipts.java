@@ -1,11 +1,12 @@
 package dev.playground.integration.core.domain.port.out;
 
+import java.time.Instant;
+
 import dev.playground.integration.core.domain.model.IdempotencyKey;
 import dev.playground.integration.core.domain.model.IdempotencyReceipt;
 import dev.playground.integration.core.domain.model.PersonId;
 import dev.playground.integration.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.time.Instant;
 
 /**
  * Os recibos de idempotência, lidos com leitura forte. A gravação é feita junto

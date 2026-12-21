@@ -1,5 +1,10 @@
 package dev.playground.integration.core.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
 import dev.playground.integration.core.domain.model.IdempotencyReceipt;
@@ -13,10 +18,6 @@ import dev.playground.integration.core.domain.port.out.Grants;
 import dev.playground.integration.core.domain.port.out.Receipts;
 import dev.playground.integration.core.domain.port.out.WebhookSubscriptions;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Troca a definição inteira de uma inscrição, se a revisão lida ainda for a

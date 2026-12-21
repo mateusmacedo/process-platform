@@ -7,9 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.integration.core.IntegrationError;
 import java.time.Instant;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.integration.core.IntegrationError;
 
 class WebhookDeliveryTest {
 

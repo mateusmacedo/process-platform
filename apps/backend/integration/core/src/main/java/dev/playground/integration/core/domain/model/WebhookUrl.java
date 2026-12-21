@@ -1,12 +1,13 @@
 package dev.playground.integration.core.domain.model;
 
-import dev.playground.integration.core.IntegrationError;
-import dev.playground.integration.core.IntegrationError.FieldRefusal;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+
+import dev.playground.integration.core.IntegrationError;
+import dev.playground.integration.core.IntegrationError.FieldRefusal;
 
 /**
  * O destino de uma inscrição, conferido só na forma: esquema, host, credenciais
