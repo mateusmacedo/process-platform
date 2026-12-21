@@ -1,15 +1,17 @@
 package dev.playground.process.adapters.out.persistence;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.playground.process.graph.domain.model.ActivityCategory;
-import dev.playground.process.graph.domain.model.ActivityField;
-import dev.playground.process.graph.domain.model.ActivityRef;
-import dev.playground.process.graph.domain.model.ActivityType;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.playground.process.graph.domain.model.ActivityCategory;
+import dev.playground.process.graph.domain.model.ActivityField;
+import dev.playground.process.graph.domain.model.ActivityRef;
+import dev.playground.process.graph.domain.model.ActivityType;
 
 /**
  * Uma entrada do catálogo como a porta {@code ActivityTypes} da lib a lê: os

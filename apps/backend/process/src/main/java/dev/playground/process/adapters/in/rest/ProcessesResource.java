@@ -1,5 +1,14 @@
 package dev.playground.process.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestQuery;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.process.core.application.service.ArchiveProcess;
 import dev.playground.process.core.application.service.CreateProcess;
 import dev.playground.process.core.application.service.DuplicateProcess;
@@ -27,14 +36,6 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.UriInfo;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestQuery;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * NOTE: quem pode ler, criar e alterar processos é decidido pelo núcleo, com
@@ -93,9 +94,8 @@ public class ProcessesResource {
         .map(ProcessesResponse::of);
   }
 
-  @APIResponse(responseCode = "201",
-      headers = {@Header(ref = IfMatch.ETAG),
-          @Header(ref = ProcessReplies.LOCATION)},
+  @APIResponse(responseCode = "201", headers = {@Header(ref = IfMatch.ETAG),
+      @Header(ref = ProcessReplies.LOCATION)},
       description = "Processo criado com a revisão 1 do rascunho",
       content = @Content(
           schema = @Schema(implementation = ProcessSummaryResponse.class)))
@@ -115,8 +115,7 @@ public class ProcessesResource {
         .map(ProcessReplies::created);
   }
 
-  @APIResponse(responseCode = "200",
-      headers = @Header(ref = IfMatch.ETAG),
+  @APIResponse(responseCode = "200", headers = @Header(ref = IfMatch.ETAG),
       description = "O processo, com a revisão da definição no ETag",
       content = @Content(
           schema = @Schema(implementation = ProcessSummaryResponse.class)))
@@ -135,8 +134,7 @@ public class ProcessesResource {
         .map(ProcessReplies::summary);
   }
 
-  @APIResponse(responseCode = "200",
-      headers = @Header(ref = IfMatch.ETAG),
+  @APIResponse(responseCode = "200", headers = @Header(ref = IfMatch.ETAG),
       description = "Processo alterado, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = ProcessSummaryResponse.class)))
@@ -170,8 +168,7 @@ public class ProcessesResource {
         .map(ProcessReplies::summary);
   }
 
-  @APIResponse(responseCode = "200",
-      headers = @Header(ref = IfMatch.ETAG),
+  @APIResponse(responseCode = "200", headers = @Header(ref = IfMatch.ETAG),
       description = "Processo arquivado, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = ProcessSummaryResponse.class)))
@@ -198,8 +195,7 @@ public class ProcessesResource {
         .map(ProcessReplies::summary);
   }
 
-  @APIResponse(responseCode = "200",
-      headers = @Header(ref = IfMatch.ETAG),
+  @APIResponse(responseCode = "200", headers = @Header(ref = IfMatch.ETAG),
       description = "Processo restaurado, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = ProcessSummaryResponse.class)))
@@ -226,9 +222,8 @@ public class ProcessesResource {
         .map(ProcessReplies::summary);
   }
 
-  @APIResponse(responseCode = "201",
-      headers = {@Header(ref = IfMatch.ETAG),
-          @Header(ref = ProcessReplies.LOCATION)},
+  @APIResponse(responseCode = "201", headers = {@Header(ref = IfMatch.ETAG),
+      @Header(ref = ProcessReplies.LOCATION)},
       description = "Cópia criada, com o rascunho copiado; a repetição da"
           + " mesma Idempotency-Key devolve a mesma cópia",
       content = @Content(

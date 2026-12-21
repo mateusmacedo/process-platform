@@ -1,12 +1,13 @@
 package dev.playground.process.adapters.out.persistence;
 
-import dev.playground.process.core.domain.model.CommandContext;
-import dev.playground.process.core.domain.model.WorkspaceId;
-import dev.playground.process.core.domain.port.out.Receipt;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
+
+import dev.playground.process.core.domain.model.CommandContext;
+import dev.playground.process.core.domain.model.WorkspaceId;
+import dev.playground.process.core.domain.port.out.Receipt;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 

@@ -1,5 +1,9 @@
 package dev.playground.process.adapters.out.persistence;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.CommandContext;
 import dev.playground.process.core.domain.model.WorkspaceId;
@@ -7,9 +11,6 @@ import dev.playground.process.core.domain.port.out.Receipt;
 import dev.playground.process.core.domain.port.out.Receipts;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Function;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;

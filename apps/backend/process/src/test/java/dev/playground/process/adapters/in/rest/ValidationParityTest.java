@@ -3,11 +3,6 @@ package dev.playground.process.adapters.in.rest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.process.cel.CelExpressionEngine;
-import dev.playground.process.core.domain.model.GraphValidator;
-import dev.playground.process.core.domain.model.ValidationIssue;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.net.URL;
@@ -18,10 +13,18 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.playground.process.cel.CelExpressionEngine;
+import dev.playground.process.core.domain.model.GraphValidator;
+import dev.playground.process.core.domain.model.ValidationIssue;
 
 /**
  * Tabela de equivalência da validação: cada fixture de
@@ -34,7 +37,8 @@ import org.junit.jupiter.params.provider.MethodSource;
  * descartado; as regras só do Java (salto entre ramos, chamada a
  * subprocesso, ciclo sem Laço, data do temporizador sem o fuso e política de
  * vencimento e compensação, ADR 0043)
- * não têm par no painel e ficam fora da comparação. O demo 4 troca a Convergência do retrabalho por um Laço, com o
+ * não têm par no painel e ficam fora da comparação. O demo 4 troca a
+ * Convergência do retrabalho por um Laço, com o
  * limite atingido levado a um Fim próprio (ADR 0041), à mão. A saída
  * "Prazo expirado" da tarefa humana e da aprovação com prazo (versão 2 do
  * catálogo) entrou à mão nas issues esperadas ({@code port-unlinked} e o

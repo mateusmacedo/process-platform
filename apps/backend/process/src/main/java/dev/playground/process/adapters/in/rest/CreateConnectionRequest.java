@@ -1,6 +1,7 @@
 package dev.playground.process.adapters.in.rest;
 
 import java.util.List;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**

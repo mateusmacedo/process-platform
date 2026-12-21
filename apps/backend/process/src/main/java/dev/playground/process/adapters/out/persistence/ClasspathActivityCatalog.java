@@ -1,16 +1,5 @@
 package dev.playground.process.adapters.out.persistence;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.process.core.domain.model.ActivityCategory;
-import dev.playground.process.core.domain.model.ActivityType;
-import dev.playground.process.core.domain.model.ConnectionType;
-import dev.playground.process.core.domain.port.out.ActivityCatalog;
-import dev.playground.process.graph.domain.model.ActivityRef;
-import dev.playground.process.graph.domain.port.out.ActivityTypes;
-import io.quarkus.runtime.Startup;
-import jakarta.enterprise.context.ApplicationScoped;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -20,6 +9,19 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.playground.process.core.domain.model.ActivityCategory;
+import dev.playground.process.core.domain.model.ActivityType;
+import dev.playground.process.core.domain.model.ConnectionType;
+import dev.playground.process.core.domain.port.out.ActivityCatalog;
+import dev.playground.process.graph.domain.model.ActivityRef;
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
+import io.quarkus.runtime.Startup;
+import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * O catálogo de atividades que o build copia de

@@ -2,12 +2,15 @@ package dev.playground.process.adapters.in.rest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.process.graph.domain.model.NodeTypes;
 import java.io.IOException;
 import java.io.InputStream;
+
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.playground.process.graph.domain.model.NodeTypes;
 
 class NodeTypesResponseTest {
 

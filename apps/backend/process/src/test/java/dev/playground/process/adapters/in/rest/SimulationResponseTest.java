@@ -4,20 +4,23 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.process.graph.domain.model.RunOpenStep;
+
 import dev.playground.process.graph.domain.model.Duration;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.RunEffect;
+import dev.playground.process.graph.domain.model.RunOpenStep;
 import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.RunToken;
 import dev.playground.process.graph.domain.model.StepField;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 class SimulationResponseTest {

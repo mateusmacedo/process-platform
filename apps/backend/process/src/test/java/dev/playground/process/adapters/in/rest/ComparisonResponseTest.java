@@ -3,6 +3,10 @@ package dev.playground.process.adapters.in.rest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.core.application.service.CompareRevisions;
 import dev.playground.process.core.domain.model.RevisionDiff;
 import dev.playground.process.graph.domain.model.Edge;
@@ -11,8 +15,6 @@ import dev.playground.process.graph.domain.model.Lane;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.Ports;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class ComparisonResponseTest {
 

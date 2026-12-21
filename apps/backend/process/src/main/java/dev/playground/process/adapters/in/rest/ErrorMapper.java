@@ -1,14 +1,16 @@
 package dev.playground.process.adapters.in.rest;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.rest.errors.ErrorReplies;
 import dev.playground.rest.errors.ErrorResponse;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.util.ArrayList;
-import java.util.List;
-import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 /**
  * NOTE: traduz o erro de domínio do serviço para o status HTTP. O corpo comum,

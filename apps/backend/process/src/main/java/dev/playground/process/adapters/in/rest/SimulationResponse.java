@@ -1,14 +1,16 @@
 package dev.playground.process.adapters.in.rest;
 
-import dev.playground.process.graph.domain.model.RunStepStates;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.process.core.domain.model.SimulationResult;
 import dev.playground.process.graph.domain.model.RunProgress;
 import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.RunStepData;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import dev.playground.process.graph.domain.model.RunStepStates;
 
 /**
  * Onde a simulação parou: a trilha, as etapas abertas que pedem ação, o

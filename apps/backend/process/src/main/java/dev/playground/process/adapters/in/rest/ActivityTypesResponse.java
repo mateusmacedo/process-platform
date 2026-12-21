@@ -1,9 +1,11 @@
 package dev.playground.process.adapters.in.rest;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import dev.playground.process.core.domain.model.ActivityType;
 import java.util.List;
 import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import dev.playground.process.core.domain.model.ActivityType;
 
 /**
  * O catálogo das atividades automáticas, com os campos de cada entrada de

@@ -1,7 +1,8 @@
 package dev.playground.process.adapters.in.rest;
 
-import dev.playground.process.core.application.service.ValidateProcess;
 import java.util.List;
+
+import dev.playground.process.core.application.service.ValidateProcess;
 
 /**
  * Os problemas do nível raiz e, por subprocesso, os do canvas de dentro, pelo

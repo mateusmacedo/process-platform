@@ -1,5 +1,14 @@
 package dev.playground.process.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+import org.jboss.resteasy.reactive.RestResponse.ResponseBuilder;
+
 import dev.playground.process.core.application.service.DeactivateVersion;
 import dev.playground.process.core.application.service.ListVersions;
 import dev.playground.process.core.application.service.PublishVersion;
@@ -21,14 +30,6 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.UriInfo;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse.ResponseBuilder;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * NOTE: publicar grava a versão imutável do rascunho (ADR 0039). Exige a
@@ -88,8 +89,7 @@ public class VersionsResource {
           + " (invalid_graph); os problemas vêm em error.issues",
       content = @Content(
           schema = @Schema(implementation = InvalidGraphResponse.class)))
-  @APIResponse(responseCode = "428",
-      description = "Falta o If-Match",
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST

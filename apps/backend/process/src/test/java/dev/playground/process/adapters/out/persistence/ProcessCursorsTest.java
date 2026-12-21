@@ -3,9 +3,11 @@ package dev.playground.process.adapters.out.persistence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.process.core.ProcessError;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.process.core.ProcessError;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 class ProcessCursorsTest {

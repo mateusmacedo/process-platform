@@ -1,5 +1,14 @@
 package dev.playground.process.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+import org.jboss.resteasy.reactive.RestResponse.ResponseBuilder;
+
 import dev.playground.process.core.application.service.ChangeConnection;
 import dev.playground.process.core.application.service.CreateConnection;
 import dev.playground.process.core.application.service.ListConnections;
@@ -21,14 +30,6 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
-import org.jboss.resteasy.reactive.RestResponse.ResponseBuilder;
 
 /**
  * NOTE: as conexões do workspace (ADR 0044), administradas por quem tem
@@ -81,9 +82,8 @@ public class ConnectionsResource {
         .map(ConnectionsResponse::of);
   }
 
-  @APIResponse(responseCode = "201",
-      headers = {@Header(ref = IfMatch.ETAG),
-          @Header(ref = ProcessReplies.LOCATION)},
+  @APIResponse(responseCode = "201", headers = {@Header(ref = IfMatch.ETAG),
+      @Header(ref = ProcessReplies.LOCATION)},
       description = "Conexão criada; o segredo, quando veio, está no cofre",
       content = @Content(
           schema = @Schema(implementation = ConnectionResponse.class)))

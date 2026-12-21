@@ -1,13 +1,16 @@
 package dev.playground.process.adapters.in.rest;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import dev.playground.process.graph.domain.model.RunOpenStep;
-import dev.playground.process.graph.domain.model.Duration;
-import dev.playground.process.graph.domain.model.RunStep;
-import dev.playground.process.graph.domain.model.StepField;
 import java.util.List;
 import java.util.Map;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import dev.playground.process.graph.domain.model.Duration;
+import dev.playground.process.graph.domain.model.RunOpenStep;
+import dev.playground.process.graph.domain.model.RunStep;
+import dev.playground.process.graph.domain.model.StepField;
 
 /**
  * Uma ficha da execução em andamento, com a etapa em que ela está e o que dá

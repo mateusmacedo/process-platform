@@ -1,9 +1,10 @@
 package dev.playground.process.adapters.out.persistence;
 
-import dev.playground.process.core.ProcessError;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+
+import dev.playground.process.core.ProcessError;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**
