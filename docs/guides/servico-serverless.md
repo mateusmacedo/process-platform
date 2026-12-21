@@ -30,14 +30,13 @@ Os targets chamam o CLI do `serverless` instalado na raiz **direto com `node`** 
 | `deploy`       | `serverless deploy`; depende do `pre-deploy`.                                                          | `floci`, `dev`, `homolog`, `prod` |
 | `pre-remove`   | Valida a remoção. **Bloqueia `prod`.**                                                                 | `floci`, `dev`, `homolog`         |
 | `remove`       | `serverless remove`; depende do `pre-remove`.                                                          | `floci`, `dev`, `homolog`         |
-| `invoke-local` | `serverless invoke local`; passe `--function=<nome>`.                                                  | `floci`, `dev`, `homolog`         |
 | `build` (Go)   | Compila o binário e gera `.bin/bootstrap.zip`. `package`, `deploy` e `pre-deploy` dependem dele.       | `floci`                           |
 | `build` (Java) | `./gradlew :<serviço>:quarkusBuild`, que gera `build/function.zip`: JVM no `floci`, nativo nos demais. | `floci`, `dev`, `homolog`, `prod` |
 | `test` (só Go) | `go test -race -cover ./...`.                                                                          | -                                 |
 
 O `build` de Go tem a própria `defaultConfiguration`: `nx deploy <serviço>` compila para a arquitetura da **sua máquina** (o Floci roda a Lambda em container local), e `nx deploy <serviço> -c prod` compila para a arquitetura do manifesto. Isso vale porque o Nx só repassa às dependências a configuration pedida na linha de comando, e por isso o `build` precisa ter o próprio padrão.
 
-Em Java, `test`, `spotlessCheck`, `spotlessApply`, `quarkusDev` e as demais tasks do Gradle vêm do `@nx/gradle`. O serviço são dois projetos do Nx, `<serviço>` e `<serviço>-core`, e só o primeiro tem os targets do plugin serverless.
+Em Java, `test`, `spotlessCheck`, `spotlessApply` e as demais tasks do Gradle vêm do `@nx/gradle`. O serviço são dois projetos do Nx, `<serviço>` e `<serviço>-core`, e só o primeiro tem os targets do plugin serverless.
 
 Confirme sempre no projeto:
 
@@ -52,7 +51,7 @@ pnpm nx show project backoffice-bff --json
 | `floci`       | `local`   | `--stage local` e variáveis para falar com o Floci: `AWS_ENDPOINT_URL=http://localhost:4566`, região `us-east-1`, credenciais `test`/`test`, `SLS_ARCH` com a arquitetura da máquina. |
 | `dev`         | `dev`     | `--stage dev`, com as credenciais AWS do seu ambiente.                                                                                                                                |
 | `homolog`     | `homolog` | `--stage homolog`, idem.                                                                                                                                                              |
-| `prod`        | `prod`    | `--stage prod`, idem. Sem `remove` nem `invoke-local`.                                                                                                                                |
+| `prod`        | `prod`    | `--stage prod`, idem. Sem `remove`.                                                                                                                                                   |
 
 A configuration **padrão é `floci`**: `pnpm nx deploy backoffice-bff` sem `-c` vai para o ambiente local, nunca para uma conta real. Para outro stage, passe `-c` de forma explícita.
 
@@ -133,7 +132,7 @@ Os targets de deploy para ECS, EKS e EC2 **ainda não existem**.
 | `dynamodb-stream` | `stream` do DynamoDB com o ARN do SSM, `LATEST`, lotes de 100, `maximumRetryAttempts: 5`, `bisectBatchOnFunctionError` e `ReportBatchItemFailures`, e a fila de falhas como destino. Só no `service-java`. | A fila de falhas `<serviço>-<stage>-failed-batches`, em `resources:`: ela é da função (regra 5 do ADR 0004) e guarda só a posição dos lotes que esgotaram as tentativas (hoje `access-consumer`, `board-consumer`, `run-consumer` e `task-consumer`; no Floci, `access-consumer-local-failed-batches` e as irmãs). A tabela e o stream são do Terraform. |
 | `sqs`             | Mapeamento da fila para a função, em lotes de 10, com `ReportBatchItemFailures`.                                                                                                                           | Com `--queue=external` (padrão), nenhum: a fila é do Terraform (ou, no Floci, do bootstrap). Com `--queue=owned`, a fila `<serviço>-<stage>` e a DLQ, em `resources:`.                                                                                                                                                                                   |
 | `scheduled`       | `schedule` com `rate` lida do SSM (`<serviço>/config/schedule`), padrão `rate(1 hour)`, e `maximumRetryAttempts: 1` e `maximumEventAge: 3600` na função.                                                   | Nenhum.                                                                                                                                                                                                                                                                                                                                                  |
-| `worker`          | Nenhum: não há `serverless.yml` nem função. O serviço é um container, com `Dockerfile`, `scripts/container-env.sh` e os targets `docker:*`. No `service-java`, de um serviço que já existe.                | Nenhum no serviço. Tabela, fila, permissões e o serviço ECS são do Terraform, e o contrato com o worker é o SSM ([ADR 0004](../adr/0004-serverless-e-terraform.md)); a imagem está no [guia de imagens](./imagens-de-container.md).                                                                                                                      |
+| `worker`          | Nenhum: não há `serverless.yml` nem função. O serviço é um container, com `Dockerfile` e os targets `docker:*`. No `service-java`, de um serviço que já existe.                                            | Nenhum no serviço. Tabela, fila, permissões e o serviço ECS são do Terraform, e o contrato com o worker é o SSM ([ADR 0004](../adr/0004-serverless-e-terraform.md)); a imagem está no [guia de imagens](./imagens-de-container.md).                                                                                                                      |
 
 **A fila do tipo `sqs`**, pela [regra de dono do ADR 0004](../adr/0004-serverless-e-terraform.md#2-regra-de-dono-aplicada-em-ordem):
 
@@ -174,10 +173,10 @@ O nome do projeto Gradle vira o nome do projeto no Nx, e a aplicação fica **na
 
 ### Targets
 
-| Origem                | Targets                                                                                                                                         |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **`@nx/gradle`**      | `test`, `spotlessCheck`, `spotlessApply`, `quarkusDev`, `quarkusTest` e **todas** as demais tasks do Gradle: o `access` chega a **124 targets** |
-| **Plugin serverless** | `build` (executa `./gradlew :access:quarkusBuild`), `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove` e `invoke-local`                  |
+| Origem                | Targets                                                                                                                           |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **`@nx/gradle`**      | `test`, `spotlessCheck`, `spotlessApply`, `quarkusTest` e **todas** as demais tasks do Gradle: o `access` chega a **124 targets** |
+| **Plugin serverless** | `build` (executa `./gradlew :access:quarkusBuild`), `pre-deploy`, `package`, `deploy`, `pre-remove` e `remove`                    |
 
 O `build` do plugin **não** passa pelo `check`: só gera o zip. Fora do Nx, o equivalente do `test` é `./gradlew :access:test`.
 
@@ -209,13 +208,13 @@ Diferente do Go, no Quarkus a escolha do runtime é feita **no build**, e não n
 | `lambda` (padrão) | `quarkus-amazon-lambda-http` | `build/function.zip`                |
 | `container`       | nenhuma                      | `build/quarkus-app/quarkus-run.jar` |
 
-A extensão de Lambda troca, no build, o servidor HTTP pelo loop de eventos da Lambda, então **o artefato de Lambda só roda dentro dela**. O mesmo código JAX-RS sobe como servidor HTTP comum no modo `container`:
+A extensão de Lambda troca, no build, o servidor HTTP pelo loop de eventos da Lambda, então **o artefato de Lambda só roda dentro dela**. O mesmo código JAX-RS sobe como servidor HTTP comum no modo `container`, que é o artefato da imagem:
 
 ```bash
 ./gradlew :access:quarkusBuild -Pruntime=container
-PORT=8080 java -jar apps/backend/access/build/quarkus-app/quarkus-run.jar
-curl -i localhost:8080/health
 ```
+
+Esse jar não roda no host: o serviço sobe no Floci, pelo deploy (`pnpm nx deploy access`) ou, no caso de um `worker`, pela imagem no ECR do Floci ([ADR 0050](../adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)).
 
 O contrato de execução do [ADR 0008](../adr/0008-adapters-de-runtime.md) vale aqui: `PORT` (padrão `8080`), health em **`/health`** (com `/health/live` e `/health/ready`, pelo `quarkus-smallrye-health`), log em **JSON** no stdout e `SIGTERM` esperando até 10 s pelas requisições em andamento. As rotas de negócio (`/me`, `/workspaces` e as demais do README) pedem o access token e as variáveis de ambiente do serviço. O nível de log vem de `LOG_LEVEL`, lido do SSM em `/playground/<stage>/<região>/access/config/log-level`.
 
@@ -261,7 +260,7 @@ São medidas pontuais de uma máquina, para dar ordem de grandeza, tomadas com o
 
 O tipo `dynamodb-stream` gera a aplicação Quarkus separada de gatilhos não HTTP de um serviço que já existe ([ADR 0008](../adr/0008-adapters-de-runtime.md)), só com `quarkus-amazon-lambda`, sobre o `<serviço>-core` e já com a estrutura de pacotes da rule: o `StreamHandler` (o handler de lote, escolhido por `QUARKUS_LAMBDA_HANDLER=stream`, que lê o evento com o Jackson, para no primeiro registro que falha e o devolve em `batchItemFailures`), o `ChangeRecord`, a porta `Changes` e o `LoggedChanges` de partida, em `adapters/in/stream/`, com os testes. Os adaptadores de dados que a API do serviço já tem vão para uma lib do serviço em `packages/`, como a `board-persistence`; referência viva: `board-consumer`. A aplicação que só publica a outbox pode tirar a função `stream` e os arquivos dela, como o `access-consumer`, que tem só o `publisher` e o `sweep`.
 
-O que o gerador **não** cria: os tipos `sqs` e `scheduled` em Java (não há modelo Java deles no repositório), o `Dockerfile` e os targets `docker:*` fora do tipo `worker` (que gera os dois, com o `scripts/container-env.sh`) e o `AGENTS.md` do serviço. As regras de Java, Gradle, dependências e Spotless valem para todo serviço Java e estão na rule `services-java` de `apps/backend`.
+O que o gerador **não** cria: os tipos `sqs` e `scheduled` em Java (não há modelo Java deles no repositório), o `Dockerfile` e os targets `docker:*` fora do tipo `worker` (que gera os dois) e o `AGENTS.md` do serviço. As regras de Java, Gradle, dependências e Spotless valem para todo serviço Java e estão na rule `services-java` de `apps/backend`.
 
 Um nome que vira palavra reservada do Java no pacote (como `import` ou `new`) é recusado.
 
@@ -274,10 +273,9 @@ pnpm nx build access                               # gera o zip JVM (Java)
 pnpm nx run-many -t test -p access access-core     # testes (Java)
 
 pnpm nx run backoffice-bff:pre-deploy              # só valida
-pnpm nx run backoffice-bff:invoke-local --function=handler
 ```
 
-`invoke-local` executa a função na sua máquina, sem passar pelo Floci.
+Nada do serviço sobe no host: para ver uma função rodando, faça o [deploy no Floci](#deploy-no-floci) (`pnpm nx deploy <serviço>`), como define o [ADR 0050](../adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md).
 
 ## Deploy no Floci
 
@@ -416,7 +414,7 @@ Configuradas no `nx.json`, no bloco do plugin `./tools/serverless`. Este reposit
 | `flociEndpoint`         | `http://localhost:4566`                                | (padrão)                       |
 | `flociRegion`           | `us-east-1`                                            | (padrão)                       |
 
-Também é possível renomear os targets (`validateTargetName`, `packageTargetName`, `deployTargetName`, `removeTargetName`, `invokeLocalTargetName`, `buildTargetName` e `testTargetName`).
+Também é possível renomear os targets (`validateTargetName`, `packageTargetName`, `deployTargetName`, `removeTargetName`, `buildTargetName` e `testTargetName`).
 
 Mais detalhes, inclusive dos executors `validate` e `go-build`, em [`tools/serverless/README.md`](../../tools/serverless/README.md).
 

@@ -314,12 +314,6 @@ ${provider}${extra}`;
     ]);
   });
 
-  it('não exige o stage na operação invoke-local', () => {
-    expect(validate({ operation: 'invoke-local', stage: '' }).errors).toEqual(
-      [],
-    );
-  });
-
   it('diz que o runtime está indefinido em Go e Java', () => {
     const raw = rawWith({ provider: AWS_WITHOUT_RUNTIME });
 
@@ -352,14 +346,16 @@ ${provider}${extra}`;
         stack: 'java',
         raw,
         stage,
-        operation: 'invoke-local',
+        operation: 'remove',
         files: { 'build.gradle.kts': '' },
       });
 
     it('cai no default quando não há stage', () => {
       const raw = javaRaw('params:\n  default:\n    runtime: java21\n');
 
-      expect(validateJava(raw, '').errors).toEqual([]);
+      expect(validateJava(raw, '').errors).toEqual([
+        'O stage é obrigatório para a operação "remove".',
+      ]);
     });
 
     it('recusa o param que não é texto e mostra a referência original', () => {

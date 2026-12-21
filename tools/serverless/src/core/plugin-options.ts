@@ -8,7 +8,6 @@ export const defaultOptions: NormalizedPluginOptions = {
   packageTargetName: 'package',
   deployTargetName: 'deploy',
   removeTargetName: 'remove',
-  invokeLocalTargetName: 'invoke-local',
   buildTargetName: 'build',
   testTargetName: 'test',
   lintTargetName: 'lint',

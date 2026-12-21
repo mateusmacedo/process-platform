@@ -19,7 +19,6 @@ import {
 } from '../../shared/constants.js';
 import type { GoArch } from '../../shared/types.js';
 import { biomeFormatTask } from '../shared/biome-format.js';
-import { LOCAL_DOCKER_NETWORK } from '../shared/container-targets.js';
 import {
   addRootDevDependencies,
   addServiceProject,
@@ -128,10 +127,12 @@ function generateServerless(
 function generateWorker(input: GoServiceInput): undefined {
   const { tree, service } = input;
   addGoWorkerProject(tree, service);
-  generateFiles(tree, join(templatesDir, WORKER_TYPE), service.projectRoot, {
-    ...baseModel(input),
-    dockerNetwork: LOCAL_DOCKER_NETWORK,
-  });
+  generateFiles(
+    tree,
+    join(templatesDir, WORKER_TYPE),
+    service.projectRoot,
+    baseModel(input),
+  );
   return undefined;
 }
 

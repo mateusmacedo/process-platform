@@ -7,7 +7,6 @@ export type NxServerlessPluginOptions = {
   packageTargetName?: string;
   deployTargetName?: string;
   removeTargetName?: string;
-  invokeLocalTargetName?: string;
   buildTargetName?: string;
   testTargetName?: string;
   lintTargetName?: string;

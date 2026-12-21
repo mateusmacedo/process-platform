@@ -17,10 +17,6 @@ export type ServerlessStage = 'local' | 'dev' | 'homolog' | 'prod';
 
 export type StageConfigurationName = 'floci' | 'dev' | 'homolog' | 'prod';
 
-export type ServerlessOperation =
-  | 'deploy'
-  | 'package'
-  | 'remove'
-  | 'invoke-local';
+export type ServerlessOperation = 'deploy' | 'package' | 'remove';
 
 export type ExecutorResult = { success: boolean };

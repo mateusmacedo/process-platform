@@ -22,10 +22,9 @@ O runtime é escolhido no build, com `-Pruntime=`:
 
 ```bash
 ./gradlew :<%= serviceName %>:quarkusBuild -Pruntime=container
-PORT=8080 java -jar <%= projectRoot %>/build/quarkus-app/quarkus-run.jar
-curl -i localhost:8080/health
-curl localhost:8080/<%= serviceName %>
 ```
+
+O artefato `container` é o que vai para a imagem. Ele não roda no host ([ADR 0050](<%= offsetFromRoot %>docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)): no Floci, o serviço sobe como Lambda pelo deploy (`pnpm nx deploy <%= serviceName %>`).
 
 ## Comandos
 

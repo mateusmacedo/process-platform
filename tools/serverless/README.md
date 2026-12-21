@@ -46,17 +46,16 @@ Os executors e generators são referenciados do mesmo jeito:
 
 ## Targets inferidos
 
-| Target         | Linguagem | Cache | Depende de            | Configurations            |
-| -------------- | --------- | ----- | --------------------- | ------------------------- |
-| `pre-deploy`   | todas     | sim   | `build`               | floci, dev, homolog, prod |
-| `package`      | todas     | não   | `pre-deploy`, `build` | floci, dev, homolog, prod |
-| `deploy`       | todas     | não   | `pre-deploy`, `build` | floci, dev, homolog, prod |
-| `pre-remove`   | todas     | não   |                       | floci, dev, homolog       |
-| `remove`       | todas     | não   | `pre-remove`          | floci, dev, homolog       |
-| `invoke-local` | todas     | não   | `build`               | floci, dev, homolog       |
-| `build`        | todas     | sim   |                       | floci, dev, homolog, prod |
-| `test`         | Go        | sim   |                       |                           |
-| `lint`         | Go        | sim   |                       |                           |
+| Target       | Linguagem | Cache | Depende de            | Configurations            |
+| ------------ | --------- | ----- | --------------------- | ------------------------- |
+| `pre-deploy` | todas     | sim   | `build`               | floci, dev, homolog, prod |
+| `package`    | todas     | não   | `pre-deploy`, `build` | floci, dev, homolog, prod |
+| `deploy`     | todas     | não   | `pre-deploy`, `build` | floci, dev, homolog, prod |
+| `pre-remove` | todas     | não   |                       | floci, dev, homolog       |
+| `remove`     | todas     | não   | `pre-remove`          | floci, dev, homolog       |
+| `build`      | todas     | sim   |                       | floci, dev, homolog, prod |
+| `test`       | Go        | sim   |                       |                           |
+| `lint`       | Go        | sim   |                       |                           |
 
 Em Go, o `lint` roda na raiz do projeto: falha listando os arquivos que o
 `tools/go-fmt-check.sh` aponta (o `gofmt -l` dos `.go` versionados e novos,
@@ -218,11 +217,11 @@ consumidor real) e, no `SIGTERM`, drena o trabalho e fecha o health por último;
 imagem distroless não tem shell nem `curl`. O `internal/core` nasce com um
 exemplo mínimo testado. O gerador cria também o `Dockerfile` (multi-estágio,
 `golang:1.26-alpine` e `gcr.io/distroless/static-debian12:nonroot` fixados por
-digest, `CGO_ENABLED=0`, UID 65532), o `scripts/container-env.sh` e, no
-`project.json`, os targets `test` (`go test -race -cover`), `lint` (`gofmt` e
-`go vet`, como os serviços Go inferidos), `build` (binário estático em
-`.bin/<nome>`) e os mesmos `docker:build`, `docker:run` e `docker:push-floci`
-do `worker` Java.
+digest, `CGO_ENABLED=0`, UID 65532) e, no `project.json`, os targets `test`
+(`go test -race -cover`), `lint` (`gofmt` e `go vet`, como os serviços Go
+inferidos), `build` (binário estático em `.bin/<nome>`) e os mesmos
+`docker:build`, `docker:push-floci` e `docker:run` do `worker` Java (o
+`docker:run` sobe o worker no Floci, como descrito abaixo).
 
 No `service-java`, o tipo `dynamodb-stream` cria a aplicação Quarkus separada
 de gatilhos não HTTP de um serviço Java que já existe
@@ -251,11 +250,14 @@ extensão de Lambda, `serverless.yml` nem rota HTTP de domínio: só o
 `quarkus-smallrye-health`, os logs JSON e o `WorkerLifecycle` em `config/`
 (partida, parada e prontidão, que cai no `SIGTERM` enquanto o trabalho drena).
 O gerador cria também o `Dockerfile` (fast-jar em JVM, Gradle dentro da
-imagem, bases fixadas por digest, UID 10001, `exec java` como PID 1), o
-`scripts/container-env.sh` (as variáveis do container local, lidas do SSM) e
-os targets `docker:build`, `docker:run` (na rede `playground-floci`, com as
-variáveis do script) e `docker:push-floci` no `project.json`, todos pelo
-`tools/container/image.sh` ([guia](../../docs/guides/imagens-de-container.md)).
+imagem, bases fixadas por digest, UID 10001, `exec java` como PID 1) e os
+targets `docker:build` e `docker:push-floci` (publica a imagem no ECR do Floci,
+pelo `tools/container/image.sh`, [guia](../../docs/guides/imagens-de-container.md))
+e `docker:run` no `project.json`. O `docker:run` não roda a imagem no host:
+depende do `docker:push-floci` e aplica o env `services` do Terraform
+(`pnpm nx run infra-local-services:apply`), onde o worker sobe como serviço ECS
+do Floci, registrado em `infra/terraform/envs/local/services/services.auto.tfvars`
+([ADR 0050](../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)).
 As opções `streamParam`, `memorySize` e `timeout` não se aplicam, e o
 Serverless não entra no `package.json` da raiz. O Gradle roda duas vezes, como
 no `dynamodb-stream`, só da aplicação.
