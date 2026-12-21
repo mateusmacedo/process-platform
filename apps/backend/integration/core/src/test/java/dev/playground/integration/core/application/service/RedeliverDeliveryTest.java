@@ -8,6 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.EnumSet;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.DeliveryState;
@@ -16,9 +21,6 @@ import dev.playground.integration.core.domain.model.IntegrationPermission;
 import dev.playground.integration.core.domain.model.WebhookDelivery;
 import dev.playground.integration.core.domain.model.WebhookEvent;
 import dev.playground.integration.core.domain.model.WebhookId;
-import java.time.Instant;
-import java.util.EnumSet;
-import org.junit.jupiter.api.Test;
 
 class RedeliverDeliveryTest {
 

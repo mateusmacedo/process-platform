@@ -1,5 +1,7 @@
 package dev.playground.integration.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.DeliveryPage;
 import dev.playground.integration.core.domain.model.IntegrationPermission;
@@ -9,7 +11,6 @@ import dev.playground.integration.core.domain.port.out.Grants;
 import dev.playground.integration.core.domain.port.out.WebhookDeliveries;
 import dev.playground.integration.core.domain.port.out.WebhookSubscriptions;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /** Lista uma página das entregas de uma inscrição, das mais novas. */
 public final class ListDeliveries {

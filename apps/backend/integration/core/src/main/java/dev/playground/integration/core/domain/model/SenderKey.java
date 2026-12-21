@@ -1,7 +1,8 @@
 package dev.playground.integration.core.domain.model;
 
-import dev.playground.integration.core.IntegrationError;
 import java.util.regex.Pattern;
+
+import dev.playground.integration.core.IntegrationError;
 
 /**
  * A chave que o remetente dá à própria mensagem (o {@code Idempotency-Key} da

@@ -4,13 +4,15 @@ import static dev.playground.integration.core.application.service.Scenario.WORKS
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.EnumSet;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.IntegrationPermission;
 import dev.playground.integration.core.domain.model.WebhookId;
 import dev.playground.integration.core.domain.model.WebhookSubscription;
 import dev.playground.integration.core.domain.model.WorkspaceId;
-import java.util.EnumSet;
-import org.junit.jupiter.api.Test;
 
 class ListWebhooksTest {
 

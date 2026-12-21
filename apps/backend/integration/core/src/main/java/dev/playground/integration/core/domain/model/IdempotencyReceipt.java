@@ -1,8 +1,9 @@
 package dev.playground.integration.core.domain.model;
 
-import dev.playground.integration.core.IntegrationError;
 import java.time.Duration;
 import java.time.Instant;
+
+import dev.playground.integration.core.IntegrationError;
 
 /**
  * O recibo de um pedido com {@code Idempotency-Key} (ADR 0032). Vai na mesma

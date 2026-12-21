@@ -4,7 +4,8 @@ import java.util.Arrays;
 import java.util.Optional;
 
 /**
- * As permissões que o {@code access} dá à pessoa no workspace e que este serviço
+ * As permissões que o {@code access} dá à pessoa no workspace e que este
+ * serviço
  * usa (ADR 0033). A administração de webhooks e entradas usa
  * {@code workspace:manage}, como as conexões do {@code process}.
  */

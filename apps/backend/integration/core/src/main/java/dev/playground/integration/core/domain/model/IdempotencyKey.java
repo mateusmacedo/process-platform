@@ -1,7 +1,8 @@
 package dev.playground.integration.core.domain.model;
 
-import dev.playground.integration.core.IntegrationError;
 import java.util.regex.Pattern;
+
+import dev.playground.integration.core.IntegrationError;
 
 /**
  * A chave de idempotência do pedido (ADR 0032): de um a 128 caracteres

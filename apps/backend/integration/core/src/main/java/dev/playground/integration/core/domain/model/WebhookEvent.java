@@ -30,7 +30,10 @@ public enum WebhookEvent {
     return version;
   }
 
-  /** O tipo com a versão do esquema, como vem no barramento: {@code card.created.v1}. */
+  /**
+   * O tipo com a versão do esquema, como vem no barramento:
+   * {@code card.created.v1}.
+   */
   public String value() {
     return type + ".v" + version;
   }

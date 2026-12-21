@@ -1,5 +1,11 @@
 package dev.playground.integration.core.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.integration.core.domain.model.DeliveryAttempt;
 import dev.playground.integration.core.domain.model.RetryPolicy;
 import dev.playground.integration.core.domain.model.WebhookDelivery;
@@ -7,11 +13,6 @@ import dev.playground.integration.core.domain.port.out.DeliveryQueue;
 import dev.playground.integration.core.domain.port.out.WebhookDeliveries;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Republica as tentativas vencidas. Cada entrega vencida é reservada antes de
@@ -19,7 +20,8 @@ import java.util.Objects;
  * arrendamento, e a varredura seguinte não a pega de novo.
  *
  * <p>
- * WHY: a reserva é uma escrita condicional sobre a data vencida. Duas varreduras
+ * WHY: a reserva é uma escrita condicional sobre a data vencida. Duas
+ * varreduras
  * que leem a mesma entrega não republicam as duas; e se a mensagem se perder
  * depois da reserva, o arrendamento expira e a entrega volta a vencer, sem
  * perda.

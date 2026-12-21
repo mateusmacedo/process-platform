@@ -1,5 +1,9 @@
 package dev.playground.integration.core.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
 import dev.playground.integration.core.domain.model.IdempotencyReceipt;
@@ -14,9 +18,6 @@ import dev.playground.integration.core.domain.port.out.Receipts;
 import dev.playground.integration.core.domain.port.out.WebhookSecrets;
 import dev.playground.integration.core.domain.port.out.WebhookSubscriptions;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.Objects;
 
 /**
  * Exclui uma inscrição em três passos: marca a inscrição, apaga o segredo e

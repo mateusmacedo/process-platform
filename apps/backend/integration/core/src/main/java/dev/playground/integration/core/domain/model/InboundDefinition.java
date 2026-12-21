@@ -1,9 +1,10 @@
 package dev.playground.integration.core.domain.model;
 
-import dev.playground.integration.core.IntegrationError;
-import dev.playground.integration.core.IntegrationError.FieldRefusal;
 import java.util.ArrayList;
 import java.util.List;
+
+import dev.playground.integration.core.IntegrationError;
+import dev.playground.integration.core.IntegrationError.FieldRefusal;
 
 /**
  * A definição de uma integração de entrada que a pessoa escreve. O tipo e o

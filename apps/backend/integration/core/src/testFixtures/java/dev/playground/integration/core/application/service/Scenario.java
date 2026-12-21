@@ -1,5 +1,14 @@
 package dev.playground.integration.core.application.service;
 
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Supplier;
+
 import dev.playground.integration.core.domain.model.IdempotencyKey;
 import dev.playground.integration.core.domain.model.IntegrationPermission;
 import dev.playground.integration.core.domain.model.PersonId;
@@ -11,14 +20,6 @@ import dev.playground.integration.core.domain.model.WorkspaceGrants;
 import dev.playground.integration.core.domain.model.WorkspaceId;
 import dev.playground.integration.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.security.SecureRandom;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Set;
-import java.util.function.Supplier;
 
 /** O cenário comum dos testes dos casos de uso: relógio, pessoa e portas. */
 public final class Scenario {

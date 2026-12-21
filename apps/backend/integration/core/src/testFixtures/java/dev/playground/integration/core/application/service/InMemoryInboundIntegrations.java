@@ -1,5 +1,11 @@
 package dev.playground.integration.core.application.service;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
 import dev.playground.integration.core.domain.model.IdempotencyReceipt;
@@ -10,11 +16,6 @@ import dev.playground.integration.core.domain.model.WorkspaceId;
 import dev.playground.integration.core.domain.port.out.InboundIntegrations;
 import dev.playground.integration.core.domain.port.out.Receipts;
 import io.smallrye.mutiny.Uni;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * As integrações e os recibos em memória, com as condições das escritas do

@@ -1,14 +1,15 @@
 package dev.playground.integration.core.application.service;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.InboundAcceptance;
 import dev.playground.integration.core.domain.model.InboundIntake;
 import dev.playground.integration.core.domain.port.out.InboundAcceptances;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * As aceitações em memória, com a mesma regra da repetição da porta: a mesma

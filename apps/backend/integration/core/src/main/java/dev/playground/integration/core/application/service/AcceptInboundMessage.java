@@ -1,5 +1,11 @@
 package dev.playground.integration.core.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.IntegrationError.FieldRefusal;
 import dev.playground.integration.core.domain.model.ActiveInboundClient;
@@ -14,15 +20,11 @@ import dev.playground.integration.core.domain.model.WorkspaceId;
 import dev.playground.integration.core.domain.port.out.InboundAcceptances;
 import dev.playground.integration.core.domain.port.out.InboundReceptions;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.Map;
-import java.util.Objects;
-import java.util.stream.Collectors;
 
 /**
  * Aceita uma mensagem de entrada externa: confere a credencial com a integração
- * ativa, valida a carga pelo tipo dela e grava a mensagem na outbox e a recepção
+ * ativa, valida a carga pelo tipo dela e grava a mensagem na outbox e a
+ * recepção
  * numa só transação, de forma idempotente pela chave do remetente.
  *
  * <p>

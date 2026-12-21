@@ -1,7 +1,5 @@
 package dev.playground.integration.core.domain.model;
 
-import dev.playground.integration.core.IntegrationError;
-import dev.playground.integration.core.IntegrationError.FieldRefusal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -10,13 +8,18 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
+import dev.playground.integration.core.IntegrationError;
+import dev.playground.integration.core.IntegrationError.FieldRefusal;
+
 /**
  * A carga de uma mensagem de entrada, já conferida pelo tipo da integração.
- * Campo desconhecido, campo que não é texto e campo fora do limite são recusados;
+ * Campo desconhecido, campo que não é texto e campo fora do limite são
+ * recusados;
  * a lista de recusas vai inteira para quem chamou.
  *
  * <p>
- * WHY: o workspace, o destino e a integração não vêm da carga: vêm do cadastro e
+ * WHY: o workspace, o destino e a integração não vêm da carga: vêm do cadastro
+ * e
  * do token. Por isso a carga aceita só o que o remetente controla.
  */
 public record InboundPayload(InboundKind kind, Map<String, String> fields) {
@@ -44,7 +47,8 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields) {
   /**
    * Confere a carga contra o tipo da integração e devolve os campos aceitos.
    *
-   * @throws IntegrationError {@code inbound_message_invalid} com a lista de campos
+   * @throws IntegrationError {@code inbound_message_invalid} com a lista de
+   *                          campos
    */
   public static InboundPayload parse(InboundKind kind, Map<String, ?> raw) {
     List<FieldRefusal> refusals = new ArrayList<>();

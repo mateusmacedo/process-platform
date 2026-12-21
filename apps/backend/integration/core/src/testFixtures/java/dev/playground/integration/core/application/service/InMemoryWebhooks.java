@@ -1,5 +1,15 @@
 package dev.playground.integration.core.application.service;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.DeliveryPage;
@@ -16,15 +26,6 @@ import dev.playground.integration.core.domain.port.out.WebhookDeliveries;
 import dev.playground.integration.core.domain.port.out.WebhookSecrets;
 import dev.playground.integration.core.domain.port.out.WebhookSubscriptions;
 import io.smallrye.mutiny.Uni;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * As quatro portas de dados em memória, com as condições das escritas

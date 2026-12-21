@@ -7,13 +7,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.domain.model.ActiveInboundClient;
 import dev.playground.integration.core.domain.model.InboundDefinition;
 import dev.playground.integration.core.domain.model.InboundIntegration;
 import dev.playground.integration.core.domain.model.InboundKind;
 import dev.playground.integration.core.domain.model.IntegrationId;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class FindActiveInboundClientTest {
 

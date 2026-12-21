@@ -1,11 +1,12 @@
 package dev.playground.integration.core.application.service;
 
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.integration.core.domain.model.ActiveInboundClient;
 import dev.playground.integration.core.domain.model.InboundIntegration;
 import dev.playground.integration.core.domain.port.out.InboundIntegrations;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Acha a integração ativa de um {@code clientId} que chegou com o token de
@@ -13,7 +14,8 @@ import java.util.Optional;
  *
  * <p>
  * WHY: este caso de uso não passa pela porta {@code Grants}. A credencial da
- * entrada é de máquina, e a permissão dela é o próprio app client, que o Cognito
+ * entrada é de máquina, e a permissão dela é o próprio app client, que o
+ * Cognito
  * valida antes do pedido chegar aqui.
  */
 public final class FindActiveInboundClient {

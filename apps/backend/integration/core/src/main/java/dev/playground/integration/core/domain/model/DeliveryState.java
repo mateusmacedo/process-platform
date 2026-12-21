@@ -1,9 +1,12 @@
 package dev.playground.integration.core.domain.model;
 
-import dev.playground.integration.core.IntegrationError;
 import java.util.Arrays;
 
-/** O estado de uma entrega. {@link #isOpen()} marca o que ainda vai ser enviado. */
+import dev.playground.integration.core.IntegrationError;
+
+/**
+ * O estado de uma entrega. {@link #isOpen()} marca o que ainda vai ser enviado.
+ */
 public enum DeliveryState {
   PENDING("pending"),
   IN_PROGRESS("in_progress"),

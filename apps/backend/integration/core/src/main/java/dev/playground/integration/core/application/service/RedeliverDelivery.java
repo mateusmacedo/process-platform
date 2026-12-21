@@ -1,5 +1,9 @@
 package dev.playground.integration.core.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
@@ -15,13 +19,11 @@ import dev.playground.integration.core.domain.port.out.Receipts;
 import dev.playground.integration.core.domain.port.out.WebhookDeliveries;
 import dev.playground.integration.core.domain.port.out.WebhookSubscriptions;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.Objects;
 
 /**
  * Reagenda uma entrega para já, com o mesmo {@code webhook-id}. Só a regra e a
- * escrita do agendamento: quem envia é a função de entrega do `integration-consumer` (ADR 0048).
+ * escrita do agendamento: quem envia é a função de entrega do
+ * `integration-consumer` (ADR 0048).
  *
  * <p>
  * WHY: o reenvio muda o estado da entrega com escrita condicional, e não por

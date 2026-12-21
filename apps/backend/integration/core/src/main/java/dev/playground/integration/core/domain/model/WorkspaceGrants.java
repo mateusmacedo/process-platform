@@ -1,7 +1,8 @@
 package dev.playground.integration.core.domain.model;
 
-import dev.playground.integration.core.IntegrationError;
 import java.util.Set;
+
+import dev.playground.integration.core.IntegrationError;
 
 /** O que a pessoa do pedido pode fazer no workspace, lido do {@code access}. */
 public record WorkspaceGrants(WorkspaceId workspace, PersonId person,

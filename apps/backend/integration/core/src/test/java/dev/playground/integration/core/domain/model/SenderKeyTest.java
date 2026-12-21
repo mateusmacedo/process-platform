@@ -3,8 +3,9 @@ package dev.playground.integration.core.domain.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.integration.core.IntegrationError;
 import org.junit.jupiter.api.Test;
+
+import dev.playground.integration.core.IntegrationError;
 
 class SenderKeyTest {
 

@@ -1,17 +1,19 @@
 package dev.playground.integration.core.application.service;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 import dev.playground.integration.core.domain.model.InboundReception;
 import dev.playground.integration.core.domain.model.IntegrationId;
 import dev.playground.integration.core.domain.model.ReceptionPage;
 import dev.playground.integration.core.domain.model.WorkspaceId;
 import dev.playground.integration.core.domain.port.out.InboundReceptions;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
 
 /**
- * As recepções em memória, de uma integração só. A página é por posição: o cursor
+ * As recepções em memória, de uma integração só. A página é por posição: o
+ * cursor
  * é o índice do primeiro item da página seguinte.
  */
 public final class InMemoryInboundReceptions implements InboundReceptions {

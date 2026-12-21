@@ -1,7 +1,8 @@
 package dev.playground.integration.core.domain.model;
 
-import dev.playground.integration.core.IntegrationError;
 import java.time.Instant;
+
+import dev.playground.integration.core.IntegrationError;
 
 /**
  * Uma inscrição de webhook do workspace (ADR 0048). O segredo de assinatura
