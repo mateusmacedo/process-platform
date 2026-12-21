@@ -27,3 +27,9 @@ Relatório da issue [#84](https://github.com/mateusmacedo/process-platform/issue
 - **Questão**: depois de cada merge, o relatório da issue precisa registrar o merge, e esse registro só cabe num PR seguinte.
 - **Opções**: 1) uma issue de registro ao fim do lote, com o pós-merge de cada issue no relatório dela; ganha: um ciclo de PR só para todos os registros; 2) uma issue de registro por merge, como a #73; perde: um ciclo inteiro de PR para cada registro.
 - **Escolhida**: 1, com cada registro no relatório da própria issue, como pede a rule `decision-report`. **Fonte**: a #61, a #69 e a #73, que faziam um registro por issue.
+
+### A análise do Sonar e a `main` local (21/12/2026, 12:36)
+
+- **Questão**: o `tools/sonar/analyze-branch.sh` recusou começar, porque a `main` local do checkout principal (`016dab294`) diferia da `origin/main` (`30e1ff5c4`, com o merge do PR #89).
+- **Opções**: 1) `git merge --ff-only origin/main` no checkout principal, como o próprio script pede; ganha: a análise compara com a `main` certa; perde: nada, porque o único arquivo alterado ali (`.vscode/settings.json`, do mantenedor) não está nos commits novos; 2) analisar sem o ajuste; perde: o script não deixa.
+- **Escolhida**: 1. **Fonte**: a mensagem do script e o `git diff --name-only 016dab294 origin/main` sem `.vscode/`.
