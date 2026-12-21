@@ -1,17 +1,20 @@
 package dev.playground.integration.consumer.adapters.out.queue;
 
+import java.time.Instant;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.integration.core.domain.model.DeliveryAttempt;
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.WebhookId;
 import dev.playground.integration.core.domain.model.WorkspaceId;
-import java.time.Instant;
 
 /**
- * O corpo da mensagem da fila de entregas: a entrega e a posição que a tentativa
+ * O corpo da mensagem da fila de entregas: a entrega e a posição que a
+ * tentativa
  * espera ({@code attempts} e {@code dueAt}), no mesmo formato para quem publica
  * e para quem consome.
  *

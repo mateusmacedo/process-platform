@@ -1,15 +1,16 @@
 package dev.playground.integration.consumer.adapters.out.http;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Function;
+
 import io.smallrye.mutiny.Uni;
 import io.vertx.core.Future;
 import io.vertx.core.Vertx;
 import io.vertx.core.dns.DnsClient;
 import io.vertx.core.dns.DnsException;
 import io.vertx.core.dns.DnsResponseCode;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.function.Function;
 
 /**
  * A resolução pelo cliente de DNS do Vert.x, assíncrona, sem bloquear o event

@@ -3,11 +3,14 @@ package dev.playground.integration.consumer.adapters.in.queue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.integration.core.application.service.FanOutEvent;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class BusEventTest {
 

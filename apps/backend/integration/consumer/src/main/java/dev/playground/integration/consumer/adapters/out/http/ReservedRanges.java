@@ -70,7 +70,8 @@ final class ReservedRanges {
   }
 
   /**
-   * O IPv4 mapeado ({@code ::ffff:a.b.c.d}) vira o IPv4 dele, para cair nas faixas
+   * O IPv4 mapeado ({@code ::ffff:a.b.c.d}) vira o IPv4 dele, para cair nas
+   * faixas
    * de IPv4. O SIIT ({@code ::ffff:0:a.b.c.d}) não é mapeado e segue as faixas de
    * IPv6.
    */

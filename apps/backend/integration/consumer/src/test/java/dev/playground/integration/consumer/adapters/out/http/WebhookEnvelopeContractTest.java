@@ -3,9 +3,15 @@ package dev.playground.integration.consumer.adapters.out.http;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.time.Instant;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.WebhookDelivery;
 import dev.playground.integration.core.domain.model.WebhookEvent;
@@ -13,9 +19,6 @@ import dev.playground.integration.core.domain.model.WebhookId;
 import dev.playground.integration.core.domain.model.WebhookPayload;
 import dev.playground.integration.core.domain.model.WorkspaceId;
 import dev.playground.outbox.ContractSchemas;
-import java.time.Instant;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class WebhookEnvelopeContractTest {
 

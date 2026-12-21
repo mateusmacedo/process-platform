@@ -1,9 +1,10 @@
 package dev.playground.integration.consumer.adapters.in.queue;
 
+import java.util.List;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import java.util.List;
 
 /**
  * A resposta do lote do SQS com {@code ReportBatchItemFailures}: lista só as

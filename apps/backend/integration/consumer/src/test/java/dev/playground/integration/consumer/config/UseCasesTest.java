@@ -3,12 +3,14 @@ package dev.playground.integration.consumer.config;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.consumer.adapters.out.http.DestinationGuard;
 import dev.playground.integration.core.application.service.Scenario;
 import io.smallrye.mutiny.Uni;
 import io.vertx.core.Vertx;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class UseCasesTest {
 

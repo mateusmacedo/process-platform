@@ -1,7 +1,5 @@
 package dev.playground.integration.consumer.adapters.out.http;
 
-import dev.playground.integration.core.domain.model.WebhookUrl;
-import io.smallrye.mutiny.Uni;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
@@ -12,6 +10,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import dev.playground.integration.core.domain.model.WebhookUrl;
+import io.smallrye.mutiny.Uni;
+
 /**
  * A proteção de destino de uma entrega (ADR 0048). Confere, nesta ordem: o
  * esquema e a porta, antes de qualquer resolução; o nome, que não pode ser um
@@ -19,7 +20,8 @@ import java.util.regex.Pattern;
  * reservadas. O resultado é o endereço a conectar, que o envio fixa.
  *
  * <p>
- * WHY: a conexão vai ao endereço conferido, e o nome original segue no cabeçalho
+ * WHY: a conexão vai ao endereço conferido, e o nome original segue no
+ * cabeçalho
  * {@code Host} e no SNI. Conferir o nome e depois conectar pelo nome deixaria
  * uma janela em que o DNS responde outro endereço. Um destino que não passa é
  * recusado de uma vez, sem nova tentativa; a falha da resolução volta como
@@ -43,7 +45,10 @@ public final class DestinationGuard {
   public sealed interface Verdict permits Pinned, Refused, Unreachable {
   }
 
-  /** O destino passou; {@code address} é o endereço a conectar, e {@code host} vai no cabeçalho Host. */
+  /**
+   * O destino passou; {@code address} é o endereço a conectar, e {@code host} vai
+   * no cabeçalho Host.
+   */
   public record Pinned(String host, int port, boolean tls, String address)
       implements
         Verdict {

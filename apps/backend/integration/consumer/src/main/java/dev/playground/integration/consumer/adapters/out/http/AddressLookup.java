@@ -1,7 +1,8 @@
 package dev.playground.integration.consumer.adapters.out.http;
 
-import io.smallrye.mutiny.Uni;
 import java.util.List;
+
+import io.smallrye.mutiny.Uni;
 
 /**
  * A resolução do nome do destino em endereços, A e AAAA. Quem põe a consulta no
@@ -9,7 +10,8 @@ import java.util.List;
  *
  * <p>
  * NOTE: a lista vazia quer dizer que o nome não existe (NXDOMAIN), que é uma
- * recusa definitiva. A falha da consulta (tempo esgotado, servidor indisponível)
+ * recusa definitiva. A falha da consulta (tempo esgotado, servidor
+ * indisponível)
  * é uma falha de rede, que a tentativa repete.
  */
 interface AddressLookup {
