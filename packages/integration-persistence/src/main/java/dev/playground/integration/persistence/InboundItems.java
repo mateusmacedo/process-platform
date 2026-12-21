@@ -7,6 +7,10 @@ import static dev.playground.integration.persistence.IntegrationTable.instant;
 import static dev.playground.integration.persistence.IntegrationTable.number;
 import static dev.playground.integration.persistence.IntegrationTable.text;
 
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+
 import dev.playground.integration.core.domain.model.InboundDefinition;
 import dev.playground.integration.core.domain.model.InboundIntegration;
 import dev.playground.integration.core.domain.model.InboundKind;
@@ -15,14 +19,12 @@ import dev.playground.integration.core.domain.model.InboundTarget;
 import dev.playground.integration.core.domain.model.IntegrationId;
 import dev.playground.integration.core.domain.model.PersonId;
 import dev.playground.integration.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**
  * O mapeamento entre os itens das integrações de entrada e das recepções e os
- * registros do núcleo. Uma integração tem a partição do workspace; cada recepção
+ * registros do núcleo. Uma integração tem a partição do workspace; cada
+ * recepção
  * tem a partição da própria integração.
  */
 final class InboundItems {

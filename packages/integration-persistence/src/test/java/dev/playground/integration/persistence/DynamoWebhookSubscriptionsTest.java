@@ -4,22 +4,24 @@ import static dev.playground.integration.core.application.service.Scenario.ACTOR
 import static dev.playground.integration.core.application.service.Scenario.KEY;
 import static dev.playground.integration.core.application.service.Scenario.NOW;
 import static dev.playground.integration.core.application.service.Scenario.WORKSPACE;
+import static dev.playground.integration.persistence.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
-import static dev.playground.integration.persistence.TestAwait.awaitResult;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+
+import org.junit.jupiter.api.Test;
 
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.application.service.Scenario;
 import dev.playground.integration.core.domain.model.IdempotencyReceipt;
 import dev.playground.integration.core.domain.model.WebhookId;
 import dev.playground.integration.core.domain.model.WebhookSubscription;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;

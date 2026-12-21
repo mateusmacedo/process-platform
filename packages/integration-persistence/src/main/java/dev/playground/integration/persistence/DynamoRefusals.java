@@ -1,9 +1,10 @@
 package dev.playground.integration.persistence;
 
-import dev.playground.integration.core.IntegrationError;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+
+import dev.playground.integration.core.IntegrationError;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 

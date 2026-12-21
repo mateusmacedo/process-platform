@@ -2,7 +2,9 @@ package dev.playground.integration.persistence;
 
 import java.util.Objects;
 
-/** O nome da tabela do {@code integration} no DynamoDB, lido da configuração. */
+/**
+ * O nome da tabela do {@code integration} no DynamoDB, lido da configuração.
+ */
 public record TableName(String value) {
 
   public TableName {

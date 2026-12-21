@@ -1,6 +1,7 @@
 package dev.playground.integration.persistence;
 
 import static dev.playground.integration.core.application.service.Scenario.WORKSPACE;
+import static dev.playground.integration.persistence.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -8,18 +9,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static dev.playground.integration.persistence.TestAwait.awaitResult;
 
-import dev.playground.integration.core.domain.model.DeliveryId;
-import dev.playground.integration.core.domain.model.DeliveryState;
-import dev.playground.integration.core.domain.model.WebhookDelivery;
-import dev.playground.integration.core.domain.model.WebhookEvent;
-import dev.playground.integration.core.domain.model.WebhookId;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+
+import dev.playground.integration.core.domain.model.DeliveryId;
+import dev.playground.integration.core.domain.model.WebhookDelivery;
+import dev.playground.integration.core.domain.model.WebhookEvent;
+import dev.playground.integration.core.domain.model.WebhookId;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.PutItemResponse;
