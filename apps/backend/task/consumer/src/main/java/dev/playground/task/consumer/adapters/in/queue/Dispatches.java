@@ -1,6 +1,15 @@
 package dev.playground.task.consumer.adapters.in.queue;
 
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.playground.task.core.domain.model.ActivationId;
 import dev.playground.task.core.domain.model.BoardId;
 import dev.playground.task.core.domain.model.CardId;
@@ -19,13 +28,6 @@ import dev.playground.task.core.domain.model.TaskForm.Option;
 import dev.playground.task.core.domain.model.TaskForm.Resolution;
 import dev.playground.task.core.domain.model.TaskForm.StepKind;
 import dev.playground.task.core.domain.model.TaskId;
-import java.time.Instant;
-import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * O corpo do {@code task.dispatched.v1} no pedido de abertura da tarefa, com

@@ -1,5 +1,12 @@
 package dev.playground.task.consumer.adapters.in.queue;
 
+import java.util.Objects;
+import java.util.Optional;
+
+import org.jboss.logging.Logger;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.playground.task.core.application.service.ApplyDecisionRejection;
 import dev.playground.task.core.application.service.BlockRunTasks;
 import dev.playground.task.core.application.service.CloseRunTasks;
@@ -14,12 +21,8 @@ import dev.playground.task.core.domain.model.RejectionReason;
 import dev.playground.task.core.domain.model.RunId;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.WithdrawalReason;
-import com.fasterxml.jackson.databind.JsonNode;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.Objects;
-import java.util.Optional;
-import org.jboss.logging.Logger;
 
 /**
  * Leva cada mensagem da fila de entrada ao caso de uso do núcleo pelo tipo

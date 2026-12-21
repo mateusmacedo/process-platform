@@ -14,18 +14,33 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import com.amazonaws.services.lambda.runtime.Context;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.task.core.application.service.ApplyDecisionRejection;
 import dev.playground.task.core.application.service.BlockRunTasks;
 import dev.playground.task.core.application.service.CloseRunTasks;
-import dev.playground.task.core.application.service.SupersedeMigratedTasks;
 import dev.playground.task.core.application.service.CompleteDelegatedTask;
 import dev.playground.task.core.application.service.InMemoryTasks;
 import dev.playground.task.core.application.service.OpenTask;
 import dev.playground.task.core.application.service.ReleaseRunTasks;
+import dev.playground.task.core.application.service.SupersedeMigratedTasks;
 import dev.playground.task.core.application.service.WithdrawTask;
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.Authorship;
@@ -40,18 +55,6 @@ import dev.playground.task.core.domain.model.TaskForm;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskState;
 import dev.playground.task.core.domain.model.WorkspaceId;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class CommandsHandlerTest {
 

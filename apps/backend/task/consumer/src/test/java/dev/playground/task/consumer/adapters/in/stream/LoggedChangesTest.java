@@ -2,9 +2,11 @@ package dev.playground.task.consumer.adapters.in.stream;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
+
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 class LoggedChangesTest {
 

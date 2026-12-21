@@ -1,11 +1,5 @@
 package dev.playground.task.consumer.adapters.in.queue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.playground.task.core.domain.model.Actor;
-import dev.playground.task.core.domain.model.CommandContext;
-import dev.playground.task.core.domain.model.IdempotencyKey;
-import dev.playground.task.core.domain.model.PersonId;
-import dev.playground.task.core.domain.model.WorkspaceId;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -13,6 +7,14 @@ import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.HexFormat;
 import java.util.Optional;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.playground.task.core.domain.model.Actor;
+import dev.playground.task.core.domain.model.CommandContext;
+import dev.playground.task.core.domain.model.IdempotencyKey;
+import dev.playground.task.core.domain.model.PersonId;
+import dev.playground.task.core.domain.model.WorkspaceId;
 
 /**
  * Uma mensagem da fila de entrada do {@code task}: o evento do EventBridge,

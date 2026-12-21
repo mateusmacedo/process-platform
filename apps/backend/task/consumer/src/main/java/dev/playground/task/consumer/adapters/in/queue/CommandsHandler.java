@@ -1,15 +1,5 @@
 package dev.playground.task.consumer.adapters.in.queue;
 
-import com.amazonaws.services.lambda.runtime.Context;
-import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import dev.playground.outbox.LogContext;
-import dev.playground.outbox.MetricLines;
-import jakarta.inject.Inject;
-import jakarta.inject.Named;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -19,13 +9,27 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+
 import org.jboss.logging.Logger;
+
+import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import dev.playground.outbox.LogContext;
+import dev.playground.outbox.MetricLines;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
 
 /**
  * O handler de lote da fila de entrada do {@code task} na Lambda: lê cada
  * mensagem do SQS, uma por vez, entrega a {@link InboxMessages} e devolve em
  * {@code batchItemFailures} só as que falharam, que o evento do
- * serverless.yml liga com {@code functionResponseType: ReportBatchItemFailures}.
+ * serverless.yml liga com
+ * {@code functionResponseType: ReportBatchItemFailures}.
  *
  * <p>
  * WHY: no SQS, a Lambda apaga da fila as mensagens que não voltam como falha;

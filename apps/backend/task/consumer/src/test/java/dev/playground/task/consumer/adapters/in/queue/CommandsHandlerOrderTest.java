@@ -8,23 +8,6 @@ import static dev.playground.task.consumer.adapters.in.queue.InboxEvents.ofRun;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import dev.playground.outbox.LogContext;
-import dev.playground.outbox.MetricLines;
-import dev.playground.task.core.application.service.ApplyDecisionRejection;
-import dev.playground.task.core.application.service.BlockRunTasks;
-import dev.playground.task.core.application.service.CloseRunTasks;
-import dev.playground.task.core.application.service.SupersedeMigratedTasks;
-import dev.playground.task.core.application.service.CompleteDelegatedTask;
-import dev.playground.task.core.application.service.InMemoryTasks;
-import dev.playground.task.core.application.service.OpenTask;
-import dev.playground.task.core.application.service.ReleaseRunTasks;
-import dev.playground.task.core.application.service.WithdrawTask;
-import dev.playground.task.core.domain.model.TaskId;
-import dev.playground.task.core.domain.model.TaskState;
-import dev.playground.task.core.domain.model.WorkspaceId;
-import io.smallrye.mutiny.Uni;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -35,8 +18,28 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
 import org.jboss.logging.MDC;
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import dev.playground.outbox.LogContext;
+import dev.playground.outbox.MetricLines;
+import dev.playground.task.core.application.service.ApplyDecisionRejection;
+import dev.playground.task.core.application.service.BlockRunTasks;
+import dev.playground.task.core.application.service.CloseRunTasks;
+import dev.playground.task.core.application.service.CompleteDelegatedTask;
+import dev.playground.task.core.application.service.InMemoryTasks;
+import dev.playground.task.core.application.service.OpenTask;
+import dev.playground.task.core.application.service.ReleaseRunTasks;
+import dev.playground.task.core.application.service.SupersedeMigratedTasks;
+import dev.playground.task.core.application.service.WithdrawTask;
+import dev.playground.task.core.domain.model.TaskId;
+import dev.playground.task.core.domain.model.TaskState;
+import dev.playground.task.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
 
 /**
  * A mensagem repetida, atrasada, fora de ordem e com lacuna na revisão da
