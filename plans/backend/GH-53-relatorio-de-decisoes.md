@@ -136,3 +136,24 @@ Decisões do agente, registradas ao ler o retorno (opções e motivos no relató
 - **Smoke**: `infra-local-backoffice:smoke` com saída 0: `https://localhost:3000/entrar` respondeu 200 em 17 s (a primeira compilação), e `/auth/session` sem sessão respondeu 401 pelo BFF do Floci.
 - **`next-env.d.ts`**: o `next dev` o reescreve ao partir (`./.next/types` vira `./.next/dev/types`), e com o painel sempre de pé a worktree montada fica suja. A documentação do Next 16 recomenda pô-lo no `.gitignore` e rodar `next typegen` antes do typecheck. Opções: 1) fazer isso na #64, que mexe no fluxo de desenvolvimento do painel; 2) aqui; perde: mexe no typecheck do painel e no CI fora do escopo da #63. Escolhida: 1; até lá, o arquivo é restaurado com `git checkout --` (o `next dev` só o reescreve ao partir).
 - **Fonte**: saída do `plan`, do `apply` e do `smoke`; documentação do Next.js 16 ("We recommend adding `next-env.d.ts` to your `.gitignore` file").
+
+### Conferência no navegador (20/12/2026, 23:33 a 23:37)
+
+- **Como**: o Playwright do MCP compartilhado, num contexto próprio com `ignoreHTTPSErrors` (o servidor do MCP não aceita o certificado autoassinado por conta própria), e uma pessoa descartável no grupo `platform-admins` (`gh63-browser@example.test`), como o smoke do BFF faz. Alternativa: o Chrome de quem desenvolve; perde: mexeria no navegador do mantenedor.
+- **Resultado**: `https://localhost:3000` abriu a tela de entrada; o login passou pelo Cognito do Floci e voltou ao painel com os cookies `__Host-bo_access`, `__Host-bo_id` e `__Host-bo_refresh` (`Secure`); `/auth/session` e `/access/me` responderam 200 (captura em `/tmp/claude-1000/s/397584156428/scratchpad/gh63-painel-logado.png`). A criação de um espaço de trabalho (`POST /access/workspaces`) respondeu 201 e a lista o trouxe; o `EventSource` do canal de tempo real recebeu `ready` em 1,5 s e seguia aberto aos 40 s, sem erro.
+
+### O e2e local e a porta 3000 (20/12/2026, 23:38)
+
+- **Questão**: com o Floci publicando a 3000, o `next dev` que o Playwright sobe localmente em `127.0.0.1:3000` não consegue a porta.
+- **Opções**: 1) deixar a troca do e2e local para o painel do Floci na #64, como o plano diz; ganha: a #63 fica no que entrega; perde: até a #64, o e2e local só roda com outra porta ou com o painel do Floci; risco: nenhum PR no meio, porque a #64 vem em seguida. 2) trocar já na #63; perde: mistura as partes.
+- **Escolhida**: 1. O `backoffice-e2e` não é afetado pela #63 (`nx show projects --affected`: o BFF, os projetos de infra e a raiz), então a esteira desta parte não roda o e2e.
+
+### Documentação da #63 (20/12/2026, 23:39)
+
+- **Questão**: a mudança toca guias, READMEs, `AGENTS.md` e sete ADRs com frases que ficaram falsas.
+- **Opções**: 1) delegar a um agente `mmda-flow:docs` (Sonnet), com lista fechada de arquivos e os fatos provados, sem tocar no que é da #64; ganha: a validação do Terraform e do BFF anda em paralelo; perde: a revisão do texto dele fica comigo. 2) escrever aqui; perde: o tempo da validação.
+- **Escolhida**: 1.
+
+### Esteira local da #63 até aqui (20/12/2026, 23:39 a 23:40)
+
+- `pnpm nx affected -t fmt`, `validate`, `lint`, `test`, `typecheck` e `build` (um alvo por chamada, pela trava e pelo `heavy-run`), `pnpm nx sync:check`, `bash tools/lint-actions.sh` (o `renovate.json` mudou) e `gofmt -l`: verdes. O `validate` do `infra-local` falhou na primeira vez, porque toda variável do compose precisa estar no `.env.example`; a `FLOCI_ECS_HOST_VOLUME_ROOTS` entrou lá, vazia e explicada.
