@@ -1,5 +1,14 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.CopyCard;
 import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
@@ -13,14 +22,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * As cópias do cartão (ADR 0037): a cópia leva os descendentes, logo abaixo
@@ -50,8 +51,7 @@ public class CardCopiesResource {
   @APIResponse(responseCode = "201", headers = @Header(ref = Revisions.ETAG),
       description = "Cópia do cartão, com os descendentes copiados logo"
           + " abaixo dos originais, com a revisão no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
       description = "Entrada inválida ou Idempotency-Key ausente",
       content = @Content(

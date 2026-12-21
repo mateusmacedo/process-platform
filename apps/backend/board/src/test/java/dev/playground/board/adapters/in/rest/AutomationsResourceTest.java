@@ -2,20 +2,31 @@ package dev.playground.board.adapters.in.rest;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.Mockito.when;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.adapters.out.persistence.InMemoryAutomations;
+import dev.playground.board.adapters.out.persistence.InMemoryBindings;
 import dev.playground.board.adapters.out.persistence.InMemoryBoards;
 import dev.playground.board.adapters.out.persistence.InMemoryColumns;
 import dev.playground.board.adapters.out.persistence.InMemoryReceipts;
 import dev.playground.board.adapters.out.rest.AccessClient;
+import dev.playground.board.core.application.service.BindingSamples;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardLabels;
@@ -27,25 +38,16 @@ import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import io.quarkus.test.junit.QuarkusTest;
-import dev.playground.board.adapters.out.persistence.InMemoryBindings;
-import dev.playground.board.core.application.service.BindingSamples;
 import io.quarkus.test.InjectMock;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestSecurity;
+import io.quarkus.test.security.oidc.Claim;
+import io.quarkus.test.security.oidc.OidcSecurity;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
 import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import io.quarkus.test.security.TestSecurity;
-import io.quarkus.test.security.oidc.Claim;
-import io.quarkus.test.security.oidc.OidcSecurity;
 
 @QuarkusTest
 @TestSecurity(user = "sub-ana")

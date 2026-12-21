@@ -1,5 +1,13 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.AddCardLabel;
 import dev.playground.board.core.application.service.RemoveCardLabel;
 import dev.playground.board.core.domain.model.LabelId;
@@ -16,13 +24,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * As etiquetas do cartão, comandos de política (ADR 0037): o
@@ -65,8 +66,7 @@ public class CardLabelsResource {
 
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Etiqueta no cartão, com a revisão nova no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @PUT
   @Path("/{labelId}")
   public Uni<RestResponse<CardResponse>> add(
@@ -86,8 +86,7 @@ public class CardLabelsResource {
 
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Etiqueta fora do cartão, com a revisão nova no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @DELETE
   @Path("/{labelId}")
   public Uni<RestResponse<CardResponse>> remove(

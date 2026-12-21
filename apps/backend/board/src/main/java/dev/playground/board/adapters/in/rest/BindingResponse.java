@@ -1,14 +1,16 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.board.core.domain.model.BindingTerms;
 import dev.playground.board.core.domain.model.BindingTrigger;
 import dev.playground.board.core.domain.model.BoardBindingVersion;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.MilestoneColumn;
-import java.util.ArrayList;
-import java.util.List;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * O vínculo numa versão: o gatilho ({@code card.enteredColumn} de origem

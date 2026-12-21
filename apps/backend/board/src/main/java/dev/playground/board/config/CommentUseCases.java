@@ -1,5 +1,7 @@
 package dev.playground.board.config;
 
+import java.time.Clock;
+
 import dev.playground.board.core.application.service.AddComment;
 import dev.playground.board.core.application.service.ListComments;
 import dev.playground.board.core.application.service.RemoveComment;
@@ -9,7 +11,6 @@ import dev.playground.board.core.domain.port.out.Comments;
 import dev.playground.board.core.domain.port.out.Grants;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
-import java.time.Clock;
 
 /** Os casos de uso dos comentários do cartão. */
 @ApplicationScoped

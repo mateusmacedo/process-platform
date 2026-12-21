@@ -1,5 +1,7 @@
 package dev.playground.board.config;
 
+import java.time.Clock;
+
 import dev.playground.board.core.application.service.AddBoardLabel;
 import dev.playground.board.core.application.service.ChooseDoneColumn;
 import dev.playground.board.core.application.service.ClearDoneColumn;
@@ -9,8 +11,8 @@ import dev.playground.board.core.application.service.DisableBoardRule;
 import dev.playground.board.core.application.service.EditBoard;
 import dev.playground.board.core.application.service.EditBoardLabel;
 import dev.playground.board.core.application.service.EnableBoardRule;
-import dev.playground.board.core.application.service.ListChanges;
 import dev.playground.board.core.application.service.ListBoards;
+import dev.playground.board.core.application.service.ListChanges;
 import dev.playground.board.core.application.service.RemoveBoardLabel;
 import dev.playground.board.core.application.service.ViewBoard;
 import dev.playground.board.core.domain.model.BoardId;
@@ -24,7 +26,6 @@ import dev.playground.board.persistence.TableName;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
-import java.time.Clock;
 
 /**
  * WHY: os casos de uso do núcleo não conhecem CDI; aqui eles são montados à

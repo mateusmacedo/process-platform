@@ -1,10 +1,11 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.CodePrefix;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.util.Optional;
 
 /**
  * O texto que muda no quadro; o campo ausente fica como está. Regras e coluna

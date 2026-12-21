@@ -1,5 +1,8 @@
 package dev.playground.board.adapters.out.rest;
 
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.model.WorkspaceMember;
@@ -7,8 +10,6 @@ import dev.playground.board.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.ws.rs.WebApplicationException;
-import org.eclipse.microprofile.jwt.JsonWebToken;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 /**
  * Consulta o {@code access} se a pessoa participa do workspace, com o

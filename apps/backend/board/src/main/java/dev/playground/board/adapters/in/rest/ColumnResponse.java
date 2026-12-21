@@ -1,8 +1,9 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.WipLimit;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * NOTE: sem limite de cartões, {@code wip} é nulo. {@code cardCount} conta os

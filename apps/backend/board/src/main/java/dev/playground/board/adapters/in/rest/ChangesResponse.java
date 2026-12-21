@@ -1,7 +1,8 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.core.domain.port.out.Changes;
 import java.util.List;
+
+import dev.playground.board.core.domain.port.out.Changes;
 
 /**
  * Uma página do registro de mudanças do workspace, em ordem: o

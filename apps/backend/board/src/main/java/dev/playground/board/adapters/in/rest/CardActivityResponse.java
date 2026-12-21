@@ -1,8 +1,10 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.core.domain.port.out.CardActivities;
 import java.util.List;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.board.core.domain.port.out.CardActivities;
 
 /**
  * Uma página do histórico do cartão, do registro mais recente ao mais antigo;

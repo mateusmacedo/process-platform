@@ -1,5 +1,14 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.RetryCapacityWait;
 import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
@@ -13,14 +22,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * A nova tentativa da espera por vaga vencida do cartão (ADR 0042): a espera
@@ -53,8 +54,7 @@ public class CardCapacityRetriesResource {
       description = "O cartão com a espera de volta à fila"
           + " (capacityWait.state waiting) e o prazo novo, com a revisão nova"
           + " no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
       description = "Entrada inválida ou Idempotency-Key ausente",
       content = @Content(

@@ -1,5 +1,13 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.AddChecklistItem;
 import dev.playground.board.core.application.service.CheckChecklistItem;
 import dev.playground.board.core.application.service.ConvertChecklistItem;
@@ -20,13 +28,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * O checklist do cartão, comandos de política (ADR 0037): o {@code If-Match}
@@ -79,8 +80,7 @@ public class CardChecklistResource {
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Item no fim do checklist, com a revisão nova do cartão"
           + " no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @POST
   public Uni<RestResponse<CardResponse>> add(
       @RestPath @NotBlank String workspaceId,
@@ -100,8 +100,7 @@ public class CardChecklistResource {
 
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Item feito, com a revisão nova do cartão no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @POST
   @Path("/{itemId}/check")
   public Uni<RestResponse<CardResponse>> check(
@@ -121,8 +120,7 @@ public class CardChecklistResource {
 
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Item desmarcado, com a revisão nova do cartão no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @POST
   @Path("/{itemId}/uncheck")
   public Uni<RestResponse<CardResponse>> uncheck(
@@ -145,8 +143,7 @@ public class CardChecklistResource {
       description = "Cartão filho criado no fim da coluna do pai, com o texto"
           + " do item como título e a revisão dele no ETag; o item saiu do"
           + " checklist do pai",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "409",
       description = "Coluna do pai travada (column_locked), coluna cheia sob"
           + " limite rígido (column_wip_limit), disputa com outro pedido ou"
@@ -174,8 +171,7 @@ public class CardChecklistResource {
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Item fora do checklist, com a revisão nova do cartão no"
           + " ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @DELETE
   @Path("/{itemId}")
   public Uni<RestResponse<CardResponse>> remove(

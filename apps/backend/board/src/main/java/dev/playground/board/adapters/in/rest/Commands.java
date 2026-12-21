@@ -1,7 +1,9 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.persistence.Receipt;
-import dev.playground.board.persistence.Receipts;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.BoardPermission;
@@ -9,11 +11,10 @@ import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Grants;
+import dev.playground.board.persistence.Receipt;
+import dev.playground.board.persistence.Receipts;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.Set;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * NOTE: cada pedido de escrita passa por aqui (ADR 0032 e ADR 0037). Primeiro a

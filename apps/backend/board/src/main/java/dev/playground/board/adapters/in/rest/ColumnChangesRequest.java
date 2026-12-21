@@ -1,9 +1,10 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.Column;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.util.Optional;
 
 /**
  * O texto que muda na coluna; o nome ausente fica como está. Lugar, limite,

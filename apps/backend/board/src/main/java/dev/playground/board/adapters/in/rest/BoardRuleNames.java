@@ -1,11 +1,12 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.domain.model.BoardRule;
-import dev.playground.board.core.domain.model.BoardRules;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.BoardRule;
+import dev.playground.board.core.domain.model.BoardRules;
 
 /**
  * Os nomes das regras do quadro na API, os mesmos do painel

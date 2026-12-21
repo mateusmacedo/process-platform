@@ -1,5 +1,7 @@
 package dev.playground.board.config;
 
+import java.time.Clock;
+
 import dev.playground.board.core.application.service.AddCardType;
 import dev.playground.board.core.application.service.ChangeCardType;
 import dev.playground.board.core.application.service.ClearCardType;
@@ -14,7 +16,6 @@ import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
-import java.time.Clock;
 
 /** Os casos de uso dos tipos de cartão e do tipo de cada cartão. */
 @ApplicationScoped

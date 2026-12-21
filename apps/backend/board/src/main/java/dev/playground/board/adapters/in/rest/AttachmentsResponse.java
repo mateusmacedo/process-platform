@@ -1,7 +1,8 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.core.domain.model.Attachment;
 import java.util.List;
+
+import dev.playground.board.core.domain.model.Attachment;
 
 /** Os anexos do cartão, todos, do mais antigo ao mais recente. */
 public record AttachmentsResponse(List<AttachmentResponse> items) {

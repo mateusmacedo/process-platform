@@ -1,5 +1,7 @@
 package dev.playground.board.config;
 
+import java.time.Clock;
+
 import dev.playground.board.core.application.service.AddCardLabel;
 import dev.playground.board.core.application.service.AddChecklistItem;
 import dev.playground.board.core.application.service.AssignCard;
@@ -22,7 +24,6 @@ import dev.playground.board.core.domain.port.out.Grants;
 import dev.playground.board.core.domain.port.out.People;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
-import java.time.Clock;
 
 /**
  * Os casos de uso dos detalhes do cartão: etiquetas, prazo, responsável e

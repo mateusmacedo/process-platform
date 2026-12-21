@@ -1,11 +1,12 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.UUID;
+
 import io.restassured.filter.Filter;
 import io.restassured.filter.FilterContext;
 import io.restassured.response.Response;
 import io.restassured.specification.FilterableRequestSpecification;
 import io.restassured.specification.FilterableResponseSpecification;
-import java.util.UUID;
 
 /**
  * Dá a cada pedido de teste uma chave de idempotência nova, quando o teste

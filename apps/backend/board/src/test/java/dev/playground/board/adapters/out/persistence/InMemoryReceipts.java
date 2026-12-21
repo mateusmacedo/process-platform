@@ -1,22 +1,23 @@
 package dev.playground.board.adapters.out.persistence;
 
-import dev.playground.board.persistence.Outcome;
-import dev.playground.board.persistence.Receipt;
-import dev.playground.board.persistence.Receipts;
-import dev.playground.board.persistence.CommandRecords;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+
 import dev.playground.board.core.application.service.WriteRecorder;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.persistence.CommandRecords;
+import dev.playground.board.persistence.Outcome;
+import dev.playground.board.persistence.Receipt;
+import dev.playground.board.persistence.Receipts;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Os recibos e os fatos que os fakes em memória gravam junto da mudança, como

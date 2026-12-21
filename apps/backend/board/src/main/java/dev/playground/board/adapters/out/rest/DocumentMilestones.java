@@ -1,8 +1,9 @@
 package dev.playground.board.adapters.out.rest;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.LinkedHashSet;
 import java.util.Set;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * Os marcos do desenho de uma versão publicada: o {@code data.milestone} de

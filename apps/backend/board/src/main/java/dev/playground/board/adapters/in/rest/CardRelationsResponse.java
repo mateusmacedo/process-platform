@@ -1,7 +1,8 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.core.application.service.RelatedCard;
 import java.util.List;
+
+import dev.playground.board.core.application.service.RelatedCard;
 
 /** As relações do cartão, todas, na ordem em que entraram. */
 public record CardRelationsResponse(List<CardRelationResponse> items) {

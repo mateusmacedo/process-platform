@@ -1,32 +1,33 @@
 package dev.playground.board.config;
 
+import java.time.Clock;
+
 import dev.playground.board.core.application.service.AutomationBoardPorts;
 import dev.playground.board.core.application.service.AutomationQueries;
 import dev.playground.board.core.application.service.AutomationRulePorts;
 import dev.playground.board.core.application.service.AutomationWriteCases;
 import dev.playground.board.core.application.service.CreateAutomation;
 import dev.playground.board.core.application.service.EditAutomation;
-import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.application.service.FindAutomation;
-import dev.playground.board.core.application.service.ListAutomationTemplates;
 import dev.playground.board.core.application.service.ListAutomationExecutions;
+import dev.playground.board.core.application.service.ListAutomationTemplates;
 import dev.playground.board.core.application.service.ListAutomations;
 import dev.playground.board.core.application.service.RemoveAutomation;
 import dev.playground.board.core.application.service.TestAutomation;
 import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.port.out.AutomationExecutions;
 import dev.playground.board.core.domain.port.out.Automations;
-import dev.playground.board.core.domain.port.out.People;
+import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.CardFieldsValidator;
 import dev.playground.board.core.domain.port.out.CardTypes;
 import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Grants;
+import dev.playground.board.core.domain.port.out.People;
 import dev.playground.process.cel.CelExpressionEngine;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
-import java.time.Clock;
 
 /** Os casos de uso das automações do quadro (ADR 0047). */
 @ApplicationScoped

@@ -1,8 +1,10 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.core.domain.port.out.Comments;
 import java.util.List;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.board.core.domain.port.out.Comments;
 
 /**
  * Uma página dos comentários do cartão, do mais antigo ao mais recente; o

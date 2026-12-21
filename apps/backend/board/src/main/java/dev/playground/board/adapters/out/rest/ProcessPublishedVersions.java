@@ -1,5 +1,9 @@
 package dev.playground.board.adapters.out.rest;
 
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.jboss.logging.Logger;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.ProcessVersionRef;
 import dev.playground.board.core.domain.model.PublishedVersion;
@@ -8,9 +12,6 @@ import dev.playground.board.core.domain.port.out.ProcessVersions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.ws.rs.WebApplicationException;
-import org.eclipse.microprofile.jwt.JsonWebToken;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-import org.jboss.logging.Logger;
 
 /**
  * Consulta o {@code process} com o {@code Bearer} da pessoa (ADR 0033). WHY:

@@ -1,11 +1,12 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.util.Optional;
 
 /**
  * O cartão novo, que entra no fim da coluna; a descrição é opcional, e

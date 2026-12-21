@@ -1,12 +1,14 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.Map;
+import java.util.Objects;
+
+import org.jboss.resteasy.reactive.server.ServerResponseFilter;
+import org.jboss.resteasy.reactive.server.SimpleResourceInfo;
+
 import dev.playground.outbox.MetricLines;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.container.ContainerResponseContext;
-import java.util.Map;
-import java.util.Objects;
-import org.jboss.resteasy.reactive.server.ServerResponseFilter;
-import org.jboss.resteasy.reactive.server.SimpleResourceInfo;
 
 /**
  * Mede a duração do pedido de movimento de cartão, do começo do pedido até a

@@ -1,10 +1,19 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.persistence.Outcome;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.ChangeCardType;
 import dev.playground.board.core.application.service.ClearCardType;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.persistence.Outcome;
 import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
@@ -19,14 +28,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * O tipo do cartão, comando de política (ADR 0037): o {@code PUT} põe o
@@ -62,8 +63,7 @@ public class CardTypeChoiceResource {
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão no tipo, com os valores dos campos e a revisão"
           + " nova no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
       description = "Entrada inválida, tipo fora do quadro do cartão ou"
           + " Idempotency-Key ausente",
@@ -103,8 +103,7 @@ public class CardTypeChoiceResource {
   @APIResponse(responseCode = "200", headers = @Header(ref = Revisions.ETAG),
       description = "Cartão no tipo padrão, sem os valores dos campos, com a"
           + " revisão nova no ETag",
-      content = @Content(
-          schema = @Schema(implementation = CardResponse.class)))
+      content = @Content(schema = @Schema(implementation = CardResponse.class)))
   @APIResponse(responseCode = "400",
       description = "If-Match fora do formato ou Idempotency-Key ausente",
       content = @Content(

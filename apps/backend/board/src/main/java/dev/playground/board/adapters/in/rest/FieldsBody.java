@@ -1,9 +1,5 @@
 package dev.playground.board.adapters.in.rest;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.domain.model.CardFieldChanges;
-import dev.playground.board.core.domain.model.CardFields;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -11,6 +7,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.CardFieldChanges;
+import dev.playground.board.core.domain.model.CardFields;
 
 /**
  * O esquema dos campos e os valores dos campos como chegam no JSON do pedido,

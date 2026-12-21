@@ -1,14 +1,16 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.application.service.TestAutomation;
-import dev.playground.board.core.domain.model.AutomationSample;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.application.service.TestAutomation;
+import dev.playground.board.core.domain.model.AutomationSample;
 
 /** O corpo do teste a seco: um evento de exemplo e o cartão dele. */
 @Schema(description = "Um evento de exemplo para o teste a seco; nada é"

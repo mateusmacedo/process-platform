@@ -1,8 +1,17 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import com.fasterxml.jackson.databind.JsonNode;
-import dev.playground.board.persistence.Outcome;
-import dev.playground.board.persistence.Receipt;
+
 import dev.playground.board.core.application.service.AddCardType;
 import dev.playground.board.core.application.service.DefineCardTypeFields;
 import dev.playground.board.core.application.service.EditCardType;
@@ -11,6 +20,8 @@ import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardType;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.persistence.Outcome;
+import dev.playground.board.persistence.Receipt;
 import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
@@ -27,15 +38,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.parameters.RequestBody;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * NOTE: os tipos de cartão saem na leitura do quadro; aqui ficam só os
@@ -143,9 +145,8 @@ public class CardTypesResource {
       @RequestBody(description = "O recorte de JSON Schema 2020-12 dos"
           + " campos: properties e required, com campos de texto, número,"
           + " data, sim ou não e lista de opções",
-          content = @Content(
-              schema = @Schema(
-                  type = SchemaType.OBJECT))) @NotNull JsonNode schema) {
+          content = @Content(schema = @Schema(
+              type = SchemaType.OBJECT))) @NotNull JsonNode schema) {
     return commands.run(workspaceId, DefineCardTypeFields.REQUIRED,
         idempotencyKey,
         command -> defineCardTypeFields

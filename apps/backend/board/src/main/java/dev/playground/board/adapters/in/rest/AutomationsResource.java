@@ -1,5 +1,19 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.net.URI;
+import java.util.List;
+import java.util.Optional;
+
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestQuery;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.AutomationQueries;
 import dev.playground.board.core.application.service.AutomationWriteCases;
 import dev.playground.board.core.application.service.CreateAutomation;
@@ -15,10 +29,7 @@ import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.persistence.Outcome;
 import dev.playground.board.persistence.Receipt;
-import dev.playground.board.core.domain.model.BoardPermission;
-import dev.playground.board.core.domain.port.out.Grants;
 import dev.playground.rest.errors.ErrorResponse;
-import org.jboss.resteasy.reactive.RestQuery;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
 import jakarta.validation.Valid;
@@ -34,17 +45,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import java.net.URI;
-import java.util.Optional;
-import java.util.List;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * As automações do quadro (ADR 0047). Ler exige {@code boards:read}; criar,
@@ -103,9 +103,8 @@ public class AutomationsResource {
 
   @APIResponse(responseCode = "200",
       description = "Uma página do histórico de execuções da automação",
-      content = @Content(
-          schema = @Schema(
-              implementation = AutomationExecutionsResponse.class)))
+      content = @Content(schema = @Schema(
+          implementation = AutomationExecutionsResponse.class)))
   @APIResponse(responseCode = "400", description = "Cursor inválido",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
@@ -225,9 +224,8 @@ public class AutomationsResource {
 
   @APIResponse(responseCode = "200",
       description = "O que a automação faria com o evento de exemplo",
-      content = @Content(
-          schema = @Schema(
-              implementation = AutomationTestBody.AutomationRunResponse.class)))
+      content = @Content(schema = @Schema(
+          implementation = AutomationTestBody.AutomationRunResponse.class)))
   @POST
   @Path("/{automationId}/test-runs")
   public Uni<AutomationTestBody.AutomationRunResponse> testRun(

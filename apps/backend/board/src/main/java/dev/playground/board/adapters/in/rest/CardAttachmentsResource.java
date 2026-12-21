@@ -1,6 +1,13 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.persistence.Receipt;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.AttachFile;
 import dev.playground.board.core.application.service.AttachLink;
 import dev.playground.board.core.application.service.CardTarget;
@@ -13,6 +20,7 @@ import dev.playground.board.core.domain.model.AttachmentId;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.persistence.Receipt;
 import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
@@ -28,13 +36,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * Os anexos do cartão, arquivos e links (ADR 0036). NOTE: anexar e tirar um
@@ -168,8 +169,7 @@ public class CardAttachmentsResource {
   }
 
   @APIResponse(responseCode = "204", description = "Anexo tirado do cartão")
-  @APIResponse(responseCode = "400",
-      description = "Idempotency-Key ausente",
+  @APIResponse(responseCode = "400", description = "Idempotency-Key ausente",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",

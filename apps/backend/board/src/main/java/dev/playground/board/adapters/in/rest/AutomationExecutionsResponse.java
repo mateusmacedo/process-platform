@@ -1,10 +1,12 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.List;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.board.core.domain.model.AutomationExecution;
 import dev.playground.board.core.domain.model.AutomationExecution.ActionResult;
 import dev.playground.board.core.domain.port.out.AutomationExecutions;
-import java.util.List;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * Uma página do histórico de execuções de uma automação, da mais recente à mais

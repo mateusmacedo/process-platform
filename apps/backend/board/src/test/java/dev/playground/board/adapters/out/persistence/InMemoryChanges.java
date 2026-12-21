@@ -1,5 +1,15 @@
 package dev.playground.board.adapters.out.persistence;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+
 import dev.playground.board.core.domain.model.ChangeScope;
 import dev.playground.board.core.domain.model.ResourceChange;
 import dev.playground.board.core.domain.model.WorkspaceId;
@@ -10,15 +20,6 @@ import dev.playground.outbox.ChangeLogReader;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * O adaptador de verdade, com as regras do registro (o cursor, a página, a

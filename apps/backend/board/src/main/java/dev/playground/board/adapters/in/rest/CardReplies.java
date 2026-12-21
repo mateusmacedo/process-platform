@@ -1,14 +1,15 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.persistence.Outcome;
-import dev.playground.board.persistence.Receipt;
+import org.jboss.resteasy.reactive.RestResponse;
+
 import dev.playground.board.core.application.service.CardView;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.persistence.Outcome;
+import dev.playground.board.persistence.Receipt;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * As respostas dos comandos de cartão. NOTE: o código do cartão segue o

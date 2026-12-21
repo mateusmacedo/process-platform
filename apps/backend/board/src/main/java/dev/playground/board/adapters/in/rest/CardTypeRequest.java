@@ -1,13 +1,15 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.playground.board.core.domain.model.CardFields;
 import dev.playground.board.core.domain.model.CardType;
 import dev.playground.board.core.domain.model.Color;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * O tipo de cartão novo: o nome, a cor (os nomes do painel) e, opcional, os

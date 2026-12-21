@@ -1,5 +1,7 @@
 package dev.playground.board.config;
 
+import java.time.Clock;
+
 import dev.playground.board.core.application.service.AddCardBlocker;
 import dev.playground.board.core.application.service.AddCardRelation;
 import dev.playground.board.core.application.service.ClearCardParent;
@@ -12,7 +14,6 @@ import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
-import java.time.Clock;
 
 /** Os casos de uso dos vínculos do cartão: pai, bloqueadores e relações. */
 @ApplicationScoped

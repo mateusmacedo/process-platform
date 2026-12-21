@@ -1,10 +1,12 @@
 package dev.playground.board.adapters.in.rest;
 
+import java.util.List;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.board.core.application.service.ViewBoard;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.ColumnId;
-import java.util.List;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * O quadro como a leitura dele devolve: os campos de {@link BoardResponse},

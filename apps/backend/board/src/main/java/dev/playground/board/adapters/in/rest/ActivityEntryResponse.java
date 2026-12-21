@@ -1,10 +1,12 @@
 package dev.playground.board.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.playground.board.core.domain.model.CardActivity;
 import dev.playground.board.core.domain.model.ChainLink;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * NOTE: um registro do histórico do cartão, como o fato foi gravado:

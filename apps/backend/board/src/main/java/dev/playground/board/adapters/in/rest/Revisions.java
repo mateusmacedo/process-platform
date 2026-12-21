@@ -1,7 +1,8 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.core.domain.model.Revision;
 import java.util.Optional;
+
+import dev.playground.board.core.domain.model.Revision;
 
 /**
  * A revisão na fronteira HTTP: sai no {@code ETag} e volta no

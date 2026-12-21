@@ -1,9 +1,10 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.core.domain.model.BoardBindingVersion;
-import dev.playground.board.core.domain.model.BoardBindings;
 import java.util.ArrayList;
 import java.util.List;
+
+import dev.playground.board.core.domain.model.BoardBindingVersion;
+import dev.playground.board.core.domain.model.BoardBindings;
 
 /** Os vínculos do quadro, cada um na versão em uso, na ordem das chaves. */
 public record BindingsResponse(List<BindingResponse> items) {

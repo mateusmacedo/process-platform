@@ -1,7 +1,8 @@
 package dev.playground.board.adapters.in.rest;
 
-import dev.playground.board.core.domain.model.CardType;
 import java.util.Map;
+
+import dev.playground.board.core.domain.model.CardType;
 
 /**
  * O tipo de cartão: {@code fields} é o recorte de JSON Schema dos campos, que
