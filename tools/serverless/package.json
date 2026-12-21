@@ -10,6 +10,9 @@
     "@nx/devkit": "catalog:",
     "yaml": "catalog:"
   },
+  "devDependencies": {
+    "nx": "catalog:"
+  },
   "peerDependencies": {
     "nx": ">=24.0.0"
   }
