@@ -6,9 +6,18 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.CalledProcess;
 import dev.playground.process.graph.domain.model.DataMapping;
@@ -21,12 +30,6 @@ import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.Schedule;
 import dev.playground.process.graph.domain.model.StepField;
-import java.util.List;
-import java.util.stream.Stream;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
 
 class GraphDocumentTest {
 

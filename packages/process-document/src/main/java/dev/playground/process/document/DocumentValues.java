@@ -1,6 +1,11 @@
 package dev.playground.process.document;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.CalledProcess;
@@ -9,9 +14,6 @@ import dev.playground.process.graph.domain.model.Duration;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.Schedule;
 import dev.playground.process.graph.domain.model.StepField;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * Lê o valor de um campo de configuração do nó, no formato do documento do

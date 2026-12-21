@@ -1,17 +1,19 @@
 package dev.playground.process.document;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.process.graph.domain.model.Edge;
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Lane;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * Escreve o {@link Graph} no formato do documento do painel por cima do

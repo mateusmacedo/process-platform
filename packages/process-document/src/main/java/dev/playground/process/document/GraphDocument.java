@@ -1,9 +1,11 @@
 package dev.playground.process.document;
 
+import java.util.Objects;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.process.graph.domain.model.Graph;
-import java.util.Objects;
 
 /**
  * O documento do editor do painel ({@code ProcessDocument}, versão 2) e o
