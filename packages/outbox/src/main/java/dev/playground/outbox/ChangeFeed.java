@@ -1,7 +1,5 @@
 package dev.playground.outbox;
 
-import dev.playground.outbox.ChangeLog.Position;
-import io.smallrye.mutiny.Uni;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -12,6 +10,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
+
+import dev.playground.outbox.ChangeLog.Position;
+import io.smallrye.mutiny.Uni;
 
 /**
  * A leitura do registro de mudanças do workspace pelo cursor opaco que cada

@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.Set;
+
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /** Eventos e itens de exemplo, no formato dos exemplos do {@code contracts}. */

@@ -1,8 +1,10 @@
 package dev.playground.outbox;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.HashMap;
 import java.util.Map;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

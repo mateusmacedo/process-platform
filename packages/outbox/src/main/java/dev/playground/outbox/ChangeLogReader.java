@@ -2,9 +2,6 @@ package dev.playground.outbox;
 
 import static dev.playground.outbox.ItemAttributes.text;
 
-import dev.playground.outbox.ChangeLog.Position;
-import dev.playground.outbox.ChangeLog.Scope;
-import io.smallrye.mutiny.Uni;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -13,7 +10,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+
 import org.jboss.logging.Logger;
+
+import dev.playground.outbox.ChangeLog.Position;
+import dev.playground.outbox.ChangeLog.Scope;
+import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
