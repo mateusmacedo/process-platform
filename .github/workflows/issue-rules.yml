@@ -26,8 +26,12 @@ permissions:
   contents: read
 
 jobs:
+  # WHY: o evento issues chega também para PR (milestone, label, responsável),
+  # e o PR não é issue: o check-issue.mjs não acharia a issue com o número dele.
+  # O PR tem o check próprio, o PR rules.
   issue-rules:
     name: Issue rules
+    if: ${{ !github.event.issue.pull_request }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
