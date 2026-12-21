@@ -1,5 +1,8 @@
 package dev.playground.task.adapters.in.rest;
 
+import java.util.function.Function;
+import java.util.function.Supplier;
+
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.CommandRequest;
@@ -12,8 +15,6 @@ import dev.playground.task.persistence.Receipt;
 import dev.playground.task.persistence.Receipts;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * NOTE: cada pedido de escrita na tarefa passa por aqui (ADR 0032). Primeiro a

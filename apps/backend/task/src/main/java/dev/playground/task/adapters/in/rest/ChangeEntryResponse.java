@@ -1,15 +1,18 @@
 package dev.playground.task.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
+
 import dev.playground.task.core.domain.model.ChangeScope;
 import dev.playground.task.core.domain.model.ResourceChange;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * NOTE: uma mudança do registro: {@code resource} é o recurso que o fato
  * mudou (o agregado dele), com a revisão que ganhou; {@code scope}, os ids
  * que o fato conhece, para saber em que tela a mudança aparece (o que ele
- * não conhece fica fora); {@code type}, o tipo do fato ({@code task.claimed.v1});
+ * não conhece fica fora); {@code type}, o tipo do fato
+ * ({@code task.claimed.v1});
  * e {@code occurredAt}, o instante em ISO-8601.
  */
 public record ChangeEntryResponse(Resource resource, Scope scope, String type,

@@ -1,8 +1,10 @@
 package dev.playground.task.adapters.in.rest;
 
-import dev.playground.task.core.domain.model.TaskActivity;
 import java.util.Map;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.task.core.domain.model.TaskActivity;
 
 /**
  * NOTE: um registro do histórico da tarefa, como o fato foi gravado, no

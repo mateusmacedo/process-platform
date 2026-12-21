@@ -1,8 +1,9 @@
 package dev.playground.task.adapters.in.rest;
 
+import java.util.Optional;
+
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.TaskState;
-import java.util.Optional;
 
 /**
  * Os parâmetros comuns das listas de tarefas, com o parâmetro vazio valendo

@@ -1,5 +1,14 @@
 package dev.playground.task.adapters.out.rest;
 
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
 import dev.playground.task.core.domain.model.PersonId;
 import dev.playground.task.core.domain.model.RoleId;
 import dev.playground.task.core.domain.model.WorkspaceId;
@@ -8,13 +17,6 @@ import dev.playground.task.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.ws.rs.WebApplicationException;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import org.eclipse.microprofile.jwt.JsonWebToken;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 /**
  * Consulta o {@code access} se a pessoa participa do workspace e com quais

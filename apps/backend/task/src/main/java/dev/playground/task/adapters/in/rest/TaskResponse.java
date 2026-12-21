@@ -1,16 +1,19 @@
 package dev.playground.task.adapters.in.rest;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
+
 import dev.playground.task.core.domain.model.Decided;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskClaim;
 import dev.playground.task.core.domain.model.TaskForm;
 import dev.playground.task.core.domain.model.TaskId;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * A tarefa humana de uma etapa, como a pessoa a vê: a execução, o cartão e o

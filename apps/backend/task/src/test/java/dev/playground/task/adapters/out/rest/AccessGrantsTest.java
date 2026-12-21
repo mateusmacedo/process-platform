@@ -9,16 +9,18 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Set;
+
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.domain.model.TaskPermission;
 import dev.playground.task.core.domain.model.WorkspaceGrants;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.time.Duration;
-import java.util.List;
-import java.util.Set;
-import org.eclipse.microprofile.jwt.JsonWebToken;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class AccessGrantsTest {
 

@@ -1,11 +1,12 @@
 package dev.playground.task.adapters.in.rest;
 
+import org.jboss.resteasy.reactive.server.ServerRequestFilter;
+import org.jboss.resteasy.reactive.server.ServerResponseFilter;
+
 import dev.playground.outbox.LogContext;
 import dev.playground.rest.errors.ErrorReplies;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.HttpHeaders;
-import org.jboss.resteasy.reactive.server.ServerRequestFilter;
-import org.jboss.resteasy.reactive.server.ServerResponseFilter;
 
 /**
  * Guarda o método, o caminho e o {@code requestId} do pedido em curso, e põe

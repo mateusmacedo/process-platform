@@ -1,12 +1,13 @@
 package dev.playground.task.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.PersonId;
 import dev.playground.task.core.domain.model.RoleId;
 import dev.playground.task.core.domain.model.TaskAssignee;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * O responsável novo da tarefa: uma pessoa ({@code person}, pelo ID interno),
@@ -14,9 +15,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * permissão ({@code anyone}, sem {@code id}).
  */
 public record AssignmentRequest(
-    @NotNull @Pattern(regexp = "person|role|anyone") @Schema(
-        enumeration = {
-            "person", "role", "anyone"}) String kind,
+    @NotNull @Pattern(regexp = "person|role|anyone") @Schema(enumeration = {
+        "person", "role", "anyone"}) String kind,
     @Schema(nullable = true,
         description = "O ID da pessoa ou do papel; ausente em anyone") String id) {
 

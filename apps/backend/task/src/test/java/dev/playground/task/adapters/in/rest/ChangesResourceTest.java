@@ -12,13 +12,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import dev.playground.outbox.ChangeFeed;
+import dev.playground.outbox.ChangeLog;
 import dev.playground.task.adapters.out.persistence.InMemoryChanges;
 import dev.playground.task.adapters.out.rest.AccessClient;
 import dev.playground.task.core.domain.model.ChangeScope;
 import dev.playground.task.core.domain.model.ResourceChange;
 import dev.playground.task.core.domain.model.WorkspaceId;
-import dev.playground.outbox.ChangeFeed;
-import dev.playground.outbox.ChangeLog;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
@@ -26,13 +35,6 @@ import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
 import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /**
  * O registro de mudanças do workspace w-1: com o relógio de verdade, as

@@ -1,6 +1,15 @@
 package dev.playground.task.adapters.in.rest;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.TaskDecision;
 import dev.playground.task.core.domain.model.TaskDecision.Action;
@@ -8,12 +17,6 @@ import dev.playground.task.core.domain.model.TaskForm;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * A decisão da pessoa na etapa: concluir ({@code complete}), escolher as
@@ -30,9 +33,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * do interpretador.
  */
 public record DecisionRequest(
-    @NotNull @Pattern(regexp = "complete|choose|raise") @Schema(
-        enumeration = {
-            "complete", "choose", "raise"}) String action,
+    @NotNull @Pattern(regexp = "complete|choose|raise") @Schema(enumeration = {
+        "complete", "choose", "raise"}) String action,
     @Schema(nullable = true) List<@NotBlank String> exits,
     @Schema(nullable = true) Map<String, JsonNode> values,
     @Schema(nullable = true) String note,

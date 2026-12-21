@@ -1,5 +1,13 @@
 package dev.playground.task.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestQuery;
+
 import dev.playground.rest.errors.ErrorResponse;
 import dev.playground.task.core.application.service.ListTasks;
 import dev.playground.task.core.application.service.TaskTarget;
@@ -14,13 +22,6 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestQuery;
 
 /**
  * As tarefas humanas do workspace que a pessoa vê (as que responde, ou todas
@@ -63,7 +64,8 @@ public class TasksResource {
   @GET
   public Uni<TasksResponse> list(@RestPath @NotBlank String workspaceId,
       @Parameter(description = "O estado das tarefas; sem ele, todos",
-          schema = @Schema(enumeration = {"open", "blocked", "decided",
+          schema = @Schema(enumeration = {"open",
+              "blocked", "decided",
               "superseded", "closed",
               "expired"})) @RestQuery String state,
       @Parameter(description = "O quadro das tarefas; sem ele, o workspace"

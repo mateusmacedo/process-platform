@@ -1,10 +1,11 @@
 package dev.playground.task.adapters.in.rest;
 
+import java.util.Map;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.Map;
 
 /**
  * O objeto JSON que o serviço guarda e devolve sem ler: o corpo dos fatos no

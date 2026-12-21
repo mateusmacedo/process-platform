@@ -1,10 +1,12 @@
 package dev.playground.task.adapters.in.rest;
 
-import dev.playground.task.core.application.service.ListTasks;
-import dev.playground.task.core.domain.model.HumanTask;
 import java.util.ArrayList;
 import java.util.List;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.task.core.application.service.ListTasks;
+import dev.playground.task.core.domain.model.HumanTask;
 
 /** Uma página da lista; {@code nextCursor} é nulo na última. */
 public record TasksResponse(List<TaskResponse> items,
