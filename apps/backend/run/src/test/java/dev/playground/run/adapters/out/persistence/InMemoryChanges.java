@@ -1,15 +1,5 @@
 package dev.playground.run.adapters.out.persistence;
 
-import dev.playground.run.core.domain.model.ChangeScope;
-import dev.playground.run.core.domain.model.ResourceChange;
-import dev.playground.run.core.domain.model.WorkspaceId;
-import dev.playground.run.core.domain.port.out.Changes;
-import dev.playground.run.persistence.DynamoRunChanges;
-import dev.playground.outbox.ChangeLog;
-import dev.playground.outbox.ChangeLogReader;
-import io.quarkus.test.Mock;
-import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -19,6 +9,17 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+
+import dev.playground.outbox.ChangeLog;
+import dev.playground.outbox.ChangeLogReader;
+import dev.playground.run.core.domain.model.ChangeScope;
+import dev.playground.run.core.domain.model.ResourceChange;
+import dev.playground.run.core.domain.model.WorkspaceId;
+import dev.playground.run.core.domain.port.out.Changes;
+import dev.playground.run.persistence.DynamoRunChanges;
+import io.quarkus.test.Mock;
+import io.smallrye.mutiny.Uni;
+import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * O adaptador de verdade, com as regras do registro (o cursor, a página, a

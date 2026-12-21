@@ -1,40 +1,41 @@
 package dev.playground.run.config;
 
+import java.time.Clock;
+
 import dev.playground.run.core.application.service.CancelMigrationBatch;
 import dev.playground.run.core.application.service.CreateMigrationPlan;
 import dev.playground.run.core.application.service.GetMigrationAnalysis;
 import dev.playground.run.core.application.service.GetMigrationBatch;
 import dev.playground.run.core.application.service.GetMigrationPlan;
+import dev.playground.run.core.application.service.ListChanges;
+import dev.playground.run.core.application.service.ListChildRuns;
+import dev.playground.run.core.application.service.ListIncidents;
+import dev.playground.run.core.application.service.ListRunTimeline;
+import dev.playground.run.core.application.service.ListRuns;
+import dev.playground.run.core.application.service.RequestCancellation;
 import dev.playground.run.core.application.service.RequestMigrationAnalysis;
+import dev.playground.run.core.application.service.RequestPause;
+import dev.playground.run.core.application.service.RequestResolution;
+import dev.playground.run.core.application.service.RequestResumption;
+import dev.playground.run.core.application.service.RequestSignal;
 import dev.playground.run.core.application.service.StartMigrationBatch;
 import dev.playground.run.core.application.service.UpdateMigrationPlan;
+import dev.playground.run.core.application.service.ViewRun;
+import dev.playground.run.core.domain.port.out.Changes;
+import dev.playground.run.core.domain.port.out.Grants;
+import dev.playground.run.core.domain.port.out.Incidents;
 import dev.playground.run.core.domain.port.out.MigrationAnalyses;
 import dev.playground.run.core.domain.port.out.MigrationBatches;
 import dev.playground.run.core.domain.port.out.MigrationPlans;
 import dev.playground.run.core.domain.port.out.MigrationRecords;
 import dev.playground.run.core.domain.port.out.MigrationRequests;
 import dev.playground.run.core.domain.port.out.ProcessGraphs;
-import dev.playground.run.core.application.service.ListChanges;
-import dev.playground.run.core.application.service.ListIncidents;
-import dev.playground.run.core.application.service.ListChildRuns;
-import dev.playground.run.core.application.service.ListRunTimeline;
-import dev.playground.run.core.application.service.ListRuns;
-import dev.playground.run.core.application.service.RequestCancellation;
-import dev.playground.run.core.application.service.RequestPause;
-import dev.playground.run.core.application.service.RequestResolution;
-import dev.playground.run.core.application.service.RequestResumption;
-import dev.playground.run.core.application.service.RequestSignal;
-import dev.playground.run.core.application.service.ViewRun;
-import dev.playground.run.core.domain.port.out.Changes;
-import dev.playground.run.core.domain.port.out.Grants;
-import dev.playground.run.core.domain.port.out.Incidents;
 import dev.playground.run.core.domain.port.out.RunTimeline;
 import dev.playground.run.core.domain.port.out.Runs;
 import dev.playground.run.persistence.TableName;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
-import java.time.Clock;
 
 /**
  * WHY: os casos de uso do núcleo não conhecem CDI; aqui eles são montados à

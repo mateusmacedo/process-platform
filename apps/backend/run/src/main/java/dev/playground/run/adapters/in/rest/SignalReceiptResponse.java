@@ -1,7 +1,8 @@
 package dev.playground.run.adapters.in.rest;
 
-import dev.playground.run.core.domain.model.SignalReceipt;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.run.core.domain.model.SignalReceipt;
 
 /**
  * O recibo do sinal registrado: a ativação, o evento e o instante do

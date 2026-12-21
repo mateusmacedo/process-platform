@@ -1,5 +1,15 @@
 package dev.playground.run.adapters.in.rest;
 
+import java.util.Optional;
+
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestQuery;
+
 import dev.playground.rest.errors.ErrorResponse;
 import dev.playground.run.core.application.service.ListRuns;
 import dev.playground.run.core.domain.model.CardId;
@@ -11,14 +21,6 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import java.util.Optional;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestQuery;
 
 /**
  * As execuções de um cartão, da mais antiga para a mais nova, com a
@@ -46,8 +48,7 @@ public class CardRunsResource {
   @APIResponse(responseCode = "200",
       description = "Uma página das execuções do cartão, da iniciada há mais"
           + " tempo para a mais nova",
-      content = @Content(
-          schema = @Schema(implementation = RunsResponse.class)))
+      content = @Content(schema = @Schema(implementation = RunsResponse.class)))
   @GET
   public Uni<RunsResponse> list(@RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String cardId,

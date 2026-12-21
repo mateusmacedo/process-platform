@@ -1,10 +1,16 @@
 package dev.playground.run.adapters.in.rest;
 
-import static dev.playground.run.adapters.in.rest.MigrationBodies.BatchBody;
-import static dev.playground.run.adapters.in.rest.MigrationBodies.BatchResponse;
-import static dev.playground.run.adapters.in.rest.MigrationBodies.ItemResponse;
-import static dev.playground.run.adapters.in.rest.MigrationBodies.ReportResponse;
+import java.util.List;
+import java.util.Optional;
 
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
+import dev.playground.run.adapters.in.rest.MigrationBodies.BatchBody;
+import dev.playground.run.adapters.in.rest.MigrationBodies.BatchResponse;
+import dev.playground.run.adapters.in.rest.MigrationBodies.ItemResponse;
+import dev.playground.run.adapters.in.rest.MigrationBodies.ReportResponse;
 import dev.playground.run.core.application.service.CancelMigrationBatch;
 import dev.playground.run.core.application.service.GetMigrationBatch;
 import dev.playground.run.core.application.service.StartMigrationBatch;
@@ -28,11 +34,6 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import java.util.List;
-import java.util.Optional;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * Os lotes de migração: o início (com a {@code Idempotency-Key}, {@code 202} e
@@ -103,7 +104,9 @@ public class MigrationBatchesResource {
         incoming.requestId());
   }
 
-  /** O lote que acabou de nascer: todas as execuções pendentes, sem registro lido. */
+  /**
+   * O lote que acabou de nascer: todas as execuções pendentes, sem registro lido.
+   */
   private static RestResponse<BatchResponse> accepted(String workspaceId,
       MigrationBatch batch) {
     List<ItemResponse> items = batch.runs().stream()

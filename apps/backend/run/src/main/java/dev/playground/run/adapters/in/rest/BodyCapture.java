@@ -1,10 +1,11 @@
 package dev.playground.run.adapters.in.rest;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+
 import jakarta.ws.rs.ext.Provider;
 import jakarta.ws.rs.ext.ReaderInterceptor;
 import jakarta.ws.rs.ext.ReaderInterceptorContext;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
 
 /**
  * Guarda o corpo como chegou, antes de virar objeto, para o hash da chave de

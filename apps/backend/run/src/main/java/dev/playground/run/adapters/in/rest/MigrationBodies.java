@@ -1,5 +1,8 @@
 package dev.playground.run.adapters.in.rest;
 
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.run.core.application.service.MigrationBatchView;
 import dev.playground.run.core.domain.model.CardId;
 import dev.playground.run.core.domain.model.MigrationAnalysis;
@@ -13,8 +16,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.util.List;
-import java.util.Map;
 
 /** Os corpos e as respostas das rotas de migração. */
 final class MigrationBodies {

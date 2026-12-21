@@ -1,5 +1,10 @@
 package dev.playground.run.adapters.out.rest;
 
+import java.util.Optional;
+
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
 import dev.playground.process.document.GraphDocument;
 import dev.playground.process.document.InvalidDocument;
 import dev.playground.process.graph.domain.model.Graph;
@@ -11,9 +16,6 @@ import dev.playground.run.core.domain.port.out.ProcessGraphs;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.WebApplicationException;
-import java.util.Optional;
-import org.eclipse.microprofile.jwt.JsonWebToken;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 /**
  * Lê o grafo de uma versão no {@code process} e o lê com a mesma lib do

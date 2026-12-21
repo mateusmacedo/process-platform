@@ -1,17 +1,19 @@
 package dev.playground.run.adapters.in.rest;
 
+import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+
+import dev.playground.rest.errors.ErrorReplies;
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.MigrationError;
-import dev.playground.rest.errors.ErrorReplies;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
-import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 /**
  * NOTE: traduz o erro de domínio do serviço para o status HTTP. O corpo comum,
  * o erro de validação e a falha inesperada ficam na lib rest-errors (ADR 0034).
  * Os erros de migração têm mapper próprio: o núcleo de migração não usa
- * {@link RunError}, e o {@code switch} sem {@code default} força um caso por código.
+ * {@link RunError}, e o {@code switch} sem {@code default} força um caso por
+ * código.
  */
 public class ErrorMapper {
 

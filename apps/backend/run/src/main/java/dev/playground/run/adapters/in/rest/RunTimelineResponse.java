@@ -1,8 +1,10 @@
 package dev.playground.run.adapters.in.rest;
 
-import dev.playground.run.core.domain.port.out.RunTimeline;
 import java.util.List;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.run.core.domain.port.out.RunTimeline;
 
 /**
  * Uma página da linha do tempo, do registro mais recente ao mais antigo;

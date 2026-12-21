@@ -1,6 +1,7 @@
 package dev.playground.run.adapters.in.rest;
 
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.playground.run.core.domain.model.TimelineEntry;
 
 /**

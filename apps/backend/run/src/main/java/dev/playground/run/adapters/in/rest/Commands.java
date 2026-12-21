@@ -1,5 +1,8 @@
 package dev.playground.run.adapters.in.rest;
 
+import java.util.function.Function;
+import java.util.function.Supplier;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.CommandRequest;
@@ -12,8 +15,6 @@ import dev.playground.run.persistence.Receipt;
 import dev.playground.run.persistence.Receipts;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * NOTE: cada pedido de escrita na execução passa por aqui (ADR 0032). Primeiro
