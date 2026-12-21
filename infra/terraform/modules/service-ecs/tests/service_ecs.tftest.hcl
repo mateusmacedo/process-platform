@@ -106,3 +106,25 @@ run "refuses_a_health_check_that_is_not_an_ecs_command" {
 
   expect_failures = [var.health_check_command]
 }
+
+run "registered_in_cloud_map" {
+  command = plan
+
+  variables {
+    load_balancer_enabled = false
+    service_discovery_namespace = {
+      id   = "ns-test"
+      name = "local.playground.internal"
+    }
+  }
+
+  assert {
+    condition     = length(aws_service_discovery_service.this) == 1 && aws_service_discovery_service.this[0].dns_config[0].namespace_id == "ns-test"
+    error_message = "Com o namespace, o serviço entra no Cloud Map."
+  }
+
+  assert {
+    condition     = output.service_discovery_address == "backoffice-bff.local.playground.internal:8080"
+    error_message = "O endereço é <name>.<namespace>:<porta>."
+  }
+}
