@@ -185,7 +185,7 @@ class InterpreterWorkflowPauseTest {
       Projection first = rig.activities().nextProjection();
       StepOpened t = effectOf(StepOpened.class, "t", first);
 
-      workflow.pause();
+      WorkflowRig.pauseAndAwait(workflow);
       String refused = refusalOf(
           () -> workflow.decide(complete("e-early", t.activation(), "t")));
       workflow.milestoneAnswered(applied("e-applied", MILESTONE));

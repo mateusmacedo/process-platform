@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 
 import dev.playground.process.document.GraphDocument;
@@ -26,6 +28,8 @@ public final class WorkflowRig implements AutoCloseable {
   public static final String WORKSPACE = "w-1";
   public static final String CAUSE = "evt-start";
   public static final String CORRELATION = "corr-1";
+
+  private static final Duration PAUSE_SEEN_WITHIN = Duration.ofSeconds(10);
 
   private final TestWorkflowEnvironment environment;
   private final FakeActivities activities;
@@ -126,6 +130,25 @@ public final class WorkflowRig implements AutoCloseable {
     WorkflowClient.start(workflow::run,
         input(runId, milestones, cardAssignee));
     return workflow;
+  }
+
+  /**
+   * Pede a pausa e espera a consulta do workflow mostrá-la.
+   *
+   * <p>
+   * WHY: a pausa é sinal, e a decisão é update com validador; mandada logo
+   * depois do sinal, a decisão pode chegar ao workflow antes dele e ser aceita.
+   */
+  public static void pauseAndAwait(RunWorkflow workflow) {
+    workflow.pause();
+    Instant deadline = Instant.now().plus(PAUSE_SEEN_WITHIN);
+    while (!workflow.view().paused()) {
+      if (Instant.now().isAfter(deadline)) {
+        throw new AssertionError(
+            "a pausa não apareceu na consulta do workflow");
+      }
+      Thread.onSpinWait();
+    }
   }
 
   public WorkflowStub stub(String runId) {
