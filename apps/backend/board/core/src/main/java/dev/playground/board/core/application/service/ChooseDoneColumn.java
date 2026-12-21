@@ -1,5 +1,8 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardColumns;
 import dev.playground.board.core.domain.model.BoardPermission;
@@ -8,8 +11,6 @@ import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * Escolhe a coluna de conclusão do quadro, que precisa ser dele e não ter

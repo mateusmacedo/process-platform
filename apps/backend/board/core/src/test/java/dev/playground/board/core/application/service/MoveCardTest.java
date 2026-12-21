@@ -13,6 +13,11 @@ import static dev.playground.board.core.application.service.PurchasesBoard.occur
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.BoardId;
@@ -28,9 +33,6 @@ import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WipLimit;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class MoveCardTest {
 

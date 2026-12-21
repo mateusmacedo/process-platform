@@ -1,11 +1,12 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.domain.model.CardFact.CardCopied;
-import dev.playground.board.core.domain.model.CardFact.CardCreated;
-import dev.playground.board.core.domain.model.CardFact.CardRef;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.board.core.domain.model.CardFact.CardCopied;
+import dev.playground.board.core.domain.model.CardFact.CardCreated;
+import dev.playground.board.core.domain.model.CardFact.CardRef;
 
 /**
  * A cópia de cartões de um quadro: um cartão novo na coluna do original, com

@@ -1,5 +1,14 @@
 package dev.playground.board.core.application.service;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
@@ -10,20 +19,13 @@ import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * As relações do cartão, na ordem em que entraram, com a outra ponta lida
  * agora, e não como estava na relação; cada cartão e cada quadro é lido uma
  * vez, e o cartão tem no máximo {@value
- * dev.playground.board.core.domain.model.RelationChange#RELATIONS_MAX} relações.
+ * dev.playground.board.core.domain.model.RelationChange#RELATIONS_MAX}
+ * relações.
  */
 public final class ListCardRelations {
 

@@ -41,7 +41,9 @@ public sealed interface CardFact extends DomainFact {
     }
   }
 
-  /** NOTE: na mesma coluna, {@code fromColumnId} e {@code toColumnId} são iguais. */
+  /**
+   * NOTE: na mesma coluna, {@code fromColumnId} e {@code toColumnId} são iguais.
+   */
   record CardMoved(Occurrence occurrence, String fromColumnId,
       String toColumnId, String position) implements CardFact {
 
@@ -387,6 +389,7 @@ public sealed interface CardFact extends DomainFact {
       return "run.start-requested.v1";
     }
   }
+
   /**
    * O cartão nasceu para executar a etapa de outro cartão: a tarefa, o dono e
    * a execução dele (só no histórico do filho, sem consumidor fora).

@@ -1,9 +1,10 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * A entrada do cartão na coluna de conclusão, conferida pelas barreiras que o

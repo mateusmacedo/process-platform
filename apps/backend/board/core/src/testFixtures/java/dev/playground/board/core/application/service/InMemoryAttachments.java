@@ -1,5 +1,11 @@
 package dev.playground.board.core.application.service;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.application.service.WriteRecorder.Effect;
 import dev.playground.board.core.domain.model.Attachment;
@@ -11,11 +17,6 @@ import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Attachments;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Segue o contrato da porta: grava o cartão, conferindo a revisão lida, e o

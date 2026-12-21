@@ -1,5 +1,10 @@
 package dev.playground.board.core.application.service;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.application.service.WriteRecorder.Effect;
 import dev.playground.board.core.domain.model.BindingKey;
@@ -10,10 +15,6 @@ import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Bindings;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Segue o contrato da porta: a versão nova só entra sobre a versão de cabeça

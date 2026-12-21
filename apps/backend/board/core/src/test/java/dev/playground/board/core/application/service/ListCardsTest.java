@@ -10,6 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
@@ -17,8 +21,6 @@ import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardSearch;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Position;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class ListCardsTest {
 

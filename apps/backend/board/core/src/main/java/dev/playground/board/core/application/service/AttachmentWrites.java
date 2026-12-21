@@ -1,5 +1,8 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Attachment;
@@ -12,8 +15,6 @@ import dev.playground.board.core.domain.port.out.Attachments;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * A entrada e a saída de um anexo no cartão: confere a permissão, lê o cartão,

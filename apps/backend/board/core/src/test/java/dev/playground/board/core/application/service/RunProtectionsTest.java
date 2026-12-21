@@ -13,6 +13,12 @@ import static dev.playground.board.core.application.service.PurchasesBoard.await
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BindingTerms;
 import dev.playground.board.core.domain.model.BindingTrigger;
@@ -27,10 +33,6 @@ import dev.playground.board.core.domain.model.ManualColumnChanges;
 import dev.playground.board.core.domain.model.MilestoneColumn;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.TaskId;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class RunProtectionsTest {
 

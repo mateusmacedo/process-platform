@@ -1,47 +1,44 @@
 package dev.playground.board.core.application.service;
 
+import static dev.playground.board.core.application.service.PurchasesBoard.CLOCK;
+import static dev.playground.board.core.application.service.PurchasesBoard.DOING;
 import static dev.playground.board.core.application.service.PurchasesBoard.ID;
 import static dev.playground.board.core.application.service.PurchasesBoard.TODO;
-import static dev.playground.board.core.application.service.PurchasesBoard.DOING;
-import static dev.playground.board.core.application.service.PurchasesBoard.CLOCK;
 import static dev.playground.board.core.application.service.PurchasesBoard.WORKSPACE;
 import static dev.playground.board.core.application.service.PurchasesBoard.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.board.core.domain.model.IdempotencyKey;
+import java.util.List;
+import java.util.Optional;
 
-import dev.playground.board.core.domain.model.Actor;
-import dev.playground.board.core.domain.model.Authorship;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.Automation;
-import dev.playground.board.core.domain.model.AutomationScope;
-import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.AutomationAction;
-import dev.playground.board.core.domain.model.AutomationAction.ColumnTarget;
 import dev.playground.board.core.domain.model.AutomationAction.CardSubject;
+import dev.playground.board.core.domain.model.AutomationAction.ColumnTarget;
 import dev.playground.board.core.domain.model.AutomationExecution;
 import dev.playground.board.core.domain.model.AutomationExecution.ActionOutcome;
 import dev.playground.board.core.domain.model.AutomationExecution.Status;
 import dev.playground.board.core.domain.model.AutomationId;
+import dev.playground.board.core.domain.model.AutomationScope;
 import dev.playground.board.core.domain.model.AutomationTrigger;
-import dev.playground.board.core.domain.model.Card;
-import dev.playground.board.core.domain.model.Column;
-import dev.playground.board.core.domain.model.CardId;
-import dev.playground.board.core.domain.model.ColumnId;
-import dev.playground.board.core.domain.model.WorkspaceMember;
-import dev.playground.board.core.domain.model.Position;
-import dev.playground.board.core.domain.model.PersonId;
-import dev.playground.board.core.domain.model.BoardBindingVersion;
 import dev.playground.board.core.domain.model.BindingKey;
-import dev.playground.board.core.domain.model.ChainLink;
-import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.BoardBindingVersion;
 import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardFact.RunStartRequested;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.ChainLink;
+import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.IdempotencyKey;
+import dev.playground.board.core.domain.model.Position;
+import dev.playground.board.core.domain.model.Revision;
 
 class RunAutomationsTest {
 

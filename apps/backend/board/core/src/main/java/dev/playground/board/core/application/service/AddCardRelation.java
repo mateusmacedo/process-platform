@@ -1,5 +1,8 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
@@ -12,8 +15,6 @@ import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * Relaciona o cartão com um cartão de outro quadro do mesmo workspace, nas

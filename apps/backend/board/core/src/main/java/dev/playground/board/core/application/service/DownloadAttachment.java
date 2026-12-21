@@ -1,5 +1,7 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.Attachment.StoredFile;
@@ -13,7 +15,6 @@ import dev.playground.board.core.domain.port.out.Attachments;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * Lê o arquivo de um anexo do cartão, com a permissão conferida a cada leitura

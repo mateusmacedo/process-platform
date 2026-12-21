@@ -1,5 +1,7 @@
 package dev.playground.board.core.domain.port.out;
 
+import java.util.List;
+
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.AttachmentId;
 import dev.playground.board.core.domain.model.Card;
@@ -8,7 +10,6 @@ import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
 
 /**
  * NOTE: {@code find} emite o anexo do cartão, ou {@code null} quando o cartão

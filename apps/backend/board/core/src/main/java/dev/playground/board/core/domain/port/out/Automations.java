@@ -1,5 +1,8 @@
 package dev.playground.board.core.domain.port.out;
 
+import java.time.Instant;
+import java.util.List;
+
 import dev.playground.board.core.domain.model.Automation;
 import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.model.BoardId;
@@ -8,8 +11,6 @@ import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.ScheduledAutomation;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.time.Instant;
-import java.util.List;
 
 /**
  * As automações de um quadro. A escrita leva o contexto do comando, para

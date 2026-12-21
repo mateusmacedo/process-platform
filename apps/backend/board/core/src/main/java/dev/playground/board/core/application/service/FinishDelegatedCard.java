@@ -1,5 +1,10 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
@@ -16,10 +21,6 @@ import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * Reage à decisão de uma tarefa delegada ({@code task.decided.v1}): o filho

@@ -13,6 +13,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardFact.BoardRuleDisabled;
@@ -21,10 +27,6 @@ import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.BoardRule;
 import dev.playground.board.core.domain.model.Revision;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class BoardRuleCommandsTest {
 

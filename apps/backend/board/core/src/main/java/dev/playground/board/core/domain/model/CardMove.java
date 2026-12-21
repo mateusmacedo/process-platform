@@ -1,7 +1,5 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.domain.model.CardFact.WipLimitExceeded;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -9,6 +7,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.CardFact.WipLimitExceeded;
 
 /**
  * O movimento de um cartão: o cartão no lugar novo com os fatos, as colunas que

@@ -1,39 +1,41 @@
 package dev.playground.board.core.application.service;
 
-import static dev.playground.board.core.application.service.PurchasesBoard.occurrence;
-import static dev.playground.board.core.application.service.PurchasesBoard.REQUEST;
 import static dev.playground.board.core.application.service.PurchasesBoard.CLOCK;
+import static dev.playground.board.core.application.service.PurchasesBoard.ORDER;
 import static dev.playground.board.core.application.service.PurchasesBoard.OTHER_WORKSPACE;
+import static dev.playground.board.core.application.service.PurchasesBoard.REQUEST;
 import static dev.playground.board.core.application.service.PurchasesBoard.SAVED;
 import static dev.playground.board.core.application.service.PurchasesBoard.TODO;
 import static dev.playground.board.core.application.service.PurchasesBoard.WORKSPACE;
-import static dev.playground.board.core.application.service.PurchasesBoard.ORDER;
-import static dev.playground.board.core.application.service.PurchasesBoard.orderType;
 import static dev.playground.board.core.application.service.PurchasesBoard.assertFails;
 import static dev.playground.board.core.application.service.PurchasesBoard.await;
+import static dev.playground.board.core.application.service.PurchasesBoard.occurrence;
+import static dev.playground.board.core.application.service.PurchasesBoard.orderType;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.board.core.domain.model.CardFact.CardDescriptionChanged;
-import dev.playground.board.core.domain.model.CardFact.CardFieldsChanged;
-import dev.playground.board.core.domain.model.CardFact.CardRetitled;
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.BoardError.FieldRefusal;
-import dev.playground.board.core.domain.model.CardFieldChanges;
-import dev.playground.board.core.domain.model.CardFieldValues;
-import dev.playground.board.core.BoardError.Code;
-import dev.playground.board.core.domain.model.BoardPermission;
-import dev.playground.board.core.domain.model.Card;
-import dev.playground.board.core.domain.model.CardId;
-import dev.playground.board.core.domain.model.Checklist;
-import dev.playground.board.core.domain.model.Position;
-import dev.playground.board.core.domain.model.Revision;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.Code;
+import dev.playground.board.core.BoardError.FieldRefusal;
+import dev.playground.board.core.domain.model.BoardPermission;
+import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardFact.CardDescriptionChanged;
+import dev.playground.board.core.domain.model.CardFact.CardFieldsChanged;
+import dev.playground.board.core.domain.model.CardFact.CardRetitled;
+import dev.playground.board.core.domain.model.CardFieldChanges;
+import dev.playground.board.core.domain.model.CardFieldValues;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.Checklist;
+import dev.playground.board.core.domain.model.Position;
+import dev.playground.board.core.domain.model.Revision;
 
 class EditCardTest {
 
@@ -147,6 +149,7 @@ class EditCardTest {
         OTHER_WORKSPACE, COFFEE, SAVED, Optional.of("Comprar chá"),
         Optional.empty(), Optional.empty(), REQUEST)));
   }
+
   private void storeOrdered(Map<String, Object> values) {
     Card stored = purchases.cards.get(WORKSPACE, COFFEE);
     purchases.cards.put(WORKSPACE, new Card(stored.id(), stored.board(),

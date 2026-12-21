@@ -5,6 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.CardFact.CardArchived;
@@ -12,12 +20,6 @@ import dev.playground.board.core.domain.model.CardFact.CardCopied;
 import dev.playground.board.core.domain.model.CardFact.CardCreated;
 import dev.playground.board.core.domain.model.CardFact.CardRef;
 import dev.playground.board.core.domain.model.CardFact.CardRestored;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 /** O arquivamento, a restauração e a cópia de um cartão. */
 class CardArchiveTest {

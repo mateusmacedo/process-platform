@@ -12,6 +12,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.Archival;
 import dev.playground.board.core.domain.model.Automation;
 import dev.playground.board.core.domain.model.AutomationExecution;
@@ -33,9 +41,9 @@ import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.ChildCounts;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Color;
-import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.Label;
 import dev.playground.board.core.domain.model.LabelId;
@@ -44,12 +52,6 @@ import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.process.cel.CelExpressionEngine;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /**
  * Os modelos de automação do quadro (ADR 0047) rodados com a condição em CEL de

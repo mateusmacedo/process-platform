@@ -13,6 +13,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
@@ -24,11 +31,6 @@ import dev.playground.board.core.domain.model.CardFact.CapacityWaitRetried;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.port.out.CapacityWaits;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 /** A nova tentativa da espera por vaga vencida (ADR 0042). */
 class RetryCapacityWaitTest {
@@ -46,7 +48,9 @@ class RetryCapacityWaitTest {
         new CardTarget(WORKSPACE, CARD, expected, REQUEST))));
   }
 
-  /** O cartão com a espera vencida, fora da fila, como o reconciliador a deixa. */
+  /**
+   * O cartão com a espera vencida, fora da fila, como o reconciliador a deixa.
+   */
   private Card expired() {
     Card waiting = CapacitySamples.waiting(purchases, "card-1", 1, LONG_AGO,
         "evt-a");

@@ -1,12 +1,13 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * Anexo de um cartão: um arquivo guardado pelo serviço ou um link, com o nome,

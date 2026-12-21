@@ -1,5 +1,8 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardColumns;
 import dev.playground.board.core.domain.model.Card;
@@ -8,8 +11,6 @@ import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * O quadro, as colunas e o pai do cartão, que os comandos que levam o cartão

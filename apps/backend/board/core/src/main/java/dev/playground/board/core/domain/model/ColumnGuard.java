@@ -1,9 +1,10 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * A guarda das colunas protegidas pelos vínculos do quadro, para o cartão que

@@ -1,9 +1,10 @@
 package dev.playground.board.core.application.service;
 
+import java.util.List;
+
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.util.List;
 
 /**
  * O que as portas em memória registram a cada gravação, como a transação do

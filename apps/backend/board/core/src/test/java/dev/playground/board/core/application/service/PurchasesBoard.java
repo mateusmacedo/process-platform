@@ -3,6 +3,14 @@ package dev.playground.board.core.application.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
@@ -21,24 +29,17 @@ import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.ChildCounts;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Color;
+import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.Occurrence;
-import dev.playground.board.core.domain.model.Column;
-import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.WipLimit;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * O quadro "Compras", já gravado uma vez, no workspace dos testes, com as

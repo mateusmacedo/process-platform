@@ -1,8 +1,9 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.ArrayList;
 import java.util.List;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * O checklist do cartão, na ordem em que os itens entraram.

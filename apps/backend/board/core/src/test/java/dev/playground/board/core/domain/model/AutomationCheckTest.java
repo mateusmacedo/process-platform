@@ -4,22 +4,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError;
-import dev.playground.board.core.application.service.SimpleFieldsValidator;
+import dev.playground.board.core.application.service.BindingSamples;
 import dev.playground.board.core.application.service.FakeExpressionEngine;
+import dev.playground.board.core.application.service.SimpleFieldsValidator;
 import dev.playground.board.core.domain.model.Automation.Definition;
 import dev.playground.board.core.domain.model.AutomationAction.CardSubject;
 import dev.playground.board.core.domain.model.AutomationAction.ColumnTarget;
 import dev.playground.board.core.domain.model.AutomationAction.LabelSource;
 import dev.playground.board.core.domain.model.AutomationAction.PersonSource;
-import java.time.Duration;
-import java.time.Instant;
-import dev.playground.board.core.application.service.BindingSamples;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import org.junit.jupiter.api.Test;
 
 class AutomationCheckTest {
 

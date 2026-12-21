@@ -1,8 +1,9 @@
 package dev.playground.board.core.domain.model;
 
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.CardFact.CardAssigned;
 import dev.playground.board.core.domain.model.CardFact.CardUnassigned;
-import java.util.Optional;
 
 /**
  * O responsável pelo cartão, pelo ID interno da pessoa, que participava do

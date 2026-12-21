@@ -1,6 +1,5 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashMap;
@@ -10,6 +9,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+
 /**
  * A entrada da condição CEL de uma automação: {@code entrada.evento} e
  * {@code entrada.cartao}. A execução e o teste a seco montam essa entrada aqui,
@@ -18,7 +19,8 @@ import java.util.stream.Collectors;
  * <p>
  * Toda chave existe em toda entrada. Quando o dado não se aplica, a chave vai
  * com o neutro do tipo: texto vazio para {@code instante}, {@code causa},
- * {@code id}, {@code titulo}, {@code coluna}, {@code responsavel}, {@code prazo}
+ * {@code id}, {@code titulo}, {@code coluna}, {@code responsavel},
+ * {@code prazo}
  * e {@code pai}; zero para {@code irmaos.total} e {@code irmaos.concluidos};
  * lista vazia para {@code etiquetas}; mapa vazio para {@code campos}. Assim a
  * condição não falha por campo ausente.

@@ -1,10 +1,11 @@
 package dev.playground.board.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.LabelId;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * O cartão com o código ({@code QD-12}) pelo prefixo atual do quadro, as

@@ -1,12 +1,13 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Changes;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Lê o registro de mudanças do workspace com a permissão

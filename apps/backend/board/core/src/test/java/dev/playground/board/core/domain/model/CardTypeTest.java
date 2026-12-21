@@ -4,6 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.CardTypeFact.CardTypeAdded;
@@ -11,10 +17,6 @@ import dev.playground.board.core.domain.model.CardTypeFact.CardTypeFieldsDefined
 import dev.playground.board.core.domain.model.CardTypeFact.CardTypeRecolored;
 import dev.playground.board.core.domain.model.CardTypeFact.CardTypeRemoved;
 import dev.playground.board.core.domain.model.CardTypeFact.CardTypeRenamed;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class CardTypeTest {
 

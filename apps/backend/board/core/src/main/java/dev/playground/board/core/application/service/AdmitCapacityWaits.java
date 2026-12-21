@@ -1,5 +1,9 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.ColumnId;
@@ -9,9 +13,6 @@ import dev.playground.board.core.domain.port.out.CapacityWaits;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Admite as esperas por vaga da coluna que um fato do {@code board} abriu

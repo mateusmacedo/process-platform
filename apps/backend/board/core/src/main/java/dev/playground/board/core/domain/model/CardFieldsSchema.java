@@ -1,7 +1,5 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.BoardError.FieldRefusal;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -9,6 +7,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.FieldRefusal;
 
 /**
  * Lê e escreve o recorte de JSON Schema 2020-12 dos campos de um tipo de

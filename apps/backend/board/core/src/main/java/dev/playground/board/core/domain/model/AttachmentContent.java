@@ -1,10 +1,11 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * O conteúdo de um arquivo anexado e o tipo de mídia dele, com o teto de

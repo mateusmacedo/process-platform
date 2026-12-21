@@ -1,9 +1,10 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.domain.model.CardFact.MilestoneApplied;
-import dev.playground.board.core.domain.model.CardFact.MilestoneRefused;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.board.core.domain.model.CardFact.MilestoneApplied;
+import dev.playground.board.core.domain.model.CardFact.MilestoneRefused;
 
 /**
  * O marco que a execução do cartão alcançou: o {@code board} leva o cartão à

@@ -4,6 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.CardFact.BlockerAdded;
@@ -11,11 +18,6 @@ import dev.playground.board.core.domain.model.CardFact.BlockerRemoved;
 import dev.playground.board.core.domain.model.CardFact.CardParentChanged;
 import dev.playground.board.core.domain.model.CardFact.CardRef;
 import dev.playground.board.core.domain.model.CardFact.ChecklistItemConverted;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 /** O pai, os filhos, os bloqueadores e a herança do cartão. */
 class CardHierarchyTest {

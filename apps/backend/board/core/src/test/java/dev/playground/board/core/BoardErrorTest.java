@@ -2,10 +2,12 @@ package dev.playground.board.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.playground.board.core.BoardError.FieldRefusal;
 import java.util.List;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.board.core.BoardError.FieldRefusal;
 
 class BoardErrorTest {
 

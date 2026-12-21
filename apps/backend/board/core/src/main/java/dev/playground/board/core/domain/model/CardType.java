@@ -1,13 +1,14 @@
 package dev.playground.board.core.domain.model;
 
+import java.time.Instant;
+import java.util.Objects;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardTypeFact.CardTypeAdded;
 import dev.playground.board.core.domain.model.CardTypeFact.CardTypeFieldsDefined;
 import dev.playground.board.core.domain.model.CardTypeFact.CardTypeRecolored;
 import dev.playground.board.core.domain.model.CardTypeFact.CardTypeRemoved;
 import dev.playground.board.core.domain.model.CardTypeFact.CardTypeRenamed;
-import java.time.Instant;
-import java.util.Objects;
 
 /**
  * Tipo de cartão do catálogo de um quadro, como "Pedido" ou "Patrimônio", com
@@ -96,7 +97,10 @@ public record CardType(CardTypeId id, BoardId board, String name, Color color,
     return Change.of(this, new CardTypeRemoved(by.occurrence(id.value())));
   }
 
-  /** O nome como o catálogo compara tipos: sem espaços nas pontas, maiúsculas e acentos. */
+  /**
+   * O nome como o catálogo compara tipos: sem espaços nas pontas, maiúsculas e
+   * acentos.
+   */
   public String nameKey() {
     return Text.key(name);
   }

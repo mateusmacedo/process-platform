@@ -1,11 +1,12 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * O cartão a que um comando se aplica e o pedido de escrita.

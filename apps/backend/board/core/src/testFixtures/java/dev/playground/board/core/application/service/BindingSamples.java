@@ -1,5 +1,8 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Instant;
+import java.util.List;
+
 import dev.playground.board.core.domain.model.AutomatedMoveAtCapacity;
 import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.BindingTerms;
@@ -11,8 +14,6 @@ import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.ManualColumnChanges;
 import dev.playground.board.core.domain.model.MilestoneColumn;
 import dev.playground.board.core.domain.model.ProcessVersionRef;
-import java.time.Instant;
-import java.util.List;
 
 /** Vínculos prontos para os testes do núcleo e da aplicação. */
 public final class BindingSamples {

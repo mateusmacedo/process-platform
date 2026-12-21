@@ -2,14 +2,16 @@ package dev.playground.board.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 
 /** A entrada da condição: chaves sempre presentes, neutros e paridade. */
 class AutomationEntryTest {

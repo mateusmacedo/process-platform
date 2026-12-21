@@ -6,6 +6,10 @@ import static dev.playground.board.core.application.service.PurchasesBoard.ID;
 import static dev.playground.board.core.application.service.PurchasesBoard.TODO;
 import static dev.playground.board.core.application.service.PurchasesBoard.WORKSPACE;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardBindingVersion;
@@ -23,9 +27,6 @@ import dev.playground.board.core.domain.model.Occurrence;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.WipLimit;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Optional;
 
 /** Cartões esperando vaga na coluna "Fazendo" para os testes (ADR 0042). */
 final class CapacitySamples {

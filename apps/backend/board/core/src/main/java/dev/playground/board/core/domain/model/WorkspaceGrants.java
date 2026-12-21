@@ -1,8 +1,9 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.Objects;
 import java.util.Set;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * Quem fez o pedido, pelo ID interno da pessoa, e as permissões de quadros dela

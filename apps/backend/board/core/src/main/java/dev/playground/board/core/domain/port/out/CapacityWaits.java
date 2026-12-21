@@ -1,5 +1,9 @@
 package dev.playground.board.core.domain.port.out;
 
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CapacityWait;
 import dev.playground.board.core.domain.model.Card;
@@ -10,9 +14,6 @@ import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * As filas de espera por vaga das colunas (ADR 0042): cada espera

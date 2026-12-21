@@ -1,5 +1,10 @@
 package dev.playground.board.core.application.service;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.board.core.domain.model.AutomationExecution;
 import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.model.BoardId;
@@ -7,10 +12,6 @@ import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.AutomationExecutions;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /** As execuções guardadas em memória, para os testes do núcleo. */
 public class InMemoryAutomationExecutions implements AutomationExecutions {

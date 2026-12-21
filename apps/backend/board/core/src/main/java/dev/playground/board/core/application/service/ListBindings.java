@@ -1,5 +1,7 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.BoardBindings;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
@@ -8,7 +10,6 @@ import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * Os vínculos entre coluna e processo do quadro, cada um na versão em uso,

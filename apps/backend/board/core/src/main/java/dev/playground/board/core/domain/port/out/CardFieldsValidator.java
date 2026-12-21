@@ -1,10 +1,11 @@
 package dev.playground.board.core.domain.port.out;
 
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.board.core.BoardError.FieldRefusal;
 import dev.playground.board.core.domain.model.CardField;
 import dev.playground.board.core.domain.model.CardFields;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Confere os valores dos campos de um cartão contra os campos do tipo dele, no

@@ -1,10 +1,11 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * As colunas de um quadro, na ordem da tela, e as regras que dependem de mais

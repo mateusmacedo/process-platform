@@ -1,10 +1,11 @@
 package dev.playground.board.core.domain.model;
 
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardFact.CardArchived;
 import dev.playground.board.core.domain.model.CardFact.CardRef;
 import dev.playground.board.core.domain.model.CardFact.CardRestored;
-import java.util.Optional;
 
 /**
  * O arquivo do cartão, que sai das colunas junto com a árvore dele

@@ -1,15 +1,16 @@
 package dev.playground.board.core.application.service;
 
-import dev.playground.board.core.domain.model.Card;
-import dev.playground.board.core.domain.model.CardId;
-import dev.playground.board.core.domain.model.WorkspaceId;
-import dev.playground.board.core.domain.port.out.Cards;
-import io.smallrye.mutiny.Uni;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Cards;
+import io.smallrye.mutiny.Uni;
 
 /**
  * Os caminhos entre cartões que o comando lê antes de ligar dois deles: a

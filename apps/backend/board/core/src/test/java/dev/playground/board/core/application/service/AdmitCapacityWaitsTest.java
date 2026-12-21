@@ -17,6 +17,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Archival;
 import dev.playground.board.core.domain.model.Authorship;
@@ -36,10 +42,6 @@ import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.RunReservation;
 import dev.playground.board.core.domain.port.out.CapacityWaits;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 /**
  * A vaga que abre admite as esperas da coluna, a mais antiga primeiro, uma

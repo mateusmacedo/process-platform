@@ -1,38 +1,40 @@
 package dev.playground.board.core.application.service;
 
-import static dev.playground.board.core.application.service.PurchasesBoard.occurrence;
-import static dev.playground.board.core.application.service.PurchasesBoard.REQUEST;
 import static dev.playground.board.core.application.service.PurchasesBoard.CLOCK;
 import static dev.playground.board.core.application.service.PurchasesBoard.DOING;
 import static dev.playground.board.core.application.service.PurchasesBoard.ID;
 import static dev.playground.board.core.application.service.PurchasesBoard.OTHER_WORKSPACE;
+import static dev.playground.board.core.application.service.PurchasesBoard.REQUEST;
 import static dev.playground.board.core.application.service.PurchasesBoard.SAVED;
 import static dev.playground.board.core.application.service.PurchasesBoard.TODO;
 import static dev.playground.board.core.application.service.PurchasesBoard.WORKSPACE;
 import static dev.playground.board.core.application.service.PurchasesBoard.assertFails;
 import static dev.playground.board.core.application.service.PurchasesBoard.await;
+import static dev.playground.board.core.application.service.PurchasesBoard.occurrence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.board.core.domain.model.Actor;
-import dev.playground.board.core.domain.model.CardFact.CardCreated;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
+import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardFact.CardCreated;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WipLimit;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class CreateCardTest {
 

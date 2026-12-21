@@ -11,6 +11,13 @@ import static dev.playground.board.core.application.service.PurchasesBoard.await
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.Archival;
 import dev.playground.board.core.domain.model.BoardBindingVersion;
 import dev.playground.board.core.domain.model.Card;
@@ -28,11 +35,6 @@ import dev.playground.board.core.domain.model.Occurrence;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.WipLimit;
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class ApplyMilestoneTest {
 

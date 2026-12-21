@@ -1,12 +1,13 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * O que uma versão do vínculo diz: o gatilho, a versão publicada do processo,

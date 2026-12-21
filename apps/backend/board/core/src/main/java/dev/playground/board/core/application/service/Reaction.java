@@ -1,8 +1,9 @@
 package dev.playground.board.core.application.service;
 
-import dev.playground.board.core.BoardError;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * O que uma política do quadro fez com um fato: moveu um cartão, não tinha o

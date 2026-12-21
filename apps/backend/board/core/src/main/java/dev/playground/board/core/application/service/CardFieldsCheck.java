@@ -1,12 +1,13 @@
 package dev.playground.board.core.application.service;
 
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.FieldRefusal;
 import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardFields;
 import dev.playground.board.core.domain.port.out.CardFieldsValidator;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Confere os valores pedidos contra os campos do tipo do cartão, pela porta

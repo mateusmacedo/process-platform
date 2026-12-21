@@ -7,6 +7,8 @@ import static dev.playground.board.core.application.service.PurchasesBoard.asser
 import static dev.playground.board.core.application.service.PurchasesBoard.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardPermission;
@@ -14,7 +16,6 @@ import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.Position;
-import org.junit.jupiter.api.Test;
 
 class ViewCardTest {
 

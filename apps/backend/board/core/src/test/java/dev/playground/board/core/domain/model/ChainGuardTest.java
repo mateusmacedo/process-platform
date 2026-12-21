@@ -2,8 +2,9 @@ package dev.playground.board.core.domain.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.playground.board.core.domain.model.ChainGuard.Verdict;
 import org.junit.jupiter.api.Test;
+
+import dev.playground.board.core.domain.model.ChainGuard.Verdict;
 
 class ChainGuardTest {
 

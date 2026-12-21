@@ -5,6 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.Automation;
 import dev.playground.board.core.domain.model.Automation.Definition;
 import dev.playground.board.core.domain.model.AutomationAction;
@@ -18,11 +25,6 @@ import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.ScheduledAutomation;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class AutomationSchedulesTest {
 

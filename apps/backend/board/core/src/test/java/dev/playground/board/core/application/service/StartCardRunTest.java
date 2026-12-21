@@ -13,6 +13,13 @@ import static dev.playground.board.core.application.service.PurchasesBoard.await
 import static dev.playground.board.core.application.service.PurchasesBoard.occurrence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
@@ -22,8 +29,10 @@ import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardArchiving;
 import dev.playground.board.core.domain.model.CardFact.RunStartRequested;
+import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardRunning;
+import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.IdempotencyKey;
@@ -32,13 +41,6 @@ import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.RunReservation;
 import dev.playground.board.core.domain.model.RunTrigger;
-import dev.playground.board.core.domain.model.CardFieldValues;
-import dev.playground.board.core.domain.model.Checklist;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class StartCardRunTest {
 

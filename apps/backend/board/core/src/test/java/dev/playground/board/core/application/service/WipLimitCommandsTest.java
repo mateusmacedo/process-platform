@@ -13,6 +13,12 @@ import static dev.playground.board.core.application.service.PurchasesBoard.occur
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Column;
@@ -20,10 +26,6 @@ import dev.playground.board.core.domain.model.ColumnFact.WipLimitRemoved;
 import dev.playground.board.core.domain.model.ColumnFact.WipLimitSet;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.WipLimit;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class WipLimitCommandsTest {
 

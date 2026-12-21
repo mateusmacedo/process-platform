@@ -1,14 +1,15 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CardScheduling;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.LocalDate;
-import java.util.Objects;
 
 /**
  * Põe o prazo do cartão na data; trocar a data mantém a marca de prazo

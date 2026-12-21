@@ -7,16 +7,18 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.domain.model.CardFact.MilestoneApplied;
-import dev.playground.board.core.domain.model.CardFact.MilestoneRefused;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.CardFact.MilestoneApplied;
+import dev.playground.board.core.domain.model.CardFact.MilestoneRefused;
 
 class ExecutionModelTest {
 

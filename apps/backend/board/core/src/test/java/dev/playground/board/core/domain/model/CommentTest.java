@@ -3,13 +3,15 @@ package dev.playground.board.core.domain.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Instant;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.CommentFact.CommentAdded;
 import dev.playground.board.core.domain.model.CommentFact.CommentRemoved;
-import java.time.Instant;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class CommentTest {
 

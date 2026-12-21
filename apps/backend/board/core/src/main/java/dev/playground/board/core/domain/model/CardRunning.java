@@ -1,11 +1,12 @@
 package dev.playground.board.core.domain.model;
 
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardFact.RunReleased;
 import dev.playground.board.core.domain.model.CardFact.RunStartRequested;
 import dev.playground.board.core.domain.model.CardFact.RunSwapped;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * A execução principal do cartão: uma por vez, reservada pelo {@code board}

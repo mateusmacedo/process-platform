@@ -11,6 +11,12 @@ import static dev.playground.board.core.application.service.PurchasesBoard.occur
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardBindingVersion;
 import dev.playground.board.core.domain.model.BoardPermission;
@@ -29,10 +35,6 @@ import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.TaskState;
 import dev.playground.board.core.domain.model.WipLimit;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class DelegateTaskTest {
 

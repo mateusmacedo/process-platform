@@ -1,8 +1,9 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.domain.model.BindingFact.BindingRemoved;
 import java.time.Instant;
 import java.util.Objects;
+
+import dev.playground.board.core.domain.model.BindingFact.BindingRemoved;
 
 /**
  * Uma versão do vínculo entre coluna e processo no quadro, a partir de 1. A
@@ -37,7 +38,9 @@ public record BoardBindingVersion(BoardId board, BindingKey key, int version,
     this(board, key, version, terms, activatedBy, activatedAt, true);
   }
 
-  /** A versão como revisão, a que sai no {@code ETag} e volta no {@code If-Match}. */
+  /**
+   * A versão como revisão, a que sai no {@code ETag} e volta no {@code If-Match}.
+   */
   public Revision revision() {
     return new Revision(version);
   }

@@ -1,9 +1,10 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.board.core.domain.port.out.Automations;
 import dev.playground.board.core.domain.port.out.CardFieldsValidator;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
-import java.util.Objects;
 
 /** As portas que guardam, avaliam e validam as regras de uma automação. */
 public record AutomationRulePorts(Automations automations,

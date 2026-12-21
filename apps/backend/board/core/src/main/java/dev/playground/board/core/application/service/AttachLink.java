@@ -1,5 +1,9 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+import java.util.function.Supplier;
+
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.AttachmentId;
 import dev.playground.board.core.domain.model.Authorship;
@@ -8,9 +12,6 @@ import dev.playground.board.core.domain.port.out.Attachments;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
-import java.util.function.Supplier;
 
 /** Anexa ao cartão o link da pessoa que faz o pedido. */
 public final class AttachLink {

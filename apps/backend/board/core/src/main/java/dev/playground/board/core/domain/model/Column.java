@@ -1,5 +1,8 @@
 package dev.playground.board.core.domain.model;
 
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.ColumnFact.ColumnAdded;
 import dev.playground.board.core.domain.model.ColumnFact.ColumnHidden;
@@ -11,15 +14,14 @@ import dev.playground.board.core.domain.model.ColumnFact.ColumnShown;
 import dev.playground.board.core.domain.model.ColumnFact.ColumnUnlocked;
 import dev.playground.board.core.domain.model.ColumnFact.WipLimitRemoved;
 import dev.playground.board.core.domain.model.ColumnFact.WipLimitSet;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Coluna de um quadro, com o limite de cartões em andamento e a ocupação.
  *
  * <p>
  * NOTE: a coluna é um agregado próprio, e não parte do quadro, para que mover
- * um cartão mude só a revisão das colunas envolvidas. {@code occupancy} conta os
+ * um cartão mude só a revisão das colunas envolvidas. {@code occupancy} conta
+ * os
  * cartões não arquivados e muda na mesma gravação que move o cartão.
  * {@code cardsEnd} é a maior posição que a coluna já deu a um cartão no fim
  * dela, gravada com a coluna: o próximo cartão do fim entra depois dela, mesmo
@@ -252,7 +254,9 @@ public record Column(ColumnId id, BoardId board, String name,
         Optional.of(reached), revision);
   }
 
-  /** Recusa com {@code column_locked} qualquer entrada, saída ou troca de lugar. */
+  /**
+   * Recusa com {@code column_locked} qualquer entrada, saída ou troca de lugar.
+   */
   public void requireUnlocked() {
     if (locked) {
       throw BoardError.columnLocked(THE_COLUMN + name

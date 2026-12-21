@@ -4,12 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.BoardError.Code;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.Code;
 
 class BoardCardTypesTest {
 

@@ -1,5 +1,10 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardBindingVersion;
@@ -9,24 +14,21 @@ import dev.playground.board.core.domain.model.CardRunning;
 import dev.playground.board.core.domain.model.CardRunning.SwapRefusal;
 import dev.playground.board.core.domain.model.Causation;
 import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.RunReservation;
-import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.RunSwapAnswers;
-import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.Multi;
-import java.time.Clock;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import io.smallrye.mutiny.Uni;
 
 /**
  * Troca a reserva do cartão da execução antiga para a nova, a pedido da
  * migração, e responde sempre com {@code card.run-swapped.v1}, {@code swapped}
- * ou {@code refused} com o motivo. Os marcos da versão de destino são conferidos
+ * ou {@code refused} com o motivo. Os marcos da versão de destino são
+ * conferidos
  * contra o vínculo fixado na reserva.
  */
 public final class SwapCardRun {

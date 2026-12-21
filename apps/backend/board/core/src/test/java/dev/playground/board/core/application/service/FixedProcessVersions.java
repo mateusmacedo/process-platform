@@ -1,13 +1,14 @@
 package dev.playground.board.core.application.service;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+
 import dev.playground.board.core.domain.model.ProcessVersionRef;
 import dev.playground.board.core.domain.model.PublishedVersion;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.ProcessVersions;
 import io.smallrye.mutiny.Uni;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * As versões publicadas que cada teste dá ao {@code process}; a que não foi
