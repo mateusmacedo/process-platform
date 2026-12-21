@@ -1,21 +1,24 @@
 package dev.playground.board.consumer.adapters.in.stream;
 
-import com.amazonaws.services.lambda.runtime.Context;
-import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import dev.playground.board.core.application.service.RunScheduledAutomations;
-import dev.playground.board.core.application.service.RunScheduledAutomations.Outcome;
-import dev.playground.board.core.application.service.RunScheduledAutomations.ScheduleRun;
-import jakarta.inject.Inject;
-import jakarta.inject.Named;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+
 import org.jboss.logging.Logger;
+
+import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import dev.playground.board.core.application.service.RunScheduledAutomations;
+import dev.playground.board.core.application.service.RunScheduledAutomations.Outcome;
+import dev.playground.board.core.application.service.RunScheduledAutomations.ScheduleRun;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
 
 /**
  * A função {@code schedule-sweep} (ADR 0047), acionada pela agenda do

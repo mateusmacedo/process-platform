@@ -5,22 +5,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import dev.playground.board.consumer.config.ConsumerConfig;
-import dev.playground.board.core.application.service.AutomationBoardPorts;
-import dev.playground.board.core.application.service.AutomationRulePorts;
-import dev.playground.board.core.domain.port.out.Automations;
-import dev.playground.board.core.domain.port.out.Bindings;
-import dev.playground.board.core.domain.port.out.CardFieldsValidator;
-import dev.playground.board.core.domain.port.out.CardTypes;
-import dev.playground.board.core.domain.port.out.Boards;
-import dev.playground.board.core.domain.port.out.Columns;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
-import jakarta.enterprise.inject.Produces;
 import java.lang.reflect.Method;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Arrays;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.board.core.application.service.AutomationBoardPorts;
+import dev.playground.board.core.application.service.AutomationRulePorts;
+import dev.playground.board.core.domain.port.out.Automations;
+import dev.playground.board.core.domain.port.out.Bindings;
+import dev.playground.board.core.domain.port.out.Boards;
+import dev.playground.board.core.domain.port.out.CardFieldsValidator;
+import dev.playground.board.core.domain.port.out.CardTypes;
+import dev.playground.board.core.domain.port.out.Columns;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+import jakarta.enterprise.inject.Produces;
 
 /**
  * Cada produtor da raiz de composição do consumer monta o seu caso de uso com

@@ -2,21 +2,39 @@ package dev.playground.board.consumer.adapters.in.stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+import org.junit.jupiter.api.AfterEach;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.board.core.application.service.AddBoardLabel;
 import dev.playground.board.core.application.service.AddCardLabel;
 import dev.playground.board.core.application.service.AddColumn;
 import dev.playground.board.core.application.service.AdmitCapacityWaits;
 import dev.playground.board.core.application.service.ArchiveCard;
 import dev.playground.board.core.application.service.AssignCard;
+import dev.playground.board.core.application.service.AutomationBoardPorts;
+import dev.playground.board.core.application.service.AutomationRulePorts;
 import dev.playground.board.core.application.service.BoardTarget;
 import dev.playground.board.core.application.service.CardTarget;
 import dev.playground.board.core.application.service.ChooseDoneColumn;
-import dev.playground.board.core.application.service.AutomationBoardPorts;
-import dev.playground.board.core.application.service.AutomationRulePorts;
 import dev.playground.board.core.application.service.CreateAutomation;
 import dev.playground.board.core.application.service.CreateBoard;
 import dev.playground.board.core.application.service.CreateCard;
@@ -62,21 +80,6 @@ import dev.playground.board.persistence.JsonSchemaCardFieldsValidator;
 import dev.playground.board.persistence.TableName;
 import dev.playground.process.cel.CelExpressionEngine;
 import io.smallrye.mutiny.Uni;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.time.Clock;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import org.junit.jupiter.api.AfterEach;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
@@ -103,7 +106,8 @@ import software.amazon.awssdk.services.dynamodb.streams.DynamoDbStreamsAsyncClie
  *
  * <p>
  * NOTE: o consumidor não precisa estar implantado para estes testes; o caminho
- * do stream é o handler chamado com os registros lidos do stream real. Os testes
+ * do stream é o handler chamado com os registros lidos do stream real. Os
+ * testes
  * que dependem da Lambda implantada ficam atrás de {@code -Pdeployed=true}.
  */
 public abstract class FlociAutomationScenario {
@@ -298,7 +302,9 @@ public abstract class FlociAutomationScenario {
         .size();
   }
 
-  /** Quantos fatos de um tipo o cartão tem na outbox, qualquer que seja a causa. */
+  /**
+   * Quantos fatos de um tipo o cartão tem na outbox, qualquer que seja a causa.
+   */
   protected final int eventsOf(CardId card, String type) {
     int count = 0;
     for (Map<String, AttributeValue> item : scan(

@@ -1,7 +1,8 @@
 package dev.playground.board.consumer.adapters.in.stream;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Optional;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 /** O envelope de um fato da outbox que chegou pelo stream, com o corpo lido. */
 record OutboxFact(String eventId, String type, String workspaceId,
