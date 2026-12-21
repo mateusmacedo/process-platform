@@ -1,7 +1,8 @@
 package dev.playground.rest.errors;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * Corpo de erro comum dos serviços. {@code fields} só aparece quando o erro
