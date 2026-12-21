@@ -10,16 +10,18 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.playground.integration.core.IntegrationError;
-import dev.playground.integration.core.domain.model.InboundReception;
-import dev.playground.integration.core.domain.model.IntegrationId;
-import dev.playground.integration.core.domain.model.ReceptionPage;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+
+import dev.playground.integration.core.IntegrationError;
+import dev.playground.integration.core.domain.model.InboundReception;
+import dev.playground.integration.core.domain.model.IntegrationId;
+import dev.playground.integration.core.domain.model.ReceptionPage;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.PutItemResponse;

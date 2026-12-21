@@ -5,11 +5,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import dev.playground.integration.core.domain.model.InboundKind;
-import dev.playground.integration.core.domain.model.InboundReception;
 import java.util.HashMap;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.integration.core.domain.model.InboundKind;
+import dev.playground.integration.core.domain.model.InboundReception;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 class InboundItemsTest {

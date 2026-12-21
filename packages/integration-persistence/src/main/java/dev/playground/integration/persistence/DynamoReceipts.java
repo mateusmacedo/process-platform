@@ -1,5 +1,7 @@
 package dev.playground.integration.persistence;
 
+import java.time.Instant;
+
 import dev.playground.integration.core.domain.model.IdempotencyKey;
 import dev.playground.integration.core.domain.model.IdempotencyReceipt;
 import dev.playground.integration.core.domain.model.PersonId;
@@ -7,7 +9,6 @@ import dev.playground.integration.core.domain.model.WorkspaceId;
 import dev.playground.integration.core.domain.port.out.Receipts;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.time.Instant;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 

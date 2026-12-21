@@ -11,7 +11,8 @@ import software.amazon.awssdk.services.secretsmanager.model.ResourceExistsExcept
 import software.amazon.awssdk.services.secretsmanager.model.ResourceNotFoundException;
 
 /**
- * Os segredos de assinatura no Secrets Manager (ADR 0048), um por inscrição, com
+ * Os segredos de assinatura no Secrets Manager (ADR 0048), um por inscrição,
+ * com
  * o nome {@code <prefixo><workspace>/<inscrição>}.
  *
  * <p>

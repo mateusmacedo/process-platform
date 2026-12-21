@@ -7,9 +7,11 @@ import static dev.playground.integration.core.application.service.Scenario.WORKS
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import dev.playground.integration.core.domain.model.IdempotencyReceipt;
 import java.time.Duration;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.integration.core.domain.model.IdempotencyReceipt;
 
 class DynamoReceiptsTest {
 

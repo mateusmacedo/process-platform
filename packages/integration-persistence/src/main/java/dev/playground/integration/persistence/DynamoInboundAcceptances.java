@@ -1,5 +1,9 @@
 package dev.playground.integration.persistence;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.InboundAcceptance;
 import dev.playground.integration.core.domain.model.InboundIntake;
@@ -12,9 +16,6 @@ import dev.playground.outbox.OutboxItem;
 import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
@@ -29,7 +30,8 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  *
  * <p>
  * WHY: a chave do remetente é a ação de índice dois. A repetição da mesma chave
- * cai nela ou na outbox (o id é determinístico), a transação volta cancelada e a
+ * cai nela ou na outbox (o id é determinístico), a transação volta cancelada e
+ * a
  * leitura devolve o recibo gravado, sem gravar outra recepção.
  */
 @ApplicationScoped

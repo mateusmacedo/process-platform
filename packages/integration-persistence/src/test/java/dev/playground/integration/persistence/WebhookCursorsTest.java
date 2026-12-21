@@ -3,11 +3,13 @@ package dev.playground.integration.persistence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.integration.core.IntegrationError;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.integration.core.IntegrationError;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 class WebhookCursorsTest {

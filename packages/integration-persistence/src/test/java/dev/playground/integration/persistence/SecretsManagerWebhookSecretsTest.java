@@ -3,14 +3,16 @@ package dev.playground.integration.persistence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import dev.playground.integration.core.domain.model.WebhookId;
-import dev.playground.integration.core.domain.model.WebhookSecret;
-import dev.playground.integration.core.domain.model.WorkspaceId;
 import java.security.SecureRandom;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.integration.core.domain.model.WebhookId;
+import dev.playground.integration.core.domain.model.WebhookSecret;
+import dev.playground.integration.core.domain.model.WorkspaceId;
 import software.amazon.awssdk.services.secretsmanager.SecretsManagerAsyncClient;
 import software.amazon.awssdk.services.secretsmanager.model.CreateSecretRequest;
 import software.amazon.awssdk.services.secretsmanager.model.CreateSecretResponse;

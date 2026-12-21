@@ -1,5 +1,11 @@
 package dev.playground.integration.persistence;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Map;
+
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
 import dev.playground.integration.core.domain.model.IdempotencyReceipt;
@@ -8,17 +14,13 @@ import dev.playground.integration.core.domain.model.PersonId;
 import dev.playground.integration.core.domain.model.SenderKey;
 import dev.playground.integration.core.domain.model.WebhookId;
 import dev.playground.integration.core.domain.model.WorkspaceId;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
-import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.Put;
 
 /**
  * As chaves da tabela do {@code integration} (ADR 0032, ADR 0048). Toda chave
- * começa pelo workspace (ADR 0033); a das entregas leva também a inscrição, para
+ * começa pelo workspace (ADR 0033); a das entregas leva também a inscrição,
+ * para
  * a listagem ler só a partição dela.
  */
 final class IntegrationTable {
@@ -52,7 +54,10 @@ final class IntegrationTable {
     return "WS#" + workspace.value();
   }
 
-  /** WHY: a partição da entrega leva a inscrição, para a listagem não ler as outras. */
+  /**
+   * WHY: a partição da entrega leva a inscrição, para a listagem não ler as
+   * outras.
+   */
   static String deliveryPartition(WorkspaceId workspace, WebhookId webhook) {
     return workspacePartition(workspace) + "#SUB#" + webhook.value();
   }
@@ -74,7 +79,10 @@ final class IntegrationTable {
     return INBOUND_PREFIX + integration.value();
   }
 
-  /** WHY: as recepções ficam numa partição própria, para a leitura não pegar a integração. */
+  /**
+   * WHY: as recepções ficam numa partição própria, para a leitura não pegar a
+   * integração.
+   */
   static String receptionPartition(WorkspaceId workspace,
       IntegrationId integration) {
     return workspacePartition(workspace) + "#IN#" + integration.value();
@@ -86,7 +94,10 @@ final class IntegrationTable {
         + "-" + id;
   }
 
-  /** A chave do remetente na partição da integração, para a repetição achar o recibo. */
+  /**
+   * A chave do remetente na partição da integração, para a repetição achar o
+   * recibo.
+   */
   static String acceptanceSort(SenderKey senderKey) {
     return ACCEPTANCE_PREFIX + senderKey.value();
   }

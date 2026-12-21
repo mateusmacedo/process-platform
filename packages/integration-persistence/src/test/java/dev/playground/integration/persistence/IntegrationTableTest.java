@@ -5,11 +5,12 @@ import static dev.playground.integration.core.application.service.Scenario.WORKS
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
 import dev.playground.integration.core.domain.model.PersonId;
 import dev.playground.integration.core.domain.model.WebhookId;
-import org.junit.jupiter.api.Test;
 
 class IntegrationTableTest {
 

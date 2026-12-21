@@ -1,12 +1,15 @@
 package dev.playground.integration.persistence;
 
-import dev.playground.integration.core.domain.model.WebhookId;
-import dev.playground.integration.core.domain.model.WorkspaceId;
 import java.util.Objects;
 
+import dev.playground.integration.core.domain.model.WebhookId;
+import dev.playground.integration.core.domain.model.WorkspaceId;
+
 /**
- * O prefixo dos nomes dos segredos dos webhooks no Secrets Manager, que a raiz de
- * composição lê da configuração (SSM {@code integration/webhooks-secret-prefix/name},
+ * O prefixo dos nomes dos segredos dos webhooks no Secrets Manager, que a raiz
+ * de
+ * composição lê da configuração (SSM
+ * {@code integration/webhooks-secret-prefix/name},
  * ADR 0048). A role do serviço só alcança segredos com esse prefixo.
  */
 public record WebhookSecretPrefix(String value) {

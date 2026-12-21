@@ -1,8 +1,9 @@
 package dev.playground.integration.persistence;
 
+import java.util.Map;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import java.util.Map;
 
 /** O texto JSON de um objeto de texto, como o corpo do fato na outbox. */
 final class JsonText {

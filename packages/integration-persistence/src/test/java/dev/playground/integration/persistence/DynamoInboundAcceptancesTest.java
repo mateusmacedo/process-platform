@@ -2,13 +2,21 @@ package dev.playground.integration.persistence;
 
 import static dev.playground.integration.core.application.service.Scenario.NOW;
 import static dev.playground.integration.core.application.service.Scenario.WORKSPACE;
+import static dev.playground.integration.persistence.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static dev.playground.integration.persistence.TestAwait.awaitResult;
+
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.InboundAcceptance;
@@ -18,12 +26,6 @@ import dev.playground.integration.core.domain.model.InboundMessage;
 import dev.playground.integration.core.domain.model.InboundReception;
 import dev.playground.integration.core.domain.model.IntegrationId;
 import dev.playground.integration.core.domain.model.SenderKey;
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.CompletableFuture;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;

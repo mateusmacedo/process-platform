@@ -10,6 +10,11 @@ import static dev.playground.integration.persistence.IntegrationTable.instant;
 import static dev.playground.integration.persistence.IntegrationTable.number;
 import static dev.playground.integration.persistence.IntegrationTable.text;
 
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.Map;
+
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.DeliveryState;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
@@ -22,10 +27,6 @@ import dev.playground.integration.core.domain.model.WebhookId;
 import dev.playground.integration.core.domain.model.WebhookSubscription;
 import dev.playground.integration.core.domain.model.WebhookUrl;
 import dev.playground.integration.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

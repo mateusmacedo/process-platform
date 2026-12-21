@@ -1,9 +1,10 @@
 package dev.playground.integration.persistence;
 
-import dev.playground.integration.core.IntegrationError;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+
+import dev.playground.integration.core.IntegrationError;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**
@@ -34,7 +35,9 @@ final class WebhookCursors {
     return decode(cursor, partition, IntegrationTable.DELIVERY_PREFIX);
   }
 
-  /** Decodifica o cursor de uma partição, com o prefixo de ordenação que ela usa. */
+  /**
+   * Decodifica o cursor de uma partição, com o prefixo de ordenação que ela usa.
+   */
   static Map<String, AttributeValue> decode(String cursor, String partition,
       String sortPrefix) {
     String[] parts = split(cursor);
