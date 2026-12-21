@@ -3,19 +3,21 @@ package dev.playground.access.consumer.config;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import dev.playground.outbox.OutboxSettings;
-import dev.playground.outbox.PublisherHandler;
-import dev.playground.outbox.SweepHandler;
-import io.quarkus.test.junit.QuarkusTest;
-import jakarta.inject.Inject;
-import jakarta.inject.Named;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.ZoneOffset;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.outbox.OutboxSettings;
+import dev.playground.outbox.PublisherHandler;
+import dev.playground.outbox.SweepHandler;
+import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
 
 /**
  * A aplicação acha os handlers da lib {@code outbox} pelo índice e os monta
