@@ -1,12 +1,13 @@
 package dev.playground.process.core.application.service;
 
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+
 import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.GraphValidator;
 import dev.playground.process.core.domain.port.out.Connections;
 import dev.playground.process.graph.domain.model.Graph;
-import java.util.Objects;
-import java.util.Set;
-import java.util.function.Function;
 
 /**
  * O que confere o grafo de um rascunho na validação e na publicação: o

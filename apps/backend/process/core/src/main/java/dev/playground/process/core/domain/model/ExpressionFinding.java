@@ -1,12 +1,13 @@
 package dev.playground.process.core.domain.model;
 
+import java.util.List;
+import java.util.Optional;
+
 import dev.playground.process.graph.domain.model.OfferedStep;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.Broken;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.Check;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.Checked;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * O primeiro problema de uma expressão: o erro de escrita, depois o primeiro

@@ -1,5 +1,13 @@
 package dev.playground.process.core.application.service;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.StoredVersion;
 import dev.playground.process.core.domain.model.WorkspaceId;
@@ -9,13 +17,6 @@ import dev.playground.process.graph.domain.model.PublishedGraphs;
 import dev.playground.process.graph.domain.model.SubprocessCalls;
 import dev.playground.process.graph.domain.model.VersionRef;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * Lê as versões que os subprocessos do desenho chamam, para a validação

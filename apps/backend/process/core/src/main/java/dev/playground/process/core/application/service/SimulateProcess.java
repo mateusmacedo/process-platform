@@ -1,5 +1,9 @@
 package dev.playground.process.core.application.service;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
 import dev.playground.process.core.domain.model.ProcessDocument;
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessPermission;
@@ -12,9 +16,6 @@ import dev.playground.process.core.domain.port.out.Versions;
 import dev.playground.process.graph.domain.model.RunEvent;
 import dev.playground.process.graph.domain.model.Semantics;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 
 /**
  * Simula o desenho em edição sem gravar nada (ADR 0039): o pedido traz o

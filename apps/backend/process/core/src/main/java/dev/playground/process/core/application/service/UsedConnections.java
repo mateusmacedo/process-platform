@@ -1,15 +1,16 @@
 package dev.playground.process.core.application.service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.process.core.domain.model.Connection;
 import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.WorkspaceConnections;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.Connections;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * Lê do workspace as conexões que os blocos do desenho usam, para a validação

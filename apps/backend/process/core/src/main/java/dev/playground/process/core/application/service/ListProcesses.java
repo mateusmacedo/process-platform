@@ -1,5 +1,7 @@
 package dev.playground.process.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.process.core.domain.model.Page;
 import dev.playground.process.core.domain.model.ProcessPermission;
 import dev.playground.process.core.domain.model.ProcessSummary;
@@ -7,7 +9,6 @@ import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.Definitions;
 import dev.playground.process.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /** A página dos processos do workspace, arquivados ou não, por nome. */
 public final class ListProcesses {

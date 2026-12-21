@@ -8,6 +8,12 @@ import static dev.playground.process.graph.domain.model.TestGraphs.link;
 import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
 import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.Duration;
@@ -17,10 +23,6 @@ import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.Schedule;
 import dev.playground.process.graph.domain.model.StepField;
-import java.util.List;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 
 class FieldRulesTest {
 

@@ -4,17 +4,19 @@ import static dev.playground.process.core.application.service.Scenario.WS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import dev.playground.process.core.domain.model.Connection;
-import dev.playground.process.core.domain.model.ConnectionId;
-import dev.playground.process.core.domain.model.WorkspaceConnections;
-import dev.playground.process.core.domain.model.WorkspaceId;
-import io.smallrye.mutiny.Uni;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.process.core.domain.model.Connection;
+import dev.playground.process.core.domain.model.ConnectionId;
+import dev.playground.process.core.domain.model.WorkspaceConnections;
+import dev.playground.process.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
 
 class UsedConnectionsTest {
 

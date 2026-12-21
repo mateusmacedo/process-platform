@@ -15,6 +15,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
@@ -22,9 +27,6 @@ import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.PublishedGraphs;
 import dev.playground.process.graph.domain.model.StepField;
 import dev.playground.process.graph.domain.model.TestActivities;
-import java.time.Instant;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 /**
  * Os blocos que executam uma atividade do catálogo na semântica 3 (ADR 0044):

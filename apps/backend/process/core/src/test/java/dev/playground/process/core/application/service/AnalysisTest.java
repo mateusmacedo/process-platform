@@ -8,6 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.IdempotencyKey;
 import dev.playground.process.core.domain.model.ProcessSummary;
@@ -20,8 +24,6 @@ import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.NodeType;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class AnalysisTest {
 

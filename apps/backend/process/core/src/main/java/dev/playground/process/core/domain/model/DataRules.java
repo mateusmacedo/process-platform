@@ -1,5 +1,13 @@
 package dev.playground.process.core.domain.model;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.process.graph.domain.model.ActivityBlocks;
 import dev.playground.process.graph.domain.model.ActivityField;
 import dev.playground.process.graph.domain.model.ActivityType;
@@ -16,13 +24,6 @@ import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.process.graph.domain.model.StepField;
 import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * Os dados que passam de um nó a outro: chaves que não servem ou se repetem e

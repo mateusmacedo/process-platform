@@ -1,5 +1,11 @@
 package dev.playground.process.core.domain.model;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
 import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.CalendarText;
@@ -12,11 +18,6 @@ import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.Schedule;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 
 /**
  * Campos com formato próprio e o dado que cada modo pede, e o nome dos ramos,

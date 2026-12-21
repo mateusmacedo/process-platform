@@ -1,5 +1,8 @@
 package dev.playground.process.core.domain.model;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import dev.playground.process.graph.domain.model.ActivityBlocks;
 import dev.playground.process.graph.domain.model.ActivityProblem;
 import dev.playground.process.graph.domain.model.ActivityRules;
@@ -8,8 +11,6 @@ import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.process.graph.domain.port.out.ActivityTypes;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Os blocos de atividade de um nível na semântica corrente (ADR 0044): os

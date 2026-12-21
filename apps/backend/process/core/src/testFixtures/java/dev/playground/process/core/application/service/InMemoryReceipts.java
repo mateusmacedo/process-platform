@@ -1,5 +1,8 @@
 package dev.playground.process.core.application.service;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import dev.playground.process.core.domain.model.CommandContext;
 import dev.playground.process.core.domain.model.IdempotencyKey;
 import dev.playground.process.core.domain.model.PersonId;
@@ -7,8 +10,6 @@ import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.Receipt;
 import dev.playground.process.core.domain.port.out.Receipts;
 import io.smallrye.mutiny.Uni;
-import java.util.HashMap;
-import java.util.Map;
 
 /** Os recibos que os fakes gravam junto da mudança, como a transação. */
 public class InMemoryReceipts implements Receipts {

@@ -10,6 +10,12 @@ import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.DataMapping;
 import dev.playground.process.graph.domain.model.Edge;
@@ -19,10 +25,6 @@ import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.Ports;
 import dev.playground.process.graph.domain.model.StepField;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-import org.junit.jupiter.api.Test;
 
 class DataRulesTest {
 

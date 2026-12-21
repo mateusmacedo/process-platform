@@ -1,5 +1,11 @@
 package dev.playground.process.core.domain.model;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Interpreter;
 import dev.playground.process.graph.domain.model.InterpreterResult;
@@ -8,20 +14,15 @@ import dev.playground.process.graph.domain.model.RunEffect;
 import dev.playground.process.graph.domain.model.RunEvent;
 import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.process.graph.domain.model.RunOpenSteps;
+import dev.playground.process.graph.domain.model.RunProgress;
 import dev.playground.process.graph.domain.model.RunRefs;
 import dev.playground.process.graph.domain.model.RunRefusal;
 import dev.playground.process.graph.domain.model.RunRules;
 import dev.playground.process.graph.domain.model.RunState;
-import dev.playground.process.graph.domain.model.RunProgress;
 import dev.playground.process.graph.domain.model.RunStepStates;
 import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 
 /**
  * A simulação do desenho em edição (ADR 0039): o interpretador percorre o

@@ -1,13 +1,14 @@
 package dev.playground.process.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.process.core.domain.model.ActivityType;
 import dev.playground.process.core.domain.model.ProcessPermission;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.ActivityCatalog;
 import dev.playground.process.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * O catálogo das atividades automáticas, com todas as versões de cada uma

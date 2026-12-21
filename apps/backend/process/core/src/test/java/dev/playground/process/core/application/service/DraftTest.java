@@ -5,13 +5,15 @@ import static dev.playground.process.core.application.service.Scenario.await;
 import static dev.playground.process.core.application.service.Scenario.failureOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.DraftRevision;
 import dev.playground.process.core.domain.model.DraftRevisionId;
 import dev.playground.process.core.domain.model.ProcessSummary;
 import dev.playground.process.core.domain.model.StoredDraft;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class DraftTest {
 

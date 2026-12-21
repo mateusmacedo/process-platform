@@ -1,8 +1,9 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.graph.domain.model.Node;
 import java.util.List;
 import java.util.Objects;
+
+import dev.playground.process.graph.domain.model.Node;
 
 /**
  * Um nó acrescentado, removido ou alterado entre duas revisões.

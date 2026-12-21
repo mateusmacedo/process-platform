@@ -1,16 +1,17 @@
 package dev.playground.process.core.application.service;
 
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 import dev.playground.process.core.domain.model.PersonId;
 import dev.playground.process.core.domain.model.ProcessPermission;
 import dev.playground.process.core.domain.model.WorkspaceGrants;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /** As permissões de uma pessoa por workspace, como o {@code access} diria. */
 public class FakeGrants implements Grants {

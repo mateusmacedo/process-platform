@@ -4,6 +4,12 @@ import static dev.playground.process.core.application.service.Scenario.WS;
 import static dev.playground.process.core.application.service.Scenario.failureOf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.DraftRevisionId;
 import dev.playground.process.core.domain.model.IdempotencyKey;
@@ -11,10 +17,6 @@ import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessPermission;
 import dev.playground.process.core.domain.model.Revision;
 import io.smallrye.mutiny.Uni;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.function.Supplier;
-import org.junit.jupiter.api.Test;
 
 class PermissionsTest {
 

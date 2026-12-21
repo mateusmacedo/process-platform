@@ -8,6 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.IdempotencyKey;
 import dev.playground.process.core.domain.model.ProcessId;
@@ -26,9 +31,6 @@ import dev.playground.process.graph.domain.model.RunEffect;
 import dev.playground.process.graph.domain.model.RunEvent;
 import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.StepField;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 class SimulateProcessTest {
 

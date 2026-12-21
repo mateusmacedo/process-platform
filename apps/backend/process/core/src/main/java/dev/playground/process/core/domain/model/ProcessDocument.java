@@ -1,7 +1,8 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.graph.domain.model.Graph;
 import java.util.Objects;
+
+import dev.playground.process.graph.domain.model.Graph;
 
 /**
  * O documento do editor inteiro, como o painel o grava (com a apresentação), e

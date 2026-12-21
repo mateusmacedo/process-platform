@@ -1,5 +1,10 @@
 package dev.playground.process.core.application.service;
 
+import java.time.Clock;
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.Connection;
 import dev.playground.process.core.domain.model.ConnectionId;
@@ -14,10 +19,6 @@ import dev.playground.process.core.domain.port.out.ConnectionSecrets;
 import dev.playground.process.core.domain.port.out.Connections;
 import dev.playground.process.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.List;
-import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * Cria a conexão do workspace (ADR 0044), dentro da política de destinos. O

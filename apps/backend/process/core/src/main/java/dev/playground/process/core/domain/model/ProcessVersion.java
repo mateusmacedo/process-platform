@@ -1,9 +1,10 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.graph.domain.model.Graph;
-import dev.playground.process.graph.domain.model.Semantics;
 import java.time.Instant;
 import java.util.Objects;
+
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Semantics;
 
 /**
  * Uma versão publicada, imutável: o número sequencial no processo (a partir de

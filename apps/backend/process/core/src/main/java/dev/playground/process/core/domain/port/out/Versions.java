@@ -1,5 +1,8 @@
 package dev.playground.process.core.domain.port.out;
 
+import java.util.List;
+import java.util.Set;
+
 import dev.playground.process.core.domain.model.CommandContext;
 import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.DraftRevisionId;
@@ -10,8 +13,6 @@ import dev.playground.process.core.domain.model.StoredVersion;
 import dev.playground.process.core.domain.model.VersionSummary;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Set;
 
 /**
  * As versões publicadas, imutáveis (ADR 0039).

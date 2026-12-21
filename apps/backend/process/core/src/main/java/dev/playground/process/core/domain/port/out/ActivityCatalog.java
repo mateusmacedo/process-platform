@@ -1,7 +1,8 @@
 package dev.playground.process.core.domain.port.out;
 
-import dev.playground.process.core.domain.model.ActivityType;
 import java.util.List;
+
+import dev.playground.process.core.domain.model.ActivityType;
 
 /**
  * O catálogo das atividades automáticas de {@code packages/contracts} (ADR

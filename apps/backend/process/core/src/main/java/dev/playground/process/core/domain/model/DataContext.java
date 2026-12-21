@@ -1,9 +1,10 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.graph.domain.model.OfferedStep;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.playground.process.graph.domain.model.OfferedStep;
 
 /**
  * O que uma expressão de um lugar do canvas consegue ler: os nós do nível que

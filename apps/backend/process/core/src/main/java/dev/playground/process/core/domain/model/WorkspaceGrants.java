@@ -1,8 +1,9 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.core.ProcessError;
 import java.util.Objects;
 import java.util.Set;
+
+import dev.playground.process.core.ProcessError;
 
 /**
  * Quem fez o pedido, pelo ID interno da pessoa, e as permissões de processos

@@ -1,8 +1,9 @@
 package dev.playground.process.core.domain.model;
 
+import java.util.Objects;
+
 import dev.playground.process.graph.domain.model.ActivityProblem;
 import dev.playground.process.graph.domain.model.NodeField;
-import java.util.Objects;
 
 /**
  * Um problema do grafo, preso a um nó, a uma ligação, a uma raia ou ao

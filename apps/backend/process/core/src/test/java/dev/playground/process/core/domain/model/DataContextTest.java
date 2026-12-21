@@ -3,9 +3,11 @@ package dev.playground.process.core.domain.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.process.graph.domain.model.OfferedStep;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.process.graph.domain.model.OfferedStep;
 
 class DataContextTest {
 

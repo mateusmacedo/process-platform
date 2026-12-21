@@ -1,5 +1,7 @@
 package dev.playground.process.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessPermission;
 import dev.playground.process.core.domain.model.StoredDraft;
@@ -8,7 +10,6 @@ import dev.playground.process.core.domain.port.out.Definitions;
 import dev.playground.process.core.domain.port.out.DraftDocuments;
 import dev.playground.process.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /** A revisão corrente do rascunho e o documento dela. */
 public final class ReadDraft {

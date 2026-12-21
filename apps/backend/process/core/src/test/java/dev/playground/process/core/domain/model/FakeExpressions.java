@@ -1,6 +1,5 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -8,6 +7,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * Falso da linguagem de expressão: a expressão que termina num operador está

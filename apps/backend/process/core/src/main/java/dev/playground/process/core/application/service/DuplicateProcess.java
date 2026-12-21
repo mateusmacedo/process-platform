@@ -1,5 +1,10 @@
 package dev.playground.process.core.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.function.Supplier;
+
 import dev.playground.process.core.domain.model.CommandContext;
 import dev.playground.process.core.domain.model.DraftRevisionId;
 import dev.playground.process.core.domain.model.IdempotencyKey;
@@ -16,10 +21,6 @@ import dev.playground.process.core.domain.port.out.DraftDocuments;
 import dev.playground.process.core.domain.port.out.Grants;
 import dev.playground.process.core.domain.port.out.Receipts;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * A cópia do processo, com o nome {@code (cópia N)} e o rascunho corrente

@@ -7,15 +7,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.ActivityCategory;
 import dev.playground.process.core.domain.model.ActivityType;
 import dev.playground.process.core.domain.model.ConnectionType;
 import dev.playground.process.core.domain.model.ProcessPermission;
 import dev.playground.process.core.domain.port.out.ActivityCatalog;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 class ActivityTypesTest {
 
