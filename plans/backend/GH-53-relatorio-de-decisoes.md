@@ -246,3 +246,7 @@ Decisões do agente, registradas ao ler o retorno (opções e motivos no relató
 ### Base da #65 (21/12/2026, 03:26)
 
 - Rebase da worktree da #65 sobre a `main` com a #64 (`376687ff3`): os commits da #64 saíram sozinhos, e ficam os 4 da #65. Na base nova, `node tools/ai/check-floci-only.mjs` (306 arquivos) e `node tools/ai/check-instructions.mjs` (22 rules) passam.
+
+### Esteira local da #65 (21/12/2026, 03:27 a 03:57)
+
+- Afetados: `ai-instructions`, `backoffice` e `backoffice-e2e` (pelo README do painel) e a raiz. `pnpm format:check`, `pnpm nx sync:check`, `bash tools/lint-actions.sh` (o `ci.yml` mudou), `pnpm lint` (com a checagem nova: 306 arquivos sem achado), `pnpm nx affected -t typecheck` (sem tarefa), `-t test` (2 projetos), `-t build` (o painel) e o e2e inteiro contra o painel do Floci: verdes, um passo por vez, pela trava e pelo `heavy-run`.
