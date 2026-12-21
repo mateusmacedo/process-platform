@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Smoke test do BFF no modo HTTP contra o Cognito do Floci: entrar pelo fluxo
-# de código com PKCE, ler a sessão com a autorização do access, chegar ao board
-# pelo repasse (no modo HTTP e na Lambda implantada), renovar e sair.
+# Smoke test do BFF no Floci contra o Cognito do Floci: entrar pelo fluxo de
+# código com PKCE, ler a sessão com a autorização do access, chegar ao board
+# pelo repasse (no modo HTTP, pela origem do painel, e na Lambda implantada),
+# renovar e sair. Pede o painel e o BFF do env backoffice no ar (pnpm nx dev
+# backoffice) e a Lambda implantada depois da última troca do
+# backoffice/panel/base-url (pnpm nx deploy backoffice-bff), ADR 0050.
 #
-# NOTE: o script faz o papel do navegador com um pote de cookies. O retorno do
-# login está cadastrado para o endereço do painel, então a chamada ao
-# /auth/callback do BFF é feita aqui, com o código que o provedor devolveu.
+# NOTE: o script faz o papel do navegador com um pote de cookies, na origem do
+# painel, que leva /auth, /access e /panel-api ao BFF; o retorno do login volta
+# para ela, e a chamada ao /auth/callback é feita aqui, com o código que o
+# provedor devolveu.
 # Cria um usuário e um workspace descartáveis; na saída, apaga o usuário e,
 # direto nas tabelas e no bucket, o que o workspace deixou, porque nem o board
 # nem o access excluem o que ele criou.
@@ -13,9 +17,8 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 source scripts/local-env.sh
-export PORT="${SMOKE_PORT:-4021}"
 
-readonly bff="http://localhost:${PORT}"
+readonly bff="${PUBLIC_BASE_URL}"
 readonly work_dir="$(mktemp -d)"
 readonly jar="${work_dir}/cookies.txt"
 readonly run_id="$(date +%s).$$"
@@ -35,6 +38,12 @@ readonly upload="${work_dir}/upload.bin"
 readonly upload_json="${work_dir}/upload.json"
 readonly download="${work_dir}/download.bin"
 readonly json_content_type='Content-Type: application/json'
+# NOTE: com a origem em https, o BFF prefixa os cookies com __Host- (README do
+# BFF, Configuração).
+cookie_prefix=""
+[[ "${PUBLIC_BASE_URL}" == https://* ]] && cookie_prefix="__Host-"
+readonly cookie_prefix
+readonly id_cookie="${cookie_prefix}bo_id"
 workspace_id=""
 
 failed=0
@@ -90,7 +99,6 @@ delete_workspace() {
 }
 
 cleanup() {
-  [[ -n "${bff_pid:-}" ]] && kill "${bff_pid}" 2>/dev/null
   aws cognito-idp admin-delete-user --user-pool-id "${pool_id}" --username "${email}" >/dev/null 2>&1 || true
   if [[ -n "${workspace_id}" && "${workspace_id}" != null ]]; then
     delete_board_items || true
@@ -99,18 +107,20 @@ cleanup() {
     delete_object_versions "${drafts_bucket}" || true
     delete_workspace || true
   fi
-  [[ "${failed}" == 0 ]] || cat "${work_dir}/bff.log"
+  [[ "${failed}" == 0 ]] || echo "Log do BFF: aws --endpoint-url ${AWS_ENDPOINT_URL} logs tail /ecs/backoffice-bff --since 10m" >&2
 }
 trap cleanup EXIT
 
+# WHY: -k porque a origem do painel no Floci usa o certificado autoassinado de
+# localhost da plataforma (ADR 0050); o smoke confere o caminho, e não a cadeia.
 status_of() {
-  curl -sS -o "${work_dir}/body" -w '%{http_code}' -b "${jar}" -c "${jar}" "$@"
+  curl -ksS -o "${work_dir}/body" -w '%{http_code}' -b "${jar}" -c "${jar}" "$@"
 }
 
 call_panel() {
   local method="$1" url="$2"
   shift 2
-  curl -sS -o "${work_dir}/body" -D "${headers}" -w '%{http_code}' --max-time 60 -b "${jar}" -c "${jar}" \
+  curl -ksS -o "${work_dir}/body" -D "${headers}" -w '%{http_code}' --max-time 60 -b "${jar}" -c "${jar}" \
     -X "${method}" "$@" "${url}"
 }
 
@@ -130,7 +140,17 @@ write_panel_json() {
 
 download_from() {
   local url="$1"
-  curl -sS -o "${download}" -D "${headers}" -w '%{http_code}' --max-time 60 -b "${jar}" -c "${jar}" "${url}"
+  shift
+  curl -ksS -o "${download}" -D "${headers}" -w '%{http_code}' --max-time 60 -b "${jar}" -c "${jar}" "$@" "${url}"
+}
+
+# WHY: os cookies da origem em https saem com Secure, e o curl não os manda à
+# Lambda, que o smoke chama por http no API Gateway do Floci; vão no cabeçalho,
+# como o navegador os mandaria à mesma origem.
+jar_cookie_header() {
+  local cookies
+  cookies="$(awk -F'\t' '!/^# / && NF >= 7 { printf "%s=%s; ", $6, $7 }' "${jar}")"
+  printf 'Cookie: %s' "${cookies%; }"
 }
 
 header_value() {
@@ -153,16 +173,18 @@ expect_download_headers() {
 }
 
 redirect_of() {
-  curl -sS -o /dev/null -D - -b "${jar}" -c "${jar}" "$@" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p'
+  curl -ksS -o /dev/null -D - -b "${jar}" -c "${jar}" "$@" | tr -d '\r' | sed -n 's/^[Ll]ocation: //p'
 }
 
+# NOTE: sem sessão, /auth/session responde 401 quando o painel e o BFF estão de
+# pé; a primeira compilação do painel pode levar meio minuto.
 wait_until_ready() {
   local attempt
-  for ((attempt = 1; attempt <= 50; attempt++)); do
-    if [[ "$(curl -s -o /dev/null -w '%{http_code}' "${bff}/health")" == 204 ]]; then
+  for ((attempt = 1; attempt <= 30; attempt++)); do
+    if [[ "$(curl -ks -o /dev/null -w '%{http_code}' --max-time 60 "${bff}/auth/session")" == 401 ]]; then
       return 0
     fi
-    sleep 0.2
+    sleep 2
   done
   return 1
 }
@@ -197,10 +219,7 @@ lambda_api_id="$(aws apigatewayv2 get-apis --query "Items[?Name=='local-backoffi
   { fail "o BFF não está implantado no Floci (pnpm nx deploy backoffice-bff)"; exit 1; }
 readonly lambda_bff="${AWS_ENDPOINT_URL}/_aws/execute-api/${lambda_api_id}/\$default"
 
-go build -o "${work_dir}/backoffice-bff" ./cmd/backoffice-bff
-"${work_dir}/backoffice-bff" >"${work_dir}/bff.log" 2>&1 &
-bff_pid=$!
-wait_until_ready || { fail "o BFF não subiu em ${bff}"; exit 1; }
+wait_until_ready || { fail "o painel e o BFF do Floci não respondem em ${bff} (pnpm nx dev backoffice)"; exit 1; }
 
 aws cognito-idp admin-create-user --user-pool-id "${pool_id}" --username "${email}" --message-action SUPPRESS \
   --user-attributes Name=email,Value="${email}" Name=email_verified,Value=true Name=name,Value='BFF Smoke' >/dev/null
@@ -308,23 +327,23 @@ expect "a lista de entradas do workspace novo vem vazia" "$(jq -c .items "${work
 
 readonly lambda_cards_url="${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/cards"
 expect "na Lambda, a lista de quadros responde 200" \
-  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/boards")" 200
+  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/boards" -H "$(jar_cookie_header)")" 200
 expect "na Lambda, a lista traz o quadro criado" "$(jq -r '.items[0].id' "${work_dir}/body")" "${board_id}"
 expect "na Lambda, a lista de processos responde 200" \
-  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/processes")" 200
+  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/processes" -H "$(jar_cookie_header)")" 200
 expect "na Lambda, a lista traz o processo criado" "$(jq -r '.items[0].id' "${work_dir}/body")" "${process_id}"
 expect "na Lambda, a lista de execuções responde 200" \
-  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/runs")" 200
+  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/runs" -H "$(jar_cookie_header)")" 200
 expect "na Lambda, a lista de tarefas responde 200" \
-  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/tasks")" 200
+  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/tasks" -H "$(jar_cookie_header)")" 200
 expect "na Lambda, a lista de entradas externas responde 200" \
-  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/inbound-integrations")" 200
+  "$(call_panel GET "${lambda_bff}/panel-api/v1/workspaces/${workspace_id}/inbound-integrations" -H "$(jar_cookie_header)")" 200
 expect "na Lambda, anexar 500 KB responde 201" \
   "$(write_panel POST "${lambda_cards_url}/${card_id}/attachments" lambda-attachment -H "${json_content_type}" \
-    --data-binary "@${upload_json}")" 201
+    --data-binary "@${upload_json}" -H "$(jar_cookie_header)")" 201
 lambda_attachment_id="$(jq -r .id "${work_dir}/body")"
 expect "na Lambda, baixar o anexo responde 200" \
-  "$(download_from "${lambda_cards_url}/${card_id}/attachments/${lambda_attachment_id}/content")" 200
+  "$(download_from "${lambda_cards_url}/${card_id}/attachments/${lambda_attachment_id}/content" -H "$(jar_cookie_header)")" 200
 expect "na Lambda, o anexo volta com os mesmos bytes" "$(sha256_of "${download}")" "$(sha256_of "${upload}")"
 expect_download_headers "na Lambda"
 
@@ -332,9 +351,9 @@ expect "tirar o anexo pelo BFF responde 204" \
   "$(write_panel DELETE "${cards_url}/${card_id}/attachments/${attachment_id}" attachment-removal)" 204
 
 cp "${jar}" "${work_dir}/before-logout.txt"
-sed -i '/\tbo_id\t/d' "${jar}"
+sed -i "/\t${id_cookie}\t/d" "${jar}"
 expect "sem o ID token, a sessão é renovada" "$(status_of "${bff}/auth/session")" 200
-expect "a renovação regrava o cookie do ID token" "$(grep -c $'\tbo_id\t' "${jar}")" 1
+expect "a renovação regrava o cookie do ID token" "$(grep -c $'\t'"${id_cookie}"$'\t' "${jar}")" 1
 
 expect "sair pedido por outro site é recusado" "$(status_of -X POST -H 'Sec-Fetch-Site: cross-site' "${bff}/auth/logout")" 403
 expect "sair pelo painel responde 200" "$(status_of -X POST -H "Origin: ${PUBLIC_BASE_URL}" "${bff}/auth/logout")" 200
@@ -343,7 +362,7 @@ expect "o sair devolve o endereço do provedor" "${logout_url%%\?*}" "${OIDC_LOG
 expect "depois de sair, /auth/session responde 401" "$(status_of "${bff}/auth/session")" 401
 
 cp "${work_dir}/before-logout.txt" "${jar}"
-sed -i '/\tbo_id\t/d' "${jar}"
+sed -i "/\t${id_cookie}\t/d" "${jar}"
 expect "o refresh token antigo foi revogado" "$(status_of "${bff}/auth/session")" 401
 
 exit "${failed}"

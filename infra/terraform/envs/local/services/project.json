@@ -19,7 +19,9 @@
       "{workspaceRoot}/infra/terraform/modules/service-ecs/*.tf",
       "{workspaceRoot}/infra/terraform/modules/service-eks/*.tf",
       "{workspaceRoot}/infra/terraform/modules/service-route/*.tf",
-      { "runtime": "terraform version -json" }
+      {
+        "runtime": "terraform version -json"
+      }
     ],
     "terraformModuleTests": [
       "{workspaceRoot}/infra/terraform/modules/service-route/*.tf",
@@ -35,7 +37,9 @@
       "{workspaceRoot}/infra/terraform/modules/service-eks/*.tf",
       "{workspaceRoot}/infra/terraform/modules/service-eks/.terraform.lock.hcl",
       "{workspaceRoot}/infra/terraform/modules/service-eks/tests/*.tftest.hcl",
-      { "runtime": "terraform version -json" }
+      {
+        "runtime": "terraform version -json"
+      }
     ]
   },
   "targets": {
@@ -78,7 +82,9 @@
       "inputs": [
         "terraform",
         "{workspaceRoot}/.tflint.hcl",
-        { "runtime": "tflint --version" }
+        {
+          "runtime": "tflint --version"
+        }
       ],
       "dependsOn": ["init"],
       "options": {
@@ -113,7 +119,13 @@
     "apply": {
       "executor": "nx:run-commands",
       "cache": false,
-      "dependsOn": ["init"],
+      "dependsOn": [
+        "init",
+        {
+          "projects": ["run-worker", "activity-worker"],
+          "target": "docker:push-floci"
+        }
+      ],
       "options": {
         "cwd": "{projectRoot}",
         "env": {

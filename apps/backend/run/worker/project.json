@@ -14,10 +14,11 @@
     },
     "docker:run": {
       "executor": "nx:run-commands",
-      "dependsOn": ["docker:build"],
+      "cache": false,
+      "dependsOn": ["docker:push-floci"],
       "options": {
         "cwd": "{workspaceRoot}",
-        "command": "bash tools/container/image.sh run {projectName} --network playground-floci --env-from {projectRoot}/scripts/container-env.sh"
+        "command": "pnpm nx run infra-local-services:apply"
       }
     },
     "docker:push-floci": {

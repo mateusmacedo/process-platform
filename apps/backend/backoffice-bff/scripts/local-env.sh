@@ -13,7 +13,6 @@ contract_value() {
 
 oauth_base_url="$(contract_value platform/cognito-user-pool/oauth-base-url)"
 
-export PORT="${PORT:-4020}"
 export PUBLIC_BASE_URL="$(contract_value backoffice/panel/base-url)"
 export OIDC_ISSUER="$(contract_value platform/cognito-user-pool/issuer)"
 export OIDC_CLIENT_ID="$(contract_value backoffice/cognito-client/id)"

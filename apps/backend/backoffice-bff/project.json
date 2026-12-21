@@ -40,11 +40,13 @@
         "command": "bash tools/container/image.sh push-floci {projectName}"
       }
     },
-    "serve": {
+    "docker:run": {
       "executor": "nx:run-commands",
-      "continuous": true,
+      "cache": false,
+      "dependsOn": ["docker:push-floci"],
       "options": {
-        "command": "bash {projectRoot}/scripts/serve-local.sh"
+        "cwd": "{workspaceRoot}",
+        "command": "pnpm nx run infra-local-backoffice:apply"
       }
     },
     "smoke": {
