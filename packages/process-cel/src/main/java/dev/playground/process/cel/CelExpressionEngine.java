@@ -1,5 +1,9 @@
 package dev.playground.process.cel;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 import dev.cel.common.CelAbstractSyntaxTree;
 import dev.cel.common.CelException;
 import dev.cel.common.CelOptions;
@@ -13,9 +17,6 @@ import dev.cel.parser.CelStandardMacro;
 import dev.cel.runtime.CelRuntime;
 import dev.cel.runtime.CelRuntimeFactory;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Adaptador do {@link ExpressionEngine} com a biblioteca CEL do Java

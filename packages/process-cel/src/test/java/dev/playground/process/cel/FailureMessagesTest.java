@@ -2,9 +2,10 @@ package dev.playground.process.cel;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.junit.jupiter.api.Test;
+
 import dev.cel.common.CelErrorCode;
 import dev.cel.common.CelException;
-import org.junit.jupiter.api.Test;
 
 class FailureMessagesTest {
 

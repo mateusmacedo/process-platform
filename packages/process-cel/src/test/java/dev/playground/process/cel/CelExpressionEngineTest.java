@@ -3,22 +3,24 @@ package dev.playground.process.cel;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.Broken;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.Checked;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.Evaluated;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.Evaluation;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.NotEvaluated;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.Scope;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
-import org.junit.jupiter.params.provider.ValueSource;
 
 class CelExpressionEngineTest {
 
