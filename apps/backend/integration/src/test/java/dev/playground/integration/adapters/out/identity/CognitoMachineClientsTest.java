@@ -2,19 +2,20 @@ package dev.playground.integration.adapters.out.identity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-
-import dev.playground.integration.core.IntegrationError;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.playground.integration.config.IntegrationConfig;
-import dev.playground.integration.core.domain.model.MachineClient;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+
+import dev.playground.integration.config.IntegrationConfig;
+import dev.playground.integration.core.IntegrationError;
+import dev.playground.integration.core.domain.model.MachineClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderAsyncClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.CreateUserPoolClientRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.CreateUserPoolClientResponse;

@@ -1,5 +1,11 @@
 package dev.playground.integration.adapters.out.rest;
 
+import java.util.EnumSet;
+import java.util.Set;
+
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
 import dev.playground.integration.core.domain.model.IntegrationPermission;
 import dev.playground.integration.core.domain.model.PersonId;
 import dev.playground.integration.core.domain.model.WorkspaceGrants;
@@ -7,10 +13,6 @@ import dev.playground.integration.core.domain.model.WorkspaceId;
 import dev.playground.integration.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.RequestScoped;
-import java.util.EnumSet;
-import java.util.Set;
-import org.eclipse.microprofile.jwt.JsonWebToken;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 /**
  * Consulta o {@code access} com o {@code Bearer} da pessoa que fez o pedido

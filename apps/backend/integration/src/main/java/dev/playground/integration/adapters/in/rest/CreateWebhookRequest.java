@@ -1,7 +1,8 @@
 package dev.playground.integration.adapters.in.rest;
 
-import jakarta.validation.constraints.NotNull;
 import java.util.List;
+
+import jakarta.validation.constraints.NotNull;
 
 /**
  * O corpo da criação de uma inscrição. {@code enabled} faltando liga a

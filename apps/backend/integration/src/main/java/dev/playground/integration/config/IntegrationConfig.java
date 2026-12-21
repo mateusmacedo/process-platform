@@ -3,8 +3,10 @@ package dev.playground.integration.config;
 import io.smallrye.config.ConfigMapping;
 
 /**
- * A configuração do serviço, lida num único ponto (ADR 0048): o nome da tabela e
- * o prefixo dos segredos dos webhooks, que vêm do SSM pelo {@code serverless.yml}.
+ * A configuração do serviço, lida num único ponto (ADR 0048): o nome da tabela
+ * e
+ * o prefixo dos segredos dos webhooks, que vêm do SSM pelo
+ * {@code serverless.yml}.
  */
 @ConfigMapping(prefix = "integration")
 public interface IntegrationConfig {
@@ -36,7 +38,10 @@ public interface IntegrationConfig {
 
     String userPoolId();
 
-    /** A base do OAuth do Cognito; o endereço de token é este mais {@code /oauth2/token}. */
+    /**
+     * A base do OAuth do Cognito; o endereço de token é este mais
+     * {@code /oauth2/token}.
+     */
     String oauthBaseUrl();
   }
 }

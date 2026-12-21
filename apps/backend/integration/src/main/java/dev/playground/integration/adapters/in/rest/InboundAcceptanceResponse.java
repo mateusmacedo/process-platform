@@ -1,6 +1,7 @@
 package dev.playground.integration.adapters.in.rest;
 
 import java.time.Instant;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**

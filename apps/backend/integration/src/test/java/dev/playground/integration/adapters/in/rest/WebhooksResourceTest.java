@@ -7,6 +7,10 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.application.service.Scenario;
 import dev.playground.integration.core.domain.model.WebhookId;
 import io.quarkus.test.junit.QuarkusTest;
@@ -14,8 +18,6 @@ import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
 import io.restassured.http.ContentType;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @TestSecurity(user = "p-1")

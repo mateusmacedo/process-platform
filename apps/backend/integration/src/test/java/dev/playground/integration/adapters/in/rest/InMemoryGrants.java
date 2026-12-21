@@ -1,5 +1,8 @@
 package dev.playground.integration.adapters.in.rest;
 
+import java.util.EnumSet;
+import java.util.Set;
+
 import dev.playground.integration.core.domain.model.IntegrationPermission;
 import dev.playground.integration.core.domain.model.PersonId;
 import dev.playground.integration.core.domain.model.WorkspaceGrants;
@@ -8,8 +11,6 @@ import dev.playground.integration.core.domain.port.out.Grants;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.EnumSet;
-import java.util.Set;
 
 /** As permissões que o teste dá à pessoa, no lugar da consulta ao access. */
 @Mock

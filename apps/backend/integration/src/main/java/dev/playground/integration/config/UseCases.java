@@ -1,11 +1,15 @@
 package dev.playground.integration.config;
 
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.util.UUID;
+
 import dev.playground.integration.core.application.service.AcceptInboundMessage;
 import dev.playground.integration.core.application.service.ChangeInboundIntegration;
-import dev.playground.integration.core.application.service.FindActiveInboundClient;
 import dev.playground.integration.core.application.service.ChangeWebhook;
 import dev.playground.integration.core.application.service.CreateInboundIntegration;
 import dev.playground.integration.core.application.service.CreateWebhook;
+import dev.playground.integration.core.application.service.FindActiveInboundClient;
 import dev.playground.integration.core.application.service.ListDeliveries;
 import dev.playground.integration.core.application.service.ListInboundIntegrations;
 import dev.playground.integration.core.application.service.ListInboundReceptions;
@@ -17,21 +21,18 @@ import dev.playground.integration.core.domain.model.IntegrationId;
 import dev.playground.integration.core.domain.model.WebhookId;
 import dev.playground.integration.core.domain.model.WebhookSecret;
 import dev.playground.integration.core.domain.port.out.Grants;
+import dev.playground.integration.core.domain.port.out.InboundAcceptances;
 import dev.playground.integration.core.domain.port.out.InboundIntegrations;
 import dev.playground.integration.core.domain.port.out.InboundReceptions;
 import dev.playground.integration.core.domain.port.out.MachineClients;
 import dev.playground.integration.core.domain.port.out.Receipts;
 import dev.playground.integration.core.domain.port.out.WebhookDeliveries;
 import dev.playground.integration.core.domain.port.out.WebhookSecrets;
-import dev.playground.integration.core.domain.port.out.InboundAcceptances;
 import dev.playground.integration.core.domain.port.out.WebhookSubscriptions;
 import dev.playground.integration.persistence.TableName;
 import dev.playground.integration.persistence.WebhookSecretPrefix;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
-import java.security.SecureRandom;
-import java.time.Clock;
-import java.util.UUID;
 
 /**
  * A raiz de composição: liga os casos de uso do núcleo, que não conhece CDI, às

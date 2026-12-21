@@ -1,5 +1,8 @@
 package dev.playground.integration.adapters.in.rest;
 
+import java.time.Instant;
+import java.util.List;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.application.service.InMemoryInboundIntegrations;
 import dev.playground.integration.core.application.service.InMemoryInboundReceptions;
@@ -19,11 +22,10 @@ import dev.playground.integration.core.domain.port.out.MachineClients;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.time.Instant;
-import java.util.List;
 
 /**
- * As portas da integração de entrada nos testes de rota: os fakes do núcleo para
+ * As portas da integração de entrada nos testes de rota: os fakes do núcleo
+ * para
  * as integrações, as recepções e os app clients. {@code identityDown} faz o
  * provedor de identidade falhar, para testar o 503.
  */

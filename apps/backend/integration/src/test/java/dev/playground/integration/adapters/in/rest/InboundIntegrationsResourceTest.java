@@ -9,12 +9,18 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.domain.model.InboundKind;
 import dev.playground.integration.core.domain.model.InboundReception;
 import dev.playground.integration.core.domain.model.IntegrationId;
 import dev.playground.integration.core.domain.model.IntegrationPermission;
 import dev.playground.integration.core.domain.model.WorkspaceId;
-import java.time.Instant;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
@@ -22,14 +28,11 @@ import io.quarkus.test.security.oidc.OidcSecurity;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
-import java.util.EnumSet;
-import java.util.Map;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /**
  * A API de integrações de entrada: o segredo sai uma vez, a repetição não o
- * devolve, a alteração pede a revisão lida e o provedor de identidade fora do ar
+ * devolve, a alteração pede a revisão lida e o provedor de identidade fora do
+ * ar
  * vira 503 sem detalhe.
  */
 @QuarkusTest

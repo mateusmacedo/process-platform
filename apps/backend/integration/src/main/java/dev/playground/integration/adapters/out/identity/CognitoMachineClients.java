@@ -19,7 +19,8 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.ResourceNot
  *
  * <p>
  * WHY: o fluxo {@code client_credentials} é o único que o sistema de fora usa,
- * e o escopo vem de quem chama, para o núcleo decidir o que cada integração pode.
+ * e o escopo vem de quem chama, para o núcleo decidir o que cada integração
+ * pode.
  */
 @ApplicationScoped
 public class CognitoMachineClients implements MachineClients {

@@ -1,5 +1,8 @@
 package dev.playground.integration.adapters.in.rest;
 
+import java.time.Instant;
+import java.util.List;
+
 import dev.playground.integration.core.application.service.InMemoryWebhooks;
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.DeliveryPage;
@@ -17,13 +20,12 @@ import dev.playground.integration.core.domain.port.out.WebhookSecrets;
 import dev.playground.integration.core.domain.port.out.WebhookSubscriptions;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
-import jakarta.inject.Inject;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.time.Instant;
-import java.util.List;
+import jakarta.inject.Inject;
 
 /**
- * As portas de dados dos testes de rota, sobre o fake em memória do núcleo. Entra
+ * As portas de dados dos testes de rota, sobre o fake em memória do núcleo.
+ * Entra
  * no lugar dos adaptadores do DynamoDB e do Secrets Manager; o teste do Floci
  * cobre os adaptadores reais.
  */
@@ -39,8 +41,10 @@ public class InMemoryWebhookStore
   private final InMemoryWebhooks store = new InMemoryWebhooks();
 
   /**
-   * WHY: a criação de integração de entrada grava o recibo no fake do armazenamento
-   * de integrações, e a repetição precisa achá-lo pela mesma porta {@code Receipts}.
+   * WHY: a criação de integração de entrada grava o recibo no fake do
+   * armazenamento
+   * de integrações, e a repetição precisa achá-lo pela mesma porta
+   * {@code Receipts}.
    */
   @Inject
   InMemoryInboundStore inbound;

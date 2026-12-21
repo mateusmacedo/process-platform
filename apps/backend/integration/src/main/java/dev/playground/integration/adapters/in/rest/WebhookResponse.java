@@ -1,14 +1,17 @@
 package dev.playground.integration.adapters.in.rest;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import dev.playground.integration.core.domain.model.WebhookEvent;
-import dev.playground.integration.core.domain.model.WebhookSecret;
-import dev.playground.integration.core.domain.model.WebhookSubscription;
 import java.time.Instant;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import dev.playground.integration.core.domain.model.WebhookEvent;
+import dev.playground.integration.core.domain.model.WebhookSecret;
+import dev.playground.integration.core.domain.model.WebhookSubscription;
+
 /**
- * A inscrição na API. O {@code secret} só existe na resposta da criação, e só na
+ * A inscrição na API. O {@code secret} só existe na resposta da criação, e só
+ * na
  * primeira vez: o campo some das outras respostas (ADR 0048).
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)

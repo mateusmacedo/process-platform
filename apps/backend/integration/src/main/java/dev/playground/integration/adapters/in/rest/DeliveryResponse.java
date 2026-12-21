@@ -1,8 +1,10 @@
 package dev.playground.integration.adapters.in.rest;
 
-import dev.playground.integration.core.domain.model.WebhookDelivery;
 import java.time.Instant;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.integration.core.domain.model.WebhookDelivery;
 
 /**
  * Uma entrega na API: o estado da última tentativa, sem o corpo enviado. Os

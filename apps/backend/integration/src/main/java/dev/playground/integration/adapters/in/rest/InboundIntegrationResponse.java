@@ -1,14 +1,17 @@
 package dev.playground.integration.adapters.in.rest;
 
+import java.time.Instant;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
+
 import dev.playground.integration.core.domain.model.InboundDefinition;
 import dev.playground.integration.core.domain.model.InboundIntegration;
 import dev.playground.integration.core.domain.model.InboundKind;
 import dev.playground.integration.core.domain.model.InboundTarget;
-import java.time.Instant;
 
 /**
- * A integração de entrada na API. {@code clientSecret} e {@code tokenUrl} só saem
+ * A integração de entrada na API. {@code clientSecret} e {@code tokenUrl} só
+ * saem
  * na resposta da criação, e só na primeira vez: a repetição com a mesma chave
  * não os devolve (ADR 0048).
  */

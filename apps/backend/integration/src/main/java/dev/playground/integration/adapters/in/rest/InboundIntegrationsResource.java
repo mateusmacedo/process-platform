@@ -1,6 +1,11 @@
 package dev.playground.integration.adapters.in.rest;
 
-import dev.playground.rest.errors.ErrorResponse;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
 
 import dev.playground.integration.config.IntegrationConfig;
 import dev.playground.integration.core.application.service.ChangeInboundIntegration;
@@ -11,6 +16,7 @@ import dev.playground.integration.core.application.service.RemoveInboundIntegrat
 import dev.playground.integration.core.domain.model.InboundKind;
 import dev.playground.integration.core.domain.model.IntegrationId;
 import dev.playground.integration.core.domain.model.WorkspaceId;
+import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
 import jakarta.validation.Valid;
@@ -26,13 +32,6 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
 
 /**
  * As integrações de entrada do workspace, administradas por quem tem
@@ -70,8 +69,8 @@ public class InboundIntegrationsResource {
 
   @GET
   @APIResponse(responseCode = "200", description = "Lista",
-      content = @Content(schema = @Schema(
-          implementation = InboundIntegrationsResponse.class)))
+      content = @Content(
+          schema = @Schema(implementation = InboundIntegrationsResponse.class)))
   @APIResponse(responseCode = "403", description = "Sem permissão",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
@@ -83,16 +82,17 @@ public class InboundIntegrationsResource {
             .toList()));
   }
 
-  /** 201 com o segredo e o endereço de token, uma vez; a repetição não os devolve. */
+  /**
+   * 201 com o segredo e o endereço de token, uma vez; a repetição não os devolve.
+   */
   @POST
   @Consumes(MediaType.APPLICATION_JSON)
-  @APIResponse(responseCode = "201",
-      headers = {@Header(ref = RestHeaders.ETAG),
-          @Header(ref = RestHeaders.LOCATION)},
+  @APIResponse(responseCode = "201", headers = {@Header(ref = RestHeaders.ETAG),
+      @Header(ref = RestHeaders.LOCATION)},
       description = "Integração criada; o segredo e o endereço de token saem"
           + " só nesta resposta, e a repetição com a mesma chave não os devolve",
-      content = @Content(schema = @Schema(
-          implementation = InboundIntegrationResponse.class)))
+      content = @Content(
+          schema = @Schema(implementation = InboundIntegrationResponse.class)))
   @APIResponse(responseCode = "400", description = "Entrada inválida",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
@@ -141,19 +141,17 @@ public class InboundIntegrationsResource {
   @PATCH
   @Path("/{integrationId}")
   @Consumes(MediaType.APPLICATION_JSON)
-  @APIResponse(responseCode = "200",
-      headers = @Header(ref = RestHeaders.ETAG),
+  @APIResponse(responseCode = "200", headers = @Header(ref = RestHeaders.ETAG),
       description = "Integração alterada, com a revisão nova no ETag",
-      content = @Content(schema = @Schema(
-          implementation = InboundIntegrationResponse.class)))
+      content = @Content(
+          schema = @Schema(implementation = InboundIntegrationResponse.class)))
   @APIResponse(responseCode = "400", description = "Entrada inválida",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "403", description = "Sem permissão",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "404",
-      description = "Não existe no workspace",
+  @APIResponse(responseCode = "404", description = "Não existe no workspace",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
@@ -194,8 +192,7 @@ public class InboundIntegrationsResource {
   @APIResponse(responseCode = "403", description = "Sem permissão",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "404",
-      description = "Não existe no workspace",
+  @APIResponse(responseCode = "404", description = "Não existe no workspace",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409", description = "Chave reusada",
@@ -228,16 +225,16 @@ public class InboundIntegrationsResource {
   @Path("/{integrationId}/receptions")
   @APIResponse(responseCode = "200",
       description = "Página das recepções, da mais recente",
-      content = @Content(schema = @Schema(
-          implementation = InboundReceptionsResponse.class)))
+      content = @Content(
+          schema = @Schema(implementation = InboundReceptionsResponse.class)))
   @APIResponse(responseCode = "400", description = "Entrada inválida",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "403", description = "Sem permissão",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "404",
-      description = "Não existe no workspace", content = @Content(
+  @APIResponse(responseCode = "404", description = "Não existe no workspace",
+      content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<InboundReceptionsResponse> receptions(
       @RestPath String workspaceId, @RestPath String integrationId,
@@ -248,7 +245,10 @@ public class InboundIntegrationsResource {
         cursor)).map(InboundReceptionsResponse::of);
   }
 
-  /** WHY: o padrão do serviço é ligada, como nos webhooks; faltar o campo não é recusa. */
+  /**
+   * WHY: o padrão do serviço é ligada, como nos webhooks; faltar o campo não é
+   * recusa.
+   */
   private static boolean enabledOrDefault(
       CreateInboundIntegrationRequest request) {
     return request.enabled() == null || request.enabled();
@@ -260,7 +260,8 @@ public class InboundIntegrationsResource {
   }
 
   /**
-   * WHY: o caminho relativo vai como texto, do jeito das outras rotas da plataforma;
+   * WHY: o caminho relativo vai como texto, do jeito das outras rotas da
+   * plataforma;
    * a URI resolvida pelo runtime sai com o endereço interno, atrás do gateway.
    */
   private static String location(WorkspaceId workspace,

@@ -1,11 +1,14 @@
 package dev.playground.integration.adapters.out.persistence;
 
-import io.quarkus.test.junit.QuarkusTestProfile;
 import java.util.Map;
 
+import io.quarkus.test.junit.QuarkusTestProfile;
+
 /**
- * Aponta o DynamoDB e o Secrets Manager para o Floci, com credenciais fictícias,
- * e tira o fake em memória da descoberta de beans. A tabela e o prefixo são os que
+ * Aponta o DynamoDB e o Secrets Manager para o Floci, com credenciais
+ * fictícias,
+ * e tira o fake em memória da descoberta de beans. A tabela e o prefixo são os
+ * que
  * a camada de dados publica no SSM do stage local.
  */
 public class FlociProfile implements QuarkusTestProfile {

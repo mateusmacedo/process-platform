@@ -1,7 +1,8 @@
 package dev.playground.integration.floci;
 
-import io.quarkus.test.junit.QuarkusTestProfile;
 import java.util.Map;
+
+import io.quarkus.test.junit.QuarkusTestProfile;
 
 /**
  * Aponta o DynamoDB e o Cognito para o Floci, com credenciais fictícias, e põe

@@ -5,8 +5,20 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.ActiveInboundClient;
 import dev.playground.integration.core.domain.model.InboundAcceptance;
@@ -25,15 +37,6 @@ import dev.playground.integration.persistence.DynamoInboundReceptions;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
@@ -42,8 +45,10 @@ import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 
 /**
  * A aceitação de uma mensagem de entrada contra a tabela do Floci: a outbox, a
- * recepção e a chave do remetente na mesma transação, e a repetição idempotente.
- * Workspace, integração e remetente são deste teste; a limpeza apaga só o que ele
+ * recepção e a chave do remetente na mesma transação, e a repetição
+ * idempotente.
+ * Workspace, integração e remetente são deste teste; a limpeza apaga só o que
+ * ele
  * gravou.
  */
 @QuarkusTest
