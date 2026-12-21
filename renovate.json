@@ -89,9 +89,10 @@
     },
     {
       "customType": "regex",
-      "description": "Imagens oficiais do Temporal espelhadas no ECR do Floci, fixadas por tag e digest no env temporal, cada uma marcada com `# renovate:` na linha de cima.",
+      "description": "Imagens oficiais espelhadas no ECR do Floci, fixadas por tag e digest nos envs temporal (o Temporal) e backoffice (o Node do painel em desenvolvimento), cada uma marcada com `# renovate:` na linha de cima.",
       "managerFilePatterns": [
-        "/^infra/terraform/envs/local/temporal/images\\.auto\\.tfvars$/"
+        "/^infra/terraform/envs/local/temporal/images\\.auto\\.tfvars$/",
+        "/^infra/terraform/envs/local/backoffice/images\\.auto\\.tfvars$/"
       ],
       "matchStrings": [
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n\\w+ = \"[^:\"]+:(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""

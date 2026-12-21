@@ -1,0 +1,93 @@
+mock_provider "aws" {
+  override_data {
+    target = data.aws_region.current
+    values = { region = "us-east-1" }
+  }
+
+  mock_data "aws_iam_policy_document" {
+    defaults = { json = "{\"Version\":\"2012-10-17\",\"Statement\":[]}" }
+  }
+}
+
+variables {
+  name               = "backoffice"
+  cluster_arn        = "arn:aws:ecs:us-east-1:000000000000:cluster/playground-local"
+  vpc_id             = "vpc-123"
+  subnet_ids         = ["subnet-1", "subnet-2"]
+  security_group_ids = ["sg-1"]
+  image              = "000000000000.dkr.ecr.us-east-1.localhost:4566/playground-backoffice-dev:24-bookworm-slim-57701ab7c5e9"
+  ecr_repository_arn = "arn:aws:ecr:us-east-1:000000000000:repository/playground-backoffice-dev"
+  host_path          = "/home/dev/playground"
+  working_directory  = "apps/frontend/backoffice"
+  user               = "1000:1000"
+  command            = ["node_modules/.bin/next", "dev", "-H", "0.0.0.0"]
+  environment        = { BFF_URL = "http://backoffice-bff.local.playground.internal:8080" }
+}
+
+run "mounts_the_host_workspace" {
+  command = plan
+
+  assert {
+    condition     = one(aws_ecs_task_definition.this.volume).host_path == "/home/dev/playground"
+    error_message = "A tarefa monta o repositório do host."
+  }
+
+  assert {
+    condition     = jsondecode(aws_ecs_task_definition.this.container_definitions)[0].mountPoints[0].containerPath == "/home/dev/playground"
+    error_message = "O repositório fica no mesmo caminho dentro do container."
+  }
+
+  assert {
+    condition     = jsondecode(aws_ecs_task_definition.this.container_definitions)[0].workingDirectory == "/home/dev/playground/apps/frontend/backoffice"
+    error_message = "O servidor roda na pasta do projeto."
+  }
+
+  assert {
+    condition     = jsondecode(aws_ecs_task_definition.this.container_definitions)[0].user == "1000:1000"
+    error_message = "O servidor roda com o UID:GID do host."
+  }
+
+  assert {
+    condition     = contains(jsondecode(aws_ecs_task_definition.this.container_definitions)[0].environment, { name = "PORT", value = "8080" })
+    error_message = "A porta do servidor vai em PORT."
+  }
+}
+
+run "one_server_at_a_time_behind_the_alb" {
+  command = plan
+
+  assert {
+    condition     = aws_ecs_task_definition.this.requires_compatibilities == toset(["EC2"]) && aws_ecs_service.this.launch_type == "EC2"
+    error_message = "A tarefa é EC2: definição Fargate não aceita volume do host."
+  }
+
+  assert {
+    condition     = aws_ecs_service.this.deployment_minimum_healthy_percent == 0 && aws_ecs_service.this.deployment_maximum_percent == 100
+    error_message = "Na troca, o servidor velho para antes do novo."
+  }
+
+  assert {
+    condition     = aws_lb_target_group.this.target_type == "ip" && aws_lb_target_group.this.port == 8080
+    error_message = "O target group aponta para o IP da tarefa, na porta do servidor."
+  }
+}
+
+run "refuses_a_relative_host_path" {
+  command = plan
+
+  variables {
+    host_path = "playground"
+  }
+
+  expect_failures = [var.host_path]
+}
+
+run "refuses_a_user_name" {
+  command = plan
+
+  variables {
+    user = "node"
+  }
+
+  expect_failures = [var.user]
+}
