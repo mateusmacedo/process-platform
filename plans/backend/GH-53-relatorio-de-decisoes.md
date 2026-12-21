@@ -43,3 +43,38 @@ Cada entrada traz a questão, as opções com o que cada uma ganha e perde, a es
 
 - **Pedido**: validar o desenho de partida (BFF em modo HTTP no ECS do Floci, sem ALB, com nome no Cloud Map; painel em `next dev` numa tarefa ECS com o repositório montado, atrás de um listener HTTP do ALB na 3000; dono do listener; ADR).
 - **Retorno, com as fontes que ele citou**: (1) o BFF no ECS é Terraform em L4, mesmo binário, Lambda segue como destino (ADR 0004, 0008, 0009); o Cloud Map entra como opção desligada do `service-ecs`, no padrão do `temporal-server`; o env `services` cobraria os `*/api/base-url` antes das APIs existirem na ordem de implantação, então o BFF pede um env próprio de L4, aplicado depois dos deploys, como o `temporal`; o `parameter_host` troca o endereço em todas as variáveis, e o BFF precisa do endereço do navegador no `OIDC_ISSUER` e no logout e do da rede dos containers no resto; o SG dos serviços só aceita o ALB, e a ligação painel para BFF pede regra entre serviços em L1. (2) Listener HTTP com forward é o `terraform:S5332` que o ADR 0014 fechou; recomendação dele: HTTPS na 3000 com o certificado de `localhost` do L1, com a origem em `https://localhost:3000`; o painel em `next dev` não é artefato de L3 e fica como modo de desenvolvimento num ADR novo; o Fargate real provavelmente recusa volume do host ([NÃO VERIFICADO] pelo agente), então um módulo local à parte, e não opções no `service-ecs`; o `/` responde redirecionamento, falta o path de saúde. (3) Listener em L1 e regra em L4 pelo `service-route`, que hoje fixa listener e path. (4) ADR novo ("ambiente de desenvolvimento inteiro no Floci"), mudando os ADRs 0045, 0008, 0023, 0021, 0006, 0009, 0004 e, se o HTTP ficar, o 0014. Riscos: o `reuseExistingServer` do Playwright reutilizaria o painel do Floci; o SSE pelo ALB sem prova; o registro morto do Cloud Map; o `node_modules` do host com imagem glibc.
+
+### Origem do painel e caminho do navegador até ele (20/12/2026, 22:33)
+
+- **Questão**: como o navegador do host chega ao painel numa tarefa do ECS do Floci.
+- **Opções**: 1) listener HTTPS do ALB na porta 3000, em L1, com o certificado de `localhost` que o `platform` já importa, e a porta publicada no compose; ganha: o caminho é o da AWS (ALB na frente da tarefa) e atende o ADR 0014; perde: a origem passa a `https://localhost:3000`, o que muda o `backoffice/panel/base-url`, o callback e o logout do Cognito e os cookies do BFF (`__Host-` e `Secure`), e pede aceitar o certificado autoassinado no navegador, no Playwright local e no MCP `next-devtools`; risco: o ALB do Floci guardar o SSE em buffer (sem prova); voltar atrás: tirar o listener e a porta e devolver o `base-url`. 2) `FLOCI_SERVICES_ECS_PUBLISH_AWSVPC_PORTS_TO_HOST=true`; ganha: a origem `http://localhost:3000` sem listener; perde: a flag vale para todas as tarefas, e o `run-worker` e o `activity-worker` publicam os dois a 8080 (`describe-task-definition`: `containerPort` 8080), então um deles não sobe, e todo serviço futuro precisa de porta própria no host; risco: o deploy 100/200 travar na porta presa; voltar atrás: desligar a flag. 3) listener HTTP com forward; perde: é o `terraform:S5332` que o ADR 0014 fechou, e a análise do Sonar o reprovaria.
+- **Escolhida**: 1. A prova confere o login, o SSE por mais de 30 s, o hot reload e o certificado antes de qualquer Terraform.
+- **Fonte**: retorno do agente `architecture`; ADR 0014; `docs/services/ecs.md` do Floci 2.6.0 ("Only one task at a time can reserve each stable port"); `aws ecs describe-task-definition` dos dois workers.
+
+### Onde mora a tarefa do painel em desenvolvimento (20/12/2026, 22:33)
+
+- **Questão**: o painel em `next dev` precisa do repositório montado do host.
+- **Opções**: 1) módulo Terraform só do ambiente local, usado por um env de L4 próprio; ganha: os envs de nuvem não herdam opção que a AWS recusa; perde: um módulo a mais. 2) opções no `service-ecs`; perde: o Fargate não aceita volume do host, e a opção ficaria disponível onde não funciona.
+- **Escolhida**: 1.
+- **Fonte**: documentação do Amazon ECS, parâmetros da definição de tarefa ("For Amazon ECS tasks that are hosted on Amazon EC2 instances, you can use the optional `host` parameter and a `sourcePath`"); `infra/terraform/AGENTS.md`.
+
+### BFF em container antes da borda (20/12/2026, 22:33)
+
+- **Questão**: o ADR 0045 diz que a imagem, o ECR e o serviço ECS do BFF nascem junto com a borda (L5), e não antes; a #53 precisa do BFF em modo HTTP dentro do Floci já, porque a Lambda não serve `/access/*` nem o SSE.
+- **Opções**: 1) antecipar a imagem e o serviço ECS do BFF, em L4, só no ambiente local, com ADR novo que revê o 0045; ganha: o painel inteiro funciona sem nada no host; perde: um runtime a mais do BFF para manter antes da borda; voltar atrás: apagar o env e a imagem, o painel volta a depender do BFF no host. 2) manter o 0045 e ficar com a Lambda; perde: a gestão de acesso e o tempo real do painel deixam de funcionar no ambiente local. 3) manter o BFF no host como exceção; perde: contraria a definição do mantenedor.
+- **Escolhida**: 1.
+- **Fonte**: ADR 0045; `apps/backend/backoffice-bff/serverless.yml` e `README.md`.
+
+### Forma da entrega (20/12/2026, 22:33)
+
+- **Questão**: a #53 junta infraestrutura nova, retirada de alvos e uma checagem mecânica que só passa depois da retirada.
+- **Opções**: 1) três sub-issues da #53 (`--parent 53`), um PR cada, na ordem: (a) o BFF em container e o painel no Floci, com o ADR; (b) a retirada dos alvos e dos guias do host, com os smokes e o e2e local; (c) a rule `floci-only`, a checagem no `pnpm lint` e no CI e o hook; ganha: PRs menores, cada um com a esteira inteira e sem passar de 100 commits; perde: três rodadas de esteira. 2) um PR só; perde: um PR enorme, e a checagem não passa enquanto os alvos existem.
+- **Escolhida**: 1, nas issues [#63](https://github.com/mateusmacedo/process-platform/issues/63), [#64](https://github.com/mateusmacedo/process-platform/issues/64) e [#65](https://github.com/mateusmacedo/process-platform/issues/65). Esta worktree fica com a #63, na branch `feat/GH-63-bff-and-panel-on-floci`; o plano e este relatório cobrem as três.
+- **Fonte**: rule `github-tracking` (limite de 100 commits por PR); retorno do revisor.
+
+### Correção: as partes sem issue mãe (20/12/2026, 22:34)
+
+- **O que houve**: as três issues nasceram com `--parent 53`, como sub-issues da #53. A rule `github-tracking` diz que "o trabalho transversal fica só com a milestone, sem issue mãe".
+- **Opções**: 1) tirar a relação de mãe (`removeSubIssue`) e ligar as partes pela dependência, a #64 bloqueada pela #63 e a #65 pela #64 (`addBlockedBy`), com a #53 citada no corpo de cada uma e fechada à mão, com comentário, quando a #65 entrar na `main`; ganha: segue a rule; perde: o GitHub não mostra o progresso da #53 pelas sub-issues. 2) manter as sub-issues; perde: contraria a rule.
+- **Escolhida**: 1. Conferido: a #53 ficou com 0 sub-issues, e as dependências foram criadas.
+- **Fonte**: rule `github-tracking`, seção "Labels, milestones e PRs".
