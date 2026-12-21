@@ -1,8 +1,9 @@
 package dev.playground.process.graph.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.List;
 import java.util.Objects;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * A semântica de execução dos tipos de nó (ADR 0039), na mesma regra do

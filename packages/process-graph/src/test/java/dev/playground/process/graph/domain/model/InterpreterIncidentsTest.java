@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
 
 class InterpreterIncidentsTest {
@@ -197,7 +198,10 @@ class InterpreterIncidentsTest {
     return graph(nodes, edges);
   }
 
-  /** A aprovação {@code a}, com o aprovado em {@code yes} e o rejeitado em {@code no}. */
+  /**
+   * A aprovação {@code a}, com o aprovado em {@code yes} e o rejeitado em
+   * {@code no}.
+   */
   private static Graph verdicts() {
     return graph(
         List.of(node("s", NodeKind.START), node("a", NodeKind.APPROVAL),

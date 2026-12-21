@@ -10,12 +10,14 @@ import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import dev.playground.process.graph.domain.model.ActivityProblem.Code;
-import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.process.graph.domain.model.ActivityProblem.Code;
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
 
 class ActivityRulesTest {
 

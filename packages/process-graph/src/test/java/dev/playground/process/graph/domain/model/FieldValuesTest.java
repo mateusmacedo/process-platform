@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -175,7 +176,7 @@ class FieldValuesTest {
 
   @Test
   void trimsAsTheEditorDoes() {
-    assertEquals("a b", Names.trim(" \t a b ﻿ "));
+    assertEquals("a b", Names.trim(" \t a b﻿ "));
     assertEquals("", Names.trim("   "));
     assertTrue(Names.isBlank(null));
     assertTrue(Names.isBlank(" "));

@@ -3,10 +3,11 @@ package dev.playground.process.graph.domain.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * Conduz uma execução nos testes: inicia, aplica acontecimentos e guarda o

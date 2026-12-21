@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 class InterpreterSignalsTest {
@@ -245,7 +246,9 @@ class InterpreterSignalsTest {
     assertEquals(RunRefusal.UNKNOWN_EVENT, run.refuse(raise("h", "other")));
   }
 
-  /** Espera por evento com uma tarefa em cada saída: {@code ok} e {@code late}. */
+  /**
+   * Espera por evento com uma tarefa em cada saída: {@code ok} e {@code late}.
+   */
   private static Graph waitFor(Node wait) {
     return graph(
         List.of(node("s", NodeKind.START), wait, task("ok"), task("late"),

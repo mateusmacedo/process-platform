@@ -2,9 +2,10 @@ package dev.playground.process.graph.domain.model;
 
 import static dev.playground.process.graph.domain.model.TestGraphs.node;
 
-import dev.playground.process.graph.domain.port.out.ActivityTypes;
 import java.util.ArrayList;
 import java.util.List;
+
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
 
 /**
  * As duas atividades iniciais do catálogo, como {@code packages/contracts}

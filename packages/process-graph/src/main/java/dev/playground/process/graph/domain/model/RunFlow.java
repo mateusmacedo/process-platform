@@ -1,6 +1,5 @@
 package dev.playground.process.graph.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -10,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * O trabalho de um passo da execução, como o {@code engine-flow.ts} do

@@ -1,11 +1,12 @@
 package dev.playground.process.graph.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine.Scope;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Scope;
 
 /**
  * O "para cada" na execução (ADR 0041): na chegada, lê a lista da fonte e

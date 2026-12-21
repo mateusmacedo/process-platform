@@ -1,11 +1,12 @@
 package dev.playground.process.graph.domain.port.out;
 
-import dev.playground.process.graph.domain.model.ActivityRef;
-import dev.playground.process.graph.domain.model.ActivityType;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+
+import dev.playground.process.graph.domain.model.ActivityRef;
+import dev.playground.process.graph.domain.model.ActivityType;
 
 /**
  * O catálogo das atividades da tarefa automatizada e do envio de mensagem

@@ -1,14 +1,15 @@
 package dev.playground.process.graph.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ActivityTypes;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine.Scope;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.playground.process.graph.domain.port.out.ActivityTypes;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Scope;
 
 /**
  * A tarefa automatizada e o envio de mensagem, os blocos que guardam uma
