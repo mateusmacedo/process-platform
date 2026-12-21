@@ -23,9 +23,9 @@ Precisamos de camadas com dono, escopo e proibições claros, de uma regra de pr
 | **L5 edge**        | Terraform                                                                                          | CloudFront, domínios, mapeamentos de API, WAF.                                                                                                                          | Recursos de serviço.                                                                 |
 | **L6 verificação** | Nx e CI                                                                                            | Smoke tests e `contract:check`.                                                                                                                                         | -                                                                                    |
 
-O **frontend Next** é um serviço de L4 (Lambda `webApps` ou container). O CloudFront fica em L5, e os assets estáticos ficam em um bucket de L2.
+O **frontend Next** é um serviço de L4 (Lambda `webApps` ou container). O CloudFront fica em L5, e os assets estáticos ficam em um bucket de L2. No ambiente local, o painel em desenvolvimento (`next dev`) é uma tarefa ECS do Terraform `backoffice` (L4), com o repositório do host montado: um modo de desenvolvimento, e não um artefato de L3. O listener HTTPS do ALB na 3000, a origem do painel, é de L1, e a regra dele é do `backoffice` ([ADR 0050](./0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)).
 
-**Exceção: o BFF** (acrescentada em 2026-11-29). Um BFF chama, em tempo de execução, as APIs de domínio do frontend que ele serve, com o `Bearer` da pessoa logada ([ADR 0021](./0021-identidade-com-cognito-e-servico-access.md), rule `services-bff`). O endereço da API chega pelo SSM, publicado pelo `serverless.yml` dela ([ADR 0004](./0004-serverless-e-terraform.md)), e por isso a API é implantada antes do BFF. As APIs de domínio continuam sem chamar umas às outras: o que duas compartilham mora em L2.
+**Exceção: o BFF** (acrescentada em 2026-11-29). Um BFF chama, em tempo de execução, as APIs de domínio do frontend que ele serve, com o `Bearer` da pessoa logada ([ADR 0021](./0021-identidade-com-cognito-e-servico-access.md), rule `services-bff`). O endereço da API chega pelo SSM, publicado pelo `serverless.yml` dela ([ADR 0004](./0004-serverless-e-terraform.md)), e por isso a API é implantada antes do BFF; o BFF em modo HTTP do ambiente local (Terraform `backoffice`, L4) lê o endereço de cada API do mesmo jeito e é aplicado depois dos deploys ([ADR 0050](./0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)). As APIs de domínio continuam sem chamar umas às outras: o que duas compartilham mora em L2.
 
 ### Precedência
 
@@ -77,19 +77,19 @@ O **frontend Next** é um serviço de L4 (Lambda `webApps` ou container). O Clou
 - `dev` para `homolog`: por **tag de release candidate**.
 - `homolog` para `prod`: por **tag de release**, com **aprovação** no environment do GitHub.
 - O artefato promovido é o **mesmo** (a imagem com a tag `sha-<commit>`, ou o zip). Por ambiente rodam só o `plan` e o `apply`.
-- No Floci a ordem é a mesma, com o target `local:provision`. Hoje ele encadeia `infra-local:up`, L1 (`infra-local-platform`, com o smoke do Cognito), L2 (`infra-local-data`), L4 (`infra-local-temporal`, o servidor do Temporal, e depois `infra-local-services`, os workers que dependem dele, a exceção do [ADR 0029](./0029-motor-de-execucao-temporal-auto-hospedado.md)) e L6 (smoke do ALB). L3, o push das imagens dos workers e o espelho das imagens do Temporal, roda antes do `local:provision`, fora dele ([guia de ordem de implantação](../guides/ordem-de-implantacao.md)), e L5 entra quando existir.
+- No Floci a ordem é a mesma, com o target `local:provision`. Hoje ele encadeia `infra-local:up`, L1 (`infra-local-platform`, com o smoke do Cognito), L2 (`infra-local-data`), L4 (`infra-local-temporal`, o servidor do Temporal, e depois `infra-local-services`, os workers que dependem dele, a exceção do [ADR 0029](./0029-motor-de-execucao-temporal-auto-hospedado.md)) e L6 (smoke do ALB). O `infra-local-backoffice` (L4) fica fora do `local:provision`, porque lê o endereço das APIs que o Serverless publica: roda depois dos deploys, com o próprio smoke. L3, o push das imagens dos workers e o espelho das imagens do Temporal, roda antes do `local:provision`, fora dele ([guia de ordem de implantação](../guides/ordem-de-implantacao.md)), e L5 entra quando existir.
 - **Gate entre fases**: cada fase checa os parâmetros SSM de que precisa e falha cedo, listando o que falta.
 
 ### Nx
 
-- Projetos `infra-<stage>-{bootstrap,platform,data,temporal,services,edge}`, com `plan` e `apply` **sem cache**.
-- As `implicitDependencies` (L2 para L1, L4 para L2, o `services` para o `temporal`, L5 para L4) servem **só** para o grafo e o `affected`.
+- Projetos `infra-<stage>-{bootstrap,platform,data,temporal,services,edge}`, com `plan` e `apply` **sem cache**, e o `infra-local-backoffice`, só do ambiente local.
+- As `implicitDependencies` (L2 para L1, L4 para L2, o `services` para o `temporal`, o `backoffice` para o `platform`, L5 para L4) servem **só** para o grafo e o `affected`.
 - O `nx deploy` local **nunca** aplica infraestrutura como dependência.
 - A ordem de `apply` fica **explícita** no workflow de CI e no `local:provision`.
 
 ## Consequências
 
 - **Ganhos**: a ordem de criação e de destruição é uma tabela, e não conhecimento tácito; dependência só para camadas de número menor impede ciclos; o `local` ensaia a mesma ordem da produção.
-- **Hoje**: **parcialmente implementado.** Existe o Terraform local ([ADR 0011](./0011-estrutura-profissional-do-terraform.md)): `infra-local-platform` (L1), `infra-local-data` (L2, com as tabelas do `access` e do `board` e o bucket dos anexos do `board`) e `infra-local-services` (L4), o `local:provision` e o gate do contrato SSM no plan do `services`. Continuam alvo: L0 e L5, os projetos `infra-<stage>-*` dos stages de nuvem e o `contract:check`. O bucket de uploads e a fila `sample-events` seguem no seed do `infra/local`.
+- **Hoje**: **parcialmente implementado.** Existe o Terraform local ([ADR 0011](./0011-estrutura-profissional-do-terraform.md)): `infra-local-platform` (L1), `infra-local-data` (L2, com as tabelas do `access` e do `board` e o bucket dos anexos do `board`), `infra-local-services` (L4) e `infra-local-backoffice` (L4, o BFF em modo HTTP e o painel em desenvolvimento), o `local:provision` e o gate do contrato SSM no plan do `services` e do `backoffice`. Continuam alvo: L0 e L5, os projetos `infra-<stage>-*` dos stages de nuvem e o `contract:check`. O bucket de uploads e a fila `sample-events` seguem no seed do `infra/local`.
 - **Custos**: o registro de faixas de prioridade do ALB e o catálogo de parâmetros SSM precisam de manutenção e de um dono.
 - **Gatilho de revisão**: um recurso que não caiba em nenhuma camada, ou uma dependência que exija apontar para uma camada de número maior.

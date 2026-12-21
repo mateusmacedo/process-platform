@@ -18,6 +18,7 @@ module "ecs" {
 ```
 
 - O container recebe `PORT` e as variáveis de `environment`.
+- Com `service_discovery_namespace` (o namespace privado do Cloud Map da plataforma), cada tarefa se registra com o próprio endereço, e outro serviço a chama pelo nome; a saída `service_discovery_address` dá `<name>.<namespace>:<porta>`. É o caminho do serviço sem ALB que outro serviço chama, como o `backoffice-bff` do env `backoffice`, que o painel chama ([ADR 0050](../../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)).
 - Deploy com `minimum 100%`, `maximum 200%` e circuit breaker com rollback.
 - Sem NAT, a task em subnet pública precisa de `assign_public_ip = true` para baixar a imagem.
 - No Floci a task é um container real; o Floci registra o endereço do container no target group, e o `awslogs` chega ao CloudWatch Logs emulado.

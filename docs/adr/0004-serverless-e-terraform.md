@@ -18,7 +18,7 @@ Precisamos de três coisas: uma regra que dê a resposta sem debate, um contrato
 | **Terraform**               | A plataforma (rede, ECR, clusters ECS e EKS, EC2 e ASG, ALB, CloudFront, Cognito, RDS e IAM base), tudo que guarda dado ou é compartilhado, e os backends em container. |
 | **Serverless Framework v4** | As funções Lambda de cada serviço e os eventos que as disparam.                                                                                                         |
 
-Nos destinos de container, os recursos do serviço ficam em módulo Terraform (ou chart), e não no `serverless.yml`. Cada recurso tem **um único dono**.
+Nos destinos de container, os recursos do serviço ficam em módulo Terraform (ou chart), e não no `serverless.yml`. Cada recurso tem **um único dono**. O frontend em container de desenvolvimento do ambiente local (o painel em `next dev` numa tarefa ECS, módulo `dev-server-ecs`) segue a mesma regra: é do Terraform ([ADR 0050](./0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)).
 
 ### 2. Regra de dono, aplicada em ordem
 
