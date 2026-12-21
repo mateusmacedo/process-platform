@@ -132,7 +132,7 @@ store := dynamostore.New(dynamodb.NewFromConfig(cfg), os.Getenv("TABLE_NAME"))
 
 | Onde roda | Como chega ao Floci |
 | --- | --- |
-| `go run` ou teste no host | `AWS_ENDPOINT_URL=http://localhost:4566`, `AWS_REGION=us-east-1`, `AWS_ACCESS_KEY_ID=test`, `AWS_SECRET_ACCESS_KEY=test` |
+| Teste no host | `AWS_ENDPOINT_URL=http://localhost:4566`, `AWS_REGION=us-east-1`, `AWS_ACCESS_KEY_ID=test`, `AWS_SECRET_ACCESS_KEY=test` |
 | Lambda implantada no Floci | o Floci injeta o endpoint; não defina no `serverless.yml` |
 | AWS real | nada: a variável não existe e o SDK usa o endpoint regional |
 

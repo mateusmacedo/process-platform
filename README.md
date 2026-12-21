@@ -60,19 +60,19 @@ Hoje existem o Floci, o plugin Nx de Serverless, cujos templates já separam o n
 - **Go 1.26 ou superior**, só para os serviços escritos em Go.
 - **JDK 21**, só para os serviços Java: o Gradle vem pelo wrapper `./gradlew`, e o `@nx/gradle` roda o wrapper até para montar o grafo do Nx. O **build nativo** (stages `dev`, `homolog` e `prod`) exige também Docker.
 
-Só Node e pnpm bastam para rodar o painel. O passo a passo, com verificações e problemas comuns, está em [`docs/onboarding/setup-local.md`](./docs/onboarding/setup-local.md).
+Node e pnpm bastam para construir e testar o painel; para vê-lo rodando, o Floci precisa estar no ar (Docker), porque nada sobe no host. O passo a passo, com verificações e problemas comuns, está em [`docs/onboarding/setup-local.md`](./docs/onboarding/setup-local.md).
 
 ## Início rápido
 
 ```bash
 pnpm install
-pnpm nx up infra-local        # opcional: sobe o Floci e provisiona os recursos iniciais
-pnpm nx dev backoffice        # painel em http://localhost:3000
+pnpm nx up infra-local        # sobe o Floci e provisiona os recursos iniciais
+pnpm nx dev backoffice        # painel e BFF no Floci (https://localhost:3000), depois do deploy das APIs
 ```
 
 O ambiente AWS local fica em `http://localhost:4566`, com console web em `http://localhost:4566/_floci/ui`. Veja [`docs/onboarding/local-aws-floci.md`](./docs/onboarding/local-aws-floci.md).
 
-O painel só funciona com a API: o quadro e as definições de processo vivem nos serviços `board` e `process`. Para ele falar com a API, suba o `board`, o `process` e o `backoffice-bff` (e o `integration`, para a tela de Integrações): o painel chama `/panel-api/*` na própria origem, e o BFF leva o quadro ao `board` e as definições de processo ao `process`, como mostra o [guia da API do backoffice](./docs/guides/backoffice-api.md).
+O painel só funciona com a API: o quadro e as definições de processo vivem nos serviços `board` e `process`. Para ele falar com a API, implante as APIs no Floci na ordem do [guia de ordem de implantação](./docs/guides/ordem-de-implantacao.md#ambiente-local-floci); o `backoffice-bff` sobe junto do painel, no `pnpm nx dev backoffice`. O painel chama `/panel-api/*` na própria origem, e o BFF leva o quadro ao `board` e as definições de processo ao `process`, como mostra o [guia da API do backoffice](./docs/guides/backoffice-api.md).
 
 ## Estrutura de pastas
 
@@ -120,7 +120,7 @@ Todas as tarefas passam pelo Nx, com o prefixo `pnpm`:
 pnpm nx show projects                       # projetos do workspace
 pnpm nx show project backoffice --json      # targets de um projeto
 
-pnpm nx dev backoffice                      # servidor de desenvolvimento
+pnpm nx dev backoffice                      # painel e BFF no Floci (https://localhost:3000)
 pnpm nx build backoffice                    # build de produção
 pnpm nx lint backoffice                     # fronteiras do Nx (ESLint mínimo)
 pnpm nx test backoffice                     # testes unitários
@@ -178,7 +178,7 @@ pnpm nx e2e backoffice-e2e                           # Playwright (e2e), só Chr
 pnpm e2e:full                                        # Chromium, Firefox e WebKit
 ```
 
-O e2e sobe o painel sozinho, sem BFF nem Floci: o navegador simula o BFF, o `board` e o `process`, com cada pedido e cada resposta conferidos contra o OpenAPI do serviço, e reaproveita um servidor já aberto na porta 3000. No PR o CI roda só o Chromium; o workflow de release roda os três browsers.
+O e2e não usa o BFF nem os serviços do Floci: o navegador simula o BFF, o `board` e o `process`, com cada pedido e cada resposta conferidos contra o OpenAPI do serviço. Na máquina, ele abre o painel do Floci em `https://localhost:3000` e pede o env `backoffice` no ar (`pnpm nx dev backoffice`); no CI, o painel sobe no runner. No PR o CI roda só o Chromium; o workflow de release roda os três browsers.
 
 ## Convenções
 

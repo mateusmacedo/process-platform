@@ -92,10 +92,9 @@ O runtime é escolhido no build, com `-Pruntime=`:
 
 ```bash
 ./gradlew :integration:quarkusBuild -Pruntime=container
-PORT=8080 java -jar apps/backend/integration/build/quarkus-app/quarkus-run.jar
-curl -i localhost:8080/health
-curl -i -H "Authorization: Bearer $TOKEN" localhost:8080/v1/workspaces/w-1/webhooks
 ```
+
+O artefato de container roda no Floci, e não no host ([ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)): com imagem, ele entra no env `infra-local-services` (registro em `infra/terraform/envs/local/services/services.auto.tfvars`) e sobe por `pnpm nx docker:run integration`.
 
 ## Contrato OpenAPI
 

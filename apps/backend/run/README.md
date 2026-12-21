@@ -123,9 +123,9 @@ O runtime é escolhido no build, com `-Pruntime=`:
 
 ```bash
 ./gradlew :run:quarkusBuild -Pruntime=container
-PORT=8080 java -jar apps/backend/run/build/quarkus-app/quarkus-run.jar
-curl -i localhost:8080/health
 ```
+
+O artefato `container` não é executado no host ([ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)): o `run` roda como Lambda no Floci (`pnpm nx deploy run`).
 
 ## Comandos
 
@@ -137,7 +137,7 @@ pnpm nx deploy run    # deploy no Floci
 pnpm nx smoke run     # health, 401 sem token e 200 com token de verdade, no Floci
 pnpm nx smoke:journey run        # o percurso inteiro no Floci: vínculo, movimento, tarefa com o valor inicial, tarefa de um papel com duas pessoas, decisões, espera por vaga no marco, encerramento e dados, e depois o controle da execução (temporizador, sinal, pausa, incidente, mãe e filha, compensação); leva cerca de 20 minutos
 pnpm nx test run-worker
-pnpm nx docker:run run-worker    # o worker em container, na rede do Floci, com o Temporal pelo IP da tarefa do servidor
+pnpm nx docker:run run-worker    # publica a imagem e aplica o infra-local-services: o worker no ECS do Floci, com o Temporal pelo IP da tarefa do servidor
 pnpm nx smoke run-worker         # health e um workflow de verificação no Temporal do Floci
 pnpm nx smoke:activities run-worker   # atividades automáticas no Floci: http.request.v1 no próprio Floci e email.send.v1
 ```
