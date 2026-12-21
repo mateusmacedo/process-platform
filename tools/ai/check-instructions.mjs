@@ -95,7 +95,7 @@ const GIT_CANDIDATES = [
   '/bin/git',
 ];
 
-const systemGit = () =>
+export const systemGit = () =>
   GIT_CANDIDATES.find((candidate) => fs.existsSync(candidate));
 
 // WHY: o git exporta `GIT_DIR`, `GIT_WORK_TREE` e as demais variáveis de

@@ -16,7 +16,12 @@ export default defineConfig(() => ({
       reportsDirectory: './test-output/vitest/coverage',
       provider: 'v8' as const,
       enabled: process.env.VITEST_COVERAGE === '1',
-      include: ['check-instructions.mjs', 'github/*.mjs', 'hooks/*.mjs'],
+      include: [
+        'check-instructions.mjs',
+        'check-floci-only.mjs',
+        'github/*.mjs',
+        'hooks/*.mjs',
+      ],
       thresholds: { lines: 90.01, branches: 90.01 },
     },
   },
