@@ -1,7 +1,8 @@
 package dev.playground.task.consumer.adapters.in.queue;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.function.Function;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * Os campos de uma mensagem do {@code packages/contracts} como o consumidor os

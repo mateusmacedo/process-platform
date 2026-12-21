@@ -1,8 +1,9 @@
 package dev.playground.task.consumer.adapters.in.queue;
 
+import java.util.Objects;
+
 import dev.playground.task.core.application.service.CloseRunTasks;
 import dev.playground.task.core.application.service.SupersedeMigratedTasks;
-import java.util.Objects;
 
 /**
  * Os casos de uso que encerram as tarefas de uma execução: o fechamento dela

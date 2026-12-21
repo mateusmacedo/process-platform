@@ -1,5 +1,7 @@
 package dev.playground.task.consumer.config;
 
+import java.time.Clock;
+
 import dev.playground.outbox.OutboxSettings;
 import dev.playground.task.consumer.adapters.in.queue.RunEndings;
 import dev.playground.task.core.application.service.ApplyDecisionRejection;
@@ -15,7 +17,6 @@ import dev.playground.task.persistence.TableName;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
-import java.time.Clock;
 
 /**
  * A raiz de composição do consumidor: o que a lib {@code outbox} pede para
