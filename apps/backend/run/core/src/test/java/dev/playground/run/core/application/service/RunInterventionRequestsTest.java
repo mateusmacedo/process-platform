@@ -11,6 +11,12 @@ import static dev.playground.run.core.RunSamples.occurrence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.RunError.Code;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.CommandContext;
@@ -25,10 +31,6 @@ import dev.playground.run.core.domain.model.RunFact.PauseRequested;
 import dev.playground.run.core.domain.model.RunFact.ResumeRequested;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.RunPermission;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class RunInterventionRequestsTest {
 

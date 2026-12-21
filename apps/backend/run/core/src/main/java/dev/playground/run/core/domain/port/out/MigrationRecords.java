@@ -1,13 +1,14 @@
 package dev.playground.run.core.domain.port.out;
 
+import java.util.List;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.MigrationPlanId;
 import dev.playground.run.core.domain.model.MigrationRecord;
 import dev.playground.run.core.domain.model.OpenMigration;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * Os registros de migração, por plano e execução. A gravação confere a
@@ -24,6 +25,8 @@ public interface MigrationRecords {
   Uni<MigrationRecord> save(WorkspaceId workspace,
       MigrationRecord migrationRecord);
 
-  /** Os registros ainda não terminados de todos os planos, para o reconciliador. */
+  /**
+   * Os registros ainda não terminados de todos os planos, para o reconciliador.
+   */
   Uni<List<OpenMigration>> listOpen();
 }

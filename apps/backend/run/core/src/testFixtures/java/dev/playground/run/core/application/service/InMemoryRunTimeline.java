@@ -1,15 +1,16 @@
 package dev.playground.run.core.application.service;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.TimelineEntry;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.RunTimeline;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Segue o contrato da porta: os registros saem do mais recente (o último

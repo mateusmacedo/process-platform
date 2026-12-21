@@ -1,14 +1,15 @@
 package dev.playground.run.core.application.service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.MigrationBatch;
 import dev.playground.run.core.domain.model.MigrationBatch.BatchItemStatus;
 import dev.playground.run.core.domain.model.MigrationBatch.Failure;
 import dev.playground.run.core.domain.model.MigrationBatch.Report;
 import dev.playground.run.core.domain.model.RunId;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * O lote com o estado de cada item, lido dos registros de migração, e o

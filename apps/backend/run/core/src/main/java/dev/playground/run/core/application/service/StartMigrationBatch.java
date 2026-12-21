@@ -1,5 +1,10 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.CommandRequest;
@@ -23,10 +28,6 @@ import dev.playground.run.core.domain.port.out.MigrationRecords;
 import dev.playground.run.core.domain.port.out.MigrationRequests;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Cria o lote com as execuções migráveis segundo a análise, numa transação:
@@ -56,7 +57,10 @@ public final class StartMigrationBatch {
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
-  /** O pedido do lote: as execuções, os limites e a análise em que elas são migráveis. */
+  /**
+   * O pedido do lote: as execuções, os limites e a análise em que elas são
+   * migráveis.
+   */
   public record Request(MigrationAnalysisId analysis, List<RunId> runs,
       Optional<Integer> maxItems, Optional<Integer> maxInFlight) {
     public Request {

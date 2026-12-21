@@ -1,13 +1,14 @@
 package dev.playground.run.core.application.service;
 
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.MigrationAnalysisId;
 import dev.playground.run.core.domain.model.MigrationBatchId;
 import dev.playground.run.core.domain.model.MigrationPlanId;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.nio.charset.StandardCharsets;
-import java.util.UUID;
 
 /**
  * Os ids dos pedidos que têm chave de idempotência: a mesma chave no mesmo

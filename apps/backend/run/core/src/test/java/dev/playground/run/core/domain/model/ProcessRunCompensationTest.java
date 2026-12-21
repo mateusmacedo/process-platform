@@ -11,16 +11,18 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.domain.model.EngineState.Closed;
 import dev.playground.run.core.domain.model.EngineState.Paused;
 import dev.playground.run.core.domain.model.InterpreterEffect.CompensationCompleted;
 import dev.playground.run.core.domain.model.InterpreterEffect.CompensationStarted;
 import dev.playground.run.core.domain.model.TaskForm.Resolution;
 import dev.playground.run.core.domain.model.TaskForm.StepKind;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 /**
  * A compensação no cancelamento (ADR 0043): a tarefa que desfaz uma etapa

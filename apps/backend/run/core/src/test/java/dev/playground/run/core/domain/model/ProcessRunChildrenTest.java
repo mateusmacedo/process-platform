@@ -13,13 +13,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.RunError.Code;
 import dev.playground.run.core.domain.model.InterpreterEffect.ChildClosed;
 import dev.playground.run.core.domain.model.InterpreterEffect.ChildStarted;
 import dev.playground.run.core.domain.model.InterpreterEffect.StepWithdrawn;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 /**
  * A execução filha (ADR 0043): a gravação que herda da mãe, a mãe que espera

@@ -1,5 +1,9 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.Map;
+import java.util.Objects;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.MigrationNodeMap;
 import dev.playground.run.core.domain.model.MigrationPlan;
@@ -11,9 +15,6 @@ import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.MigrationPlans;
 import dev.playground.run.core.domain.port.out.ProcessGraphs;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Map;
-import java.util.Objects;
 
 /**
  * Troca o mapa de nós do plano se a revisão lida ainda for a atual; a troca

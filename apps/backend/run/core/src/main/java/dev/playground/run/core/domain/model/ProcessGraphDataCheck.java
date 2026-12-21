@@ -1,10 +1,11 @@
 package dev.playground.run.core.domain.model;
 
+import java.util.List;
+import java.util.Optional;
+
 import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.process.graph.domain.model.RunMigrationData;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * A verificação de dados da migração feita pela regra de valor do processo

@@ -13,6 +13,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.EngineState.Closed;
 import dev.playground.run.core.domain.model.EngineState.Paused;
@@ -22,10 +28,6 @@ import dev.playground.run.core.domain.model.InterpreterEffect.SignalWaitStarted;
 import dev.playground.run.core.domain.model.InterpreterEffect.StepOpened;
 import dev.playground.run.core.domain.model.InterpreterEffect.StepWithdrawn;
 import dev.playground.run.core.domain.model.RunFact.StepDecided;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class ProcessRunSignalsTest {
 

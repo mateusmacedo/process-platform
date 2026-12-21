@@ -11,8 +11,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.run.core.domain.model.Actor;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.domain.model.ActivationId;
+import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.EngineState;
 import dev.playground.run.core.domain.model.Lifecycle;
@@ -20,9 +25,6 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 /**
  * O reconciliador: a execução que o motor encerrou e a projeção ainda tem

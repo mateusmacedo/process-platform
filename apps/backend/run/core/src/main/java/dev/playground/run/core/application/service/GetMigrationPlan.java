@@ -1,5 +1,7 @@
 package dev.playground.run.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.MigrationPlan;
 import dev.playground.run.core.domain.model.MigrationPlanId;
@@ -8,7 +10,6 @@ import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.MigrationPlans;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /** Lê o plano de migração do workspace, com {@code executions:migrate}. */
 public final class GetMigrationPlan {

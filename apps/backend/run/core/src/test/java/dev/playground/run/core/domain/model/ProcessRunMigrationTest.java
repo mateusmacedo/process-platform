@@ -10,6 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.RunError.Code;
 import dev.playground.run.core.domain.model.EngineState.Paused;
 import dev.playground.run.core.domain.model.Intervention.Kind;
@@ -17,9 +22,6 @@ import dev.playground.run.core.domain.model.RunFact.MigrationAborted;
 import dev.playground.run.core.domain.model.RunFact.MigrationRequested;
 import dev.playground.run.core.domain.model.RunFact.RunMigrated;
 import dev.playground.run.core.domain.model.RunFact.RunStarted;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class ProcessRunMigrationTest {
 

@@ -1,5 +1,11 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.CommandContext;
@@ -16,11 +22,6 @@ import dev.playground.run.core.domain.port.out.MigrationRecords;
 import dev.playground.run.core.domain.port.out.MigrationRequests;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Enfileira os próximos itens de um lote quando um termina, respeitando o

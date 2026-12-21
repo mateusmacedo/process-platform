@@ -1,11 +1,12 @@
 package dev.playground.run.core.domain.port.out;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.TimelineEntry;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * NOTE: a linha do tempo da execução, que cada gravação da projeção escreve a

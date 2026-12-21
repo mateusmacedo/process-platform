@@ -1,5 +1,7 @@
 package dev.playground.run.core.domain.port.out;
 
+import java.util.List;
+
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.MigrationAnalysis;
 import dev.playground.run.core.domain.model.MigrationBatch;
@@ -7,7 +9,6 @@ import dev.playground.run.core.domain.model.MigrationRecord;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
 
 /**
  * As gravações de pedido de migração que levam comandos ao worker: o cabeçalho

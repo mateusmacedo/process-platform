@@ -13,6 +13,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.EngineState.Closed;
 import dev.playground.run.core.domain.model.EngineState.Paused;
@@ -22,10 +28,6 @@ import dev.playground.run.core.domain.model.InterpreterEffect.IncidentWithdrawn;
 import dev.playground.run.core.domain.model.InterpreterEffect.MilestoneReached;
 import dev.playground.run.core.domain.model.InterpreterEffect.StepOpened;
 import dev.playground.run.core.domain.model.InterpreterEffect.StepWithdrawn;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class ProcessRunIncidentsTest {
 

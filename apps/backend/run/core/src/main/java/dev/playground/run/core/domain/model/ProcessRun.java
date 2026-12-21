@@ -1,5 +1,11 @@
 package dev.playground.run.core.domain.model;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.DecisionVerdict.Rejected;
 import dev.playground.run.core.domain.model.EngineState.Closed;
@@ -40,11 +46,6 @@ import dev.playground.run.core.domain.model.RunFact.SignalRequested;
 import dev.playground.run.core.domain.model.RunFact.StepDecided;
 import dev.playground.run.core.domain.model.RunFact.TaskDispatched;
 import dev.playground.run.core.domain.model.RunFact.TaskWithdrawn;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * A execução de um processo para um cartão (ADR 0030 e ADR 0040): a projeção
@@ -306,7 +307,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
 
   /**
    * Guarda o estado e os dados de cada etapa que o workflow informou com os
-   * efeitos de um passo. Sozinho não é mudança: vai gravado com os fatos do passo.
+   * efeitos de um passo. Sozinho não é mudança: vai gravado com os fatos do
+   * passo.
    *
    * <p>
    * NOTE: na execução encerrada, nenhuma etapa fica em curso nem em espera,
@@ -595,7 +597,10 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         .flatMap(Intervention::reason);
   }
 
-  /** Desfaz o pedido de migração pendente, se ele é do dono dado; sem dono, qualquer um. */
+  /**
+   * Desfaz o pedido de migração pendente, se ele é do dono dado; sem dono,
+   * qualquer um.
+   */
   public Change<ProcessRun> abortMigration(Authorship by) {
     return abortMigration(by, null);
   }

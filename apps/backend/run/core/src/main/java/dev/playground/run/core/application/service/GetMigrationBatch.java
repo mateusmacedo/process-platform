@@ -1,5 +1,7 @@
 package dev.playground.run.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.MigrationBatchId;
 import dev.playground.run.core.domain.model.RunPermission;
@@ -8,9 +10,11 @@ import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.MigrationBatches;
 import dev.playground.run.core.domain.port.out.MigrationRecords;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
-/** Lê o lote com o estado de cada item e o relatório, com {@code executions:migrate}. */
+/**
+ * Lê o lote com o estado de cada item e o relatório, com
+ * {@code executions:migrate}.
+ */
 public final class GetMigrationBatch {
 
   private final Grants grants;

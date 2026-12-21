@@ -10,6 +10,12 @@ import static dev.playground.run.core.RunSamples.occurrence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.EngineState;
@@ -18,10 +24,6 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.RunFact.RunPaused;
 import dev.playground.run.core.domain.model.RunFact.RunResumed;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class ApplyEngineResultTest {
 

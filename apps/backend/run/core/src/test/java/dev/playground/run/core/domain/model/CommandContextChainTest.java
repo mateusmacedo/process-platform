@@ -3,8 +3,9 @@ package dev.playground.run.core.domain.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.run.core.RunError;
 import org.junit.jupiter.api.Test;
+
+import dev.playground.run.core.RunError;
 
 class CommandContextChainTest {
 

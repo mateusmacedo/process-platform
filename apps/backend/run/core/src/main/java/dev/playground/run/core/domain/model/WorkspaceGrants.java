@@ -1,8 +1,9 @@
 package dev.playground.run.core.domain.model;
 
-import dev.playground.run.core.RunError;
 import java.util.Objects;
 import java.util.Set;
+
+import dev.playground.run.core.RunError;
 
 /**
  * Quem fez o pedido, pelo ID interno da pessoa, e as permissões de execuções

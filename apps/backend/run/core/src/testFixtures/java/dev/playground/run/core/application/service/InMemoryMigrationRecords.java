@@ -1,5 +1,11 @@
 package dev.playground.run.core.application.service;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.MigrationPlanId;
 import dev.playground.run.core.domain.model.MigrationRecord;
@@ -8,11 +14,6 @@ import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.MigrationRecords;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 public class InMemoryMigrationRecords implements MigrationRecords {
 

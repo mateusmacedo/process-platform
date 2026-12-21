@@ -14,14 +14,16 @@ import static dev.playground.run.core.RunSamples.startRequest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Lifecycle;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunFact;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class RecordRunStartTest {
 

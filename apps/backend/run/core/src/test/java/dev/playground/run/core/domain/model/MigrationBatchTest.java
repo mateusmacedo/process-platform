@@ -6,12 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.run.core.domain.model.MigrationBatch.BatchItemStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.run.core.domain.model.MigrationBatch.BatchItemStatus;
 
 class MigrationBatchTest {
 

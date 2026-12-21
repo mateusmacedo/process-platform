@@ -1,5 +1,11 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.run.core.domain.model.MigrationBatchId;
 import dev.playground.run.core.domain.model.MigrationRecord;
 import dev.playground.run.core.domain.model.OpenMigration;
@@ -7,11 +13,6 @@ import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.MigrationRecords;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Avança as migrações paradas: cada registro aberto que não mudou há mais
@@ -27,7 +28,9 @@ public final class ReconcileMigrations {
 
   static final String CORRELATION = "migration-reconciliation";
 
-  /** Quantos registros abertos foram vistos, avançados e falharam nesta rodada. */
+  /**
+   * Quantos registros abertos foram vistos, avançados e falharam nesta rodada.
+   */
   public record Report(int checked, int advanced, int failed) {
   }
 

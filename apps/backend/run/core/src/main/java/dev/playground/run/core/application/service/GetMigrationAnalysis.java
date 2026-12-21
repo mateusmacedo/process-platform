@@ -1,5 +1,7 @@
 package dev.playground.run.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.MigrationAnalysis;
 import dev.playground.run.core.domain.model.MigrationAnalysisId;
@@ -9,7 +11,6 @@ import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.MigrationAnalyses;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /** Lê a análise de um plano, com o relatório por execução. */
 public final class GetMigrationAnalysis {

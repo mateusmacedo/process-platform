@@ -1,14 +1,15 @@
 package dev.playground.run.core.domain.model;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.process.graph.domain.model.Interpreter;
 import dev.playground.process.graph.domain.model.InterpreterResult;
 import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.process.graph.domain.model.RunRefusal;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * Pergunta ao próprio interpretador se uma etapa aceita a retomada, pela

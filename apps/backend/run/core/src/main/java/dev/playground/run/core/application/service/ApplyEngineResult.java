@@ -1,5 +1,8 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.run.core.domain.model.Authorship;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.EngineState;
@@ -8,8 +11,6 @@ import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * Aplica na execução o que o motor fez: pausou ({@code run.paused.v1}),

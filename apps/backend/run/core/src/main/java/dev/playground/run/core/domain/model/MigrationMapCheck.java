@@ -1,14 +1,15 @@
 package dev.playground.run.core.domain.model;
 
-import dev.playground.process.graph.domain.model.Interpreter;
-import dev.playground.process.graph.domain.model.RunLevel;
-import dev.playground.process.graph.domain.model.RunRefusal;
-import dev.playground.process.graph.domain.model.RunStep;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+
+import dev.playground.process.graph.domain.model.Interpreter;
+import dev.playground.process.graph.domain.model.RunLevel;
+import dev.playground.process.graph.domain.model.RunRefusal;
+import dev.playground.process.graph.domain.model.RunStep;
 
 /**
  * Confere o mapa de nós de um plano contra as duas versões. Cada problema

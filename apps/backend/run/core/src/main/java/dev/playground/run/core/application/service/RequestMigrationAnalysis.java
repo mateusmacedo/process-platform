@@ -1,5 +1,8 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.CommandRequest;
 import dev.playground.run.core.domain.model.MigrationAnalysis;
@@ -12,8 +15,6 @@ import dev.playground.run.core.domain.port.out.MigrationAnalyses;
 import dev.playground.run.core.domain.port.out.MigrationPlans;
 import dev.playground.run.core.domain.port.out.MigrationRequests;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * Pede a análise do plano: grava o cabeçalho em {@code RUNNING} e o comando

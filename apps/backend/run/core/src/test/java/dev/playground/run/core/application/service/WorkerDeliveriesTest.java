@@ -16,6 +16,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.Decision;
@@ -29,10 +35,6 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunFact.DecisionRejected;
 import dev.playground.run.core.domain.model.TaskId;
 import dev.playground.run.core.domain.model.TimelineEntry;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class WorkerDeliveriesTest {
 

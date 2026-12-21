@@ -1,5 +1,8 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Decision;
@@ -14,8 +17,6 @@ import dev.playground.run.core.domain.port.out.ExecutionEngine;
 import dev.playground.run.core.domain.port.out.RunTimeline;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * Entrega ao motor a decisão de uma tarefa ({@code task.decided.v1}),

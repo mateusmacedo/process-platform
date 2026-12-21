@@ -1,10 +1,11 @@
 package dev.playground.run.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.run.core.domain.model.RunPermission;
 import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * Lista as execuções filhas de uma execução (ADR 0043), em páginas, com a

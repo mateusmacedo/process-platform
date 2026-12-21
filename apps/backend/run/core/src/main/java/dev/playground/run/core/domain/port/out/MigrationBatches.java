@@ -1,10 +1,11 @@
 package dev.playground.run.core.domain.port.out;
 
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.MigrationBatch;
 import dev.playground.run.core.domain.model.MigrationBatchId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.Optional;
 
 /** Os lotes de migração do workspace. */
 public interface MigrationBatches {

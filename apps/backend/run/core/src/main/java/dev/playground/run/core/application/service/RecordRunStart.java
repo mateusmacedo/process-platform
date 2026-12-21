@@ -1,5 +1,9 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.Authorship;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Intervention;
@@ -9,9 +13,6 @@ import dev.playground.run.core.domain.port.out.ExecutionEngine;
 import dev.playground.run.core.domain.port.out.ProcessVersions;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Registra o início que o {@code board} pediu ({@code run.start-requested.v1})

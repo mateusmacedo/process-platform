@@ -1,8 +1,9 @@
 package dev.playground.run.core.domain.model;
 
-import dev.playground.process.graph.domain.model.Graph;
 import java.util.LinkedHashMap;
 import java.util.Map;
+
+import dev.playground.process.graph.domain.model.Graph;
 
 /**
  * O mapa de nós do plano conferido contra os dois grafos: cada nó de origem

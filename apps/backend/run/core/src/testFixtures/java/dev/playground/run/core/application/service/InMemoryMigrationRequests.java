@@ -1,5 +1,8 @@
 package dev.playground.run.core.application.service;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.MigrationAnalysis;
@@ -9,8 +12,6 @@ import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.MigrationRequests;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Grava nos fakes das portas de leitura, e guarda o que foi mandado à outbox

@@ -1,12 +1,13 @@
 package dev.playground.run.core.application.service;
 
+import java.util.List;
+
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.TimelineEntry;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.RunTimeline;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
 
 /**
  * Se a entrega de uma mensagem já deixou um fato causado por ela na linha do

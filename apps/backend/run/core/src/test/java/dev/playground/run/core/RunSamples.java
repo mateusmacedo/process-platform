@@ -3,8 +3,15 @@ package dev.playground.run.core;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.run.core.domain.model.Actor;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.ActivationId;
+import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Authorship;
 import dev.playground.run.core.domain.model.BindingRef;
 import dev.playground.run.core.domain.model.BoardId;
@@ -19,21 +26,15 @@ import dev.playground.run.core.domain.model.PublishedVersion;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.StartRequest;
 import dev.playground.run.core.domain.model.TaskForm;
+import dev.playground.run.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.run.core.domain.model.TaskForm.FieldType;
 import dev.playground.run.core.domain.model.TaskForm.FormField;
-import dev.playground.run.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.run.core.domain.model.TaskForm.Option;
 import dev.playground.run.core.domain.model.TaskForm.Resolution;
 import dev.playground.run.core.domain.model.TaskForm.StepKind;
 import dev.playground.run.core.domain.model.Trigger;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /** Uma execução de compras e o que os testes do núcleo usam em comum. */
 public final class RunSamples {

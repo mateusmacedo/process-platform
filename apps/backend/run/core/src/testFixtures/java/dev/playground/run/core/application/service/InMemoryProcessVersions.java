@@ -1,12 +1,13 @@
 package dev.playground.run.core.application.service;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.PublishedVersion;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.ProcessVersions;
 import io.smallrye.mutiny.Uni;
-import java.util.HashMap;
-import java.util.Map;
 
 /** As versões publicadas por workspace, como o {@code process} responderia. */
 public class InMemoryProcessVersions implements ProcessVersions {

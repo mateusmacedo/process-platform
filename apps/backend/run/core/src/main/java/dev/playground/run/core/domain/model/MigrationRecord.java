@@ -1,9 +1,10 @@
 package dev.playground.run.core.domain.model;
 
-import dev.playground.process.graph.domain.model.ResumeEntry;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.process.graph.domain.model.ResumeEntry;
 
 /**
  * O registro da migração de uma execução: a antiga, a nova que a substitui e
@@ -171,7 +172,9 @@ public record MigrationRecord(MigrationPlanId plan,
         moved.analysedRevision, moved.runRevision);
   }
 
-  /** Registra que o reenvio do pedido de troca saiu, e começa a esperar o sossego. */
+  /**
+   * Registra que o reenvio do pedido de troca saiu, e começa a esperar o sossego.
+   */
   public MigrationRecord resent(Instant at) {
     return new MigrationRecord(plan, batch, run, newRun, stage, resume,
         pausedByMigration, requestedBy, reason, revision.next(), requestedAt,

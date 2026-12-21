@@ -1,5 +1,7 @@
 package dev.playground.run.core.application.service;
 
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.MigrationBatch;
 import dev.playground.run.core.domain.model.MigrationRecord;
 import dev.playground.run.core.domain.model.RunId;
@@ -7,7 +9,6 @@ import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.MigrationRecords;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
-import java.util.Optional;
 
 /** Lê o estado de cada item do lote no registro de cada execução. */
 final class BatchViews {

@@ -1,5 +1,9 @@
 package dev.playground.run.core.domain.port.out;
 
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.CardId;
 import dev.playground.run.core.domain.model.Change;
 import dev.playground.run.core.domain.model.CommandContext;
@@ -8,9 +12,6 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * A projeção das execuções, que a API lê e o workflow mantém (ADR 0040).

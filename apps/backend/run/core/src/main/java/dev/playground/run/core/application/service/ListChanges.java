@@ -1,16 +1,18 @@
 package dev.playground.run.core.application.service;
 
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.RunPermission;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Changes;
 import dev.playground.run.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Lê o registro de mudanças do workspace com a permissão
- * {@code executions:read} (ADR 0045): a página que a porta {@link Changes} responde
+ * {@code executions:read} (ADR 0045): a página que a porta {@link Changes}
+ * responde
  * para o cursor. O cursor, a página, a margem e a retenção são regras do
  * registro, que o adaptador da porta aplica.
  */

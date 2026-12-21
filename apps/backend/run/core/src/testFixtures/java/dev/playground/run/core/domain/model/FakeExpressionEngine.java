@@ -1,7 +1,8 @@
 package dev.playground.run.core.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.List;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * Expressões que os grafos de teste não usam: nenhuma avalia, e toda

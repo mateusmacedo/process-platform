@@ -6,6 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeKind;
@@ -17,8 +27,8 @@ import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.MigrationAnalysis;
 import dev.playground.run.core.domain.model.MigrationAnalysisId;
 import dev.playground.run.core.domain.model.MigrationBatch;
-import dev.playground.run.core.domain.model.MigrationBatchId;
 import dev.playground.run.core.domain.model.MigrationBatch.Report;
+import dev.playground.run.core.domain.model.MigrationBatchId;
 import dev.playground.run.core.domain.model.MigrationError;
 import dev.playground.run.core.domain.model.MigrationNodeMap;
 import dev.playground.run.core.domain.model.MigrationPlan;
@@ -32,14 +42,6 @@ import dev.playground.run.core.domain.model.RunMigrationVerdict;
 import dev.playground.run.core.domain.model.RunPermission;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /** Os caminhos de recusa e de leitura dos casos de uso de migração. */
 class MigrationUseCaseGuardsTest {

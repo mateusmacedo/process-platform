@@ -1,8 +1,9 @@
 package dev.playground.run.core.application.service;
 
-import dev.playground.run.core.domain.model.CommandRequest;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.run.core.domain.model.CommandRequest;
 
 /**
  * O pedido de cancelar, pausar ou retomar que uma pessoa faz pela API: a
