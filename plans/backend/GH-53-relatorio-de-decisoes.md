@@ -79,9 +79,52 @@ Cada entrada traz a questão, as opções com o que cada uma ganha e perde, a es
 - **Escolhida**: 1. Conferido: a #53 ficou com 0 sub-issues, e as dependências foram criadas.
 - **Fonte**: rule `github-tracking`, seção "Labels, milestones e PRs".
 
-### Como rodar a prova do passo 0 (20/12/2026, 22:38)
+### Como rodar a prova do passo 0 (20/12/2026, 22:36)
 
 - **Questão**: a prova pede dezenas de chamadas ao Floci (recriar o container com a porta 3000 e o volume do host, imagem do BFF, duas tarefas, listener, login, SSE, hot reload).
 - **Opções**: 1) delegar a um agente `general-purpose`, com o procedimento de reinício da GH-39, recursos próprios com o prefixo `probe-gh53-` apagados no fim, sem tocar no que o Terraform gerencia e com um só arquivo do repositório (o Dockerfile do BFF), enquanto o plano e o ADR andam em paralelo; ganha: o contexto da sessão principal fica para a implementação; perde: o detalhe chega pelo relatório do agente. 2) rodar à mão na sessão principal; perde: o contexto, numa entrega longa.
 - **Escolhida**: 1. O override do compose (a porta 3000 e o `FLOCI_SERVICES_ECS_HOST_VOLUME_ROOTS`) fica no Floci depois da prova, porque a parte (a) o leva ao `docker-compose.yml`.
 - **Fonte**: rule `agent-orchestration`; procedimento do [relatório da GH-39](./GH-39-relatorio-de-decisoes.md), "Reinício com a flag".
+
+### Desenho do Terraform da #63, enquanto a prova roda (20/12/2026, 22:55 a 23:05)
+
+Escolhas tomadas pelo caminho que a prova não muda (o listener HTTPS na 3000 já estava escolhido); se a prova reprovar o SSE pelo ALB, esta entrada é revista.
+
+- **Listener a mais no ALB**: opções: 1) `additional_https_ports` genérico no módulo `alb`, com o certificado, a política e o 404 do principal; 2) um listener com o nome do painel no módulo. Escolhida: 1; ganha: o módulo segue sem saber de serviço; perde: nada. O `platform` publica `platform/alb/panel-listener-arn` e `-port`, e a porta entra no SG do ALB (`alb_listener_ports`).
+- **Porta dos containers**: opções: 1) o BFF e o `next dev` na 8080 dentro do container, com o listener na 3000; 2) o `next dev` na 3000. Escolhida: 1; ganha: a porta fica na faixa que o SG dos serviços aceita do ALB (8080 a 32767, módulo `network`) e é a `PORT` padrão do `service-ecs`; perde: nada, a origem do navegador é a do listener.
+- **Rede do BFF**: SG próprio no L1 (`platform/backoffice-bff-security-group/id`), que aceita só o SG dos serviços (onde roda o painel) na 8080, no molde do SG do Temporal. Alternativa: regra do SG dos serviços para ele mesmo; perde: abriria todo serviço para todo serviço.
+- **Pastas do host liberadas no Floci**: opções: 1) `FLOCI_SERVICES_ECS_HOST_VOLUME_ROOTS` com a raiz do repositório, achada pelo `git rev-parse --git-common-dir` nos alvos `up` e `reset` do `infra-local`, o que cobre as worktrees em `.claude/worktrees`; 2) `FLOCI_SERVICES_ECS_ALLOW_UNSAFE_HOST_VOLUMES=true`; perde: libera qualquer pasta do host. Escolhida: 1; vazio, nenhuma pasta é montável.
+- **Cloud Map no `service-ecs`**: opção desligada (`service_discovery_namespace = null`), no molde do `temporal-server`, com a saída `service_discovery_address`; teste novo no `service_ecs.tftest.hcl`.
+- **Módulo do painel**: `dev-server-ecs`, só local: tarefa com o volume do host no mesmo caminho, o UID:GID do host, `HOME=/tmp`, a pasta do projeto, 3 GB, target group `ip` com matcher 200 a 399 e troca 0/100 (dois `next dev` gravariam o mesmo `.next`); a regra fica no `service-route` que já existe. Quatro testes no `dev_server_ecs.tftest.hcl`.
+- **Env**: `envs/local/backoffice` (`infra-local-backoffice`, L4), depois dos deploys das APIs, como pediu o agente `architecture`. As variáveis do BFF são montadas aqui, uma a uma, com o endereço do navegador no emissor e no logout e o da rede dos containers no resto (`localhost:4566` para `floci:4566`), no molde do `serverless.yml` da Lambda; o `parameter_host` do env `services` fica como está. O BFF lê o segredo do app client por política na role da tarefa. O caminho do repositório e o UID:GID entram por `TF_VAR_` nos alvos `plan`, `apply` e `destroy`, porque mudam por máquina e por worktree.
+- **Imagem do Node**: `node:24-bookworm-slim` (glibc, o `node_modules` do host tem o SWC do Next para glibc) fixada por digest, espelhada no repositório `playground-backoffice-dev` pelo `image.sh mirror-floci`, com o custom manager do Renovate estendido ao `images.auto.tfvars` do env novo.
+- **Fonte**: `infra/terraform/modules/{alb,network,service-ecs,service-route,temporal-server}`; `apps/backend/backoffice-bff/serverless.yml`; `renovate.json`; `docs/services/ecs.md` do Floci 2.6.0. Validação: `terraform test` do `alb` (6), do `service-ecs` (5) e do `dev-server-ecs` (4), `terraform validate` do `platform` e do `backoffice` e `tflint` do `backoffice`, sem erro.
+
+## Resultado da prova do passo 0 (20/12/2026, 22:36 a 23:17, agente `general-purpose`)
+
+Relatório completo do agente em `/tmp/claude-1000/s/397584156428/scratchpad/probe-gh53/RELATORIO.md` (scratchpad da sessão); os números que pesam no desenho:
+
+- **Recriação do Floci** com a porta 3000 e o `FLOCI_SERVICES_ECS_HOST_VOLUME_ROOTS` (override fora do repositório, `docker compose up -d --no-deps floci` no `infra/local` do checkout principal): 20 s, o Temporal e os dois workers de volta em 53 s; os containers das Lambdas somem e voltam sob demanda (5 a 9 s na primeira chamada de cada API).
+- **Imagem do BFF**: `apps/backend/backoffice-bff/Dockerfile`, no molde do `activity-worker`, 16,6 MB; o BFF partiu sem erro na tarefa e respondeu `/health` 204.
+- **Painel**: a definição Fargate com volume do host foi recusada ("Fargate compatible task definitions do not support host volume sourcePath"); com compatibilidade EC2, em `awsvpc`, a tarefa rodou sem instância registrada. `next dev` pronto em menos de 1 s; a primeira compilação fria levou 24 s, e as telas autenticadas de 1 a 12 s na primeira vez; pico de memória de 939 MiB.
+- **Navegador**: `GET /` 307 para `https://localhost:3000/entrar`; o certificado da 3000 é o autoassinado de `localhost` do L1 (o mesmo da 8443, SAN só `DNS:localhost`).
+- **Login**: o Cognito do Floci confere o `redirect_uri` (400 com um callback não registrado), e os seis serviços conferem o `client_id` do token contra o client do contrato (com um client próprio, `/auth/session` deu 502). Com o client do contrato e `PUBLIC_BASE_URL` em `https`: `/auth/session` 200, `/access/me` 200, cookies `__Host-bo_*` com `Secure`; o BFF recusa o `Origin` que não é o `PUBLIC_BASE_URL` (403).
+- **SSE**: pelo ALB e pelo rewrite do Next, `ready` em 0,3 s e `: keepalive` a cada 15,0 s até 75 s, sem corte aos 30 s nem aos 60 s; repetido com o BFF pelo nome do Cloud Map.
+- **Hot reload**: o WebSocket do Next 16 com Turbopack é `/_next/hmr` (101 pelo ALB, aberto 75 s); da escrita do arquivo no host ao `built` no WebSocket, 61 ms.
+
+Decisões do agente, registradas ao ler o retorno (opções e motivos no relatório dele): recriar o Floci pelo procedimento da GH-39; reaproveitar as roles do `activity-worker` nas tarefas da prova (a prova não cobre IAM); client próprio no Cognito quando o `redirect_uri` foi recusado e, com o 502, um BFF de controle com o client do contrato; tarefa do painel em EC2; health check em `/_next/probe-health` com matcher 200 a 499, para a sonda não compilar telas; medir o hot reload pelo WebSocket, porque o Next 16 não registra recompilação no log; BFF e painel também como serviços ECS (Cloud Map e registro automático no ALB), além das tarefas avulsas.
+
+### Ajustes do desenho pela prova (20/12/2026, 23:22)
+
+- **Módulo do painel em EC2**: `requires_compatibilities = ["EC2"]` e `launch_type = "EC2"` no `dev-server-ecs`, com teste. Alternativa: copiar o código para a imagem; perde: o hot reload e o próprio pedido do volume do host.
+- **Health check do painel**: `/_next/health` com matcher 200 a 499 (variável nova `health_check_matcher`), como na prova; ganha: a sonda não compila tela; perde: prova só que o servidor responde.
+- **Um só client do Cognito**: o `backoffice_url` da plataforma passa a `https://localhost:3000`, que muda o callback e o logout do client do contrato e o `backoffice/panel/base-url`; o BFF no ECS lê o `PUBLIC_BASE_URL` dali. Alternativa: client próprio para o painel do Floci; perde: os serviços recusam o token pelo `client_id`.
+- **Security groups**: o Floci não aplica SG (3000 e 4020 passaram sem regra na prova); as regras do desenho (3000 no SG do ALB, a 8080 do BFF só para o SG dos serviços) ficam para a AWS e para a leitura do código.
+- **Fonte**: relatório da prova.
+
+### State do Terraform na worktree (20/12/2026, 23:22)
+
+- **Questão**: o env `platform` muda (listener, SG, contrato, repositórios do ECR, client do Cognito), e o state dele está no checkout principal (`infra/terraform/envs/local/platform/terraform.tfstate`, fora do git); a worktree não tem nenhum.
+- **Opções**: 1) como na GH-39: copiar o state do `platform` para a worktree, com cópia de segurança em `/tmp/claude-backups/`, aplicar daqui e, depois do merge, devolver o state ao checkout principal; ganha: o ambiente no ar recebe a mudança sem o `reset`; perde: dois lugares com state até o merge. 2) aplicar do checkout principal; perde: ele está na `main`, sem o código novo. 3) `reset` e subida do zero; perde: apaga os dados do ambiente, o que pede a confirmação do mantenedor.
+- **Escolhida**: 1. O env `backoffice` nasce com state novo, na worktree, e vai junto para o checkout principal depois do merge.
+- **Fonte**: [relatório da GH-39](./GH-39-relatorio-de-decisoes.md), "State do Terraform na worktree".
