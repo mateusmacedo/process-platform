@@ -1,14 +1,15 @@
 package dev.playground.run.persistence;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.ListedIncident;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Incidents;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 

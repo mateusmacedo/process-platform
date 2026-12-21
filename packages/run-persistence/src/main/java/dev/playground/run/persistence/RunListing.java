@@ -1,14 +1,15 @@
 package dev.playground.run.persistence;
 
-import dev.playground.run.core.RunError;
-import dev.playground.run.core.domain.model.Lifecycle;
-import dev.playground.run.core.domain.model.WorkspaceId;
-import dev.playground.run.core.domain.port.out.Runs;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+
+import dev.playground.run.core.RunError;
+import dev.playground.run.core.domain.model.Lifecycle;
+import dev.playground.run.core.domain.model.WorkspaceId;
+import dev.playground.run.core.domain.port.out.Runs;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 

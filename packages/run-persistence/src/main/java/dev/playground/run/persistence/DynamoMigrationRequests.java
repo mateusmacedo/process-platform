@@ -1,5 +1,10 @@
 package dev.playground.run.persistence;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
 import dev.playground.outbox.ChangeLog;
 import dev.playground.outbox.TransactionActions;
 import dev.playground.run.core.RunError;
@@ -13,10 +18,6 @@ import dev.playground.run.core.domain.port.out.MigrationRequests;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;

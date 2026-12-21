@@ -1,11 +1,12 @@
 package dev.playground.run.persistence;
 
+import java.time.Instant;
+import java.util.Map;
+
+import dev.playground.outbox.IdempotencyRecord;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import dev.playground.outbox.IdempotencyRecord;
-import java.time.Instant;
-import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

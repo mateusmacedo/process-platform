@@ -1,5 +1,11 @@
 package dev.playground.run.persistence;
 
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Map;
+import java.util.function.Function;
+
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.CardId;
 import dev.playground.run.core.domain.model.IdempotencyKey;
@@ -7,11 +13,6 @@ import dev.playground.run.core.domain.model.PersonId;
 import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
-import java.util.Map;
-import java.util.function.Function;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

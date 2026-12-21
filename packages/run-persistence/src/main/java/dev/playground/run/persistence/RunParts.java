@@ -1,26 +1,28 @@
 package dev.playground.run.persistence;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import dev.playground.run.core.domain.model.Activation;
-import dev.playground.run.core.domain.model.ActivationId;
-import dev.playground.run.core.domain.model.Closing;
-import dev.playground.run.core.domain.model.IdempotencyKey;
-import dev.playground.run.core.domain.model.Incident;
-import dev.playground.run.core.domain.model.IncidentId;
-import dev.playground.run.core.domain.model.RunId;
-import dev.playground.run.core.domain.model.IncidentResolution;
-import dev.playground.run.core.domain.model.Intervention;
-import dev.playground.run.core.domain.model.ResolutionKind;
-import dev.playground.run.core.domain.model.Outcome;
-import dev.playground.run.core.domain.model.StepStates;
-import dev.playground.run.core.domain.model.TaskAssignee;
-import dev.playground.run.core.domain.model.TaskForm;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import dev.playground.run.core.domain.model.Activation;
+import dev.playground.run.core.domain.model.ActivationId;
+import dev.playground.run.core.domain.model.Closing;
+import dev.playground.run.core.domain.model.IdempotencyKey;
+import dev.playground.run.core.domain.model.Incident;
+import dev.playground.run.core.domain.model.IncidentId;
+import dev.playground.run.core.domain.model.IncidentResolution;
+import dev.playground.run.core.domain.model.Intervention;
+import dev.playground.run.core.domain.model.Outcome;
+import dev.playground.run.core.domain.model.ResolutionKind;
+import dev.playground.run.core.domain.model.RunId;
+import dev.playground.run.core.domain.model.StepStates;
+import dev.playground.run.core.domain.model.TaskAssignee;
+import dev.playground.run.core.domain.model.TaskForm;
 
 /**
  * As partes aninhadas da execução, gravadas como texto JSON no item dela: as

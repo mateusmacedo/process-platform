@@ -1,5 +1,7 @@
 package dev.playground.run.persistence;
 
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.MigrationPlan;
 import dev.playground.run.core.domain.model.MigrationPlanId;
 import dev.playground.run.core.domain.model.WorkspaceId;
@@ -7,7 +9,6 @@ import dev.playground.run.core.domain.port.out.MigrationPlans;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 

@@ -3,14 +3,16 @@ package dev.playground.run.persistence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.outbox.ChangeLog;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 class MigrationCommandOutboxTest {

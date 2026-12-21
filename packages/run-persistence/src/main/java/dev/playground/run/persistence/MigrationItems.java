@@ -1,5 +1,12 @@
 package dev.playground.run.persistence;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.CardId;
 import dev.playground.run.core.domain.model.MigrationAnalysis;
 import dev.playground.run.core.domain.model.MigrationAnalysis.Entry;
@@ -16,12 +23,6 @@ import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

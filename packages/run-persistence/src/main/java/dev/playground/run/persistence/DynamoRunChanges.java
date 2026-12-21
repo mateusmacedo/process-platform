@@ -1,20 +1,21 @@
 package dev.playground.run.persistence;
 
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import dev.playground.outbox.ChangeFeed;
+import dev.playground.outbox.ChangeLog;
+import dev.playground.outbox.ChangeLogReader;
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.ChangeScope;
 import dev.playground.run.core.domain.model.ResourceChange;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Changes;
-import dev.playground.outbox.ChangeFeed;
-import dev.playground.outbox.ChangeLog;
-import dev.playground.outbox.ChangeLogReader;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.time.Clock;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 
 /**

@@ -1,5 +1,15 @@
 package dev.playground.run.persistence;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import dev.playground.outbox.ChangeLog;
+import dev.playground.outbox.Messages;
+import dev.playground.outbox.OutboxEvent;
 import dev.playground.run.core.domain.model.CausalChain;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Occurrence;
@@ -7,15 +17,6 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import dev.playground.outbox.ChangeLog;
-import dev.playground.outbox.Messages;
-import dev.playground.outbox.OutboxEvent;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

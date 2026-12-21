@@ -1,6 +1,5 @@
 package dev.playground.run.persistence;
 
-import dev.playground.run.core.domain.model.CausalChain;
 import static dev.playground.run.persistence.MockedDynamo.NOW;
 import static dev.playground.run.persistence.MockedDynamo.await;
 import static dev.playground.run.persistence.RunSamples.ANA;
@@ -13,24 +12,27 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.playground.run.core.RunError;
-import dev.playground.run.core.domain.model.Change;
-import dev.playground.run.core.domain.model.ChangeScope;
-import dev.playground.run.core.domain.model.Occurrence;
-import dev.playground.run.core.domain.model.ResourceChange;
-import dev.playground.run.core.domain.model.RunFact.PauseRequested;
-import dev.playground.run.core.domain.port.out.Changes;
-import dev.playground.outbox.ChangeFeed;
-import dev.playground.outbox.ChangeLog;
-import io.smallrye.mutiny.Uni;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+
+import dev.playground.outbox.ChangeFeed;
+import dev.playground.outbox.ChangeLog;
+import dev.playground.run.core.RunError;
+import dev.playground.run.core.domain.model.CausalChain;
+import dev.playground.run.core.domain.model.Change;
+import dev.playground.run.core.domain.model.ChangeScope;
+import dev.playground.run.core.domain.model.Occurrence;
+import dev.playground.run.core.domain.model.ResourceChange;
+import dev.playground.run.core.domain.model.RunFact.PauseRequested;
+import dev.playground.run.core.domain.port.out.Changes;
+import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;

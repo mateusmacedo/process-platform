@@ -3,11 +3,18 @@ package dev.playground.run.persistence;
 import static dev.playground.run.persistence.RunTable.number;
 import static dev.playground.run.persistence.RunTable.text;
 
-import dev.playground.run.core.domain.model.CausalChain;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.BindingRef;
 import dev.playground.run.core.domain.model.BoardId;
 import dev.playground.run.core.domain.model.CardId;
+import dev.playground.run.core.domain.model.CausalChain;
 import dev.playground.run.core.domain.model.Lifecycle;
 import dev.playground.run.core.domain.model.ParentRun;
 import dev.playground.run.core.domain.model.PersonId;
@@ -17,12 +24,6 @@ import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.Trigger;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

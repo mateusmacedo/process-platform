@@ -1,16 +1,17 @@
 package dev.playground.run.persistence;
 
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.process.graph.domain.model.RunStepData;
 import dev.playground.process.graph.domain.model.StepAssignee;
 import dev.playground.run.core.domain.model.MigrationBlock;
 import dev.playground.run.core.domain.model.RunMigrationVerdict;
 import dev.playground.run.core.domain.model.TaskId;
-import java.time.Instant;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * NOTE: a entrada de retomada e o veredito como JSON, no item que os guarda.

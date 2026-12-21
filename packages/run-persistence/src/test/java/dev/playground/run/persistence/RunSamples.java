@@ -1,5 +1,11 @@
 package dev.playground.run.persistence;
 
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.Activation;
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Actor;
@@ -21,11 +27,6 @@ import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.StepStates;
 import dev.playground.run.core.domain.model.Trigger;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /** Execuções de compras em cada forma que o item precisa guardar. */
 final class RunSamples {

@@ -16,13 +16,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.playground.run.core.RunError;
-import dev.playground.run.core.domain.model.Lifecycle;
-import dev.playground.run.core.domain.model.ProcessRun;
-import dev.playground.run.core.domain.model.RunFact;
-import dev.playground.run.core.domain.model.TimelineEntry;
-import dev.playground.run.core.domain.port.out.RunTimeline;
-import dev.playground.run.core.domain.port.out.Runs;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
@@ -30,8 +23,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+
+import dev.playground.run.core.RunError;
+import dev.playground.run.core.domain.model.Lifecycle;
+import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.RunFact;
+import dev.playground.run.core.domain.model.TimelineEntry;
+import dev.playground.run.core.domain.port.out.RunTimeline;
+import dev.playground.run.core.domain.port.out.Runs;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;

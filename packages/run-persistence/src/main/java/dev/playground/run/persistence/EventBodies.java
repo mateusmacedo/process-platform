@@ -1,7 +1,12 @@
 package dev.playground.run.persistence;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.run.core.domain.model.Outcome;
 import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.RunFact.AboutIncident;
@@ -21,13 +26,13 @@ import dev.playground.run.core.domain.model.RunFact.IncidentResolutionRejected;
 import dev.playground.run.core.domain.model.RunFact.IncidentResolutionRequested;
 import dev.playground.run.core.domain.model.RunFact.IncidentResolved;
 import dev.playground.run.core.domain.model.RunFact.IncidentWithdrawn;
+import dev.playground.run.core.domain.model.RunFact.MigrationAborted;
+import dev.playground.run.core.domain.model.RunFact.MigrationRequested;
+import dev.playground.run.core.domain.model.RunFact.MigrationSwapRequested;
 import dev.playground.run.core.domain.model.RunFact.MilestoneRequested;
 import dev.playground.run.core.domain.model.RunFact.MilestoneSettled;
 import dev.playground.run.core.domain.model.RunFact.PauseRequested;
 import dev.playground.run.core.domain.model.RunFact.ResumeRequested;
-import dev.playground.run.core.domain.model.RunFact.MigrationAborted;
-import dev.playground.run.core.domain.model.RunFact.MigrationSwapRequested;
-import dev.playground.run.core.domain.model.RunFact.MigrationRequested;
 import dev.playground.run.core.domain.model.RunFact.RunClosed;
 import dev.playground.run.core.domain.model.RunFact.RunMigrated;
 import dev.playground.run.core.domain.model.RunFact.RunPaused;
@@ -44,9 +49,6 @@ import dev.playground.run.core.domain.model.RunFact.TimerStarted;
 import dev.playground.run.core.domain.model.RunFact.TimerWithdrawn;
 import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.TaskForm;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * NOTE: o corpo do evento da outbox, no formato do esquema do tipo em
@@ -197,7 +199,9 @@ final class EventBodies {
     };
   }
 
-  /** O corpo do pedido de troca da reserva, {@code card.run-swap-requested.v1}. */
+  /**
+   * O corpo do pedido de troca da reserva, {@code card.run-swap-requested.v1}.
+   */
   private static ObjectNode swapRequested(MigrationSwapRequested swap) {
     ObjectNode body = JsonText.object().put(CARD, swap.cardId())
         .put(BOARD, swap.boardId()).put("fromRunId", swap.fromRunId())
