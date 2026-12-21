@@ -56,6 +56,16 @@ runs:
         distribution: temurin
         java-version: ${{ inputs.java-version }}
         cache: gradle
+    # WHY: o `@nx/gradle` roda o lote inteiro num daemon só, e o PR que afeta
+    # todos os projetos Java estoura o 1,5 GiB do `gradle.properties`, feito para
+    # a máquina de desenvolvimento; o arquivo do GRADLE_USER_HOME vence o do
+    # projeto, e o runner tem 16 GB.
+    - name: Heap do daemon do Gradle
+      if: inputs.java-version != ''
+      shell: bash
+      run: |
+        mkdir -p "${HOME}/.gradle"
+        printf '%s\n' 'org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8' >> "${HOME}/.gradle/gradle.properties"
 
     # WHY: o hash do build Go inclui `go version`, então todo job que roda esses
     # projetos precisa do mesmo Go do go.mod; o cache dos módulos vem do setup-go.
