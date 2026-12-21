@@ -255,3 +255,31 @@ Decisões do agente, registradas ao ler o retorno (opções e motivos no relató
 
 - **Análise**: `analyze-branch.sh --pull-request 68` (delta desde `376687ff3`, 7 arquivos; testes do `backoffice` e do `ai-instructions`; 930 s): gate `OK`, notas novas em A, cobertura nova de 98,6%, duplicação nova de 0%, nenhum hotspot, e um achado: `javascript:S4043` em `tools/ai/check-floci-only.mjs` (o `sort` que altera o array dentro do `return`).
 - **Opções**: 1) `toSorted`, que devolve um array novo (Node 24); 2) o `sort` numa linha própria; perde: muda o array no lugar, sem ganho. Escolhida: 1, corrigida na causa; os 605 testes do `ai-instructions` passaram de novo, e a análise foi repetida inteira, porque o código testado mudou.
+
+### Entrega da #65 e fechamento da #53 (21/12/2026, 04:19 a 04:32)
+
+- **PR #68**: push às 04:19 (`3d3f6edbd`) e `ready` às 04:19:46, depois das execuções do push; os 12 checks verdes (`Checks` em 4m43s, com o passo "Nada sobe no host"; `E2E` em 5m58s; `Análise` em 10m32s); merge por rebase às 04:31 (`d0f0ff9e3`). A #65 fechou, e a issue e o PR foram a `Done`.
+- **#53**: fechada à mão às 04:32, como decidido na divisão em três partes sem issue mãe, com um comentário do que cada parte entregou e do que foi conferido, e passada a `Done` no Project.
+- **Status update do Project**: a rule `github-tracking` pede um a cada entrega fechada. Opções: 1) publicar; ganha: o Project mostra o fechamento; perde: a #53 é transversal e não fecha entrega do roadmap; 2) não publicar, como no fechamento da #39 e da #57; perde: nada que a rule peça para trabalho transversal. Escolhida: 2 (fonte: os relatórios da GH-39 e da GH-57, sem status update).
+
+### State do Terraform e o painel no checkout principal (21/12/2026, 04:32 a 04:50)
+
+- **Questão**: o state do `platform` e do `backoffice`, aplicados da worktree da #53 desde a #63, estava na worktree, e a tarefa do painel montava a pasta dela.
+- **Opções**: 1) devolver o state ao checkout principal, com cópia de segurança do que havia lá (`/tmp/claude-backups/20261221_043221/`), e aplicar o env `backoffice` de novo a partir do checkout principal; ganha: a tarefa do painel passa a montar o checkout principal, e a worktree pode sair; perde: uma troca das tarefas do painel e do BFF; 2) deixar o state na worktree; perde: a worktree não poderia sair (rule `github-tracking`). Escolhida: 1.
+- **Feito**: o apply (137 s) criou 2 recursos, alterou 2 e destruiu 2: as definições de tarefa do painel, pelo caminho montado, e do BFF, pela imagem `sha-d0f0ff9`. O smoke do env passou depois do apply e de novo depois da remoção das worktrees, e o serviço do painel ficou com uma tarefa só, montando o checkout principal. Serials conferidos: `platform` 123 nos dois lugares; `backoffice` 21 na worktree e 28 no checkout principal, depois do apply. Os envs `data`, `services` e `temporal` nunca foram aplicados da worktree.
+- **Worktrees**: `.claude/worktrees/GH-53-infra-only-on-floci` e `.claude/worktrees/GH-65-floci-only-guard` foram para a lixeira (sem alteração local, e os commits na `origin/main` pelo `git cherry`), com `git worktree prune`. As branches locais foram apagadas: `feat/GH-64-no-dev-server-on-host` (`83cf07209`) e `feat/GH-65-floci-only-guard` (`3d3f6edbd`).
+
+### A `main` depois do merge (21/12/2026, 04:31 a 04:51)
+
+- O CI e o CodeQL de `d0f0ff9e3` passaram, e a análise do SonarQube da `main` terminou com sucesso. O `bash tools/sonar/check-quality-gate.sh main` mostra o gate `OK`, as quatro notas em A, cobertura de linhas de 98% e de ramos de 94% e duplicação de 1,2%.
+- **Análise da `main` no merge da #63** (`ff73485fc`, 00:42): falhou na compilação Java com 429 do Maven Central (`Received status code 429`), uma falha transitória, sem relação com o código. Opções: 1) repetir a execução; perde: analisa um commit que a análise seguinte já cobre; 2) nada; ganha: a análise do merge da #64 (`376687ff3`) cobre o mesmo código e mais. Escolhida: 2. Ela passou.
+
+### Achados fora do escopo (21/12/2026, 04:40 a 04:45)
+
+- **`Issue rules`**: falha em todo PR desde pelo menos o da GH-39 (20/12/2026). O evento `milestoned` chega também para PR, e o `tools/ai/github/check-issue.mjs` procura a issue com o número do PR ("Could not resolve to an Issue with the number of 68"). O `WHY:` do workflow diz que ele não reprova o run, mas reprova. É anterior a esta entrega e fica fora do escopo: foi reportado ao mantenedor, sem correção.
+- **`bash-guard.mjs`**: o tokenizador lê a crase como substituição de comando também dentro de heredoc com delimitador entre aspas, e um texto com o comando do servidor de desenvolvimento do Next entre crases foi negado. É um falso positivo: o texto foi gravado pelo editor, e o caso foi reportado ao mantenedor como melhoria do hook.
+
+### Registro em issue própria (21/12/2026, 04:45)
+
+- **Questão**: o registro do fechamento estava só em comentários da #53.
+- **Opções**: 1) issue e PR de registro, como a #61 fez para a #57; ganha: o relatório do repositório guarda o fechamento (rule `decision-report`); perde: mais uma volta pela esteira; 2) só os comentários; perde: o relatório termina antes do fechamento. Escolhida: 1, a #69.
