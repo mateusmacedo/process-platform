@@ -1,6 +1,6 @@
 # GH-71. O `Issue rules` não roda em PR
 
-Estado: em andamento | Issue: [#71](https://github.com/mateusmacedo/process-platform/issues/71) (transversal, milestone `Transversal`) | Depende de: nenhuma | Relatório: [GH-71-relatorio-de-decisoes.md](./GH-71-relatorio-de-decisoes.md)
+Estado: concluído, PR [#72](https://github.com/mateusmacedo/process-platform/pull/72) mesclado em 21/12/2026 (`bd0eaedae`); registro pós-merge pela [#73](https://github.com/mateusmacedo/process-platform/issues/73) | Issue: [#71](https://github.com/mateusmacedo/process-platform/issues/71) (transversal, milestone `Transversal`) | Depende de: nenhuma | Relatório: [GH-71-relatorio-de-decisoes.md](./GH-71-relatorio-de-decisoes.md)
 
 ## Objetivo
 

@@ -283,3 +283,7 @@ Decisões do agente, registradas ao ler o retorno (opções e motivos no relató
 
 - **Questão**: o registro do fechamento estava só em comentários da #53.
 - **Opções**: 1) issue e PR de registro, como a #61 fez para a #57; ganha: o relatório do repositório guarda o fechamento (rule `decision-report`); perde: mais uma volta pela esteira; 2) só os comentários; perde: o relatório termina antes do fechamento. Escolhida: 1, a #69.
+
+### Merge do registro (21/12/2026, 04:57 a 05:01)
+
+- **PR #70** (#69): `ready` às 04:57, depois das execuções do push; os 12 checks verdes; merge por rebase às 05:01 (`f3626d825`). A #69 fechou, e a issue e o PR foram a `Done`. A worktree `.claude/worktrees/GH-69-issue-53-closing-record` foi para a lixeira, com `git worktree prune`, e a branch local foi apagada (`d2ebbee1e`). A falha do `Issue rules` em PR, registrada acima como achado, foi corrigida depois pela [#71](https://github.com/mateusmacedo/process-platform/issues/71) ([relatório da GH-71](./GH-71-relatorio-de-decisoes.md)).
