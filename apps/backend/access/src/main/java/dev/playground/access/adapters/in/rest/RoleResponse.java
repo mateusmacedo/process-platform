@@ -1,7 +1,8 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.domain.model.Role;
 import java.util.List;
+
+import dev.playground.access.core.domain.model.Role;
 
 public record RoleResponse(String id, String name, List<String> permissions) {
 

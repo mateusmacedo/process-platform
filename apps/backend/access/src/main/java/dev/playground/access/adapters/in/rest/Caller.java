@@ -1,5 +1,7 @@
 package dev.playground.access.adapters.in.rest;
 
+import org.eclipse.microprofile.jwt.JsonWebToken;
+
 import dev.playground.access.config.AccessConfig;
 import dev.playground.access.core.application.service.IdentifyPerson;
 import dev.playground.access.core.domain.model.Actor;
@@ -10,7 +12,6 @@ import io.quarkus.oidc.UserInfo;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.eclipse.microprofile.jwt.JsonWebToken;
 
 /**
  * Quem faz a requisição: a pessoa por trás do access token e se ela administra

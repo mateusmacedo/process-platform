@@ -10,6 +10,12 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.core.domain.model.Permission;
 import dev.playground.access.core.domain.model.PersonId;
 import io.quarkus.test.junit.QuarkusTest;
@@ -18,10 +24,6 @@ import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
 import io.quarkus.test.security.oidc.UserInfo;
 import jakarta.inject.Inject;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 class MeResourceTest {
@@ -55,7 +57,8 @@ class MeResourceTest {
   @OidcSecurity(
       claims = {@Claim(key = "iss", value = "https://issuer.test/pool"),
           @Claim(key = "sub", value = "sub-root")},
-      userinfo = {@UserInfo(key = "email", value = "root@example.com")})
+      userinfo = {
+          @UserInfo(key = "email", value = "root@example.com")})
   void tellsWhoAdministersThePlatform() {
     given().when().get("/me").then().statusCode(200)
         .body("platformAdmin", is(true)).body("name", is(""))

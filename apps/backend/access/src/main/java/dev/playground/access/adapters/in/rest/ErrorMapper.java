@@ -1,10 +1,11 @@
 package dev.playground.access.adapters.in.rest;
 
+import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.rest.errors.ErrorReplies;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
-import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 /**
  * NOTE: traduz o erro de domínio do serviço para o status HTTP. O corpo comum,

@@ -1,7 +1,15 @@
 package dev.playground.access.adapters.out.persistence;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Supplier;
+
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.access.core.domain.model.WorkspaceDeleted;
 import dev.playground.outbox.ChangeLog;
 import dev.playground.outbox.Messages;
@@ -9,12 +17,6 @@ import dev.playground.outbox.OutboxEvent;
 import dev.playground.outbox.OutboxItem;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Map;
-import java.util.UUID;
-import java.util.function.Supplier;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

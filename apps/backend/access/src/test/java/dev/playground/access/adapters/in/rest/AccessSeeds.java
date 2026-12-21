@@ -1,5 +1,9 @@
 package dev.playground.access.adapters.in.rest;
 
+import java.time.Instant;
+import java.util.Set;
+import java.util.UUID;
+
 import dev.playground.access.adapters.out.identity.InMemoryIdentityAdministration;
 import dev.playground.access.adapters.out.persistence.InMemoryMemberships;
 import dev.playground.access.adapters.out.persistence.InMemoryPeople;
@@ -16,9 +20,6 @@ import dev.playground.access.core.domain.model.RoleId;
 import dev.playground.access.core.domain.model.Workspace;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.time.Instant;
-import java.util.Set;
-import java.util.UUID;
 
 @ApplicationScoped
 public class AccessSeeds {

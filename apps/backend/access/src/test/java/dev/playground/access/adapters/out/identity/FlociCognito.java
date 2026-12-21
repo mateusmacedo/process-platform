@@ -3,11 +3,12 @@ package dev.playground.access.adapters.out.identity;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import dev.playground.access.config.AccessConfig;
-import io.smallrye.mutiny.Uni;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
+
+import dev.playground.access.config.AccessConfig;
+import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;

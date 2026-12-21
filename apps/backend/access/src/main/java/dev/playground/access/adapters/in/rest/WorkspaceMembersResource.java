@@ -1,5 +1,10 @@
 package dev.playground.access.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestPath;
+
 import dev.playground.access.core.application.service.AssignMember;
 import dev.playground.access.core.application.service.RemoveMember;
 import dev.playground.access.core.application.service.ViewMember;
@@ -18,10 +23,6 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestPath;
 
 /** NOTE: quem pode ver, atribuir e remover membros é decidido pelo núcleo. */
 @APIResponse(responseCode = "500", description = "Erro interno",

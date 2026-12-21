@@ -7,6 +7,12 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.core.domain.model.Permission;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.WorkspaceId;
@@ -17,10 +23,6 @@ import io.quarkus.test.security.oidc.OidcSecurity;
 import io.quarkus.test.security.oidc.UserInfo;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 class WorkspaceMembersTest {
@@ -35,9 +37,8 @@ class WorkspaceMembersTest {
 
   @Test
   @TestSecurity(user = "sub-bia")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-bia")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-bia")},
       userinfo = @UserInfo(key = "name", value = "Bia"))
   void forbidsCreatingAWorkspaceToWhoDoesNotAdministerThePlatform() {
     given().contentType(ContentType.JSON).body(Map.of("name", "Jurídico"))
@@ -48,9 +49,8 @@ class WorkspaceMembersTest {
 
   @Test
   @TestSecurity(user = "sub-caio")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-caio")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-caio")},
       userinfo = @UserInfo(key = "name", value = "Caio"))
   void forbidsViewingAWorkspaceToANonMember() {
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Alheio"));
@@ -62,9 +62,8 @@ class WorkspaceMembersTest {
 
   @Test
   @TestSecurity(user = "sub-caio")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-caio")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-caio")},
       userinfo = @UserInfo(key = "name", value = "Caio"))
   void forbidsAnUnknownWorkspaceAsItForbidsOneThePersonDoesNotJoin() {
     given().when().get("/workspaces/" + UUID.randomUUID()).then()
@@ -74,9 +73,8 @@ class WorkspaceMembersTest {
 
   @Test
   @TestSecurity(user = "sub-duda")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-duda")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-duda")},
       userinfo = @UserInfo(key = "name", value = "Duda"))
   void listsOnlyTheWorkspacesWhereThePersonIsAMember() {
     String mine = AccessSeeds.uniqueName("Meu");
@@ -94,9 +92,8 @@ class WorkspaceMembersTest {
 
   @Test
   @TestSecurity(user = "sub-duda")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-duda")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-duda")},
       userinfo = @UserInfo(key = "name", value = "Duda"))
   void refusesACursorFromWhoDoesNotAdministerThePlatform() {
     given().queryParam("cursor", "MjA").when().get("/workspaces").then()
@@ -106,9 +103,8 @@ class WorkspaceMembersTest {
 
   @Test
   @TestSecurity(user = "sub-edu")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-edu")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-edu")},
       userinfo = @UserInfo(key = "name", value = "Edu"))
   void showsTheWorkspaceToAMemberWithTheirPermissions() {
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
@@ -120,9 +116,8 @@ class WorkspaceMembersTest {
 
   @Test
   @TestSecurity(user = "sub-fabi")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-fabi")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-fabi")},
       userinfo = @UserInfo(key = "name", value = "Fabi"))
   void forbidsManagingRolesWithoutThePermission() {
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
@@ -137,9 +132,8 @@ class WorkspaceMembersTest {
 
   @Test
   @TestSecurity(user = "sub-gabi")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-gabi")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-gabi")},
       userinfo = @UserInfo(key = "name", value = "Gabi"))
   void forbidsRenamingAWorkspaceWithoutThePermission() {
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
@@ -154,9 +148,8 @@ class WorkspaceMembersTest {
 
   @Test
   @TestSecurity(user = "sub-hugo")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-hugo")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-hugo")},
       userinfo = @UserInfo(key = "name", value = "Hugo"))
   void letsTheMemberWithWorkspaceManageRenameTheWorkspace() {
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Equipe"));
@@ -171,9 +164,8 @@ class WorkspaceMembersTest {
 
   @Test
   @TestSecurity(user = "sub-iara")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-iara")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-iara")},
       userinfo = @UserInfo(key = "name", value = "Iara"))
   void forbidsRenamingAnUnknownWorkspaceAsItForbidsOneThePersonDoesNotJoin() {
     given().contentType(ContentType.JSON).body(Map.of("name", "Outro nome"))

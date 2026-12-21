@@ -1,12 +1,19 @@
 package dev.playground.access.adapters.in.rest;
 
 import static io.restassured.RestAssured.given;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.hamcrest.Matchers.emptyOrNullString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 
 import dev.playground.access.adapters.out.persistence.InMemoryWorkspaces;
 import dev.playground.access.core.AccessError;
@@ -22,17 +29,11 @@ import io.quarkus.test.security.oidc.UserInfo;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @TestSecurity(user = "sub-root", roles = "platform-admins")
-@OidcSecurity(
-    claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-        @Claim(key = "sub", value = "sub-root")},
+@OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+    @Claim(key = "sub", value = "sub-root")},
     userinfo = @UserInfo(key = "name", value = "Root"))
 class WorkspaceDeletionTest {
 
@@ -154,9 +155,8 @@ class WorkspaceDeletionTest {
 
   @Test
   @TestSecurity(user = "sub-delete-manager")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-delete-manager")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-delete-manager")},
       userinfo = @UserInfo(key = "name", value = "Gestor"))
   void letsAMemberWhoManagesTheWorkspaceDeleteItAndLoseItEverywhere() {
     String hugo = given().when().get("/me").then().statusCode(200).extract()

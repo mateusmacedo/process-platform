@@ -5,6 +5,10 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.adapters.out.identity.InMemoryIdentityAdministration;
 import dev.playground.access.core.domain.model.Permission;
 import dev.playground.access.core.domain.model.PersonId;
@@ -15,8 +19,6 @@ import io.quarkus.test.security.oidc.OidcSecurity;
 import io.quarkus.test.security.oidc.UserInfo;
 import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 class PeopleResourceTest {
@@ -35,9 +37,8 @@ class PeopleResourceTest {
 
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-root")},
       userinfo = @UserInfo(key = "name", value = "Root"))
   void findsPeopleByNameOrEmailForThePlatformAdmin() {
     String name = AccessSeeds.uniqueName("Pessoa");
@@ -52,9 +53,8 @@ class PeopleResourceTest {
 
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-root")},
       userinfo = @UserInfo(key = "name", value = "Root"))
   void refusesAnEmptySearch() {
     given().queryParam("query", "  ").when().get("/people").then()
@@ -64,9 +64,8 @@ class PeopleResourceTest {
 
   @Test
   @TestSecurity(user = "sub-gabi")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-gabi")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-gabi")},
       userinfo = @UserInfo(key = "name", value = "Gabi"))
   void letsWhoManagesMembersSearch() {
     String name = AccessSeeds.uniqueName("Colega");
@@ -80,9 +79,8 @@ class PeopleResourceTest {
 
   @Test
   @TestSecurity(user = "sub-hugo")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-hugo")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-hugo")},
       userinfo = @UserInfo(key = "name", value = "Hugo"))
   void forbidsWhoDoesNotManageMembers() {
     seeds.member(seeds.workspace(AccessSeeds.uniqueName("Equipe")), me(),
@@ -99,9 +97,8 @@ class PeopleResourceTest {
 
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-root")},
       userinfo = @UserInfo(key = "name", value = "Root"))
   void createsAPersonThePlatformAdministratorCanThenFind() {
     String name = AccessSeeds.uniqueName("Nova");
@@ -118,9 +115,8 @@ class PeopleResourceTest {
 
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-root")},
       userinfo = @UserInfo(key = "name", value = "Root"))
   void refusesToCreateAnInvalidPerson() {
     given().contentType(ContentType.JSON)
@@ -139,9 +135,8 @@ class PeopleResourceTest {
 
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-root")},
       userinfo = @UserInfo(key = "name", value = "Root"))
   void answersConflictWhenTheProviderAlreadyHasTheEmail() {
     String email = AccessSeeds.uniqueName("dup").replace(' ', '.')
@@ -156,9 +151,8 @@ class PeopleResourceTest {
 
   @Test
   @TestSecurity(user = "sub-root", roles = "platform-admins")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-root")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-root")},
       userinfo = @UserInfo(key = "name", value = "Root"))
   void answersServiceUnavailableWhenTheProviderFails() {
     seeds.reset();
@@ -175,9 +169,8 @@ class PeopleResourceTest {
 
   @Test
   @TestSecurity(user = "sub-gabi")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-gabi")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-gabi")},
       userinfo = @UserInfo(key = "name", value = "Gabi"))
   void forbidsCreatingAPersonWhoDoesNotAdministerThePlatform() {
     seeds.member(seeds.workspace(AccessSeeds.uniqueName("Equipe")), me(),

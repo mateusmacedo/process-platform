@@ -1,5 +1,8 @@
 package dev.playground.access.adapters.out.persistence;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import dev.playground.access.config.AccessConfig;
 import dev.playground.access.core.domain.model.Role;
 import dev.playground.access.core.domain.model.Workspace;
@@ -8,8 +11,6 @@ import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.access.core.domain.port.out.Workspaces;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.ArrayList;
-import java.util.List;
 import software.amazon.awssdk.enhanced.dynamodb.AttributeConverterProvider;
 import software.amazon.awssdk.enhanced.dynamodb.AttributeValueType;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;

@@ -1,8 +1,9 @@
 package dev.playground.access.adapters.in.rest;
 
+import java.util.List;
+
 import dev.playground.access.adapters.in.rest.PeopleResponse.PersonResponse;
 import dev.playground.access.core.domain.model.Person;
-import java.util.List;
 
 /** As pessoas que administram a plataforma. */
 public record PlatformAdminsResponse(List<PersonResponse> items) {

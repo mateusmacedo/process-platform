@@ -1,9 +1,10 @@
 package dev.playground.access.adapters.out.persistence;
 
-import dev.playground.access.core.AccessError;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+
+import dev.playground.access.core.AccessError;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**
