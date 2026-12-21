@@ -5,7 +5,6 @@ import static dev.playground.task.persistence.MockedDynamo.NONE;
 import static dev.playground.task.persistence.MockedDynamo.NOW;
 import static dev.playground.task.persistence.MockedDynamo.await;
 import static dev.playground.task.persistence.MockedDynamo.canceled;
-import static dev.playground.task.persistence.TaskSamples.ANA;
 import static dev.playground.task.persistence.TaskSamples.READ;
 import static dev.playground.task.persistence.TaskSamples.RUN;
 import static dev.playground.task.persistence.TaskSamples.STORED;
@@ -17,6 +16,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
 
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.Actor;
@@ -30,11 +36,6 @@ import dev.playground.task.core.domain.model.TaskFact.TaskBlocked;
 import dev.playground.task.core.domain.model.TaskFact.TaskDecided;
 import dev.playground.task.core.domain.model.TaskFact.TaskOpened;
 import io.smallrye.mutiny.Uni;
-import java.time.Duration;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.Put;
@@ -117,9 +118,9 @@ class DynamoTasksTest {
     Map<String, AttributeValue> next = Map.of("pk",
         AttributeValue.fromS("WS#w-1#RUN#r-1"));
     dynamo.queryPages(
-        QueryResponse.builder().items(indexed(open)).lastEvaluatedKey(next)
-            .build(),
-        QueryResponse.builder().items(indexed(other)).build());
+        QueryResponse.builder().items(List.of(indexed(open)))
+            .lastEvaluatedKey(next).build(),
+        QueryResponse.builder().items(List.of(indexed(other))).build());
     dynamo.readsEach(List.of(TaskItem.of(WORKSPACE, open, STORED),
         TaskItem.of(WORKSPACE, other, STORED)));
 

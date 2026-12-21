@@ -8,16 +8,18 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.task.core.TaskError;
-import dev.playground.task.core.domain.model.BoardId;
-import dev.playground.task.core.domain.model.TaskState;
-import dev.playground.task.core.domain.port.out.Tasks;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.task.core.TaskError;
+import dev.playground.task.core.domain.model.BoardId;
+import dev.playground.task.core.domain.model.TaskState;
+import dev.playground.task.core.domain.port.out.Tasks;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
@@ -44,8 +46,9 @@ class DynamoTaskListsTest {
 
   @Test
   void readsTheOpenTasksOfTheWorkspaceFromTheFirstIndex() {
-    dynamo.queryPages(QueryResponse.builder()
-        .items(TaskItem.of(WORKSPACE, TaskSamples.openTask(), READ)).build());
+    dynamo.queryPages(new QueryResponse[]{QueryResponse.builder()
+        .items(List.of(TaskItem.of(WORKSPACE, TaskSamples.openTask(), READ)))
+        .build()});
 
     Tasks.Results results = await(tasks.list(WORKSPACE,
         listing(Optional.of(TaskState.OPEN), Optional.empty(), null)));
