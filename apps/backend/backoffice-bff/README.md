@@ -1,6 +1,6 @@
 # backoffice-bff
 
-BFF (backend for frontend) do painel, em Go, no runtime `provided.al2023`. Cuida da sessão de quem usa o painel: manda a pessoa para a página de login do provedor de identidade, guarda os tokens em cookies `HttpOnly` e encerra a sessão. A decisão está no [ADR 0021](../../../docs/adr/0021-identidade-com-cognito-e-servico-access.md), e o limite do que cabe aqui, na rule `services-bff` de `apps/backend`: só sessão, tradução e composição, sem regra de negócio.
+BFF (backend for frontend) do painel, em Go, na Lambda (runtime `provided.al2023`) e, em modo HTTP, em container (imagem distroless). Cuida da sessão de quem usa o painel: manda a pessoa para a página de login do provedor de identidade, guarda os tokens em cookies `HttpOnly` e encerra a sessão. A decisão está no [ADR 0021](../../../docs/adr/0021-identidade-com-cognito-e-servico-access.md), e o limite do que cabe aqui, na rule `services-bff` de `apps/backend`: só sessão, tradução e composição, sem regra de negócio.
 
 ## Rotas
 
@@ -117,7 +117,7 @@ O painel alcança essas rotas pela **própria origem** (rewrite no ambiente loca
 - **Retomada**: o `id:` de cada evento é o cursor composto (base64url do JSON com o cursor de cada dono), que o `EventSource` devolve no `Last-Event-ID`; o BFF não guarda nada entre conexões. Só o último evento de uma página leva o cursor do fim dela, para a retomada não perder item. `Last-Event-ID` inválido vale como ausente.
 - **Donos**: o `403` tira o dono da conexão, sem erro para o painel; o `410` com `changes_cursor_expired` vira o evento `reset`, e o dono recomeça do fim do registro. O `401` de um dono, cinco falhas seguidas do mesmo dono, o prazo máximo de 10 minutos e o cliente que saiu encerram a resposta, e o `EventSource` reconecta.
 - **Cabeçalhos e prazo**: `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform` (sem o `no-transform`, o rewrite do Next comprime o fluxo e nada chega) e `X-Accel-Buffering: no`. O prazo de escrita é renovado a cada escrita, e o `WriteTimeout` do servidor continua valendo para as outras rotas.
-- **Onde roda**: no modo HTTP; no ambiente local, o `pnpm nx serve backoffice-bff`, alcançado pelo rewrite `/panel-api/:path*` do Next. O `serverless.yml` não declara a rota no API Gateway, que guarda a resposta em buffer e corta em 30 s.
+- **Onde roda**: no modo HTTP; no ambiente local, como serviço ECS do Floci (env `infra-local-backoffice`, [ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)), alcançado pelo rewrite `/panel-api/:path*` do `next dev` que roda ao lado dele no Floci, pelo nome do BFF no Cloud Map (`backoffice-bff/http/address`). O SSE passou sem buffer pelo ALB do Floci e pelo rewrite do Next (eventos a cada 15 s por 75 s, sem corte aos 30 s). O `serverless.yml` não declara a rota no API Gateway, que guarda a resposta em buffer e corta em 30 s.
 - **Log**: `realtime_stream_ended` com `reason` (`max_age`, `client_gone`, `session_expired`, `owner_unavailable`) e `events`; `realtime_owner_forbidden` e `realtime_cursor_expired` com `owner`; `realtime_owner_unavailable` com o erro. A linha `request_completed` do canal leva o `workspaceId` da consulta.
 - **Métricas**: linhas EMF (Embedded Metric Format da CloudWatch) no stdout, fora do log e da redação dele, no namespace `Playground` com a dimensão `Service` (`backoffice-bff`). Na abertura, `RealtimeConnectionsOpened` (1) e `RealtimeOpenConnections` (as conexões abertas no processo); no fim, `RealtimeConnectionDuration` (ms), `RealtimeOwnerQueries` (as consultas aos donos na conexão), `RealtimeEventsSent` (`ready`, `change` e `reset`) e `RealtimeOpenConnections` de novo. `requestId`, `workspaceId` e, no fim, `reason` vão como campos da linha.
 
@@ -130,6 +130,7 @@ O painel alcança essas rotas pela **própria origem** (rewrite no ambiente loca
 - `internal/oidc/`: o adaptador do provedor, sobre duas bibliotecas: `golang.org/x/oauth2` (fluxo de código com PKCE, troca e renovação) e `github.com/coreos/go-oidc` (descoberta pelo `/.well-known/openid-configuration` e verificação do ID token). O código próprio é só o que elas não cobrem: revogar o refresh token, montar o endereço de sair e levar as chamadas do servidor por outra origem no Floci.
 - `cmd/backoffice-bff/`: configuração, cookies, rotas, o fluxo SSE do canal de tempo real, as métricas EMF dele e a partida nos dois runtimes (Lambda e HTTP).
 - `openapi/openapi.yaml`: o contrato das rotas próprias do BFF (hoje, o canal de tempo real).
+- `Dockerfile`: a imagem do modo HTTP, com o binário estático compilado dentro do Docker e base distroless, usuário `65532` e `PORT` 8080; os alvos são `docker:build` e `docker:push-floci` (repositório `playground-backoffice-bff` no ECR do Floci).
 
 O BFF sabe quem está logado pelo **ID token**, que ele verifica localmente (assinatura, emissor, client e validade), sem chamar o provedor a cada leitura de sessão. O **access token** é opaco para ele: segue para a API de domínio, que o valida. Quando o ID token vence, o BFF renova os tokens; por isso uma sessão revogada no provedor só cai na renovação seguinte, em até a validade do ID token (60 min no ambiente local).
 
@@ -146,7 +147,7 @@ Lida do ambiente em um só ponto e validada na partida, com todos os problemas l
 | `OIDC_SCOPES`               | não         | Padrão `openid email profile`.                                                                                            |
 | `OIDC_LOGOUT_URL`           | não         | Endereço de sair, para o provedor que não publica `end_session_endpoint` (o Cognito).                                     |
 | `OIDC_REVOCATION_URL`       | não         | Endereço de revogação, para o provedor que não publica `revocation_endpoint`.                                             |
-| `OIDC_BACKCHANNEL_BASE_URL` | não         | Origem pela qual o servidor alcança o provedor, quando é outra que a do navegador (a Lambda dentro do Floci).             |
+| `OIDC_BACKCHANNEL_BASE_URL` | não         | Origem pela qual o servidor alcança o provedor, quando é outra que a do navegador (a Lambda e o ECS no Floci).            |
 | `ACCESS_BASE_URL`           | sim         | Endereço da API de autorização (o `access`).                                                                              |
 | `BOARD_BASE_URL`            | sim         | Endereço do serviço de quadros (o `board`).                                                                               |
 | `PROCESS_BASE_URL`          | sim         | Endereço do serviço de processos (o `process`).                                                                           |
@@ -154,7 +155,7 @@ Lida do ambiente em um só ponto e validada na partida, com todos os problemas l
 | `TASK_BASE_URL`             | sim         | Endereço do serviço de tarefas (o `task`).                                                                                |
 | `INTEGRATION_BASE_URL`      | sim         | Endereço do serviço de integrações (o `integration`), dos webhooks.                                                       |
 
-No `serverless.yml`, os valores vêm do contrato da plataforma no SSM: `platform/cognito-user-pool/{issuer,oauth-base-url}`, `backoffice/cognito-client/{id,secret-arn}` e `backoffice/panel/base-url`. Os endereços do `access`, do `board`, do `process`, do `run` e do `task` vêm do contrato que cada um publica, `access/api/base-url`, `board/api/base-url`, `process/api/base-url`, `run/api/base-url` e `task/api/base-url` (no stage local, montados com `access/api/id`, `board/api/id`, `process/api/id`, `run/api/id` e `task/api/id` e o nome que o DNS do Floci resolve); por isso a ordem de implantação é `access`, depois `board`, `process`, `run` e `task` e, por último, o BFF. No API Gateway, o BFF declara `/auth/*` e `ANY /panel-api/v1/workspaces/{proxy+}`, que leva as rotas do `board`, do `process`, do `run` e do `task`: a lista do que passa fica no BFF, que responde `404` ao resto; `/access/*` segue só no modo HTTP local. No modo HTTP (`serve`), o `scripts/local-env.sh` lê os mesmos endereços do SSM.
+No `serverless.yml`, os valores vêm do contrato da plataforma no SSM: `platform/cognito-user-pool/{issuer,oauth-base-url}`, `backoffice/cognito-client/{id,secret-arn}` e `backoffice/panel/base-url`. Os endereços do `access`, do `board`, do `process`, do `run` e do `task` vêm do contrato que cada um publica, `access/api/base-url`, `board/api/base-url`, `process/api/base-url`, `run/api/base-url` e `task/api/base-url` (no stage local, montados com `access/api/id`, `board/api/id`, `process/api/id`, `run/api/id` e `task/api/id` e o nome que o DNS do Floci resolve); por isso a ordem de implantação é `access`, depois `board`, `process`, `run` e `task` e, por último, o BFF. No API Gateway, o BFF declara `/auth/*` e `ANY /panel-api/v1/workspaces/{proxy+}`, que leva as rotas do `board`, do `process`, do `run` e do `task`: a lista do que passa fica no BFF, que responde `404` ao resto; `/access/*` segue só no modo HTTP local. No modo HTTP (`serve`), o `scripts/local-env.sh` lê os mesmos endereços do SSM. No ECS do Floci, o env Terraform `backoffice` monta as variáveis a partir do mesmo contrato, com o endereço do navegador onde o navegador usa (o emissor e o logout) e o da rede dos containers onde o servidor chama (as APIs, o provedor e o Secrets Manager, em `http://floci:4566`); `PUBLIC_BASE_URL` é `https://localhost:3000`, e os cookies saem com `Secure` e o prefixo `__Host-`.
 
 ## Comandos
 
@@ -165,8 +166,12 @@ pnpm nx build backoffice-bff
 pnpm nx serve backoffice-bff     # modo HTTP contra o Floci, na porta 4020
 pnpm nx smoke backoffice-bff     # entra, lê a sessão, usa o board e lê as integrações pelo repasse (HTTP e Lambda), renova e sai
 pnpm nx deploy backoffice-bff    # deploy no Floci
+pnpm nx docker:build backoffice-bff        # imagem do modo HTTP
+pnpm nx docker:push-floci backoffice-bff   # publica no ECR do Floci (o build vem antes)
+pnpm nx run infra-local-backoffice:apply   # sobe o BFF (modo HTTP) e o painel no ECS do Floci, depois dos deploys das APIs
 ```
 
+O modo HTTP roda no Floci, no env `backoffice` ([ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)): os logs ficam em `aws logs tail /ecs/backoffice-bff --follow`.
 O `test` roda com `-count=1` (`go test -race -cover -count=1 ./...`): os testes de paridade leem os `openapi.yaml` dos serviços, que ficam fora do módulo Go, e o cache de testes do Go não os rastreia; com ele ligado, um contrato novo passaria despercebido (o cache do Nx, que declara esses arquivos nas `inputs`, continua valendo).
 
 O `serve` e o `smoke` precisam do Floci no ar, da plataforma aplicada (`pnpm nx run infra-local:local:provision`) e do `access`, do `board`, do `process`, do `run` e do `task` implantados (`pnpm nx deploy access`, depois `pnpm nx deploy board`, `pnpm nx deploy process`, `pnpm nx deploy run` e `pnpm nx deploy task`); o `smoke` precisa também do BFF implantado (`pnpm nx deploy backoffice-bff`). Eles leem a configuração do SSM por `scripts/local-env.sh`.

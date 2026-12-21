@@ -45,7 +45,7 @@ O worker Go (`--type=worker`) não tem `serverless.yml`: o `cmd/<svc>/` traz `co
 
 Detalhes e decisões no [guia](../../docs/guides/imagens-de-container.md).
 
-- Hoje têm imagem OCI o `run-worker` (o worker do Temporal, [ADR 0029](../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)) e o `activity-worker` (Go em distroless, sem shell: a saúde é checada pelo subcomando `/activity-worker health`, e não por `curl`). O serviço que for para container ganha um `Dockerfile` na própria pasta.
+- Hoje têm imagem OCI o `run-worker` (o worker do Temporal, [ADR 0029](../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)) o `activity-worker` (Go em distroless, sem shell: a saúde é checada pelo subcomando `/activity-worker health`, e não por `curl`) e o `backoffice-bff`, em modo HTTP no ambiente local ([ADR 0050](../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)). O serviço que for para container ganha um `Dockerfile` na própria pasta.
 - Declare e use os targets do Nx `docker:build`, `docker:run` e `docker:push-floci` (este publica no ECR do Floci, no repositório `playground-<projeto>`). Não rode `docker build` direto: o `@nx/docker` inferiria o contexto errado, e os `project.json` o sobrescrevem.
 - O contexto do build é a raiz do workspace, com o `.dockerignore` da raiz. A tag é única, de `bash tools/container/image-tag.sh`, e serve para build, push e Terraform: a imagem é construída uma vez e promovida sem rebuild ([ADR 0008](../../docs/adr/0008-adapters-de-runtime.md)).
 

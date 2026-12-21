@@ -24,6 +24,8 @@ O `up` é idempotente: pode rodar quantas vezes quiser, pois o bootstrap só cri
 
 O `down` remove também os containers que o próprio Floci cria no namespace `playground` (Lambdas e o registry local do ECR), mas mantém os volumes: assim nenhum deles fica preso à rede do compose, que o `down` apaga, e o Floci os recria na próxima vez que precisar. No Floci 2.6.0, apagar um repositório do ECR exige o registry no ar, e ele só sobe com uma operação de imagem; por isso o `up` o acorda quando já existe repositório (`init/floci/02-ecr-registry.sh`). O `reset` apaga também esses volumes; as imagens voltam pelo `docker:push-floci`.
 
+O `up` e o `reset` liberam ao Floci a montagem de pastas do host pelas tarefas do ECS (`FLOCI_SERVICES_ECS_HOST_VOLUME_ROOTS`, vinda de `FLOCI_ECS_HOST_VOLUME_ROOTS`): só a raiz do repositório, achada pelo `git rev-parse --git-common-dir`, o que cobre as worktrees em `.claude/worktrees`. É assim que a tarefa do painel em desenvolvimento enxerga o código ([ADR 0050](../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)). Uma worktree fora dessa raiz não é montável, e com o compose subido à mão, sem a variável, nenhuma pasta do host é.
+
 ## Conectar e verificar
 
 O endpoint único fica em `http://localhost:4566`, só em loopback. As credenciais são fictícias, e o Floci não as valida:
@@ -106,14 +108,14 @@ Duas opções do compose servem ao Temporal e valem para todo o Floci: `FLOCI_SE
 
 ## Rede e `FLOCI_HOSTNAME`
 
-Os apps de dev rodam no host (`next dev`, `serverless`), mas as Lambdas rodam em containers criados pelo Floci, na rede `playground-floci`. `FLOCI_HOSTNAME` fica vazio de propósito:
+O painel em desenvolvimento (`next dev`) e o `backoffice-bff` rodam como tarefas do ECS do Floci ([ADR 0050](../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)); o que ainda sobe no host (`quarkusDev` dos serviços Java e `docker:run` dos workers) sai na issue #64. As Lambdas e as tarefas rodam em containers criados pelo Floci, na rede `playground-floci`. `FLOCI_HOSTNAME` fica vazio de propósito:
 
 - Com `FLOCI_HOSTNAME=floci`, URLs devolvidas pelo Floci (como a `QueueUrl` do SQS) viram `http://floci:4566/...`, nome que o host não resolve.
 - Vazio, o host recebe `http://localhost:4566/...`, e as Lambdas recebem `AWS_ENDPOINT_URL=http://localhost.floci.io:4566`, que o DNS embutido do Floci resolve para o próprio container dentro da rede. Testado com uma Lambda `nodejs22.x` que alcançou `/_floci/health` e enviou mensagem ao SQS.
 
 Limitação: uma URL gerada por dentro de uma Lambda (como um presigned) aponta para `localhost.floci.io` e não serve para o navegador. Um container próprio que precise falar com o Floci deve entrar na rede `playground-floci` e usar `http://floci:4566`.
 
-Um ALB criado no Floci (por exemplo, pelo Terraform) abre o socket do listener dentro do container do Floci. O compose publica o listener HTTPS da porta 443 em `127.0.0.1:${FLOCI_ALB_HTTPS_PORT}` (padrão `8443`) e o HTTP da porta 80, que só redireciona para o HTTPS, em `127.0.0.1:${FLOCI_ALB_HTTP_PORT}` (padrão `8088`; a 8080 fica livre para os serviços rodando no host). Como o Floci serve todos os ALBs por um único socket por porta, a requisição escolhe a regra pelo cabeçalho `Host` ou pelo path. O certificado do ALB do Terraform é autoassinado para `localhost`; o curl confia nele pelo output do env `platform` ([ADR 0014](../../docs/adr/0014-meta-de-seguranca-a-antecipa-https-e-logs-do-alb.md)). Com um serviço de container registrado no env `services` (hoje não há nenhum), a chamada fica assim:
+Um ALB criado no Floci (por exemplo, pelo Terraform) abre o socket do listener dentro do container do Floci. O compose publica o listener HTTPS da porta 443 em `127.0.0.1:${FLOCI_ALB_HTTPS_PORT}` (padrão `8443`) e o HTTP da porta 80, que só redireciona para o HTTPS, em `127.0.0.1:${FLOCI_ALB_HTTP_PORT}` (padrão `8088`; a 8080 fica livre para os serviços rodando no host). O listener HTTPS do painel, da porta 3000, sai em `127.0.0.1:${FLOCI_PANEL_HTTPS_PORT}` (padrão `3000`) e é a origem do navegador, `https://localhost:3000`; mudar a porta pede a mesma no `backoffice_url` do `infra-local-platform`. Como o Floci serve todos os ALBs por um único socket por porta, a requisição escolhe a regra pelo cabeçalho `Host` ou pelo path. O certificado do ALB do Terraform é autoassinado para `localhost`; o curl confia nele pelo output do env `platform` ([ADR 0014](../../docs/adr/0014-meta-de-seguranca-a-antecipa-https-e-logs-do-alb.md)). Com um serviço de container registrado no env `services` (hoje não há nenhum), a chamada fica assim:
 
 ```bash
 TF_DATA_DIR=tmp/terraform/infra-local-platform terraform -chdir=infra/terraform/envs/local/platform output -raw alb_certificate_pem > tmp/alb-ca.pem
@@ -121,7 +123,7 @@ curl -s -o /dev/null -w '%{http_code}\n' --cacert tmp/alb-ca.pem -H 'Host: <serv
 curl -s -o /dev/null -w '%{http_code}\n' --cacert tmp/alb-ca.pem https://localhost:8443/<serviço>
 ```
 
-Listener em outra porta não é publicado: acrescente a porta em `docker-compose.yml`, ou chame de dentro da rede `playground-floci` (`http://floci:<porta>`). A mudança de porta só vale depois de recriar o container (`pnpm nx run infra-local:up`).
+Além das portas 443, 80 e 3000, listener em outra porta não é publicado: acrescente a porta em `docker-compose.yml`, ou chame de dentro da rede `playground-floci` (`http://floci:<porta>`). A mudança de porta só vale depois de recriar o container (`pnpm nx run infra-local:up`).
 
 `FLOCI_LAMBDA_HOT_RELOAD=true` habilita criar funções com `S3Bucket=hot-reload` e `S3Key=<caminho absoluto no host>`, para o Floci montar o código direto do disco sem empacotar um zip.
 
