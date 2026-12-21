@@ -85,7 +85,9 @@ public final class Grants {
   }
 
   // WHY: editar um papel com mais permissões que as do ator seria um jeito de
-  // rebaixar quem está acima dele.
+  // rebaixar quem está acima dele. O último papel com roles:manage não perde
+  // essa permissão, como não pode ser excluído; o 403 vem antes do 409, para
+  // quem não pode editar o papel não saber o que os outros papéis têm.
   public Role changedRole(RoleId id, String name,
       Set<Permission> permissions) {
     require(Permission.ROLES_MANAGE);
@@ -93,6 +95,7 @@ public final class Grants {
         .orElseThrow(() -> AccessError.notFound("Papel não encontrado"));
     requireAll(current.permissions());
     requireAll(permissions);
+    requireRoleManagerRemains(current, permissions);
     return current.changedTo(name, permissions);
   }
 
@@ -105,7 +108,7 @@ public final class Grants {
     require(Permission.ROLES_MANAGE);
     Role current = role(id)
         .orElseThrow(() -> AccessError.notFound("Papel não encontrado"));
-    requireNotLastRoleManager(current);
+    requireRoleManagerRemains(current, Set.of());
     requireUnused(current, members);
     return current;
   }
@@ -175,13 +178,17 @@ public final class Grants {
     }
   }
 
-  private void requireNotLastRoleManager(Role deleted) {
-    boolean managesRoles = deleted.permissions()
-        .contains(Permission.ROLES_MANAGE);
+  // NOTE: remaining são as permissões que o papel mantém depois da mudança;
+  // na exclusão, nenhuma.
+  private void requireRoleManagerRemains(Role changed,
+      Set<Permission> remaining) {
+    boolean losesRolesManage = changed.permissions()
+        .contains(Permission.ROLES_MANAGE)
+        && !remaining.contains(Permission.ROLES_MANAGE);
     boolean anotherManages = roles.stream()
-        .filter(role -> !role.id().equals(deleted.id()))
+        .filter(role -> !role.id().equals(changed.id()))
         .anyMatch(role -> role.permissions().contains(Permission.ROLES_MANAGE));
-    if (managesRoles && !anotherManages) {
+    if (losesRolesManage && !anotherManages) {
       throw AccessError.lastAdminRole(
           "Este é o último papel que administra papéis neste espaço");
     }
