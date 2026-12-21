@@ -6,7 +6,7 @@
     "postinstall": "lefthook install",
     "format": "biome check --write .",
     "format:check": "biome ci .",
-    "lint": "node tools/ai/check-instructions.mjs && biome lint . && nx run-many -t lint",
+    "lint": "node tools/ai/check-instructions.mjs && node tools/ai/check-floci-only.mjs && biome lint . && nx run-many -t lint",
     "check": "nx affected -t lint typecheck test --base=origin/main --parallel=2",
     "check:full": "biome ci . && VITEST_COVERAGE=1 nx run-many -t lint typecheck test build fmt validate spotlessCheck --parallel=3",
     "e2e:full": "E2E_ALL_BROWSERS=1 nx run-many -t e2e",
