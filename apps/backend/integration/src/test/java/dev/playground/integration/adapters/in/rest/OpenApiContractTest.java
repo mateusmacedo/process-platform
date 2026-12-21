@@ -3,15 +3,18 @@ package dev.playground.integration.adapters.in.rest;
 import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import io.quarkus.test.junit.QuarkusTest;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import io.quarkus.test.junit.QuarkusTest;
 
 /**
  * O contrato que o serviço publica descreve o que as rotas respondem: toda
@@ -193,7 +196,8 @@ class OpenApiContractTest {
   }
 
   private static Iterable<Map.Entry<String, JsonNode>> fields(JsonNode node) {
-    Iterator<Map.Entry<String, JsonNode>> iterator = node.fields();
+    Iterator<Map.Entry<String, JsonNode>> iterator = node.properties()
+        .iterator();
     return () -> iterator;
   }
 }
