@@ -271,7 +271,7 @@ function listFiles(root, git) {
   if (files.length === 0) {
     return { error: 'git ls-files não listou nenhum arquivo' };
   }
-  return { files: files.sort(byPath) };
+  return { files: files.toSorted(byPath) };
 }
 
 function readText(root, file) {
