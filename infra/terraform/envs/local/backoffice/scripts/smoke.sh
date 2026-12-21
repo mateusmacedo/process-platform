@@ -11,7 +11,8 @@ readonly deadline_seconds="${SMOKE_TIMEOUT_SECONDS:-300}"
 # WHY: o certificado do listener é o autoassinado de localhost do L1; o smoke
 # confere o caminho, e não a cadeia de confiança.
 panel_status() {
-  curl -ksS -o /dev/null -w '%{http_code}' --max-time 60 "${panel_url}$1" || true
+  local path="$1"
+  curl -ksS -o /dev/null -w '%{http_code}' --max-time 60 "${panel_url}${path}" || true
 }
 
 started="$(date +%s)"
