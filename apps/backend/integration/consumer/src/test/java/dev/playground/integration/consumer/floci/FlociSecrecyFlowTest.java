@@ -3,8 +3,6 @@ package dev.playground.integration.consumer.floci;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.integration.core.application.service.CreateWebhook;
-import dev.playground.integration.core.domain.model.DeliveryAttempt;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -16,10 +14,14 @@ import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 import java.util.logging.SimpleFormatter;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+
+import dev.playground.integration.core.application.service.CreateWebhook;
+import dev.playground.integration.core.domain.model.DeliveryAttempt;
 
 /**
  * O segredo de assinatura não sai do Secrets Manager: não aparece nos logs, nas

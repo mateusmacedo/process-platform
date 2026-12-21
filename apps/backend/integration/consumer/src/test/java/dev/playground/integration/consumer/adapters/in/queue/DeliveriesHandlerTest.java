@@ -2,10 +2,20 @@ package dev.playground.integration.consumer.adapters.in.queue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.integration.consumer.adapters.out.queue.DeliveryMessages;
 import dev.playground.integration.core.application.service.AttemptDelivery;
 import dev.playground.integration.core.application.service.Scenario;
@@ -20,13 +30,6 @@ import dev.playground.integration.core.domain.model.WebhookId;
 import dev.playground.integration.core.domain.model.WebhookSecret;
 import dev.playground.integration.core.domain.port.out.WebhookSender;
 import io.smallrye.mutiny.Uni;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class DeliveriesHandlerTest {
 

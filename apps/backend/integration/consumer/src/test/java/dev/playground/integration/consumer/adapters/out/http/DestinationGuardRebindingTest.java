@@ -3,12 +3,14 @@ package dev.playground.integration.consumer.adapters.out.http;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
-import dev.playground.integration.core.domain.model.WebhookUrl;
-import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.integration.core.domain.model.WebhookUrl;
+import io.smallrye.mutiny.Uni;
 
 /**
  * WHY: a conferência resolve o nome uma vez e fixa o endereço do veredito. Um

@@ -1,5 +1,10 @@
 package dev.playground.integration.consumer.adapters.out.http;
 
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Objects;
+
 import dev.playground.integration.core.domain.model.OutboundWebhook;
 import dev.playground.integration.core.domain.model.SendResult;
 import dev.playground.integration.core.domain.model.WebhookDelivery;
@@ -15,13 +20,10 @@ import io.vertx.core.http.HttpClientResponse;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.RequestOptions;
 import io.vertx.core.net.SocketAddress;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.util.Objects;
 
 /**
- * O envio HTTP de uma entrega, pelo cliente do Vert.x. A conexão vai ao endereço
+ * O envio HTTP de uma entrega, pelo cliente do Vert.x. A conexão vai ao
+ * endereço
  * que a proteção de destino conferiu, com o nome original no {@code Host}; o
  * redirecionamento não é seguido, e a resposta é lida só até o teto de bytes.
  *

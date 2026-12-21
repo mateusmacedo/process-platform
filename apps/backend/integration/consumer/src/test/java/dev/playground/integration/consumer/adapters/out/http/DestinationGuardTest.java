@@ -4,14 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.integration.core.domain.model.WebhookUrl;
-import io.smallrye.mutiny.Uni;
-import io.vertx.core.Vertx;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.integration.core.domain.model.WebhookUrl;
+import io.smallrye.mutiny.Uni;
+import io.vertx.core.Vertx;
 
 class DestinationGuardTest {
 

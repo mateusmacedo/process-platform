@@ -1,22 +1,24 @@
 package dev.playground.integration.consumer.adapters.out.queue;
 
+import static dev.playground.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static dev.playground.integration.core.support.TestAwait.awaitResult;
+
+import java.time.Instant;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import dev.playground.integration.core.domain.model.DeliveryAttempt;
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.WebhookId;
 import dev.playground.integration.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Consumer;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 import software.amazon.awssdk.services.sqs.model.SendMessageResponse;

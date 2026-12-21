@@ -3,20 +3,21 @@ package dev.playground.integration.consumer.floci;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.time.temporal.ChronoUnit;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.application.service.CreateWebhook;
 import dev.playground.integration.core.application.service.RedeliverDelivery;
 import dev.playground.integration.core.domain.model.DeliveryAttempt;
 import dev.playground.integration.core.domain.model.DeliveryState;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
-import dev.playground.integration.core.domain.model.WebhookDelivery;
 import dev.playground.integration.core.domain.model.RetryPolicy;
-import java.io.IOException;
-import java.time.temporal.ChronoUnit;
-import java.util.List;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
+import dev.playground.integration.core.domain.model.WebhookDelivery;
 
 /**
  * A retentativa contra o Floci: a falha agenda a próxima tentativa no índice da

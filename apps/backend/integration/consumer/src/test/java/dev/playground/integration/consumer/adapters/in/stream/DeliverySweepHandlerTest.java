@@ -2,6 +2,14 @@ package dev.playground.integration.consumer.adapters.in.stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.application.service.Scenario;
 import dev.playground.integration.core.application.service.SweepDueDeliveries;
 import dev.playground.integration.core.domain.model.DeliveryAttempt;
@@ -11,12 +19,6 @@ import dev.playground.integration.core.domain.model.WebhookDelivery;
 import dev.playground.integration.core.domain.model.WebhookEvent;
 import dev.playground.integration.core.domain.model.WebhookId;
 import io.smallrye.mutiny.Uni;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class DeliverySweepHandlerTest {
 

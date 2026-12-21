@@ -1,11 +1,12 @@
 package dev.playground.integration.consumer.adapters.out.http;
 
-import io.vertx.core.net.PfxOptions;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
+
+import io.vertx.core.net.PfxOptions;
 
 /**
  * Certificado autoassinado para um nome, gerado pelo {@code keytool} do JDK e

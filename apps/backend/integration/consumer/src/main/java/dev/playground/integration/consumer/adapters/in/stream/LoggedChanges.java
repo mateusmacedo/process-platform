@@ -1,8 +1,9 @@
 package dev.playground.integration.consumer.adapters.in.stream;
 
+import org.jboss.logging.Logger;
+
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.jboss.logging.Logger;
 
 /**
  * NOTE: o ponto de partida do gerador, que só registra cada mudança; troque

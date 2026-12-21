@@ -1,11 +1,13 @@
 package dev.playground.integration.consumer.adapters.in.queue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import dev.playground.integration.core.application.service.FanOutEvent;
-import dev.playground.integration.core.domain.model.WorkspaceId;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Optional;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.playground.integration.core.application.service.FanOutEvent;
+import dev.playground.integration.core.domain.model.WorkspaceId;
 
 /**
  * O evento do barramento que chega à {@code integration-inbox} (ADR 0032): o

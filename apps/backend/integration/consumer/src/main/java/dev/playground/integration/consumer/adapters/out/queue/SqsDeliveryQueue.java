@@ -1,12 +1,14 @@
 package dev.playground.integration.consumer.adapters.out.queue;
 
+import java.util.Objects;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
 import dev.playground.integration.core.domain.model.DeliveryAttempt;
 import dev.playground.integration.core.domain.port.out.DeliveryQueue;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.Objects;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 import software.amazon.awssdk.services.sqs.SqsAsyncClient;
 
 /**

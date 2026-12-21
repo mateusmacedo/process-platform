@@ -1,14 +1,5 @@
 package dev.playground.integration.consumer.adapters.in.queue;
 
-import com.amazonaws.services.lambda.runtime.Context;
-import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.integration.consumer.adapters.out.queue.DeliveryMessages;
-import dev.playground.integration.core.application.service.AttemptDelivery;
-import dev.playground.integration.core.domain.model.DeliveryAttempt;
-import jakarta.inject.Inject;
-import jakarta.inject.Named;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -16,7 +7,19 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+
 import org.jboss.logging.Logger;
+
+import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.playground.integration.consumer.adapters.out.queue.DeliveryMessages;
+import dev.playground.integration.core.application.service.AttemptDelivery;
+import dev.playground.integration.core.domain.model.DeliveryAttempt;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
 
 /**
  * A função {@code deliveries}: o lote da {@code integration-deliveries}. Cada
@@ -25,7 +28,8 @@ import org.jboss.logging.Logger;
  * {@code batchItemFailures} para a fila entregar de novo.
  *
  * <p>
- * WHY: o lote é de duas mensagens, porque cada tentativa pode gastar até o tempo
+ * WHY: o lote é de duas mensagens, porque cada tentativa pode gastar até o
+ * tempo
  * de conexão, de resposta e de DNS, e o pior lote precisa caber no tempo da
  * função. A mensagem repetida não envia de novo: a tentativa confere a posição
  * esperada antes de agir.

@@ -1,10 +1,11 @@
 package dev.playground.integration.consumer.adapters.in.stream;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * Um registro do DynamoDB Streams: a posição dele no shard, o tipo da mudança
@@ -37,7 +38,9 @@ public record ChangeRecord(String sequenceNumber, String eventName,
     return INSERT.equals(eventName);
   }
 
-  /** O texto do atributo da imagem nova, vazio quando ele falta ou não é texto. */
+  /**
+   * O texto do atributo da imagem nova, vazio quando ele falta ou não é texto.
+   */
   public Optional<String> text(String attribute) {
     JsonNode value = newImage.path(attribute).path("S");
     if (!value.isTextual()) {

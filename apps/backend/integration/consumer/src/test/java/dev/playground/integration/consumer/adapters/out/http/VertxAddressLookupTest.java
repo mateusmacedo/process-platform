@@ -1,17 +1,19 @@
 package dev.playground.integration.consumer.adapters.out.http;
 
+import static dev.playground.integration.core.support.TestAwait.awaitResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import static dev.playground.integration.core.support.TestAwait.awaitResult;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
 
 import io.vertx.core.Future;
 import io.vertx.core.dns.DnsClient;
 import io.vertx.core.dns.DnsException;
 import io.vertx.core.dns.DnsResponseCode;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class VertxAddressLookupTest {
 

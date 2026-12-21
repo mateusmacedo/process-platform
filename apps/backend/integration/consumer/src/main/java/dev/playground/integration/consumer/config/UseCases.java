@@ -1,5 +1,14 @@
 package dev.playground.integration.consumer.config;
 
+import java.time.Clock;
+import java.util.Arrays;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
+
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
 import dev.playground.integration.consumer.adapters.out.http.DestinationGuard;
 import dev.playground.integration.consumer.adapters.out.http.VertxWebhookSender;
 import dev.playground.integration.core.application.service.AttemptDelivery;
@@ -12,18 +21,11 @@ import dev.playground.integration.core.domain.port.out.WebhookSender;
 import dev.playground.integration.core.domain.port.out.WebhookSubscriptions;
 import dev.playground.integration.persistence.TableName;
 import dev.playground.integration.persistence.WebhookSecretPrefix;
+import dev.playground.outbox.OutboxSettings;
 import io.vertx.core.Vertx;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Produces;
-import java.time.Clock;
-import java.util.Arrays;
-import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.stream.Collectors;
-import dev.playground.outbox.OutboxSettings;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * A raiz de composição do consumidor: os nomes da configuração viram os

@@ -4,15 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.integration.core.domain.model.DeliveryAttempt;
-import dev.playground.integration.core.domain.model.DeliveryState;
-import dev.playground.integration.core.domain.model.WebhookDelivery;
 import java.io.IOException;
 import java.util.Set;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+
+import dev.playground.integration.core.domain.model.DeliveryAttempt;
+import dev.playground.integration.core.domain.model.DeliveryState;
+import dev.playground.integration.core.domain.model.WebhookDelivery;
 
 /**
  * O destino recusado contra o Floci: a conferência de destino recusa o endereço

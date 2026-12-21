@@ -1,15 +1,18 @@
 package dev.playground.integration.consumer.adapters.in.stream;
 
-import com.amazonaws.services.lambda.runtime.Context;
-import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
-import dev.playground.integration.core.application.service.SweepDueDeliveries;
-import jakarta.inject.Inject;
-import jakarta.inject.Named;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.time.Duration;
 import java.util.Objects;
+
 import org.jboss.logging.Logger;
+
+import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
+
+import dev.playground.integration.core.application.service.SweepDueDeliveries;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
 
 /**
  * A função {@code delivery-sweep}, disparada a cada minuto: republica as
