@@ -1,5 +1,11 @@
 package dev.playground.process.core.application.service;
 
+import java.time.Clock;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.CommandContext;
 import dev.playground.process.core.domain.model.ConnectionId;
@@ -24,11 +30,6 @@ import dev.playground.process.core.domain.port.out.Receipts;
 import dev.playground.process.core.domain.port.out.Versions;
 import dev.playground.process.graph.domain.model.PublishedGraphs;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * Publica a revisão corrente do rascunho como a versão seguinte, imutável

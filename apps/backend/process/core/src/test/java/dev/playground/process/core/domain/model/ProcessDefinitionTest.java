@@ -9,14 +9,16 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.Semantics;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class ProcessDefinitionTest {
 

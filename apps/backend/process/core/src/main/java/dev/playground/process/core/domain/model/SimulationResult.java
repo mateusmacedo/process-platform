@@ -1,16 +1,17 @@
 package dev.playground.process.core.domain.model;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
 import dev.playground.process.graph.domain.model.RunEffect;
 import dev.playground.process.graph.domain.model.RunOpenStep;
 import dev.playground.process.graph.domain.model.RunProgress;
 import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.RunStepData;
 import dev.playground.process.graph.domain.model.RunStepStates;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 
 /**
  * Onde a simulação parou: a trilha (os efeitos em ordem, com a regra que

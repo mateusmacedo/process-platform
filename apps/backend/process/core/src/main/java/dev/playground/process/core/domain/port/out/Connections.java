@@ -1,10 +1,11 @@
 package dev.playground.process.core.domain.port.out;
 
+import java.util.List;
+
 import dev.playground.process.core.domain.model.Connection;
 import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
 
 /**
  * As conexões de cada workspace (ADR 0044).

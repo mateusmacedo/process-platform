@@ -1,5 +1,10 @@
 package dev.playground.process.core.domain.model;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
 import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.CalledProcess;
@@ -14,10 +19,6 @@ import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.Numbers;
 import dev.playground.process.graph.domain.model.Schedule;
 import dev.playground.process.graph.domain.model.StepField;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 
 /**
  * A forma canônica do grafo, que o {@link GraphHash} resume.

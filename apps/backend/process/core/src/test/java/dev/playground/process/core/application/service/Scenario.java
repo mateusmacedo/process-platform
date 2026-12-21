@@ -2,6 +2,13 @@ package dev.playground.process.core.application.service;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.CommandContext;
 import dev.playground.process.core.domain.model.ConnectionId;
@@ -16,12 +23,6 @@ import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.TestActivities;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Function;
 
 /** Os fakes ligados nos casos de uso, para os testes de cada capacidade. */
 final class Scenario {

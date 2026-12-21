@@ -2,9 +2,11 @@ package dev.playground.process.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.playground.process.core.domain.model.ValidationIssue;
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.process.core.domain.model.ValidationIssue;
 
 class ProcessErrorTest {
 

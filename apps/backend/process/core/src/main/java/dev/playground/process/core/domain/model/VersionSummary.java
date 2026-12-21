@@ -1,8 +1,9 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.graph.domain.model.Semantics;
 import java.time.Instant;
 import java.util.Objects;
+
+import dev.playground.process.graph.domain.model.Semantics;
 
 /**
  * O que a lista de versões mostra de cada uma, sem o grafo: o número, o resumo

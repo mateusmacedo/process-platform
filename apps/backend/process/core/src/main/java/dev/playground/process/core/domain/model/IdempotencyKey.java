@@ -1,8 +1,9 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.core.ProcessError;
 import java.util.Objects;
 import java.util.regex.Pattern;
+
+import dev.playground.process.core.ProcessError;
 
 /** A chave de idempotência que quem pede manda no cabeçalho (ADR 0032). */
 public record IdempotencyKey(String value) {

@@ -1,5 +1,13 @@
 package dev.playground.process.core.application.service;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.CommandContext;
 import dev.playground.process.core.domain.model.ConnectionId;
@@ -12,13 +20,6 @@ import dev.playground.process.core.domain.model.VersionSummary;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.Versions;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * As versões em memória, com as mesmas recusas do adaptador: a revisão já

@@ -1,9 +1,10 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.core.ProcessError;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+
+import dev.playground.process.core.ProcessError;
 
 /**
  * Uma conexão do workspace (ADR 0044): o destino que as atividades

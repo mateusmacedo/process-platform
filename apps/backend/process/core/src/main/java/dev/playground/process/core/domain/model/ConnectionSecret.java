@@ -1,7 +1,8 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.core.ProcessError;
 import java.util.List;
+
+import dev.playground.process.core.ProcessError;
 
 /**
  * O valor secreto de uma conexão HTTP, que vai no cabeçalho de autenticação

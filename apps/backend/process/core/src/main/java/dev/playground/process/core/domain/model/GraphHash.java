@@ -1,12 +1,13 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.graph.domain.model.Graph;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Objects;
 import java.util.regex.Pattern;
+
+import dev.playground.process.graph.domain.model.Graph;
 
 /**
  * O resumo SHA-256 da {@link CanonicalGraph forma canônica} do grafo, em 64

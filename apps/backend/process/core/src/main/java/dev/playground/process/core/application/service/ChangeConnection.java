@@ -1,5 +1,8 @@
 package dev.playground.process.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.Connection;
 import dev.playground.process.core.domain.model.ConnectionChanges;
@@ -12,8 +15,6 @@ import dev.playground.process.core.domain.port.out.ConnectionSecrets;
 import dev.playground.process.core.domain.port.out.Connections;
 import dev.playground.process.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * Altera a conexão do workspace (ADR 0044), sobre a revisão que quem pede

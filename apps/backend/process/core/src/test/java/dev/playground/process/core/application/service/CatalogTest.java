@@ -9,13 +9,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.IdempotencyKey;
 import dev.playground.process.core.domain.model.Page;
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessSummary;
 import dev.playground.process.core.domain.model.Revision;
-import org.junit.jupiter.api.Test;
 
 class CatalogTest {
 

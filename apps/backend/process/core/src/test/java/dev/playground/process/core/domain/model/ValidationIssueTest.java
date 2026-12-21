@@ -4,8 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import dev.playground.process.graph.domain.model.NodeField;
 import org.junit.jupiter.api.Test;
+
+import dev.playground.process.graph.domain.model.NodeField;
 
 class ValidationIssueTest {
 

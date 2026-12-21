@@ -1,11 +1,12 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.core.ProcessError;
-import dev.playground.process.graph.domain.model.Graph;
-import dev.playground.process.graph.domain.model.Names;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.process.core.ProcessError;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Names;
 
 /**
  * Uma definição de processo de um workspace: nome único (sem diferenciar

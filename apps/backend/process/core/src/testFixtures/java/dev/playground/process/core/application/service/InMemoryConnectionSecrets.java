@@ -1,13 +1,14 @@
 package dev.playground.process.core.application.service;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.ConnectionSecret;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.ConnectionSecrets;
 import io.smallrye.mutiny.Uni;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * O cofre de segredos em memória, com a falha programável de cada operação

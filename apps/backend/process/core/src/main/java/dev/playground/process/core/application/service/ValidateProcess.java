@@ -1,5 +1,9 @@
 package dev.playground.process.core.application.service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.process.core.domain.model.ProcessDocument;
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessPermission;
@@ -13,9 +17,6 @@ import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.PublishedGraphs;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Valida o grafo em edição: os problemas do nível raiz e, por subprocesso,

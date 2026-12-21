@@ -1,5 +1,8 @@
 package dev.playground.process.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.process.core.domain.model.ProcessDefinition;
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessPermission;
@@ -9,10 +12,11 @@ import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.Definitions;
 import dev.playground.process.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
-/** Restaura o processo arquivado, sobre a revisão da definição que quem pede leu. */
+/**
+ * Restaura o processo arquivado, sobre a revisão da definição que quem pede
+ * leu.
+ */
 public final class RestoreProcess {
 
   public record Command(WorkspaceId workspace, ProcessId process,

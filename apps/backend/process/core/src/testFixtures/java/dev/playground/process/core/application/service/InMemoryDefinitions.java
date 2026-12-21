@@ -1,5 +1,12 @@
 package dev.playground.process.core.application.service;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.CommandContext;
 import dev.playground.process.core.domain.model.DraftRevision;
@@ -11,12 +18,6 @@ import dev.playground.process.core.domain.model.ProcessSummary;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.Definitions;
 import io.smallrye.mutiny.Uni;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * As definições em memória, com as mesmas recusas do adaptador: nome único,

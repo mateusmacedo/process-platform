@@ -7,6 +7,10 @@ import static dev.playground.process.graph.domain.model.TestGraphs.link;
 import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.Edge;
 import dev.playground.process.graph.domain.model.Graph;
@@ -14,8 +18,6 @@ import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.Ports;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class UndeclaredLoopRuleTest {
 

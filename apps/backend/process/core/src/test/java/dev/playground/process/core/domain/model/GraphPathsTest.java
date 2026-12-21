@@ -7,12 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.process.graph.domain.model.Graph;
-import dev.playground.process.graph.domain.model.NodeKind;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.NodeKind;
 
 class GraphPathsTest {
 

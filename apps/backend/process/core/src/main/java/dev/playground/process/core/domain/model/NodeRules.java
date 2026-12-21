@@ -1,5 +1,10 @@
 package dev.playground.process.core.domain.model;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.process.graph.domain.model.Edge;
 import dev.playground.process.graph.domain.model.FieldType;
 import dev.playground.process.graph.domain.model.Graph;
@@ -11,10 +16,6 @@ import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.OutputPort;
 import dev.playground.process.graph.domain.model.PortMeaning;
 import dev.playground.process.graph.domain.model.Ports;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * Os problemas que dependem só do nó e das ligações dele, na ordem do editor
@@ -80,7 +81,9 @@ final class NodeRules {
     return issues;
   }
 
-  /** Toda saída precisa levar a algum lugar: a única, cada ramo, cada desfecho. */
+  /**
+   * Toda saída precisa levar a algum lugar: a única, cada ramo, cada desfecho.
+   */
   private static List<ValidationIssue> outputIssues(Node node,
       List<Edge> outgoing) {
     List<ValidationIssue> issues = new ArrayList<>();

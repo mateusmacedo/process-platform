@@ -1,5 +1,7 @@
 package dev.playground.process.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.ProcessDocument;
 import dev.playground.process.core.domain.model.ProcessId;
@@ -13,7 +15,6 @@ import dev.playground.process.core.domain.port.out.Grants;
 import dev.playground.process.core.domain.port.out.Versions;
 import dev.playground.process.graph.domain.model.Graph;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * O que mudou entre dois lados, cada um o rascunho corrente ({@code draft})

@@ -1,8 +1,9 @@
 package dev.playground.process.core;
 
-import dev.playground.process.core.domain.model.ValidationIssue;
 import java.util.List;
 import java.util.Objects;
+
+import dev.playground.process.core.domain.model.ValidationIssue;
 
 /**
  * NOTE: o código é estável e é o que o entrypoint traduz para a fronteira; a

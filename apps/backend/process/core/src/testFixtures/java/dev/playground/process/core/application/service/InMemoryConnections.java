@@ -1,11 +1,5 @@
 package dev.playground.process.core.application.service;
 
-import dev.playground.process.core.ProcessError;
-import dev.playground.process.core.domain.model.Connection;
-import dev.playground.process.core.domain.model.ConnectionId;
-import dev.playground.process.core.domain.model.WorkspaceId;
-import dev.playground.process.core.domain.port.out.Connections;
-import io.smallrye.mutiny.Uni;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -13,6 +7,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import dev.playground.process.core.ProcessError;
+import dev.playground.process.core.domain.model.Connection;
+import dev.playground.process.core.domain.model.ConnectionId;
+import dev.playground.process.core.domain.model.WorkspaceId;
+import dev.playground.process.core.domain.port.out.Connections;
+import io.smallrye.mutiny.Uni;
 
 /**
  * As conexões em memória, com as mesmas recusas do adaptador: nome único no

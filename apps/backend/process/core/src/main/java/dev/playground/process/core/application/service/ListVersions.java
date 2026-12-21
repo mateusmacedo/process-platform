@@ -1,5 +1,8 @@
 package dev.playground.process.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessPermission;
 import dev.playground.process.core.domain.model.VersionSummary;
@@ -8,8 +11,6 @@ import dev.playground.process.core.domain.port.out.Definitions;
 import dev.playground.process.core.domain.port.out.Grants;
 import dev.playground.process.core.domain.port.out.Versions;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
 
 /** As versões publicadas do processo, da mais nova para a mais antiga. */
 public final class ListVersions {

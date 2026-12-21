@@ -19,6 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.DataMapping;
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Lane;
@@ -38,9 +43,6 @@ import dev.playground.process.graph.domain.model.RunToken;
 import dev.playground.process.graph.domain.model.ScriptedExpressions;
 import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.process.graph.domain.model.TestActivities;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 class SimulationTest {
 

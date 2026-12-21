@@ -1,5 +1,10 @@
 package dev.playground.process.core.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.function.Supplier;
+
 import dev.playground.process.core.domain.model.DraftRevisionId;
 import dev.playground.process.core.domain.model.ProcessDefinition;
 import dev.playground.process.core.domain.model.ProcessDocument;
@@ -13,10 +18,6 @@ import dev.playground.process.core.domain.port.out.Definitions;
 import dev.playground.process.core.domain.port.out.DraftDocuments;
 import dev.playground.process.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * O processo novo, já com a primeira revisão do rascunho (o documento do

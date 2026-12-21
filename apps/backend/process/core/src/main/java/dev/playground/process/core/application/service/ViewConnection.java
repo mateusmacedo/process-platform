@@ -1,12 +1,13 @@
 package dev.playground.process.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.process.core.domain.model.Connection;
 import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.Connections;
 import dev.playground.process.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * Uma conexão do workspace, para quem desenha processos, para quem administra

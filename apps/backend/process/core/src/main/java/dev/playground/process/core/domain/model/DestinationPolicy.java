@@ -1,7 +1,8 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.core.ProcessError;
 import java.util.Objects;
+
+import dev.playground.process.core.ProcessError;
 
 /**
  * Até onde as conexões HTTP podem apontar (ADR 0044): o destino usa só as

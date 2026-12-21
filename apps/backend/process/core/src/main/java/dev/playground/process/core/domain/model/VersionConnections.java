@@ -1,12 +1,13 @@
 package dev.playground.process.core.domain.model;
 
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+
 import dev.playground.process.graph.domain.model.ActivityRules;
 import dev.playground.process.graph.domain.model.ConnectionUse;
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.port.out.ActivityTypes;
-import java.util.HashSet;
-import java.util.Objects;
-import java.util.Set;
 
 /**
  * As conexões que os blocos de uma versão usam, também nos canvas internos

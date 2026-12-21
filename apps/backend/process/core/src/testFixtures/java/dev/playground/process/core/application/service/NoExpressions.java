@@ -1,7 +1,8 @@
 package dev.playground.process.core.application.service;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.List;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 
 /** Um motor de expressões que aceita qualquer texto e não calcula nada. */
 public final class NoExpressions implements ExpressionEngine {

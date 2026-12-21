@@ -1,11 +1,12 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.graph.domain.model.Lane;
-import dev.playground.process.graph.domain.model.Names;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+
+import dev.playground.process.graph.domain.model.Lane;
+import dev.playground.process.graph.domain.model.Names;
 
 /**
  * Raias sem nome ou com nome repetido deixam o papel responsável ambíguo

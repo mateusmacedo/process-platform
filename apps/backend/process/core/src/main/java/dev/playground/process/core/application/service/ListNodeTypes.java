@@ -1,13 +1,14 @@
 package dev.playground.process.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.process.core.domain.model.ProcessPermission;
 import dev.playground.process.core.domain.model.WorkspaceId;
 import dev.playground.process.core.domain.port.out.Grants;
 import dev.playground.process.graph.domain.model.NodeType;
 import dev.playground.process.graph.domain.model.NodeTypes;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
 
 /** O catálogo dos 18 tipos de nó, com portas e campos de configuração. */
 public final class ListNodeTypes {

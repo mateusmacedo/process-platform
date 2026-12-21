@@ -1,12 +1,13 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.core.ProcessError;
-import dev.playground.process.graph.domain.model.Names;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Pattern;
+
+import dev.playground.process.core.ProcessError;
+import dev.playground.process.graph.domain.model.Names;
 
 /**
  * O que quem administra o workspace configura numa conexão (ADR 0044): nome

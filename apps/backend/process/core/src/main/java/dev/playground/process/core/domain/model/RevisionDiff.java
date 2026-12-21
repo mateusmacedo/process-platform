@@ -1,11 +1,5 @@
 package dev.playground.process.core.domain.model;
 
-import dev.playground.process.graph.domain.model.Edge;
-import dev.playground.process.graph.domain.model.Graph;
-import dev.playground.process.graph.domain.model.Lane;
-import dev.playground.process.graph.domain.model.Names;
-import dev.playground.process.graph.domain.model.Node;
-import dev.playground.process.graph.domain.model.NodeField;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -13,6 +7,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+
+import dev.playground.process.graph.domain.model.Edge;
+import dev.playground.process.graph.domain.model.Graph;
+import dev.playground.process.graph.domain.model.Lane;
+import dev.playground.process.graph.domain.model.Names;
+import dev.playground.process.graph.domain.model.Node;
+import dev.playground.process.graph.domain.model.NodeField;
 
 /**
  * O que mudou entre duas revisões do desenho, pelo id estável de cada nó,
