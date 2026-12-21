@@ -5,6 +5,9 @@ const [OWNER, NAME] = REPO.split('/');
 const REPOSITORY = { owner: OWNER, name: NAME };
 export const REPORT_LABELS = ['Docs', 'area:ci'];
 export const REPORT_ISSUE_TYPE = 'Task';
+// WHY: o trabalho sem entrega vai para a milestone do tema, e métricas são do
+// tema de segurança e qualidade (rule `github-tracking`).
+export const REPORT_MILESTONE = 'Security and Quality';
 
 const FIND_QUERY = `query($search:String!){
   search(query:$search,type:ISSUE,first:20){nodes{... on Issue{id number url title}}}
@@ -15,7 +18,7 @@ const CREATION_QUERY = `query($owner:String!,$name:String!){
     id
     issueTypes(first:20){nodes{id name}}
     labels(first:100){nodes{id name}}
-    milestones(first:100,states:OPEN,orderBy:{field:DUE_DATE,direction:ASC}){nodes{id title dueOn}}
+    milestones(first:100,states:OPEN){nodes{id title}}
   }
   user(login:$owner){id}
 }`;
@@ -38,14 +41,6 @@ export function findReportIssue(github) {
     .graphql(FIND_QUERY, { search })
     .search.nodes.filter((node) => node.title === REPORT_TITLE);
   return matches.toSorted((a, b) => a.number - b.number)[0] ?? null;
-}
-
-/**
- * A milestone aberta de prazo mais próximo, isto é, a entrega em andamento;
- * sem nenhuma com prazo, a primeira aberta.
- */
-export function nearestMilestone(milestones) {
-  return milestones.find((milestone) => milestone.dueOn) ?? milestones[0];
 }
 
 function idOf(nodes, key, value) {
@@ -71,18 +66,23 @@ export function resolveReportIssue(ids) {
   );
   if (!issueTypeId)
     problems.push(`o issue type ${REPORT_ISSUE_TYPE} não existe`);
-  const milestone = nearestMilestone(repository.milestones.nodes);
-  if (!milestone) problems.push('não há milestone aberta');
+  const milestoneId = idOf(
+    repository.milestones.nodes,
+    'title',
+    REPORT_MILESTONE,
+  );
+  if (!milestoneId)
+    problems.push(`a milestone ${REPORT_MILESTONE} não existe ou está fechada`);
   if (!ids.user?.id) problems.push(`o responsável ${OWNER} não foi encontrado`);
   return {
     problems,
-    milestone: milestone?.title,
+    milestone: REPORT_MILESTONE,
     input: {
       repositoryId: repository.id,
       title: REPORT_TITLE,
       assigneeIds: [ids.user?.id],
       labelIds,
-      milestoneId: milestone?.id,
+      milestoneId,
       issueTypeId,
     },
   };

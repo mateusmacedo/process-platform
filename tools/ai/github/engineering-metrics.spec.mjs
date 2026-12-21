@@ -17,9 +17,7 @@ const CREATION_IDS = {
       ],
     },
     milestones: {
-      nodes: [
-        { id: 'M1', title: '02 Modelagem', dueOn: '2026-12-12T00:00:00Z' },
-      ],
+      nodes: [{ id: 'M1', title: 'Security and Quality' }],
     },
   },
   user: { id: 'U1' },
@@ -153,7 +151,7 @@ describe('main: publicação', () => {
     expect(output.log[0]).toContain(
       'Relatório publicado na issue criada: https://issue/40',
     );
-    expect(output.log[0]).toContain('Milestone: 02 Modelagem.');
+    expect(output.log[0]).toContain('Milestone: Security and Quality.');
     expect(output.log[0]).not.toContain('fixe pela interface');
   });
 
