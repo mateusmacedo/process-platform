@@ -1,5 +1,10 @@
 package dev.playground.board.persistence;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.AttachmentId;
@@ -13,10 +18,6 @@ import dev.playground.board.core.domain.port.out.Attachments;
 import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;

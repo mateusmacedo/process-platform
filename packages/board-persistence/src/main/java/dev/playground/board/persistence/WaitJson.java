@@ -1,18 +1,20 @@
 package dev.playground.board.persistence;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.board.core.domain.model.CapacityWait;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardMilestones;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.RunId;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * A espera por vaga gravada como texto JSON: no item do cartão, o resumo

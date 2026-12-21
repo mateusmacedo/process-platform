@@ -15,7 +15,17 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Automation;
 import dev.playground.board.core.domain.model.Automation.Definition;
 import dev.playground.board.core.domain.model.AutomationAction;
@@ -24,20 +34,12 @@ import dev.playground.board.core.domain.model.AutomationAction.ColumnTarget;
 import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.model.AutomationScope;
 import dev.playground.board.core.domain.model.AutomationTrigger;
-import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.ScheduledAutomation;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;

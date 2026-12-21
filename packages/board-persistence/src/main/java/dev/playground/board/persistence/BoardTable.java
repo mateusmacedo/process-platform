@@ -1,11 +1,18 @@
 package dev.playground.board.persistence;
 
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.Locale;
+import java.util.Map;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.AttachmentId;
+import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
-import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommentId;
@@ -13,12 +20,6 @@ import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
-import java.time.temporal.ChronoUnit;
-import java.util.Locale;
-import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -29,7 +30,8 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
  * quadro fica em {@code WS#<ws>#BOARD#<id>} / {@code BOARD}, na partição que
  * também guarda as colunas ({@code COLUMN#<id>}), os tipos de cartão
  * ({@code TYPE#<id>}) e os vínculos ({@code BINDING#<chave>}, a versão em uso,
- * e {@code BINDINGVERSION#<chave>#<versão>}, cada versão). O nome reservado fica em
+ * e {@code BINDINGVERSION#<chave>#<versão>}, cada versão). O nome reservado
+ * fica em
  * {@code WS#<ws>#BOARDNAME#<nome comparável>} / {@code NAME}, gravado na mesma
  * transação que o quadro, para dois quadros nunca terem o mesmo nome. O índice
  * {@code gsi2} lista os quadros do workspace, sob {@code WS#<ws>#BOARDS} e

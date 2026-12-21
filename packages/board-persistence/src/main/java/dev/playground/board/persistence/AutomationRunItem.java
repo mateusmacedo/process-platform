@@ -1,9 +1,15 @@
 package dev.playground.board.persistence;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.board.core.domain.model.AutomationExecution;
 import dev.playground.board.core.domain.model.AutomationExecution.ActionOutcome;
 import dev.playground.board.core.domain.model.AutomationExecution.ActionResult;
@@ -11,10 +17,6 @@ import dev.playground.board.core.domain.model.AutomationExecution.Status;
 import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortKey;

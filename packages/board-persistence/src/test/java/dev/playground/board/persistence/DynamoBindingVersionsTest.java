@@ -6,6 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.BindingTerms;
 import dev.playground.board.core.domain.model.BindingTrigger;
@@ -17,9 +22,6 @@ import dev.playground.board.core.domain.model.ManualColumnChanges;
 import dev.playground.board.core.domain.model.MilestoneColumn;
 import dev.playground.board.core.domain.model.ProcessVersionRef;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
 

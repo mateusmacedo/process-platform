@@ -1,5 +1,7 @@
 package dev.playground.board.persistence;
 
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
@@ -7,7 +9,6 @@ import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WipLimit;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.util.Optional;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortKey;

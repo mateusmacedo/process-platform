@@ -4,7 +4,6 @@ import static dev.playground.board.persistence.CardSamples.BY;
 import static dev.playground.board.persistence.CardSamples.SAVED;
 import static dev.playground.board.persistence.CardSamples.TODO;
 import static dev.playground.board.persistence.CardSamples.WORKSPACE;
-import static dev.playground.board.persistence.CardSamples.card;
 import static dev.playground.board.persistence.CardSamples.coffee;
 import static dev.playground.board.persistence.CardSamples.parentOf;
 import static dev.playground.board.persistence.MockedDynamo.await;
@@ -13,17 +12,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.board.core.BoardError.Code;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardNesting;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.ChildCounts;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;

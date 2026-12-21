@@ -1,5 +1,9 @@
 package dev.playground.board.persistence;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardSearch;
@@ -9,9 +13,6 @@ import dev.playground.board.core.domain.port.out.Cards.ArchiveListing;
 import dev.playground.board.core.domain.port.out.Cards.Listing;
 import dev.playground.board.core.domain.port.out.Cards.Results;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.enhanced.dynamodb.model.GetItemEnhancedRequest;

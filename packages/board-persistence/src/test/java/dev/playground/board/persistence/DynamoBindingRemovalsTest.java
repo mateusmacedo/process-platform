@@ -7,6 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.BindingTerms;
@@ -19,9 +24,6 @@ import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.ManualColumnChanges;
 import dev.playground.board.core.domain.model.ProcessVersionRef;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;

@@ -1,14 +1,15 @@
 package dev.playground.board.persistence;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
-import java.util.Map;
-import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

@@ -1,5 +1,9 @@
 package dev.playground.board.persistence;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
@@ -12,9 +16,6 @@ import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.outbox.TransactionActions;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;

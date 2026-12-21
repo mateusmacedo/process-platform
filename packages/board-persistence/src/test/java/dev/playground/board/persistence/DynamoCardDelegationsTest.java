@@ -13,8 +13,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardDelegating;
 import dev.playground.board.core.domain.model.CardId;
@@ -27,10 +34,6 @@ import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.TaskState;
 import dev.playground.board.core.domain.port.out.Cards;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;

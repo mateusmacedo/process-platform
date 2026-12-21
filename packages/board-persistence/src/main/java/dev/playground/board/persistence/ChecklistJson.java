@@ -1,13 +1,15 @@
 package dev.playground.board.persistence;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.board.core.domain.model.Checklist;
 import dev.playground.board.core.domain.model.ChecklistItem;
 import dev.playground.board.core.domain.model.ChecklistItemId;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * O checklist do cartão, gravado como texto JSON no item dele.

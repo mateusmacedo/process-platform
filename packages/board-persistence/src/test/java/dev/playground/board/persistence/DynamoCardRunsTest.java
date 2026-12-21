@@ -13,8 +13,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.BindingTerms;
 import dev.playground.board.core.domain.model.BindingTrigger;
@@ -30,9 +36,6 @@ import dev.playground.board.core.domain.model.MilestoneColumn;
 import dev.playground.board.core.domain.model.ProcessVersionRef;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.RunTrigger;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 

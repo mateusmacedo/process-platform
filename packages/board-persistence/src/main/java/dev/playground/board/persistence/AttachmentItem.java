@@ -1,5 +1,7 @@
 package dev.playground.board.persistence;
 
+import java.time.Instant;
+
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.Attachment.StoredFile;
 import dev.playground.board.core.domain.model.Attachment.WebLink;
@@ -7,7 +9,6 @@ import dev.playground.board.core.domain.model.AttachmentId;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.time.Instant;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortKey;

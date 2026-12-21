@@ -2,6 +2,10 @@ package dev.playground.board.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BindingFact.BindingActivated;
 import dev.playground.board.core.domain.model.BindingFact.BindingRemoved;
@@ -15,8 +19,6 @@ import dev.playground.board.core.domain.model.CommentFact.CommentRemoved;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.outbox.ChangeLog;
 import dev.playground.outbox.ChangeLog.Scope;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class ChangeEntriesTest {
 

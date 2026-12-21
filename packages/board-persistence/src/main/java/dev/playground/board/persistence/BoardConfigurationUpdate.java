@@ -1,11 +1,12 @@
 package dev.playground.board.persistence;
 
-import dev.playground.board.core.domain.model.Board;
-import dev.playground.board.core.domain.model.Revision;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+
+import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.Revision;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.Update;
 

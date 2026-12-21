@@ -1,10 +1,11 @@
 package dev.playground.board.persistence;
 
+import java.time.Instant;
+import java.util.Map;
+
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.outbox.IdempotencyRecord;
-import java.time.Instant;
-import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;

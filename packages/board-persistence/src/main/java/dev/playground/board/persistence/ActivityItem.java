@@ -1,11 +1,12 @@
 package dev.playground.board.persistence;
 
-import dev.playground.board.core.domain.model.CardActivity;
-import dev.playground.board.core.domain.model.ChainLink;
-import dev.playground.board.core.domain.model.CardId;
-import dev.playground.board.core.domain.model.WorkspaceId;
 import java.time.Instant;
 import java.util.Optional;
+
+import dev.playground.board.core.domain.model.CardActivity;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.ChainLink;
+import dev.playground.board.core.domain.model.WorkspaceId;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortKey;

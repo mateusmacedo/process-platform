@@ -1,14 +1,16 @@
 package dev.playground.board.persistence;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.Label;
 import dev.playground.board.core.domain.model.LabelId;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * O catálogo de etiquetas do quadro, gravado como texto JSON no item dele.

@@ -9,19 +9,21 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.BoardError.Code;
-import dev.playground.board.core.domain.model.CardActivity;
-import dev.playground.board.core.domain.model.CardId;
-import dev.playground.board.core.domain.model.WorkspaceId;
-import dev.playground.board.core.domain.port.out.CardActivities;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.Code;
+import dev.playground.board.core.domain.model.CardActivity;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.CardActivities;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;

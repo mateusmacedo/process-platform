@@ -1,5 +1,11 @@
 package dev.playground.board.persistence;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -9,17 +15,13 @@ import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SchemaRegistryConfig;
 import com.networknt.schema.SpecificationVersion;
+
 import dev.playground.board.core.BoardError.FieldRefusal;
 import dev.playground.board.core.domain.model.CardField;
 import dev.playground.board.core.domain.model.CardFieldKind;
 import dev.playground.board.core.domain.model.CardFields;
 import dev.playground.board.core.domain.port.out.CardFieldsValidator;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.TreeMap;
 
 /**
  * NOTE: confere os valores com o {@code networknt} da linha 2.x (ADR 0031)

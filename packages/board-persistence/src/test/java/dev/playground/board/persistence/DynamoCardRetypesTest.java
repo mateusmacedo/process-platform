@@ -1,12 +1,10 @@
 package dev.playground.board.persistence;
 
 import static dev.playground.board.persistence.CardSamples.ASSET;
-import static dev.playground.board.persistence.CardSamples.BOARD;
 import static dev.playground.board.persistence.CardSamples.BY;
 import static dev.playground.board.persistence.CardSamples.ORDER;
 import static dev.playground.board.persistence.CardSamples.SAVED;
 import static dev.playground.board.persistence.CardSamples.WORKSPACE;
-import static dev.playground.board.persistence.CardSamples.card;
 import static dev.playground.board.persistence.CardSamples.coffee;
 import static dev.playground.board.persistence.CardSamples.ordered;
 import static dev.playground.board.persistence.CardSamples.stored;
@@ -17,16 +15,18 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.board.core.BoardError.Code;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardTyping;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 import software.amazon.awssdk.services.dynamodb.model.Update;
