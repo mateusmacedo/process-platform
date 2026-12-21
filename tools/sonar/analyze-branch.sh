@@ -21,6 +21,7 @@ set -euo pipefail
 readonly token_file="${HOME}/.config/sonar/token"
 readonly host="${SONAR_HOST_URL:-https://sonarcloud.io}"
 readonly properties_file="sonar-project.properties"
+readonly delta_settings_file=".scannerwork/delta-scope.properties"
 readonly minimum_go_coverage=90
 # WHY: o heavy-run limita cada comando a 4 GB; sem teto, a JVM do scanner e o
 # Node da análise de JavaScript e TypeScript passam disso juntos (15/12/2026).
@@ -49,18 +50,52 @@ require_committed_tree() {
   fi
 }
 
-# NOTE: as pastas de uma propriedade do sonar-project.properties, uma por linha.
-property_directories() {
+# NOTE: os valores de uma propriedade do sonar-project.properties, um por linha.
+property_values() {
   local key="$1"
   awk -F= -v key="${key}" '$1 == key { print $2 }' "${properties_file}" | tr ',' '\n'
 }
 
-# NOTE: o delta dentro das pastas dadas, separado por vírgula; arquivo apagado
-# fica fora, porque não há o que analisar nele.
-delta_within() {
+# NOTE: os arquivos do delta que casam com as pathspecs do git, um por linha.
+# Arquivo apagado fica fora, porque não há o que analisar nele, e link simbólico
+# também: os de `.claude/` levam a pastas de `.agents/`, e o scanner recebe só
+# arquivo de verdade.
+delta_files() {
   local base="$1"
   shift
-  git diff --name-only --diff-filter=d "${base}" HEAD -- "$@" | paste -sd, -
+  local file
+  git diff --name-only --no-renames --diff-filter=d "${base}" HEAD -- "$@" | while IFS= read -r file; do
+    if [[ ! -L "${file}" ]]; then
+      echo "${file}"
+    fi
+  done
+}
+
+within_directories() {
+  local file directory
+  while IFS= read -r file; do
+    for directory in "$@"; do
+      if [[ "${file}" == "${directory}/"* ]]; then
+        echo "${file}"
+        break
+      fi
+    done
+  done
+}
+
+# NOTE: o que a análise de fato lê do delta, pelos padrões do
+# sonar-project.properties em pathspec do git: as fontes fora do
+# `sonar.exclusions` e os testes do `sonar.test.inclusions` nas pastas do
+# `sonar.tests`.
+analyzable_delta() {
+  local base="$1"
+  local source_directories=() test_directories=() excluded=() included=()
+  mapfile -t source_directories < <(property_values sonar.sources)
+  mapfile -t test_directories < <(property_values sonar.tests)
+  mapfile -t excluded < <(property_values sonar.exclusions | sed 's/^/:(exclude,glob)/')
+  mapfile -t included < <(property_values sonar.test.inclusions | sed 's/^/:(glob)/')
+  delta_files "${base}" "${source_directories[@]}" "${excluded[@]}"
+  delta_files "${base}" "${included[@]}" | within_directories "${test_directories[@]}"
 }
 
 count_files() {
@@ -114,8 +149,8 @@ run_typescript_tests() {
 
 # WHY: o Vitest grava no lcov os caminhos relativos ao projeto, e o SonarQube
 # os resolve a partir da raiz do repositório (o mesmo ajuste do `sonar.yml`).
-# Só os relatórios gravados nesta execução: os dos projetos fora do delta são
-# de execuções antigas e já têm o prefixo.
+# Só os relatórios gravados nesta execução: os dos projetos que não rodaram são
+# de execuções anteriores e podem já ter o prefixo.
 anchor_lcov_paths() {
   local since="$1"
   local report root
@@ -125,15 +160,27 @@ anchor_lcov_paths() {
   done
 }
 
-# WHY: os arquivos do delta substituem as pastas do `sonar.sources` e do
-# `sonar.tests`; o `sonar.exclusions` e o `sonar.test.inclusions` do
-# sonar-project.properties seguem separando fonte de teste. Com o delta só em
-# `infra/`, fora das pastas de teste, o `sonar.tests` vai vazio, sem teste.
+# WHY: as listas do delta vão num arquivo de configuração, e não na linha de
+# comando, porque o Linux limita cada argumento a 128 KiB (cerca de 1.500
+# caminhos). É a cópia do sonar-project.properties com o `sonar.sources` e o
+# `sonar.tests` do delta no fim, onde a última ocorrência da chave vale; o
+# `sonar.exclusions` e o `sonar.test.inclusions` seguem separando fonte de
+# teste. Com o delta só em `infra/`, o `sonar.tests` vai vazio, sem teste.
+write_delta_settings() {
+  local sources="$1" tests="$2"
+  mkdir -p "$(dirname "${delta_settings_file}")"
+  {
+    cat "${properties_file}"
+    echo "sonar.sources=${sources}"
+    echo "sonar.tests=${tests}"
+  } >"${delta_settings_file}"
+}
+
 # WHY: na máquina há worktrees em `.claude/worktrees` e restos em `tmp/`, que o
 # checkout do CI não tem; sem a lista, a análise de TypeScript abre os
 # tsconfig deles (106 em 16/12/2026) e estoura a memória.
 analyze() {
-  local branch="$1" pull_request="$2" sources="$3" tests="$4"
+  local branch="$1" pull_request="$2"
   local binaries test_binaries libraries go_reports tsconfigs
   binaries="$(find apps -type d -path '*/build/classes/java/main' | sort | paste -sd, -)"
   test_binaries="$(find apps -type d -path '*/build/classes/java/test' | sort | paste -sd, -)"
@@ -141,9 +188,8 @@ analyze() {
   go_reports="$(find apps -name coverage.out | sort | paste -sd, -)"
   tsconfigs="$(git ls-files -- ':(glob)**/tsconfig.json' | paste -sd, -)"
   SONAR_SCANNER_JAVA_OPTS="${scanner_heap}" sonar-scanner \
+    -Dproject.settings="${delta_settings_file}" \
     -Dsonar.host.url="${host}" \
-    -Dsonar.sources="${sources}" \
-    -Dsonar.tests="${tests}" \
     -Dsonar.javascript.node.maxspace="${node_max_space_mb}" \
     -Dsonar.pullrequest.key="${pull_request}" \
     -Dsonar.pullrequest.branch="${branch}" \
@@ -210,14 +256,18 @@ main() {
   refresh_main
   local base source_directories=() test_directories=() sources tests
   base="$(git merge-base origin/main HEAD)"
-  mapfile -t source_directories < <(property_directories sonar.sources)
-  mapfile -t test_directories < <(property_directories sonar.tests)
-  sources="$(delta_within "${base}" "${source_directories[@]}")"
-  if [[ -z "${sources}" ]]; then
-    echo "Sem escopo para a análise local: nenhum arquivo alterado desde ${base:0:9} está em ${source_directories[*]} (sonar.sources). A análise completa fica com o CI."
+  mapfile -t source_directories < <(property_values sonar.sources)
+  mapfile -t test_directories < <(property_values sonar.tests)
+  if [[ "${#source_directories[@]}" -eq 0 || "${#test_directories[@]}" -eq 0 ]]; then
+    echo "O ${properties_file} precisa de sonar.sources e de sonar.tests para limitar o delta." >&2
+    exit 1
+  fi
+  if [[ -z "$(analyzable_delta "${base}")" ]]; then
+    echo "Sem escopo para a análise local: nenhum arquivo alterado desde ${base:0:9} é lido pela análise (fonte em ${source_directories[*]} fora do sonar.exclusions, ou teste do sonar.test.inclusions). A análise completa fica com o CI."
     return
   fi
-  tests="$(delta_within "${base}" "${test_directories[@]}")"
+  sources="$(delta_files "${base}" "${source_directories[@]}" | paste -sd, -)"
+  tests="$(delta_files "${base}" "${test_directories[@]}" | paste -sd, -)"
   load_token
   export NX_DAEMON=false GRADLE_OPTS=-Dorg.gradle.daemon=false
   local affected=(--affected "--base=${base}" --head=HEAD)
@@ -227,7 +277,7 @@ main() {
   java="$(projects_with_tests "${affected[@]}" -p 'tag:stack:java')"
   go="$(projects_with_tests "${affected[@]}" -p 'tag:stack:go')"
   typescript="$(projects_with_tests "${affected[@]}" -p '*' '!tag:stack:java' '!tag:stack:go' '!tag:scope:infra')"
-  echo "Delta desde ${base:0:9}: $(count_files "${sources}") arquivo(s) nas pastas do sonar.sources; testes de java=[${java}] go=[${go}] typescript=[${typescript}]."
+  echo "Delta desde ${base:0:9}: $(count_files "${sources}") arquivo(s) nas pastas do sonar.sources; projetos afetados com teste: java=[${java}] go=[${go}] typescript=[${typescript}]."
   if [[ "${mode}" != "analysis-only" ]]; then
     local tests_started
     tests_started="$(date +%s)"
@@ -243,7 +293,8 @@ main() {
     echo "Sem PR para esta branch: informe a chave com --pull-request." >&2
     exit 1
   fi
-  analyze "${branch}" "${pull_request}" "${sources}" "${tests}"
+  write_delta_settings "${sources}" "${tests}"
+  analyze "${branch}" "${pull_request}"
   bash tools/sonar/check-pull-request.sh "${pull_request}" "${revision}"
 }
 
