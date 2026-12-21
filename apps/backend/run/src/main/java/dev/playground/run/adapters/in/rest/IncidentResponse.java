@@ -1,21 +1,25 @@
 package dev.playground.run.adapters.in.rest;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import dev.playground.run.core.domain.model.Incident;
-import dev.playground.run.core.domain.model.ListedIncident;
-import dev.playground.run.core.domain.model.ResolutionKind;
-import dev.playground.run.core.domain.model.TaskForm;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import dev.playground.run.core.domain.model.Incident;
+import dev.playground.run.core.domain.model.ListedIncident;
+import dev.playground.run.core.domain.model.ResolutionKind;
+import dev.playground.run.core.domain.model.TaskForm;
 
 /**
  * NOTE: o incidente como a API o mostra (ADR 0043): a execução e a ativação
  * que parou, a etapa, a origem, o estado, o instante em que abriu, as
  * resoluções que ele aceita agora ({@code retry}, {@code skip},
- * {@code confirm} e {@code reassign}; nenhuma fora do aberto), o marco (só na espera por vaga vencida) e,
+ * {@code confirm} e {@code reassign}; nenhuma fora do aberto), o marco (só na
+ * espera por vaga vencida) e,
  * na tarefa vencida, o formulário dela no formato do {@code task}
  * ({@code resolution}, {@code choices}, {@code fields} e
  * {@code initialValues}), para o {@code confirm} e as saídas do

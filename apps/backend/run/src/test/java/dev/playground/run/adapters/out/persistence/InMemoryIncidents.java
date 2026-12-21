@@ -1,5 +1,9 @@
 package dev.playground.run.adapters.out.persistence;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
 import dev.playground.run.core.domain.model.Incident;
 import dev.playground.run.core.domain.model.ListedIncident;
 import dev.playground.run.core.domain.model.ProcessRun;
@@ -8,9 +12,6 @@ import dev.playground.run.core.domain.port.out.Incidents;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.inject.Singleton;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 
 /**
  * O fake da lista de incidentes como bean dos testes do Quarkus: os

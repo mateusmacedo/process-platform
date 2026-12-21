@@ -1,6 +1,15 @@
 package dev.playground.run.adapters.in.rest;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.ResolutionKind;
 import dev.playground.run.core.domain.model.ResolutionRequest;
@@ -9,12 +18,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * A resolução que a pessoa pede para um incidente (ADR 0043): repetir a etapa

@@ -1,7 +1,8 @@
 package dev.playground.run.adapters.in.rest;
 
-import dev.playground.run.core.domain.model.ResolutionReceipt;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.run.core.domain.model.ResolutionReceipt;
 
 /**
  * O recibo da resolução registrada: o incidente, o tipo e o instante do

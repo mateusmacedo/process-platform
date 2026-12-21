@@ -1,12 +1,14 @@
 package dev.playground.run.adapters.in.rest;
 
+import java.util.Optional;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.TaskAssignee;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.util.Optional;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * O responsável da tarefa reaberta pela reatribuição, no formato da
@@ -15,9 +17,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
  * com a permissão ({@code anyone}, sem {@code id}).
  */
 public record ResolutionAssignee(
-    @NotNull @Pattern(regexp = "person|role|anyone") @Schema(
-        enumeration = {
-            "person", "role", "anyone"}) String kind,
+    @NotNull @Pattern(regexp = "person|role|anyone") @Schema(enumeration = {
+        "person", "role", "anyone"}) String kind,
     @Schema(nullable = true,
         description = "O ID da pessoa ou do papel; ausente em anyone") @Size(
             max = 200) String id) {

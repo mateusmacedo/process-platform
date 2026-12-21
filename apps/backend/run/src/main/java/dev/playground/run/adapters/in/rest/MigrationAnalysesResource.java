@@ -1,7 +1,10 @@
 package dev.playground.run.adapters.in.rest;
 
-import static dev.playground.run.adapters.in.rest.MigrationBodies.AnalysisResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
 
+import dev.playground.run.adapters.in.rest.MigrationBodies.AnalysisResponse;
 import dev.playground.run.core.application.service.GetMigrationAnalysis;
 import dev.playground.run.core.application.service.RequestMigrationAnalysis;
 import dev.playground.run.core.domain.model.CommandRequest;
@@ -20,9 +23,6 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * A análise do plano: o pedido grava o cabeçalho em {@code RUNNING} e o comando

@@ -1,8 +1,10 @@
 package dev.playground.run.adapters.in.rest;
 
-import dev.playground.run.core.domain.port.out.Incidents;
 import java.util.List;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.run.core.domain.port.out.Incidents;
 
 /** Uma página dos incidentes; {@code nextCursor} é nulo na última. */
 public record IncidentsResponse(List<IncidentResponse> items,

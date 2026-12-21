@@ -1,9 +1,15 @@
 package dev.playground.run.adapters.in.rest;
 
-import static dev.playground.run.adapters.in.rest.MigrationBodies.PlanBody;
-import static dev.playground.run.adapters.in.rest.MigrationBodies.PlanPatchBody;
-import static dev.playground.run.adapters.in.rest.MigrationBodies.PlanResponse;
+import java.util.Optional;
+import java.util.UUID;
 
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+
+import dev.playground.run.adapters.in.rest.MigrationBodies.PlanBody;
+import dev.playground.run.adapters.in.rest.MigrationBodies.PlanPatchBody;
+import dev.playground.run.adapters.in.rest.MigrationBodies.PlanResponse;
 import dev.playground.run.core.application.service.CreateMigrationPlan;
 import dev.playground.run.core.application.service.GetMigrationPlan;
 import dev.playground.run.core.application.service.UpdateMigrationPlan;
@@ -23,11 +29,6 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import java.util.Optional;
-import java.util.UUID;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * O plano de migração entre duas versões do mesmo processo, com a permissão

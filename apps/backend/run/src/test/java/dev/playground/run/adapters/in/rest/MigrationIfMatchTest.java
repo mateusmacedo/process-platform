@@ -3,8 +3,9 @@ package dev.playground.run.adapters.in.rest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.run.core.RunError;
 import org.junit.jupiter.api.Test;
+
+import dev.playground.run.core.RunError;
 
 class MigrationIfMatchTest {
 

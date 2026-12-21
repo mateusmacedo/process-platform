@@ -1,5 +1,8 @@
 package dev.playground.run.adapters.out.persistence;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.RunId;
@@ -9,8 +12,6 @@ import dev.playground.run.persistence.Receipts;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * O fake dos recibos como bean dos testes do Quarkus: um recibo por

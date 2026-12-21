@@ -1,5 +1,14 @@
 package dev.playground.run.adapters.in.rest;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import dev.playground.run.core.domain.model.Activation;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.IncidentId;
@@ -8,13 +17,6 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.StepStates;
 import dev.playground.run.core.domain.model.TaskId;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * NOTE: a execução como a API a mostra: o cartão, a versão do processo e do

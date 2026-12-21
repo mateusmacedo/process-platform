@@ -1,5 +1,15 @@
 package dev.playground.run.adapters.in.rest;
 
+import java.util.Optional;
+
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestQuery;
+
 import dev.playground.rest.errors.ErrorResponse;
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.application.service.ListChildRuns;
@@ -17,19 +27,12 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import java.util.Optional;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestQuery;
 
 /**
  * As leituras da projeção das execuções (ADR 0040), com a permissão
  * {@code executions:read}: a lista do workspace, a execução, a linha do
- * tempo e as execuções filhas dela (ADR 0043). A execução de início ainda pendente (a reserva do
+ * tempo e as execuções filhas dela (ADR 0043). A execução de início ainda
+ * pendente (a reserva do
  * {@code board} sem a projeção) responde {@code 404}.
  */
 @APIResponse(responseCode = "403", description = "Sem permissão",
@@ -61,8 +64,7 @@ public class RunsResource {
   @APIResponse(responseCode = "200",
       description = "Uma página das execuções, pelo ciclo de vida e, dentro"
           + " dele, da iniciada há mais tempo para a mais nova",
-      content = @Content(
-          schema = @Schema(implementation = RunsResponse.class)))
+      content = @Content(schema = @Schema(implementation = RunsResponse.class)))
   @APIResponse(responseCode = "400",
       description = "Ciclo de vida desconhecido ou cursor de outra lista",
       content = @Content(
@@ -128,8 +130,7 @@ public class RunsResource {
   @APIResponse(responseCode = "200",
       description = "Uma página das execuções filhas, da iniciada há mais"
           + " tempo para a mais nova",
-      content = @Content(
-          schema = @Schema(implementation = RunsResponse.class)))
+      content = @Content(schema = @Schema(implementation = RunsResponse.class)))
   @APIResponse(responseCode = "400", description = "Cursor inválido",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
