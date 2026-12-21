@@ -147,6 +147,26 @@ resource "aws_lb_target_group" "this" {
   tags = merge(var.tags, { stage = "ecs" })
 }
 
+# NOTE: o nome no Cloud Map é o endereço estável do serviço sem ALB que outro
+# serviço chama; cada tarefa entra com o próprio endereço e sai ao parar.
+resource "aws_service_discovery_service" "this" {
+  count = var.service_discovery_namespace == null ? 0 : 1
+
+  name = var.name
+
+  dns_config {
+    namespace_id   = var.service_discovery_namespace.id
+    routing_policy = "MULTIVALUE"
+
+    dns_records {
+      type = "A"
+      ttl  = 10
+    }
+  }
+
+  tags = var.tags
+}
+
 resource "aws_ecs_service" "this" {
   name                               = var.name
   cluster                            = var.cluster_arn
@@ -162,6 +182,14 @@ resource "aws_ecs_service" "this" {
     subnets          = var.subnet_ids
     security_groups  = var.security_group_ids
     assign_public_ip = var.assign_public_ip
+  }
+
+  dynamic "service_registries" {
+    for_each = aws_service_discovery_service.this
+
+    content {
+      registry_arn = service_registries.value.arn
+    }
   }
 
   dynamic "load_balancer" {

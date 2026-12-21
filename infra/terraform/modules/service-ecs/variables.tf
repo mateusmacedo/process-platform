@@ -114,3 +114,12 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "service_discovery_namespace" {
+  description = "Namespace privado do Cloud Map onde cada tarefa se registra com o próprio endereço, para outro serviço achá-la pelo nome (<name>.<namespace>); null não registra."
+  type = object({
+    id   = string
+    name = string
+  })
+  default = null
+}

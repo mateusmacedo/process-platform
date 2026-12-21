@@ -27,3 +27,8 @@ output "image" {
   description = "Imagem que as tasks rodam."
   value       = var.image
 }
+
+output "service_discovery_address" {
+  description = "Endereço do serviço no Cloud Map (<name>.<namespace>:<porta>), ou null sem registro."
+  value       = var.service_discovery_namespace == null ? null : "${var.name}.${var.service_discovery_namespace.name}:${var.container_port}"
+}
