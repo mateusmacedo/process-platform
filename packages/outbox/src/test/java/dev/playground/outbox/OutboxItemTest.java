@@ -9,7 +9,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+
 import org.junit.jupiter.api.Test;
+
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 class OutboxItemTest {

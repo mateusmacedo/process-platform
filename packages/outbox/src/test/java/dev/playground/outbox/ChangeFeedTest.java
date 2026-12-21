@@ -5,10 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.outbox.ChangeLog.Position;
-import dev.playground.outbox.ChangeLog.Scope;
-import io.smallrye.mutiny.Uni;
-import io.smallrye.mutiny.groups.UniAwait;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -18,7 +14,13 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.outbox.ChangeLog.Position;
+import dev.playground.outbox.ChangeLog.Scope;
+import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.groups.UniAwait;
 
 class ChangeFeedTest {
 

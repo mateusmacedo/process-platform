@@ -9,10 +9,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.playground.outbox.ChangeLog.Position;
-import dev.playground.outbox.ChangeLog.Scope;
-import dev.playground.outbox.ChangeLogReader.Change;
-import dev.playground.outbox.ChangeLogReader.Page;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,8 +16,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+
+import dev.playground.outbox.ChangeLog.Position;
+import dev.playground.outbox.ChangeLog.Scope;
+import dev.playground.outbox.ChangeLogReader.Change;
+import dev.playground.outbox.ChangeLogReader.Page;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;

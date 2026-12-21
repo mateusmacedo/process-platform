@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
+
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 class IdempotencyRecordTest {

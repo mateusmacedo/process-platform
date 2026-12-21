@@ -4,15 +4,17 @@ import static dev.playground.outbox.Samples.NOW;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import dev.playground.outbox.ChangeLog.Position;
-import dev.playground.outbox.ChangeLog.Scope;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.outbox.ChangeLog.Position;
+import dev.playground.outbox.ChangeLog.Scope;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 class ChangeLogTest {
