@@ -1,0 +1,25 @@
+# GH-93: relatório de decisões
+
+Relatório da issue [#93](https://github.com/mateusmacedo/process-platform/issues/93), "Trocar as APIs depreciadas do Java pelos equivalentes sem mudar o comportamento", no formato do [relatório da entrega 01](./01-relatorio-de-decisoes.md). O plano é o [GH-93-apis-depreciadas.md](./GH-93-apis-depreciadas.md).
+
+## Decididas pelo mantenedor
+
+| Data e hora      | Questão                                                 | Escolha                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 21/12/2026 11:54 | Como seguir                                             | Seguir até todas as issues entrarem na `main`, pelos caminhos recomendados, registrando tudo como manda a regra do projeto                                                                        |
+| 21/12/2026 16:58 | 14 arquivos Java trocam API depreciada junto do formato | Separar numa issue própria, com os equivalentes corretos. Opções: 1) separar (recomendada); 2) corrigir e levar junto na #92; 3) commitar como está, com o `DynamoAutomations` apagando atributos |
+| 21/12/2026 20:40 | Quantos PRs para as issues que restam                   | Dois PRs no total (pedido do mantenedor: um PR por issue, com o CI completo, não é aceitável). Esta issue vai no PR 1, com #75, #76, #77, #87 e #86                                               |
+
+## Escolhidas pelo caminho recomendado
+
+### O equivalente do `ignoreNulls(true)` (21/12/2026, 18:10)
+
+- **Questão**: o `DynamoPeople` foi para `SCALAR_ONLY`, e o `DynamoAutomations` perdeu a opção.
+- **Opções**: 1) `MAPS_ONLY` nos dois; ganha: o comportamento da `main`, que o próprio SDK declara equivalente; 2) manter o `SCALAR_ONLY` no `DynamoPeople`; perde: o SDK monta a atualização por caminho aninhado e recusa quando o mapa ainda não existe no item; 3) deixar o `DynamoAutomations` sem a opção; perde: o avanço do disparo apaga os atributos da automação.
+- **Escolhida**: 1. **Fonte**: o javadoc de `IgnoreNullsMode` e de `UpdateItemEnhancedRequest.Builder.ignoreNulls` no `dynamodb-enhanced` 2.54.13.
+
+### O prazo da conferência de saúde do Temporal (21/12/2026, 18:10)
+
+- **Questão**: o mantenedor tirou o `setHealthCheckTimeout(2 s)`, depreciado, e o `WHY` que dizia que ele mantinha o `/health` rápido.
+- **Opções**: 1) aceitar a remoção, sem substituto; ganha: o comportamento é o da `main`, porque o `healthCheck()` da prontidão usa o `healthCheckAttemptTimeout` (5 s por padrão), e o valor tirado só valia para o `newConnectedServiceStubs`, que o worker não usa; 2) o `newConnectedServiceStubs` com prazo, como o SDK indica; perde: a conexão deixa de ser preguiçosa, e o worker não sobe com o Temporal fora do ar (o `NOTE` da classe); 3) pôr um prazo de 2 s na prontidão; perde: muda o comportamento, fora do escopo desta issue.
+- **Escolhida**: 1. O prazo de 2 s que o `WHY` prometia nunca valeu; fica como achado. **Fonte**: `ChannelManager.java:335` e `ServiceStubsOptions.java:943` do `temporal-serviceclient` 1.42.0, e o `TemporalReadiness`.
