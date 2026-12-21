@@ -16,7 +16,7 @@ Pacotes da rule `services-java` de `apps/backend`, em `dev.playground.run.worker
 
 - Porta de `PORT` (padrão `8080`); `/health` com as prontidões `worker`, `temporal` e `run-inbox`, `/health/live` e `/health/ready`. No ECS, o health check do container chama `/health/live`.
 - Logs JSON no stdout, com o nível de `LOG_LEVEL`.
-- `SIGTERM`: a prontidão cai, a leitura da fila para (o recebimento em espera é cancelado e o lote em curso termina em até 12 s), o worker do Temporal termina as tarefas recebidas (até 10 s) e a conexão fecha; cabe nos 30 s de parada do ECS e do `docker:run`. A JVM sai com 143.
+- `SIGTERM`: a prontidão cai, a leitura da fila para (o recebimento em espera é cancelado e o lote em curso termina em até 12 s), o worker do Temporal termina as tarefas recebidas (até 10 s) e a conexão fecha; cabe nos 30 s de parada do ECS. A JVM sai com 143.
 - Mensagem que falha, passa do prazo de 30 s, não tem rota ou chega malformada fica na fila: volta pela visibilidade e, depois de 5 recebimentos, vai para a DLQ. A partida recusa uma fila cuja visibilidade não passe do prazo por mensagem.
 
 ## Configuração
@@ -39,11 +39,11 @@ Pacotes da rule `services-java` de `apps/backend`, em `dev.playground.run.worker
 | `AWS_REGION`             | Região (padrão `us-east-1`)                                                                    |
 | `LOG_LEVEL`              | Nível do log (padrão `INFO`)                                                                   |
 
-No modo dev (`quarkusDev`), o namespace tem o padrão `playground-local`, e o endereço vem de `TEMPORAL_ADDRESS`: o IP da tarefa do servidor no ECS do Floci, que o `infra/local/scripts/temporal-address.sh` lê no Cloud Map (`TEMPORAL_ADDRESS="$(bash infra/local/scripts/temporal-address.sh)"`), porque o nome do contrato só resolve pelo DNS da VPC. No ECS, o Terraform do `infra-local-services` resolve as chaves do SSM e põe a tag da imagem em `RUN_WORKER_BUILD_ID`; no `docker:run`, o `scripts/container-env.sh`, sem build id.
+O worker roda só no ECS do Floci, e não no host ([ADR 0050](../../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)): o Terraform do `infra-local-services` resolve as chaves do SSM e põe a tag da imagem em `RUN_WORKER_BUILD_ID`. Sem build id (nos testes), o worker não é versionado.
 
 ### Worker Versioning
 
-O worker do ECS trabalha na versão `run-worker:<tag da imagem>` da deployment `run-worker` do Temporal ([ADR 0029](../../../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)), e cada workflow fica preso à versão em que começou (`PINNED`). Um workflow novo só vai à versão **corrente**, que a implantação marca depois do `apply` com `pnpm nx promote run-worker` (`scripts/promote-version.sh`: espera a versão aparecer na deployment e roda `temporal worker deployment set-current-version` pela CLI do container do Temporal local). Até essa marca, os workflows novos esperam. A troca da imagem tira do ar a versão antiga, e as execuções abertas nela param até essa versão voltar a ter worker ou serem movidas de versão (`temporal workflow update-options`); no Floci, os dados são locais. O `docker:run` e os testes rodam sem versão: com uma versão corrente marcada, o worker sem versão não recebe workflow novo da fila `run-worker`.
+O worker do ECS trabalha na versão `run-worker:<tag da imagem>` da deployment `run-worker` do Temporal ([ADR 0029](../../../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)), e cada workflow fica preso à versão em que começou (`PINNED`). Um workflow novo só vai à versão **corrente**, que a implantação marca depois do `apply` com `pnpm nx promote run-worker` (`scripts/promote-version.sh`: espera a versão aparecer na deployment e roda `temporal worker deployment set-current-version` pela CLI do container do Temporal local). Até essa marca, os workflows novos esperam. A troca da imagem tira do ar a versão antiga, e as execuções abertas nela param até essa versão voltar a ter worker ou serem movidas de versão (`temporal workflow update-options`); no Floci, os dados são locais. Os testes rodam sem versão: com uma versão corrente marcada, o worker sem versão não recebe workflow novo da fila `run-worker`.
 
 ### Migração de execuções
 
@@ -56,9 +56,8 @@ pnpm nx test run-worker
 pnpm nx spotlessCheck run-worker
 ./gradlew --no-daemon -Pcoverage :run-worker:test :run-worker:jacocoTestCoverageVerification
 pnpm nx docker:build run-worker       # imagem playground/run-worker:<tag>
-pnpm nx docker:run run-worker         # na rede playground-floci, com as variáveis de scripts/container-env.sh
+pnpm nx docker:run run-worker         # publica a imagem e aplica o infra-local-services (o worker no ECS do Floci)
 pnpm nx smoke run-worker              # /health e um workflow de verificação pela CLI do Temporal (infra/local/scripts/temporal-cli.sh)
-docker stop playground-run-worker     # SIGTERM: drena e sai
 pnpm nx docker:push-floci run-worker  # publica no ECR do Floci (playground-run-worker)
 pnpm nx apply infra-local-services    # serviço ECS do worker, sem ALB (services.auto.tfvars)
 pnpm nx promote run-worker            # a versão da tag vira a corrente da deployment run-worker
@@ -81,7 +80,7 @@ RECORD_HISTORIES="$PWD/apps/backend/run/worker/src/test/resources/histories" ./g
 RECORD_HISTORIES="$PWD/apps/backend/run/worker/src/test/resources/histories" ./gradlew --no-daemon :run-worker:test --tests '*InterpreterWorkflowActivitiesTest.theActivityRunsInTheWorkerAndItsOutputReachesTheNextStep'
 ```
 
-O `smoke` aceita `HEALTH_URL` para conferir outro endereço. O worker do ECS responde no IP da tarefa, que no Floci fica no container auxiliar da rede da tarefa: `HEALTH_URL=http://$(docker inspect floci-aws-playground-netns-<tarefa> -f '{{(index .NetworkSettings.Networks "playground-floci").IPAddress}}'):8080/health`.
+O `smoke` acha sozinho o endereço da tarefa no ECS: o IP do container auxiliar da rede da tarefa, na `playground-floci`, que o host Linux alcança. `HEALTH_URL` confere outro endereço.
 
 ## Dependências
 

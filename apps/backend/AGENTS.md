@@ -39,14 +39,14 @@ Serviços de backend, todos no mesmo nível ([ADR 0026](../../docs/adr/0026-apps
   cmd/<svc>/                    main, runtime e router
 ```
 
-O worker Go (`--type=worker`) não tem `serverless.yml`: o `cmd/<svc>/` traz `config.go`, `runtime.go` (health e `SIGTERM`) e a montagem do motor, e o `Dockerfile` e o `scripts/container-env.sh` ficam na pasta do serviço. O Java tem a estrutura na rule `services-java`: aplicação Quarkus em `src/` e núcleo puro no projeto `core/`.
+O worker Go (`--type=worker`) não tem `serverless.yml`: o `cmd/<svc>/` traz `config.go`, `runtime.go` (health e `SIGTERM`) e a montagem do motor, e o `Dockerfile` fica na pasta do serviço. O Java tem a estrutura na rule `services-java`: aplicação Quarkus em `src/` e núcleo puro no projeto `core/`.
 
 ## Imagens de container
 
 Detalhes e decisões no [guia](../../docs/guides/imagens-de-container.md).
 
 - Hoje têm imagem OCI o `run-worker` (o worker do Temporal, [ADR 0029](../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)) o `activity-worker` (Go em distroless, sem shell: a saúde é checada pelo subcomando `/activity-worker health`, e não por `curl`) e o `backoffice-bff`, em modo HTTP no ambiente local ([ADR 0050](../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)). O serviço que for para container ganha um `Dockerfile` na própria pasta.
-- Declare e use os targets do Nx `docker:build`, `docker:run` e `docker:push-floci` (este publica no ECR do Floci, no repositório `playground-<projeto>`). Não rode `docker build` direto: o `@nx/docker` inferiria o contexto errado, e os `project.json` o sobrescrevem.
+- Declare e use os targets do Nx `docker:build`, `docker:run` e `docker:push-floci` (este publica no ECR do Floci, no repositório `playground-<projeto>`). O `docker:run` publica a imagem e aplica o env Terraform que a roda no ECS (`infra-local-services` nos workers, `infra-local-backoffice` no BFF): nada roda no host ([ADR 0050](../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)). O ciclo de desenvolvimento é `pnpm nx deploy <projeto>` na Lambda e `pnpm nx docker:run <projeto>` no worker de container; `quarkusDev`, `quarkusRun` e `quarkusRemoteDev` recusam. Não rode `docker build` direto: o `@nx/docker` inferiria o contexto errado, e os `project.json` o sobrescrevem.
 - O contexto do build é a raiz do workspace, com o `.dockerignore` da raiz. A tag é única, de `bash tools/container/image-tag.sh`, e serve para build, push e Terraform: a imagem é construída uma vez e promovida sem rebuild ([ADR 0008](../../docs/adr/0008-adapters-de-runtime.md)).
 
 ## Performance

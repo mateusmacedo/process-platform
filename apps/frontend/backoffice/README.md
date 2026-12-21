@@ -29,9 +29,9 @@ Todos pela raiz do repositório, via Nx:
 ```bash
 pnpm nx run infra-local-backoffice:apply   # painel (next dev) e BFF no ECS do Floci, em https://localhost:3000
 pnpm nx run infra-local-backoffice:smoke   # espera /entrar responder 200 e confere o 401 de /auth/session pelo BFF
-pnpm nx dev backoffice          # next dev no host, na 3000 (sai na issue #64; o painel de desenvolvimento roda no Floci)
+pnpm nx dev backoffice          # o apply e o smoke acima: não existe next dev no host
 pnpm nx build backoffice        # next build (gera o artefato standalone)
-pnpm nx start backoffice        # next start, depois do build
+pnpm nx start backoffice        # next start, depois do build (do CI: na máquina a 3000 é do Floci)
 pnpm nx lint backoffice         # fronteiras do Nx (ESLint mínimo)
 pnpm format:check                # Biome: formatação e lint do código
 pnpm nx test backoffice         # Vitest com jsdom
@@ -312,7 +312,7 @@ O alias `@/` aponta para `src/`, no TypeScript e no Vitest.
 | Avisar o usuário                  | `useToast()` de `@/shared/ui/toast` (`success`, `info`, `warning`, `danger`)                                        |
 | Pedir confirmação                 | `ConfirmModal` de `@/shared/ui/confirm-modal`                                                                       |
 | Pôr uma caixa de marcação         | `CheckField` de `@/shared/ui/check-field`, que mantém o foco na caixa depois de marcar                              |
-| Rodar o painel com login          | `BFF_URL`, com o `backoffice-bff` no ar (seção "Sessão" abaixo)                                                     |
+| Rodar o painel com login          | `pnpm nx dev backoffice`, com as APIs implantadas (seção "Sessão" abaixo)                                           |
 | Trocar a marca                    | `logo` e `signet` em `src/icons/brand.ts`, mantendo o formato do `@coreui/icons`                                    |
 | Ajustar cores e espaçamentos      | `src/scss/_theme.scss` e `src/scss/_custom.scss`                                                                    |
 | Adicionar uma variável pública    | `.env.example` e `src/core/config/app-config.ts`                                                                    |
@@ -331,7 +331,9 @@ pnpm nx run infra-local-backoffice:apply       # BFF e painel no ECS do Floci
 pnpm nx run infra-local-backoffice:smoke       # /entrar responde 200 e o BFF responde 401 em /auth/session sem sessão
 ```
 
-O e2e não usa o BFF: a fixture do `apps/frontend/backoffice-e2e` responde `/auth/session` no navegador com uma pessoa logada, grava o cookie de sessão que o `proxy.ts` exige e simula no navegador as rotas do BFF que as telas usam.
+O `pnpm nx dev backoffice` roda o `apply` e o `smoke` em sequência; não existe `next dev` no host.
+
+O e2e não usa o BFF: a fixture do `apps/frontend/backoffice-e2e` responde `/auth/session` no navegador com uma pessoa logada, grava o cookie de sessão que o `proxy.ts` exige e simula no navegador as rotas do BFF que as telas usam. Na máquina, ele abre o painel do Floci e pede o env `backoffice` no ar (`pnpm nx dev backoffice`).
 
 Abra o painel por `https://localhost:3000`, e não por `127.0.0.1`: o endereço de retorno cadastrado no provedor é o do `localhost`. A origem é HTTPS (o listener do ALB do Floci na 3000), então os cookies do BFF saem com `Secure` e o prefixo `__Host-`, e o certificado é o autoassinado de `localhost` da plataforma: o navegador pede o aceite. O repositório do host fica montado na tarefa do painel, e salvar um arquivo recarrega a tela pelo WebSocket `/_next/hmr`; a primeira compilação, com o `.next` vazio, leva de 10 a 25 s. Os logs: `aws logs tail /ecs/backoffice --follow` (painel) e `aws logs tail /ecs/backoffice-bff --follow` (BFF). A pessoa de teste é criada pela administração, com o comando do README do BFF.
 
@@ -358,7 +360,7 @@ Vitest com jsdom, em arquivos `*.spec.ts` e `*.spec.tsx` ao lado do código. A m
 
 ### E2E
 
-Playwright, em `apps/frontend/backoffice-e2e`: o shell (menu, tema e página 404), o quadro e o editor de processos. O painel do e2e roda sem BFF: o e2e simula no navegador as rotas do BFF que as telas usam, conferindo cada pedido e cada resposta contra o OpenAPI do serviço dono. Por padrão roda só o Chromium; `pnpm e2e:full` (`E2E_ALL_BROWSERS=1`) liga Firefox e WebKit. Localmente o servidor de desenvolvimento é acessado por `http://127.0.0.1:3000`; por isso `allowedDevOrigins` inclui esse endereço. Enquanto o Floci está no ar, a 3000 do host é do listener HTTPS do painel, e o e2e local, que sobe o próprio `next dev` nela, não convive com ele até a issue #64 mudar o e2e local.
+Playwright, em `apps/frontend/backoffice-e2e`: o shell (menu, tema e página 404), o quadro e o editor de processos. O painel do e2e roda sem BFF: o e2e simula no navegador as rotas do BFF que as telas usam, conferindo cada pedido e cada resposta contra o OpenAPI do serviço dono. Por padrão roda só o Chromium; `pnpm e2e:full` (`E2E_ALL_BROWSERS=1`) liga Firefox e WebKit. Localmente o Playwright não sobe servidor: usa o painel do Floci em `https://localhost:3000` (com `ignoreHTTPSErrors`, pelo certificado autoassinado) e pede o env `backoffice` no ar (`pnpm nx dev backoffice`); no CI, o `backoffice:start` sobe o painel no runner. Os simulados do BFF e dos serviços seguem no navegador.
 
 ## Build e deploy
 

@@ -41,5 +41,5 @@ O `next.config.js` liga `cacheComponents: true` e `partialPrefetching: true` (CF
 
 ## Ferramentas
 
-- MCP `next-devtools` (`.mcp.json` da raiz): só responde com `pnpm nx dev backoffice` rodando, porque usa o endpoint `/_next/mcp` do servidor de desenvolvimento (`01-app/02-guides/mcp.md`).
+- MCP `next-devtools` (`.mcp.json` da raiz): só responde com o painel do Floci no ar (`pnpm nx dev backoffice`, em `https://localhost:3000`, com certificado autoassinado; essa combinação não foi conferida), porque usa o endpoint `/_next/mcp` do servidor de desenvolvimento (`01-app/02-guides/mcp.md`).
 - Não rode `@next/codemod agents-md`: é legado, e o `next dev` mantém o bloco gerenciado do `AGENTS.md`.

@@ -265,7 +265,7 @@ pnpm nx build backoffice
 pnpm nx e2e backoffice-e2e
 ```
 
-O `build` roda o `next build`, que também faz a checagem de tipos. O e2e roda o painel com o BFF e os serviços simulados no navegador, sem Floci e sem mock no ar ([guia](./backoffice-api.md)).
+O `build` roda o `next build`, que também faz a checagem de tipos. O e2e simula o BFF e os serviços no navegador, sem mock no ar ([guia](./backoffice-api.md)): no CI, contra o painel do runner, sem Floci; na máquina, contra o painel do Floci ([ADR 0050](../adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)).
 
 ## Checklist
 

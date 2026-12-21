@@ -216,9 +216,9 @@ O runtime é escolhido no build, com `-Pruntime=`:
 
 ```bash
 ./gradlew :board:quarkusBuild -Pruntime=container
-PORT=8080 java -jar apps/backend/board/build/quarkus-app/quarkus-run.jar
-curl -i localhost:8080/health
 ```
+
+O artefato de container roda no Floci, e não no host ([ADR 0050](../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)): com imagem, ele entra no env `infra-local-services` (registro em `infra/terraform/envs/local/services/services.auto.tfvars`) e sobe por `pnpm nx docker:run board`.
 
 ## Comandos
 

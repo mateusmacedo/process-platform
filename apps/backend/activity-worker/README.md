@@ -43,7 +43,6 @@ internal/httpcall/     conector http.request (destino interno e porta fora de 80
                        recusados no Dial)
 internal/email/        conector email.send (SES v2, remetente da plataforma, sem
                        retentativa do SDK)
-scripts/               container-env.sh: variáveis do docker:run, lidas do SSM do Floci
 ```
 
 ### Catálogo embutido
@@ -65,7 +64,6 @@ pnpm nx test activity-worker
 pnpm nx lint activity-worker
 pnpm nx build activity-worker              # .bin/activity-worker, binário estático
 pnpm nx docker:build activity-worker       # imagem playground/activity-worker:<tag>
-pnpm nx docker:run activity-worker         # na rede playground-floci, com as variáveis de scripts/container-env.sh
+pnpm nx docker:run activity-worker         # publica a imagem e aplica o infra-local-services (o worker no ECS do Floci)
 pnpm nx docker:push-floci activity-worker  # publica no ECR do Floci (playground-activity-worker)
-docker stop playground-activity-worker     # SIGTERM: drena e sai
 ```

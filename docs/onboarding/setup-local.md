@@ -69,6 +69,8 @@ pnpm nx run infra-local-backoffice:apply   # sobe o BFF e o painel no ECS do Flo
 pnpm nx run infra-local-backoffice:smoke   # espera /entrar responder 200 e confere o 401 de /auth/session pelo BFF
 ```
 
+O `pnpm nx dev backoffice` roda os dois em sequência: não existe `next dev` no host.
+
 Abra `https://localhost:3000`. O listener HTTPS do ALB do Floci usa o certificado autoassinado de `localhost` da plataforma: o navegador pede o aceite, ou você importa o certificado (o comando está em [Rede e `FLOCI_HOSTNAME`](../../infra/local/README.md#rede-e-floci_hostname)). O painel abre em `/entrar`: entre com a pessoa criada no passo 3. Depois do login, você deve ver o menu lateral com "Início", o cabeçalho com a escolha de tema e o rodapé com `ambiente local`.
 
 A tarefa monta o repositório da pasta em que você rodou o `apply` (a worktree em uso), no mesmo caminho do host e com o seu UID:GID, e usa o `node_modules` do `pnpm install` do passo 1. Salvar um arquivo no host recarrega a tela pelo WebSocket `/_next/hmr`. A primeira compilação, com o `.next` vazio, leva de 10 a 25 s.
@@ -90,7 +92,7 @@ pnpm exec playwright install chromium
 pnpm nx e2e backoffice-e2e          # só Chromium por padrão; todos os browsers: pnpm e2e:full
 ```
 
-O e2e sobe o painel sozinho (o `next dev` de `apps/frontend/backoffice`, ou `backoffice:start` no CI) e o encerra no fim da rodada, e reaproveita um servidor que já esteja de pé na porta 3000. Ele não sobe o BFF nem o Floci: o navegador simula o BFF, o `board` e o `process`, e cada pedido e cada resposta são conferidos contra o OpenAPI do serviço. Enquanto o Floci está no ar, o compose publica a 3000 do host para o listener HTTPS do painel, e o e2e local sobe o próprio `next dev` nessa porta: os dois não convivem até a issue #64 mudar o e2e local.
+O e2e local não sobe servidor: usa o painel do Floci em `https://localhost:3000` (com `ignoreHTTPSErrors`, por causa do certificado autoassinado) e pede o env `backoffice` no ar (`pnpm nx dev backoffice`). No CI, sem Floci, o `backoffice:start` sobe o painel no runner. O e2e não usa o BFF do Floci: o navegador simula o BFF, o `board` e o `process`, e cada pedido e cada resposta são conferidos contra o OpenAPI do serviço.
 
 ## Editor
 

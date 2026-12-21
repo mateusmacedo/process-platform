@@ -1,6 +1,6 @@
 # Guia: imagens de container
 
-As imagens OCI dos serviços são o artefato de EC2, ECS e EKS ([ADR 0008](../adr/0008-adapters-de-runtime.md)): construídas **uma vez**, com a tag imutável `sha-<commit>`, e promovidas sem rebuild. A Lambda continua com o zip. **Hoje as imagens são as de dois workers**: o `run-worker`, o worker do `run` ([README](../../apps/backend/run/worker/README.md)), que nasceu do tipo `worker` do gerador `service-java`, e o `activity-worker`, o worker das atividades automáticas ([README](../../apps/backend/activity-worker/README.md), [ADR 0044](../adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)), que nasceu do tipo `worker` do `service-go`. Os dois têm `Dockerfile`, `scripts/container-env.sh` e os targets `docker:*`. As imagens de Go e de Quarkus HTTP foram provadas com os serviços de exemplo do template, removidos depois; o `Dockerfile` e os targets deles estão no histórico do git.
+As imagens OCI dos serviços são o artefato de EC2, ECS e EKS ([ADR 0008](../adr/0008-adapters-de-runtime.md)): construídas **uma vez**, com a tag imutável `sha-<commit>`, e promovidas sem rebuild. A Lambda continua com o zip. **Hoje as imagens são as de dois workers e a do BFF**: o `run-worker`, o worker do `run` ([README](../../apps/backend/run/worker/README.md)), que nasceu do tipo `worker` do gerador `service-java`, e o `activity-worker`, o worker das atividades automáticas ([README](../../apps/backend/activity-worker/README.md), [ADR 0044](../adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)), que nasceu do tipo `worker` do `service-go`. Os dois têm `Dockerfile` e os targets `docker:*`, e o `backoffice-bff` em modo HTTP ([README](../../apps/backend/backoffice-bff/README.md)) também. As imagens de Go e de Quarkus HTTP foram provadas com os serviços de exemplo do template, removidos depois; o `Dockerfile` e os targets deles estão no histórico do git.
 
 ## O que cada imagem é
 
@@ -9,7 +9,7 @@ As imagens OCI dos serviços são o artefato de EC2, ECS e EKS ([ADR 0008](../ad
 | `run-worker`      | `fast-jar` em `eclipse-temurin:21-jre-noble` (só container, sem Lambda)                    | `10001` | 8080  | `200` com JSON (`worker`, `temporal`, `run-inbox`)         | 357 MB  |
 | `activity-worker` | binário estático em `gcr.io/distroless/static-debian12:nonroot` (só container, sem Lambda) | `65532` | 8080  | `204` sem corpo (e o subcomando `/activity-worker health`) | 35 MB   |
 
-Medido em 10/12/2026, só no `run-worker` (o tamanho do `activity-worker` é de 13/12/2026, sem as outras medidas): partida em 1,8 s no `docker:run` e 5,4 s na task do ECS do Floci; de 156 a 310 MiB de memória (156 MiB com o teto de 1 GiB da task); no `SIGTERM`, drena e sai com 143 em 0,6 s, sem mensagem nem tarefa em curso.
+Medido em 10/12/2026, só no `run-worker` (o tamanho do `activity-worker` é de 13/12/2026, sem as outras medidas): partida em 1,8 s num `docker run` direto e 5,4 s na task do ECS do Floci; de 156 a 310 MiB de memória (156 MiB com o teto de 1 GiB da task); no `SIGTERM`, drena e sai com 143 em 0,6 s, sem mensagem nem tarefa em curso.
 
 As bases são fixadas por digest (`tag@sha256:...`). Para atualizar, troque tag e digest juntos; o digest do índice multi-arquitetura vem de `docker buildx imagetools inspect <imagem:tag>`.
 
@@ -24,13 +24,12 @@ As bases são fixadas por digest (`tag@sha256:...`). Para atualizar, troque tag 
 
 ```bash
 pnpm nx docker:build <serviço>          # playground/<serviço>:<tag>
-pnpm nx docker:run <serviço>            # HOST_PORT muda a porta do host (padrão 8080)
-docker stop playground-<serviço>        # SIGTERM no container do docker:run
+pnpm nx docker:run <serviço>            # publica a imagem no ECR do Floci e aplica o env que roda o container no ECS
 pnpm nx docker:push-floci <serviço>     # constrói e publica no ECR do Floci (playground-<serviço>)
 bash tools/container/image-tag.sh        # imprime a tag, para quem precisa dela fora do Nx
 ```
 
-O serviço com imagem declara os três targets no próprio `project.json`. Todos chamam `tools/container/image.sh`, que concentra o nome da imagem e o push; a tag vem de `tools/container/image-tag.sh`. O `run` do script aceita `--network <rede>` (o `run-worker` usa a `playground-floci`, a do Floci, onde o container chega ao Temporal pelo IP da tarefa do servidor) e `--env-from <script>`, um script que imprime `NOME=valor` por linha (o `scripts/container-env.sh` do projeto, que lê o contrato SSM); o container se chama `playground-<projeto>` e tem 30 s de prazo de parada, o mesmo `stopTimeout` da task do ECS. O `docker:push-floci` depende do `docker:build`, roda sem cache e faz tudo sozinho: login no ECR do Floci, retag e push. Se o repositório não existe, ele para e manda rodar `pnpm nx apply infra-local-platform`.
+O serviço com imagem declara os três targets no próprio `project.json`. O `docker:build` e o `docker:push-floci` chamam `tools/container/image.sh`, que concentra o nome da imagem e o push; a tag vem de `tools/container/image-tag.sh`. O `docker:run` não roda container no Docker do host ([ADR 0050](../adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)): publica a imagem no ECR do Floci e aplica o env Terraform que a roda no ECS, o `infra-local-services` nos dois workers (o `apply` dele publica antes as imagens dos dois) e o `infra-local-backoffice` no `backoffice-bff`. A task do ECS tem 30 s de prazo de parada (`stopTimeout`). O `docker:push-floci` depende do `docker:build`, roda sem cache e faz tudo sozinho: login no ECR do Floci, retag e push. Se o repositório não existe, ele para e manda rodar `pnpm nx apply infra-local-platform`.
 
 Imagem de terceiro, sem build nosso (hoje, o servidor do Temporal e o `admin-tools`), entra no ECR do Floci pelo `image.sh mirror-floci <projeto> <imagem>:<tag>@sha256:<digest>`: puxa a origem fixada por digest e a publica em `playground-<projeto>` com a tag de origem seguida dos 12 primeiros caracteres do digest (um digest novo na mesma tag vira tag nova, mesmo num repositório IMMUTABLE). O `pnpm nx run infra-local-temporal:images:push-floci` chama o espelho com as imagens fixadas no `images.auto.tfvars` do env `temporal`, que o Renovate acompanha.
 
