@@ -11,7 +11,7 @@
         "cwd": "{projectRoot}",
         "parallel": false,
         "commands": [
-          "docker compose up -d --wait --remove-orphans floci",
+          "FLOCI_ECS_HOST_VOLUME_ROOTS=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\" docker compose up -d --wait --remove-orphans floci",
           "docker compose run --rm -T floci-bootstrap"
         ]
       }
@@ -38,7 +38,7 @@
           "docker compose down -v --remove-orphans",
           "docker ps -aq --filter label=floci_namespace=playground | xargs -r docker rm -f",
           "docker volume ls -q | grep '^floci-aws-playground-' | xargs -r docker volume rm",
-          "docker compose up -d --wait floci",
+          "FLOCI_ECS_HOST_VOLUME_ROOTS=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\" docker compose up -d --wait floci",
           "docker compose run --rm -T floci-bootstrap"
         ]
       }
@@ -105,6 +105,7 @@
         "cwd": "{workspaceRoot}",
         "parallel": false,
         "commands": [
+          "pnpm nx run infra-local-backoffice:destroy",
           "pnpm nx run infra-local-services:destroy",
           "pnpm nx run infra-local-temporal:destroy",
           "pnpm nx run infra-local-data:destroy",

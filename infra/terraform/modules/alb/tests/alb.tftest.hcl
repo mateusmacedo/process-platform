@@ -129,3 +129,26 @@ run "rejects_zero_retention" {
 
   expect_failures = [var.access_logs_retention_days]
 }
+
+run "additional_https_listener" {
+  command = plan
+
+  variables {
+    additional_https_ports = [3000]
+  }
+
+  assert {
+    condition     = aws_lb_listener.additional_https["3000"].port == 3000 && aws_lb_listener.additional_https["3000"].protocol == "HTTPS"
+    error_message = "A porta a mais vira um listener HTTPS."
+  }
+
+  assert {
+    condition     = aws_lb_listener.additional_https["3000"].ssl_policy == aws_lb_listener.https.ssl_policy
+    error_message = "O listener a mais usa a política de TLS do principal."
+  }
+
+  assert {
+    condition     = aws_lb_listener.additional_https["3000"].default_action[0].fixed_response[0].status_code == "404"
+    error_message = "Sem regra, o listener a mais responde 404."
+  }
+}

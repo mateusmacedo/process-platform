@@ -11,6 +11,10 @@ services:
       # a porta padrão dos serviços no host.
       - '127.0.0.1:${FLOCI_ALB_HTTPS_PORT:-8443}:443'
       - '127.0.0.1:${FLOCI_ALB_HTTP_PORT:-8088}:80'
+      # WHY: o listener HTTPS do painel (ADR 0050) é a origem do navegador,
+      # https://localhost:3000, e abre dentro do container do Floci como os
+      # outros listeners.
+      - '127.0.0.1:${FLOCI_PANEL_HTTPS_PORT:-3000}:3000'
     environment:
       # WHY: vazio mantém localhost:4566 nas URLs devolvidas; as Lambdas
       # recebem do Floci o próprio endpoint (ver README, seção Rede).
@@ -32,6 +36,11 @@ services:
       # e se alcançam por localhost (o servidor do Temporal e o container que
       # cria o namespace); sem isto, cada container do Floci tem a sua.
       FLOCI_SERVICES_ECS_SHARED_TASK_NETWORK: 'true'
+      # WHY: a tarefa do painel em desenvolvimento monta o repositório do host
+      # (ADR 0050); só a raiz do repositório, com as worktrees dentro dela, é
+      # liberada. O alvo up do infra-local preenche o caminho, que muda por
+      # máquina; vazio, nenhuma pasta do host é montável.
+      FLOCI_SERVICES_ECS_HOST_VOLUME_ROOTS: ${FLOCI_ECS_HOST_VOLUME_ROOTS:-}
       FLOCI_SERVICES_LAMBDA_DEFAULT_TIMEOUT_SECONDS: ${FLOCI_LAMBDA_TIMEOUT:-60}
       FLOCI_SERVICES_LAMBDA_HOT_RELOAD_ENABLED: ${FLOCI_LAMBDA_HOT_RELOAD:-false}
       FLOCI_SERVICES_CLOUDFORMATION_ALLOW_STUB_UNSUPPORTED_RESOURCE_TYPES: ${FLOCI_CFN_ALLOW_STUBS:-true}
