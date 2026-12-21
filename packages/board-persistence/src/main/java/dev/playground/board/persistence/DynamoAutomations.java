@@ -1,5 +1,10 @@
 package dev.playground.board.persistence;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Automation;
 import dev.playground.board.core.domain.model.AutomationId;
@@ -13,16 +18,13 @@ import dev.playground.board.core.domain.port.out.Automations;
 import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
 import software.amazon.awssdk.enhanced.dynamodb.model.GetItemEnhancedRequest;
+import software.amazon.awssdk.enhanced.dynamodb.model.IgnoreNullsMode;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryConditional;
 import software.amazon.awssdk.enhanced.dynamodb.model.QueryEnhancedRequest;
@@ -145,7 +147,8 @@ public class DynamoAutomations implements Automations {
     advance.setSk(BoardTable.automation(due.id()));
     advance.setGsi6sk(BoardTable.fireAt(nextFireAt));
     UpdateItemEnhancedRequest<AutomationItem> request = UpdateItemEnhancedRequest
-        .builder(AutomationItem.class).item(advance).ignoreNulls(true)
+        .builder(AutomationItem.class).item(advance)
+        .ignoreNullsMode(IgnoreNullsMode.MAPS_ONLY)
         .conditionExpression(Expression.builder()
             .expression("#gsi6sk = :expected")
             .putExpressionName("#gsi6sk", "gsi6sk")
