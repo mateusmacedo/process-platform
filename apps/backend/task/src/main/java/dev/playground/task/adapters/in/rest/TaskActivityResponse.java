@@ -1,8 +1,10 @@
 package dev.playground.task.adapters.in.rest;
 
-import dev.playground.task.core.domain.port.out.TaskActivities;
 import java.util.List;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.task.core.domain.port.out.TaskActivities;
 
 /**
  * Uma página do histórico da tarefa, do registro mais recente ao mais antigo;

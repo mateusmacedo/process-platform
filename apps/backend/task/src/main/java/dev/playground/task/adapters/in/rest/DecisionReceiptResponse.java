@@ -1,7 +1,8 @@
 package dev.playground.task.adapters.in.rest;
 
-import dev.playground.task.core.domain.model.HumanTask;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.task.core.domain.model.HumanTask;
 
 /**
  * O recibo da decisão: a tarefa, o estado em que ela ficou ({@code open} na

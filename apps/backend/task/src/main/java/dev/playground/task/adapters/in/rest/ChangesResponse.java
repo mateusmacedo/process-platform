@@ -1,7 +1,8 @@
 package dev.playground.task.adapters.in.rest;
 
-import dev.playground.task.core.domain.port.out.Changes;
 import java.util.List;
+
+import dev.playground.task.core.domain.port.out.Changes;
 
 /**
  * Uma página do registro de mudanças do workspace, em ordem: o

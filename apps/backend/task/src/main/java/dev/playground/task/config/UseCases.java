@@ -1,5 +1,7 @@
 package dev.playground.task.config;
 
+import java.time.Clock;
+
 import dev.playground.task.core.application.service.AssignTask;
 import dev.playground.task.core.application.service.ClaimTask;
 import dev.playground.task.core.application.service.DecideTask;
@@ -18,7 +20,6 @@ import dev.playground.task.persistence.TableName;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
-import java.time.Clock;
 
 /**
  * WHY: os casos de uso do núcleo não conhecem CDI; aqui eles são montados à

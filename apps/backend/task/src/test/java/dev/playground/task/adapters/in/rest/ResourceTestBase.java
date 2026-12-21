@@ -4,6 +4,14 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.junit.jupiter.api.BeforeEach;
+
 import dev.playground.task.adapters.out.persistence.InMemoryReceipts;
 import dev.playground.task.adapters.out.persistence.InMemoryTasks;
 import dev.playground.task.adapters.out.rest.AccessClient;
@@ -21,9 +29,9 @@ import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskClaim;
 import dev.playground.task.core.domain.model.TaskDispatch;
 import dev.playground.task.core.domain.model.TaskForm;
+import dev.playground.task.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.task.core.domain.model.TaskForm.FieldType;
 import dev.playground.task.core.domain.model.TaskForm.FormField;
-import dev.playground.task.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.task.core.domain.model.TaskForm.Option;
 import dev.playground.task.core.domain.model.TaskForm.Resolution;
 import dev.playground.task.core.domain.model.TaskForm.StepKind;
@@ -33,12 +41,6 @@ import io.quarkus.test.InjectMock;
 import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-import org.junit.jupiter.api.BeforeEach;
 
 /**
  * O que os testes das rotas dividem: a pessoa logada, as permissões e os

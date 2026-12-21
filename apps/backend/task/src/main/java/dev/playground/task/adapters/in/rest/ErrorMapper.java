@@ -1,10 +1,11 @@
 package dev.playground.task.adapters.in.rest;
 
-import dev.playground.task.core.TaskError;
+import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+
 import dev.playground.rest.errors.ErrorReplies;
+import dev.playground.task.core.TaskError;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
-import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 /**
  * NOTE: traduz o erro de domínio do serviço para o status HTTP. O corpo comum,
