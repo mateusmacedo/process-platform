@@ -1,11 +1,13 @@
 package dev.playground.rest.errors;
 
+import java.util.List;
+import java.util.UUID;
+
+import org.jboss.logging.MDC;
+
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import java.util.List;
-import java.util.UUID;
-import org.jboss.logging.MDC;
 
 /**
  * Monta a resposta de erro com o corpo comum. O {@code requestId} é o da
