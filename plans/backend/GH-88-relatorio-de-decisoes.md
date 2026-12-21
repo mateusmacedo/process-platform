@@ -12,6 +12,9 @@ Relatório da issue [#88](https://github.com/mateusmacedo/process-platform/issue
 | 21/12/2026 09:56 | As datas do Project 6                          | `Start date` e `Target date` de quando as issues começaram e fecharam, para o roadmap refletir a execução                                                                                    |
 | 21/12/2026 11:05 | Para onde vai o trabalho sem entrega, e a #38  | Milestone por tema: achados fora do escopo na `Escoteiros`; segurança, qualidade e métricas na `Security and Quality`, com a #38; tema novo ganha milestone própria, com prazo quando fechar |
 | 21/12/2026 11:07 | O plano desta issue                            | Aprovado como proposto, com a milestone nova `Processo e ferramentas` e a mudança do `metrics-issue.mjs` com teste                                                                           |
+| 21/12/2026 11:24 | A entrega desta issue                          | Commit, push, PR em rascunho, análise local do Sonar e `gh pr ready` com tudo verde, sem merge                                                                                               |
+| 21/12/2026 11:52 | Os prazos das milestones das entregas fechadas | Ajustar para o dia do último fechamento real                                                                                                                                                 |
+| 21/12/2026 11:54 | Como seguir                                    | Seguir até todas as issues entrarem na `main`, pelos caminhos recomendados, registrando tudo como manda a regra do projeto                                                                   |
 
 ## Escolhidas pelo caminho recomendado
 
@@ -143,3 +146,26 @@ Relatório da issue [#88](https://github.com/mateusmacedo/process-platform/issue
 
 - **Autorização**: o mantenedor autorizou às 11:24 o commit, o push, o PR em rascunho, a análise local do Sonar e o `gh pr ready` com tudo verde, sem merge, e manteve as duas leituras do assistente (a regra permanente das datas e o prazo da milestone de tema).
 - **Divisão dos commits**: **Opções**: 1) três commits: o plano e o relatório; as rules, o formulário, o guia e o texto do `issue-create.mjs`; o `metrics-issue.mjs` com os testes; ganha: cada commit tem um tipo só e o código fica separado do texto; 2) um commit só; perde: mistura `docs` e `fix`. **Escolhida**: 1, com os scopes `docs`, `tooling` e `ai-instructions`, o projeto de `tools/ai` (como os commits anteriores do `metrics-issue.mjs`).
+- **PR #89**: rascunho às 11:28; análise local do Sonar no `5dae1d9b8` às 11:32 (gate OK, cobertura do código novo 100%, duplicação 0%, nenhum achado nem hotspot, pela conferência no fim do `analyze-branch.sh`); `ready` às 11:35, depois das execuções do rascunho; os 12 checks verdes. O `gh pr edit` do corpo falhou por um aviso de descontinuação do Projects clássico, e o corpo foi atualizado pela API REST.
+
+### Prazos das milestones das entregas fechadas (21/12/2026, 11:52)
+
+- **Origem**: decisão do mantenedor às 11:52; o escopo cortado das 10:08 deixa de valer.
+- **Rule e guia**: o prazo da milestone da entrega é o planejado enquanto ela está aberta e, quando fecha, o dia do último fechamento real, como o da milestone de tema.
+- **Antes e depois** (dias de dezembro de 2026; a 00 já batia):
+
+| Milestone                                     | Antes | Depois |
+| --------------------------------------------- | ----- | ------ |
+| 01 Quadro e cartões                           | 09/12 | 08/12  |
+| 02 Modelagem e publicação                     | 12/12 | 09/12  |
+| 03 Execução e vínculo                         | 12/12 | 11/12  |
+| 04 Tarefas humanas                            | 14/12 | 12/12  |
+| 05 Paralelismo, capacidade e coleções         | 16/12 | 12/12  |
+| 06 Sinais, pausa, intervenções e subprocessos | 18/12 | 13/12  |
+| 07 Atividades automáticas e conectores        | 20/12 | 14/12  |
+| 08 Consultas, tempo real e operação           | 28/12 | 16/12  |
+| 09 Gestão de acesso                           | 21/12 | 17/12  |
+| 10 Automações e integrações                   | 20/12 | 19/12  |
+| 11 Migração de execuções entre versões        | 23/12 | 20/12  |
+
+- **Validação**: a releitura das milestones confere cada prazo com a tabela.
