@@ -416,6 +416,39 @@ describe('WorkspaceScreen: papéis', () => {
     });
   });
 
+  it('mostra a recusa do último papel que administra papéis ao editá-lo', async () => {
+    const updateRole = vi.fn(async () =>
+      accessFailure(
+        409,
+        'Este é o último papel que administra papéis neste espaço',
+        'last_admin_role',
+      ),
+    );
+    const api = renderScreen(fakeAccessApi({ updateRole }));
+    await screen.findByRole('heading', { name: 'Jurídico' });
+    openRolesTab();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Editar o papel Gestor' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(await within(dialog).findByLabelText('Gerenciar papéis'));
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Salvar papel' }),
+    );
+
+    expect((await within(dialog).findByRole('alert')).textContent).toBe(
+      'Este é o último papel que administra papéis neste espaço',
+    );
+    expect(updateRole).toHaveBeenCalledWith({
+      workspaceId: 'w-1',
+      roleId: 'r-admin',
+      role: { name: 'Gestor', permissions: ['members:manage'] },
+    });
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(api.workspace).toHaveBeenCalledTimes(1);
+  });
+
   it('salva a edição de um papel', async () => {
     const api = renderScreen();
     await screen.findByRole('heading', { name: 'Jurídico' });
