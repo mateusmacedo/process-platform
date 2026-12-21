@@ -1,6 +1,6 @@
 # GH-57. Análise local do Sonar só sobre o delta da entrega
 
-Estado: em andamento | Issue: [#57](https://github.com/mateusmacedo/process-platform/issues/57) (transversal, milestone `Transversal`) | Depende de: nenhuma | Relatório: [GH-57-relatorio-de-decisoes.md](./GH-57-relatorio-de-decisoes.md)
+Estado: concluído, PR [#60](https://github.com/mateusmacedo/process-platform/pull/60) mesclado em 20/12/2026 (`9dcdf5590`); registro pós-merge pela [#61](https://github.com/mateusmacedo/process-platform/issues/61) | Issue: [#57](https://github.com/mateusmacedo/process-platform/issues/57) (transversal, milestone `Transversal`) | Depende de: nenhuma | Relatório: [GH-57-relatorio-de-decisoes.md](./GH-57-relatorio-de-decisoes.md)
 
 ## Objetivo
 
@@ -18,7 +18,7 @@ Cumprir a definição do mantenedor de 20/12/2026, 19:53: "análise do sonar dev
 
 - `tools/sonar/analyze-branch.sh`, com o delta como único modo:
   - o delta é `git diff --name-only --diff-filter=d <merge-base com a origin/main> HEAD`, limitado às pastas de `sonar.sources` e de `sonar.tests` lidas do `sonar-project.properties`;
-  - sem arquivo do delta nas pastas do `sonar.sources`, o script diz por quê e sai com 0, antes do token, dos testes e do número do PR;
+  - sem arquivo do delta que a análise leia (fonte fora do `sonar.exclusions` ou teste do `sonar.test.inclusions`, pelos padrões do `sonar-project.properties` em pathspec do git), o script diz por quê e sai com 0, antes do token, dos testes e do número do PR; links simbólicos ficam fora do delta, e as listas vão ao scanner num arquivo de configuração (`-Dproject.settings`), sem o limite de tamanho da linha de comando;
   - testes com cobertura só dos projetos afetados (`nx show projects --affected --base --head`), e nada do Gradle sem projeto Java afetado;
   - `-Dsonar.sources` e `-Dsonar.tests` com os arquivos do delta; o `sonar.exclusions` e o `sonar.test.inclusions` do arquivo seguem separando fonte de teste;
   - o ajuste de caminho do lcov só nos relatórios gravados na execução.

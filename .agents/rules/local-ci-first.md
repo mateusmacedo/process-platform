@@ -36,7 +36,7 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 ## A análise local do Sonar só sobre o delta
 
 - **OBRIGATÓRIO** (definição do mantenedor, 20/12/2026): a análise local do Sonar roda só sobre o delta da entrega, e nunca sobre o repositório inteiro. O delta são os arquivos alterados desde que a branch saiu da `origin/main` (o merge-base), dentro das pastas do `sonar.sources`; só os projetos afetados rodam os testes com cobertura. A análise completa fica com o CI (a cada push na `main`) e com o release.
-- O `tools/sonar/analyze-branch.sh` só tem esse modo. Sem arquivo do delta nas pastas do `sonar.sources` (um PR só de documentação, por exemplo), ele diz por quê e sai com sucesso, sem pedir o token: o item `Análise` do quadro está cumprido, e a análise do CI segue completa no `ready_for_review`.
+- O `tools/sonar/analyze-branch.sh` só tem esse modo. Sem arquivo do delta que a análise leia (fonte nas pastas do `sonar.sources` fora do `sonar.exclusions`, ou teste do `sonar.test.inclusions`; um PR só de documentação, por exemplo), ele diz por quê e sai com sucesso, sem pedir o token: o item `Análise` do quadro está cumprido, e a análise do CI segue completa no `ready_for_review`.
 - A garantia de 15/12/2026 vale, na análise do Sonar, no escopo do delta: a análise de PR do CI reaproveita os tokens de duplicação dos arquivos que o PR não muda, e a local não os indexa, então a duplicação entre o código novo e um arquivo fora do delta só aparece no CI. O PR que volta do CI por isso segue a regra da falha de processo acima.
 - **MOTIVO**: a análise completa levava de 20 a 25 minutos (1476 s no PR #54) mesmo para uma mudança pequena, e o PR só de documentação esperava por uma análise sem nada a analisar.
 
