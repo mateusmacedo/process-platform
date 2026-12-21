@@ -3,16 +3,6 @@ package dev.playground.process.cel;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine.Broken;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine.Check;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine.Checked;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine.Evaluated;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine.Evaluation;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine.NotEvaluated;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine.Scope;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -20,9 +10,22 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Broken;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Check;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Checked;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Evaluated;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Evaluation;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.NotEvaluated;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine.Scope;
 
 /**
  * Roda os casos de conformidade do dialeto, os mesmos que o Vitest roda contra

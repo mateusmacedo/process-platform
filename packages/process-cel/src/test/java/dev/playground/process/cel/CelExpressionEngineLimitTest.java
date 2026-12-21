@@ -3,11 +3,12 @@ package dev.playground.process.cel;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.Evaluated;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.NotEvaluated;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.Scope;
-import org.junit.jupiter.api.Test;
 
 class CelExpressionEngineLimitTest {
 
