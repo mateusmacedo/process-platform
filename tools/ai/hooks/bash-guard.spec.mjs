@@ -8,6 +8,7 @@ import {
   commandsIn,
   createsIssueOrPr,
   decide,
+  hostServerIn,
   main,
   REASONS,
   tokenize,
@@ -181,6 +182,88 @@ describe('laço de espera com pgrep', () => {
     'until pgrep vitest; do sleep 1; done',
   ])('deixa passar: %s', (command) => {
     expect(blockedReasons(command)).toEqual([]);
+  });
+});
+
+describe('servidor no host', () => {
+  it.each([
+    'next dev',
+    'pnpm exec next dev -p 3000',
+    'cd apps/frontend/backoffice && npx next start',
+    'node_modules/.bin/next dev',
+    'pnpm nx serve backoffice-bff',
+    'pnpm nx run backoffice-bff:serve',
+    'pnpm nx run backoffice-bff:serve:production',
+    'pnpm nx start backoffice',
+    'pnpm nx run backoffice:start',
+    'pnpm nx run backoffice:serve-static',
+    'pnpm nx backoffice-bff:serve',
+    'pnpm nx run-many -t serve',
+    'pnpm nx run-many --target serve',
+    'pnpm nx run-many --targets=build,serve',
+    'pnpm nx run-many -t build serve -p a',
+    './gradlew :board:quarkusDev',
+    'gradle quarkusRun --no-daemon',
+    './gradlew :run:quarkusRemoteDev',
+    'pnpm nx run board:quarkusDev',
+    'pnpm nx run-many -t quarkusRun',
+    'quarkus dev',
+    'go run ./cmd/backoffice-bff',
+    '(cd apps/backend/x && go run -race ./cmd/x)',
+    'PORT=8080 java -jar apps/backend/board/build/quarkus-app/quarkus-run.jar',
+    'docker run -d -p 8080:8080 imagem',
+    'sudo docker run imagem',
+    'docker container run imagem',
+    'serverless invoke local -f handler',
+    'sls invoke local',
+    'pnpm nx invoke-local backoffice-bff',
+    'pnpm nx run backoffice-bff:invoke-local --function=handler',
+    'if docker run imagem; then echo ok; fi',
+    "bash -c 'pnpm nx serve backoffice-bff'",
+    "flock /tmp/trava ~/.claude/bin/heavy-run 'go run ./cmd/svc'",
+  ])('nega: %s', (command) => {
+    expect(blockedReasons(command)).toEqual([REASONS.hostServer]);
+  });
+
+  it.each([
+    'pnpm nx dev backoffice',
+    'pnpm nx docker:run run-worker',
+    'pnpm nx run run-worker:docker:run',
+    'pnpm nx run-many -t test lint -p serve-x',
+    'pnpm nx run-many -t build --parallel=3',
+    'pnpm nx show project backoffice-bff --json',
+    'docker run --rm -i --network playground-floci imagem',
+    'exec docker run --rm -i imagem',
+    'docker run -d --rm --name x imagem',
+    'docker run --rm=true imagem',
+    'docker ps',
+    'docker build -t imagem .',
+    'docker compose up -d',
+    'next build',
+    'quarkus build',
+    './gradlew tasks --all',
+    './gradlew :board:quarkusBuild --no-daemon',
+    'go test ./cmd/...',
+    'go build ./cmd/svc',
+    'go run ./tools/gen',
+    'java -jar tools/ferramenta.jar',
+    'serverless deploy --stage floci',
+    'serverless invoke --function handler',
+    'rg quarkusDev docs',
+    'grep -rn "next dev" docs',
+    'git commit -m "drop next dev from the guide"',
+    'then',
+  ])('deixa passar: %s', (command) => {
+    expect(blockedReasons(command)).toEqual([]);
+  });
+
+  it('devolve o padrão achado, com o motivo, e nada quando não casa', () => {
+    expect(hostServerIn(['pnpm', 'exec', 'next', 'dev'])).toMatchObject({
+      id: 'nextDev',
+      reason: expect.stringContaining('pnpm nx dev backoffice'),
+    });
+    expect(hostServerIn(['then'])).toBeNull();
+    expect(hostServerIn(['ls'])).toBeNull();
   });
 });
 
