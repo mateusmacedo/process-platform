@@ -6,6 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.MigrationAnalysis;
@@ -17,18 +25,12 @@ import dev.playground.run.core.domain.model.MigrationPlan;
 import dev.playground.run.core.domain.model.MigrationPlanId;
 import dev.playground.run.core.domain.model.MigrationRecord;
 import dev.playground.run.core.domain.model.MigrationStage;
-import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.OpenMigration;
+import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.RunMigrationVerdict;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
@@ -125,10 +127,10 @@ class DynamoMigrationsTest {
         WORKSPACE, done);
     when(dynamo.client.query(any(QueryRequest.class)))
         .thenReturn(CompletableFuture.completedFuture(QueryResponse.builder()
-            .items(List.of(doneItem)).lastEvaluatedKey(doneItem).build()),
-            CompletableFuture.completedFuture(QueryResponse.builder()
-                .items(List.of(MigrationItems.recordImage(WORKSPACE, open)))
-                .build()));
+            .items(List.of(doneItem)).lastEvaluatedKey(doneItem).build()))
+        .thenReturn(CompletableFuture.completedFuture(QueryResponse.builder()
+            .items(List.of(MigrationItems.recordImage(WORKSPACE, open)))
+            .build()));
 
     assertEquals(List.of(open),
         await(records().listUnfinished(WORKSPACE, PLAN)));
