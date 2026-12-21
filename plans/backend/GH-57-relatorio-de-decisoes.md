@@ -81,9 +81,14 @@ Cada entrada traz a questão, as opções com o que cada uma ganha e perde, a es
 - **Escolhida**: 1.
 - **Fonte**: critérios de aceite da issue #57.
 
-### Onde rodar a prova só de documentação (20/12/2026, 21:16)
+### Onde rodar a prova só de documentação (20/12/2026, 21:06)
 
 - **Questão**: a worktree de rascunho, prevista em "Como validar", não tem `node_modules`, e o `pre-commit` (`pnpm exec biome check --staged`, `lefthook.yml`) precisa dele para o commit de documentação da prova.
 - **Opções**: 1) uma branch local temporária a partir da `origin/main` na própria worktree da #57, com o script novo copiado para o scratchpad da sessão e rodado de lá; ganha: o commit passa pelos hooks, sem instalar dependências; perde: a worktree troca de branch durante a prova (a árvore está limpa e commitada). 2) instalar as dependências na worktree de rascunho; perde: uma instalação inteira para um commit de uma linha. 3) commit sem os hooks; perde: contorna o hook, o que o `AGENTS.md` proíbe.
 - **Escolhida**: 1. A branch temporária é apagada depois da prova, com o SHA anotado aqui.
 - **Fonte**: `lefthook.yml` (`pre-commit`); `git status --short` vazio na worktree da #57.
+
+## Resultado das provas
+
+- **Só documentação** (20/12/2026, 21:07): branch temporária `docs/GH-57-probe-docs-only` (`bbe10e015`, apagada depois), um commit em `docs/README.md` sobre a `origin/main`, e o script novo rodado de uma cópia no scratchpad: saiu com 0 e "Sem escopo para a análise local: nenhum arquivo alterado desde 312d5bffd está em apps infra packages tools (sonar.sources)". No trace (`bash -x`), rodaram o `require_committed_tree`, o `refresh_main` e o `git diff --name-only --diff-filter=d <merge-base> HEAD -- apps infra packages tools`, e nenhuma chamada ao `load_token`, ao `pnpm`, ao `sonar-scanner` nem ao `gh`.
+- **Esteira local antes do push** (20/12/2026, 21:07 a 21:09, um alvo por vez, pela trava e pelo `heavy-run`): `pnpm format:check`, `pnpm nx sync:check`, `pnpm nx affected -t lint`, `-t typecheck`, `-t test` e `-t build` com saída 0; `gofmt -l` sem arquivo; `node tools/ai/check-instructions.mjs` ok; `pr-create.mjs --dry-run` ok (labels `Tooling`, `area:tooling` e `area:ci`, milestone `Transversal`).
