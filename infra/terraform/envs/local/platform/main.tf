@@ -17,6 +17,7 @@ module "network" {
   name                    = local.name
   cidr_block              = var.vpc_cidr
   public_subnets          = var.public_subnets
+  alb_listener_ports      = [443, 80, var.panel_https_port]
   sg_reference_account_id = "000000000000"
 }
 
@@ -65,6 +66,8 @@ module "alb" {
   security_group_ids = [module.network.alb_security_group_id]
   certificate_arn    = aws_acm_certificate.alb.arn
 
+  additional_https_ports = [var.panel_https_port]
+
   # NOTE: o Floci é descartável; o destroy local precisa levar os logs junto.
   access_logs_force_destroy = true
 }
@@ -101,6 +104,34 @@ resource "aws_vpc_security_group_ingress_rule" "temporal_from_services" {
 resource "aws_vpc_security_group_egress_rule" "temporal_all" {
   security_group_id = aws_security_group.temporal.id
   description       = "Database, image pulls and AWS APIs"
+  ip_protocol       = "-1"
+  cidr_ipv4         = "0.0.0.0/0"
+}
+
+# NOTE: o BFF em modo HTTP no ECS (ADR 0050) aceita só o painel, que roda como
+# serviço de container; a porta é a padrão dos serviços (PORT do service-ecs).
+resource "aws_security_group" "backoffice_bff" {
+  name        = "${local.name}-backoffice-bff"
+  description = "Backoffice BFF in HTTP mode: only from the container services (the panel)"
+  vpc_id      = module.network.vpc_id
+
+  tags = { Name = "${local.name}-backoffice-bff" }
+}
+
+# WORKAROUND(floci-2.6.0): a mesma referência "<conta>/sg-..." da regra do
+# Temporal acima.
+resource "aws_vpc_security_group_ingress_rule" "backoffice_bff_from_services" {
+  security_group_id            = aws_security_group.backoffice_bff.id
+  description                  = "BFF HTTP from the container services"
+  ip_protocol                  = "tcp"
+  from_port                    = 8080
+  to_port                      = 8080
+  referenced_security_group_id = "000000000000/${module.network.services_security_group_id}"
+}
+
+resource "aws_vpc_security_group_egress_rule" "backoffice_bff_all" {
+  security_group_id = aws_security_group.backoffice_bff.id
+  description       = "Domain APIs, identity provider and AWS APIs"
   ip_protocol       = "-1"
   cidr_ipv4         = "0.0.0.0/0"
 }
@@ -143,9 +174,12 @@ module "contract" {
       "platform/alb/dns-name"                     = module.alb.dns_name
       "platform/alb/https-listener-arn"           = module.alb.https_listener_arn
       "platform/alb/https-listener-port"          = tostring(module.alb.https_listener_port)
+      "platform/alb/panel-listener-arn"           = module.alb.additional_https_listener_arns[tostring(var.panel_https_port)]
+      "platform/alb/panel-listener-port"          = tostring(var.panel_https_port)
       "platform/alb-security-group/id"            = module.network.alb_security_group_id
       "platform/services-security-group/id"       = module.network.services_security_group_id
       "platform/temporal-security-group/id"       = aws_security_group.temporal.id
+      "platform/backoffice-bff-security-group/id" = aws_security_group.backoffice_bff.id
       "platform/ecs-cluster/name"                 = aws_ecs_cluster.this.name
       "platform/ecs-cluster/arn"                  = aws_ecs_cluster.this.arn
       "platform/service-discovery-namespace/id"   = aws_service_discovery_private_dns_namespace.this.id

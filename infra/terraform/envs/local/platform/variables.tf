@@ -16,9 +16,15 @@ variable "region" {
 }
 
 variable "backoffice_url" {
-  description = "Endereço do painel, base das URLs de retorno do login."
+  description = "Endereço do painel, base das URLs de retorno do login: o listener HTTPS do painel no ALB (panel_https_port), publicado no host pelo compose."
   type        = string
-  default     = "http://localhost:3000"
+  default     = "https://localhost:3000"
+}
+
+variable "panel_https_port" {
+  description = "Porta do listener HTTPS do painel no ALB, a mesma publicada no host pelo compose do infra-local (ADR 0050)."
+  type        = number
+  default     = 3000
 }
 
 variable "ses_sender_address" {

@@ -56,6 +56,30 @@ resource "aws_lb_listener" "https" {
   tags = var.tags
 }
 
+# NOTE: um listener por porta a mais, no molde do principal; o serviço (L4)
+# pendura nele a própria regra.
+resource "aws_lb_listener" "additional_https" {
+  for_each = toset([for port in var.additional_https_ports : tostring(port)])
+
+  load_balancer_arn = aws_lb.this.arn
+  port              = tonumber(each.key)
+  protocol          = "HTTPS"
+  ssl_policy        = var.ssl_policy
+  certificate_arn   = var.certificate_arn
+
+  default_action {
+    type = "fixed-response"
+
+    fixed_response {
+      content_type = "application/json"
+      message_body = jsonencode({ message = "Not Found" })
+      status_code  = "404"
+    }
+  }
+
+  tags = var.tags
+}
+
 # WHY: o listener HTTP virou redirecionamento; o `moved` atualiza o mesmo
 # listener no lugar em vez de criar outro na porta 80 antes de apagar o antigo.
 moved {

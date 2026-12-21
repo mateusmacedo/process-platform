@@ -63,3 +63,9 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "additional_https_ports" {
+  description = "Portas de listeners HTTPS a mais, com o certificado e a política do principal e o 404 padrão, para o serviço que precisa de origem própria (o painel do ambiente local)."
+  type        = list(number)
+  default     = []
+}
