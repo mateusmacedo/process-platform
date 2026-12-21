@@ -11,19 +11,21 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import dev.playground.access.config.AccessConfig;
-import dev.playground.access.core.AccessError;
-import dev.playground.access.core.domain.model.ExternalIdentity;
-import dev.playground.access.core.domain.model.Profile;
-import io.smallrye.mutiny.Uni;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.stream.Collectors;
+
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+
+import dev.playground.access.config.AccessConfig;
+import dev.playground.access.core.AccessError;
+import dev.playground.access.core.domain.model.ExternalIdentity;
+import dev.playground.access.core.domain.model.Profile;
+import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.core.exception.ApiCallTimeoutException;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderAsyncClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminAddUserToGroupRequest;
@@ -276,12 +278,11 @@ class CognitoIdentityAdministrationTest {
   @Test
   void listsEveryPageOfThePlatformGroup() {
     when(client.listUsersInGroup(any(ListUsersInGroupRequest.class)))
-        .thenReturn(
-            CompletableFuture.completedFuture(ListUsersInGroupResponse
-                .builder().users(user("sub-1"), user("sub-2"))
-                .nextToken("page-2").build()),
-            CompletableFuture.completedFuture(ListUsersInGroupResponse
-                .builder().users(user("sub-3")).build()));
+        .thenReturn(CompletableFuture.completedFuture(ListUsersInGroupResponse
+            .builder().users(user("sub-1"), user("sub-2"))
+            .nextToken("page-2").build()))
+        .thenReturn(CompletableFuture.completedFuture(ListUsersInGroupResponse
+            .builder().users(user("sub-3")).build()));
 
     List<ExternalIdentity> members = await(provider.platformMembers());
 
