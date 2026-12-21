@@ -341,6 +341,10 @@ expect "o 409 do papel em uso é role_in_use" "$(error_code)" role_in_use
 expect "excluir o último papel que administra papéis responde 409" \
   "$(authorized DELETE "/workspaces/${workspace_id}/roles/${admin_role_id}")" 409
 expect "o 409 do último papel que administra papéis é last_admin_role" "$(error_code)" last_admin_role
+expect "tirar roles:manage do último papel que administra papéis responde 409" \
+  "$(send_json PUT "/workspaces/${workspace_id}/roles/${admin_role_id}" \
+    '{"name":"Administrador","permissions":["boards:read"]}')" 409
+expect "o 409 da edição do último papel que administra papéis é last_admin_role" "$(error_code)" last_admin_role
 expect "criar papel descartável responde 201" \
   "$(send_json POST "/workspaces/${workspace_id}/roles" '{"name":"Descartável","permissions":["tasks:read"]}')" 201
 spare_role_id="$(jq -r .id "${body}")"

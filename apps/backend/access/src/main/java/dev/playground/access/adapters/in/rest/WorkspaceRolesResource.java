@@ -81,6 +81,11 @@ public class WorkspaceRolesResource {
   @APIResponse(responseCode = "404", description = "Não encontrado",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409",
+      description = "Último papel que administra papéis (last_admin_role) ou "
+          + "papel alterado (conflict)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
   @PUT
   @Path("/{roleId}")
   public Uni<RoleResponse> updateRole(@RestPath @NotBlank String id,
