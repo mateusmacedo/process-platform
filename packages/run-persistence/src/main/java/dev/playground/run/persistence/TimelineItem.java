@@ -1,5 +1,9 @@
 package dev.playground.run.persistence;
 
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Occurrence;
 import dev.playground.run.core.domain.model.Revision;
@@ -7,9 +11,6 @@ import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.TimelineEntry;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

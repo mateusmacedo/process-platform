@@ -1,5 +1,8 @@
 package dev.playground.run.persistence;
 
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.MigrationAnalysis;
 import dev.playground.run.core.domain.model.MigrationAnalysisId;
 import dev.playground.run.core.domain.model.WorkspaceId;
@@ -8,8 +11,6 @@ import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.Map;
-import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;

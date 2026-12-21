@@ -4,18 +4,21 @@ import static dev.playground.run.persistence.MockedDynamo.await;
 import static dev.playground.run.persistence.RunSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.outbox.MetricLines;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Change;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.RunFact.RunClosed;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class DynamoRunsMetricTest {
 

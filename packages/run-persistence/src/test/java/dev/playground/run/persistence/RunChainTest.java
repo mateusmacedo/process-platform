@@ -6,15 +6,17 @@ import static dev.playground.run.persistence.RunSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import dev.playground.run.core.domain.model.CausalChain;
-import dev.playground.run.core.domain.model.Occurrence;
-import dev.playground.run.core.domain.model.ProcessRun;
-import dev.playground.run.core.domain.model.RunFact.PauseRequested;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.run.core.domain.model.CausalChain;
+import dev.playground.run.core.domain.model.Occurrence;
+import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.RunFact.PauseRequested;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 class RunChainTest {

@@ -1,5 +1,11 @@
 package dev.playground.run.persistence;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import dev.playground.outbox.MetricLines;
+import dev.playground.outbox.TransactionActions;
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.Change;
 import dev.playground.run.core.domain.model.CommandContext;
@@ -9,14 +15,9 @@ import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Runs;
-import dev.playground.outbox.MetricLines;
-import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;

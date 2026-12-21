@@ -18,6 +18,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Change;
@@ -26,15 +33,10 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.RunFact.PauseRequested;
-import dev.playground.run.core.domain.model.RunFact.RunStarted;
 import dev.playground.run.core.domain.model.RunFact.RunPaused;
 import dev.playground.run.core.domain.model.RunFact.RunResumed;
+import dev.playground.run.core.domain.model.RunFact.RunStarted;
 import io.smallrye.mutiny.Uni;
-import java.time.Duration;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.Put;

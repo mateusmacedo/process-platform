@@ -1,9 +1,10 @@
 package dev.playground.run.persistence;
 
-import dev.playground.run.core.RunError;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
+
+import dev.playground.run.core.RunError;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 

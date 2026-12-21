@@ -7,11 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.run.core.domain.model.Activation;
-import dev.playground.run.core.domain.model.ActivationId;
-import dev.playground.run.core.domain.model.ProcessRun;
-import dev.playground.run.core.domain.model.StepStates;
-import dev.playground.run.core.domain.model.TaskForm;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,10 +14,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+
+import dev.playground.run.core.domain.model.Activation;
+import dev.playground.run.core.domain.model.ActivationId;
+import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.StepStates;
+import dev.playground.run.core.domain.model.TaskForm;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 class RunItemTest {

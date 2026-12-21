@@ -3,6 +3,14 @@ package dev.playground.run.persistence;
 import static dev.playground.run.persistence.RunTable.number;
 import static dev.playground.run.persistence.RunTable.text;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.run.core.domain.model.BoardId;
 import dev.playground.run.core.domain.model.CardId;
 import dev.playground.run.core.domain.model.Incident;
@@ -12,13 +20,6 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 

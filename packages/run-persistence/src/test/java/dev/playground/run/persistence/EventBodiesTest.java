@@ -3,9 +3,18 @@ package dev.playground.run.persistence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.run.core.domain.model.Incident;
 import dev.playground.run.core.domain.model.Occurrence;
 import dev.playground.run.core.domain.model.Outcome;
@@ -25,19 +34,13 @@ import dev.playground.run.core.domain.model.RunFact.TaskDispatched;
 import dev.playground.run.core.domain.model.RunFact.TaskWithdrawn;
 import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.TaskForm;
+import dev.playground.run.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.run.core.domain.model.TaskForm.FieldType;
 import dev.playground.run.core.domain.model.TaskForm.FormField;
 import dev.playground.run.core.domain.model.TaskForm.ItemType;
-import dev.playground.run.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.run.core.domain.model.TaskForm.Option;
 import dev.playground.run.core.domain.model.TaskForm.Resolution;
 import dev.playground.run.core.domain.model.TaskForm.StepKind;
-import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class EventBodiesTest {
 

@@ -4,14 +4,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.domain.model.Activation;
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Incident;
 import dev.playground.run.core.domain.model.IncidentId;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 /**
  * A etapa que espera a atividade do worker Go e o incidente dela gravados no
