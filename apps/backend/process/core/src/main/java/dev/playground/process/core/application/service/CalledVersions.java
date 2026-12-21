@@ -26,6 +26,13 @@ import io.smallrye.mutiny.Uni;
  */
 final class CalledVersions {
 
+  /**
+   * WHY: cada versão chamada custa uma leitura; o teto, o mesmo das leituras
+   * em paralelo do board, do access e do UsedConnections, evita que um
+   * processo com muitos subprocessos dispare todas as leituras de uma vez.
+   */
+  static final int CONCURRENCY = 4;
+
   private CalledVersions() {
   }
 
@@ -37,7 +44,7 @@ final class CalledVersions {
     }
     List<Uni<Optional<StoredVersion>>> reads = calls.stream()
         .map(call -> read(versions, workspace, call)).toList();
-    return Uni.join().all(reads).andFailFast()
+    return Uni.join().all(reads).usingConcurrencyOf(CONCURRENCY).andFailFast()
         .map(found -> published(calls, found));
   }
 
@@ -61,17 +68,18 @@ final class CalledVersions {
     }
     List<Uni<Optional<StoredVersion>>> reads = calls.stream()
         .map(call -> read(versions, workspace, call)).toList();
-    return Uni.join().all(reads).andFailFast().flatMap(found -> {
-      Map<VersionRef, Optional<Graph>> next = new HashMap<>(read);
-      List<Graph> nextLevel = new ArrayList<>();
-      for (int index = 0; index < calls.size(); index++) {
-        Optional<Graph> called = found.get(index)
-            .map(stored -> stored.version().graph());
-        next.put(calls.get(index), called);
-        called.ifPresent(nextLevel::add);
-      }
-      return deeper(versions, workspace, nextLevel, depth + 1, next);
-    });
+    return Uni.join().all(reads).usingConcurrencyOf(CONCURRENCY).andFailFast()
+        .flatMap(found -> {
+          Map<VersionRef, Optional<Graph>> next = new HashMap<>(read);
+          List<Graph> nextLevel = new ArrayList<>();
+          for (int index = 0; index < calls.size(); index++) {
+            Optional<Graph> called = found.get(index)
+                .map(stored -> stored.version().graph());
+            next.put(calls.get(index), called);
+            called.ifPresent(nextLevel::add);
+          }
+          return deeper(versions, workspace, nextLevel, depth + 1, next);
+        });
   }
 
   private static List<VersionRef> unread(List<Graph> level,
