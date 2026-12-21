@@ -11,6 +11,7 @@ provider "aws" {
 
   endpoints {
     ecs              = var.endpoint
+    elbv2            = var.endpoint
     iam              = var.endpoint
     logs             = var.endpoint
     servicediscovery = var.endpoint
