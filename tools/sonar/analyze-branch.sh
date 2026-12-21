@@ -165,7 +165,9 @@ anchor_lcov_paths() {
 # caminhos). É a cópia do sonar-project.properties com o `sonar.sources` e o
 # `sonar.tests` do delta no fim, onde a última ocorrência da chave vale; o
 # `sonar.exclusions` e o `sonar.test.inclusions` seguem separando fonte de
-# teste. Com o delta só em `infra/`, o `sonar.tests` vai vazio, sem teste.
+# teste. Com o delta só em `infra/`, o `sonar.tests` vai vazio, sem teste. O
+# arquivo fica na pasta de trabalho do scanner, que o git ignora e o scanner
+# limpa depois de lê-lo.
 write_delta_settings() {
   local sources="$1" tests="$2"
   mkdir -p "$(dirname "${delta_settings_file}")"
