@@ -3,15 +3,18 @@ package dev.playground.process.document;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 /**
  * Os valores dos nós que voltam iguais ao documento: o último dia do mês no

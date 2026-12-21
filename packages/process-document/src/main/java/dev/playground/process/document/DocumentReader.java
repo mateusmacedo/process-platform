@@ -1,6 +1,13 @@
 package dev.playground.process.document;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.playground.process.graph.domain.model.Edge;
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Lane;
@@ -8,11 +15,6 @@ import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeData;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
-import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * Lê o documento do editor do painel ({@code ProcessDocument}, versão 2) para
