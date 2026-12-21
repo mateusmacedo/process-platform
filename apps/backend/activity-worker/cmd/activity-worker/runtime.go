@@ -22,7 +22,7 @@ import (
 const healthCommand = "health"
 
 // WHY: o orquestrador espera 30 s entre o SIGTERM e o SIGKILL (stopTimeout da
-// task do ECS e o prazo do docker:run); a drenagem termina antes disso.
+// task do ECS); a drenagem termina antes disso.
 const drainTimeout = 25 * time.Second
 
 // WHY: o health check do orquestrador tem prazo próprio; a consulta desiste

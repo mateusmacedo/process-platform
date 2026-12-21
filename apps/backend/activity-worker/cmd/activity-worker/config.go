@@ -18,8 +18,7 @@ type lookupFunc func(key string) (string, bool)
 const defaultPort = "8080"
 
 // config é a configuração do worker, lida do ambiente uma vez, na partida.
-// Os valores vêm do contrato SSM (Terraform no ECS, scripts/container-env.sh
-// no docker:run).
+// Os valores vêm do contrato SSM, que o Terraform põe na task do ECS.
 type config struct {
 	port              string
 	logLevel          slog.Level
