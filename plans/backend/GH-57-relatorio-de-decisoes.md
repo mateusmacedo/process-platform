@@ -1,0 +1,82 @@
+# GH-57: relatório de decisões
+
+Relatório da issue transversal [#57](https://github.com/mateusmacedo/process-platform/issues/57), "Análise local do Sonar só sobre o delta da entrega", no formato do [relatório da entrega 01](./01-relatorio-de-decisoes.md). O plano é o [GH-57-sonar-local-delta.md](./GH-57-sonar-local-delta.md).
+
+## Decididas pelo mantenedor
+
+| Data e hora      | Questão                          | Escolha                                                                                                          |
+| ---------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 20/12/2026 19:53 | Escopo da análise local do Sonar | Só o delta da entrega, nunca o repositório inteiro                                                               |
+| 20/12/2026 20:29 | Aprovação do plano da #57        | Aprovar e implementar                                                                                            |
+| 20/12/2026 21:00 | Como seguir com a #57 e a #53    | Seguir até as duas entrarem na `main`, pelos caminhos recomendados, registrando tudo pela rule `decision-report` |
+
+- **Definição do escopo da análise local** (20/12/2026, 19:53, mensagem do mantenedor, sem menu): "análise do sonar deve rodar apenas sobre o delta da entrega nunca sobre tudo quando local". Opções não apresentadas. A análise completa do PR #56, em andamento, foi parada, e o modo de delta virou a #57 ([relatório da GH-39](./GH-39-relatorio-de-decisoes.md), "Análise local do Sonar do PR #56").
+- **Aprovação do plano** (20/12/2026, 20:29, pelo menu): escolhida "aprovar e implementar". Opções apresentadas: 1) aprovar e implementar; 2) só gravar a rule; 3) esperar. Os ganhos e as perdas de cada opção não ficaram na fonte: a pergunta foi feita na sessão anterior, e a nota de continuidade só guardou as opções e a escolha.
+- **Seguir até a `main` pelos caminhos recomendados** (20/12/2026, 21:00, mensagem do mantenedor, sem menu): "seguir até finalizar a entrega ambas na main adotando os caminhos recomendados registrando tudo como manda a regra do projeto". Opções não apresentadas. Leitura: as escolhas de implementação da #57 e da #53 passam a ser do assistente, registradas abaixo no momento de cada uma; o pedido autoriza o commit, o push, o PR e o merge das duas na `main`. Não cobre force push nem mudar limites do `heavy-run`.
+
+## Escolhidas pelo assistente, pelo caminho recomendado
+
+Cada entrada traz a questão, as opções com o que cada uma ganha e perde, a escolhida, o porquê e a fonte.
+
+### Worktree e branch (20/12/2026, 20:50)
+
+- **Questão**: a worktree `.claude/worktrees/GH-57-sonar-local-delta`, com a branch `chore/GH-57-sonar-local-delta`, já existia, limpa, na `origin/main` (`312d5bffd`), criada às 20:45.
+- **Opções**: 1) usar a que existe; ganha: o nome segue a rule `github-tracking` (`chore`, porque a label é `Tooling`) e a base é a `main` atual; perde: nada. 2) criar outra; perde: duas cópias do mesmo trabalho.
+- **Escolhida**: 1.
+- **Fonte**: `git worktree list`; `git -C .claude/worktrees/GH-57-sonar-local-delta status --short` vazio; `git rev-parse --short origin/main`.
+
+### Delta como único modo local (20/12/2026, 21:02)
+
+- **Questão**: o modo de delta substitui a análise completa local ou entra ao lado dela, com uma opção `--full`.
+- **Opções**: 1) delta como único modo; ganha: cumpre a definição ao pé da letra ("nunca sobre tudo quando local"); perde: quem quiser a análise completa usa o CI. 2) delta como padrão e `--full` como opção; ganha: a análise completa à mão; perde: abre o caminho que a definição fecha.
+- **Escolhida**: 1.
+- **Fonte**: definição do mantenedor (19:53); escopo da issue #57.
+
+### Como limitar a análise aos arquivos do delta (20/12/2026, 21:02)
+
+- **Questão**: a issue cita `sonar.inclusions` e `sonar.test.inclusions`; a documentação do SonarQube Cloud aceita também a lista de arquivos em `sonar.sources` e `sonar.tests`.
+- **Opções**: 1) `-Dsonar.sources` e `-Dsonar.tests` com os arquivos do delta; ganha: o `sonar.exclusions` e o `sonar.test.inclusions` do `sonar-project.properties` seguem separando fonte de teste, sem copiar os padrões para o script; o caminho é literal (rota do Next com `[id]` ou `(grupo)`); perde: o `sonar.tests` vazio, quando o delta só tem `infra/`, depende de o scanner ler o valor vazio como nenhuma pasta. 2) `-Dsonar.inclusions` e `-Dsonar.test.inclusions`; perde: o `sonar.test.inclusions` com um arquivo que não é teste o indexa duas vezes (as pastas de fonte e de teste se sobrepõem), então o script teria de classificar cada arquivo pelos padrões de teste, e um valor vazio quer dizer "sem restrição", o que analisaria tudo.
+- **Escolhida**: 1. O caso do `sonar.tests` vazio entra na validação, com uma sonda só de `infra/`.
+- **Fonte**: documentação do SonarQube Cloud, "Setting the initial scope" ("A directory in the list means that all analyzable files and directories recursively below it are included. An individual file in the list means that the file is included."); `sonar-project.properties`, linhas 12 a 20.
+
+### Base do delta e dos projetos afetados (20/12/2026, 21:02)
+
+- **Questão**: contra o que comparar a branch.
+- **Opções**: 1) o merge-base com a `origin/main`, depois do `git fetch`, para os arquivos e para o `nx show projects --affected --base --head`; ganha: o mesmo critério do `sonar.yml` no PR (`nrwl/nx-set-shas`) e do código novo do Sonar; perde: nada. 2) a `main` local; perde: desatualizada, conta como delta o que já entrou na `main`.
+- **Escolhida**: 1, com o `git diff --diff-filter=d` (arquivo apagado não entra na lista de análise).
+- **Fonte**: `.github/workflows/sonar.yml` (passos "Definir SHAs base e head" e "Projetos a testar"); `pnpm nx show projects --help` (`--base`, `--head`).
+
+### Ordem do script (20/12/2026, 21:02)
+
+- **Questão**: em que ponto conferir o escopo.
+- **Opções**: 1) logo depois do `git fetch`, antes do token, dos testes e do número do PR; ganha: um PR só de documentação sai na hora, sem token, sem testes e sem a mensagem "Sem PR"; perde: nada. 2) depois dos testes, como o `refresh_main` hoje; perde: roda os testes à toa e exige PR para dizer que não há o que analisar.
+- **Escolhida**: 1.
+- **Fonte**: `tools/sonar/analyze-branch.sh`, função `main`.
+
+### Compilação Java (20/12/2026, 21:02)
+
+- **Questão**: o script compila todo o Java (`./gradlew classes testClasses`) antes dos testes.
+- **Opções**: 1) sem projeto Java afetado, nada do Gradle; com projeto Java afetado, só o `-Pcoverage :<projeto>:test` deles, que compila o projeto e as dependências; ganha: o bytecode que a análise dos arquivos do delta precisa, sem compilar o resto; perde: nada, porque todo projeto Java tem o target `test`. 2) manter a compilação de tudo; perde: minutos num delta sem Java.
+- **Escolhida**: 1.
+- **Fonte**: `nx show projects -p tag:stack:java` e `--withTarget test` (as duas listas iguais, 27 projetos).
+
+### Ajuste de caminho do lcov (20/12/2026, 21:02)
+
+- **Questão**: o `anchor_lcov_paths` prefixa os caminhos de todo `lcov.info` achado; com o delta, os relatórios dos projetos que não rodaram ficam de execuções antigas e ganhariam o prefixo de novo.
+- **Opções**: 1) ajustar só os relatórios gravados na execução (`find -newermt`); ganha: o ajuste continua de uma vez só por relatório; perde: nada. 2) tornar o `sed` idempotente; perde: expressão mais difícil de ler. 3) deixar como está; perde: relatórios antigos com caminhos errados e avisos na análise.
+- **Escolhida**: 1.
+- **Fonte**: `tools/sonar/analyze-branch.sh`, função `anchor_lcov_paths`.
+
+### Limite do delta na duplicação (20/12/2026, 21:02)
+
+- **Questão**: a análise de PR normal reaproveita os tokens de duplicação dos arquivos não alterados, guardados na análise da `main`; com o delta, esses arquivos não são indexados, e a duplicação entre o código novo e um arquivo fora do delta só aparece no CI. Isso contraria a definição de 15/12/2026 ("garantia de 100% de que a esteira passa de primeira").
+- **Opções**: 1) seguir a definição de 19:53 e escrever o limite na rule, com a análise completa do CI como garantia; ganha: cumpre a definição mais nova, que é a mais específica; perde: um PR pode voltar do CI por duplicação com código antigo (o caso do PR #40). 2) incluir na análise todos os arquivos dos projetos afetados; perde: contraria o escopo aprovado ("os arquivos alterados contra a `origin/main` limitam a análise") e ainda deixa de fora a duplicação entre projetos. 3) parar e perguntar; perde: o mantenedor pediu para seguir pelos caminhos recomendados.
+- **Escolhida**: 1. A rule passa a dizer que a garantia vale no escopo do delta, e o limite vai ao mantenedor no relato final.
+- **Fonte**: documentação do SonarQube Cloud, "Incremental analysis mechanisms" ("During a pull request analysis, the analyzer re-uses the CPD tokens cached during the last target branch analysis for files that have not changed compared to the target branch"); rule `local-ci-first`.
+
+### Como validar (20/12/2026, 21:02)
+
+- **Questão**: o delta deste PR é um script de shell, que não mostra os testes só dos afetados nem os sensores de Java e TypeScript, e o próprio script está no delta, então este PR não mostra o caso só de documentação.
+- **Opções**: 1) três provas além do HEAD real: uma worktree de rascunho a partir da `origin/main`, com um commit só em `docs/`, rodando o script novo pelo caminho absoluto; uma sonda local, não enviada, com uma fonte e um teste TypeScript e uma classe Java, analisada com o número do PR #57; e uma sonda só de `infra/`, para o `sonar.tests` vazio; depois, o HEAD real, analisado por último, para o `check-pull-request.sh`; ganha: cada critério de aceite com evidência, inclusive a contagem de arquivos indexados; perde: duas análises a mais no SonarQube Cloud, substituídas pela do HEAD real. 2) só o HEAD real; perde: os critérios de aceite sem prova.
+- **Escolhida**: 1.
+- **Fonte**: critérios de aceite da issue #57.
