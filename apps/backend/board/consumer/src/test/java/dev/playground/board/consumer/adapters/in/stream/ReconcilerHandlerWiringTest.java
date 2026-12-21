@@ -2,10 +2,11 @@ package dev.playground.board.consumer.adapters.in.stream;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import org.junit.jupiter.api.Test;
+
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
-import org.junit.jupiter.api.Test;
 
 /**
  * A aplicação sobe com o reconciliador e as dependências dele montados pelo

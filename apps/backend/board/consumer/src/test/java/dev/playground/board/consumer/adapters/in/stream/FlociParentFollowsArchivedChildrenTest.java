@@ -3,6 +3,14 @@ package dev.playground.board.consumer.adapters.in.stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+
 import dev.playground.board.core.domain.model.AutomationExecution;
 import dev.playground.board.core.domain.model.AutomationExecution.ActionOutcome;
 import dev.playground.board.core.domain.model.AutomationExecution.Status;
@@ -10,12 +18,6 @@ import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.ColumnId;
-import java.io.IOException;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import software.amazon.awssdk.services.dynamodb.model.Record;
 
 /**

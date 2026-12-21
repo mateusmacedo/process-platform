@@ -3,10 +3,12 @@ package dev.playground.board.consumer.adapters.in.queue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class InboxMessageTest {
 

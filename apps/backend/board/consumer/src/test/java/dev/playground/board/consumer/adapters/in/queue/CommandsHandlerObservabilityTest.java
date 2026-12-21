@@ -1,7 +1,5 @@
 package dev.playground.board.consumer.adapters.in.queue;
 
-import dev.playground.board.consumer.AutomationRunsStub;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -9,17 +7,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import dev.playground.board.core.application.service.ApplyMilestone;
-import dev.playground.board.core.application.service.CloseCardRun;
-import dev.playground.board.core.application.service.FinishDelegatedCard;
-import dev.playground.board.core.application.service.Handling;
-import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
-import dev.playground.outbox.LogContext;
-import dev.playground.outbox.MetricLines;
-import io.smallrye.mutiny.Uni;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -32,9 +19,24 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.jboss.logging.MDC;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import dev.playground.board.consumer.AutomationRunsStub;
+import dev.playground.board.core.application.service.ApplyMilestone;
+import dev.playground.board.core.application.service.CloseCardRun;
+import dev.playground.board.core.application.service.FinishDelegatedCard;
+import dev.playground.board.core.application.service.Handling;
+import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
+import dev.playground.outbox.LogContext;
+import dev.playground.outbox.MetricLines;
+import io.smallrye.mutiny.Uni;
 
 /**
  * As chaves de correlação no log, as medidas EMF e a revisão da execução que

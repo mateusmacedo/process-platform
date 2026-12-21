@@ -1,8 +1,15 @@
 package dev.playground.board.consumer.adapters.in.stream;
 
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+import org.jboss.logging.Logger;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.application.service.AdmitCapacityWaits;
 import dev.playground.board.core.application.service.Handling;
@@ -13,10 +20,6 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import org.jboss.logging.Logger;
 
 /**
  * Traduz o fato da outbox do {@code board} (ADR 0032) que chega pelo stream
@@ -196,7 +199,9 @@ public class OutboxFacts implements Changes {
     return true;
   }
 
-  /** O nome do evento sem a versão: {@code card.moved.v1} é {@code card.moved}. */
+  /**
+   * O nome do evento sem a versão: {@code card.moved.v1} é {@code card.moved}.
+   */
   static String eventNameOf(String type) {
     return type.substring(0, type.lastIndexOf(".v"));
   }

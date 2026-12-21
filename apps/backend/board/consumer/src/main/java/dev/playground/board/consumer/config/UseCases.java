@@ -1,43 +1,43 @@
 package dev.playground.board.consumer.config;
 
+import java.time.Clock;
+import java.util.UUID;
+
 import dev.playground.board.core.application.service.AdmitCapacityWaits;
 import dev.playground.board.core.application.service.ApplyMilestone;
+import dev.playground.board.core.application.service.AutomationBoardPorts;
+import dev.playground.board.core.application.service.AutomationRulePorts;
 import dev.playground.board.core.application.service.CloseCardRun;
 import dev.playground.board.core.application.service.CreateCard;
 import dev.playground.board.core.application.service.CreateCardFromIntegration;
-import dev.playground.board.core.application.service.RunStarts;
-import dev.playground.board.core.application.service.SwapCardRun;
-import dev.playground.board.core.domain.port.out.RunSwapAnswers;
-import dev.playground.board.core.domain.model.CardId;
-import dev.playground.board.core.domain.model.RunId;
-import dev.playground.board.core.domain.port.out.Grants;
-import java.util.UUID;
 import dev.playground.board.core.application.service.FinishDelegatedCard;
 import dev.playground.board.core.application.service.ReconcileCapacityWaits;
 import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
+import dev.playground.board.core.application.service.RunAutomations;
+import dev.playground.board.core.application.service.RunScheduledAutomations;
+import dev.playground.board.core.application.service.RunStarts;
+import dev.playground.board.core.application.service.SwapCardRun;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.RunId;
+import dev.playground.board.core.domain.port.out.AutomationExecutions;
+import dev.playground.board.core.domain.port.out.Automations;
 import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.CapacityWaits;
+import dev.playground.board.core.domain.port.out.CardFieldsValidator;
+import dev.playground.board.core.domain.port.out.CardTypes;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
+import dev.playground.board.core.domain.port.out.Grants;
+import dev.playground.board.core.domain.port.out.RunSwapAnswers;
 import dev.playground.board.persistence.TableName;
 import dev.playground.outbox.OutboxSettings;
+import dev.playground.process.cel.CelExpressionEngine;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
+import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
-import java.time.Clock;
-import dev.playground.process.cel.CelExpressionEngine;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
-import dev.playground.board.core.application.service.AutomationBoardPorts;
-import dev.playground.board.core.application.service.AutomationRulePorts;
-import dev.playground.board.core.application.service.RunAutomations;
-import dev.playground.board.core.application.service.RunScheduledAutomations;
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.domain.port.out.Automations;
-import dev.playground.board.core.domain.port.out.AutomationExecutions;
-import dev.playground.board.core.domain.port.out.CardFieldsValidator;
-import dev.playground.board.core.domain.port.out.CardTypes;
-import io.smallrye.mutiny.Uni;
 
 /**
  * WHY: os casos de uso do núcleo não conhecem CDI; aqui eles são montados à

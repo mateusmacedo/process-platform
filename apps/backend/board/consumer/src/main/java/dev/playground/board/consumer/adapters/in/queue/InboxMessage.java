@@ -1,12 +1,13 @@
 package dev.playground.board.consumer.adapters.in.queue;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * Uma mensagem da {@code board-inbox}: o id que o SQS dá a ela e o evento do

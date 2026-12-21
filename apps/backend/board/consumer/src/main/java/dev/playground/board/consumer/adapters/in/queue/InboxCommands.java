@@ -1,20 +1,23 @@
 package dev.playground.board.consumer.adapters.in.queue;
 
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.application.service.ApplyMilestone;
 import dev.playground.board.core.application.service.CloseCardRun;
 import dev.playground.board.core.application.service.CreateCardFromIntegration;
 import dev.playground.board.core.application.service.Delivery;
 import dev.playground.board.core.application.service.FinishDelegatedCard;
-import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
 import dev.playground.board.core.application.service.Handling;
+import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
 import dev.playground.board.core.application.service.RunAutomations;
 import dev.playground.board.core.application.service.SwapCardRun;
 import dev.playground.board.core.domain.model.BoardId;
-import dev.playground.board.core.domain.model.CardRunning;
 import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardRunning;
 import dev.playground.board.core.domain.model.ColumnId;
-import dev.playground.board.core.domain.model.ProcessVersionRef;
 import dev.playground.board.core.domain.model.IdempotencyKey;
+import dev.playground.board.core.domain.model.ProcessVersionRef;
 import dev.playground.board.core.domain.model.RunCause;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.TaskAction;
@@ -23,8 +26,6 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * As mensagens que a {@code board-inbox} recebe (ADR 0040), cada uma no caso

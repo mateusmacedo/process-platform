@@ -1,12 +1,14 @@
 package dev.playground.board.consumer.adapters.in.stream;
 
+import java.util.Optional;
+
+import org.jboss.logging.Logger;
+
 import dev.playground.board.core.application.service.AdmitCapacityWaits;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.util.Optional;
-import org.jboss.logging.Logger;
 
 /**
  * Os fatos que abrem vaga numa coluna e a admissão que cada um pede (ADR

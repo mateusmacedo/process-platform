@@ -1,13 +1,14 @@
 package dev.playground.board.consumer;
 
-import dev.playground.board.core.application.service.RunAutomations;
-import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Optional;
-
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+
+import java.util.List;
+import java.util.Optional;
+
+import dev.playground.board.core.application.service.RunAutomations;
+import io.smallrye.mutiny.Uni;
 
 /**
  * Um {@link RunAutomations} sem automação nenhuma: para os testes que não

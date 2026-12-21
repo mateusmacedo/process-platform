@@ -8,8 +8,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.board.consumer.AutomationRunsStub;
 import dev.playground.board.core.application.service.ApplyMilestone;
 import dev.playground.board.core.application.service.CloseCardRun;
@@ -18,10 +25,6 @@ import dev.playground.board.core.application.service.FinishDelegatedCard;
 import dev.playground.board.core.application.service.Handling;
 import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
 import io.smallrye.mutiny.Uni;
-import java.time.Duration;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 class InboxCommandsCreateCardTest {
 

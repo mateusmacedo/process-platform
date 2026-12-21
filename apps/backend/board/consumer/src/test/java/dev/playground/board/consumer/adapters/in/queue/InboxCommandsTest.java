@@ -1,7 +1,5 @@
 package dev.playground.board.consumer.adapters.in.queue;
 
-import dev.playground.board.consumer.AutomationRunsStub;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -9,14 +7,21 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import dev.playground.board.consumer.AutomationRunsStub;
 import dev.playground.board.core.application.service.ApplyMilestone;
 import dev.playground.board.core.application.service.CloseCardRun;
 import dev.playground.board.core.application.service.Delivery;
 import dev.playground.board.core.application.service.FinishDelegatedCard;
-import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
 import dev.playground.board.core.application.service.Handling;
+import dev.playground.board.core.application.service.ReleaseDelegatedSteps;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.RunCause;
@@ -25,9 +30,6 @@ import dev.playground.board.core.domain.model.TaskAction;
 import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.time.Duration;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class InboxCommandsTest {
 

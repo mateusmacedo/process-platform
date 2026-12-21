@@ -7,8 +7,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.board.consumer.AutomationRunsStub;
 import dev.playground.board.core.application.service.ApplyMilestone;
 import dev.playground.board.core.application.service.CloseCardRun;
@@ -24,9 +30,6 @@ import dev.playground.board.core.domain.model.ProcessVersionRef;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.time.Duration;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class InboxCommandsSwapTest {
 

@@ -7,21 +7,24 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.board.core.application.service.RunScheduledAutomations;
-import dev.playground.board.core.application.service.RunScheduledAutomations.Outcome;
-import dev.playground.board.core.application.service.RunScheduledAutomations.Report;
-import dev.playground.board.core.application.service.RunScheduledAutomations.ScheduleRun;
-import dev.playground.board.core.domain.model.AutomationId;
-import io.smallrye.mutiny.Uni;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.playground.board.core.application.service.RunScheduledAutomations;
+import dev.playground.board.core.application.service.RunScheduledAutomations.Outcome;
+import dev.playground.board.core.application.service.RunScheduledAutomations.Report;
+import dev.playground.board.core.application.service.RunScheduledAutomations.ScheduleRun;
+import dev.playground.board.core.domain.model.AutomationId;
+import io.smallrye.mutiny.Uni;
 
 class ScheduleSweepHandlerTest {
 
