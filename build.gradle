@@ -137,4 +137,16 @@ subprojects {
       }
     }
   }
+  // WHY: o ambiente de desenvolvimento roda inteiro no Floci (ADR 0050); o modo
+  // dev e o run do Quarkus subiriam o serviço no host, então as três tarefas,
+  // que o @nx/gradle infere sem opção de tirar, recusam com o caminho do Floci.
+  plugins.withId('io.quarkus') {
+    tasks.matching { it.name in ['quarkusDev', 'quarkusRun', 'quarkusRemoteDev'] }.configureEach {
+      doFirst {
+        throw new GradleException(
+            'O serviço roda no Floci, e não no host (ADR 0050): ' +
+            'pnpm nx deploy <projeto> na Lambda, ou pnpm nx docker:run <projeto> no worker de container.')
+      }
+    }
+  }
 }
