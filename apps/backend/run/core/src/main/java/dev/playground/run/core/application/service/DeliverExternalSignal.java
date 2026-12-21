@@ -1,5 +1,9 @@
 package dev.playground.run.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.ExternalSignalVerdict;
@@ -11,9 +15,6 @@ import dev.playground.run.core.domain.model.Signal;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Entrega ao motor o sinal que um sistema de fora mandou pela integração

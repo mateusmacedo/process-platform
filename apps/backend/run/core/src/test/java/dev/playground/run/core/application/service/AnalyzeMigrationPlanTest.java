@@ -4,6 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.run.core.RunSamples;
 import dev.playground.run.core.domain.model.Actor;
@@ -19,20 +28,12 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.PublishedVersion;
 import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunId;
-import dev.playground.run.core.domain.model.RunMigrationAnalyzer;
 import dev.playground.run.core.domain.model.RunMigrationVerdict;
 import dev.playground.run.core.domain.model.RunPermission;
 import dev.playground.run.core.domain.model.StartRequest;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.MigrationReanalysis;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class AnalyzeMigrationPlanTest {
 

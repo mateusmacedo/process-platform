@@ -1,5 +1,10 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.Authorship;
 import dev.playground.run.core.domain.model.Change;
 import dev.playground.run.core.domain.model.CommandContext;
@@ -10,10 +15,6 @@ import dev.playground.run.core.domain.model.StepStates;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Projeta na execução os efeitos de um passo do interpretador, na ordem em que

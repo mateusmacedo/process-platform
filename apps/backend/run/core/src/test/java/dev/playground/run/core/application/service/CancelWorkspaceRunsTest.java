@@ -16,6 +16,11 @@ import static dev.playground.run.core.RunSamples.bySystem;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.RunError.Code;
 import dev.playground.run.core.domain.model.Actor;
@@ -32,9 +37,6 @@ import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.StartRequest;
 import dev.playground.run.core.domain.model.Trigger;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class CancelWorkspaceRunsTest {
 

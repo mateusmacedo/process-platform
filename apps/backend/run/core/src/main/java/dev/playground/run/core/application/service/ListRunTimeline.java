@@ -1,11 +1,12 @@
 package dev.playground.run.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.run.core.domain.model.RunPermission;
 import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.RunTimeline;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * Lista a linha do tempo da execução, do registro mais recente ao mais

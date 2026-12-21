@@ -12,6 +12,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.domain.model.InterpreterEffect.DecisionTaken;
 import dev.playground.run.core.domain.model.InterpreterEffect.Finished;
 import dev.playground.run.core.domain.model.InterpreterEffect.MilestoneReached;
@@ -23,11 +30,6 @@ import dev.playground.run.core.domain.model.RunFact.MilestoneRequested;
 import dev.playground.run.core.domain.model.RunFact.RunClosed;
 import dev.playground.run.core.domain.model.RunFact.StepDecided;
 import dev.playground.run.core.domain.model.RunFact.TaskDispatched;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class ProcessRunEffectsTest {
 

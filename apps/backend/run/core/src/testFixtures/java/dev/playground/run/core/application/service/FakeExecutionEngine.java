@@ -1,5 +1,11 @@
 package dev.playground.run.core.application.service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.run.core.domain.model.CapacityExpiry;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Decision;
@@ -7,18 +13,13 @@ import dev.playground.run.core.domain.model.DecisionVerdict;
 import dev.playground.run.core.domain.model.EngineState;
 import dev.playground.run.core.domain.model.IdempotencyKey;
 import dev.playground.run.core.domain.model.MilestoneResult;
-import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.run.core.domain.model.ProcessRun;
-import java.util.Optional;
 import dev.playground.run.core.domain.model.Resolution;
 import dev.playground.run.core.domain.model.ResolutionVerdict;
 import dev.playground.run.core.domain.model.Signal;
 import dev.playground.run.core.domain.model.SignalVerdict;
 import dev.playground.run.core.domain.port.out.ExecutionEngine;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Anota cada chamada, na ordem, como {@code "<operação> <execução>"}, com o

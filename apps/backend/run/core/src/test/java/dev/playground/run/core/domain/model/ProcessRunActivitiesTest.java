@@ -10,13 +10,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.domain.model.InterpreterEffect.ActivityCompleted;
 import dev.playground.run.core.domain.model.InterpreterEffect.ActivityStarted;
 import dev.playground.run.core.domain.model.InterpreterEffect.IncidentOpened;
 import dev.playground.run.core.domain.model.InterpreterEffect.StepWithdrawn;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 /**
  * A etapa que espera a atividade do worker Go (ADR 0044): a ativação

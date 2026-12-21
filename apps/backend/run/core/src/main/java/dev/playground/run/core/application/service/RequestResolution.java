@@ -1,5 +1,8 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.run.core.domain.model.CommandRequest;
 import dev.playground.run.core.domain.model.IncidentId;
 import dev.playground.run.core.domain.model.ResolutionReceipt;
@@ -8,8 +11,6 @@ import dev.playground.run.core.domain.model.RunPermission;
 import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * Registra a resolução que uma pessoa pede para um incidente aberto

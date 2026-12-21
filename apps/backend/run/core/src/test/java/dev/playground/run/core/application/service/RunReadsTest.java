@@ -17,6 +17,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.RunError.Code;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Authorship;
@@ -33,10 +39,6 @@ import dev.playground.run.core.domain.model.Trigger;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.RunTimeline;
 import dev.playground.run.core.domain.port.out.Runs;
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 /**
  * As leituras da API: a execução, as listas do workspace e do cartão e a

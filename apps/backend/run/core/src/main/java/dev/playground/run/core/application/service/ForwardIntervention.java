@@ -1,5 +1,8 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Intervention;
 import dev.playground.run.core.domain.model.ProcessRun;
@@ -8,8 +11,6 @@ import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.ExecutionEngine;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * Leva ao motor o pedido de cancelar, pausar ou retomar que a API gravou

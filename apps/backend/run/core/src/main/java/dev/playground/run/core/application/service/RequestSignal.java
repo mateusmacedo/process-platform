@@ -1,5 +1,8 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.CommandRequest;
 import dev.playground.run.core.domain.model.RunPermission;
@@ -7,8 +10,6 @@ import dev.playground.run.core.domain.model.SignalReceipt;
 import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * Registra o sinal que uma pessoa manda para a espera por evento de uma

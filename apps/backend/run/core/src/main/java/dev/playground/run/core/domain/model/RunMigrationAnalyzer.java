@@ -1,5 +1,15 @@
 package dev.playground.run.core.domain.model;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 import dev.playground.process.graph.domain.model.Interpreter;
 import dev.playground.process.graph.domain.model.InterpreterResult;
 import dev.playground.process.graph.domain.model.ResumeEntry;
@@ -9,15 +19,6 @@ import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.process.graph.domain.model.RunStepData;
 import dev.playground.process.graph.domain.model.StepAssignee;
 import dev.playground.run.core.domain.model.Activation.Waiting;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.TreeMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Analisa uma execução pausada e diz se ela migra para a versão de destino,

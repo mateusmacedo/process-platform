@@ -12,6 +12,13 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Interpreter;
 import dev.playground.process.graph.domain.model.PublishedGraphs;
@@ -21,11 +28,6 @@ import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.process.graph.domain.model.StepAssignee;
 import dev.playground.run.core.RunSamples;
 import dev.playground.run.core.domain.model.Activation.Waiting;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class RunMigrationAnalyzerTest {
 

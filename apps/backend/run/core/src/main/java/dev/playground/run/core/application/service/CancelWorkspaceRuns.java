@@ -1,5 +1,11 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Authorship;
@@ -13,16 +19,12 @@ import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Cancela as execuções abertas de um workspace excluído
  * ({@code workspace.deleted.v1}, ADR 0046): cada uma fica em cancelamento, em
- * nome do sistema (a pessoa que excluiu fica no evento), e o pedido segue ao motor pelo mesmo caminho do cancelamento
+ * nome do sistema (a pessoa que excluiu fica no evento), e o pedido segue ao
+ * motor pelo mesmo caminho do cancelamento
  * da API (o fato {@code run.cancel-requested.v1} chega ao worker e ao
  * {@link ForwardIntervention}, que propaga às filhas, ADR 0043). Emite quantas
  * execuções passaram a aguardar o cancelamento.

@@ -1,5 +1,9 @@
 package dev.playground.run.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.CardId;
 import dev.playground.run.core.domain.model.Lifecycle;
 import dev.playground.run.core.domain.model.ProcessRun;
@@ -8,9 +12,6 @@ import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Lista as execuções do workspace, num ciclo de vida ou em todos, ou as de um

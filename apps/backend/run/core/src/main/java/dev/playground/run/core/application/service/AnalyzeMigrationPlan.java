@@ -1,5 +1,11 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.Lifecycle;
 import dev.playground.run.core.domain.model.MigrationAnalysis;
@@ -7,19 +13,12 @@ import dev.playground.run.core.domain.model.MigrationAnalysisId;
 import dev.playground.run.core.domain.model.MigrationPlan;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunMigrationAnalyzer;
-import dev.playground.run.core.domain.model.RunMigrationVerdict;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.MigrationAnalyses;
 import dev.playground.run.core.domain.port.out.MigrationPlans;
 import dev.playground.run.core.domain.port.out.MigrationReanalysis;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * O consumidor de {@code run.analysis-requested.v1}: analisa, em fase prévia,

@@ -3,15 +3,17 @@ package dev.playground.run.core.domain.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.PublishedGraphs;
 import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.process.graph.domain.model.RunStepData;
 import dev.playground.process.graph.domain.model.Semantics;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class ProcessGraphDataCheckTest {
 

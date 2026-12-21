@@ -1,5 +1,7 @@
 package dev.playground.run.core.application.service;
 
+import java.util.function.Supplier;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.Change;
 import dev.playground.run.core.domain.model.CommandContext;
@@ -7,7 +9,6 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.util.function.Supplier;
 
 /**
  * A gravação da execução que a API e o workflow disputam.

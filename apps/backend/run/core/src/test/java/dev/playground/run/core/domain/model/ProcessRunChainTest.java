@@ -1,8 +1,8 @@
 package dev.playground.run.core.domain.model;
 
-import static dev.playground.run.core.RunSamples.BRUNO;
 import static dev.playground.run.core.RunSamples.BINDING;
 import static dev.playground.run.core.RunSamples.BOARD;
+import static dev.playground.run.core.RunSamples.BRUNO;
 import static dev.playground.run.core.RunSamples.CARD;
 import static dev.playground.run.core.RunSamples.PROCESS;
 import static dev.playground.run.core.RunSamples.RUN;
@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
 
 class ProcessRunChainTest {

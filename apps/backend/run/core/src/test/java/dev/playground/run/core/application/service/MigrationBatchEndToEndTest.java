@@ -3,6 +3,18 @@ package dev.playground.run.core.application.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.run.core.RunSamples;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Authorship;
@@ -22,29 +34,19 @@ import dev.playground.run.core.domain.model.MigrationPlanId;
 import dev.playground.run.core.domain.model.MigrationRecord;
 import dev.playground.run.core.domain.model.MigrationStage;
 import dev.playground.run.core.domain.model.MigrationTarget;
+import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.ProcessRun;
+import dev.playground.run.core.domain.model.PublishedVersion;
 import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.RunMigrationAnalyzer;
 import dev.playground.run.core.domain.model.RunMigrationVerdict;
 import dev.playground.run.core.domain.model.RunPermission;
-import dev.playground.run.core.domain.model.ProcessRef;
-import dev.playground.run.core.domain.model.PublishedVersion;
 import dev.playground.run.core.domain.model.StartRequest;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.run.core.domain.port.out.MigrationReanalysis;
 import dev.playground.run.core.domain.port.out.MigrationTargets;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /**
  * O lote de ponta a ponta com dublês: a análise prévia, o início do lote, o

@@ -1,5 +1,7 @@
 package dev.playground.run.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.MilestoneResult;
 import dev.playground.run.core.domain.model.RunId;
@@ -7,7 +9,6 @@ import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.ExecutionEngine;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * Leva ao motor a resposta do {@code board} ao pedido de marco

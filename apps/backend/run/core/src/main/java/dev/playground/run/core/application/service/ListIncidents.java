@@ -1,11 +1,12 @@
 package dev.playground.run.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.run.core.domain.model.RunPermission;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.Incidents;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * Lista os incidentes abertos do workspace (ADR 0043), em páginas, com a

@@ -4,6 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.RunSamples;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.MigrationAnalysis;
@@ -14,17 +23,10 @@ import dev.playground.run.core.domain.model.MigrationBlock;
 import dev.playground.run.core.domain.model.MigrationPlanId;
 import dev.playground.run.core.domain.model.MigrationRecord;
 import dev.playground.run.core.domain.model.MigrationStage;
+import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.RunMigrationVerdict;
-import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class AdvanceMigrationBatchTest {
 

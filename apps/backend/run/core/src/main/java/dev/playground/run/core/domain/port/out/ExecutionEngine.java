@@ -1,5 +1,8 @@
 package dev.playground.run.core.domain.port.out;
 
+import java.util.Optional;
+
+import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.run.core.domain.model.CapacityExpiry;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.Decision;
@@ -10,11 +13,9 @@ import dev.playground.run.core.domain.model.MilestoneResult;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.Resolution;
 import dev.playground.run.core.domain.model.ResolutionVerdict;
-import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.run.core.domain.model.Signal;
 import dev.playground.run.core.domain.model.SignalVerdict;
 import io.smallrye.mutiny.Uni;
-import java.util.Optional;
 
 /**
  * O motor que executa o processo, na língua da execução (ADR 0029); o SDK do
@@ -23,10 +24,12 @@ import java.util.Optional;
  * <p>
  * NOTE: {@code start} é idempotente pelo id da execução: o segundo início não
  * cria outro workflow e não falha; {@code cause} é o contexto do pedido de
- * início, cuja chave vira a causa das primeiras mensagens da execução. {@code cancel}, {@code pause} e
+ * início, cuja chave vira a causa das primeiras mensagens da execução.
+ * {@code cancel}, {@code pause} e
  * {@code resume} entregam o pedido; o resultado volta pelo workflow, como
  * {@link EngineState}. {@code cancel} emite falso quando o motor não conhece a
- * execução, porque o início nunca chegou a ele. {@code deliver} entrega a decisão com {@code delivery}
+ * execução, porque o início nunca chegou a ele. {@code deliver} entrega a
+ * decisão com {@code delivery}
  * como identificador, que o motor deduplica, e emite a aceitação ou a recusa
  * com o motivo. {@code confirmMilestone} entrega a resposta do {@code board}
  * ao marco, com {@code delivery} como identificador, que o motor usa para
@@ -38,7 +41,8 @@ import java.util.Optional;
  * motor deduplica, e emite a aceitação ou a recusa com o motivo.
  * {@code expireCapacityWait} entrega o vencimento da espera por vaga de um
  * marco, com {@code delivery} como identificador, que o motor usa para
- * descartar o mesmo vencimento entregue de novo. {@code describe} emite o estado da execução no motor, para o
+ * descartar o mesmo vencimento entregue de novo. {@code describe} emite o
+ * estado da execução no motor, para o
  * reconciliador.
  */
 public interface ExecutionEngine {

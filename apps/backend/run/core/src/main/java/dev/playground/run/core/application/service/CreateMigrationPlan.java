@@ -1,5 +1,10 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.MigrationError;
 import dev.playground.run.core.domain.model.MigrationNodeMap;
 import dev.playground.run.core.domain.model.MigrationPlan;
@@ -12,16 +17,14 @@ import dev.playground.run.core.domain.port.out.Grants;
 import dev.playground.run.core.domain.port.out.MigrationPlans;
 import dev.playground.run.core.domain.port.out.ProcessGraphs;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Cria o plano de migração entre duas versões do mesmo processo. Sem mapa, o
  * inicial liga cada nó da origem ao nó de mesmo id no destino; com mapa, cada
- * nó é conferido contra os dois grafos. A criação exige {@code executions:migrate}
- * e a leitura das versões, que o {@code process} confere pela credencial de quem
+ * nó é conferido contra os dois grafos. A criação exige
+ * {@code executions:migrate}
+ * e a leitura das versões, que o {@code process} confere pela credencial de
+ * quem
  * pediu.
  */
 public final class CreateMigrationPlan {

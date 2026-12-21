@@ -1,5 +1,8 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.Optional;
+
 import dev.playground.run.core.domain.model.Authorship;
 import dev.playground.run.core.domain.model.Change;
 import dev.playground.run.core.domain.model.Closing;
@@ -11,8 +14,6 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.port.out.ExecutionEngine;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Optional;
 
 /**
  * O cancelamento que a execução espera: o motor cancela o workflow, e o

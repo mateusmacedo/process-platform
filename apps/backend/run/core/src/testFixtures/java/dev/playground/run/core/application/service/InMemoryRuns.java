@@ -1,5 +1,13 @@
 package dev.playground.run.core.application.service;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Predicate;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.CardId;
 import dev.playground.run.core.domain.model.Change;
@@ -10,13 +18,6 @@ import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.function.Predicate;
 
 /**
  * Segue o contrato da porta: a mudança nunca chega vazia, a criação recusa a

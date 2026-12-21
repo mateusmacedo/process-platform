@@ -1,9 +1,10 @@
 package dev.playground.run.core.domain.port.out;
 
+import java.util.List;
+
 import dev.playground.run.core.domain.model.ListedIncident;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
 
 /**
  * Os incidentes da projeção das execuções, para a lista do workspace

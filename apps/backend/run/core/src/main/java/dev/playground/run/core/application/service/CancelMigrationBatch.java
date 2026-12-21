@@ -1,5 +1,8 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.run.core.RunError;
 import dev.playground.run.core.domain.model.MigrationBatch;
 import dev.playground.run.core.domain.model.MigrationBatchId;
@@ -13,8 +16,6 @@ import dev.playground.run.core.domain.port.out.MigrationBatches;
 import dev.playground.run.core.domain.port.out.MigrationRecords;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * Cancela o lote e encerra os itens que ainda não começaram: o cabeçalho sai

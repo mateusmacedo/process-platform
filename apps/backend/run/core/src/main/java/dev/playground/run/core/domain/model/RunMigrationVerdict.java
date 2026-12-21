@@ -1,7 +1,8 @@
 package dev.playground.run.core.domain.model;
 
-import dev.playground.process.graph.domain.model.ResumeEntry;
 import java.util.List;
+
+import dev.playground.process.graph.domain.model.ResumeEntry;
 
 /** O veredito da análise de uma execução: migra, ou os motivos que impedem. */
 public sealed interface RunMigrationVerdict {

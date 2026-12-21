@@ -1,5 +1,7 @@
 package dev.playground.run.core.domain.model;
 
+import java.util.List;
+
 import dev.playground.process.graph.domain.model.Branch;
 import dev.playground.process.graph.domain.model.Duration;
 import dev.playground.process.graph.domain.model.Edge;
@@ -9,7 +11,6 @@ import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.Ports;
 import dev.playground.process.graph.domain.model.StepField;
-import java.util.List;
 
 /** Grafos mínimos das versões de teste da migração. */
 final class MigrationTestGraphs {

@@ -1,5 +1,12 @@
 package dev.playground.run.core.application.service;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Authorship;
@@ -17,22 +24,16 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.PublishedVersion;
 import dev.playground.run.core.domain.model.RunFact;
 import dev.playground.run.core.domain.model.RunId;
+import dev.playground.run.core.domain.model.RunMigrationAnalyzer;
 import dev.playground.run.core.domain.model.RunMigrationVerdict;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.core.domain.port.out.ExecutionEngine;
 import dev.playground.run.core.domain.port.out.MigrationPlans;
-import dev.playground.run.core.domain.port.out.MigrationRecords;
-import dev.playground.run.core.domain.model.RunMigrationAnalyzer;
 import dev.playground.run.core.domain.port.out.MigrationReanalysis;
+import dev.playground.run.core.domain.port.out.MigrationRecords;
 import dev.playground.run.core.domain.port.out.MigrationTargets;
 import dev.playground.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.function.Function;
 
 /**
  * O condutor de uma migração: avança o registro um passo por chamada, sem
@@ -62,7 +63,9 @@ public final class MigrationConductor {
   static final String ANOTHER_MIGRATION = "another_migration_open";
   static final String NO_RECORD = "A migração não tem registro para esta execução.";
 
-  /** Um passo: o plano, a execução antiga e a correlação da mensagem que o pediu. */
+  /**
+   * Um passo: o plano, a execução antiga e a correlação da mensagem que o pediu.
+   */
   public record Step(WorkspaceId workspace, MigrationPlanId plan, RunId run,
       String correlationId) {
 

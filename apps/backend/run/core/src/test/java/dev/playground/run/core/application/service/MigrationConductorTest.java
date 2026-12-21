@@ -2,9 +2,20 @@ package dev.playground.run.core.application.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.run.core.RunSamples;
@@ -28,20 +39,10 @@ import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.RunMigrationVerdict;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import dev.playground.run.core.domain.port.out.MigrationRecords;
 import dev.playground.run.core.domain.port.out.MigrationReanalysis;
+import dev.playground.run.core.domain.port.out.MigrationRecords;
 import dev.playground.run.core.domain.port.out.MigrationTargets;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class MigrationConductorTest {
 
@@ -507,7 +508,9 @@ class MigrationConductorTest {
         List.of(), List.of());
   }
 
-  /** Um relógio que avança sob comando, para testar o prazo da pausa e do reenvio. */
+  /**
+   * Um relógio que avança sob comando, para testar o prazo da pausa e do reenvio.
+   */
   static final class MovingClock extends Clock {
 
     private Instant now;
@@ -536,7 +539,9 @@ class MigrationConductorTest {
     }
   }
 
-  /** O motor que pode recusar o início algumas vezes, como um motor fora do ar. */
+  /**
+   * O motor que pode recusar o início algumas vezes, como um motor fora do ar.
+   */
   static final class FlakyEngine extends FakeExecutionEngine {
 
     int failStarts;
@@ -554,7 +559,10 @@ class MigrationConductorTest {
     }
   }
 
-  /** Os registros que recusam uma gravação, uma vez, como uma escrita condicional perdida. */
+  /**
+   * Os registros que recusam uma gravação, uma vez, como uma escrita condicional
+   * perdida.
+   */
   static final class FlakyRecords extends InMemoryMigrationRecords {
 
     boolean failNextSave;
