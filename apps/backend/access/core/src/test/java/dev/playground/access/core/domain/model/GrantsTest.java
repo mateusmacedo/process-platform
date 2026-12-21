@@ -29,9 +29,13 @@ class GrantsTest {
   private static final PersonId BIA = new PersonId("p-bia");
 
   private static Grants of(Role... assigned) {
+    return over(ROLES, assigned);
+  }
+
+  private static Grants over(List<Role> roles, Role... assigned) {
     Set<RoleId> ids = Set.copyOf(List.of(assigned).stream().map(Role::id)
         .toList());
-    return Grants.of(LEGAL, ROLES, new Actor(ANA, false),
+    return Grants.of(LEGAL, roles, new Actor(ANA, false),
         Optional.of(Membership.create(LEGAL.id(), ANA, ids)));
   }
 
@@ -118,6 +122,41 @@ class GrantsTest {
 
     assertEquals(new Role(READER.id(), "Leitura",
         Set.of(Permission.BOARDS_READ, Permission.BOARDS_UPDATE), 3), changed);
+  }
+
+  @Test
+  void refusesToTakeRolesManageFromTheLastRoleThatHasIt() {
+    Grants grants = over(List.of(ADMIN, READER), ADMIN);
+
+    assertFails(Code.LAST_ADMIN_ROLE, () -> grants.changedRole(ADMIN.id(),
+        "Administrador", Set.of(Permission.BOARDS_READ)));
+  }
+
+  @Test
+  void keepsTheLastRoleThatManagesRolesEditableWhileItKeepsThePermission() {
+    Grants grants = over(List.of(ADMIN, READER), ADMIN);
+
+    Role renamed = grants.changedRole(ADMIN.id(), "Dono", ADMIN.permissions());
+
+    assertEquals(
+        new Role(ADMIN.id(), "Dono", ADMIN.permissions(), ADMIN.version()),
+        renamed);
+  }
+
+  @Test
+  void takesRolesManageFromARoleWhileAnotherOneKeepsIt() {
+    Role changed = of(ADMIN).changedRole(MANAGER.id(), "Gestor",
+        Set.of(Permission.BOARDS_READ));
+
+    assertEquals(Set.of(Permission.BOARDS_READ), changed.permissions());
+  }
+
+  @Test
+  void refusesTheChangeBeforeTheLastRoleCheckWhenTheActorLacksAPermission() {
+    Grants grants = over(List.of(MANAGER, READER), MANAGER);
+
+    assertFails(Code.FORBIDDEN, () -> grants.changedRole(MANAGER.id(),
+        "Gestor", Set.of(Permission.BOARDS_DELETE)));
   }
 
   @Test
