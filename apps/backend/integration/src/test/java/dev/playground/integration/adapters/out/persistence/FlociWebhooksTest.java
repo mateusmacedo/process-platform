@@ -5,6 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletionException;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.application.service.ChangeWebhook;
 import dev.playground.integration.core.application.service.CreateWebhook;
 import dev.playground.integration.core.application.service.ListWebhooks;
@@ -15,14 +25,6 @@ import dev.playground.integration.core.domain.model.WorkspaceId;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.CompletionException;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
@@ -31,7 +33,8 @@ import software.amazon.awssdk.services.secretsmanager.model.GetSecretValueReques
 import software.amazon.awssdk.services.secretsmanager.model.ResourceNotFoundException;
 
 /**
- * Os adaptadores reais contra o Floci: a tabela do DynamoDB e o Secrets Manager.
+ * Os adaptadores reais contra o Floci: a tabela do DynamoDB e o Secrets
+ * Manager.
  * Cria uma inscrição num workspace de teste, altera e apaga; a limpeza remove
  * só as chaves que o próprio teste gravou (ADR 0048).
  */

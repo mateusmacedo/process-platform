@@ -4,26 +4,29 @@ import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import dev.playground.integration.core.application.service.Scenario;
-import dev.playground.integration.core.domain.model.WebhookId;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.security.TestSecurity;
-import io.quarkus.test.security.oidc.Claim;
-import io.quarkus.test.security.oidc.OidcSecurity;
-import io.restassured.response.Response;
-import io.restassured.http.ContentType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.playground.integration.core.application.service.Scenario;
+import dev.playground.integration.core.domain.model.WebhookId;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestSecurity;
+import io.quarkus.test.security.oidc.Claim;
+import io.quarkus.test.security.oidc.OidcSecurity;
+import io.restassured.http.ContentType;
+import io.restassured.response.Response;
+
 /**
- * O segredo de assinatura sai uma vez, na criação. Nenhuma outra resposta, nem o
+ * O segredo de assinatura sai uma vez, na criação. Nenhuma outra resposta, nem
+ * o
  * que foi gravado na inscrição, nem o log o traz (ADR 0048).
  */
 @QuarkusTest
@@ -63,7 +66,8 @@ class SecretLeakTest extends ResourceTestBase {
   }
 
   /**
-   * WHY: a captura precisa ver pelo menos uma linha, senão a asserção de que o log
+   * WHY: a captura precisa ver pelo menos uma linha, senão a asserção de que o
+   * log
    * não tem o segredo passaria vazia. A falha da remoção gera a linha de erro.
    */
   @Test

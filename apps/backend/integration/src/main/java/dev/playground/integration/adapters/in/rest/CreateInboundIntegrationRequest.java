@@ -6,7 +6,8 @@ import jakarta.validation.constraints.Pattern;
 
 /**
  * O corpo da criação de uma integração de entrada. {@code target} é obrigatório
- * em {@code CREATE_CARD} e proibido em {@code SIGNAL_RUN}; essa regra é do domínio.
+ * em {@code CREATE_CARD} e proibido em {@code SIGNAL_RUN}; essa regra é do
+ * domínio.
  * {@code enabled} faltando liga a integração, como nas inscrições de webhook.
  */
 public record CreateInboundIntegrationRequest(@NotNull String name,

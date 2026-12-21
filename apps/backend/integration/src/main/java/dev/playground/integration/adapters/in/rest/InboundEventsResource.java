@@ -1,27 +1,9 @@
 package dev.playground.integration.adapters.in.rest;
 
-import dev.playground.rest.errors.ErrorResponse;
-
-import dev.playground.integration.core.IntegrationError;
-import dev.playground.integration.core.application.service.AcceptInboundMessage;
-import dev.playground.integration.core.domain.model.InboundAcceptance;
-import dev.playground.integration.core.domain.model.IntegrationId;
-import dev.playground.integration.core.domain.model.WorkspaceId;
-import io.smallrye.mutiny.Uni;
-import io.quarkus.security.Authenticated;
-import io.quarkus.security.identity.SecurityIdentity;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.LinkedHashMap;
-import jakarta.inject.Inject;
-import jakarta.ws.rs.Consumes;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
-import jakarta.ws.rs.core.Response;
 import java.util.Map;
 import java.util.UUID;
+
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
@@ -30,9 +12,28 @@ import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.playground.integration.core.IntegrationError;
+import dev.playground.integration.core.application.service.AcceptInboundMessage;
+import dev.playground.integration.core.domain.model.InboundAcceptance;
+import dev.playground.integration.core.domain.model.IntegrationId;
+import dev.playground.integration.core.domain.model.WorkspaceId;
+import dev.playground.rest.errors.ErrorResponse;
+import io.quarkus.security.Authenticated;
+import io.quarkus.security.identity.SecurityIdentity;
+import io.smallrye.mutiny.Uni;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
 
 /**
  * A entrada externa: um sistema de fora envia um evento com o token de máquina
@@ -81,8 +82,8 @@ public class InboundEventsResource {
       description = "Evento aceito, ou repetição idêntica da mesma chave",
       headers = @Header(name = "X-Request-Id",
           description = "Id da requisição, o mesmo do log"),
-      content = @Content(schema = @Schema(
-          implementation = InboundAcceptanceResponse.class)))
+      content = @Content(
+          schema = @Schema(implementation = InboundAcceptanceResponse.class)))
   @APIResponse(responseCode = "400",
       description = "Chave ausente ou inválida (invalid_input)",
       content = @Content(
@@ -131,7 +132,8 @@ public class InboundEventsResource {
 
   /**
    * WHY: a leitura do corpo é feita aqui, e não pelo Quarkus, para o corpo que
-   * não é objeto JSON sair com o envelope do serviço (invalid_input), e não sem corpo.
+   * não é objeto JSON sair com o envelope do serviço (invalid_input), e não sem
+   * corpo.
    */
   private Map<String, Object> objectBody(String raw) {
     if (raw != null) {

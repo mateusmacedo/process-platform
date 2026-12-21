@@ -4,21 +4,6 @@ import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.integration.adapters.out.identity.CognitoMachineClients;
-import dev.playground.integration.core.domain.model.IdempotencyKey;
-import dev.playground.integration.core.domain.model.IdempotencyReceipt;
-import dev.playground.integration.core.domain.model.InboundDefinition;
-import dev.playground.integration.core.domain.model.InboundIntegration;
-import dev.playground.integration.core.domain.model.InboundKind;
-import dev.playground.integration.core.domain.model.IntegrationId;
-import dev.playground.integration.core.domain.model.PersonId;
-import dev.playground.integration.core.domain.model.WorkspaceId;
-import dev.playground.integration.core.domain.model.MachineClient;
-import dev.playground.integration.persistence.DynamoInboundIntegrations;
-import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.TestProfile;
-import io.restassured.http.ContentType;
-import jakarta.inject.Inject;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -34,10 +19,27 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+
+import dev.playground.integration.adapters.out.identity.CognitoMachineClients;
+import dev.playground.integration.core.domain.model.IdempotencyKey;
+import dev.playground.integration.core.domain.model.IdempotencyReceipt;
+import dev.playground.integration.core.domain.model.InboundDefinition;
+import dev.playground.integration.core.domain.model.InboundIntegration;
+import dev.playground.integration.core.domain.model.InboundKind;
+import dev.playground.integration.core.domain.model.IntegrationId;
+import dev.playground.integration.core.domain.model.MachineClient;
+import dev.playground.integration.core.domain.model.PersonId;
+import dev.playground.integration.core.domain.model.WorkspaceId;
+import dev.playground.integration.persistence.DynamoInboundIntegrations;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.TestProfile;
+import io.restassured.http.ContentType;
+import jakarta.inject.Inject;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
@@ -188,7 +190,9 @@ class FlociInboundEventsTest {
         + integration.id().value() + "/events";
   }
 
-  /** NOTE: o índice do client é eventualmente consistente; a espera é limitada. */
+  /**
+   * NOTE: o índice do client é eventualmente consistente; a espera é limitada.
+   */
   private void awaitActive(String clientId) {
     Awaitility.await("a integração do client " + clientId
         + " não apareceu no índice")

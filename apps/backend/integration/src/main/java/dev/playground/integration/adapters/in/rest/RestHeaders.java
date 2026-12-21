@@ -4,7 +4,8 @@ import dev.playground.integration.core.IntegrationError;
 import dev.playground.integration.core.domain.model.IdempotencyKey;
 
 /**
- * Os cabeçalhos da fronteira HTTP: a revisão do {@code ETag} e do {@code If-Match}
+ * Os cabeçalhos da fronteira HTTP: a revisão do {@code ETag} e do
+ * {@code If-Match}
  * (entre aspas, com ou sem {@code W/}), a {@code Idempotency-Key} e o
  * {@code Location} do recurso criado.
  */

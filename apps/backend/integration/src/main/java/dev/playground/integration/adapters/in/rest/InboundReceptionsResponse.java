@@ -1,10 +1,12 @@
 package dev.playground.integration.adapters.in.rest;
 
-import dev.playground.integration.core.domain.model.InboundReception;
-import dev.playground.integration.core.domain.model.ReceptionPage;
 import java.time.Instant;
 import java.util.List;
+
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import dev.playground.integration.core.domain.model.InboundReception;
+import dev.playground.integration.core.domain.model.ReceptionPage;
 
 /**
  * A página das recepções de uma integração, da mais recente. {@code nextCursor}

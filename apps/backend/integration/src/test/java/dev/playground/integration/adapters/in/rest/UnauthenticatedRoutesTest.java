@@ -2,12 +2,13 @@ package dev.playground.integration.adapters.in.rest;
 
 import static io.restassured.RestAssured.given;
 
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.application.service.Scenario;
 import dev.playground.integration.core.domain.model.WebhookId;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
-import org.junit.jupiter.api.Test;
 
 /**
  * Sem token, cada rota de administração e de entregas responde 401 antes de

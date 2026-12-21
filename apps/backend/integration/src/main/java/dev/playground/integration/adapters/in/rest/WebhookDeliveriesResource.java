@@ -1,6 +1,11 @@
 package dev.playground.integration.adapters.in.rest;
 
-import dev.playground.rest.errors.ErrorResponse;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestQuery;
 
 import dev.playground.integration.core.application.service.ListDeliveries;
 import dev.playground.integration.core.application.service.RedeliverDelivery;
@@ -8,6 +13,7 @@ import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.DeliveryPage;
 import dev.playground.integration.core.domain.model.WebhookId;
 import dev.playground.integration.core.domain.model.WorkspaceId;
+import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
 import jakarta.ws.rs.GET;
@@ -16,13 +22,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestQuery;
 
 /** As entregas de uma inscrição, e o reenvio manual com o mesmo webhook-id. */
 @Path("/v1/workspaces/{workspaceId}/webhooks/{webhookId}")
@@ -49,8 +48,8 @@ public class WebhookDeliveriesResource {
   @APIResponse(responseCode = "403", description = "Sem permissão",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "404",
-      description = "Não existe no workspace", content = @Content(
+  @APIResponse(responseCode = "404", description = "Não existe no workspace",
+      content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   public Uni<DeliveriesResponse> list(@RestPath String workspaceId,
       @RestPath String webhookId, @RestQuery String cursor) {
@@ -67,8 +66,7 @@ public class WebhookDeliveriesResource {
       description = "Tentativa agendada para já, com o mesmo webhook-id",
       content = @Content(
           schema = @Schema(implementation = DeliveryResponse.class)))
-  @APIResponse(responseCode = "400",
-      description = "Falta a Idempotency-Key",
+  @APIResponse(responseCode = "400", description = "Falta a Idempotency-Key",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "403", description = "Sem permissão",

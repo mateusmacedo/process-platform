@@ -6,6 +6,10 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 
+import java.time.Instant;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.integration.core.application.service.Scenario;
 import dev.playground.integration.core.domain.model.DeliveryId;
 import dev.playground.integration.core.domain.model.DeliveryState;
@@ -16,8 +20,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
-import java.time.Instant;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @TestSecurity(user = "p-1")

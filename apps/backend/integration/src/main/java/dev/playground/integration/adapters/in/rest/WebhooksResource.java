@@ -1,6 +1,11 @@
 package dev.playground.integration.adapters.in.rest;
 
-import dev.playground.rest.errors.ErrorResponse;
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
 
 import dev.playground.integration.core.application.service.ChangeWebhook;
 import dev.playground.integration.core.application.service.CreateWebhook;
@@ -8,6 +13,7 @@ import dev.playground.integration.core.application.service.ListWebhooks;
 import dev.playground.integration.core.application.service.RemoveWebhook;
 import dev.playground.integration.core.domain.model.WebhookId;
 import dev.playground.integration.core.domain.model.WorkspaceId;
+import dev.playground.rest.errors.ErrorResponse;
 import io.quarkus.security.Authenticated;
 import io.smallrye.mutiny.Uni;
 import jakarta.validation.Valid;
@@ -21,17 +27,11 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
 
 /**
  * As inscrições de webhook do workspace, administradas por quem tem
- * {@code workspace:manage}. Toda escrita pede {@code Idempotency-Key}; alterar e
+ * {@code workspace:manage}. Toda escrita pede {@code Idempotency-Key}; alterar
+ * e
  * excluir pedem o {@code If-Match} com a revisão lida (ADR 0048).
  */
 @Path("/v1/workspaces/{workspaceId}/webhooks")
@@ -68,9 +68,8 @@ public class WebhooksResource {
   /** 201 com o segredo, uma vez; a repetição com a mesma chave não o devolve. */
   @POST
   @Consumes(MediaType.APPLICATION_JSON)
-  @APIResponse(responseCode = "201",
-      headers = {@Header(ref = RestHeaders.ETAG),
-          @Header(ref = RestHeaders.LOCATION)},
+  @APIResponse(responseCode = "201", headers = {@Header(ref = RestHeaders.ETAG),
+      @Header(ref = RestHeaders.LOCATION)},
       description = "Inscrição criada; o segredo sai só nesta resposta,"
           + " e a repetição com a mesma chave não o devolve",
       content = @Content(
@@ -111,8 +110,7 @@ public class WebhooksResource {
   @PATCH
   @Path("/{webhookId}")
   @Consumes(MediaType.APPLICATION_JSON)
-  @APIResponse(responseCode = "200",
-      headers = @Header(ref = RestHeaders.ETAG),
+  @APIResponse(responseCode = "200", headers = @Header(ref = RestHeaders.ETAG),
       description = "Inscrição alterada, com a revisão nova no ETag",
       content = @Content(
           schema = @Schema(implementation = WebhookResponse.class)))
@@ -122,8 +120,7 @@ public class WebhooksResource {
   @APIResponse(responseCode = "403", description = "Sem permissão",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "404",
-      description = "Não existe no workspace",
+  @APIResponse(responseCode = "404", description = "Não existe no workspace",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
@@ -163,8 +160,7 @@ public class WebhooksResource {
   @APIResponse(responseCode = "403", description = "Sem permissão",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "404",
-      description = "Não existe no workspace",
+  @APIResponse(responseCode = "404", description = "Não existe no workspace",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409", description = "Chave reusada",
@@ -193,7 +189,8 @@ public class WebhooksResource {
   }
 
   /**
-   * WHY: o caminho relativo vai como texto, do jeito das outras rotas da plataforma;
+   * WHY: o caminho relativo vai como texto, do jeito das outras rotas da
+   * plataforma;
    * a URI resolvida pelo runtime sai com o endereço interno, atrás do gateway.
    */
   private static String location(WorkspaceId workspace, WebhookId webhook) {

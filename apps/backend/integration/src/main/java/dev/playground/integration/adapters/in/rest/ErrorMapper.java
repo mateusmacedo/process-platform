@@ -1,16 +1,19 @@
 package dev.playground.integration.adapters.in.rest;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
+
 import dev.playground.integration.core.IntegrationError;
 import dev.playground.rest.errors.ErrorReplies;
 import dev.playground.rest.errors.ErrorResponse;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
-import java.util.ArrayList;
-import java.util.List;
-import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 /**
- * NOTE: traduz o erro de domínio do serviço para o status HTTP. O corpo comum e a
+ * NOTE: traduz o erro de domínio do serviço para o status HTTP. O corpo comum e
+ * a
  * falha inesperada ficam na lib rest-errors (ADR 0034).
  */
 public class ErrorMapper {

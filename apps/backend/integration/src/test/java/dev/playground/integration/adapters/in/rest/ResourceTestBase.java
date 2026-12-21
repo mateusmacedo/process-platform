@@ -2,14 +2,16 @@ package dev.playground.integration.adapters.in.rest;
 
 import static io.restassured.RestAssured.given;
 
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.BeforeEach;
+
 import dev.playground.integration.core.domain.model.IntegrationPermission;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.BeforeEach;
 
 /**
  * O que os testes das rotas dividem: as portas em memória e as permissões da
