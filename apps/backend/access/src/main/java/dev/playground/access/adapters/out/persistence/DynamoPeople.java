@@ -1,5 +1,10 @@
 package dev.playground.access.adapters.out.persistence;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
 import dev.playground.access.config.AccessConfig;
 import dev.playground.access.core.domain.model.ExternalIdentity;
 import dev.playground.access.core.domain.model.Person;
@@ -7,14 +12,11 @@ import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.TableSchema;
+import software.amazon.awssdk.enhanced.dynamodb.model.IgnoreNullsMode;
 import software.amazon.awssdk.enhanced.dynamodb.model.Page;
 import software.amazon.awssdk.enhanced.dynamodb.model.ScanEnhancedRequest;
 import software.amazon.awssdk.enhanced.dynamodb.model.TransactPutItemEnhancedRequest;
@@ -127,7 +129,7 @@ public class DynamoPeople implements People {
   public Uni<Person> updateProfile(Person person) {
     UpdateItemEnhancedRequest<PersonItem> request = UpdateItemEnhancedRequest
         .builder(PersonItem.class).item(PersonItem.profileOf(person))
-        .ignoreNulls(true).build();
+        .ignoreNullsMode(IgnoreNullsMode.MAPS_ONLY).build();
     return Uni.createFrom().completionStage(() -> people.updateItem(request))
         .replaceWith(person).call(() -> linkEmail(person));
   }
@@ -147,7 +149,7 @@ public class DynamoPeople implements People {
   public Uni<Void> confirmFirstLogin(PersonId id) {
     UpdateItemEnhancedRequest<PersonItem> request = UpdateItemEnhancedRequest
         .builder(PersonItem.class).item(PersonItem.firstLoginDoneOf(id))
-        .ignoreNulls(true).build();
+        .ignoreNullsMode(IgnoreNullsMode.MAPS_ONLY).build();
     return Uni.createFrom().completionStage(() -> people.updateItem(request))
         .replaceWithVoid();
   }
@@ -160,7 +162,8 @@ public class DynamoPeople implements People {
   public Uni<Boolean> changeActive(PersonId id, boolean active) {
     UpdateItemEnhancedRequest<PersonItem> request = UpdateItemEnhancedRequest
         .builder(PersonItem.class).item(PersonItem.activeOf(id, active))
-        .ignoreNulls(true).conditionExpression(activeIs(!active)).build();
+        .ignoreNullsMode(IgnoreNullsMode.MAPS_ONLY)
+        .conditionExpression(activeIs(!active)).build();
     return Uni.createFrom().completionStage(() -> people.updateItem(request))
         .replaceWith(true).onFailure(ConditionalCheckFailedException.class)
         .recoverWithItem(false);
