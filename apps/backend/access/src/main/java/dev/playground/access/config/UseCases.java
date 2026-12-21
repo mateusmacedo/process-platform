@@ -1,5 +1,8 @@
 package dev.playground.access.config;
 
+import java.time.Clock;
+import java.util.UUID;
+
 import dev.playground.access.core.application.service.AssignMember;
 import dev.playground.access.core.application.service.CreatePerson;
 import dev.playground.access.core.application.service.CreateRole;
@@ -34,8 +37,6 @@ import dev.playground.access.core.domain.port.out.Workspaces;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
-import java.time.Clock;
-import java.util.UUID;
 
 /**
  * WHY: os casos de uso do núcleo não conhecem CDI; aqui eles são montados à

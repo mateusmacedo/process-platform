@@ -6,6 +6,13 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.adapters.out.persistence.InMemoryRoles;
 import dev.playground.access.core.domain.model.Permission;
 import dev.playground.access.core.domain.model.PersonId;
@@ -20,17 +27,11 @@ import io.quarkus.test.security.oidc.UserInfo;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @TestSecurity(user = "sub-root", roles = "platform-admins")
-@OidcSecurity(
-    claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-        @Claim(key = "sub", value = "sub-root")},
+@OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+    @Claim(key = "sub", value = "sub-root")},
     userinfo = @UserInfo(key = "name", value = "Root"))
 class WorkspaceRoleDeletionTest {
 
@@ -99,9 +100,8 @@ class WorkspaceRoleDeletionTest {
 
   @Test
   @TestSecurity(user = "sub-role-delete-reader")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-role-delete-reader")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-role-delete-reader")},
       userinfo = @UserInfo(key = "name", value = "Leitora"))
   void refusesAMemberWithoutRolesManage() {
     WorkspaceId workspace = newWorkspace();
@@ -119,9 +119,8 @@ class WorkspaceRoleDeletionTest {
   // (ADR 0021, escalada de privilégio).
   @Test
   @TestSecurity(user = "sub-role-delete-manager")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-role-delete-manager")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-role-delete-manager")},
       userinfo = @UserInfo(key = "name", value = "Gestora"))
   void letsAMemberWithRolesManageDeleteARoleWithPermissionsItLacks() {
     WorkspaceId workspace = newWorkspace();

@@ -6,6 +6,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
 import dev.playground.access.adapters.out.persistence.InMemoryMemberships;
 import dev.playground.access.adapters.out.persistence.InMemoryRoles;
 import dev.playground.access.core.domain.model.Membership;
@@ -23,19 +38,6 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.inject.Inject;
-import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.TreeSet;
-import java.util.UUID;
-import java.util.stream.Stream;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * A matriz rota por exigência do {@code access} (ADR 0033; guia
@@ -45,9 +47,8 @@ import org.junit.jupiter.params.provider.MethodSource;
  */
 @QuarkusTest
 @TestSecurity(user = "sub-matrix")
-@OidcSecurity(
-    claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-        @Claim(key = "sub", value = "sub-matrix")},
+@OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+    @Claim(key = "sub", value = "sub-matrix")},
     userinfo = @UserInfo(key = "name", value = "Matriz"))
 class PermissionMatrixTest {
 
@@ -191,9 +192,8 @@ class PermissionMatrixTest {
   @ParameterizedTest(name = "{0}")
   @MethodSource("operations")
   @TestSecurity(user = "sub-matrix-admin", roles = "platform-admins")
-  @OidcSecurity(
-      claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-          @Claim(key = "sub", value = "sub-matrix-admin")},
+  @OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+      @Claim(key = "sub", value = "sub-matrix-admin")},
       userinfo = @UserInfo(key = "name", value = "Matriz Admin"))
   void letsThePlatformAdministratorThroughEveryRoute(String operation) {
     Optional<Set<Permission>> outsider = Optional.empty();

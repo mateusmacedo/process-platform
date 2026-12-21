@@ -1,5 +1,10 @@
 package dev.playground.access.adapters.out.persistence;
 
+import java.util.Comparator;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 import dev.playground.access.core.domain.model.ExternalIdentity;
 import dev.playground.access.core.domain.model.Person;
 import dev.playground.access.core.domain.model.PersonId;
@@ -7,10 +12,6 @@ import dev.playground.access.core.domain.port.out.People;
 import io.quarkus.test.Mock;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.Comparator;
-import java.util.Locale;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /** Substitui o adaptador do DynamoDB nos testes da aplicação. */
 @Mock

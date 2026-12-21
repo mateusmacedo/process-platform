@@ -1,9 +1,10 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.application.service.WorkspaceAccess;
-import dev.playground.access.core.domain.model.Permission;
 import java.util.List;
 import java.util.Set;
+
+import dev.playground.access.core.application.service.WorkspaceAccess;
+import dev.playground.access.core.domain.model.Permission;
 
 public record WorkspaceResponse(String id, String name,
     List<String> permissions) {

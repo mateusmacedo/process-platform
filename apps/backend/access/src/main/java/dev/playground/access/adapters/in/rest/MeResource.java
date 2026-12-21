@@ -1,5 +1,9 @@
 package dev.playground.access.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+
 import dev.playground.access.core.application.service.ListJoinedWorkspaces;
 import dev.playground.access.core.domain.model.Actor;
 import dev.playground.rest.errors.ErrorResponse;
@@ -9,9 +13,6 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 @APIResponse(responseCode = "500", description = "Erro interno",
     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))

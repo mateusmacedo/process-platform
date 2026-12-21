@@ -6,17 +6,19 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.access.core.domain.model.ExternalIdentity;
-import dev.playground.access.core.domain.model.Person;
-import dev.playground.access.core.domain.model.PersonId;
-import dev.playground.access.core.domain.model.Profile;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+
+import dev.playground.access.core.domain.model.ExternalIdentity;
+import dev.playground.access.core.domain.model.Person;
+import dev.playground.access.core.domain.model.PersonId;
+import dev.playground.access.core.domain.model.Profile;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;

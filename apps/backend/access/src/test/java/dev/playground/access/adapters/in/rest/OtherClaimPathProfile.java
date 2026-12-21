@@ -1,7 +1,8 @@
 package dev.playground.access.adapters.in.rest;
 
-import io.quarkus.test.junit.QuarkusTestProfile;
 import java.util.Map;
+
+import io.quarkus.test.junit.QuarkusTestProfile;
 
 /**
  * Configura o serviço para um provedor diferente do Cognito: os grupos em

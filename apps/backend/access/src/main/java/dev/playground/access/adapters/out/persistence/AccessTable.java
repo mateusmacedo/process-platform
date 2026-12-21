@@ -1,5 +1,10 @@
 package dev.playground.access.adapters.out.persistence;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.ExternalIdentity;
 import dev.playground.access.core.domain.model.PersonId;
@@ -7,10 +12,6 @@ import dev.playground.access.core.domain.model.Workspace;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.function.Function;
 import software.amazon.awssdk.core.async.SdkPublisher;
 import software.amazon.awssdk.enhanced.dynamodb.Expression;
 import software.amazon.awssdk.enhanced.dynamodb.Key;

@@ -6,12 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import dev.playground.access.config.AccessConfig;
 import java.util.List;
 import java.util.Optional;
+
 import org.jose4j.jwt.JwtClaims;
 import org.jose4j.jwt.consumer.JwtContext;
 import org.junit.jupiter.api.Test;
+
+import dev.playground.access.config.AccessConfig;
 
 class AccessTokenClaimsTest {
 

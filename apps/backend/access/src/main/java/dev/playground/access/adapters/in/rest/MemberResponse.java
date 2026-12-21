@@ -1,9 +1,10 @@
 package dev.playground.access.adapters.in.rest;
 
-import dev.playground.access.core.application.service.WorkspaceMember;
-import dev.playground.access.core.domain.model.RoleId;
 import java.util.List;
 import java.util.Locale;
+
+import dev.playground.access.core.application.service.WorkspaceMember;
+import dev.playground.access.core.domain.model.RoleId;
 
 /**
  * NOTE: {@code name} e {@code email} são os que o provedor de identidade

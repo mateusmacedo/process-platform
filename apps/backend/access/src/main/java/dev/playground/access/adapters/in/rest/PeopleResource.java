@@ -1,5 +1,12 @@
 package dev.playground.access.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.ResponseStatus;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestQuery;
+
 import dev.playground.access.core.application.service.CreatePerson;
 import dev.playground.access.core.application.service.DeactivatePerson;
 import dev.playground.access.core.application.service.ReactivatePerson;
@@ -17,12 +24,6 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.ResponseStatus;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestQuery;
 
 /**
  * NOTE: quem pode buscar, criar, desativar e reativar pessoas é decidido pelo
@@ -72,9 +73,8 @@ public class PeopleResource {
   }
 
   @APIResponse(responseCode = "201", description = "Pessoa criada",
-      content = @Content(
-          schema = @Schema(
-              implementation = PeopleResponse.PersonResponse.class)))
+      content = @Content(schema = @Schema(
+          implementation = PeopleResponse.PersonResponse.class)))
   @APIResponse(responseCode = "400", description = "Entrada inválida",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))

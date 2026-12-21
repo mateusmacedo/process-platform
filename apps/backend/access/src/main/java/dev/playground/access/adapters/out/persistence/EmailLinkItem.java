@@ -1,7 +1,8 @@
 package dev.playground.access.adapters.out.persistence;
 
-import dev.playground.access.core.domain.model.PersonId;
 import java.util.Locale;
+
+import dev.playground.access.core.domain.model.PersonId;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;

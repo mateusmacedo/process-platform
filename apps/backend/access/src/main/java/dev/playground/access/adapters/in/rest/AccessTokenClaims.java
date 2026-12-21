@@ -1,11 +1,13 @@
 package dev.playground.access.adapters.in.rest;
 
+import java.util.Optional;
+
+import org.jose4j.jwt.consumer.JwtContext;
+import org.jose4j.jwt.consumer.Validator;
+
 import dev.playground.access.config.AccessConfig;
 import io.quarkus.arc.Unremovable;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.Optional;
-import org.jose4j.jwt.consumer.JwtContext;
-import org.jose4j.jwt.consumer.Validator;
 
 /**
  * Os claims do access token que o serviço exige, com nome e valor vindos da

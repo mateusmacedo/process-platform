@@ -1,12 +1,5 @@
 package dev.playground.access.adapters.out.identity;
 
-import dev.playground.access.core.AccessError;
-import dev.playground.access.core.domain.model.ExternalIdentity;
-import dev.playground.access.core.domain.model.Profile;
-import dev.playground.access.core.domain.port.out.IdentityAdministration;
-import io.quarkus.test.Mock;
-import io.smallrye.mutiny.Uni;
-import jakarta.enterprise.context.ApplicationScoped;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -15,6 +8,14 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
+
+import dev.playground.access.core.AccessError;
+import dev.playground.access.core.domain.model.ExternalIdentity;
+import dev.playground.access.core.domain.model.Profile;
+import dev.playground.access.core.domain.port.out.IdentityAdministration;
+import io.quarkus.test.Mock;
+import io.smallrye.mutiny.Uni;
+import jakarta.enterprise.context.ApplicationScoped;
 
 /** Substitui o adaptador do Cognito nos testes da aplicação. */
 @Mock

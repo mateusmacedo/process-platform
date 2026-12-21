@@ -1,8 +1,9 @@
 package dev.playground.access.adapters.in.rest;
 
+import java.util.List;
+
 import dev.playground.access.core.domain.model.Person;
 import dev.playground.access.core.domain.port.out.People;
-import java.util.List;
 
 /** Uma página da busca de pessoas; {@code nextCursor} é nulo na última. */
 public record PeopleResponse(List<PersonResponse> items, String nextCursor) {

@@ -12,6 +12,13 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.adapters.out.persistence.InMemoryRoles;
 import dev.playground.access.adapters.out.persistence.InMemoryWorkspaces;
 import dev.playground.access.core.AccessError;
@@ -24,17 +31,11 @@ import io.quarkus.test.security.oidc.UserInfo;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.Test;
 
 @QuarkusTest
 @TestSecurity(user = "sub-root", roles = "platform-admins")
-@OidcSecurity(
-    claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
-        @Claim(key = "sub", value = "sub-root")},
+@OidcSecurity(claims = {@Claim(key = "iss", value = AccessSeeds.ISSUER),
+    @Claim(key = "sub", value = "sub-root")},
     userinfo = @UserInfo(key = "name", value = "Root"))
 class WorkspacesResourceTest {
 
