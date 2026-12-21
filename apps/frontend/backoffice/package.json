@@ -8,7 +8,18 @@
     "tags": [
       "scope:backoffice",
       "type:app"
-    ]
+    ],
+    "targets": {
+      "dev": {
+        "continuous": false,
+        "cache": false,
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "{workspaceRoot}",
+          "command": "pnpm nx run infra-local-backoffice:apply && pnpm nx run infra-local-backoffice:smoke"
+        }
+      }
+    }
   },
   "dependencies": {
     "@coreui/coreui": "5.9.1",
