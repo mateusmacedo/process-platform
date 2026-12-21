@@ -9,7 +9,9 @@
         "{projectRoot}/**/*.go",
         "{projectRoot}/go.mod",
         "{projectRoot}/go.sum",
-        { "runtime": "go version" },
+        {
+          "runtime": "go version"
+        },
         "{projectRoot}/openapi/openapi.yaml",
         "{workspaceRoot}/apps/backend/board/openapi/openapi.yaml",
         "{workspaceRoot}/apps/backend/process/openapi/openapi.yaml",
@@ -17,7 +19,26 @@
         "{workspaceRoot}/apps/backend/task/openapi/openapi.yaml",
         "{workspaceRoot}/apps/backend/integration/openapi/openapi.yaml"
       ],
-      "options": { "command": "go test -race -cover -count=1 ./..." }
+      "options": {
+        "command": "go test -race -cover -count=1 ./..."
+      }
+    },
+    "docker:build": {
+      "executor": "nx:run-commands",
+      "dependsOn": [],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "bash tools/container/image.sh build {projectName} {projectRoot}/Dockerfile"
+      }
+    },
+    "docker:push-floci": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["docker:build"],
+      "options": {
+        "cwd": "{workspaceRoot}",
+        "command": "bash tools/container/image.sh push-floci {projectName}"
+      }
     },
     "serve": {
       "executor": "nx:run-commands",
