@@ -80,3 +80,10 @@ Cada entrada traz a questão, as opções com o que cada uma ganha e perde, a es
 - **Opções**: 1) três provas além do HEAD real: uma worktree de rascunho a partir da `origin/main`, com um commit só em `docs/`, rodando o script novo pelo caminho absoluto; uma sonda local, não enviada, com uma fonte e um teste TypeScript e uma classe Java, analisada com o número do PR #57; e uma sonda só de `infra/`, para o `sonar.tests` vazio; depois, o HEAD real, analisado por último, para o `check-pull-request.sh`; ganha: cada critério de aceite com evidência, inclusive a contagem de arquivos indexados; perde: duas análises a mais no SonarQube Cloud, substituídas pela do HEAD real. 2) só o HEAD real; perde: os critérios de aceite sem prova.
 - **Escolhida**: 1.
 - **Fonte**: critérios de aceite da issue #57.
+
+### Onde rodar a prova só de documentação (20/12/2026, 21:16)
+
+- **Questão**: a worktree de rascunho, prevista em "Como validar", não tem `node_modules`, e o `pre-commit` (`pnpm exec biome check --staged`, `lefthook.yml`) precisa dele para o commit de documentação da prova.
+- **Opções**: 1) uma branch local temporária a partir da `origin/main` na própria worktree da #57, com o script novo copiado para o scratchpad da sessão e rodado de lá; ganha: o commit passa pelos hooks, sem instalar dependências; perde: a worktree troca de branch durante a prova (a árvore está limpa e commitada). 2) instalar as dependências na worktree de rascunho; perde: uma instalação inteira para um commit de uma linha. 3) commit sem os hooks; perde: contorna o hook, o que o `AGENTS.md` proíbe.
+- **Escolhida**: 1. A branch temporária é apagada depois da prova, com o SHA anotado aqui.
+- **Fonte**: `lefthook.yml` (`pre-commit`); `git status --short` vazio na worktree da #57.
