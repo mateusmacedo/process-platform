@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Roda na máquina a análise que o `sonar.yml` faz no CI, para a esteira só
-# confirmar (rule `local-ci-first`): os testes com cobertura de todos os
-# projetos, a análise da branch atual como PR no SonarQube Cloud e a
-# conferência das metas no commit analisado (check-pull-request.sh).
+# Análise do Sonar na máquina, só sobre o delta da entrega (rule `local-ci-first`,
+# 20/12/2026): testes com cobertura dos projetos afetados, análise dos arquivos
+# alterados desde a `origin/main` como PR no SonarQube Cloud e conferência das
+# metas no commit (check-pull-request.sh). A análise completa é do CI. Sem
+# arquivo do delta no `sonar.sources`, diz por quê e sai com sucesso.
+
 # WHY: o plano gratuito do SonarQube Cloud só deixa ler a análise da `main` e
 # a de PR; a de outra branch é recusada ("not allowed to access data from non
 # main branches", 16/12/2026), e o PR precisa existir no GitHub ("Could not
@@ -18,6 +20,7 @@ set -euo pipefail
 
 readonly token_file="${HOME}/.config/sonar/token"
 readonly host="${SONAR_HOST_URL:-https://sonarcloud.io}"
+readonly properties_file="sonar-project.properties"
 readonly minimum_go_coverage=90
 # WHY: o heavy-run limita cada comando a 4 GB; sem teto, a JVM do scanner e o
 # Node da análise de JavaScript e TypeScript passam disso juntos (15/12/2026).
@@ -46,13 +49,34 @@ require_committed_tree() {
   fi
 }
 
+# NOTE: as pastas de uma propriedade do sonar-project.properties, uma por linha.
+property_directories() {
+  local key="$1"
+  awk -F= -v key="${key}" '$1 == key { print $2 }' "${properties_file}" | tr ',' '\n'
+}
+
+# NOTE: o delta dentro das pastas dadas, separado por vírgula; arquivo apagado
+# fica fora, porque não há o que analisar nele.
+delta_within() {
+  local base="$1"
+  shift
+  git diff --name-only --diff-filter=d "${base}" HEAD -- "$@" | paste -sd, -
+}
+
+count_files() {
+  local files="$1"
+  tr ',' '\n' <<<"${files}" | grep -c .
+}
+
 projects_with_tests() {
   pnpm exec nx show projects --withTarget test "$@" --json | jq -r 'join(",")'
 }
 
+# NOTE: o `test` do Gradle compila o projeto e as dependências dele, o bytecode
+# que a análise dos arquivos do delta precisa; sem projeto Java afetado, nada do
+# Gradle roda.
 run_java_tests() {
   local projects="$1"
-  ./gradlew --no-daemon classes testClasses
   if [[ -z "${projects}" ]]; then
     return
   fi
@@ -90,19 +114,26 @@ run_typescript_tests() {
 
 # WHY: o Vitest grava no lcov os caminhos relativos ao projeto, e o SonarQube
 # os resolve a partir da raiz do repositório (o mesmo ajuste do `sonar.yml`).
+# Só os relatórios gravados nesta execução: os dos projetos fora do delta são
+# de execuções antigas e já têm o prefixo.
 anchor_lcov_paths() {
+  local since="$1"
   local report root
-  find apps packages tools -path '*/test-output/vitest/coverage/lcov.info' | while read -r report; do
+  find apps packages tools -path '*/test-output/vitest/coverage/lcov.info' -newermt "@${since}" | while read -r report; do
     root="${report%/test-output/vitest/coverage/lcov.info}"
     sed -i "s#^SF:\([^/]\)#SF:${root}/\1#" "${report}"
   done
 }
 
+# WHY: os arquivos do delta substituem as pastas do `sonar.sources` e do
+# `sonar.tests`; o `sonar.exclusions` e o `sonar.test.inclusions` do
+# sonar-project.properties seguem separando fonte de teste. Com o delta só em
+# `infra/`, fora das pastas de teste, o `sonar.tests` vai vazio, sem teste.
 # WHY: na máquina há worktrees em `.claude/worktrees` e restos em `tmp/`, que o
 # checkout do CI não tem; sem a lista, a análise de TypeScript abre os
 # tsconfig deles (106 em 16/12/2026) e estoura a memória.
 analyze() {
-  local branch="$1" pull_request="$2"
+  local branch="$1" pull_request="$2" sources="$3" tests="$4"
   local binaries test_binaries libraries go_reports tsconfigs
   binaries="$(find apps -type d -path '*/build/classes/java/main' | sort | paste -sd, -)"
   test_binaries="$(find apps -type d -path '*/build/classes/java/test' | sort | paste -sd, -)"
@@ -111,6 +142,8 @@ analyze() {
   tsconfigs="$(git ls-files -- ':(glob)**/tsconfig.json' | paste -sd, -)"
   SONAR_SCANNER_JAVA_OPTS="${scanner_heap}" sonar-scanner \
     -Dsonar.host.url="${host}" \
+    -Dsonar.sources="${sources}" \
+    -Dsonar.tests="${tests}" \
     -Dsonar.javascript.node.maxspace="${node_max_space_mb}" \
     -Dsonar.pullrequest.key="${pull_request}" \
     -Dsonar.pullrequest.branch="${branch}" \
@@ -173,20 +206,35 @@ main() {
     shift
   done
   cd "$(git rev-parse --show-toplevel)"
-  load_token
   require_committed_tree
+  refresh_main
+  local base source_directories=() test_directories=() sources tests
+  base="$(git merge-base origin/main HEAD)"
+  mapfile -t source_directories < <(property_directories sonar.sources)
+  mapfile -t test_directories < <(property_directories sonar.tests)
+  sources="$(delta_within "${base}" "${source_directories[@]}")"
+  if [[ -z "${sources}" ]]; then
+    echo "Sem escopo para a análise local: nenhum arquivo alterado desde ${base:0:9} está em ${source_directories[*]} (sonar.sources). A análise completa fica com o CI."
+    return
+  fi
+  tests="$(delta_within "${base}" "${test_directories[@]}")"
+  load_token
   export NX_DAEMON=false GRADLE_OPTS=-Dorg.gradle.daemon=false
+  local affected=(--affected "--base=${base}" --head=HEAD)
   local branch revision java go typescript
   branch="$(git rev-parse --abbrev-ref HEAD)"
   revision="$(git rev-parse HEAD)"
-  java="$(projects_with_tests -p 'tag:stack:java')"
-  go="$(projects_with_tests -p 'tag:stack:go')"
-  typescript="$(projects_with_tests -p '*' '!tag:stack:java' '!tag:stack:go' '!tag:scope:infra')"
+  java="$(projects_with_tests "${affected[@]}" -p 'tag:stack:java')"
+  go="$(projects_with_tests "${affected[@]}" -p 'tag:stack:go')"
+  typescript="$(projects_with_tests "${affected[@]}" -p '*' '!tag:stack:java' '!tag:stack:go' '!tag:scope:infra')"
+  echo "Delta desde ${base:0:9}: $(count_files "${sources}") arquivo(s) nas pastas do sonar.sources; testes de java=[${java}] go=[${go}] typescript=[${typescript}]."
   if [[ "${mode}" != "analysis-only" ]]; then
+    local tests_started
+    tests_started="$(date +%s)"
     run_java_tests "${java}"
     run_go_tests "${go}"
     run_typescript_tests "${typescript}"
-    anchor_lcov_paths
+    anchor_lcov_paths "${tests_started}"
   fi
   if [[ -z "${pull_request}" ]]; then
     pull_request="$(pull_request_of_branch)"
@@ -195,8 +243,7 @@ main() {
     echo "Sem PR para esta branch: informe a chave com --pull-request." >&2
     exit 1
   fi
-  refresh_main
-  analyze "${branch}" "${pull_request}"
+  analyze "${branch}" "${pull_request}" "${sources}" "${tests}"
   bash tools/sonar/check-pull-request.sh "${pull_request}" "${revision}"
 }
 
