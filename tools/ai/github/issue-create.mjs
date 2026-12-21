@@ -30,7 +30,7 @@ const OPTIONS = {
 
 export const USAGE = String.raw`Uso: node tools/ai/github/issue-create.mjs \
   --title "<título>" --body-file <arquivo.md> --type <label de tipo> \
-  --area <area:...> [--area <area:...>] --milestone "<NN Nome>" \
+  --area <area:...> [--area <area:...>] --milestone "<NN Nome ou tema>" \
   --priority <${PRIORITIES.join('|')}> --estimate <número> \
   [--status "<${STATUSES.join('|')}>"] [--parent <n>] [--blocked-by <n> ...] [--dry-run]
 
@@ -64,7 +64,7 @@ function fieldProblems(values) {
   }
   if (!values.milestone?.trim()) {
     problems.push(
-      'falta --milestone (a entrega em que o trabalho nasceu, `NN Nome`)',
+      'falta --milestone (a entrega em que o trabalho nasceu, `NN Nome`, ou, sem entrega em andamento, a milestone do tema)',
     );
   }
   if (!PRIORITIES.includes(values.priority)) {
