@@ -3,17 +3,19 @@ package dev.playground.task.persistence;
 import static dev.playground.task.persistence.MockedDynamo.NOW;
 import static dev.playground.task.persistence.MockedDynamo.await;
 import static dev.playground.task.persistence.TaskSamples.ANA;
-import static dev.playground.task.persistence.TaskSamples.TASK;
 import static dev.playground.task.persistence.TaskSamples.STORED;
+import static dev.playground.task.persistence.TaskSamples.TASK;
 import static dev.playground.task.persistence.TaskSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.task.core.domain.model.IdempotencyKey;
 import java.time.Instant;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.task.core.domain.model.IdempotencyKey;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 class DynamoReceiptsTest {

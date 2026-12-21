@@ -1,14 +1,15 @@
 package dev.playground.task.persistence;
 
-import dev.playground.task.core.TaskError;
-import dev.playground.task.core.domain.model.TaskState;
-import dev.playground.task.core.domain.model.WorkspaceId;
-import dev.playground.task.core.domain.port.out.Tasks;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+
+import dev.playground.task.core.TaskError;
+import dev.playground.task.core.domain.model.TaskState;
+import dev.playground.task.core.domain.model.WorkspaceId;
+import dev.playground.task.core.domain.port.out.Tasks;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 

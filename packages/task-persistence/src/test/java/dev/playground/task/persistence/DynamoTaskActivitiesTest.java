@@ -9,12 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.task.core.TaskError;
-import dev.playground.task.core.domain.model.Actor;
-import dev.playground.task.core.domain.model.TaskActivity;
-import dev.playground.task.core.domain.model.TaskFact.TaskClaimed;
-import dev.playground.task.core.domain.model.TaskFact.TaskOpened;
-import dev.playground.task.core.domain.port.out.TaskActivities;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -22,7 +16,15 @@ import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.task.core.TaskError;
+import dev.playground.task.core.domain.model.Actor;
+import dev.playground.task.core.domain.model.TaskActivity;
+import dev.playground.task.core.domain.model.TaskFact.TaskClaimed;
+import dev.playground.task.core.domain.model.TaskFact.TaskOpened;
+import dev.playground.task.core.domain.port.out.TaskActivities;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;

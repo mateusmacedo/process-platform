@@ -2,6 +2,7 @@ package dev.playground.task.persistence;
 
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.task.core.domain.model.TaskFact;
 import dev.playground.task.core.domain.model.TaskFact.TaskAssigned;
 import dev.playground.task.core.domain.model.TaskFact.TaskBlocked;
@@ -9,10 +10,10 @@ import dev.playground.task.core.domain.model.TaskFact.TaskClaimed;
 import dev.playground.task.core.domain.model.TaskFact.TaskClosed;
 import dev.playground.task.core.domain.model.TaskFact.TaskDecided;
 import dev.playground.task.core.domain.model.TaskFact.TaskExpired;
+import dev.playground.task.core.domain.model.TaskFact.TaskInherited;
 import dev.playground.task.core.domain.model.TaskFact.TaskOpened;
 import dev.playground.task.core.domain.model.TaskFact.TaskReleased;
 import dev.playground.task.core.domain.model.TaskFact.TaskReopened;
-import dev.playground.task.core.domain.model.TaskFact.TaskInherited;
 import dev.playground.task.core.domain.model.TaskFact.TaskSuperseded;
 import dev.playground.task.core.domain.model.TaskFact.TaskUnclaimed;
 

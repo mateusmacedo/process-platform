@@ -1,5 +1,12 @@
 package dev.playground.task.persistence;
 
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import dev.playground.outbox.MetricLines;
+import dev.playground.outbox.TransactionActions;
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.Change;
 import dev.playground.task.core.domain.model.CommandContext;
@@ -11,16 +18,10 @@ import dev.playground.task.core.domain.model.TaskFact;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import dev.playground.task.core.domain.port.out.Tasks;
-import dev.playground.outbox.MetricLines;
-import dev.playground.outbox.TransactionActions;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;

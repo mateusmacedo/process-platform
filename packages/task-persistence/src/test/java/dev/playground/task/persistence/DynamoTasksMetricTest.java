@@ -4,21 +4,24 @@ import static dev.playground.task.persistence.MockedDynamo.await;
 import static dev.playground.task.persistence.TaskSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.outbox.MetricLines;
-import dev.playground.task.core.domain.model.Actor;
-import dev.playground.task.core.domain.model.Change;
-import dev.playground.task.core.domain.model.CommandContext;
-import dev.playground.task.core.domain.model.TaskFact;
-import dev.playground.task.core.domain.model.TaskFact.TaskDecided;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.playground.outbox.MetricLines;
+import dev.playground.task.core.domain.model.Actor;
+import dev.playground.task.core.domain.model.Change;
+import dev.playground.task.core.domain.model.CommandContext;
+import dev.playground.task.core.domain.model.TaskFact;
+import dev.playground.task.core.domain.model.TaskFact.TaskDecided;
 
 class DynamoTasksMetricTest {
 

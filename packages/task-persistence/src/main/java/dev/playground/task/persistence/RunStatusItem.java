@@ -3,14 +3,15 @@ package dev.playground.task.persistence;
 import static dev.playground.task.persistence.TaskTable.number;
 import static dev.playground.task.persistence.TaskTable.text;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.task.core.domain.model.Revision;
 import dev.playground.task.core.domain.model.RunId;
 import dev.playground.task.core.domain.model.RunPause;
 import dev.playground.task.core.domain.model.RunStatus;
 import dev.playground.task.core.domain.model.WorkspaceId;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 

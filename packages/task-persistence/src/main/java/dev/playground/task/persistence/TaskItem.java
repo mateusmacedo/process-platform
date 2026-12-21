@@ -3,6 +3,11 @@ package dev.playground.task.persistence;
 import static dev.playground.task.persistence.TaskTable.number;
 import static dev.playground.task.persistence.TaskTable.text;
 
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.task.core.domain.model.ActivationId;
 import dev.playground.task.core.domain.model.BoardId;
 import dev.playground.task.core.domain.model.CardId;
@@ -17,10 +22,6 @@ import dev.playground.task.core.domain.model.TaskClaim;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskState;
 import dev.playground.task.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

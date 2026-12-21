@@ -1,15 +1,17 @@
 package dev.playground.task.persistence;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import dev.playground.task.core.domain.model.Decided;
-import dev.playground.task.core.domain.model.TaskDecision;
-import dev.playground.task.core.domain.model.TaskForm;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import dev.playground.task.core.domain.model.Decided;
+import dev.playground.task.core.domain.model.TaskDecision;
+import dev.playground.task.core.domain.model.TaskForm;
 
 /**
  * As partes aninhadas da tarefa, gravadas como texto JSON no item dela: o
