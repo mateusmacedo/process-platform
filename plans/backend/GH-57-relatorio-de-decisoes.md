@@ -92,3 +92,10 @@ Cada entrada traz a questão, as opções com o que cada uma ganha e perde, a es
 
 - **Só documentação** (20/12/2026, 21:07): branch temporária `docs/GH-57-probe-docs-only` (`bbe10e015`, apagada depois), um commit em `docs/README.md` sobre a `origin/main`, e o script novo rodado de uma cópia no scratchpad: saiu com 0 e "Sem escopo para a análise local: nenhum arquivo alterado desde 312d5bffd está em apps infra packages tools (sonar.sources)". No trace (`bash -x`), rodaram o `require_committed_tree`, o `refresh_main` e o `git diff --name-only --diff-filter=d <merge-base> HEAD -- apps infra packages tools`, e nenhuma chamada ao `load_token`, ao `pnpm`, ao `sonar-scanner` nem ao `gh`.
 - **Esteira local antes do push** (20/12/2026, 21:07 a 21:09, um alvo por vez, pela trava e pelo `heavy-run`): `pnpm format:check`, `pnpm nx sync:check`, `pnpm nx affected -t lint`, `-t typecheck`, `-t test` e `-t build` com saída 0; `gofmt -l` sem arquivo; `node tools/ai/check-instructions.mjs` ok; `pr-create.mjs --dry-run` ok (labels `Tooling`, `area:tooling` e `area:ci`, milestone `Transversal`).
+
+### Arquivos da sonda de código (20/12/2026, 21:13)
+
+- **Questão**: que fonte e que teste usar na sonda local, para a prova mostrar os testes só dos afetados e os sensores de Java e TypeScript sem rodar metade do repositório.
+- **Opções**: 1) `apps/backend/access/consumer/.../ConsumerConfig.java` (afeta só o `access-consumer`) e o par `tools/serverless/src/core/plugin-options.ts` e `plugin-options.spec.ts` (afeta só o `nx-serverless`), com uma linha de comentário em cada um, numa branch local `test/GH-57-probe-code`, analisada com o número do PR #60; ganha: um projeto de cada linguagem, com testes curtos; perde: nada. 2) uma lib usada por muitos (`outbox`, 16 afetados); perde: a prova vira uma rodada longa de testes sem informação nova.
+- **Escolhida**: 1. A análise do HEAD real do PR #60 vem por último e substitui a da sonda no SonarQube Cloud.
+- **Fonte**: `nx show projects --affected --files=<arquivo> --withTarget test` para cada candidato.
