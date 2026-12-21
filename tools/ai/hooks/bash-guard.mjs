@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Hook `PreToolUse` do Claude Code (ferramenta Bash) do projeto. Nega o que as
- * rules `github-tracking` e `agent-orchestration` proíbem: criar issue ou PR
- * fora dos scripts de `tools/ai/github/`, pular o cache do Nx, deixar o daemon
- * do Gradle no ar e esperar processo com `pgrep -f` num laço.
+ * rules `github-tracking`, `agent-orchestration` e `floci-only` proíbem: criar
+ * issue ou PR fora dos scripts de `tools/ai/github/`, pular o cache do Nx,
+ * deixar o daemon do Gradle no ar, esperar processo com `pgrep -f` num laço e
+ * subir servidor fora do Floci.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -24,6 +25,10 @@ export const REASONS = {
     'Espere pela notificação da tarefa em segundo plano ou por uma linha conhecida num log, com tempo ' +
     "limite (ex.: `timeout 600 sh -c 'until grep -q PRONTO saida.log; do sleep 2; done'`): o `pgrep -f` " +
     'acha a linha de comando do próprio laço e ele nunca termina (rule agent-orchestration).',
+  hostServer:
+    'Nada sobe no host nem no Docker do host: toda a infraestrutura sobe no Floci (rule floci-only, ADR 0050). ' +
+    'O painel e o BFF sobem por `pnpm nx dev backoffice`, as APIs por `pnpm nx deploy <projeto>` e os workers ' +
+    'por `pnpm nx docker:run <projeto>`; a CLI de uso único roda com `docker run --rm`.',
 };
 
 const SEPARATOR = Symbol('separator');
@@ -60,6 +65,32 @@ const GRADLE_LOCK_FLAGS = new Set(['--write-locks', '--update-locks']);
 const GRADLE_DAEMON_SAFE = new Set(['--no-daemon', '--stop']);
 const WAIT_LOOPS = new Set(['until', 'while']);
 const SKIP_NX_CACHE = '--skip-nx-cache';
+const PACKAGE_RUNNERS = new Set([
+  'pnpm',
+  'npx',
+  'yarn',
+  'npm',
+  'bunx',
+  'exec',
+  'dlx',
+]);
+const SHELL_KEYWORDS = new Set([
+  'if',
+  'then',
+  'else',
+  'elif',
+  'do',
+  'while',
+  'until',
+  '!',
+  '{',
+]);
+const NX_TARGET_FLAGS = new Set(['-t', '--target', '--targets']);
+const QUARKUS_HOST_TASKS = new Set([
+  'quarkusdev',
+  'quarkusrun',
+  'quarkusremotedev',
+]);
 
 function readQuoted(text, start, quote) {
   let value = '';
@@ -257,6 +288,146 @@ function skipsNxCache(words) {
   );
 }
 
+function invocation(words) {
+  let index = 0;
+  while (
+    index < words.length &&
+    (SHELL_KEYWORDS.has(words[index]) || PACKAGE_RUNNERS.has(words[index]))
+  ) {
+    index += 1;
+  }
+  return words.slice(index);
+}
+
+function nxTargetsFromFlags(args) {
+  const targets = [];
+  let collecting = false;
+  for (const arg of args) {
+    const [flag, inline] = arg.split('=');
+    if (NX_TARGET_FLAGS.has(flag)) {
+      collecting = true;
+      if (inline !== undefined) targets.push(...inline.split(','));
+    } else if (arg.startsWith('-')) {
+      collecting = false;
+    } else if (collecting) {
+      targets.push(...arg.split(','));
+    }
+  }
+  return targets;
+}
+
+function runsNxTarget(program, args, target) {
+  if (program !== 'nx') return false;
+  if (args[0] === target) return true;
+  if (args.some((arg) => arg.split(':')[1] === target)) return true;
+  return nxTargetsFromFlags(args).includes(target);
+}
+
+function isQuarkusHostTask(arg) {
+  const task = arg.slice(arg.lastIndexOf(':') + 1).toLowerCase();
+  return QUARKUS_HOST_TASKS.has(task);
+}
+
+function runsQuarkusOnHost(program, args) {
+  if (program === 'quarkus') return args[0] === 'dev';
+  const runsTasks = program === 'nx' || GRADLE_PROGRAMS.has(program);
+  return runsTasks && args.some(isQuarkusHostTask);
+}
+
+function runsServerlessInvokeLocal(program, args) {
+  const isServerless = program === 'serverless' || program === 'sls';
+  return isServerless && args[0] === 'invoke' && args[1] === 'local';
+}
+
+function isRemovedOnExit(arg) {
+  return arg === '--rm' || arg.startsWith('--rm=');
+}
+
+function runsDockerWithoutRm(program, args) {
+  if (program !== 'docker') return false;
+  const runs =
+    args[0] === 'run' || (args[0] === 'container' && args[1] === 'run');
+  return runs && !args.some(isRemovedOnExit);
+}
+
+const HOST_SERVER_CHECKS = [
+  {
+    id: 'nextDev',
+    reason:
+      '`next dev` sobe o painel no host; no ambiente local ele roda no Floci, por `pnpm nx dev backoffice`',
+    matches: (program, args) => program === 'next' && args[0] === 'dev',
+  },
+  {
+    id: 'nextStart',
+    reason:
+      '`next start` sobe o painel no host; fora do CI ele roda no Floci, por `pnpm nx dev backoffice`',
+    matches: (program, args) => program === 'next' && args[0] === 'start',
+  },
+  {
+    id: 'nxServe',
+    reason:
+      '`nx serve` (o alvo `serve`) sobe um serviço no host; as APIs rodam na Lambda do Floci (`pnpm nx deploy <projeto>`) e os workers, em container no Floci (`pnpm nx docker:run <projeto>`)',
+    matches: (program, args) => runsNxTarget(program, args, 'serve'),
+  },
+  {
+    id: 'nxStart',
+    reason:
+      'os alvos `start` e `serve-static` do painel sobem o Next no host; são do CI (o e2e no runner, sem Floci), e na máquina o painel sobe no Floci, por `pnpm nx dev backoffice`',
+    matches: (program, args) =>
+      runsNxTarget(program, args, 'start') ||
+      runsNxTarget(program, args, 'serve-static'),
+  },
+  {
+    id: 'invokeLocal',
+    reason:
+      '`serverless invoke local` (o alvo `invoke-local`) roda a função no host; ela roda na Lambda do Floci, por `pnpm nx deploy <projeto>`',
+    matches: (program, args) =>
+      runsNxTarget(program, args, 'invoke-local') ||
+      runsServerlessInvokeLocal(program, args),
+  },
+  {
+    id: 'quarkusHost',
+    reason:
+      '`quarkusDev`, `quarkusRun`, `quarkusRemoteDev` e `quarkus dev` sobem o Quarkus no host; a API roda na Lambda do Floci (`pnpm nx deploy <projeto>`) e o worker, em container no Floci (`pnpm nx docker:run <projeto>`)',
+    matches: runsQuarkusOnHost,
+  },
+  {
+    id: 'goRun',
+    reason:
+      '`go run ./cmd/...` sobe um serviço Go no host; ele roda na Lambda do Floci (`pnpm nx deploy <projeto>`) ou, sendo worker, em container no Floci (`pnpm nx docker:run <projeto>`)',
+    matches: (program, args) =>
+      program === 'go' &&
+      args[0] === 'run' &&
+      args.slice(1).some((arg) => arg.includes('cmd/')),
+  },
+  {
+    id: 'javaJar',
+    reason:
+      '`java -jar` do `quarkus-run.jar` sobe a API no host; ela roda na Lambda do Floci, por `pnpm nx deploy <projeto>`',
+    matches: (program, args) =>
+      program === 'java' && args.some((arg) => arg.endsWith('quarkus-run.jar')),
+  },
+  {
+    id: 'dockerRun',
+    reason:
+      '`docker run` sem `--rm` deixa um container no Docker do host; ali só roda a CLI de uso único, com `--rm`, e o worker sobe no Floci por `pnpm nx docker:run <projeto>`',
+    matches: runsDockerWithoutRm,
+  },
+];
+
+/**
+ * @returns {{ id: string, reason: string } | null} o padrão de servidor no host
+ * que o comando (lista de palavras a partir do programa) casa, ou null
+ */
+export function hostServerIn(words) {
+  const [first, ...args] = invocation(words);
+  if (first === undefined) return null;
+  const program = path.basename(first);
+  return (
+    HOST_SERVER_CHECKS.find((check) => check.matches(program, args)) ?? null
+  );
+}
+
 /**
  * @returns {boolean} se o comando cria issue ou PR direto pelo `gh`
  */
@@ -277,6 +448,7 @@ export function blockedReasons(command = '') {
     ['skipNxCache', commands.some(skipsNxCache)],
     ['gradleDaemon', keepsDaemon && commands.some(runsHeavyGradleTask)],
     ['pgrepLoop', commands.some(waitsWithPgrep)],
+    ['hostServer', commands.some((words) => hostServerIn(words) !== null)],
   ];
   return checks.filter(([, blocked]) => blocked).map(([key]) => REASONS[key]);
 }
