@@ -1,12 +1,18 @@
 package dev.playground.run.worker.adapters.out.migration;
 
-import dev.playground.run.core.domain.model.RunMigrationAnalyzer;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
 
 import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.process.graph.domain.model.Semantics;
@@ -23,6 +29,7 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.PublishedVersion;
 import dev.playground.run.core.domain.model.Revision;
 import dev.playground.run.core.domain.model.RunId;
+import dev.playground.run.core.domain.model.RunMigrationAnalyzer;
 import dev.playground.run.core.domain.model.RunMigrationVerdict;
 import dev.playground.run.core.domain.model.StartRequest;
 import dev.playground.run.core.domain.model.TimelineEntry;
@@ -33,11 +40,6 @@ import dev.playground.run.core.domain.port.out.RunTimeline;
 import dev.playground.run.core.domain.port.out.RunTimeline.Results;
 import dev.playground.run.worker.adapters.in.engine.MigrationVersions;
 import io.smallrye.mutiny.Uni;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class ProcessMigrationReanalysisPagingTest {
 
@@ -55,9 +57,10 @@ class ProcessMigrationReanalysisPagingTest {
   @Test
   void theDispatchOfTheOpenTaskIsFoundOnALaterPage() {
     when(timeline.list(any(), any())).thenReturn(
-        Uni.createFrom().item(new Results(List.of(entry("x.v1", "{}")), "c1")),
-        Uni.createFrom()
-            .item(new Results(List.of(entry(DISPATCH, PERSON)), null)));
+        Uni.createFrom().item(new Results(List.of(entry("x.v1", "{}")), "c1")))
+        .thenReturn(
+            Uni.createFrom()
+                .item(new Results(List.of(entry(DISPATCH, PERSON)), null)));
 
     verdict(published());
 

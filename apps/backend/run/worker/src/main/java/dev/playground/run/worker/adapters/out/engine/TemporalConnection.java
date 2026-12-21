@@ -1,5 +1,10 @@
 package dev.playground.run.worker.adapters.out.engine;
 
+import java.time.Duration;
+import java.util.concurrent.TimeUnit;
+
+import org.jboss.logging.Logger;
+
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowClientOptions;
 import io.temporal.client.schedules.ScheduleClient;
@@ -11,9 +16,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
-import java.time.Duration;
-import java.util.concurrent.TimeUnit;
-import org.jboss.logging.Logger;
 
 /**
  * A cola do SDK do Temporal com o CDI (ADR 0029): a conexão com o servidor, o
@@ -31,9 +33,6 @@ public class TemporalConnection {
 
   private static final Logger LOG = Logger.getLogger(TemporalConnection.class);
 
-  // WHY: toda chamada externa tem prazo; a conferência de saúde é rápida e
-  // não deve prender o /health.
-  private static final Duration HEALTH_CHECK_TIMEOUT = Duration.ofSeconds(2);
   private static final Duration CLOSE_TIMEOUT = Duration.ofSeconds(5);
 
   @Produces
@@ -41,7 +40,7 @@ public class TemporalConnection {
   WorkflowServiceStubs serviceStubs(TemporalSettings settings) {
     WorkflowServiceStubsOptions options = WorkflowServiceStubsOptions
         .newBuilder().setTarget(settings.address())
-        .setHealthCheckTimeout(HEALTH_CHECK_TIMEOUT).build();
+        .build();
     return WorkflowServiceStubs.newServiceStubs(options);
   }
 
