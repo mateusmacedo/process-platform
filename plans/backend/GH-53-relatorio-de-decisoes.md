@@ -78,3 +78,10 @@ Cada entrada traz a questão, as opções com o que cada uma ganha e perde, a es
 - **Opções**: 1) tirar a relação de mãe (`removeSubIssue`) e ligar as partes pela dependência, a #64 bloqueada pela #63 e a #65 pela #64 (`addBlockedBy`), com a #53 citada no corpo de cada uma e fechada à mão, com comentário, quando a #65 entrar na `main`; ganha: segue a rule; perde: o GitHub não mostra o progresso da #53 pelas sub-issues. 2) manter as sub-issues; perde: contraria a rule.
 - **Escolhida**: 1. Conferido: a #53 ficou com 0 sub-issues, e as dependências foram criadas.
 - **Fonte**: rule `github-tracking`, seção "Labels, milestones e PRs".
+
+### Como rodar a prova do passo 0 (20/12/2026, 22:38)
+
+- **Questão**: a prova pede dezenas de chamadas ao Floci (recriar o container com a porta 3000 e o volume do host, imagem do BFF, duas tarefas, listener, login, SSE, hot reload).
+- **Opções**: 1) delegar a um agente `general-purpose`, com o procedimento de reinício da GH-39, recursos próprios com o prefixo `probe-gh53-` apagados no fim, sem tocar no que o Terraform gerencia e com um só arquivo do repositório (o Dockerfile do BFF), enquanto o plano e o ADR andam em paralelo; ganha: o contexto da sessão principal fica para a implementação; perde: o detalhe chega pelo relatório do agente. 2) rodar à mão na sessão principal; perde: o contexto, numa entrega longa.
+- **Escolhida**: 1. O override do compose (a porta 3000 e o `FLOCI_SERVICES_ECS_HOST_VOLUME_ROOTS`) fica no Floci depois da prova, porque a parte (a) o leva ao `docker-compose.yml`.
+- **Fonte**: rule `agent-orchestration`; procedimento do [relatório da GH-39](./GH-39-relatorio-de-decisoes.md), "Reinício com a flag".
