@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   findReportIssue,
-  nearestMilestone,
   publishReport,
   resolveReportIssue,
 } from './metrics-issue.mjs';
@@ -26,8 +25,9 @@ const IDS = {
     },
     milestones: {
       nodes: [
-        { id: 'M1', title: '02 Modelagem', dueOn: '2026-12-12T00:00:00Z' },
-        { id: 'M2', title: '03 Execução', dueOn: '2026-12-15T00:00:00Z' },
+        { id: 'M1', title: '02 Modelagem' },
+        { id: 'M2', title: 'Escoteiros' },
+        { id: 'M3', title: 'Security and Quality' },
       ],
     },
   },
@@ -83,33 +83,35 @@ describe('findReportIssue', () => {
   });
 });
 
-describe('nearestMilestone', () => {
-  it('escolhe a primeira com prazo, ou a primeira aberta sem nenhum prazo', () => {
-    expect(
-      nearestMilestone([
-        { id: 'A', dueOn: null },
-        { id: 'B', dueOn: '2026-12-12T00:00:00Z' },
-      ]).id,
-    ).toBe('B');
-    expect(nearestMilestone([{ id: 'A', dueOn: null }]).id).toBe('A');
-    expect(nearestMilestone([])).toBeUndefined();
-  });
-});
-
 describe('resolveReportIssue', () => {
-  it('monta a criação completa: responsável, labels, issue type e milestone', () => {
+  it('monta a criação completa, na milestone de segurança e qualidade', () => {
     const resolved = resolveReportIssue(IDS);
 
     expect(resolved.problems).toEqual([]);
-    expect(resolved.milestone).toBe('02 Modelagem');
+    expect(resolved.milestone).toBe('Security and Quality');
     expect(resolved.input).toEqual({
       repositoryId: 'R1',
       title: REPORT_TITLE,
       assigneeIds: ['U1'],
       labelIds: ['L1', 'L2'],
-      milestoneId: 'M1',
+      milestoneId: 'M3',
       issueTypeId: 'T1',
     });
+  });
+
+  it('não usa outra milestone aberta quando a do relatório falta', () => {
+    const resolved = resolveReportIssue({
+      ...IDS,
+      repository: {
+        ...IDS.repository,
+        milestones: { nodes: [{ id: 'M1', title: '02 Modelagem' }] },
+      },
+    });
+
+    expect(resolved.problems).toEqual([
+      'a milestone Security and Quality não existe ou está fechada',
+    ]);
+    expect(resolved.input.milestoneId).toBeUndefined();
   });
 
   it('lista tudo o que falta no GitHub', () => {
@@ -126,7 +128,7 @@ describe('resolveReportIssue', () => {
     expect(resolved.problems).toEqual([
       'a label area:ci não existe em mateusmacedo/process-platform',
       'o issue type Task não existe',
-      'não há milestone aberta',
+      'a milestone Security and Quality não existe ou está fechada',
       'o responsável mateusmacedo não foi encontrado',
     ]);
   });
@@ -157,14 +159,14 @@ describe('publishReport', () => {
     expect(result).toEqual({
       url: 'https://issue/40',
       created: true,
-      milestone: '02 Modelagem',
+      milestone: 'Security and Quality',
       pinned: true,
     });
     expect(callsTo(github, 'createIssue')[0][1].input).toMatchObject({
       body: 'corpo novo',
       labelIds: ['L1', 'L2'],
       issueTypeId: 'T1',
-      milestoneId: 'M1',
+      milestoneId: 'M3',
       assigneeIds: ['U1'],
     });
     expect(callsTo(github, 'pinIssue')[0][1]).toEqual({
@@ -187,7 +189,7 @@ describe('publishReport', () => {
     });
 
     expect(() => publishReport(github, 'corpo')).toThrow(
-      'a issue do relatório não foi criada: não há milestone aberta',
+      'a issue do relatório não foi criada: a milestone Security and Quality não existe ou está fechada',
     );
     expect(callsTo(github, 'createIssue')).toHaveLength(0);
   });
