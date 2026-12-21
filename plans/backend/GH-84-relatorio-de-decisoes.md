@@ -1,0 +1,29 @@
+# GH-84: relatório de decisões
+
+Relatório da issue [#84](https://github.com/mateusmacedo/process-platform/issues/84), "Atualizar o go-jose do backoffice-bff para a 4.1.6", no formato do [relatório da entrega 01](./01-relatorio-de-decisoes.md). O plano é o [GH-84-go-jose.md](./GH-84-go-jose.md).
+
+## Decididas pelo mantenedor
+
+| Data e hora      | Questão     | Escolha                                                                                                                    |
+| ---------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 21/12/2026 11:54 | Como seguir | Seguir até todas as issues entrarem na `main`, pelos caminhos recomendados, registrando tudo como manda a regra do projeto |
+
+## Escolhidas pelo caminho recomendado
+
+### Ordem das issues (21/12/2026, 12:30)
+
+- **Questão**: a ordem das 13 issues abertas das milestones `Escoteiros` e `Security and Quality`.
+- **Opções**: 1) as P1 primeiro, das menores às maiores (#84, #82, #85, #83, #75, #76), e depois as P2; ganha: os alertas altos e o crítico saem antes, e cada PR é pequeno; 2) pela numeração; perde: a P2 #77 passaria na frente dos alertas de segurança.
+- **Escolhida**: 1. **Fonte**: a `Priority` e a `Estimate` de cada issue no Project 6.
+
+### Atualizar direto, e não pelo Renovate (21/12/2026, 12:30)
+
+- **Questão**: a rule `security` manda a atualização de dependência vir pelo Renovate, e o escopo da issue diz o mesmo.
+- **Opções**: 1) atualizar direto no `go.mod`, com o `go mod tidy`; ganha: os alertas fecham agora; 2) esperar o Renovate; perde: o repositório nunca recebeu PR do Renovate (nenhum PR de `app/renovate` e nenhum painel de dependências), então os alertas ficariam abertos.
+- **Escolhida**: 1. **Por quê**: só existe a config (`renovate.json`); o Renovate não age no repositório. **Fonte**: `gh pr list --author app/renovate` vazio e nenhuma issue "Dependency Dashboard".
+
+### Registro pós-merge em lote (21/12/2026, 12:30)
+
+- **Questão**: depois de cada merge, o relatório da issue precisa registrar o merge, e esse registro só cabe num PR seguinte.
+- **Opções**: 1) uma issue de registro ao fim do lote, com o pós-merge de cada issue no relatório dela; ganha: um ciclo de PR só para todos os registros; 2) uma issue de registro por merge, como a #73; perde: um ciclo inteiro de PR para cada registro.
+- **Escolhida**: 1, com cada registro no relatório da própria issue, como pede a rule `decision-report`. **Fonte**: a #61, a #69 e a #73, que faziam um registro por issue.
