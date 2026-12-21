@@ -26,6 +26,7 @@ Os arquivos executáveis (`package.json`, `nx.json`, `lefthook.yml`, `commitlint
 | E2E               | Playwright (`backoffice-e2e`), Chromium por padrão                                                            |
 | Go                | `go test` e `go build` pelos targets do Nx; `gofmt -l .` e `go vet ./...` na pasta do serviço (não há target) |
 | Instruções de IA  | `node tools/ai/check-instructions.mjs` ([ADR 0012](../../docs/adr/0012-instrucoes-de-ia-por-projeto.md))      |
+| Nada no host      | `node tools/ai/check-floci-only.mjs` (rule [`floci-only`](./floci-only.md))                                   |
 | Gerenciador       | pnpm 11; tarefas sempre pelo Nx (`pnpm nx ...`), nunca a ferramenta por baixo                                 |
 
 ## Rápido por padrão, completo no release

@@ -31,12 +31,13 @@ pnpm nx run infra-local-backoffice:apply   # painel (next dev) e BFF no ECS do F
 pnpm nx run infra-local-backoffice:smoke   # espera /entrar responder 200 e confere o 401 de /auth/session pelo BFF
 pnpm nx dev backoffice          # o apply e o smoke acima: não existe next dev no host
 pnpm nx build backoffice        # next build (gera o artefato standalone)
-pnpm nx start backoffice        # next start, depois do build (do CI: na máquina a 3000 é do Floci)
 pnpm nx lint backoffice         # fronteiras do Nx (ESLint mínimo)
 pnpm format:check                # Biome: formatação e lint do código
 pnpm nx test backoffice         # Vitest com jsdom
 pnpm nx e2e backoffice-e2e                # Playwright (Chromium por padrão)
 ```
+
+Os alvos `start` e `serve-static` (o `next start`, depois do `build`) são do CI, onde o e2e sobe o painel no runner, sem Floci; na máquina, a 3000 é do Floci, e o painel sobe por `pnpm nx dev backoffice` (rule `floci-only`).
 
 ## Variáveis de ambiente
 

@@ -37,6 +37,7 @@ Além do que o `AGENTS.md` da raiz exige ao fim de toda tarefa:
 2. `bash tools/lint-actions.sh` se mexeu em `.github/`;
 3. `pnpm nx validate infra-local` se mexeu em `infra/local`;
 4. `node tools/ai/check-instructions.mjs` se mexeu em `AGENTS.md`, `CLAUDE.md`, `.agents/` ou `.claude/`.
+5. `node tools/ai/check-floci-only.mjs` se mexeu em alvo do Nx, script, guia, rule ou skill (rule `floci-only`).
 
 ## Nada em paralelo
 
