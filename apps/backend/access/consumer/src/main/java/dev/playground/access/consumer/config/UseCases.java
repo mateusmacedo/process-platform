@@ -1,10 +1,11 @@
 package dev.playground.access.consumer.config;
 
+import java.time.Clock;
+
 import dev.playground.outbox.OutboxSettings;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
-import java.time.Clock;
 
 /**
  * A raiz de composição do consumidor: o que a lib {@code outbox} pede para

@@ -3,18 +3,6 @@ package dev.playground.access.consumer.adapters.in.stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import dev.playground.outbox.ChangeLog;
-import dev.playground.outbox.Messages;
-import dev.playground.outbox.OutboxEvent;
-import dev.playground.outbox.OutboxItem;
-import dev.playground.outbox.OutboxPublisher;
-import dev.playground.outbox.OutboxSettings;
-import dev.playground.outbox.PublisherHandler;
-import io.smallrye.mutiny.Uni;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -28,9 +16,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import dev.playground.outbox.ChangeLog;
+import dev.playground.outbox.Messages;
+import dev.playground.outbox.OutboxEvent;
+import dev.playground.outbox.OutboxItem;
+import dev.playground.outbox.OutboxPublisher;
+import dev.playground.outbox.OutboxSettings;
+import dev.playground.outbox.PublisherHandler;
+import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
