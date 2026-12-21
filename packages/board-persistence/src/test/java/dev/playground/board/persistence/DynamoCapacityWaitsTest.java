@@ -21,6 +21,16 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.CapacityWait;
@@ -36,14 +46,6 @@ import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.Slot;
 import dev.playground.board.core.domain.port.out.CapacityWaits;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
@@ -251,7 +253,8 @@ class DynamoCapacityWaitsTest {
   void readsTheOldestWaitOfTheColumnWithAStrongRead() {
     CapacityWait wait = waitOf(waiting());
     dynamo.queryPages(QueryResponse.builder()
-        .items(row(WaitItem.class, WaitItem.of(WORKSPACE, BOARD, wait)))
+        .items(List.of(row(WaitItem.class,
+            WaitItem.of(WORKSPACE, BOARD, wait))))
         .build());
 
     CapacityWait oldest = await(waits.oldest(WORKSPACE, BOARD, DOING));
@@ -277,12 +280,12 @@ class DynamoCapacityWaitsTest {
     CapacityWait wait = waitOf(waiting());
     Map<String, AttributeValue> item = row(WaitItem.class,
         WaitItem.of(WORKSPACE, BOARD, wait));
-    when(client().scan(any(ScanRequest.class))).thenReturn(
-        CompletableFuture.completedFuture(ScanResponse.builder()
-            .items(item).lastEvaluatedKey(Map.of("pk", item.get("pk")))
-            .build()),
-        CompletableFuture.completedFuture(
-            ScanResponse.builder().items(item, item).build()));
+    when(client().scan(any(ScanRequest.class)))
+        .thenReturn(CompletableFuture.completedFuture(ScanResponse.builder()
+            .items(List.of(item)).lastEvaluatedKey(Map.of("pk", item.get("pk")))
+            .build()))
+        .thenReturn(CompletableFuture.completedFuture(
+            ScanResponse.builder().items(List.of(item, item)).build()));
 
     List<CapacityWaits.Queued> all = await(waits.all());
 
