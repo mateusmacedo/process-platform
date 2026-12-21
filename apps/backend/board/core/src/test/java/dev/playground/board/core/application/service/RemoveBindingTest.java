@@ -13,6 +13,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BindingFact.BindingRemoved;
 import dev.playground.board.core.domain.model.BindingKey;
@@ -23,10 +29,6 @@ import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.MilestoneColumn;
 import dev.playground.board.core.domain.model.Occurrence;
 import dev.playground.board.core.domain.model.Revision;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
-import org.junit.jupiter.api.Test;
 
 class RemoveBindingTest {
 

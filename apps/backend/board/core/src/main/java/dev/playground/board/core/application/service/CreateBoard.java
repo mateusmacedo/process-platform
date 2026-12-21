@@ -1,5 +1,9 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+import java.util.function.Supplier;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
@@ -12,9 +16,6 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
-import java.util.function.Supplier;
 
 /** Cria o quadro no workspace, sem colunas, regras nem coluna de conclusão. */
 public final class CreateBoard {

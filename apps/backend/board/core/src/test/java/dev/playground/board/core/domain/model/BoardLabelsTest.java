@@ -5,17 +5,19 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardFact.BoardLabelAdded;
 import dev.playground.board.core.domain.model.BoardFact.BoardLabelRecolored;
 import dev.playground.board.core.domain.model.BoardFact.BoardLabelRemoved;
 import dev.playground.board.core.domain.model.BoardFact.BoardLabelRenamed;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class BoardLabelsTest {
 

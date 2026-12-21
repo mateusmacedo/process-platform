@@ -8,7 +8,8 @@ import java.util.Objects;
  * ADR 0037). A causa dos fatos é a chave de idempotência, menos na resposta
  * que o {@code board} dá a um pedido antigo, como a admissão da espera por
  * vaga, que leva o {@code eventId} do pedido ({@code causationId}) sob uma
- * chave própria. A {@code chain} é a corrente de automações ({@link ChainLink}),
+ * chave própria. A {@code chain} é a corrente de automações
+ * ({@link ChainLink}),
  * e carimba cada fato do pedido.
  */
 public record CommandContext(Actor actor, IdempotencyKey idempotencyKey,
@@ -24,7 +25,9 @@ public record CommandContext(Actor actor, IdempotencyKey idempotencyKey,
     Objects.requireNonNull(chain, "chain");
   }
 
-  /** O contexto sem corrente de automação, com a causa na chave de idempotência. */
+  /**
+   * O contexto sem corrente de automação, com a causa na chave de idempotência.
+   */
   public CommandContext(Actor actor, IdempotencyKey idempotencyKey,
       String requestHash, String correlationId, String causationId) {
     this(actor, idempotencyKey, requestHash, correlationId, causationId,

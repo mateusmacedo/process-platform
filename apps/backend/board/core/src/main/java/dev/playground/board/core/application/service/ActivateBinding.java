@@ -1,5 +1,12 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BindingActivation;
@@ -26,12 +33,6 @@ import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Grants;
 import dev.playground.board.core.domain.port.out.ProcessVersions;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * Ativa o vínculo da chave no quadro: grava a versão seguinte, ou a primeira,

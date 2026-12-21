@@ -1,5 +1,11 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.BiFunction;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
@@ -18,11 +24,6 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.function.BiFunction;
 
 /**
  * Uma tentativa de mover o cartão já lido, com o quadro dele: lê as colunas

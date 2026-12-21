@@ -2,7 +2,6 @@ package dev.playground.board.core.application.service;
 
 import static dev.playground.board.core.application.service.PurchasesBoard.CLOCK;
 import static dev.playground.board.core.application.service.PurchasesBoard.DOING;
-import static dev.playground.board.core.application.service.PurchasesBoard.DONE;
 import static dev.playground.board.core.application.service.PurchasesBoard.ID;
 import static dev.playground.board.core.application.service.PurchasesBoard.NOW;
 import static dev.playground.board.core.application.service.PurchasesBoard.OTHER_WORKSPACE;
@@ -14,6 +13,12 @@ import static dev.playground.board.core.application.service.PurchasesBoard.await
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BindingFact.BindingActivated;
@@ -24,10 +29,6 @@ import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.MilestoneColumn;
 import dev.playground.board.core.domain.model.Revision;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
-import org.junit.jupiter.api.Test;
 
 class BindingCommandsTest {
 

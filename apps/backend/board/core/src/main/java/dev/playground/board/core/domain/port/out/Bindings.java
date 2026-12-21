@@ -1,5 +1,7 @@
 package dev.playground.board.core.domain.port.out;
 
+import java.util.List;
+
 import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.BoardBindingVersion;
 import dev.playground.board.core.domain.model.BoardId;
@@ -7,7 +9,6 @@ import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
 
 /**
  * NOTE: {@code current} emite os vínculos em uso do quadro, cada um na versão

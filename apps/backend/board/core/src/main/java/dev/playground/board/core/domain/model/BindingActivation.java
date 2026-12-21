@@ -1,13 +1,14 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.BoardError.FieldRefusal;
-import dev.playground.board.core.domain.model.BindingFact.BindingActivated;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.FieldRefusal;
+import dev.playground.board.core.domain.model.BindingFact.BindingActivated;
 
 /**
  * A ativação de um vínculo no quadro como ele está: as colunas, o catálogo de

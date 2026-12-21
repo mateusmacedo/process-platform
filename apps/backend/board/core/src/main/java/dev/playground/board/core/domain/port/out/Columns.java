@@ -1,12 +1,13 @@
 package dev.playground.board.core.domain.port.out;
 
+import java.util.List;
+
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
 
 /**
  * NOTE: {@code of} emite as colunas do quadro, em qualquer ordem, com leitura

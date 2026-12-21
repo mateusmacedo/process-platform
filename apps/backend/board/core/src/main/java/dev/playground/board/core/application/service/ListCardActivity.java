@@ -1,5 +1,7 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.WorkspaceId;
@@ -7,7 +9,6 @@ import dev.playground.board.core.domain.port.out.CardActivities;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * Lista o histórico do cartão, do registro mais recente ao mais antigo, de

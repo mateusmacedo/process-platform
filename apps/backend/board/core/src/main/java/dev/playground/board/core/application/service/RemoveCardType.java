@@ -1,5 +1,9 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardCardTypes;
@@ -15,9 +19,6 @@ import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.CardTypes;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Tira o tipo de cartão do catálogo, sobre a revisão que quem pede leu; o tipo

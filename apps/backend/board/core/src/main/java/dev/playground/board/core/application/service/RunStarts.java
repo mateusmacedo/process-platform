@@ -1,9 +1,10 @@
 package dev.playground.board.core.application.service;
 
-import dev.playground.board.core.domain.model.RunId;
-import dev.playground.board.core.domain.port.out.Bindings;
 import java.util.Objects;
 import java.util.function.Supplier;
+
+import dev.playground.board.core.domain.model.RunId;
+import dev.playground.board.core.domain.port.out.Bindings;
 
 /**
  * O que a criação e o movimento do cartão usam para iniciar a execução de um

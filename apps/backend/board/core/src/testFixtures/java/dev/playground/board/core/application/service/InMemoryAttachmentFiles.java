@@ -1,14 +1,15 @@
 package dev.playground.board.core.application.service;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.board.core.domain.model.Attachment;
 import dev.playground.board.core.domain.model.AttachmentContent;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.AttachmentFiles;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * Segue o contrato da porta: os arquivos pelo workspace, pelo cartão e pelo

@@ -1,5 +1,7 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
@@ -11,7 +13,6 @@ import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.port.out.Cards;
-import java.util.Optional;
 
 /**
  * O cartão que nasce no fim da coluna, com o número seguinte do quadro: a

@@ -1,5 +1,10 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardPermission;
@@ -13,10 +18,6 @@ import dev.playground.board.core.domain.port.out.CapacityWaits;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Duration;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Tenta de novo a espera por vaga vencida (ADR 0042), com

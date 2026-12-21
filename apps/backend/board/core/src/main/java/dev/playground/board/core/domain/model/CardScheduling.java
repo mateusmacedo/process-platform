@@ -1,12 +1,13 @@
 package dev.playground.board.core.domain.model;
 
+import java.time.LocalDate;
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardFact.CardDueChanged;
 import dev.playground.board.core.domain.model.CardFact.CardDueCleared;
 import dev.playground.board.core.domain.model.CardFact.CardDueCompleted;
 import dev.playground.board.core.domain.model.CardFact.CardDueReopened;
-import java.time.LocalDate;
-import java.util.Optional;
 
 /** O prazo do cartão e a marca de prazo cumprido. */
 public final class CardScheduling {

@@ -1,5 +1,15 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardId;
@@ -15,15 +25,6 @@ import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Columns;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * O reconciliador das esperas por vaga (ADR 0042), acionado pela agenda a

@@ -1,12 +1,13 @@
 package dev.playground.board.core.domain.model;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardFact.RelationAdded;
 import dev.playground.board.core.domain.model.CardFact.RelationRef;
 import dev.playground.board.core.domain.model.CardFact.RelationRemoved;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * A mudança de uma relação entre dois cartões de quadros diferentes do mesmo
@@ -30,7 +31,10 @@ public record RelationChange(Change<Card> card, Change<Card> other) {
         relateTo(other, card, board, by));
   }
 
-  /** Desfaz a relação entre {@code card}, do quadro {@code board}, e {@code other}. */
+  /**
+   * Desfaz a relação entre {@code card}, do quadro {@code board}, e
+   * {@code other}.
+   */
   public static RelationChange unlink(Card card, Board board, Card other,
       Board otherBoard, Authorship by) {
     return new RelationChange(unrelateFrom(card, other, otherBoard, by),

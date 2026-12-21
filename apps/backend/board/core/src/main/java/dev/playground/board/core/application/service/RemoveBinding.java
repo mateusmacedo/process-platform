@@ -1,5 +1,9 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
@@ -17,9 +21,6 @@ import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Remove o vínculo da chave do quadro: grava a versão seguinte, inativa, e o

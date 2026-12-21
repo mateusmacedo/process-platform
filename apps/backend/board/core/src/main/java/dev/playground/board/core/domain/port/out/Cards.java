@@ -1,5 +1,9 @@
 package dev.playground.board.core.domain.port.out;
 
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Card;
@@ -17,9 +21,6 @@ import dev.playground.board.core.domain.model.RelationChange;
 import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * NOTE: {@code find} emite {@code null} quando o cartão não existe no
@@ -31,7 +32,8 @@ import java.util.Optional;
  * gravada. {@code create} grava junto, ou não grava nada, o cartão novo, o
  * quadro com o número seguinte e mais um cartão na contagem, e a coluna como o
  * cartão a deixou; falha com {@code precondition_failed} quando o quadro já
- * deu o número do cartão a outro ou a coluna mudou desde a leitura. {@code list}
+ * deu o número do cartão a outro ou a coluna mudou desde a leitura.
+ * {@code list}
  * emite os cartões da coluna em ordem de posição, com desempate pelo id, até
  * {@code limit} por página, só os que a busca aceita; pode emitir menos que
  * {@code limit} com um cursor, quando para de ler antes de completar a página.

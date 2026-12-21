@@ -1,12 +1,13 @@
 package dev.playground.board.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.AutomationTemplate;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
 
 /** Os modelos pré-definidos de automação, para quem pode ler o workspace. */
 public final class ListAutomationTemplates {

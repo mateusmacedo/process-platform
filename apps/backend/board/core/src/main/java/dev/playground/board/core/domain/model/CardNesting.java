@@ -1,9 +1,10 @@
 package dev.playground.board.core.domain.model;
 
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardFact.CardParentChanged;
 import dev.playground.board.core.domain.model.CardFact.CardRef;
-import java.util.Optional;
 
 /**
  * O cartão sob um pai do mesmo quadro, que conta os filhos diretos por coluna

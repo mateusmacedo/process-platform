@@ -1,5 +1,9 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardCardTypes;
@@ -17,9 +21,6 @@ import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.CardTypes;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Define os campos do tipo de cartão, o recorte de JSON Schema do ADR 0035.
@@ -34,7 +35,10 @@ public final class DefineCardTypeFields {
   private static final String BUSY = "O tipo de cartão recebeu outras"
       + " mudanças ao mesmo tempo. Tente de novo.";
 
-  /** NOTE: {@code expected} é a revisão do tipo que quem pede leu, quando a mandou. */
+  /**
+   * NOTE: {@code expected} é a revisão do tipo que quem pede leu, quando a
+   * mandou.
+   */
   public record Command(WorkspaceId workspace, BoardId board, CardTypeId type,
       Optional<Revision> expected, CardFields fields, CommandRequest request) {
 

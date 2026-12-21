@@ -1,8 +1,9 @@
 package dev.playground.board.core.application.service;
 
+import java.util.function.Supplier;
+
 import dev.playground.board.core.BoardError;
 import io.smallrye.mutiny.Uni;
-import java.util.function.Supplier;
 
 /**
  * Tentativas de um comando cuja gravação encontra o agregado mudado por outro

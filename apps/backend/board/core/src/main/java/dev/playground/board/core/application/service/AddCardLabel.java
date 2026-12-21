@@ -1,13 +1,14 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /** Põe no cartão uma etiqueta do catálogo do quadro dele. */
 public final class AddCardLabel {

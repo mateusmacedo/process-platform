@@ -1,5 +1,9 @@
 package dev.playground.board.core.application.service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.FieldRefusal;
 import dev.playground.board.core.domain.model.Automation;
@@ -8,9 +12,6 @@ import dev.playground.board.core.domain.model.AutomationAction.PersonSource;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Confere, ao salvar a automação, que as pessoas fixas de uma ação

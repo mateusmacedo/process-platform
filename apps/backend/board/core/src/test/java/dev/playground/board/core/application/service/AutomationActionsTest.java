@@ -1,8 +1,8 @@
 package dev.playground.board.core.application.service;
 
 import static dev.playground.board.core.application.service.PurchasesBoard.CLOCK;
-import static dev.playground.board.core.application.service.PurchasesBoard.DONE;
 import static dev.playground.board.core.application.service.PurchasesBoard.DOING;
+import static dev.playground.board.core.application.service.PurchasesBoard.DONE;
 import static dev.playground.board.core.application.service.PurchasesBoard.ID;
 import static dev.playground.board.core.application.service.PurchasesBoard.NOW;
 import static dev.playground.board.core.application.service.PurchasesBoard.TODO;
@@ -11,13 +11,14 @@ import static dev.playground.board.core.application.service.PurchasesBoard.await
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
+import dev.playground.board.core.domain.model.Archival;
 import dev.playground.board.core.domain.model.Automation;
-import dev.playground.board.core.domain.model.Label;
-import dev.playground.board.core.domain.model.Color;
-import dev.playground.board.core.domain.model.CodePrefix;
-import dev.playground.board.core.domain.model.BoardRules;
-import dev.playground.board.core.domain.model.BoardLabels;
-import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.AutomationAction;
 import dev.playground.board.core.domain.model.AutomationAction.CardSubject;
 import dev.playground.board.core.domain.model.AutomationAction.ColumnTarget;
@@ -29,21 +30,22 @@ import dev.playground.board.core.domain.model.AutomationExecution.ActionResult;
 import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.model.AutomationScope;
 import dev.playground.board.core.domain.model.AutomationTrigger;
+import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardLabels;
+import dev.playground.board.core.domain.model.BoardRules;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardFieldValues;
 import dev.playground.board.core.domain.model.CardId;
-import dev.playground.board.core.domain.model.ChildCounts;
-import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.Checklist;
+import dev.playground.board.core.domain.model.ChildCounts;
+import dev.playground.board.core.domain.model.CodePrefix;
+import dev.playground.board.core.domain.model.Color;
+import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.model.Label;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.PersonId;
-import dev.playground.board.core.domain.model.Archival;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 /** As ações de uma automação, uma a uma, pelo caminho do gatilho. */
 class AutomationActionsTest {

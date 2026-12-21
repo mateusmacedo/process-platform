@@ -2,7 +2,6 @@ package dev.playground.board.core.application.service;
 
 import static dev.playground.board.core.application.service.PurchasesBoard.CLOCK;
 import static dev.playground.board.core.application.service.PurchasesBoard.DOING;
-import static dev.playground.board.core.application.service.PurchasesBoard.ID;
 import static dev.playground.board.core.application.service.PurchasesBoard.SAVED;
 import static dev.playground.board.core.application.service.PurchasesBoard.WORKSPACE;
 import static dev.playground.board.core.application.service.PurchasesBoard.assertFails;
@@ -13,6 +12,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
@@ -21,10 +26,6 @@ import dev.playground.board.core.domain.model.ColumnFact.ColumnLocked;
 import dev.playground.board.core.domain.model.ColumnFact.ColumnUnlocked;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Revision;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class ColumnLockCommandsTest {
 

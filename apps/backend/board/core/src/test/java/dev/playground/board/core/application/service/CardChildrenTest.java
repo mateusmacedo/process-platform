@@ -13,6 +13,14 @@ import static dev.playground.board.core.application.service.PurchasesBoard.occur
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Card;
@@ -30,12 +38,6 @@ import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /** O cartão que nasce filho: criado sob um pai ou de um item do checklist. */
 class CardChildrenTest {

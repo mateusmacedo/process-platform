@@ -1,10 +1,11 @@
 package dev.playground.board.core.domain.model;
 
+import java.time.Instant;
+import java.util.Objects;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CommentFact.CommentAdded;
 import dev.playground.board.core.domain.model.CommentFact.CommentRemoved;
-import java.time.Instant;
-import java.util.Objects;
 
 /**
  * Comentário de um cartão: o texto, quem o escreveu e quando.

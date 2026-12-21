@@ -1,5 +1,12 @@
 package dev.playground.board.core.application.service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Objects;
+import java.util.Set;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.BoardId;
@@ -10,17 +17,12 @@ import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
-import java.util.Objects;
-import java.util.Set;
 
 /**
  * Cria o cartão pedido por um sistema de fora pela entrada externa (ADR 0048).
  * A chave de idempotência é {@code integrationId:senderKey}, gravada na mesma
- * transação do cartão pelo adaptador, então a repetição com a mesma chave devolve
+ * transação do cartão pelo adaptador, então a repetição com a mesma chave
+ * devolve
  * o cartão já criado e não cria outro. O autor é o sistema, com a integração na
  * causa ({@link CommandRequest#by}) e na correlação.
  *

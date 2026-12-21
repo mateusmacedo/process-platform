@@ -1,6 +1,5 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -13,6 +12,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * O cartão com os descendentes que um comando leva junto: arquivar, restaurar

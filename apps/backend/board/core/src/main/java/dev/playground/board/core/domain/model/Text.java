@@ -1,9 +1,10 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.text.Normalizer;
 import java.util.Locale;
 import java.util.regex.Pattern;
+
+import dev.playground.board.core.BoardError;
 
 final class Text {
 

@@ -1,11 +1,12 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.BoardError.FieldRefusal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.FieldRefusal;
 
 /**
  * Os vínculos do quadro, cada um na versão em uso, na ordem das chaves.

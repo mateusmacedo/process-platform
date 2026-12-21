@@ -1,9 +1,10 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.domain.model.Automation.Definition;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.board.core.domain.model.Automation.Definition;
 
 /**
  * Um modelo pré-definido de automação, que a pessoa copia para o quadro. É só

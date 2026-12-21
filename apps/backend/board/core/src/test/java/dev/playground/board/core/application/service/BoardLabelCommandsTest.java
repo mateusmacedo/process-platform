@@ -11,6 +11,12 @@ import static dev.playground.board.core.application.service.PurchasesBoard.occur
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardFact.BoardLabelAdded;
@@ -24,10 +30,6 @@ import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.Label;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.Revision;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class BoardLabelCommandsTest {
 

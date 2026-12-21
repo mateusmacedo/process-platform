@@ -1,11 +1,12 @@
 package dev.playground.board.core.domain.model;
 
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardFact.StepDelegated;
 import dev.playground.board.core.domain.model.CardFact.StepEnded;
 import dev.playground.board.core.domain.model.CardFact.StepReleased;
 import dev.playground.board.core.domain.model.CardFact.TaskCompletionRequested;
-import java.util.Optional;
 
 /**
  * A delegação de uma etapa do processo do cartão dono a um cartão filho novo,

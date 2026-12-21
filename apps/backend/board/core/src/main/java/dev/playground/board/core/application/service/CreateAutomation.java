@@ -1,11 +1,16 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Supplier;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Automation;
 import dev.playground.board.core.domain.model.AutomationCheck;
-import dev.playground.board.core.domain.model.BoardBindings;
 import dev.playground.board.core.domain.model.AutomationId;
+import dev.playground.board.core.domain.model.BoardBindings;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CommandRequest;
@@ -20,10 +25,6 @@ import dev.playground.board.core.domain.port.out.Grants;
 import dev.playground.board.core.domain.port.out.People;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.function.Supplier;
 
 /** Cria uma automação no quadro, depois de conferi-la contra o quadro. */
 public final class CreateAutomation {

@@ -1,5 +1,11 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.Automation;
 import dev.playground.board.core.domain.model.AutomationExecution;
 import dev.playground.board.core.domain.model.AutomationId;
@@ -13,11 +19,6 @@ import dev.playground.board.core.domain.port.out.Automations;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Cards;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Dispara as agendas vencidas do quadro (ADR 0047). Para cada agenda vencida:

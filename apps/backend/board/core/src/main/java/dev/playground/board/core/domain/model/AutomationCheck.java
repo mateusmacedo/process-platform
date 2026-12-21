@@ -1,18 +1,18 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.BoardError.FieldRefusal;
-import dev.playground.board.core.domain.model.Automation.Definition;
-import dev.playground.board.core.domain.model.AutomationAction.ColumnTarget;
-import dev.playground.board.core.domain.model.AutomationAction.LabelSource;
-import dev.playground.board.core.domain.model.AutomationAction.PersonSource;
-import dev.playground.board.core.domain.port.out.CardFieldsValidator;
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.FieldRefusal;
+import dev.playground.board.core.domain.model.Automation.Definition;
+import dev.playground.board.core.domain.model.AutomationAction.ColumnTarget;
+import dev.playground.board.core.domain.model.AutomationAction.LabelSource;
+import dev.playground.board.core.domain.port.out.CardFieldsValidator;
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * Confere uma definição de automação contra o quadro dela: o gatilho é

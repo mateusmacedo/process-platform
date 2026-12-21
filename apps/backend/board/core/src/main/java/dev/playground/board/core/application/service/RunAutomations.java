@@ -1,5 +1,17 @@
 package dev.playground.board.core.application.service;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Automation;
 import dev.playground.board.core.domain.model.AutomationEntry;
@@ -16,29 +28,14 @@ import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.AutomationExecutions;
-import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Automations;
 import dev.playground.board.core.domain.port.out.Boards;
-import dev.playground.board.core.domain.port.out.CardFieldsValidator;
-import dev.playground.board.core.domain.port.out.CardTypes;
-import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.Evaluated;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.NotEvaluated;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.Scope;
 import io.smallrye.mutiny.Uni;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.function.Function;
 
 /**
  * Roda as automações ligadas do quadro cujo gatilho bate com um evento (ADR

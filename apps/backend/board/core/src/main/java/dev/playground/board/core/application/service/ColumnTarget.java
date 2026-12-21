@@ -1,12 +1,13 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * A coluna a que um comando se aplica e o pedido de escrita.

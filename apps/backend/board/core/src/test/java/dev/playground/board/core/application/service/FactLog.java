@@ -1,10 +1,11 @@
 package dev.playground.board.core.application.service;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Os fatos e os contextos que as portas em memória receberam, na ordem das

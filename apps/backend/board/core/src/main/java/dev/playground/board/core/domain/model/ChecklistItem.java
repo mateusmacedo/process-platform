@@ -1,7 +1,8 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.Objects;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * Item do checklist de um cartão.

@@ -3,6 +3,8 @@ package dev.playground.board.core.application.service;
 import static dev.playground.board.core.application.service.PurchasesBoard.NOW;
 import static dev.playground.board.core.application.service.PurchasesBoard.WORKSPACE;
 
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardBindingVersion;
@@ -19,7 +21,6 @@ import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.RunTrigger;
 import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.TaskState;
-import java.util.Optional;
 
 /** Cartões em execução, filhos delegados e mensagens para os testes. */
 final class ExecutionSamples {

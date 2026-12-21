@@ -1,5 +1,7 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.Automation;
 import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.model.BoardId;
@@ -9,7 +11,6 @@ import dev.playground.board.core.domain.port.out.Automations;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /** Lê uma automação do quadro. */
 public final class FindAutomation {

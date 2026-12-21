@@ -1,10 +1,11 @@
 package dev.playground.board.core.domain.model;
 
+import java.util.List;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.CardFact.CardFieldsChanged;
 import dev.playground.board.core.domain.model.CardFact.CardTypeChanged;
 import dev.playground.board.core.domain.model.CardFact.CardTypeCleared;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * O tipo do cartão e os valores dos campos dele, já conferidos contra os

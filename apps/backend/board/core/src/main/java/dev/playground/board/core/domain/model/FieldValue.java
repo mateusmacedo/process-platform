@@ -26,7 +26,9 @@ final class FieldValue {
         || value instanceof Number;
   }
 
-  /** O valor no formato do núcleo; recusa o que não é texto, número ou sim ou não. */
+  /**
+   * O valor no formato do núcleo; recusa o que não é texto, número ou sim ou não.
+   */
   static Object normalized(Object value) {
     if (value instanceof String || value instanceof Boolean) {
       return value;

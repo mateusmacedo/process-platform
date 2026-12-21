@@ -49,13 +49,18 @@ public record Position(String value) implements Comparable<Position> {
     return new Position(FIRST_KEY);
   }
 
-  /** A posição antes de {@code next}; vazia quando a chave ficaria longa demais. */
+  /**
+   * A posição antes de {@code next}; vazia quando a chave ficaria longa demais.
+   */
   public static Optional<Position> before(Position next) {
     Objects.requireNonNull(next, "next");
     return fitting(keyBefore(next.value));
   }
 
-  /** A posição depois de {@code previous}; vazia quando a chave ficaria longa demais. */
+  /**
+   * A posição depois de {@code previous}; vazia quando a chave ficaria longa
+   * demais.
+   */
   public static Optional<Position> after(Position previous) {
     Objects.requireNonNull(previous, "previous");
     return fitting(keyAfter(previous.value));
@@ -251,7 +256,10 @@ public record Position(String value) implements Comparable<Position> {
     return DIGITS.charAt(lowDigit) + midpoint(suffixFrom(low, 1), null);
   }
 
-  /** Quantos caracteres iniciais as duas partes têm iguais, com {@code low} completado por zeros. */
+  /**
+   * Quantos caracteres iniciais as duas partes têm iguais, com {@code low}
+   * completado por zeros.
+   */
   private static int commonPrefixLength(String low, String high) {
     int length = 0;
     while (length < high.length()
@@ -283,7 +291,10 @@ public record Position(String value) implements Comparable<Position> {
     return key.substring(0, integerLength(key.charAt(0)));
   }
 
-  /** Tamanho da parte inteira: {@code a} marca 2 e cresce até {@code z}; {@code Z} marca 2 e cresce até {@code A}. */
+  /**
+   * Tamanho da parte inteira: {@code a} marca 2 e cresce até {@code z}; {@code Z}
+   * marca 2 e cresce até {@code A}.
+   */
   private static int integerLength(char head) {
     if (head >= 'a' && head <= 'z') {
       return head - 'a' + 2;

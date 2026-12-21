@@ -16,6 +16,12 @@ import static dev.playground.board.core.application.service.PurchasesBoard.order
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
@@ -31,10 +37,6 @@ import dev.playground.board.core.domain.model.CardTypeFact.CardTypeRenamed;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.Revision;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class CardTypeCommandsTest {
 

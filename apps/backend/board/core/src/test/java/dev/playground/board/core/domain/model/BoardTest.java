@@ -6,6 +6,12 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardFact.BoardCreated;
@@ -16,10 +22,6 @@ import dev.playground.board.core.domain.model.BoardFact.BoardRuleEnabled;
 import dev.playground.board.core.domain.model.BoardFact.CodePrefixChanged;
 import dev.playground.board.core.domain.model.BoardFact.DoneColumnChosen;
 import dev.playground.board.core.domain.model.BoardFact.DoneColumnCleared;
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class BoardTest {
 

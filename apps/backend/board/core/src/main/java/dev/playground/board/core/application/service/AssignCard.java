@@ -1,5 +1,8 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CardAssignment;
@@ -10,8 +13,6 @@ import dev.playground.board.core.domain.port.out.Cards;
 import dev.playground.board.core.domain.port.out.Grants;
 import dev.playground.board.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * Põe como responsável do cartão uma pessoa do workspace, pelo ID interno

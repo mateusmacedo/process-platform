@@ -1,7 +1,8 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.Objects;
+
+import dev.playground.board.core.BoardError;
 
 /** Etiqueta do catálogo de um quadro; os cartões guardam só o id dela. */
 public record Label(LabelId id, String name, Color color) {

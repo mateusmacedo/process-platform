@@ -3,8 +3,9 @@ package dev.playground.board.core.domain.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.board.core.domain.model.CardFact.RunSwapped;
 import org.junit.jupiter.api.Test;
+
+import dev.playground.board.core.domain.model.CardFact.RunSwapped;
 
 class RunSwappedTest {
 

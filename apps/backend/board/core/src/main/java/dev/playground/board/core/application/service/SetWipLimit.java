@@ -1,5 +1,8 @@
 package dev.playground.board.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Column;
 import dev.playground.board.core.domain.model.WipLimit;
@@ -7,8 +10,6 @@ import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * Põe ou troca o limite de cartões da coluna. A coluna de conclusão não usa

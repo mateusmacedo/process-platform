@@ -2,13 +2,17 @@ package dev.playground.board.core.application.service;
 
 import static dev.playground.board.core.application.service.PurchasesBoard.ID;
 import static dev.playground.board.core.application.service.PurchasesBoard.NOW;
-import static dev.playground.board.core.application.service.PurchasesBoard.SAVED;
-import static dev.playground.board.core.application.service.PurchasesBoard.orderType;
 import static dev.playground.board.core.application.service.PurchasesBoard.OTHER_WORKSPACE;
+import static dev.playground.board.core.application.service.PurchasesBoard.SAVED;
 import static dev.playground.board.core.application.service.PurchasesBoard.WORKSPACE;
 import static dev.playground.board.core.application.service.PurchasesBoard.assertFails;
 import static dev.playground.board.core.application.service.PurchasesBoard.await;
+import static dev.playground.board.core.application.service.PurchasesBoard.orderType;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
 
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardId;
@@ -18,8 +22,6 @@ import dev.playground.board.core.domain.model.CardType;
 import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.Column;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class ViewBoardTest {
 

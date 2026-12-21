@@ -1,7 +1,8 @@
 package dev.playground.board.core.application.service;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.util.List;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * Um motor de faz de conta para os testes do núcleo: aceita tudo, exceto o

@@ -1,10 +1,11 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.board.core.domain.port.out.Bindings;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.CardTypes;
 import dev.playground.board.core.domain.port.out.Columns;
-import java.util.Objects;
 
 /** As portas do quadro que uma automação lê ou altera. */
 public record AutomationBoardPorts(Boards boards, Columns columns,

@@ -7,7 +7,12 @@ import static dev.playground.board.core.application.service.PurchasesBoard.WORKS
 import static dev.playground.board.core.application.service.PurchasesBoard.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.playground.board.core.domain.model.BoardRule;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardArchiving;
 import dev.playground.board.core.domain.model.CardFact.StepReleased;
@@ -18,10 +23,6 @@ import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.StepDelegation;
 import dev.playground.board.core.domain.model.TaskAction;
 import dev.playground.board.core.domain.model.TaskId;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class FinishDelegatedCardTest {
 

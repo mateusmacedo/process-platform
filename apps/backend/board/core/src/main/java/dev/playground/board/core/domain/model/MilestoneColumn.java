@@ -1,7 +1,8 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.Objects;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * O marco do processo que move o cartão e a coluna de destino dele, pelo ID

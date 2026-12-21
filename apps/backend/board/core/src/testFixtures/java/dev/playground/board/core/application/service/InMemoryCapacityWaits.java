@@ -1,5 +1,10 @@
 package dev.playground.board.core.application.service;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CapacityWait;
@@ -12,10 +17,6 @@ import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.CapacityWaits;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * Segue o contrato da porta: grava o cartão pelos fakes dos cartões e mexe na

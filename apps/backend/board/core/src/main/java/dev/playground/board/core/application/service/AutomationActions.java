@@ -1,42 +1,5 @@
 package dev.playground.board.core.application.service;
 
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.domain.model.Actor;
-import dev.playground.board.core.domain.model.Authorship;
-import dev.playground.board.core.domain.model.BoardBindings;
-import dev.playground.board.core.domain.model.CardRunning;
-import dev.playground.board.core.domain.model.CommandContext;
-import dev.playground.board.core.domain.model.RunId;
-import dev.playground.board.core.domain.model.RunTrigger;
-import dev.playground.board.core.domain.model.AutomationAction;
-import dev.playground.board.core.domain.model.AutomationAction.CardSubject;
-import dev.playground.board.core.domain.model.AutomationAction.ColumnTarget;
-import dev.playground.board.core.domain.model.AutomationAction.LabelSource;
-import dev.playground.board.core.domain.model.AutomationAction.PersonSource;
-import dev.playground.board.core.domain.model.AutomationExecution.ActionOutcome;
-import dev.playground.board.core.domain.model.AutomationExecution.ActionResult;
-import dev.playground.board.core.domain.model.Board;
-import dev.playground.board.core.domain.model.CardAssignment;
-import dev.playground.board.core.domain.model.CardFieldChanges;
-import dev.playground.board.core.domain.model.CardField;
-import dev.playground.board.core.domain.model.CardFieldValues;
-import dev.playground.board.core.domain.model.SetFieldLiteral;
-import dev.playground.board.core.domain.model.CardFields;
-import dev.playground.board.core.domain.model.Card;
-import dev.playground.board.core.domain.model.CardId;
-import dev.playground.board.core.domain.model.CardTyping;
-import dev.playground.board.core.domain.model.Change;
-import dev.playground.board.core.domain.model.ColumnId;
-import dev.playground.board.core.domain.model.CommandRequest;
-import dev.playground.board.core.domain.model.WorkspaceMember;
-import dev.playground.board.core.domain.model.LabelId;
-import dev.playground.board.core.domain.model.PersonId;
-import dev.playground.board.core.domain.model.WorkspaceId;
-import dev.playground.board.core.domain.port.out.CardFieldsValidator;
-import dev.playground.board.core.domain.port.out.Bindings;
-import dev.playground.board.core.domain.port.out.CardTypes;
-import dev.playground.board.core.domain.port.out.Cards;
-import io.smallrye.mutiny.Uni;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.List;
@@ -45,6 +8,44 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.domain.model.Actor;
+import dev.playground.board.core.domain.model.Authorship;
+import dev.playground.board.core.domain.model.AutomationAction;
+import dev.playground.board.core.domain.model.AutomationAction.CardSubject;
+import dev.playground.board.core.domain.model.AutomationAction.ColumnTarget;
+import dev.playground.board.core.domain.model.AutomationAction.LabelSource;
+import dev.playground.board.core.domain.model.AutomationAction.PersonSource;
+import dev.playground.board.core.domain.model.AutomationExecution.ActionOutcome;
+import dev.playground.board.core.domain.model.AutomationExecution.ActionResult;
+import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardBindings;
+import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardAssignment;
+import dev.playground.board.core.domain.model.CardField;
+import dev.playground.board.core.domain.model.CardFieldChanges;
+import dev.playground.board.core.domain.model.CardFieldValues;
+import dev.playground.board.core.domain.model.CardFields;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardRunning;
+import dev.playground.board.core.domain.model.CardTyping;
+import dev.playground.board.core.domain.model.Change;
+import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.CommandRequest;
+import dev.playground.board.core.domain.model.LabelId;
+import dev.playground.board.core.domain.model.PersonId;
+import dev.playground.board.core.domain.model.RunId;
+import dev.playground.board.core.domain.model.RunTrigger;
+import dev.playground.board.core.domain.model.SetFieldLiteral;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.model.WorkspaceMember;
+import dev.playground.board.core.domain.port.out.Bindings;
+import dev.playground.board.core.domain.port.out.CardFieldsValidator;
+import dev.playground.board.core.domain.port.out.CardTypes;
+import dev.playground.board.core.domain.port.out.Cards;
+import io.smallrye.mutiny.Uni;
 
 /**
  * As ações de uma automação, uma por vez, como {@code system} (ADR 0047). Cada
@@ -72,7 +73,9 @@ final class AutomationActions {
   private static final String NO_LABEL_ON_BOARD = "Nenhuma etiqueta do pai está"
       + " no quadro.";
 
-  /** O que uma ação precisa: o quadro, o cartão do evento e o pedido de efeito. */
+  /**
+   * O que uma ação precisa: o quadro, o cartão do evento e o pedido de efeito.
+   */
   record Effect(WorkspaceId workspace, Board board, Optional<Card> eventCard,
       CommandRequest request) {
     Effect {
@@ -281,6 +284,7 @@ final class AutomationActions {
       });
     });
   }
+
   /**
    * WHY: a etiqueta do pai que saiu do quadro é deixada de fora, como a herança
    * antiga fazia (ADR 0047). Uma etiqueta fixa que sumiu continua recusada,

@@ -1,8 +1,9 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * Os cartões que o gatilho do vínculo aceita pelo tipo: qualquer um

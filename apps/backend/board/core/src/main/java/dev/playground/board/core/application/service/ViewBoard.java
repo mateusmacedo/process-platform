@@ -1,5 +1,7 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardCardTypes;
 import dev.playground.board.core.domain.model.BoardColumns;
@@ -11,7 +13,6 @@ import dev.playground.board.core.domain.port.out.CardTypes;
 import dev.playground.board.core.domain.port.out.Columns;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * O quadro com as colunas, na ordem da tela, e o catálogo de tipos de cartão,

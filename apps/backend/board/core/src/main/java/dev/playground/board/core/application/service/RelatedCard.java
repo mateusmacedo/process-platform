@@ -1,9 +1,10 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardId;
-import java.util.Objects;
 
 /**
  * O cartão da outra ponta de uma relação como ele está agora: o código pelo

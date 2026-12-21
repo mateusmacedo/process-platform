@@ -1,12 +1,5 @@
 package dev.playground.board.core.application.service;
 
-import dev.playground.board.core.domain.model.BoardColumns;
-import dev.playground.board.core.domain.model.Card;
-import dev.playground.board.core.domain.model.CardId;
-import dev.playground.board.core.domain.model.CardTree;
-import dev.playground.board.core.domain.model.WorkspaceId;
-import dev.playground.board.core.domain.port.out.Cards;
-import io.smallrye.mutiny.Uni;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -14,6 +7,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+
+import dev.playground.board.core.domain.model.BoardColumns;
+import dev.playground.board.core.domain.model.Card;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.CardTree;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Cards;
+import io.smallrye.mutiny.Uni;
 
 /**
  * Lê o cartão com os descendentes que um comando leva junto, nível por

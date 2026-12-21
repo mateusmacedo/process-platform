@@ -1,12 +1,13 @@
 package dev.playground.board.core.domain.port.out;
 
+import java.util.List;
+
 import dev.playground.board.core.domain.model.AutomationExecution;
 import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
 
 /**
  * O histórico de execuções das automações de um quadro (ADR 0047). A gravação

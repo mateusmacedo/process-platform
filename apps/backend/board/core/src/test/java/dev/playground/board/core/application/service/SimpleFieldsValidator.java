@@ -1,15 +1,16 @@
 package dev.playground.board.core.application.service;
 
-import dev.playground.board.core.BoardError.FieldRefusal;
-import dev.playground.board.core.domain.model.CardField;
-import dev.playground.board.core.domain.model.CardFieldKind;
-import dev.playground.board.core.domain.model.CardFields;
-import dev.playground.board.core.domain.port.out.CardFieldsValidator;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import dev.playground.board.core.BoardError.FieldRefusal;
+import dev.playground.board.core.domain.model.CardField;
+import dev.playground.board.core.domain.model.CardFieldKind;
+import dev.playground.board.core.domain.model.CardFields;
+import dev.playground.board.core.domain.port.out.CardFieldsValidator;
 
 /**
  * Um validador simples para os casos de uso: recusa o campo que o tipo não

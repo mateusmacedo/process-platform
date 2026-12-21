@@ -9,6 +9,13 @@ import static dev.playground.board.core.application.service.PurchasesBoard.await
 import static dev.playground.board.core.application.service.PurchasesBoard.occurrence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CardFact.CardChecklistChanged;
@@ -16,11 +23,6 @@ import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.ChecklistItem;
 import dev.playground.board.core.domain.model.ChecklistItemId;
 import dev.playground.board.core.domain.model.Position;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class ChecklistCommandsTest {
 

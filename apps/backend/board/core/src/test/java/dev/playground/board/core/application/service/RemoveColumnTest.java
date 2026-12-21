@@ -1,30 +1,32 @@
 package dev.playground.board.core.application.service;
 
-import static dev.playground.board.core.application.service.PurchasesBoard.occurrence;
-import static dev.playground.board.core.application.service.PurchasesBoard.REQUEST;
 import static dev.playground.board.core.application.service.PurchasesBoard.CLOCK;
 import static dev.playground.board.core.application.service.PurchasesBoard.DOING;
 import static dev.playground.board.core.application.service.PurchasesBoard.DONE;
 import static dev.playground.board.core.application.service.PurchasesBoard.ID;
+import static dev.playground.board.core.application.service.PurchasesBoard.REQUEST;
 import static dev.playground.board.core.application.service.PurchasesBoard.SAVED;
 import static dev.playground.board.core.application.service.PurchasesBoard.TODO;
 import static dev.playground.board.core.application.service.PurchasesBoard.WORKSPACE;
 import static dev.playground.board.core.application.service.PurchasesBoard.assertFails;
 import static dev.playground.board.core.application.service.PurchasesBoard.await;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static dev.playground.board.core.application.service.PurchasesBoard.occurrence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import dev.playground.board.core.domain.model.ColumnFact.ColumnRemoved;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.model.ColumnFact.ColumnRemoved;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Revision;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class RemoveColumnTest {
 

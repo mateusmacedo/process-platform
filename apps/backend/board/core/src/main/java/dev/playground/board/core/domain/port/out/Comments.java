@@ -1,5 +1,8 @@
 package dev.playground.board.core.domain.port.out;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Change;
 import dev.playground.board.core.domain.model.CommandContext;
@@ -7,8 +10,6 @@ import dev.playground.board.core.domain.model.Comment;
 import dev.playground.board.core.domain.model.CommentId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * NOTE: {@code find} emite o comentário do cartão, ou {@code null} quando o

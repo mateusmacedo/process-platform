@@ -1,12 +1,13 @@
 package dev.playground.board.core.domain.port.out;
 
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardFact.RunSwapped;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.Optional;
 
 /**
  * A resposta da troca de reserva quando o cartão não muda: a repetição de uma

@@ -6,6 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.ColumnFact.ColumnAdded;
@@ -18,11 +25,6 @@ import dev.playground.board.core.domain.model.ColumnFact.ColumnShown;
 import dev.playground.board.core.domain.model.ColumnFact.ColumnUnlocked;
 import dev.playground.board.core.domain.model.ColumnFact.WipLimitRemoved;
 import dev.playground.board.core.domain.model.ColumnFact.WipLimitSet;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class ColumnTest {
 

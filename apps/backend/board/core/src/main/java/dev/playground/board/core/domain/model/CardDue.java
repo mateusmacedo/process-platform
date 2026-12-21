@@ -1,10 +1,11 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Objects;
 import java.util.regex.Pattern;
+
+import dev.playground.board.core.BoardError;
 
 /** O prazo do cartão: a data, sem hora, e se ele já foi cumprido. */
 public record CardDue(LocalDate date, boolean done) {

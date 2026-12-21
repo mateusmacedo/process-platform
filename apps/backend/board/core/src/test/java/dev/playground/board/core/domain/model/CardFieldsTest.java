@@ -5,16 +5,18 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.BoardError.Code;
-import dev.playground.board.core.BoardError.FieldRefusal;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.BoardError.Code;
+import dev.playground.board.core.BoardError.FieldRefusal;
 
 class CardFieldsTest {
 

@@ -1,11 +1,12 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * Um evento de exemplo para o teste a seco da automação. Não é gravado: só

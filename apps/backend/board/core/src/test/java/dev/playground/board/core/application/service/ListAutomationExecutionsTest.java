@@ -1,6 +1,5 @@
 package dev.playground.board.core.application.service;
 
-import static dev.playground.board.core.application.service.PurchasesBoard.CLOCK;
 import static dev.playground.board.core.application.service.PurchasesBoard.ID;
 import static dev.playground.board.core.application.service.PurchasesBoard.NOW;
 import static dev.playground.board.core.application.service.PurchasesBoard.WORKSPACE;
@@ -8,6 +7,11 @@ import static dev.playground.board.core.application.service.PurchasesBoard.asser
 import static dev.playground.board.core.application.service.PurchasesBoard.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
 
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Actor;
@@ -21,9 +25,6 @@ import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.CommandRequest;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.Revision;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class ListAutomationExecutionsTest {
 

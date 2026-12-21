@@ -1,12 +1,13 @@
 package dev.playground.board.core.domain.model;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardFact.BlockerAdded;
 import dev.playground.board.core.domain.model.CardFact.BlockerRemoved;
 import dev.playground.board.core.domain.model.CardFact.CardRef;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * Os bloqueadores de um cartão: cartões do mesmo quadro que o seguram, na
@@ -69,7 +70,9 @@ public final class CardBlocking {
         new BlockerRemoved(by.occurrence(card.id().value()), removed));
   }
 
-  /** A recusa do bloqueador que já depende de {@code card} e fecharia um ciclo. */
+  /**
+   * A recusa do bloqueador que já depende de {@code card} e fecharia um ciclo.
+   */
   public static BoardError refuseBlockerCycle(Card card, Card blocker) {
     return BoardError.conflict(Card.THE_CARD + blocker.title()
         + " já depende de " + card.title()

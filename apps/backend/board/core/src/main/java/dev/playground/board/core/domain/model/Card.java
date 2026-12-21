@@ -1,5 +1,11 @@
 package dev.playground.board.core.domain.model;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardFact.AttachmentAdded;
 import dev.playground.board.core.domain.model.CardFact.AttachmentRemoved;
@@ -9,11 +15,6 @@ import dev.playground.board.core.domain.model.CardFact.CardLabelsChanged;
 import dev.playground.board.core.domain.model.CardFact.CardMoved;
 import dev.playground.board.core.domain.model.CardFact.CardRetitled;
 import dev.playground.board.core.domain.model.CardFact.LabelRef;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Cartão de um quadro, numa coluna e numa posição dela. Cada mudança devolve

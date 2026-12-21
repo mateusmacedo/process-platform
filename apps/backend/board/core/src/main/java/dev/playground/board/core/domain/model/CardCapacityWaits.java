@@ -1,14 +1,15 @@
 package dev.playground.board.core.domain.model;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.CardFact.CapacityWaitEnded;
 import dev.playground.board.core.domain.model.CardFact.CapacityWaitExpired;
 import dev.playground.board.core.domain.model.CardFact.CapacityWaitJoined;
 import dev.playground.board.core.domain.model.CardFact.CapacityWaitRetried;
 import dev.playground.board.core.domain.model.CardFact.CapacityWaitStarted;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Optional;
 
 /**
  * A espera do cartão por vaga na coluna do marco (ADR 0042): começa quando o

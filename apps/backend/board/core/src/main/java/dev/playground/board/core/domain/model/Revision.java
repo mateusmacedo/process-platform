@@ -27,7 +27,10 @@ public record Revision(long value) {
     return new Revision(Math.addExact(value, 1));
   }
 
-  /** Recusa com {@code precondition_failed} a mudança feita sobre uma revisão velha. */
+  /**
+   * Recusa com {@code precondition_failed} a mudança feita sobre uma revisão
+   * velha.
+   */
   public void requireMatches(Revision expected, String subject) {
     if (value != expected.value) {
       throw BoardError.preconditionFailed(subject

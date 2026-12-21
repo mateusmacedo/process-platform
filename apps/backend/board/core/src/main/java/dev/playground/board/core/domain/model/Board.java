@@ -1,5 +1,8 @@
 package dev.playground.board.core.domain.model;
 
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.domain.model.BoardFact.BoardCreated;
 import dev.playground.board.core.domain.model.BoardFact.BoardDeleted;
@@ -13,8 +16,6 @@ import dev.playground.board.core.domain.model.BoardFact.BoardRuleEnabled;
 import dev.playground.board.core.domain.model.BoardFact.CodePrefixChanged;
 import dev.playground.board.core.domain.model.BoardFact.DoneColumnChosen;
 import dev.playground.board.core.domain.model.BoardFact.DoneColumnCleared;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Quadro de um workspace: nome, prefixo do código dos cartões, regras, a

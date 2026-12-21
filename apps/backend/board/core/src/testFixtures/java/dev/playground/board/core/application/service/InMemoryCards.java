@@ -1,5 +1,12 @@
 package dev.playground.board.core.application.service;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.application.service.WriteRecorder.Effect;
 import dev.playground.board.core.domain.model.Board;
@@ -18,12 +25,6 @@ import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Cards;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /**
  * Segue o contrato da porta: cada gravação leva junto o que a transação do
@@ -340,7 +341,9 @@ public class InMemoryCards implements Cards {
     staleChildren.computeIfAbsent(parent, key -> new ArrayList<>()).add(child);
   }
 
-  /** Outro pedido que grava logo antes de cada arquivamento, restauração ou cópia. */
+  /**
+   * Outro pedido que grava logo antes de cada arquivamento, restauração ou cópia.
+   */
   public void interfereWithTrees(Runnable change) {
     treeInterference = change;
   }

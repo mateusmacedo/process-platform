@@ -6,7 +6,8 @@ import io.smallrye.mutiny.Uni;
 
 /**
  * NOTE: responde pela pessoa que fez o pedido, que o adaptador conhece pela
- * requisição, e consulta o {@code access} a cada comando, sem guardar nada entre
+ * requisição, e consulta o {@code access} a cada comando, sem guardar nada
+ * entre
  * pedidos (ADR 0033). Quem não participa do workspace recebe as permissões
  * vazias; a falha do {@code access} chega como falha do {@code Uni}.
  */

@@ -10,15 +10,20 @@ import static dev.playground.board.core.application.service.PurchasesBoard.await
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.Actor;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardBindingVersion;
-import dev.playground.board.core.domain.model.BoardRule;
 import dev.playground.board.core.domain.model.CapacityWait;
 import dev.playground.board.core.domain.model.Card;
 import dev.playground.board.core.domain.model.CardCapacityWaits;
 import dev.playground.board.core.domain.model.CardFact.CapacityWaitEnded;
-import dev.playground.board.core.domain.model.CardFact.CardMoved;
 import dev.playground.board.core.domain.model.CardFact.RunReleased;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.CardMilestones;
@@ -29,11 +34,6 @@ import dev.playground.board.core.domain.model.Occurrence;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.RunCause;
 import dev.playground.board.core.domain.model.RunId;
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class CloseCardRunTest {
 

@@ -1,13 +1,14 @@
 package dev.playground.board.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.board.core.domain.model.Board;
 import dev.playground.board.core.domain.model.BoardPermission;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
 
 /** Lista os quadros do workspace em páginas, pelo nome. */
 public final class ListBoards {

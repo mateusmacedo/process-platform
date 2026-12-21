@@ -1,10 +1,11 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
+
+import dev.playground.board.core.BoardError;
 
 /**
  * Busca de cartões de um quadro pelo título e pelo código ({@code QD-12}): o

@@ -1,10 +1,13 @@
 package dev.playground.board.core.domain.model;
 
-import dev.playground.board.core.BoardError;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/** Prefixo do código dos cartões de um quadro, como {@code QD} em {@code QD-12}. */
+import dev.playground.board.core.BoardError;
+
+/**
+ * Prefixo do código dos cartões de um quadro, como {@code QD} em {@code QD-12}.
+ */
 public record CodePrefix(String value) {
 
   public static final String DEFAULT = "QD";

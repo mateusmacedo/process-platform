@@ -1,5 +1,8 @@
 package dev.playground.board.core.application.service;
 
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardPermission;
@@ -10,8 +13,6 @@ import dev.playground.board.core.domain.port.out.Automations;
 import dev.playground.board.core.domain.port.out.Boards;
 import dev.playground.board.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Lista uma página do histórico de execuções de uma automação do quadro, pela

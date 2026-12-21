@@ -1,22 +1,23 @@
 package dev.playground.board.core.application.service;
 
-import dev.playground.board.core.domain.model.Automation;
-import dev.playground.board.core.domain.model.AutomationId;
-import dev.playground.board.core.domain.model.BoardId;
-import dev.playground.board.core.domain.model.Change;
-import dev.playground.board.core.domain.model.CommandContext;
-import dev.playground.board.core.domain.model.AutomationTrigger;
-import dev.playground.board.core.domain.model.Revision;
-import dev.playground.board.core.domain.model.ScheduledAutomation;
-import dev.playground.board.core.domain.model.WorkspaceId;
-import dev.playground.board.core.domain.port.out.Automations;
-import io.smallrye.mutiny.Uni;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import dev.playground.board.core.domain.model.Automation;
+import dev.playground.board.core.domain.model.AutomationId;
+import dev.playground.board.core.domain.model.AutomationTrigger;
+import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.Change;
+import dev.playground.board.core.domain.model.CommandContext;
+import dev.playground.board.core.domain.model.Revision;
+import dev.playground.board.core.domain.model.ScheduledAutomation;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.board.core.domain.port.out.Automations;
+import io.smallrye.mutiny.Uni;
 
 /**
  * Segue o contrato da porta: a gravação confere a revisão lida, e a remoção
