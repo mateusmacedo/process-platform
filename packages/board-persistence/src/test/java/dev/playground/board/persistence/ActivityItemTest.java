@@ -3,12 +3,14 @@ package dev.playground.board.persistence;
 import static dev.playground.board.persistence.MockedDynamo.NOW;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.CardActivity;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.ChainLink;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class ActivityItemTest {
 

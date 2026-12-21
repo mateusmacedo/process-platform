@@ -3,6 +3,12 @@ package dev.playground.board.persistence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.Automation.Definition;
 import dev.playground.board.core.domain.model.AutomationAction;
 import dev.playground.board.core.domain.model.AutomationAction.CardSubject;
@@ -14,10 +20,6 @@ import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.PersonId;
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class AutomationJsonTest {
 

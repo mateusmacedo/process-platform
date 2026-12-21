@@ -12,28 +12,31 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.Board;
+import dev.playground.board.core.domain.model.BoardFact;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.BoardLabels;
 import dev.playground.board.core.domain.model.BoardRules;
-import dev.playground.board.core.domain.model.CodePrefix;
-import dev.playground.board.core.domain.model.BoardFact;
 import dev.playground.board.core.domain.model.CardFact;
+import dev.playground.board.core.domain.model.CodePrefix;
 import dev.playground.board.core.domain.model.CommandContext;
 import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;

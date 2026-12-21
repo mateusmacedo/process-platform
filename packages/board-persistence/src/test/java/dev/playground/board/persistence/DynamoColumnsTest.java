@@ -3,37 +3,39 @@ package dev.playground.board.persistence;
 import static dev.playground.board.persistence.MockedDynamo.CONDITION_FAILED;
 import static dev.playground.board.persistence.MockedDynamo.CONTEXT;
 import static dev.playground.board.persistence.MockedDynamo.NONE;
-import static dev.playground.board.persistence.MockedDynamo.canceled;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static dev.playground.board.persistence.MockedDynamo.await;
+import static dev.playground.board.persistence.MockedDynamo.canceled;
 import static dev.playground.board.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
 
 import dev.playground.board.core.BoardError;
 import dev.playground.board.core.BoardError.Code;
 import dev.playground.board.core.domain.model.Authorship;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Change;
-import dev.playground.board.core.domain.model.ColumnFact;
 import dev.playground.board.core.domain.model.Column;
+import dev.playground.board.core.domain.model.ColumnFact;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.Position;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WipLimit;
 import dev.playground.board.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
-import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
+import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
 class DynamoColumnsTest {
 

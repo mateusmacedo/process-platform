@@ -1,5 +1,8 @@
 package dev.playground.board.persistence;
 
+import java.time.Instant;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.Automation;
 import dev.playground.board.core.domain.model.AutomationId;
 import dev.playground.board.core.domain.model.AutomationScope;
@@ -8,8 +11,6 @@ import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.ScheduledAutomation;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.util.Optional;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSecondaryPartitionKey;

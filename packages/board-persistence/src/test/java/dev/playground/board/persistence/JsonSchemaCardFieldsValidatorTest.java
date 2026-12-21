@@ -2,15 +2,17 @@ package dev.playground.board.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.playground.board.core.BoardError.FieldRefusal;
-import dev.playground.board.core.domain.model.CardField;
-import dev.playground.board.core.domain.model.CardFieldKind;
-import dev.playground.board.core.domain.model.CardFields;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.board.core.BoardError.FieldRefusal;
+import dev.playground.board.core.domain.model.CardField;
+import dev.playground.board.core.domain.model.CardFieldKind;
+import dev.playground.board.core.domain.model.CardFields;
 
 class JsonSchemaCardFieldsValidatorTest {
 

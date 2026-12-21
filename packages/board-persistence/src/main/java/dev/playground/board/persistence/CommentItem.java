@@ -1,12 +1,13 @@
 package dev.playground.board.persistence;
 
+import java.time.Instant;
+
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.Comment;
 import dev.playground.board.core.domain.model.CommentId;
 import dev.playground.board.core.domain.model.PersonId;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.time.Instant;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortKey;

@@ -5,6 +5,10 @@ import static dev.playground.board.persistence.CardSamples.DOING;
 import static dev.playground.board.persistence.CardSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.board.core.domain.model.AutomatedMoveAtCapacity;
 import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.BindingTerms;
@@ -14,8 +18,6 @@ import dev.playground.board.core.domain.model.CardTypeMatch;
 import dev.playground.board.core.domain.model.ManualColumnChanges;
 import dev.playground.board.core.domain.model.MilestoneColumn;
 import dev.playground.board.core.domain.model.ProcessVersionRef;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 /** O que o marco faz na coluna cheia, gravado na versão do vínculo. */
 class BindingItemCapacityTest {

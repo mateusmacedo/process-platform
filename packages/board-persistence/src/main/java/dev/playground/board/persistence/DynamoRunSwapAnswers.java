@@ -1,5 +1,9 @@
 package dev.playground.board.persistence;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardFact.RunSwapped;
 import dev.playground.board.core.domain.model.CommandContext;
@@ -9,9 +13,6 @@ import dev.playground.board.core.domain.model.WorkspaceId;
 import dev.playground.board.core.domain.port.out.RunSwapAnswers;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
 /**

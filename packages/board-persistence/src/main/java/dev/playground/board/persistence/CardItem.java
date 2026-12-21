@@ -1,5 +1,12 @@
 package dev.playground.board.persistence;
 
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.board.core.domain.model.Archival;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.Card;
@@ -18,12 +25,6 @@ import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.StepDelegation;
 import dev.playground.board.core.domain.model.TaskId;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSecondaryPartitionKey;
@@ -45,7 +46,8 @@ import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortK
  * arquivado que o levou) e sai do índice da coluna: a raiz entra no arquivo
  * do quadro, no mesmo índice, e os descendentes ficam fora dele. A execução
  * reservada vai
- * em {@code runId} e, no texto JSON, em {@code runReservation} ({@link RunJson});
+ * em {@code runId} e, no texto JSON, em {@code runReservation}
+ * ({@link RunJson});
  * os dois ficam fora do item quando o cartão não tem execução. A etapa
  * delegada que o cartão filho executa vai em {@code delegatedTaskId},
  * {@code delegatedOwnerId} e {@code delegatedRunId}, fora do item sem ela. A

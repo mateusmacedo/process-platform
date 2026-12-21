@@ -1,17 +1,19 @@
 package dev.playground.board.persistence;
 
+import java.time.Instant;
+import java.util.Optional;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.ProcessVersionRef;
 import dev.playground.board.core.domain.model.RunId;
 import dev.playground.board.core.domain.model.RunReservation;
 import dev.playground.board.core.domain.model.RunTrigger;
-import java.time.Instant;
-import java.util.Optional;
 
 /**
  * A execução reservada no cartão, gravada como texto JSON no item dele; o

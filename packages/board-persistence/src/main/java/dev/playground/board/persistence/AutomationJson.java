@@ -1,11 +1,17 @@
 package dev.playground.board.persistence;
 
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.board.core.domain.model.Automation.Definition;
 import dev.playground.board.core.domain.model.AutomationAction;
 import dev.playground.board.core.domain.model.AutomationAction.CardSubject;
@@ -17,10 +23,6 @@ import dev.playground.board.core.domain.model.BindingKey;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.LabelId;
 import dev.playground.board.core.domain.model.PersonId;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * A definição da automação (gatilho, condição e ações) como texto JSON no item.

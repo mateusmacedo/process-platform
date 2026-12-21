@@ -1,5 +1,7 @@
 package dev.playground.board.persistence;
 
+import java.time.Instant;
+
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardFields;
 import dev.playground.board.core.domain.model.CardType;
@@ -7,7 +9,6 @@ import dev.playground.board.core.domain.model.CardTypeId;
 import dev.playground.board.core.domain.model.Color;
 import dev.playground.board.core.domain.model.Revision;
 import dev.playground.board.core.domain.model.WorkspaceId;
-import java.time.Instant;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbBean;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbPartitionKey;
 import software.amazon.awssdk.enhanced.dynamodb.mapper.annotations.DynamoDbSortKey;

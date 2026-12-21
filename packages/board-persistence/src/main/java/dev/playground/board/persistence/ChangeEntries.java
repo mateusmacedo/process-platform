@@ -1,12 +1,14 @@
 package dev.playground.board.persistence;
 
+import java.util.Optional;
+
+import dev.playground.board.core.domain.model.AutomationFact;
 import dev.playground.board.core.domain.model.BindingFact;
 import dev.playground.board.core.domain.model.BindingFact.BindingActivated;
 import dev.playground.board.core.domain.model.BindingFact.BindingRemoved;
 import dev.playground.board.core.domain.model.BoardFact;
 import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardFact;
-import dev.playground.board.core.domain.model.AutomationFact;
 import dev.playground.board.core.domain.model.CardTypeFact;
 import dev.playground.board.core.domain.model.ColumnFact;
 import dev.playground.board.core.domain.model.CommentFact;
@@ -15,7 +17,6 @@ import dev.playground.board.core.domain.model.CommentFact.CommentRemoved;
 import dev.playground.board.core.domain.model.DomainFact;
 import dev.playground.outbox.ChangeLog;
 import dev.playground.outbox.ChangeLog.Scope;
-import java.util.Optional;
 
 /**
  * NOTE: o que cada fato do {@code board} muda no registro de mudanças do
