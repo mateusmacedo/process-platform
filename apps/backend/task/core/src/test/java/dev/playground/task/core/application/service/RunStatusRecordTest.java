@@ -7,12 +7,13 @@ import static dev.playground.task.core.TaskSamples.await;
 import static dev.playground.task.core.TaskSamples.context;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.Revision;
 import dev.playground.task.core.domain.model.RunPause;
 import dev.playground.task.core.domain.model.RunStatus;
-import org.junit.jupiter.api.Test;
 
 /**
  * O registro do controle da execução que a pausa, a retomada e o encerramento

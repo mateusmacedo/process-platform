@@ -15,6 +15,12 @@ import static dev.playground.task.core.TaskSamples.nextRevision;
 import static dev.playground.task.core.TaskSamples.openTask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.TaskError.Code;
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.CommandRequest;
@@ -25,10 +31,6 @@ import dev.playground.task.core.domain.model.TaskClaim;
 import dev.playground.task.core.domain.model.TaskFact.TaskClaimed;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskPermission;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class ClaimTaskTest {
 

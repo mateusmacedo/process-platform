@@ -1,5 +1,9 @@
 package dev.playground.task.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
 import dev.playground.task.core.domain.model.Caller;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.RoleId;
@@ -8,9 +12,6 @@ import dev.playground.task.core.domain.model.WorkspaceGrants;
 import dev.playground.task.core.domain.model.WorkspaceMember;
 import dev.playground.task.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
 
 /**
  * Quem pede, como a regra da tarefa o vê: as permissões do pedido e, pela

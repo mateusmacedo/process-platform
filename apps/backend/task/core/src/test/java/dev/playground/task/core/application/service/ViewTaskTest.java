@@ -10,15 +10,17 @@ import static dev.playground.task.core.TaskSamples.await;
 import static dev.playground.task.core.TaskSamples.openTask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.TaskError.Code;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskPermission;
 import dev.playground.task.core.domain.model.WorkspaceId;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class ViewTaskTest {
 

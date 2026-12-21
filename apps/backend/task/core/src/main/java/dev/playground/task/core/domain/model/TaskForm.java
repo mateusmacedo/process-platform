@@ -1,6 +1,5 @@
 package dev.playground.task.core.domain.model;
 
-import dev.playground.task.core.TaskError;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -9,6 +8,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.playground.task.core.TaskError;
 
 /**
  * O que a pessoa pode fazer na etapa, como o {@code task.dispatched.v1} o

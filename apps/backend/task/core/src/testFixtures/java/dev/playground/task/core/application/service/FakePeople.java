@@ -1,15 +1,16 @@
 package dev.playground.task.core.application.service;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 import dev.playground.task.core.domain.model.PersonId;
 import dev.playground.task.core.domain.model.RoleId;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import dev.playground.task.core.domain.model.WorkspaceMember;
 import dev.playground.task.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * Os membros de cada workspace e os papéis deles, como o {@code access} diria

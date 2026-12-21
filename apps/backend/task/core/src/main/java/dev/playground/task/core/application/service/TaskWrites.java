@@ -1,5 +1,7 @@
 package dev.playground.task.core.application.service;
 
+import java.util.function.Supplier;
+
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.Change;
 import dev.playground.task.core.domain.model.CommandContext;
@@ -7,7 +9,6 @@ import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
-import java.util.function.Supplier;
 
 /**
  * A gravação da tarefa que pessoas e mensagens da execução disputam.

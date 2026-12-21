@@ -13,6 +13,13 @@ import static dev.playground.task.core.TaskSamples.context;
 import static dev.playground.task.core.TaskSamples.openTask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.TaskError.Code;
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.HumanTask;
@@ -24,11 +31,6 @@ import dev.playground.task.core.domain.model.TaskForm.Resolution;
 import dev.playground.task.core.domain.model.TaskForm.StepKind;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskState;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class CompleteDelegatedTaskTest {
 

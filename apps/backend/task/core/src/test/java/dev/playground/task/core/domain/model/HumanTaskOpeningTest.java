@@ -8,10 +8,12 @@ import static dev.playground.task.core.TaskSamples.dispatch;
 import static dev.playground.task.core.TaskSamples.occurrence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.domain.model.TaskFact.TaskBlocked;
 import dev.playground.task.core.domain.model.TaskFact.TaskClosed;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 /**
  * A abertura da tarefa conforme o controle da execução já recebido: a pausa,

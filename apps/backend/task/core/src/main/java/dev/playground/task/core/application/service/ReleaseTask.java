@@ -1,5 +1,8 @@
 package dev.playground.task.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.Authorship;
 import dev.playground.task.core.domain.model.CommandContext;
@@ -9,8 +12,6 @@ import dev.playground.task.core.domain.model.TaskPermission;
 import dev.playground.task.core.domain.port.out.Grants;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * A pessoa devolve a tarefa que assumiu, pela API, com a permissão

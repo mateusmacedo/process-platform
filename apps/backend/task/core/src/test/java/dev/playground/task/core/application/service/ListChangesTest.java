@@ -4,19 +4,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.task.core.TaskError;
-import dev.playground.task.core.domain.model.ChangeScope;
-import dev.playground.task.core.domain.model.TaskPermission;
-import dev.playground.task.core.domain.model.ResourceChange;
-import dev.playground.task.core.domain.model.WorkspaceId;
-import dev.playground.task.core.domain.port.out.Changes;
-import io.smallrye.mutiny.Uni;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.task.core.TaskError;
+import dev.playground.task.core.domain.model.ChangeScope;
+import dev.playground.task.core.domain.model.ResourceChange;
+import dev.playground.task.core.domain.model.TaskPermission;
+import dev.playground.task.core.domain.model.WorkspaceId;
+import dev.playground.task.core.domain.port.out.Changes;
+import io.smallrye.mutiny.Uni;
 
 class ListChangesTest {
 

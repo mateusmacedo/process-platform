@@ -3,6 +3,14 @@ package dev.playground.task.core;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.task.core.domain.model.ActivationId;
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.Authorship;
@@ -23,22 +31,15 @@ import dev.playground.task.core.domain.model.TaskDecision;
 import dev.playground.task.core.domain.model.TaskDecision.Action;
 import dev.playground.task.core.domain.model.TaskDispatch;
 import dev.playground.task.core.domain.model.TaskForm;
+import dev.playground.task.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.task.core.domain.model.TaskForm.FieldType;
 import dev.playground.task.core.domain.model.TaskForm.FormField;
-import dev.playground.task.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.task.core.domain.model.TaskForm.Option;
 import dev.playground.task.core.domain.model.TaskForm.Resolution;
 import dev.playground.task.core.domain.model.TaskForm.StepKind;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 
 /** A tarefa de aprovar uma compra e o que os testes do núcleo usam em comum. */
 public final class TaskSamples {

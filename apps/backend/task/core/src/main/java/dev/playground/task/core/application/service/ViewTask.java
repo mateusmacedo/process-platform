@@ -1,5 +1,8 @@
 package dev.playground.task.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.task.core.domain.model.Caller;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.TaskPermission;
@@ -7,8 +10,6 @@ import dev.playground.task.core.domain.port.out.Grants;
 import dev.playground.task.core.domain.port.out.People;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Lê a tarefa do workspace com a permissão {@code tasks:read}, se quem pede a

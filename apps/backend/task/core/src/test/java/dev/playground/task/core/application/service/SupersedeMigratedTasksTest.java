@@ -4,9 +4,9 @@ import static dev.playground.task.core.TaskSamples.ANA;
 import static dev.playground.task.core.TaskSamples.BOARD;
 import static dev.playground.task.core.TaskSamples.BRUNO;
 import static dev.playground.task.core.TaskSamples.BUYERS;
-import static dev.playground.task.core.TaskSamples.LAWYERS;
 import static dev.playground.task.core.TaskSamples.CARD;
 import static dev.playground.task.core.TaskSamples.CLOCK;
+import static dev.playground.task.core.TaskSamples.LAWYERS;
 import static dev.playground.task.core.TaskSamples.NOW;
 import static dev.playground.task.core.TaskSamples.PROCESS;
 import static dev.playground.task.core.TaskSamples.RUN;
@@ -27,6 +27,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.HumanTask;
@@ -37,10 +43,6 @@ import dev.playground.task.core.domain.model.TaskDispatch;
 import dev.playground.task.core.domain.model.TaskFact;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskState;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class SupersedeMigratedTasksTest {
 

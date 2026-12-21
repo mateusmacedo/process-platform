@@ -1,8 +1,9 @@
 package dev.playground.task.core.domain.model;
 
-import dev.playground.task.core.TaskError;
 import java.util.Objects;
 import java.util.Set;
+
+import dev.playground.task.core.TaskError;
 
 /**
  * Quem fez o pedido, pelo ID interno da pessoa, e as permissões de tarefas

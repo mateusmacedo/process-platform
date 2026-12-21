@@ -1,5 +1,12 @@
 package dev.playground.task.core.domain.model;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.TaskFact.TaskAssigned;
 import dev.playground.task.core.domain.model.TaskFact.TaskBlocked;
@@ -13,12 +20,6 @@ import dev.playground.task.core.domain.model.TaskFact.TaskReleased;
 import dev.playground.task.core.domain.model.TaskFact.TaskReopened;
 import dev.playground.task.core.domain.model.TaskFact.TaskSuperseded;
 import dev.playground.task.core.domain.model.TaskFact.TaskUnclaimed;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * A tarefa humana de uma etapa de execução (ADR 0030 e ADR 0040): aberta à

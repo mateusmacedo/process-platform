@@ -10,6 +10,14 @@ import static dev.playground.task.core.TaskSamples.splitForm;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.TaskError.Code;
 import dev.playground.task.core.domain.model.TaskForm.FieldType;
@@ -18,12 +26,6 @@ import dev.playground.task.core.domain.model.TaskForm.ItemType;
 import dev.playground.task.core.domain.model.TaskForm.Option;
 import dev.playground.task.core.domain.model.TaskForm.Resolution;
 import dev.playground.task.core.domain.model.TaskForm.StepKind;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class TaskFormTest {
 
