@@ -250,3 +250,8 @@ Decisões do agente, registradas ao ler o retorno (opções e motivos no relató
 ### Esteira local da #65 (21/12/2026, 03:27 a 03:57)
 
 - Afetados: `ai-instructions`, `backoffice` e `backoffice-e2e` (pelo README do painel) e a raiz. `pnpm format:check`, `pnpm nx sync:check`, `bash tools/lint-actions.sh` (o `ci.yml` mudou), `pnpm lint` (com a checagem nova: 306 arquivos sem achado), `pnpm nx affected -t typecheck` (sem tarefa), `-t test` (2 projetos), `-t build` (o painel) e o e2e inteiro contra o painel do Floci: verdes, um passo por vez, pela trava e pelo `heavy-run`.
+
+### Achado da análise local do Sonar do PR #68 (21/12/2026, 04:11 a 04:14)
+
+- **Análise**: `analyze-branch.sh --pull-request 68` (delta desde `376687ff3`, 7 arquivos; testes do `backoffice` e do `ai-instructions`; 930 s): gate `OK`, notas novas em A, cobertura nova de 98,6%, duplicação nova de 0%, nenhum hotspot, e um achado: `javascript:S4043` em `tools/ai/check-floci-only.mjs` (o `sort` que altera o array dentro do `return`).
+- **Opções**: 1) `toSorted`, que devolve um array novo (Node 24); 2) o `sort` numa linha própria; perde: muda o array no lugar, sem ganho. Escolhida: 1, corrigida na causa; os 605 testes do `ai-instructions` passaram de novo, e a análise foi repetida inteira, porque o código testado mudou.
