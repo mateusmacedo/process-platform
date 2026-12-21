@@ -80,7 +80,7 @@ RECORD_HISTORIES="$PWD/apps/backend/run/worker/src/test/resources/histories" ./g
 RECORD_HISTORIES="$PWD/apps/backend/run/worker/src/test/resources/histories" ./gradlew --no-daemon :run-worker:test --tests '*InterpreterWorkflowActivitiesTest.theActivityRunsInTheWorkerAndItsOutputReachesTheNextStep'
 ```
 
-O `smoke` acha sozinho o endereço da tarefa no ECS: o IP do container auxiliar da rede da tarefa, na `playground-floci`, que o host Linux alcança. `HEALTH_URL` confere outro endereço.
+O `smoke` lê o health de dentro da tarefa do ECS, pelo loopback do container (`docker exec` com o `curl` da imagem, como o health check do ECS faz), sem depender de o host alcançar as redes do Docker. `HEALTH_URL` confere outro endereço.
 
 ## Dependências
 
