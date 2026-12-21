@@ -1,5 +1,15 @@
 package dev.playground.task.core.application.service;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.Change;
 import dev.playground.task.core.domain.model.CommandContext;
@@ -12,15 +22,6 @@ import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
 
 /**
  * Segue o contrato da porta: a mudança nunca chega vazia, a criação recusa a

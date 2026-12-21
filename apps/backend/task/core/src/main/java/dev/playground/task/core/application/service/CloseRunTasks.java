@@ -1,14 +1,15 @@
 package dev.playground.task.core.application.service;
 
+import java.time.Clock;
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.RunId;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Fecha as tarefas da execução encerrada ({@code run.closed.v1}); a superada

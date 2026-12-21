@@ -1,5 +1,8 @@
 package dev.playground.task.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.task.core.domain.model.ActivationId;
 import dev.playground.task.core.domain.model.Authorship;
 import dev.playground.task.core.domain.model.CommandContext;
@@ -10,8 +13,6 @@ import dev.playground.task.core.domain.model.WithdrawalReason;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
  * Supera a tarefa cuja etapa fechou sem a decisão da pessoa

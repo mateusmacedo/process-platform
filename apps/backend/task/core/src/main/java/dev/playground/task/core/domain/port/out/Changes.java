@@ -1,11 +1,12 @@
 package dev.playground.task.core.domain.port.out;
 
-import dev.playground.task.core.domain.model.ResourceChange;
-import dev.playground.task.core.domain.model.WorkspaceId;
-import io.smallrye.mutiny.Uni;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.task.core.domain.model.ResourceChange;
+import dev.playground.task.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
 
 /**
  * NOTE: o registro de mudanças do workspace, que a transação de cada gravação

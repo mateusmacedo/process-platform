@@ -12,6 +12,11 @@ import static dev.playground.task.core.TaskSamples.openTask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.TaskError.Code;
 import dev.playground.task.core.domain.model.CommandRequest;
 import dev.playground.task.core.domain.model.HumanTask;
@@ -19,9 +24,6 @@ import dev.playground.task.core.domain.model.IdempotencyKey;
 import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskFact.TaskUnclaimed;
 import dev.playground.task.core.domain.model.TaskPermission;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class ReleaseTaskTest {
 

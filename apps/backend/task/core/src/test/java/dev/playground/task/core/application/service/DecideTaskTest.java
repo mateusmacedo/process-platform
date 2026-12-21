@@ -6,8 +6,8 @@ import static dev.playground.task.core.TaskSamples.BUYERS;
 import static dev.playground.task.core.TaskSamples.CLOCK;
 import static dev.playground.task.core.TaskSamples.NOW;
 import static dev.playground.task.core.TaskSamples.RUN;
-import static dev.playground.task.core.TaskSamples.TOKEN_1;
 import static dev.playground.task.core.TaskSamples.TASK;
+import static dev.playground.task.core.TaskSamples.TOKEN_1;
 import static dev.playground.task.core.TaskSamples.WORKSPACE;
 import static dev.playground.task.core.TaskSamples.approvalForm;
 import static dev.playground.task.core.TaskSamples.assertFails;
@@ -18,6 +18,12 @@ import static dev.playground.task.core.TaskSamples.claimedBy;
 import static dev.playground.task.core.TaskSamples.nextRevision;
 import static dev.playground.task.core.TaskSamples.openTask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 
 import dev.playground.task.core.TaskError.Code;
 import dev.playground.task.core.domain.model.Actor;
@@ -32,10 +38,6 @@ import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskPermission;
 import dev.playground.task.core.domain.model.TaskState;
 import dev.playground.task.core.domain.model.WithdrawalReason;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class DecideTaskTest {
 

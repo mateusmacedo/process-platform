@@ -1,5 +1,8 @@
 package dev.playground.task.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.task.core.domain.model.Caller;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.TaskPermission;
@@ -8,8 +11,6 @@ import dev.playground.task.core.domain.port.out.People;
 import dev.playground.task.core.domain.port.out.TaskActivities;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Lista o histórico da tarefa com {@code tasks:read}, do registro mais

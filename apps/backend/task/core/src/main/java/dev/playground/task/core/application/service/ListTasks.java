@@ -1,5 +1,10 @@
 package dev.playground.task.core.application.service;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.task.core.domain.model.BoardId;
 import dev.playground.task.core.domain.model.Caller;
 import dev.playground.task.core.domain.model.HumanTask;
@@ -10,10 +15,6 @@ import dev.playground.task.core.domain.port.out.Grants;
 import dev.playground.task.core.domain.port.out.People;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Lista as tarefas do workspace, ou só as de um quadro (a visão "Etapas"), num

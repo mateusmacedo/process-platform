@@ -1,5 +1,9 @@
 package dev.playground.task.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.task.core.domain.model.Authorship;
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
@@ -8,9 +12,6 @@ import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Aplica na tarefa a recusa da decisão pelo workflow

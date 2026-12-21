@@ -1,5 +1,10 @@
 package dev.playground.task.core.application.service;
 
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.task.core.domain.model.Caller;
 import dev.playground.task.core.domain.model.RoleId;
 import dev.playground.task.core.domain.model.TaskAssignee;
@@ -10,10 +15,6 @@ import dev.playground.task.core.domain.port.out.Grants;
 import dev.playground.task.core.domain.port.out.People;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
-import java.util.HashSet;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * Lista a caixa de quem pede no workspace, com a permissão {@code tasks:read}:

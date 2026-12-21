@@ -21,6 +21,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.TaskError.Code;
 import dev.playground.task.core.domain.model.TaskFact.TaskBlocked;
 import dev.playground.task.core.domain.model.TaskFact.TaskClosed;
@@ -29,10 +35,6 @@ import dev.playground.task.core.domain.model.TaskFact.TaskOpened;
 import dev.playground.task.core.domain.model.TaskFact.TaskReleased;
 import dev.playground.task.core.domain.model.TaskFact.TaskReopened;
 import dev.playground.task.core.domain.model.TaskFact.TaskSuperseded;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class HumanTaskTest {
 

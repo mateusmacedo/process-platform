@@ -1,11 +1,12 @@
 package dev.playground.task.core.domain.port.out;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.task.core.domain.model.TaskActivity;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * NOTE: o histórico da tarefa, que a transação de cada gravação escreve a

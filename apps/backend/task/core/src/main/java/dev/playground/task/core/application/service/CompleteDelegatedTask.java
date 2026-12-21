@@ -1,5 +1,8 @@
 package dev.playground.task.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+
 import dev.playground.task.core.domain.model.Authorship;
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
@@ -8,11 +11,10 @@ import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import dev.playground.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
 
 /**
- * Conclui a tarefa a pedido do {@code board} ({@code task.completion-requested.v1}):
+ * Conclui a tarefa a pedido do {@code board}
+ * ({@code task.completion-requested.v1}):
  * a pessoa do contexto levou o cartão filho para a conclusão, e o
  * {@code board} conferiu o {@code tasks:complete} dela. Grava a decisão com o
  * {@code task.decided.v1}; a tarefa que já não está aberta fica como está.

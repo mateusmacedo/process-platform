@@ -1,5 +1,10 @@
 package dev.playground.task.core.domain.port.out;
 
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.task.core.domain.model.BoardId;
 import dev.playground.task.core.domain.model.Change;
 import dev.playground.task.core.domain.model.CommandContext;
@@ -11,10 +16,6 @@ import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskState;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * As tarefas humanas do serviço.

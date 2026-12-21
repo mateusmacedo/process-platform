@@ -18,12 +18,14 @@ import static dev.playground.task.core.TaskSamples.openTask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.task.core.TaskError.Code;
-import dev.playground.task.core.domain.model.TaskFact.TaskExpired;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.task.core.TaskError.Code;
+import dev.playground.task.core.domain.model.TaskFact.TaskExpired;
 
 /** A decisão de quem responde pela tarefa, o prazo e o vencimento. */
 class HumanTaskDeadlinesTest {

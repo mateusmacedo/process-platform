@@ -1,16 +1,17 @@
 package dev.playground.task.core.application.service;
 
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 import dev.playground.task.core.domain.model.PersonId;
 import dev.playground.task.core.domain.model.TaskPermission;
 import dev.playground.task.core.domain.model.WorkspaceGrants;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import dev.playground.task.core.domain.port.out.Grants;
 import io.smallrye.mutiny.Uni;
-import java.util.EnumSet;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 
 /**
  * As permissões de quem pede por workspace, como o {@code access} diria; a

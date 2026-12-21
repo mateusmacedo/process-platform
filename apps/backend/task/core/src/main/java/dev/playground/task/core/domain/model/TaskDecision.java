@@ -1,6 +1,5 @@
 package dev.playground.task.core.domain.model;
 
-import dev.playground.task.core.TaskError;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -8,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.playground.task.core.TaskError;
 
 /**
  * O que a pessoa decidiu na etapa: concluir, escolher as saídas ou acionar uma

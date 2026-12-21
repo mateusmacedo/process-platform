@@ -14,6 +14,11 @@ import static dev.playground.task.core.TaskSamples.context;
 import static dev.playground.task.core.TaskSamples.openTask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.TaskError.Code;
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.CommandContext;
@@ -22,9 +27,6 @@ import dev.playground.task.core.domain.model.RejectionReason;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskState;
 import dev.playground.task.core.domain.model.WithdrawalReason;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 class StepEndMessagesTest {
 

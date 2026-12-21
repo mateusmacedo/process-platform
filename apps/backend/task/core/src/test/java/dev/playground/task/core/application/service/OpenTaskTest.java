@@ -15,6 +15,11 @@ import static dev.playground.task.core.TaskSamples.openTask;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.Revision;
@@ -24,9 +29,6 @@ import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskDispatch;
 import dev.playground.task.core.domain.model.TaskFact;
 import dev.playground.task.core.domain.model.TaskState;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class OpenTaskTest {
 
