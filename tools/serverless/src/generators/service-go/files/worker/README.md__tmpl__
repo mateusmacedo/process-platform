@@ -15,7 +15,6 @@ Worker em Go só de container (ECS, EKS ou EC2), sem Lambda e sem `serverless.ym
 ```text
 cmd/<%= serviceName %>/   main, configuração, health e o laço do worker (worker.go)
 internal/core/   núcleo puro, com os testes ao lado
-scripts/         container-env.sh: variáveis do docker:run, lidas do SSM do Floci
 ```
 
 ## Comandos
@@ -25,7 +24,10 @@ pnpm nx test <%= serviceName %>
 pnpm nx lint <%= serviceName %>
 pnpm nx build <%= serviceName %>              # .bin/<%= serviceName %>, binário estático
 pnpm nx docker:build <%= serviceName %>       # imagem playground/<%= serviceName %>:<tag>
-pnpm nx docker:run <%= serviceName %>         # na rede <%= dockerNetwork %>, com as variáveis de scripts/container-env.sh
 pnpm nx docker:push-floci <%= serviceName %>  # publica no ECR do Floci (playground-<%= serviceName %>)
-docker stop playground-<%= serviceName %>     # SIGTERM: drena e sai
+pnpm nx docker:run <%= serviceName %>         # publica a imagem e aplica o env services: o worker sobe no Floci
 ```
+
+## Subir no Floci
+
+O worker não roda no host ([ADR 0050](<%= offsetFromRoot %>docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)): ele sobe como serviço ECS do Floci. Registre-o em `infra/terraform/envs/local/services/services.auto.tfvars` e rode `pnpm nx docker:run <%= serviceName %>`, que publica a imagem no ECR do Floci (`docker:push-floci`) e aplica o env `services` (`infra-local-services:apply`).

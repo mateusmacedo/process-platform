@@ -141,7 +141,6 @@ describe('resolveServerlessTargets para Go', () => {
       'deploy',
       'pre-remove',
       'remove',
-      'invoke-local',
     ]);
   });
 
@@ -179,11 +178,10 @@ describe('resolveServerlessTargets para Go', () => {
     });
   });
 
-  it('garante o artefato antes de validar, empacotar, implantar e invocar', () => {
+  it('garante o artefato antes de validar, empacotar e implantar', () => {
     expect(targets['pre-deploy']?.dependsOn).toEqual(['build']);
     expect(targets.deploy?.dependsOn).toEqual(['pre-deploy', 'build']);
     expect(targets.package?.dependsOn).toEqual(['pre-deploy', 'build']);
-    expect(targets['invoke-local']?.dependsOn).toEqual(['build']);
   });
 });
 
@@ -285,7 +283,6 @@ ${extra}provider:
       'deploy',
       'pre-remove',
       'remove',
-      'invoke-local',
     ]);
     expect(metadata).toMatchObject({ technologies: ['serverless', 'java'] });
     expect(targets.test).toBeUndefined();

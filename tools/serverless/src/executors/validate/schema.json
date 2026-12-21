@@ -12,7 +12,7 @@
     },
     "operation": {
       "type": "string",
-      "enum": ["deploy", "package", "remove", "invoke-local"],
+      "enum": ["deploy", "package", "remove"],
       "default": "deploy",
       "description": "Operação que será executada depois da validação."
     },

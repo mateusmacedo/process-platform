@@ -16,13 +16,7 @@ Serviço serverless em Go, <%= typeDescription %>, no runtime `<%= runtime %>`.
 
 ## Modo container
 
-```bash
-PORT=8080 go run ./cmd/<%= serviceName %>
-curl -i localhost:8080/health
-<% if (type === 'http') { %>curl localhost:8080/<%= serviceName %>
-<% } else if (type === 'sqs') { %>curl -i -X POST -H 'X-Message-Id: m1' -d '{"action":"a"}' localhost:8080/messages
-<% } else { %>curl -i -X POST -H 'X-Scheduled-At: 2026-01-01T00:00:00Z' localhost:8080/run
-<% } %>```
+Fora da Lambda, o mesmo binário atende como container, com health em `GET /health`. Esse modo não roda no host ([ADR 0050](<%= offsetFromRoot %>docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)): no Floci, o serviço sobe como Lambda pelo deploy (`pnpm nx run <%= serviceName %>:deploy`).
 <% if (type === 'http') { %>
 Na Lambda, o mesmo router atende o HTTP API pelo adaptador
 `aws-lambda-go-api-proxy`.

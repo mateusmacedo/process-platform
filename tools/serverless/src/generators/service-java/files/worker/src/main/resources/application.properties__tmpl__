@@ -6,7 +6,7 @@ quarkus.smallrye-health.root-path=/health
 # WHY: o servidor HTTP só atende o health. No SIGTERM, o Quarkus espera as
 # requisições em curso, e o trabalho do worker drena nos observadores do
 # ShutdownEvent; a soma dos prazos cabe nos 30 s de parada do orquestrador
-# (stopTimeout do ECS e --stop-timeout do docker:run).
+# (stopTimeout do ECS).
 quarkus.shutdown.timeout=5s
 
 quarkus.log.level=${LOG_LEVEL:INFO}

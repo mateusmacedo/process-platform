@@ -60,7 +60,6 @@ describe('serviceGoGenerator: tipo worker', () => {
       '.gitignore',
       'README.md',
       'Dockerfile',
-      'scripts/container-env.sh',
       'cmd/jobs/main.go',
       'cmd/jobs/config.go',
       'cmd/jobs/config_test.go',
@@ -72,7 +71,11 @@ describe('serviceGoGenerator: tipo worker', () => {
     ]) {
       expect(tree.exists(`${ROOT}/${file}`), file).toBe(true);
     }
-    for (const file of ['serverless.yml', 'cmd/jobs/lambda.go']) {
+    for (const file of [
+      'serverless.yml',
+      'cmd/jobs/lambda.go',
+      'scripts/container-env.sh',
+    ]) {
       expect(tree.exists(`${ROOT}/${file}`), file).toBe(false);
     }
     expect(read('.gitignore')).toBe('.bin/\n');
@@ -170,14 +173,6 @@ describe('serviceGoGenerator: tipo worker', () => {
     for (const forbidden of ['net/http', '"os"', 'log/slog', 'aws']) {
       expect(core).not.toContain(forbidden);
     }
-  });
-
-  it('lê do SSM do Floci na rede local as variáveis do docker:run', async () => {
-    await generate();
-
-    const script = read('scripts/container-env.sh');
-    expect(script).toContain('AWS_ENDPOINT_URL=http://floci:4566');
-    expect(script).toContain('rede playground-floci');
   });
 
   it('não instala o Serverless Framework na raiz e agenda o go mod tidy e a formatação', async () => {

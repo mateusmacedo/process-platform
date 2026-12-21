@@ -77,12 +77,12 @@ describe('serviceJavaGenerator: tipo worker', () => {
     });
     expect(tree.exists(`${WORKER_ROOT}/core`)).toBe(false);
     expect(tree.exists(`${WORKER_ROOT}/serverless.yml`)).toBe(false);
+    expect(tree.exists(`${WORKER_ROOT}/scripts`)).toBe(false);
     for (const file of [
       `${WORKER_ROOT}/build.gradle`,
       `${WORKER_ROOT}/Dockerfile`,
       `${WORKER_ROOT}/README.md`,
       `${WORKER_ROOT}/.gitignore`,
-      `${WORKER_ROOT}/scripts/container-env.sh`,
       `${WORKER_ROOT}/src/main/resources/application.properties`,
       `${WORKER_PACKAGE}/config/WorkerLifecycle.java`,
       `${WORKER_TESTS}/config/WorkerLifecycleTest.java`,
@@ -109,7 +109,7 @@ project(':run-worker').projectDir =
 `);
   });
 
-  it('declara os targets da imagem com o contexto na raiz e o docker:run na rede local', async () => {
+  it('declara os targets da imagem com o contexto na raiz e o docker:run no Floci', async () => {
     await generate();
 
     const { targets } = readProjectConfiguration(tree, 'run-worker');
@@ -122,11 +122,13 @@ project(':run-worker').projectDir =
           'bash tools/container/image.sh build {projectName} {projectRoot}/Dockerfile',
       },
     });
-    expect(targets?.['docker:run']).toMatchObject({
-      dependsOn: ['docker:build'],
+    expect(targets?.['docker:run']).toEqual({
+      executor: 'nx:run-commands',
+      cache: false,
+      dependsOn: ['docker:push-floci'],
       options: {
-        command:
-          'bash tools/container/image.sh run {projectName} --network playground-floci --env-from {projectRoot}/scripts/container-env.sh',
+        cwd: '{workspaceRoot}',
+        command: 'pnpm nx run infra-local-services:apply',
       },
     });
     expect(targets?.['docker:push-floci']).toMatchObject({
@@ -160,7 +162,7 @@ project(':run-worker').projectDir =
     }
   });
 
-  it('segue o contrato de container na configuração e no script do docker:run', async () => {
+  it('segue o contrato de container na configuração', async () => {
     await generate();
 
     const properties = read(
@@ -171,9 +173,6 @@ project(':run-worker').projectDir =
     expect(properties).toContain('quarkus.smallrye-health.root-path=/health');
     expect(properties).toContain('quarkus.shutdown.timeout=');
     expect(properties).toContain('key-overrides=timestamp=time');
-    const env = read(`${WORKER_ROOT}/scripts/container-env.sh`);
-    expect(env).toContain('AWS_ENDPOINT_URL=http://floci:4566');
-    expect(env).toContain('rede playground-floci');
   });
 
   it('não adiciona o Serverless na raiz, porque o worker não é Lambda', async () => {

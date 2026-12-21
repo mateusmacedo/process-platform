@@ -8,10 +8,7 @@ import {
   DEFAULT_SERVICES_DIRECTORY,
   JAVA_SERVICE_TYPES,
 } from '../../shared/constants.js';
-import {
-  LOCAL_DOCKER_NETWORK,
-  workerTargets,
-} from '../shared/container-targets.js';
+import { workerTargets } from '../shared/container-targets.js';
 import { resolveLibJavaPackage } from '../shared/java-package.js';
 import {
   type NormalizedService,
@@ -74,7 +71,6 @@ export function workerLayout(
       ...service.templateModel,
       coreProject: `${owner.service}-core`,
       ownerService: owner.service,
-      dockerNetwork: LOCAL_DOCKER_NETWORK,
       javaPackage: javaPackage.name,
       javaPackagePath: javaPackage.path,
     },

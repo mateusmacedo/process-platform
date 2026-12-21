@@ -36,12 +36,6 @@ export type ValidationReport = {
   warnings: string[];
 };
 
-const STAGE_REQUIRED_OPERATIONS: ReadonlySet<ServerlessOperation> = new Set([
-  'deploy',
-  'package',
-  'remove',
-]);
-
 const ARTIFACT_REQUIRED_OPERATIONS: ReadonlySet<ServerlessOperation> = new Set([
   'deploy',
   'package',
@@ -88,9 +82,7 @@ function stageRules(input: ValidationInput, errors: string[]): void {
   const stage = input.stage?.trim().toLowerCase() || undefined;
 
   if (!stage) {
-    if (STAGE_REQUIRED_OPERATIONS.has(operation)) {
-      errors.push(`O stage é obrigatório para a operação "${operation}".`);
-    }
+    errors.push(`O stage é obrigatório para a operação "${operation}".`);
     return;
   }
 

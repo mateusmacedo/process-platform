@@ -192,7 +192,6 @@ provider:
       'deploy',
       'pre-remove',
       'remove',
-      'invoke-local',
     ]);
     expect(project?.metadata).toMatchObject({
       technologies: ['serverless', 'go'],

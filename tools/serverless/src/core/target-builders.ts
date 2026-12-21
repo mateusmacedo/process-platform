@@ -24,12 +24,6 @@ export const REMOVE_CONFIGURATIONS: readonly StageConfigurationName[] = [
   'homolog',
 ];
 
-export const INVOKE_CONFIGURATIONS: readonly StageConfigurationName[] = [
-  'floci',
-  'dev',
-  'homolog',
-];
-
 // WHY: sem configuration o comando rodaria contra um stage implícito na conta
 // real; exigir a configuration evita deploy acidental.
 export const missingConfigurationGuard = (
@@ -146,7 +140,7 @@ const removeOptionsWithoutForwardedArgs = (projectRoot: string) => ({
 });
 
 // WHY: toda linguagem suportada compila o artefato no target de build, então
-// validar, empacotar, implantar e invocar dependem dele.
+// validar, empacotar e implantar dependem dele.
 export function commonServerlessTargets(
   factory: TargetFactory,
   ctx: TargetContext,
@@ -195,12 +189,6 @@ export function commonServerlessTargets(
         dependsOn: [preRemoveTargetName],
         options: removeOptionsWithoutForwardedArgs(ctx.projectRoot),
       },
-    ),
-    [options.invokeLocalTargetName]: factory.serverless(
-      'invoke local',
-      INVOKE_CONFIGURATIONS,
-      'Executa uma função localmente (use --function=<nome>)',
-      { dependsOn: artifactDependsOn },
     ),
   };
 }
