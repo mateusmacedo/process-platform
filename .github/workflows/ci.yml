@@ -63,6 +63,9 @@ jobs:
       - name: Instruções de IA
         run: node tools/ai/check-instructions.mjs
 
+      - name: Nada sobe no host
+        run: node tools/ai/check-floci-only.mjs
+
       # WHY: o Biome não formata Go; o script falha se o gofmt listar algum
       # arquivo e é o mesmo do release.yml e do lint dos serviços Go.
       - name: gofmt
