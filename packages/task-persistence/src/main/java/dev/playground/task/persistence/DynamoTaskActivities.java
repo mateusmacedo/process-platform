@@ -1,16 +1,17 @@
 package dev.playground.task.persistence;
 
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.TaskActivity;
 import dev.playground.task.core.domain.model.WorkspaceId;
 import dev.playground.task.core.domain.port.out.TaskActivities;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Base64;
-import java.util.List;
-import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;

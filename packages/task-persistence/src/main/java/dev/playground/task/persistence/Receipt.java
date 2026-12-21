@@ -1,7 +1,8 @@
 package dev.playground.task.persistence;
 
-import dev.playground.task.core.domain.model.HumanTask;
 import java.util.Objects;
+
+import dev.playground.task.core.domain.model.HumanTask;
 
 /** NOTE: {@code result} é a tarefa como o comando a gravou. */
 public record Receipt(String requestHash, Outcome outcome, HumanTask result) {

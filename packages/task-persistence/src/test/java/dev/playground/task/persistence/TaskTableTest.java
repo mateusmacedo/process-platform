@@ -3,10 +3,11 @@ package dev.playground.task.persistence;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.PersonId;
 import dev.playground.task.core.domain.model.TaskState;
-import org.junit.jupiter.api.Test;
 
 class TaskTableTest {
 

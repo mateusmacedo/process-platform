@@ -14,6 +14,13 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.Change;
@@ -24,11 +31,6 @@ import dev.playground.task.core.domain.model.RunPause;
 import dev.playground.task.core.domain.model.RunStatus;
 import dev.playground.task.core.domain.model.TaskFact.TaskOpened;
 import io.smallrye.mutiny.Uni;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.Put;

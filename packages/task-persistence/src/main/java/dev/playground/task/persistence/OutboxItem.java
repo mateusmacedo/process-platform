@@ -1,19 +1,20 @@
 package dev.playground.task.persistence;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.UUID;
+
+import dev.playground.outbox.ChangeLog;
+import dev.playground.outbox.Messages;
+import dev.playground.outbox.OutboxEvent;
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.HumanTask;
 import dev.playground.task.core.domain.model.Occurrence;
 import dev.playground.task.core.domain.model.Revision;
 import dev.playground.task.core.domain.model.TaskFact;
 import dev.playground.task.core.domain.model.WorkspaceId;
-import dev.playground.outbox.ChangeLog;
-import dev.playground.outbox.Messages;
-import dev.playground.outbox.OutboxEvent;
-import java.nio.charset.StandardCharsets;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Map;
-import java.util.UUID;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

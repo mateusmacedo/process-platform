@@ -1,5 +1,12 @@
 package dev.playground.task.persistence;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
 import dev.playground.task.core.domain.model.ActivationId;
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.BoardId;
@@ -18,21 +25,15 @@ import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskClaim;
 import dev.playground.task.core.domain.model.TaskDecision;
 import dev.playground.task.core.domain.model.TaskForm;
+import dev.playground.task.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.task.core.domain.model.TaskForm.FieldType;
 import dev.playground.task.core.domain.model.TaskForm.FormField;
-import dev.playground.task.core.domain.model.TaskForm.ExceptionOption;
 import dev.playground.task.core.domain.model.TaskForm.Option;
 import dev.playground.task.core.domain.model.TaskForm.Resolution;
 import dev.playground.task.core.domain.model.TaskForm.StepKind;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.TaskState;
 import dev.playground.task.core.domain.model.WorkspaceId;
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
 
 /** Tarefas de uma aprovação de compra, em cada forma que o item guarda. */
 final class TaskSamples {

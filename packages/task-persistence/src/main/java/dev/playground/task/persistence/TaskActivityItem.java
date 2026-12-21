@@ -1,14 +1,15 @@
 package dev.playground.task.persistence;
 
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+
 import dev.playground.task.core.domain.model.CommandContext;
 import dev.playground.task.core.domain.model.Occurrence;
 import dev.playground.task.core.domain.model.TaskActivity;
 import dev.playground.task.core.domain.model.TaskFact;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

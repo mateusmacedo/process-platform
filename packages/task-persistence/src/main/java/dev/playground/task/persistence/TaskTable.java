@@ -1,5 +1,11 @@
 package dev.playground.task.persistence;
 
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Map;
+import java.util.function.Function;
+
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.BoardId;
 import dev.playground.task.core.domain.model.IdempotencyKey;
@@ -8,11 +14,6 @@ import dev.playground.task.core.domain.model.RunId;
 import dev.playground.task.core.domain.model.TaskAssignee;
 import dev.playground.task.core.domain.model.TaskId;
 import dev.playground.task.core.domain.model.WorkspaceId;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
-import java.util.Map;
-import java.util.function.Function;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 

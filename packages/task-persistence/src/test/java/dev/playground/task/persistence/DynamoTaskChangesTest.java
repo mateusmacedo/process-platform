@@ -8,6 +8,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
+import dev.playground.outbox.ChangeFeed;
+import dev.playground.outbox.ChangeLog;
 import dev.playground.task.core.TaskError;
 import dev.playground.task.core.domain.model.Actor;
 import dev.playground.task.core.domain.model.ChangeScope;
@@ -15,15 +25,7 @@ import dev.playground.task.core.domain.model.Occurrence;
 import dev.playground.task.core.domain.model.ResourceChange;
 import dev.playground.task.core.domain.model.TaskFact.TaskClaimed;
 import dev.playground.task.core.domain.port.out.Changes;
-import dev.playground.outbox.ChangeFeed;
-import dev.playground.outbox.ChangeLog;
 import io.smallrye.mutiny.Uni;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
