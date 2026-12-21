@@ -9,12 +9,14 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import io.smallrye.mutiny.Uni;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+
 import org.junit.jupiter.api.Test;
+
+import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
@@ -119,13 +121,11 @@ class OutboxSweepTest {
   }
 
   private void pages(ScanResponse first, ScanResponse... rest) {
-    List<CompletableFuture<ScanResponse>> following = new ArrayList<>();
+    var stubbing = when(clients.dynamo.scan(any(ScanRequest.class)))
+        .thenReturn(CompletableFuture.completedFuture(first));
     for (ScanResponse page : rest) {
-      following.add(CompletableFuture.completedFuture(page));
+      stubbing = stubbing.thenReturn(CompletableFuture.completedFuture(page));
     }
-    when(clients.dynamo.scan(any(ScanRequest.class))).thenReturn(
-        CompletableFuture.completedFuture(first),
-        following.toArray(CompletableFuture[]::new));
   }
 
   private static ScanResponse page(List<Map<String, AttributeValue>> items) {
