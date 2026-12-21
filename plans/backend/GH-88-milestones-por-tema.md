@@ -19,10 +19,10 @@ Alinhar as instruções e as ferramentas do repositório ao modelo que o mantene
 - Rule `decision-report`, o formulário, o guia e o texto do `--milestone`, alinhados à rule.
 - `metrics-issue.mjs`: a issue do relatório nasce na `Security and Quality` e, sem ela aberta, a criação é recusada; os testes do `metrics-issue.spec.mjs` e do `engineering-metrics.spec.mjs`.
 - Este plano, o relatório de decisões e a linha no índice do programa.
+- O prazo das milestones das entregas fechadas no dia do último fechamento real (decisão do mantenedor de 21/12/2026, 11:52), feito no GitHub e descrito na rule e no guia.
 
 ## Fora do escopo
 
-- Os prazos das milestones das entregas, que continuam os planejados.
 - A falha do `issue-create.mjs` quando o Auto-add do Project inclui a issue antes dele (a #83 em 21/12/2026); fica para uma issue à parte.
 - O README do Project 6 e o status update, feitos depois do merge, porque descrevem o modelo já em vigor.
 
