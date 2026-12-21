@@ -71,7 +71,7 @@ Não há token no repositório para sincronizar o Project porque o `GITHUB_TOKEN
 
 ### Cronograma e status updates
 
-O cronograma das entregas fica nos campos `Start date` e `Target date` do Project e nos prazos das milestones, revistos quando uma entrega fecha. A cada entrega fechada e a cada mudança de cronograma, o Project recebe um status update (status, início, data-alvo e corpo com "Feito", "Próximos marcos" e "Riscos", citando issues e PRs), publicado pelo script, que recusa sem corpo ou sem uma das seções:
+O roadmap do Project mostra a execução realizada: o `Start date` da issue é o dia da primeira passagem para `In Progress` (sem ela, o dia da criação) e o `Target date` é o dia do fechamento, no fuso de Brasília. O prazo da milestone da entrega é o planejado, revisto quando uma entrega fecha; o da milestone de tema (`Escoteiros`, `Security and Quality`, `Processo e ferramentas`), que recebe o trabalho sem entrega em andamento, é o dia do último fechamento real, gravado quando ela fecha. A `Transversal`, que reuniu esse trabalho até 21/12/2026, está fechada. A cada entrega fechada e a cada mudança de cronograma, o Project recebe um status update (status, início, data-alvo e corpo com "Feito", "Próximos marcos" e "Riscos", citando issues e PRs), publicado pelo script, que recusa sem corpo ou sem uma das seções:
 
 ```bash
 node tools/ai/github/status-update.mjs --status AT_RISK --start 2026-12-01 \
@@ -105,7 +105,7 @@ As equivalências com o DORA clássico, sem deploy:
 
 ### Relatório semanal
 
-O workflow `engineering-metrics.yml` roda toda segunda-feira, às 9h UTC, e sob demanda (`workflow_dispatch`, com as entradas `weeks` e `dry_run`). Usa só o `GITHUB_TOKEN` (`contents: read`, `issues: write`, `pull-requests: read`, `checks: read` e `actions: read`) e grava o relatório no corpo da issue fixada **Métricas de engenharia**, sempre a mesma; cada execução substitui o texto. Na primeira execução o script cria a issue completa: responsável, labels `Docs` e `area:ci`, issue type `Task` e a milestone aberta de prazo mais próximo.
+O workflow `engineering-metrics.yml` roda toda segunda-feira, às 9h UTC, e sob demanda (`workflow_dispatch`, com as entradas `weeks` e `dry_run`). Usa só o `GITHUB_TOKEN` (`contents: read`, `issues: write`, `pull-requests: read`, `checks: read` e `actions: read`) e grava o relatório no corpo da issue fixada **Métricas de engenharia**, sempre a mesma; cada execução substitui o texto. Na primeira execução o script cria a issue completa: responsável, labels `Docs` e `area:ci`, issue type `Task` e a milestone de tema `Security and Quality`; sem ela aberta, recusa criar.
 
 Como ler o relatório:
 

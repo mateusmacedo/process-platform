@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Depois de abrir, aplique a label de tipo (`Chore`, `Tooling`, `CI`, `Docs`, `Refactor`, `Tests`, `Improvement` ou `Spike`), as labels de área (`area:<área>`), a milestone da entrega em andamento (ou a `Transversal`, quando não há entrega em andamento) e, no Project, `Priority` e `Estimate`.
+        Depois de abrir, aplique a label de tipo (`Chore`, `Tooling`, `CI`, `Docs`, `Refactor`, `Tests`, `Improvement` ou `Spike`), as labels de área (`area:<área>`), a milestone da entrega em andamento (ou, quando não há entrega em andamento, a do tema: `Escoteiros`, `Security and Quality` ou `Processo e ferramentas`) e, no Project, `Priority` e `Estimate`.
   - type: textarea
     id: context
     attributes:
