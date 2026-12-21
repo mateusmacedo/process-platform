@@ -1,7 +1,5 @@
 package dev.playground.board.consumer.adapters.in.stream;
 
-import dev.playground.board.consumer.AutomationRunsStub;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -12,34 +10,28 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import dev.playground.board.core.BoardError;
-import dev.playground.board.core.application.service.AdmitCapacityWaits;
-import dev.playground.board.core.application.service.RunAutomations;
-import dev.playground.board.core.application.service.CardView;
-import dev.playground.board.core.application.service.Handling;
-import dev.playground.board.core.application.service.Reaction;
-import dev.playground.board.core.domain.model.BoardId;
-import dev.playground.board.core.domain.model.Card;
-import dev.playground.board.core.domain.model.CardFieldValues;
-import dev.playground.board.core.domain.model.CardId;
-import dev.playground.board.core.domain.model.Checklist;
-import dev.playground.board.core.domain.model.ChildCounts;
-import dev.playground.board.core.domain.model.ColumnId;
-import dev.playground.board.core.domain.model.IdempotencyKey;
-import dev.playground.board.core.domain.model.Position;
-import dev.playground.board.core.domain.model.Revision;
-import dev.playground.board.core.domain.model.WorkspaceId;
-import io.smallrye.mutiny.Uni;
-import io.smallrye.mutiny.groups.UniAwait;
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import dev.playground.board.consumer.AutomationRunsStub;
+import dev.playground.board.core.BoardError;
+import dev.playground.board.core.application.service.AdmitCapacityWaits;
+import dev.playground.board.core.application.service.Handling;
+import dev.playground.board.core.application.service.RunAutomations;
+import dev.playground.board.core.domain.model.BoardId;
+import dev.playground.board.core.domain.model.CardId;
+import dev.playground.board.core.domain.model.ColumnId;
+import dev.playground.board.core.domain.model.WorkspaceId;
+import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.groups.UniAwait;
 
 class OutboxFactsTest {
 
@@ -209,11 +201,13 @@ class OutboxFactsTest {
 
   @Test
   void goesOnWhenTheAdmissionIsDisputedOrApplied() {
-    when(admit.execute(any())).thenReturn(
-        Uni.createFrom().failure(BoardError.conflict("ocupado")),
-        Uni.createFrom().failure(BoardError.preconditionFailed("mudou")),
-        Uni.createFrom().item(
-            new Handling(Handling.Kind.APPLIED, "admitted=1")));
+    var admission = when(admit.execute(any()));
+    admission.thenReturn(Uni.createFrom()
+        .failure(BoardError.conflict("ocupado")));
+    admission.thenReturn(Uni.createFrom()
+        .failure(BoardError.preconditionFailed("mudou")));
+    admission.thenReturn(Uni.createFrom().item(
+        new Handling(Handling.Kind.APPLIED, "admitted=1")));
 
     apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
     apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
