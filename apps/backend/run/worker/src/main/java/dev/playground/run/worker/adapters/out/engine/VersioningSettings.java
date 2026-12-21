@@ -1,7 +1,8 @@
 package dev.playground.run.worker.adapters.out.engine;
 
-import io.smallrye.config.ConfigMapping;
 import java.util.Optional;
+
+import io.smallrye.config.ConfigMapping;
 
 /**
  * O Worker Versioning do worker (ADR 0029): com o build id, que é a tag da

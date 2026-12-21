@@ -1,11 +1,12 @@
 package dev.playground.run.worker.adapters.in.queue;
 
+import java.util.Objects;
+
 import dev.playground.run.core.application.service.ForwardIntervention;
 import dev.playground.run.core.domain.model.Intervention;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * O pedido de cancelar, pausar ou retomar que a API do {@code run} gravou

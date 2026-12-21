@@ -2,7 +2,6 @@ package dev.playground.run.worker.adapters.in.engine;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import io.temporal.failure.ApplicationFailure;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
@@ -12,6 +11,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
+
+import io.temporal.failure.ApplicationFailure;
 
 /**
  * O worker Go em memória (ADR 0044), para {@code http.request.v1} e

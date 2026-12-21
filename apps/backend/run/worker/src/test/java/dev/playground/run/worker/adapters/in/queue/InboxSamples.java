@@ -1,10 +1,12 @@
 package dev.playground.run.worker.adapters.in.queue;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import software.amazon.awssdk.services.sqs.model.Message;
 
 /** Mensagens e configurações de exemplo da fila de entrada. */

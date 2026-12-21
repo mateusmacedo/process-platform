@@ -1,5 +1,10 @@
 package dev.playground.run.worker.adapters.out.migration;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
 import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.process.graph.domain.model.RunStep;
 import dev.playground.run.core.domain.model.MigrationPlan;
@@ -10,10 +15,6 @@ import dev.playground.run.core.domain.port.out.ProcessVersions;
 import dev.playground.run.worker.adapters.in.engine.MigrationVersions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * O destino de um plano: a versão publicada de destino e as chaves dos marcos
@@ -46,7 +47,9 @@ public class ProcessMigrationTargets implements MigrationTargets {
     return List.copyOf(milestones);
   }
 
-  /** Os marcos do nível e dos subprocessos embutidos, em qualquer profundidade. */
+  /**
+   * Os marcos do nível e dos subprocessos embutidos, em qualquer profundidade.
+   */
   private static void collect(RunLevel level, Set<String> milestones) {
     for (RunStep step : level.steps()) {
       String milestone = step.milestone();

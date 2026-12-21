@@ -1,12 +1,5 @@
 package dev.playground.run.worker.adapters.in.engine;
 
-import dev.playground.process.graph.domain.model.RunEvent;
-import dev.playground.process.graph.domain.model.RunOpenStep;
-import dev.playground.process.graph.domain.model.RunStep;
-import dev.playground.process.graph.domain.model.StepAssignee;
-import dev.playground.run.core.domain.model.Incident;
-import dev.playground.run.core.domain.model.ResolutionKind;
-import dev.playground.run.worker.adapters.in.engine.EffectView.AssigneeView;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -14,6 +7,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import dev.playground.process.graph.domain.model.RunEvent;
+import dev.playground.process.graph.domain.model.RunOpenStep;
+import dev.playground.process.graph.domain.model.RunStep;
+import dev.playground.process.graph.domain.model.StepAssignee;
+import dev.playground.run.core.domain.model.Incident;
+import dev.playground.run.core.domain.model.ResolutionKind;
+import dev.playground.run.worker.adapters.in.engine.EffectView.AssigneeView;
 
 /**
  * Os incidentes abertos da execução (ADR 0043), na ordem em que abriram, as

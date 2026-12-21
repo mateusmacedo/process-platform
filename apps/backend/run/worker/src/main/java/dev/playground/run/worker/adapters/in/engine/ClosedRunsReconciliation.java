@@ -1,10 +1,11 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import java.time.Duration;
+import java.time.Instant;
+
 import io.temporal.activity.ActivityOptions;
 import io.temporal.common.RetryOptions;
 import io.temporal.workflow.Workflow;
-import java.time.Duration;
-import java.time.Instant;
 
 /**
  * A rodada do reconciliador: confere os encerramentos desde o fim da rodada

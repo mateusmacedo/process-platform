@@ -5,10 +5,18 @@ import static dev.playground.process.graph.domain.model.TestGraphs.around;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.ResumeEntry;
-import dev.playground.run.worker.adapters.in.engine.EffectView.StepOpened;
-import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.ActivationId;
+import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Authorship;
 import dev.playground.run.core.domain.model.BindingRef;
 import dev.playground.run.core.domain.model.BoardId;
@@ -24,16 +32,10 @@ import dev.playground.run.core.domain.model.StartRequest;
 import dev.playground.run.core.domain.model.TaskId;
 import dev.playground.run.core.domain.model.Trigger;
 import dev.playground.run.core.domain.model.WorkspaceId;
+import dev.playground.run.worker.adapters.in.engine.EffectView.StepOpened;
 import dev.playground.run.worker.adapters.out.engine.TemporalExecutionEngine;
 import dev.playground.run.worker.adapters.out.engine.TemporalSettings;
 import io.temporal.api.enums.v1.WorkflowExecutionStatus;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.TimeUnit;
-import org.junit.jupiter.api.Test;
 
 /**
  * A migração de uma execução parada numa tarefa humana, com o motor real: a

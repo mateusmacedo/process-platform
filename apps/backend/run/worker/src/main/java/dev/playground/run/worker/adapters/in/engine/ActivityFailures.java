@@ -1,13 +1,15 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import java.util.List;
+import java.util.Optional;
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 import dev.playground.run.core.domain.model.Incident;
 import io.temporal.common.converter.Values;
 import io.temporal.failure.ActivityFailure;
 import io.temporal.failure.ApplicationFailure;
 import io.temporal.failure.TimeoutFailure;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * Como a atividade do worker Go vira incidente (ADR 0044): a falha

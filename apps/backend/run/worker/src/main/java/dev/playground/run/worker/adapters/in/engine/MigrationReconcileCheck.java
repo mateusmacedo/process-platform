@@ -1,9 +1,11 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import java.time.Duration;
+
+import org.jboss.logging.Logger;
+
 import dev.playground.run.core.application.service.ReconcileMigrations;
 import jakarta.inject.Singleton;
-import java.time.Duration;
-import org.jboss.logging.Logger;
 
 /**
  * A atividade que roda o reconciliador de migrações no núcleo e devolve a

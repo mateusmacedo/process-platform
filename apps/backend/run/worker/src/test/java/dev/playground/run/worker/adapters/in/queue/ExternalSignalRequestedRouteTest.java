@@ -4,15 +4,25 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.run.core.application.service.DeliverExternalSignal;
 import dev.playground.run.core.application.service.DeliverSignal;
 import dev.playground.run.core.application.service.FakeExecutionEngine;
 import dev.playground.run.core.application.service.InMemoryRunTimeline;
 import dev.playground.run.core.application.service.InMemoryRuns;
-import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.ActivationId;
+import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Authorship;
 import dev.playground.run.core.domain.model.BindingRef;
 import dev.playground.run.core.domain.model.BoardId;
@@ -27,13 +37,6 @@ import dev.playground.run.core.domain.model.SignalVerdict;
 import dev.playground.run.core.domain.model.StartRequest;
 import dev.playground.run.core.domain.model.Trigger;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 class ExternalSignalRequestedRouteTest {
 

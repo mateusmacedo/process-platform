@@ -1,8 +1,9 @@
 package dev.playground.run.worker;
 
-import io.quarkus.test.junit.QuarkusTestProfile;
 import java.util.HashMap;
 import java.util.Map;
+
+import io.quarkus.test.junit.QuarkusTestProfile;
 
 /**
  * O worker contra o Floci, o Temporal local e o {@code process} implantado,

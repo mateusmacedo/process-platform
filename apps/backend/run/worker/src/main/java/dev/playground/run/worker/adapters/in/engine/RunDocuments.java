@@ -1,7 +1,12 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.process.document.GraphDocument;
 import dev.playground.process.document.InvalidDocument;
 import dev.playground.process.graph.domain.model.Graph;
@@ -10,9 +15,6 @@ import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.process.graph.domain.model.SubprocessCalls;
 import dev.playground.process.graph.domain.model.VersionRef;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.function.BooleanSupplier;
 
 /**
  * Lê os documentos que a atividade carregou no plano da execução, com a lib

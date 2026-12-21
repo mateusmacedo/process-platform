@@ -1,7 +1,8 @@
 package dev.playground.run.worker.adapters.out.engine;
 
-import io.smallrye.config.ConfigMapping;
 import java.time.Duration;
+
+import io.smallrye.config.ConfigMapping;
 
 /**
  * Onde o worker encontra o servidor do Temporal e em que fila de tarefas ele

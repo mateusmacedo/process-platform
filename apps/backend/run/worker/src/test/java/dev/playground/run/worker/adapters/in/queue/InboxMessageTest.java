@@ -9,16 +9,19 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import dev.playground.run.core.domain.model.Actor;
-import dev.playground.run.core.domain.model.CausalChain;
-import dev.playground.run.core.domain.model.CommandContext;
-import dev.playground.run.core.domain.model.PersonId;
 import java.util.stream.Stream;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import dev.playground.run.core.domain.model.Actor;
+import dev.playground.run.core.domain.model.CausalChain;
+import dev.playground.run.core.domain.model.CommandContext;
+import dev.playground.run.core.domain.model.PersonId;
 
 class InboxMessageTest {
 

@@ -1,11 +1,12 @@
 package dev.playground.run.worker.adapters.in.queue;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+
+import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * Leitura dos campos do corpo de uma mensagem da fila, no formato do esquema

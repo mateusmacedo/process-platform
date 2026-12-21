@@ -1,5 +1,20 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
+
+import org.slf4j.Logger;
+
 import dev.playground.process.graph.domain.model.ActivityBlocks;
 import dev.playground.process.graph.domain.model.ActivityInput;
 import dev.playground.process.graph.domain.model.CalledProcess;
@@ -8,13 +23,13 @@ import dev.playground.process.graph.domain.model.ExpiryPolicy;
 import dev.playground.process.graph.domain.model.InterpreterResult;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
+import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.process.graph.domain.model.RunEffect;
 import dev.playground.process.graph.domain.model.RunEvent;
 import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.process.graph.domain.model.RunOpenStep;
 import dev.playground.process.graph.domain.model.RunState;
 import dev.playground.process.graph.domain.model.RunStep;
-import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.process.graph.domain.model.RunToken;
 import dev.playground.process.graph.domain.model.StepAssignee;
 import dev.playground.process.graph.domain.model.SubprocessCalls;
@@ -37,19 +52,6 @@ import io.temporal.workflow.ChildWorkflowOptions;
 import io.temporal.workflow.Promise;
 import io.temporal.workflow.SignalExternalWorkflowException;
 import io.temporal.workflow.Workflow;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.function.Consumer;
-import org.slf4j.Logger;
 
 /**
  * O workflow interpretador do grafo (ADR 0029 e ADR 0039): carrega o grafo da

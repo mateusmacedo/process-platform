@@ -1,7 +1,8 @@
 package dev.playground.run.worker.adapters.in.engine;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
  * O resultado da atividade do worker Go (ADR 0044): os valores da saída,

@@ -1,12 +1,13 @@
 package dev.playground.run.worker.adapters.in.engine;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonSubTypes;
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 /**
  * Um efeito de um passo do interpretador, como o workflow o manda projetar:
@@ -19,8 +20,9 @@ import java.util.Map;
  * que a regra tomou sozinha não tem ativação.
  */
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
-@JsonSubTypes({@JsonSubTypes.Type(value = EffectView.StepOpened.class,
-    name = "step-opened"),
+@JsonSubTypes({
+    @JsonSubTypes.Type(value = EffectView.StepOpened.class,
+        name = "step-opened"),
     @JsonSubTypes.Type(value = EffectView.TimerStarted.class,
         name = "timer-started"),
     @JsonSubTypes.Type(value = EffectView.SignalWaitStarted.class,

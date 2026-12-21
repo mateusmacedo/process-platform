@@ -1,7 +1,8 @@
 package dev.playground.run.worker.adapters.in.engine;
 
-import dev.playground.process.graph.domain.model.RunEffect;
 import java.util.List;
+
+import dev.playground.process.graph.domain.model.RunEffect;
 
 /**
  * O resto de um passo à espera da resposta do {@code board} a um marco: a

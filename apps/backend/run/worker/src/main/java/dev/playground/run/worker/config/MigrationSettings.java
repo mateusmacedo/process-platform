@@ -1,8 +1,9 @@
 package dev.playground.run.worker.config;
 
+import java.time.Duration;
+
 import io.smallrye.config.ConfigMapping;
 import io.smallrye.config.WithDefault;
-import java.time.Duration;
 
 /**
  * Os prazos da migração: quanto a execução pode levar para pausar antes de a

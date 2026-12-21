@@ -1,5 +1,13 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.EngineState;
@@ -19,13 +27,6 @@ import dev.playground.run.worker.adapters.in.engine.EffectView.ExceptionView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.FieldView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.FormView;
 import dev.playground.run.worker.adapters.in.engine.EffectView.OptionView;
-import java.time.Instant;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.function.Function;
 
 /**
  * O que o workflow manda projetar, na língua do {@code run-core}: os efeitos

@@ -3,8 +3,8 @@ package dev.playground.run.worker.adapters.in.engine;
 import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import io.smallrye.mutiny.infrastructure.Infrastructure;
 import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**

@@ -5,15 +5,17 @@ import static dev.playground.process.graph.domain.model.RunGraphs.task;
 import static dev.playground.process.graph.domain.model.TestGraphs.around;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.LinkedHashMap;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.PublishedGraphs;
 import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.run.worker.adapters.out.migration.ProcessMigrationTargets;
-import java.util.LinkedHashMap;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class ProcessMigrationTargetsTest {
 

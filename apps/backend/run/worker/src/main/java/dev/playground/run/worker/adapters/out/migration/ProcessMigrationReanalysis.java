@@ -1,8 +1,11 @@
 package dev.playground.run.worker.adapters.out.migration;
 
+import java.util.Optional;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.process.cel.CelExpressionEngine;
 import dev.playground.process.graph.domain.model.Interpreter;
 import dev.playground.process.graph.domain.model.StepAssignee;
@@ -20,7 +23,6 @@ import dev.playground.run.core.domain.port.out.RunTimeline;
 import dev.playground.run.worker.adapters.in.engine.MigrationVersions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.Optional;
 
 /**
  * A análise da execução pausada contra o plano, com os níveis da versão dela e

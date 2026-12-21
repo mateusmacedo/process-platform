@@ -7,12 +7,20 @@ import static dev.playground.run.worker.FlociRuns.workspace;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.application.service.DeliverSignal;
 import dev.playground.run.core.application.service.InterventionRequest;
 import dev.playground.run.core.application.service.RequestCancellation;
 import dev.playground.run.core.application.service.RunTarget;
-import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Activation;
+import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.CommandContext;
 import dev.playground.run.core.domain.model.CommandRequest;
 import dev.playground.run.core.domain.model.IdempotencyKey;
@@ -33,13 +41,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
-import java.time.Clock;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
 
 /**
  * Prova contra o Floci e o Temporal local: o sinal de fora entra pela rota

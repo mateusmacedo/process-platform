@@ -1,10 +1,9 @@
 package dev.playground.run.worker.config;
 
+import java.time.Clock;
+
 import dev.playground.run.core.application.service.AdvanceMigrationBatch;
 import dev.playground.run.core.application.service.AnalyzeMigrationPlan;
-import dev.playground.run.core.domain.port.out.MigrationBatches;
-import dev.playground.run.core.domain.port.out.MigrationAnalyses;
-import dev.playground.run.core.domain.port.out.MigrationRequests;
 import dev.playground.run.core.application.service.ApplyEngineResult;
 import dev.playground.run.core.application.service.CancelWorkspaceRuns;
 import dev.playground.run.core.application.service.ConfirmMilestone;
@@ -21,12 +20,15 @@ import dev.playground.run.core.application.service.RecordChildRun;
 import dev.playground.run.core.application.service.RecordRunStart;
 import dev.playground.run.core.application.service.RejectDecision;
 import dev.playground.run.core.application.service.RejectResolution;
-import dev.playground.run.core.application.service.ReportCapacityExpiry;
 import dev.playground.run.core.application.service.RejectSignal;
+import dev.playground.run.core.application.service.ReportCapacityExpiry;
 import dev.playground.run.core.domain.port.out.ExecutionEngine;
+import dev.playground.run.core.domain.port.out.MigrationAnalyses;
+import dev.playground.run.core.domain.port.out.MigrationBatches;
 import dev.playground.run.core.domain.port.out.MigrationPlans;
-import dev.playground.run.core.domain.port.out.MigrationRecords;
 import dev.playground.run.core.domain.port.out.MigrationReanalysis;
+import dev.playground.run.core.domain.port.out.MigrationRecords;
+import dev.playground.run.core.domain.port.out.MigrationRequests;
 import dev.playground.run.core.domain.port.out.MigrationTargets;
 import dev.playground.run.core.domain.port.out.ProcessVersions;
 import dev.playground.run.core.domain.port.out.RunTimeline;
@@ -35,7 +37,6 @@ import dev.playground.run.persistence.TableName;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
-import java.time.Clock;
 
 /**
  * A raiz de composição do worker: os casos de uso do {@code run-core} que a

@@ -1,27 +1,38 @@
 package dev.playground.run.worker.adapters.in.queue;
 
-import dev.playground.run.core.application.service.AdvanceMigrationBatch;
-import dev.playground.run.core.application.service.InMemoryMigrationAnalyses;
-import dev.playground.run.core.application.service.InMemoryMigrationBatches;
-import dev.playground.run.core.application.service.InMemoryMigrationRequests;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dev.playground.run.core.application.service.MigrationConductor;
+
+import dev.playground.run.core.application.service.AdvanceMigrationBatch;
+import dev.playground.run.core.application.service.FakeExecutionEngine;
+import dev.playground.run.core.application.service.InMemoryMigrationAnalyses;
+import dev.playground.run.core.application.service.InMemoryMigrationBatches;
 import dev.playground.run.core.application.service.InMemoryMigrationPlans;
 import dev.playground.run.core.application.service.InMemoryMigrationRecords;
+import dev.playground.run.core.application.service.InMemoryMigrationRequests;
 import dev.playground.run.core.application.service.InMemoryRuns;
-import dev.playground.run.core.application.service.FakeExecutionEngine;
+import dev.playground.run.core.application.service.MigrationConductor;
 import dev.playground.run.core.domain.model.Actor;
-import dev.playground.run.core.domain.model.Intervention.Kind;
-import dev.playground.run.core.domain.model.MigrationError;
 import dev.playground.run.core.domain.model.Authorship;
 import dev.playground.run.core.domain.model.BindingRef;
 import dev.playground.run.core.domain.model.BoardId;
 import dev.playground.run.core.domain.model.CardId;
 import dev.playground.run.core.domain.model.IdempotencyKey;
+import dev.playground.run.core.domain.model.Intervention.Kind;
+import dev.playground.run.core.domain.model.MigrationError;
 import dev.playground.run.core.domain.model.MigrationPlanId;
 import dev.playground.run.core.domain.model.MigrationRecord;
 import dev.playground.run.core.domain.model.MigrationStage;
@@ -34,14 +45,6 @@ import dev.playground.run.core.domain.model.StartRequest;
 import dev.playground.run.core.domain.model.Trigger;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 
 /**
  * As duas rotas de comando da migração: o tipo que cada uma atende, o corpo

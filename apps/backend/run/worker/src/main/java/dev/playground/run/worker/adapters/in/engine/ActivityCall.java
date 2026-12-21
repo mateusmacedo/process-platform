@@ -1,9 +1,10 @@
 package dev.playground.run.worker.adapters.in.engine;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * A entrada da atividade que o worker Go executa na fila
