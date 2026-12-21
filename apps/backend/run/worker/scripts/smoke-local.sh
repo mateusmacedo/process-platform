@@ -25,11 +25,11 @@ floci_aws() {
     aws --endpoint-url "${endpoint}" --region "${region}" --output text "$@"
 }
 
-# NOTE: sem HEALTH_URL, o health é o da tarefa do run-worker no ECS do Floci: o
-# IP do container auxiliar da rede da tarefa, na playground-floci, que o host
-# Linux alcança.
-task_health_url() {
-  local cluster task_arn task_id address
+# NOTE: sem HEALTH_URL, o health é lido de dentro da tarefa do run-worker no ECS
+# do Floci, pelo loopback do container, como o health check do ECS faz; o host
+# não precisa alcançar as redes do Docker.
+task_container() {
+  local cluster task_arn task_id
   cluster="$(floci_aws ssm get-parameter --name "/playground/local/${region}/platform/ecs-cluster/name" --query Parameter.Value)"
   task_arn="$(floci_aws ecs list-tasks --cluster "${cluster}" --service-name run-worker --query 'taskArns[0]')"
   task_id="${task_arn##*/}"
@@ -37,20 +37,22 @@ task_health_url() {
     echo "Nenhuma tarefa do run-worker no ECS do Floci: aplique o infra-local-services ou informe HEALTH_URL." >&2
     return 1
   fi
-  address="$(docker inspect "floci-aws-playground-netns-${task_id}" \
-    -f '{{(index .NetworkSettings.Networks "playground-floci").IPAddress}}')"
-  if [[ ! "${address}" =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
-    echo "A tarefa ${task_id} do run-worker não tem endereço na rede playground-floci." >&2
-    return 1
-  fi
-  printf 'http://%s:8080/health\n' "${address}"
+  printf 'floci-aws-playground-ecs-%s-run-worker\n' "${task_id}"
 }
 
-health_url="${HEALTH_URL:-}"
-if [[ -z "${health_url}" ]]; then
-  health_url="$(task_health_url)"
+health_target="${HEALTH_URL:-}"
+if [[ -z "${health_target}" ]]; then
+  health_target="$(task_container)"
 fi
-readonly health_url
+readonly health_target
+
+read_health() {
+  if [[ -n "${HEALTH_URL:-}" ]]; then
+    curl -s --max-time 5 "${HEALTH_URL}" || true
+    return
+  fi
+  docker exec "${health_target}" curl -s --max-time 5 http://127.0.0.1:8080/health || true
+}
 
 TEMPORAL_ADDRESS="$(bash "${repo_root}/infra/local/scripts/temporal-address.sh")"
 export TEMPORAL_ADDRESS
@@ -59,9 +61,9 @@ temporal_cli() {
   TEMPORAL_NAMESPACE="${namespace}" bash "${repo_root}/infra/local/scripts/temporal-cli.sh" "$@"
 }
 
-health="$(curl -s --max-time 5 "${health_url}" || true)"
+health="$(read_health)"
 if [[ "$(jq -r '.status' <<<"${health}" 2>/dev/null)" == "UP" ]]; then
-  ok "health UP (${health_url})"
+  ok "health UP (${health_target})"
 else
   fail "health: esperado UP, veio ${health:-sem resposta}"
 fi
