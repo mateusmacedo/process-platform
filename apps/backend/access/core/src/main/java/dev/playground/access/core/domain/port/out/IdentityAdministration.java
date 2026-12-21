@@ -1,10 +1,11 @@
 package dev.playground.access.core.domain.port.out;
 
+import java.util.List;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.ExternalIdentity;
 import dev.playground.access.core.domain.model.Profile;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
 
 /**
  * Porta da administração de pessoas e do grupo da plataforma no provedor de

@@ -9,12 +9,14 @@ import static dev.playground.access.core.application.service.LegalWorkspace.asse
 import static dev.playground.access.core.application.service.LegalWorkspace.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.core.AccessError.Code;
 import dev.playground.access.core.domain.model.ExternalIdentity;
 import dev.playground.access.core.domain.model.Person;
 import dev.playground.access.core.domain.model.Profile;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class ListPlatformAdminsTest {
 

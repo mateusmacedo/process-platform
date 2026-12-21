@@ -13,14 +13,16 @@ import static dev.playground.access.core.application.service.LegalWorkspace.fail
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.AccessError.Code;
 import dev.playground.access.core.domain.model.Membership;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.Profile;
 import dev.playground.access.core.domain.model.RoleId;
-import java.util.Set;
-import org.junit.jupiter.api.Test;
 
 class AssignMemberTest {
 

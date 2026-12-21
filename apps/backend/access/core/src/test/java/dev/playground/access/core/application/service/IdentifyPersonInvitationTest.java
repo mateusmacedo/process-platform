@@ -4,6 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.ExternalIdentity;
 import dev.playground.access.core.domain.model.Membership;
@@ -14,12 +22,6 @@ import dev.playground.access.core.domain.model.Profile;
 import dev.playground.access.core.domain.model.RoleId;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Set;
-import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.Test;
 
 class IdentifyPersonInvitationTest {
 

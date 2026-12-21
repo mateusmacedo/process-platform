@@ -10,11 +10,12 @@ import static dev.playground.access.core.application.service.LegalWorkspace.awai
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.core.AccessError.Code;
 import dev.playground.access.core.domain.model.ExternalIdentity;
 import dev.playground.access.core.domain.model.PersonId;
 import io.smallrye.mutiny.Uni;
-import org.junit.jupiter.api.Test;
 
 class DeactivatePersonTest {
 

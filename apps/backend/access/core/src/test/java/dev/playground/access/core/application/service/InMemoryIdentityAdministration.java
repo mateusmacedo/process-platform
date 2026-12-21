@@ -1,10 +1,5 @@
 package dev.playground.access.core.application.service;
 
-import dev.playground.access.core.AccessError;
-import dev.playground.access.core.domain.model.ExternalIdentity;
-import dev.playground.access.core.domain.model.Profile;
-import dev.playground.access.core.domain.port.out.IdentityAdministration;
-import io.smallrye.mutiny.Uni;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -15,6 +10,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+
+import dev.playground.access.core.AccessError;
+import dev.playground.access.core.domain.model.ExternalIdentity;
+import dev.playground.access.core.domain.model.Profile;
+import dev.playground.access.core.domain.port.out.IdentityAdministration;
+import io.smallrye.mutiny.Uni;
 
 public class InMemoryIdentityAdministration implements IdentityAdministration {
 

@@ -1,5 +1,8 @@
 package dev.playground.access.core.application.service;
 
+import java.util.Objects;
+import java.util.Set;
+
 import dev.playground.access.core.domain.model.Actor;
 import dev.playground.access.core.domain.model.Permission;
 import dev.playground.access.core.domain.model.Role;
@@ -7,8 +10,6 @@ import dev.playground.access.core.domain.model.RoleId;
 import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.access.core.domain.port.out.Roles;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
-import java.util.Set;
 
 public final class UpdateRole {
 

@@ -5,14 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.access.core.AccessError;
-import dev.playground.access.core.AccessError.Code;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.access.core.AccessError;
+import dev.playground.access.core.AccessError.Code;
 
 class PendingMembershipTest {
 

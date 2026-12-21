@@ -1,5 +1,9 @@
 package dev.playground.access.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+import java.util.function.Supplier;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.ExternalIdentity;
 import dev.playground.access.core.domain.model.Membership;
@@ -9,9 +13,6 @@ import dev.playground.access.core.domain.model.Profile;
 import dev.playground.access.core.domain.port.out.Memberships;
 import dev.playground.access.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
-import java.util.function.Supplier;
 
 /**
  * NOTE: registra a pessoa no primeiro acesso; nos seguintes, só atualiza o

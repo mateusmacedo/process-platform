@@ -5,13 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.ExternalIdentity;
 import dev.playground.access.core.domain.model.Profile;
 import io.smallrye.mutiny.Uni;
-import java.time.Duration;
-import java.util.List;
-import org.junit.jupiter.api.Test;
 
 class InMemoryIdentityAdministrationTest {
 

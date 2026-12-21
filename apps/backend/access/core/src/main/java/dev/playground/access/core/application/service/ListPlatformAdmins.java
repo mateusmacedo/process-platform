@@ -1,13 +1,14 @@
 package dev.playground.access.core.application.service;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.access.core.domain.model.Actor;
 import dev.playground.access.core.domain.model.Person;
 import dev.playground.access.core.domain.port.out.IdentityAdministration;
 import dev.playground.access.core.domain.port.out.People;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Lista as pessoas que administram a plataforma.

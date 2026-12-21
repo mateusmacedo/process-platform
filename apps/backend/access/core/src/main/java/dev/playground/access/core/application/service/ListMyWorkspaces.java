@@ -1,5 +1,11 @@
 package dev.playground.access.core.application.service;
 
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+
 import dev.playground.access.core.domain.model.Grants;
 import dev.playground.access.core.domain.model.Membership;
 import dev.playground.access.core.domain.model.PersonId;
@@ -7,11 +13,6 @@ import dev.playground.access.core.domain.port.out.Memberships;
 import dev.playground.access.core.domain.port.out.Roles;
 import dev.playground.access.core.domain.port.out.Workspaces;
 import io.smallrye.mutiny.Uni;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Optional;
 
 public final class ListMyWorkspaces {
 

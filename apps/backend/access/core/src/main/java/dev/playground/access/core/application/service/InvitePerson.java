@@ -1,5 +1,11 @@
 package dev.playground.access.core.application.service;
 
+import java.time.Clock;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Supplier;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.Actor;
 import dev.playground.access.core.domain.model.Grants;
@@ -12,11 +18,6 @@ import dev.playground.access.core.domain.port.out.IdentityAdministration;
 import dev.playground.access.core.domain.port.out.Memberships;
 import dev.playground.access.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
-import java.time.Clock;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.function.Supplier;
 
 /**
  * Convida uma pessoa por e-mail para o workspace, com o papel escolhido.

@@ -1,5 +1,7 @@
 package dev.playground.access.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.access.core.AccessError;
 import dev.playground.access.core.domain.model.Actor;
 import dev.playground.access.core.domain.model.ExternalIdentity;
@@ -7,7 +9,6 @@ import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.port.out.IdentityAdministration;
 import dev.playground.access.core.domain.port.out.People;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * Reativa a pessoa: reativa a identidade dela no provedor e a marca como ativa
@@ -16,7 +17,8 @@ import java.util.Objects;
  * <p>
  * WHY: a ordem é o inverso da desativação. A marca no {@code access} é a
  * última a mudar, para a pessoa só voltar a agir depois de o provedor aceitar
- * a entrada dela. A chamada ao provedor é idempotente: se a marca falha, repetir
+ * a entrada dela. A chamada ao provedor é idempotente: se a marca falha,
+ * repetir
  * o pedido converge, e o {@code already_active} só é devolvido depois de o
  * provedor confirmar a reativação. A pessoa reativada entra de novo pelo
  * login, porque as sessões dela foram encerradas.

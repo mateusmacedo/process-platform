@@ -1,15 +1,16 @@
 package dev.playground.access.core.application.service;
 
-import dev.playground.access.core.domain.model.Actor;
-import dev.playground.access.core.domain.model.Grants;
-import dev.playground.access.core.domain.model.Permission;
-import dev.playground.access.core.domain.model.Workspace;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+
+import dev.playground.access.core.domain.model.Actor;
+import dev.playground.access.core.domain.model.Grants;
+import dev.playground.access.core.domain.model.Permission;
+import dev.playground.access.core.domain.model.Workspace;
 
 public record WorkspaceAccess(Workspace workspace,
     Set<Permission> permissions) {

@@ -11,11 +11,12 @@ import static dev.playground.access.core.application.service.LegalWorkspace.asse
 import static dev.playground.access.core.application.service.LegalWorkspace.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.junit.jupiter.api.Test;
+
 import dev.playground.access.core.AccessError.Code;
 import dev.playground.access.core.domain.model.PersonId;
 import dev.playground.access.core.domain.model.Profile;
 import dev.playground.access.core.domain.model.WorkspaceId;
-import org.junit.jupiter.api.Test;
 
 class ViewMemberTest {
 

@@ -4,11 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.access.core.AccessError;
-import dev.playground.access.core.AccessError.Code;
 import java.util.List;
 import java.util.Set;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.access.core.AccessError;
+import dev.playground.access.core.AccessError.Code;
 
 class PlatformAdminsTest {
 

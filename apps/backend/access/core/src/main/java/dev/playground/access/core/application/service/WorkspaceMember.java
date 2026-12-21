@@ -1,9 +1,10 @@
 package dev.playground.access.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.access.core.domain.model.Membership;
 import dev.playground.access.core.domain.model.Person;
 import dev.playground.access.core.domain.model.Profile;
-import java.util.Objects;
 
 /**
  * Um membro do workspace com o nome e o e-mail da pessoa, para quem administra

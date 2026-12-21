@@ -1,5 +1,7 @@
 package dev.playground.access.core.application.service;
 
+import java.util.Objects;
+
 import dev.playground.access.core.domain.model.Actor;
 import dev.playground.access.core.domain.model.Grants;
 import dev.playground.access.core.domain.model.RoleId;
@@ -7,7 +9,6 @@ import dev.playground.access.core.domain.model.WorkspaceId;
 import dev.playground.access.core.domain.port.out.Memberships;
 import dev.playground.access.core.domain.port.out.Roles;
 import io.smallrye.mutiny.Uni;
-import java.util.Objects;
 
 /**
  * NOTE: o papel é apagado de fato: é cadastro do workspace, e não dado de

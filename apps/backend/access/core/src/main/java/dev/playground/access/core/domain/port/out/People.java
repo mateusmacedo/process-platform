@@ -1,11 +1,12 @@
 package dev.playground.access.core.domain.port.out;
 
+import java.util.List;
+import java.util.Objects;
+
 import dev.playground.access.core.domain.model.ExternalIdentity;
 import dev.playground.access.core.domain.model.Person;
 import dev.playground.access.core.domain.model.PersonId;
 import io.smallrye.mutiny.Uni;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Porta do armazenamento de pessoas.

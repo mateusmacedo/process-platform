@@ -3,14 +3,16 @@ package dev.playground.access.core.domain.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import dev.playground.access.core.AccessError;
-import dev.playground.access.core.AccessError.Code;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+
+import dev.playground.access.core.AccessError;
+import dev.playground.access.core.AccessError.Code;
 
 class GrantsTest {
 
