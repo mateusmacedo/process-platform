@@ -1,5 +1,8 @@
 package dev.playground.process.adapters.out.persistence;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import dev.playground.process.core.domain.model.DraftRevision;
 import dev.playground.process.core.domain.model.DraftRevisionId;
 import dev.playground.process.core.domain.model.GraphHash;
@@ -9,8 +12,6 @@ import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.ProcessSummary;
 import dev.playground.process.core.domain.model.Revision;
 import dev.playground.process.core.domain.model.WorkspaceId;
-import java.util.HashMap;
-import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

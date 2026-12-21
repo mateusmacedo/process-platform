@@ -6,6 +6,11 @@ import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.core.domain.model.Connection;
 import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.ConnectionSettings;
@@ -16,9 +21,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
-import java.time.Instant;
-import java.util.Set;
-import org.junit.jupiter.api.Test;
 
 /**
  * A publicação de um bloco que executa uma atividade do catálogo embutido

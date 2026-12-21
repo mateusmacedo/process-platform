@@ -4,6 +4,12 @@ import static io.restassured.RestAssured.given;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import java.util.Map;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.junit.jupiter.api.BeforeEach;
+
 import dev.playground.process.adapters.out.persistence.InMemoryConnectionSecrets;
 import dev.playground.process.adapters.out.persistence.InMemoryConnections;
 import dev.playground.process.adapters.out.persistence.InMemoryDefinitions;
@@ -16,10 +22,6 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
-import java.util.List;
-import java.util.Map;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
-import org.junit.jupiter.api.BeforeEach;
 
 /**
  * O que os testes das rotas dividem: a pessoa logada, as permissões que o

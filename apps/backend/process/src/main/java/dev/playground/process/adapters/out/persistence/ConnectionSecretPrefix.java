@@ -1,8 +1,9 @@
 package dev.playground.process.adapters.out.persistence;
 
+import java.util.Objects;
+
 import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.WorkspaceId;
-import java.util.Objects;
 
 /**
  * O prefixo dos nomes dos segredos das conexões no Secrets Manager, que a raiz

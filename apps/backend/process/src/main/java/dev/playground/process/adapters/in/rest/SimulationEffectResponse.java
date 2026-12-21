@@ -1,15 +1,18 @@
 package dev.playground.process.adapters.in.rest;
 
-import com.fasterxml.jackson.annotation.JsonSubTypes;
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import dev.playground.process.graph.domain.model.NodeKind;
-import dev.playground.process.graph.domain.model.RunEffect;
-import dev.playground.process.graph.domain.model.RunStep;
 import java.util.List;
 import java.util.Map;
+
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.media.SchemaProperty;
+
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+
+import dev.playground.process.graph.domain.model.NodeKind;
+import dev.playground.process.graph.domain.model.RunEffect;
+import dev.playground.process.graph.domain.model.RunStep;
 
 /**
  * Um passo da trilha, com o {@code type} em kebab-case no lugar do nome do

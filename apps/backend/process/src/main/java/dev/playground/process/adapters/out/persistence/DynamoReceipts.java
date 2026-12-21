@@ -1,5 +1,7 @@
 package dev.playground.process.adapters.out.persistence;
 
+import java.time.Clock;
+
 import dev.playground.process.core.domain.model.IdempotencyKey;
 import dev.playground.process.core.domain.model.PersonId;
 import dev.playground.process.core.domain.model.WorkspaceId;
@@ -7,7 +9,6 @@ import dev.playground.process.core.domain.port.out.Receipt;
 import dev.playground.process.core.domain.port.out.Receipts;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.time.Clock;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 

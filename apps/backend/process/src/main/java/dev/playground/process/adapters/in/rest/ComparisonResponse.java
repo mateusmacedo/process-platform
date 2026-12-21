@@ -1,14 +1,16 @@
 package dev.playground.process.adapters.in.rest;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
+
 import dev.playground.process.core.application.service.CompareRevisions;
 import dev.playground.process.core.domain.model.EdgeChange;
 import dev.playground.process.core.domain.model.LaneChange;
 import dev.playground.process.core.domain.model.NodeChange;
 import dev.playground.process.core.domain.model.RevisionChange;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.function.Function;
 
 /**
  * O que mudou entre dois lados da comparação, por nó, ligação e raia:

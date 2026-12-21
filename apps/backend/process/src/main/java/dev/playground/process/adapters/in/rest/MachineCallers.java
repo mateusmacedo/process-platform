@@ -1,12 +1,14 @@
 package dev.playground.process.adapters.in.rest;
 
+import java.lang.reflect.Method;
+
+import org.eclipse.microprofile.jwt.JsonWebToken;
+import org.jboss.resteasy.reactive.server.ServerRequestFilter;
+
 import dev.playground.rest.errors.ErrorReplies;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
-import java.lang.reflect.Method;
-import org.eclipse.microprofile.jwt.JsonWebToken;
-import org.jboss.resteasy.reactive.server.ServerRequestFilter;
 
 /**
  * Deixa o client de máquina do {@code run} chamar só as rotas marcadas com

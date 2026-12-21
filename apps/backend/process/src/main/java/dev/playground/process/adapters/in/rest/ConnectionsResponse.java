@@ -1,8 +1,10 @@
 package dev.playground.process.adapters.in.rest;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import dev.playground.process.core.domain.model.Connection;
 import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import dev.playground.process.core.domain.model.Connection;
 
 /** As conexões do workspace, por nome. */
 @JsonInclude(JsonInclude.Include.ALWAYS)

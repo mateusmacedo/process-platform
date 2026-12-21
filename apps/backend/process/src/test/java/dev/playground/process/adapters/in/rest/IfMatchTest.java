@@ -3,9 +3,10 @@ package dev.playground.process.adapters.in.rest;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.core.ProcessError;
 import dev.playground.process.core.domain.model.DraftRevisionId;
-import org.junit.jupiter.api.Test;
 
 class IfMatchTest {
 

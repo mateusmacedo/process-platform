@@ -1,5 +1,14 @@
 package dev.playground.process.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.jboss.resteasy.reactive.RestHeader;
+import org.jboss.resteasy.reactive.RestPath;
+import org.jboss.resteasy.reactive.RestResponse;
+import org.jboss.resteasy.reactive.RestResponse.ResponseBuilder;
+
 import dev.playground.process.core.application.service.ListRevisions;
 import dev.playground.process.core.application.service.ReadDraft;
 import dev.playground.process.core.application.service.SaveDraft;
@@ -18,14 +27,6 @@ import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.openapi.annotations.headers.Header;
-import org.eclipse.microprofile.openapi.annotations.media.Content;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.jboss.resteasy.reactive.RestHeader;
-import org.jboss.resteasy.reactive.RestPath;
-import org.jboss.resteasy.reactive.RestResponse.ResponseBuilder;
-import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * NOTE: o rascunho tem revisões imutáveis (ADR 0039). O {@code ETag} é o id
@@ -56,8 +57,7 @@ public class DraftResource {
     this.listRevisions = listRevisions;
   }
 
-  @APIResponse(responseCode = "200",
-      headers = @Header(ref = IfMatch.ETAG),
+  @APIResponse(responseCode = "200", headers = @Header(ref = IfMatch.ETAG),
       description = "O rascunho corrente, com o id da revisão no ETag",
       content = @Content(
           schema = @Schema(implementation = DraftResponse.class)))
@@ -75,8 +75,7 @@ public class DraftResource {
         .map(DraftResource::reply);
   }
 
-  @APIResponse(responseCode = "200",
-      headers = @Header(ref = IfMatch.ETAG),
+  @APIResponse(responseCode = "200", headers = @Header(ref = IfMatch.ETAG),
       description = "Revisão gravada, com o id dela no ETag",
       content = @Content(
           schema = @Schema(implementation = DraftResponse.class)))
@@ -84,14 +83,12 @@ public class DraftResource {
       description = "O processo não existe no workspace",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "412",
-      headers = @Header(ref = IfMatch.ETAG),
+  @APIResponse(responseCode = "412", headers = @Header(ref = IfMatch.ETAG),
       description = "O rascunho mudou desde a leitura do If-Match; o ETag da"
           + " resposta é o da revisão corrente",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
-  @APIResponse(responseCode = "428",
-      description = "Falta o If-Match",
+  @APIResponse(responseCode = "428", description = "Falta o If-Match",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @PUT

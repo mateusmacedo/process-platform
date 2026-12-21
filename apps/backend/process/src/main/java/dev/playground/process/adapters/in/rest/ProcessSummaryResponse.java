@@ -1,9 +1,11 @@
 package dev.playground.process.adapters.in.rest;
 
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
+
 import dev.playground.process.core.domain.model.ProcessDefinition;
 import dev.playground.process.core.domain.model.ProcessSummary;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * O processo como a lista e as rotas de definição o devolvem.

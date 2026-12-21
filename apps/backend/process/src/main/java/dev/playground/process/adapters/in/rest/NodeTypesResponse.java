@@ -1,15 +1,18 @@
 package dev.playground.process.adapters.in.rest;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
+
 import dev.playground.process.graph.domain.model.FieldSpec;
 import dev.playground.process.graph.domain.model.InputLimit;
 import dev.playground.process.graph.domain.model.NodeType;
 import dev.playground.process.graph.domain.model.PortSpec;
 import dev.playground.process.graph.domain.model.Ports;
 import dev.playground.process.graph.domain.model.Requirement;
-import java.util.ArrayList;
-import java.util.List;
-import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * O catálogo dos tipos de nó: as portas fixas (a entrada, quando o tipo a

@@ -1,6 +1,7 @@
 package dev.playground.process.adapters.in.rest;
 
 import com.fasterxml.jackson.databind.JsonNode;
+
 import dev.playground.process.core.domain.model.StoredDraft;
 
 /** A revisão do rascunho e o documento do editor que ela guarda. */

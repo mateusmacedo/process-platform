@@ -1,5 +1,10 @@
 package dev.playground.process.adapters.out.persistence;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.process.core.domain.model.Connection;
 import dev.playground.process.core.domain.model.ConnectionId;
 import dev.playground.process.core.domain.model.ConnectionSettings;
@@ -7,10 +12,6 @@ import dev.playground.process.core.domain.model.ConnectionType;
 import dev.playground.process.core.domain.model.ProcessId;
 import dev.playground.process.core.domain.model.RecipientDomains;
 import dev.playground.process.core.domain.model.WorkspaceId;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /**

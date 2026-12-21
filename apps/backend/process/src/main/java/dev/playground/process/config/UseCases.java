@@ -1,5 +1,7 @@
 package dev.playground.process.config;
 
+import java.time.Clock;
+
 import dev.playground.process.adapters.out.persistence.ConnectionSecretPrefix;
 import dev.playground.process.adapters.out.persistence.DraftsBucket;
 import dev.playground.process.adapters.out.persistence.TableName;
@@ -49,7 +51,6 @@ import dev.playground.process.graph.domain.port.out.ExpressionEngine;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
-import java.time.Clock;
 
 /**
  * WHY: os casos de uso do núcleo não conhecem CDI; aqui eles são montados à

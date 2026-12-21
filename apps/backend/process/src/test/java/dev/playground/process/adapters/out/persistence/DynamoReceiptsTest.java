@@ -11,12 +11,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.playground.process.core.domain.model.ProcessSummary;
-import dev.playground.process.core.domain.port.out.Receipt;
 import java.time.Duration;
 import java.util.Map;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import dev.playground.process.core.domain.model.ProcessSummary;
+import dev.playground.process.core.domain.port.out.Receipt;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 class DynamoReceiptsTest {

@@ -1,14 +1,16 @@
 package dev.playground.process.adapters.in.rest;
 
-import dev.playground.process.config.ProcessConfig;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.json.JsonString;
 import java.util.Arrays;
 import java.util.Optional;
+
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.jose4j.jwt.MalformedClaimException;
 import org.jose4j.jwt.consumer.JwtContext;
 import org.jose4j.jwt.consumer.Validator;
+
+import dev.playground.process.config.ProcessConfig;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.json.JsonString;
 
 /**
  * Os clients do provedor cujo token o serviço aceita (ADR 0033): o do painel,

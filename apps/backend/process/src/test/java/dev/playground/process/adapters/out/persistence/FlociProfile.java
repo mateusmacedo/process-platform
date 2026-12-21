@@ -1,7 +1,8 @@
 package dev.playground.process.adapters.out.persistence;
 
-import io.quarkus.test.junit.QuarkusTestProfile;
 import java.util.Map;
+
+import io.quarkus.test.junit.QuarkusTestProfile;
 
 /**
  * O serviço gravando na tabela e no bucket do Floci, com os adaptadores de

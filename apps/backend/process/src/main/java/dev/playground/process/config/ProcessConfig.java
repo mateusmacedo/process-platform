@@ -1,7 +1,8 @@
 package dev.playground.process.config;
 
-import io.smallrye.config.ConfigMapping;
 import java.util.Optional;
+
+import io.smallrye.config.ConfigMapping;
 
 /**
  * A configuração do serviço: a tabela, o bucket e o prefixo dos segredos das

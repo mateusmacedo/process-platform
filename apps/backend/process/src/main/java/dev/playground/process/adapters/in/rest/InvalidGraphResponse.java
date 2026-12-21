@@ -1,7 +1,8 @@
 package dev.playground.process.adapters.in.rest;
 
-import dev.playground.process.core.ProcessError;
 import java.util.List;
+
+import dev.playground.process.core.ProcessError;
 
 /**
  * O corpo comum de erro do {@code 422 invalid_graph}, com a lista de problemas

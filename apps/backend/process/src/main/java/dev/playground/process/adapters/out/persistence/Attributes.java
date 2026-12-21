@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /** Leitura e escrita dos atributos tipados dos itens da tabela. */
