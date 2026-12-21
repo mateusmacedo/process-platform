@@ -1,5 +1,12 @@
 package dev.playground.run.worker.adapters.out.engine;
 
+import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+import org.jboss.logging.Logger;
+
+import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.run.core.domain.model.CapacityExpiry;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.CommandContext;
@@ -14,10 +21,9 @@ import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.Resolution;
 import dev.playground.run.core.domain.model.ResolutionRequest;
 import dev.playground.run.core.domain.model.ResolutionVerdict;
-import dev.playground.process.graph.domain.model.ResumeEntry;
-import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.Signal;
 import dev.playground.run.core.domain.model.SignalVerdict;
+import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.port.out.ExecutionEngine;
 import dev.playground.run.worker.adapters.in.engine.CapacityExpiryInput;
 import dev.playground.run.worker.adapters.in.engine.DecisionInput;
@@ -44,10 +50,6 @@ import io.temporal.common.SearchAttributeKey;
 import io.temporal.common.SearchAttributes;
 import io.temporal.failure.ApplicationFailure;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.Optional;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
-import org.jboss.logging.Logger;
 
 /**
  * O motor de execução sobre o Temporal (ADR 0029), atrás da porta

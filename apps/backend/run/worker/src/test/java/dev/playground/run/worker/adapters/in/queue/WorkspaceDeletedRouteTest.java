@@ -3,8 +3,18 @@ package dev.playground.run.worker.adapters.in.queue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.run.core.application.service.CancelWorkspaceRuns;
 import dev.playground.run.core.application.service.InMemoryRuns;
 import dev.playground.run.core.domain.model.Actor;
@@ -21,13 +31,6 @@ import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.StartRequest;
 import dev.playground.run.core.domain.model.Trigger;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Optional;
-import org.junit.jupiter.api.Test;
 
 /**
  * A rota do {@code workspace.deleted.v1}: lê o corpo do esquema e entrega ao

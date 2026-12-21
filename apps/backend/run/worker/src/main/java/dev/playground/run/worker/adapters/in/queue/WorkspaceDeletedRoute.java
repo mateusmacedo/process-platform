@@ -1,10 +1,11 @@
 package dev.playground.run.worker.adapters.in.queue;
 
+import org.jboss.logging.Logger;
+
 import dev.playground.run.core.application.service.CancelWorkspaceRuns;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.jboss.logging.Logger;
 
 /**
  * A exclusão do workspace que o {@code access} publicou

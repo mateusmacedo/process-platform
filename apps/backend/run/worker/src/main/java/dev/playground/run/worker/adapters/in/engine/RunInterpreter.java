@@ -1,10 +1,14 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import java.util.List;
+import java.util.Map;
+
 import dev.playground.process.cel.CelExpressionEngine;
 import dev.playground.process.graph.domain.model.ActivityBlocks;
 import dev.playground.process.graph.domain.model.ActivityInput;
 import dev.playground.process.graph.domain.model.Interpreter;
 import dev.playground.process.graph.domain.model.InterpreterResult;
+import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.process.graph.domain.model.RunEvent;
 import dev.playground.process.graph.domain.model.RunLevel;
 import dev.playground.process.graph.domain.model.RunOpenStep;
@@ -12,14 +16,12 @@ import dev.playground.process.graph.domain.model.RunOpenSteps;
 import dev.playground.process.graph.domain.model.RunOutputs;
 import dev.playground.process.graph.domain.model.RunState;
 import dev.playground.process.graph.domain.port.out.ExpressionEngine;
-import dev.playground.process.graph.domain.model.ResumeEntry;
-import java.util.List;
-import java.util.Map;
 
 /**
  * O interpretador puro do grafo com a CEL (ADR 0029), como o workflow o usa:
  * começar, aplicar um acontecimento, ler as etapas abertas, calcular a
- * entrada da atividade de uma etapa e ler as saídas que a execução oferece. Concentra num lugar só a semântica do grafo, e o workflow
+ * entrada da atividade de uma etapa e ler as saídas que a execução oferece.
+ * Concentra num lugar só a semântica do grafo, e o workflow
  * fica com a orquestração do Temporal.
  *
  * <p>

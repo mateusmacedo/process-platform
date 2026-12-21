@@ -1,8 +1,16 @@
 package dev.playground.run.worker;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.run.core.domain.model.Activation;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.CommandContext;
@@ -16,12 +24,6 @@ import dev.playground.run.core.domain.port.out.RunTimeline;
 import dev.playground.run.core.domain.port.out.Runs;
 import dev.playground.run.worker.adapters.in.queue.InboxMessage;
 import io.smallrye.mutiny.Uni;
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.function.Predicate;
-import java.util.function.Supplier;
 
 /**
  * O que as provas contra o Floci e o Temporal local dividem: o workspace e os

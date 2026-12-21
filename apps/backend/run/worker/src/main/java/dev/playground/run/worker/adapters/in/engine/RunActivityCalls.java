@@ -1,5 +1,9 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+
 import dev.playground.process.graph.domain.model.ActivityBlocks;
 import dev.playground.process.graph.domain.model.ActivityInput;
 import dev.playground.process.graph.domain.model.ActivityRef;
@@ -12,9 +16,6 @@ import io.temporal.activity.ActivityOptions;
 import io.temporal.common.RetryOptions;
 import io.temporal.workflow.Promise;
 import io.temporal.workflow.Workflow;
-import java.time.Duration;
-import java.util.List;
-import java.util.Optional;
 
 /**
  * As chamadas do {@link InterpreterWorkflow} às atividades, com a identidade

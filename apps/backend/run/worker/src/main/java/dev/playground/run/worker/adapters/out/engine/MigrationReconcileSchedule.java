@@ -1,5 +1,11 @@
 package dev.playground.run.worker.adapters.out.engine;
 
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.jboss.logging.Logger;
+
 import dev.playground.run.worker.adapters.in.engine.MigrationReconcileWorkflow;
 import dev.playground.run.worker.config.LifecycleOrder;
 import dev.playground.run.worker.config.MigrationSettings;
@@ -22,10 +28,6 @@ import io.temporal.client.schedules.ScheduleUpdate;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
-import java.time.Duration;
-import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
-import org.jboss.logging.Logger;
 
 /**
  * A agenda de sistema do reconciliador (ADR 0029): sem workspace, dispara

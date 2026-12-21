@@ -1,5 +1,7 @@
 package dev.playground.run.worker.adapters.out.rest;
 
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+
 import dev.playground.run.core.domain.model.ProcessRef;
 import dev.playground.run.core.domain.model.PublishedVersion;
 import dev.playground.run.core.domain.model.WorkspaceId;
@@ -7,7 +9,6 @@ import dev.playground.run.core.domain.port.out.ProcessVersions;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.WebApplicationException;
-import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 /**
  * Consulta ao {@code process} com a credencial de máquina do {@code run}

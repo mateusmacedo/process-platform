@@ -8,6 +8,12 @@ import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.CalledProcess;
 import dev.playground.process.graph.domain.model.DataMapping;
 import dev.playground.process.graph.domain.model.Graph;
@@ -25,10 +31,6 @@ import dev.playground.run.worker.adapters.in.engine.EffectView.StepOpened;
 import dev.playground.run.worker.adapters.in.engine.EffectView.StepWithdrawn;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowOptions;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 /**
  * A execução filha (ADR 0043): o subprocesso que chama uma versão publicada

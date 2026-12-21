@@ -1,8 +1,9 @@
 package dev.playground.run.worker.adapters.in.queue;
 
-import io.smallrye.config.ConfigMapping;
 import java.time.Duration;
 import java.util.Optional;
+
+import io.smallrye.config.ConfigMapping;
 
 /**
  * Como o worker lê a fila de entrada do {@code run} (ADR 0040). Com a leitura

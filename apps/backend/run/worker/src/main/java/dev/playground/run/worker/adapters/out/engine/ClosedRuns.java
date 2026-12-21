@@ -1,11 +1,12 @@
 package dev.playground.run.worker.adapters.out.engine;
 
+import java.time.Instant;
+import java.util.stream.Stream;
+
 import dev.playground.run.worker.adapters.in.engine.RunWorkflow;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowExecutionMetadata;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.time.Instant;
-import java.util.stream.Stream;
 
 /**
  * As execuções que o motor encerrou numa janela, pela visibilidade do

@@ -1,12 +1,13 @@
 package dev.playground.run.worker.adapters.in.queue;
 
+import org.jboss.logging.Logger;
+
 import dev.playground.run.core.application.service.MigrationConductor;
 import dev.playground.run.core.domain.model.MigrationPlanId;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.jboss.logging.Logger;
 
 /**
  * A resposta do {@code board} ao pedido de troca de reserva

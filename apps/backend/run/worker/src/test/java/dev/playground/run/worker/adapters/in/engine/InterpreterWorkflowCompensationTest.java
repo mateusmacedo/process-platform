@@ -10,6 +10,13 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.CalledProcess;
 import dev.playground.process.graph.domain.model.Graph;
@@ -28,11 +35,6 @@ import dev.playground.run.worker.adapters.in.engine.EffectView.IncidentOpened;
 import dev.playground.run.worker.adapters.in.engine.EffectView.StepOpened;
 import io.temporal.client.WorkflowUpdateException;
 import io.temporal.failure.ApplicationFailure;
-import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 /**
  * A compensação no cancelamento (ADR 0043): ordem inversa, uma de cada vez,

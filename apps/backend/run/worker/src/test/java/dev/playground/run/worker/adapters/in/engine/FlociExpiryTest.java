@@ -6,8 +6,17 @@ import static dev.playground.run.worker.FlociRuns.workspace;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import java.io.IOException;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.run.core.domain.model.Activation;
 import dev.playground.run.core.domain.model.ProcessRun;
 import dev.playground.run.core.domain.model.RunId;
@@ -21,12 +30,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.temporal.client.WorkflowClient;
 import jakarta.inject.Inject;
-import java.io.IOException;
-import java.time.Duration;
-import java.util.List;
-import java.util.UUID;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
 
 /**
  * Prova contra o Floci e o Temporal local: a tarefa humana com o menor prazo

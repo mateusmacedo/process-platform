@@ -6,6 +6,12 @@ import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.ResumeEntry;
 import dev.playground.process.graph.domain.model.Semantics;
@@ -15,10 +21,6 @@ import dev.playground.run.worker.adapters.in.engine.EffectView.StepOpened;
 import dev.playground.run.worker.adapters.in.engine.EffectView.TimerStarted;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowOptions;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 /**
  * A execução que começa numa etapa de espera pela entrada de retomada da

@@ -1,5 +1,10 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+
+import org.jboss.logging.Logger;
+
 import dev.playground.run.worker.adapters.out.engine.TemporalSettings;
 import dev.playground.run.worker.adapters.out.engine.VersioningSettings;
 import dev.playground.run.worker.config.LifecycleOrder;
@@ -14,9 +19,6 @@ import io.temporal.worker.WorkerOptions;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
-import java.util.Set;
-import java.util.concurrent.TimeUnit;
-import org.jboss.logging.Logger;
 
 /**
  * O worker do Temporal no processo: registra na fila de tarefas o workflow

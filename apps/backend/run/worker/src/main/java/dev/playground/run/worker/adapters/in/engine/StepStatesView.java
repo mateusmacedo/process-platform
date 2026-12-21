@@ -1,16 +1,18 @@
 package dev.playground.run.worker.adapters.in.engine;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-import dev.playground.process.graph.domain.model.RunLevel;
-import dev.playground.process.graph.domain.model.RunProgress;
-import dev.playground.process.graph.domain.model.RunState;
-import dev.playground.process.graph.domain.model.RunStepData;
-import dev.playground.process.graph.domain.model.RunStepStates;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import dev.playground.process.graph.domain.model.RunLevel;
+import dev.playground.process.graph.domain.model.RunProgress;
+import dev.playground.process.graph.domain.model.RunState;
+import dev.playground.process.graph.domain.model.RunStepData;
+import dev.playground.process.graph.domain.model.RunStepStates;
 
 /**
  * O estado e os dados de cada etapa depois de um passo do interpretador, na

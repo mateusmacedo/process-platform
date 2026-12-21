@@ -1,12 +1,13 @@
 package dev.playground.run.worker.adapters.in.queue;
 
+import org.jboss.logging.Logger;
+
 import dev.playground.run.core.application.service.DeliverExternalSignal;
 import dev.playground.run.core.domain.model.ExternalSignalVerdict;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.jboss.logging.Logger;
 
 /**
  * Sinal de fora pela integração ({@code run.external-signal-requested.v1}) ao

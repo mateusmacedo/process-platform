@@ -1,7 +1,8 @@
 package dev.playground.run.worker.adapters.out.rest;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
  * O que o worker lê da conexão do espaço no {@code process} para a atividade

@@ -1,7 +1,21 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HexFormat;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.SubprocessCalls;
 import dev.playground.process.graph.domain.model.VersionRef;
@@ -30,18 +44,6 @@ import dev.playground.run.worker.adapters.out.rest.ConnectionDocument;
 import dev.playground.run.worker.adapters.out.rest.ProcessApi;
 import dev.playground.run.worker.adapters.out.rest.VersionDocument;
 import jakarta.inject.Singleton;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.time.Duration;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.HexFormat;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
 
 /**
  * As atividades do workflow interpretador: carregam o grafo da versão no

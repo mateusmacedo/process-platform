@@ -1,5 +1,7 @@
 package dev.playground.run.worker.adapters.out.rest;
 
+import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
+
 import io.quarkus.oidc.client.filter.OidcClientFilter;
 import io.smallrye.mutiny.Uni;
 import jakarta.ws.rs.GET;
@@ -7,7 +9,6 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 /**
  * A leitura de uma versão publicada e de uma conexão do espaço no

@@ -1,8 +1,9 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import java.util.Map;
+
 import io.temporal.activity.ActivityInterface;
 import io.temporal.activity.ActivityMethod;
-import java.util.Map;
 
 /**
  * A atividade {@code email.send.v1} como o worker Go a registra na fila

@@ -5,6 +5,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.application.service.FakeExecutionEngine;
 import dev.playground.run.core.application.service.InMemoryRuns;
 import dev.playground.run.core.application.service.ReconcileRun;
@@ -26,13 +35,6 @@ import dev.playground.run.core.domain.model.Trigger;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.worker.adapters.out.engine.ClosedRuns;
 import dev.playground.run.worker.adapters.out.engine.ClosedRuns.ClosedRun;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Stream;
-import org.junit.jupiter.api.Test;
 
 /**
  * A atividade do reconciliador: cada execução encerrada na janela vai ao

@@ -1,5 +1,11 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
 import dev.playground.process.document.GraphDocument;
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Semantics;
@@ -9,11 +15,6 @@ import io.temporal.client.WorkflowOptions;
 import io.temporal.client.WorkflowStub;
 import io.temporal.testing.TestWorkflowEnvironment;
 import io.temporal.worker.Worker;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
 
 /**
  * O workflow interpretador no servidor em memória do Temporal, com as

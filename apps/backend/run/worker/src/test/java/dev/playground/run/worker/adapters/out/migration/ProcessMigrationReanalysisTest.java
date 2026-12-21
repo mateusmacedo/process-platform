@@ -2,9 +2,11 @@ package dev.playground.run.worker.adapters.out.migration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import dev.playground.process.graph.domain.model.StepAssignee;
 import java.util.Optional;
+
 import org.junit.jupiter.api.Test;
+
+import dev.playground.process.graph.domain.model.StepAssignee;
 
 class ProcessMigrationReanalysisTest {
 

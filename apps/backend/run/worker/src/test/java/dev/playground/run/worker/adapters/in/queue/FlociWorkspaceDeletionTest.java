@@ -9,8 +9,15 @@ import static dev.playground.run.worker.FlociRuns.workspace;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.CommandContext;
@@ -28,10 +35,6 @@ import io.quarkus.test.junit.TestProfile;
 import io.temporal.api.enums.v1.WorkflowExecutionStatus;
 import io.temporal.client.WorkflowClient;
 import jakarta.inject.Inject;
-import java.util.List;
-import java.util.UUID;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
 
 /**
  * Prova contra o Floci e o Temporal local: a exclusão do workspace, entregue

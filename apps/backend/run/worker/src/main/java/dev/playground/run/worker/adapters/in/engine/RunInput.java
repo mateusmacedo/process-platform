@@ -1,7 +1,8 @@
 package dev.playground.run.worker.adapters.in.engine;
 
-import dev.playground.process.graph.domain.model.ResumeEntry;
 import java.util.List;
+
+import dev.playground.process.graph.domain.model.ResumeEntry;
 
 /**
  * A entrada do workflow interpretador (ADR 0029 e ADR 0040): a execução, a

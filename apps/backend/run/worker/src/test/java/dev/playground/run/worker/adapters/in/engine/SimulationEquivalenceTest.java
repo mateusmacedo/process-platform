@@ -13,6 +13,15 @@ import static dev.playground.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.cel.CelExpressionEngine;
 import dev.playground.process.core.domain.model.Simulation;
 import dev.playground.process.core.domain.model.SimulationResult;
@@ -28,13 +37,6 @@ import dev.playground.process.graph.domain.model.RunGraphs;
 import dev.playground.process.graph.domain.model.RunOpenStep;
 import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.process.graph.domain.model.VersionRef;
-import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import org.junit.jupiter.api.Test;
 
 /**
  * Equivalência entre a simulação do {@code process-core} e o workflow no

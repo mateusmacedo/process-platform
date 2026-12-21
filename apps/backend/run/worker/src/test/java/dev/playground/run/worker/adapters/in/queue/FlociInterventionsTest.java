@@ -9,6 +9,15 @@ import static dev.playground.run.worker.FlociRuns.workspace;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
 import dev.playground.run.core.application.service.InterventionRequest;
 import dev.playground.run.core.application.service.RequestCancellation;
 import dev.playground.run.core.application.service.RequestPause;
@@ -35,13 +44,6 @@ import io.smallrye.mutiny.Uni;
 import io.temporal.api.enums.v1.WorkflowExecutionStatus;
 import io.temporal.client.WorkflowClient;
 import jakarta.inject.Inject;
-import java.time.Clock;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.Test;
 
 /**
  * Prova contra o Floci e o Temporal local: o pedido gravado pelo caso de uso

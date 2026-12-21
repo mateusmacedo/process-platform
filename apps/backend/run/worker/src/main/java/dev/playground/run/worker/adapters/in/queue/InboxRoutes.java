@@ -1,13 +1,16 @@
 package dev.playground.run.worker.adapters.in.queue;
 
-import io.quarkus.arc.All;
-import jakarta.enterprise.context.ApplicationScoped;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** As rotas da fila de entrada, por tipo; dois beans para o mesmo tipo falham. */
+import io.quarkus.arc.All;
+import jakarta.enterprise.context.ApplicationScoped;
+
+/**
+ * As rotas da fila de entrada, por tipo; dois beans para o mesmo tipo falham.
+ */
 @ApplicationScoped
 public class InboxRoutes {
 

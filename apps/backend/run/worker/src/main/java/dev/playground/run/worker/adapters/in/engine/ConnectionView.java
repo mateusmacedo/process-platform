@@ -1,7 +1,8 @@
 package dev.playground.run.worker.adapters.in.engine;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * A conexão como ela vai na entrada da atividade do worker Go (ADR 0044), no

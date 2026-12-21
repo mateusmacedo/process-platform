@@ -1,9 +1,10 @@
 package dev.playground.run.worker.adapters.in.engine;
 
-import dev.playground.process.graph.domain.model.RunEvent;
-import dev.playground.process.graph.domain.model.RunRefusal;
 import java.util.Map;
 import java.util.Set;
+
+import dev.playground.process.graph.domain.model.RunEvent;
+import dev.playground.process.graph.domain.model.RunRefusal;
 
 /**
  * A decisão de uma tarefa como acontecimento do interpretador (ADR 0039), com

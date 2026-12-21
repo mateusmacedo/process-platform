@@ -4,15 +4,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.util.Optional;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.ActivityRef;
 import dev.playground.process.graph.domain.model.NodeField;
 import dev.playground.process.graph.domain.model.NodeKind;
 import dev.playground.process.graph.domain.model.TestActivities;
 import dev.playground.process.graph.domain.model.TestGraphs;
-import java.time.Duration;
-import java.util.Optional;
-import java.util.Set;
-import org.junit.jupiter.api.Test;
 
 /**
  * O catálogo de atividades que o build copia de {@code packages/contracts}

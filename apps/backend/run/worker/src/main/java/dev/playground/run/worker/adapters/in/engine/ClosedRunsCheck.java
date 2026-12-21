@@ -1,16 +1,18 @@
 package dev.playground.run.worker.adapters.in.engine;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Iterator;
+import java.util.stream.Stream;
+
+import org.jboss.logging.Logger;
+
 import dev.playground.run.core.application.service.ReconcileRun;
 import dev.playground.run.core.domain.model.RunId;
 import dev.playground.run.core.domain.model.WorkspaceId;
 import dev.playground.run.worker.adapters.out.engine.ClosedRuns;
 import dev.playground.run.worker.adapters.out.engine.ClosedRuns.ClosedRun;
 import jakarta.inject.Singleton;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Iterator;
-import java.util.stream.Stream;
-import org.jboss.logging.Logger;
 
 /**
  * A atividade do reconciliador: lê na visibilidade do motor as execuções

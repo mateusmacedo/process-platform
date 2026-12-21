@@ -12,6 +12,15 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.Assignee;
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Node;
@@ -22,9 +31,9 @@ import dev.playground.process.graph.domain.model.Semantics;
 import dev.playground.run.core.domain.model.ActivationId;
 import dev.playground.run.core.domain.model.Actor;
 import dev.playground.run.core.domain.model.Authorship;
-import dev.playground.run.core.domain.model.CapacityExpiry;
 import dev.playground.run.core.domain.model.BindingRef;
 import dev.playground.run.core.domain.model.BoardId;
+import dev.playground.run.core.domain.model.CapacityExpiry;
 import dev.playground.run.core.domain.model.CardId;
 import dev.playground.run.core.domain.model.Closing;
 import dev.playground.run.core.domain.model.CommandContext;
@@ -50,21 +59,14 @@ import dev.playground.run.core.domain.model.TaskAssignee;
 import dev.playground.run.core.domain.model.TaskId;
 import dev.playground.run.core.domain.model.Trigger;
 import dev.playground.run.core.domain.model.WorkspaceId;
-import dev.playground.run.worker.adapters.in.engine.EffectView.StepOpened;
 import dev.playground.run.worker.adapters.in.engine.EffectView;
+import dev.playground.run.worker.adapters.in.engine.EffectView.StepOpened;
 import dev.playground.run.worker.adapters.in.engine.EngineResult;
 import dev.playground.run.worker.adapters.in.engine.Projection;
 import dev.playground.run.worker.adapters.in.engine.VersionDocuments;
 import dev.playground.run.worker.adapters.in.engine.WorkflowRig;
 import io.temporal.client.WorkflowFailedException;
 import io.temporal.client.WorkflowStub;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.function.Supplier;
-import org.junit.jupiter.api.Test;
 
 class TemporalExecutionEngineTest {
 

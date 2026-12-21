@@ -11,6 +11,13 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
 import dev.playground.process.graph.domain.model.Graph;
 import dev.playground.process.graph.domain.model.Node;
 import dev.playground.process.graph.domain.model.NodeField;
@@ -23,11 +30,6 @@ import dev.playground.run.worker.adapters.in.engine.EffectView.SignalWaitStarted
 import dev.playground.run.worker.adapters.in.engine.EffectView.StepOpened;
 import io.temporal.client.WorkflowUpdateException;
 import io.temporal.failure.ApplicationFailure;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import org.junit.jupiter.api.Test;
 
 /**
  * A espera por evento da semântica 2 (ADR 0043): espera o sinal, sem tarefa,
@@ -55,7 +57,10 @@ class InterpreterWorkflowSignalsTest {
         .with(NodeField.DEADLINE, RunGraphs.hours(2));
   }
 
-  /** A espera pelo pagamento: o recebido segue para "after"; o vencido, para "late". */
+  /**
+   * A espera pelo pagamento: o recebido segue para "after"; o vencido, para
+   * "late".
+   */
   private static Graph waitFlow() {
     return graph(
         List.of(node("s", NodeKind.START), paidWait("w"), task("after"),
