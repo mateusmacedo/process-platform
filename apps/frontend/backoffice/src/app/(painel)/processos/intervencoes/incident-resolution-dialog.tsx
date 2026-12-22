@@ -21,6 +21,7 @@ import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
 import {
   type IncidentResolutionForm,
+  keepsTheNote,
   useIncidentResolution,
 } from './use-incident-resolution';
 
@@ -203,13 +204,15 @@ function ResolutionModal({
         </p>
         <KindChoice incident={incident} form={form} />
         <KindFields incident={incident} form={form} />
-        <CFormTextarea
-          id={noteId}
-          label="Observação"
-          rows={2}
-          value={form.note}
-          onChange={(event) => form.setNote(event.target.value)}
-        />
+        {keepsTheNote(form.kind) ? (
+          <CFormTextarea
+            id={noteId}
+            label="Observação"
+            rows={2}
+            value={form.note}
+            onChange={(event) => form.setNote(event.target.value)}
+          />
+        ) : null}
         {form.problem ? (
           <p role="alert" className="small text-danger mb-0">
             {form.problem}

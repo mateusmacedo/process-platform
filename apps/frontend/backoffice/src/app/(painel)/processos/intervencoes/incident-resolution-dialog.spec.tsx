@@ -120,19 +120,33 @@ describe('IncidentResolutionDialog', () => {
     ).toBeTruthy();
   });
 
-  it('repete a etapa com a observação aparada e entrega o recibo', async () => {
+  it('repete a etapa sem a observação, que a repetição não guarda, e entrega o recibo', async () => {
     const { runs, onResolved, dialog } = await renderDialog(WITH_CHOICES);
 
-    fireEvent.change(within(dialog).getByLabelText('Observação'), {
-      target: { value: '  tentar de novo  ' },
-    });
+    expect(within(dialog).queryByLabelText('Observação')).toBeNull();
     confirm(dialog, 'Repetir etapa');
 
     await waitFor(() => expect(onResolved).toHaveBeenCalledTimes(1));
     expect(runs.resolutions).toMatchObject([
-      { incidentId: 'inc-1', kind: 'retry', note: 'tentar de novo' },
+      { incidentId: 'inc-1', kind: 'retry' },
     ]);
+    expect(runs.resolutions[0]?.note).toBeUndefined();
     expect(runs.resolutions[0]?.exit).toBeUndefined();
+  });
+
+  it('pula com a observação aparada, que a etapa guarda', async () => {
+    const { runs, onResolved, dialog } = await renderDialog(fakeIncident());
+
+    choose(dialog, 'skip');
+    fireEvent.change(within(dialog).getByLabelText('Observação'), {
+      target: { value: '  tentar de novo  ' },
+    });
+    confirm(dialog, 'Pular etapa');
+
+    await waitFor(() => expect(onResolved).toHaveBeenCalledTimes(1));
+    expect(runs.resolutions).toMatchObject([
+      { kind: 'skip', note: 'tentar de novo' },
+    ]);
   });
 
   it('pula pelo caminho escolhido, e antes de escolher pede o caminho', async () => {
@@ -262,12 +276,14 @@ describe('IncidentResolutionDialog', () => {
     const { runs, onResolved, dialog } = await renderDialog(fakeIncident());
 
     choose(dialog, 'reassign');
+    expect(within(dialog).queryByLabelText('Observação')).toBeNull();
     confirm(dialog, 'Reatribuir');
 
     await waitFor(() => expect(onResolved).toHaveBeenCalledTimes(1));
     expect(runs.resolutions).toMatchObject([
       { kind: 'reassign', assignee: { kind: 'anyone', id: null } },
     ]);
+    expect(runs.resolutions[0]?.note).toBeUndefined();
   });
 
   it('mostra a falha do serviço e repete a mesma chave ao tentar o mesmo pedido de novo', async () => {
@@ -288,15 +304,16 @@ describe('IncidentResolutionDialog', () => {
   });
 
   it('usa outra chave quando o pedido muda depois de uma falha', async () => {
-    const { runs, dialog } = await renderDialog(WITH_CHOICES);
+    const { runs, dialog } = await renderDialog(fakeIncident());
     const sent = keysSentTo(runs);
 
-    confirm(dialog, 'Repetir etapa');
+    choose(dialog, 'skip');
+    confirm(dialog, 'Pular etapa');
     await within(dialog).findByRole('alert');
     fireEvent.change(within(dialog).getByLabelText('Observação'), {
       target: { value: 'outra observação' },
     });
-    confirm(dialog, 'Repetir etapa');
+    confirm(dialog, 'Pular etapa');
 
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[0]).not.toBe(sent[1]);

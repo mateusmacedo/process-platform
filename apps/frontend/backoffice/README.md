@@ -170,7 +170,7 @@ A rota `/processos/intervencoes` (item "Intervenções", com `executions:read`) 
 | Confirmar resultado | `executions:manage` | A etapa conclui com os valores informados nos campos dela (começam pelos valores iniciais que o processo calculou) e, quando ela escolhe, pelo caminho escolhido. |
 | Reatribuir a tarefa | `executions:manage` | A tarefa reabre com qualquer membro, um papel ou uma pessoa do workspace.                                                                                         |
 
-A janela de resolver oferece só as resoluções que o serviço devolve em `allowedResolutions` para o incidente, com a observação opcional; a pausa recusa a resolução (`run_paused`), como recusa as decisões. O cartão e a execução mostram a etapa parada como "Precisa de intervenção", com a causa e o link para esta tela.
+A janela de resolver oferece só as resoluções que o serviço devolve em `allowedResolutions` para o incidente, com a observação opcional no pular e no confirmar, que a etapa guarda (o repetir e o reatribuir reabrem a etapa sem ela, e a janela não oferece o campo); a pausa recusa a resolução (`run_paused`), como recusa as decisões. O cartão e a execução mostram a etapa parada como "Precisa de intervenção", com a causa e o link para esta tela.
 
 ### Minhas tarefas
 
