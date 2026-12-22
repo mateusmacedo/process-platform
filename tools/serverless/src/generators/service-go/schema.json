@@ -90,7 +90,7 @@
     },
     "skipPackageJson": {
       "type": "boolean",
-      "description": "Não adiciona `serverless` e `serverless-localstack` ao package.json da raiz.",
+      "description": "Não adiciona o `serverless` ao package.json da raiz.",
       "default": false
     },
     "skipGoModTidy": {

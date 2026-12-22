@@ -14,7 +14,6 @@ import {
   GO_RUNTIME,
   GO_SERVICE_TYPES,
   GO_TO_AWS_ARCH,
-  SERVERLESS_LOCALSTACK_VERSION,
   SERVERLESS_VERSION,
 } from '../../shared/constants.js';
 import type { GoArch } from '../../shared/types.js';
@@ -117,7 +116,6 @@ function generateServerless(
 
   return addRootDevDependencies(tree, options, {
     serverless: SERVERLESS_VERSION,
-    'serverless-localstack': SERVERLESS_LOCALSTACK_VERSION,
   });
 }
 

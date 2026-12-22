@@ -190,8 +190,8 @@ No tipo `sqs`, a opção `--queue` define o dono da fila
 - `owned`: o `serverless.yml` cria a fila e a DLQ. Só para fila descartável de
   um único consumidor, porque o `remove` apaga a fila e as mensagens.
 
-Sem `--skipPackageJson`, os generators adicionam `serverless` e
-`serverless-localstack` ao `package.json` da raiz. O generator Go roda `go mod tidy` ao final, salvo com
+Sem `--skipPackageJson`, os generators adicionam o `serverless` ao
+`package.json` da raiz. O generator Go roda `go mod tidy` ao final, salvo com
 `--skipGoModTidy`. Os dois formatam a pasta gerada com o Biome do workspace no
 fim, salvo com `--skipFormat`.
 
@@ -295,15 +295,17 @@ O Floci expõe a HTTP API de um serviço em
 `apiId` sai de `GET http://localhost:4566/v2/apis`, pelo nome
 `local-<serviço>`.
 
-## Por que o serverless-localstack
+## Por que o `SLS_AWS_SDK=3`
 
 O Serverless 4.46 resolve as variáveis (`${ssm:}`, `${aws:accountId}` e, pelos
-ADRs do projeto de referência, `${cf:}` e `${s3:}`) antes de carregar os
-plugins, com o AWS SDK v3, que respeita `AWS_ENDPOINT_URL`; por isso a
-configuration `floci` injeta essa variável. Já o deploy (CloudFormation e S3)
-usa o AWS SDK v2, que a ignora: sem o plugin, o `package` falha com `The
-security token included in the request is invalid` na AWS real. Os templates
-ativam o plugin só no stage `local`.
+ADRs do projeto de referência, `${cf:}` e `${s3:}`) com o AWS SDK v3, que
+respeita `AWS_ENDPOINT_URL`; por isso a configuration `floci` injeta essa
+variável. O deploy (CloudFormation e S3) usa o AWS SDK v2 por padrão, que a
+ignora e mandaria a chamada à AWS real (`The security token included in the
+request is invalid`); a configuration `floci` liga também o `SLS_AWS_SDK=3`,
+que leva o deploy para o SDK v3. Até 21/12/2026, o plugin
+`serverless-localstack` fazia esse redirecionamento; ele saiu porque trazia o
+AWS SDK v2 e versões vulneráveis do `adm-zip` e do `uuid` (GH-83).
 
 ## Cache de inferência
 

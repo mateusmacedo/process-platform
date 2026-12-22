@@ -12,7 +12,6 @@ import {
 import {
   DEFAULT_SERVICES_DIRECTORY,
   JAVA_SERVICE_TYPES,
-  SERVERLESS_LOCALSTACK_VERSION,
   SERVERLESS_VERSION,
 } from '../../shared/constants.js';
 import { biomeFormatTask } from '../shared/biome-format.js';
@@ -68,7 +67,6 @@ export async function serviceJavaGenerator(
   const installTask = layout.usesServerless
     ? addRootDevDependencies(tree, options, {
         serverless: SERVERLESS_VERSION,
-        'serverless-localstack': SERVERLESS_LOCALSTACK_VERSION,
       })
     : undefined;
 

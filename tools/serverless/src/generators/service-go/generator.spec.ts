@@ -255,12 +255,11 @@ describe('serviceGoGenerator', () => {
     expect(raw).toContain('/shared/sample-events-queue/url}');
   });
 
-  it('adiciona serverless e serverless-localstack na raiz, salvo com skipPackageJson', async () => {
+  it('adiciona o serverless na raiz, sem o serverless-localstack, salvo com skipPackageJson', async () => {
     await generate({ name: 'a' });
-    expect(readJson(tree, 'package.json').devDependencies).toMatchObject({
-      serverless: '4.46.0',
-      'serverless-localstack': '1.4.0',
-    });
+    const { devDependencies } = readJson(tree, 'package.json');
+    expect(devDependencies).toMatchObject({ serverless: '4.46.0' });
+    expect(devDependencies['serverless-localstack']).toBeUndefined();
 
     const other = createTreeWithEmptyWorkspace();
     await serviceGoGenerator(other, {
