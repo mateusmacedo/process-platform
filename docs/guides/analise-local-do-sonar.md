@@ -40,7 +40,10 @@ Achado se corrige na causa: não se marca nem se suprime ([`ci-quality`](../../.
 
 ## Como conferir
 
+Os dois scripts leem só a variável `SONAR_TOKEN`; o arquivo `~/.config/sonar/token` é lido apenas pelo `analyze-branch.sh`. Com só o arquivo, exporte a variável na sessão antes, sem pôr o valor na linha de comando:
+
 ```bash
+export SONAR_TOKEN="$(<"${HOME}/.config/sonar/token")"
 bash tools/sonar/check-pull-request.sh <chave do PR> <commit analisado>
 bash tools/sonar/check-quality-gate.sh main
 ```
