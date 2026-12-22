@@ -4,9 +4,11 @@ Relatório da issue [#76](https://github.com/mateusmacedo/process-platform/issue
 
 ## Decididas pelo mantenedor
 
-| Data e hora      | Questão     | Escolha                                                                                                                    |
-| ---------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
-| 21/12/2026 11:54 | Como seguir | Seguir até todas as issues entrarem na `main`, pelos caminhos recomendados, registrando tudo como manda a regra do projeto |
+| Data e hora      | Questão                                                                                 | Escolha                                                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 21/12/2026 11:54 | Como seguir                                                                             | Seguir até todas as issues entrarem na `main`, pelos caminhos recomendados, registrando tudo como manda a regra do projeto                          |
+| 21/12/2026 20:42 | A decisão na fila também fica sem resposta no cancelamento (ramo catch TemporalFailure) | Incluir o cancelamento no mesmo rejectPendingDecisions e no mesmo marcador. Opções: 1) incluir (recomendada); 2) só o laço do run                   |
+| 21/12/2026 20:40 | Quantos PRs para as issues que restam                                                   | Dois PRs no total (pedido do mantenedor: um PR por issue, com o CI completo, não é aceitável). Esta issue vai no PR 1, com #75, #77, #93, #87 e #86 |
 
 ## Escolhidas pelo caminho recomendado
 
@@ -116,3 +118,9 @@ Relatório da issue [#76](https://github.com/mateusmacedo/process-platform/issue
 - **Recomendação**: 1, na própria #76, porque é o mesmo bug no mesmo método e o critério de aceite fala em "quando a execução encerra". Se o mantenedor preferir escopo estrito, 2.
 - **Estado**: não implementado nesta entrega; o `InterpreterWorkflow` não muda no ramo do cancelamento.
 - **Efeito no critério de aceite**: o critério 1 da issue ("quando a execução encerra") só se cumpre em todos os encerramentos com a opção 1; com a 2 ou a 3, a #76 fecha só o encerramento pelo laço do `run`, que é o que o texto da issue descreve.
+
+### O cancelamento com decisão na fila (21/12/2026, 23:10)
+
+- **Questão**: o mantenedor mandou incluir o cancelamento (tabela acima). O ramo `catch TemporalFailure` do `run` já recusa os sinais e as resoluções no escopo desanexado.
+- **Opções**: 1) chamar o mesmo `rejectPendingDecisions()` depois do `calls.close(CANCELLED)`, atrás do mesmo marcador `decision-rejections`; ganha: uma regra para os dois encerramentos, e o histórico antigo de cancelamento segue sem o marcador no replay, porque o marcador só é consultado com decisão na fila; 2) um marcador próprio para o cancelamento; perde: dois marcadores para a mesma mudança.
+- **Escolhida**: 1, com o teste `aDecisionOnItsWayWhenTheRunIsCancelledIsRejectedAsClosed` (a decisão da tarefa "h" na fila enquanto a projeção da "t" está presa, e o cancelamento a recusa com `run_closed`). **Fonte**: `InterpreterWorkflowTest` (48 testes) e `RecordedHistoriesReplayTest` (2) verdes, e o ramo do cancelamento do `InterpreterWorkflow.run`.
