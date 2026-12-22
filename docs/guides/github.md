@@ -105,7 +105,7 @@ As equivalências com o DORA clássico, sem deploy:
 
 ### Relatório semanal
 
-O workflow `engineering-metrics.yml` roda toda segunda-feira, às 9h UTC, e sob demanda (`workflow_dispatch`, com as entradas `weeks` e `dry_run`). Usa só o `GITHUB_TOKEN` (`contents: read`, `issues: write`, `pull-requests: read`, `checks: read` e `actions: read`) e grava o relatório no corpo da issue fixada **Métricas de engenharia**, sempre a mesma; cada execução substitui o texto. Na primeira execução o script cria a issue completa: responsável, labels `Docs` e `area:ci`, issue type `Task` e a milestone de tema `Security and Quality`; sem ela aberta, recusa criar.
+O workflow `engineering-metrics.yml` está agendado para toda segunda-feira, às 9h UTC (`0 9 * * 1`), e roda também sob demanda (`workflow_dispatch`, com as entradas `weeks` e `dry_run`). O GitHub pode atrasar o disparo agendado em horário de carga alta, e o início de cada hora é um deles: as duas execuções agendadas até 21/12/2026 saíram na terça, 15/12, às 6h22 UTC, e na segunda, 21/12, às 18h44 UTC, cerca de 21 h e de 9 h45 depois do horário, e a execução pode até ser descartada. Se a semana ficar sem relatório, dispare o `workflow_dispatch`. Usa só o `GITHUB_TOKEN` (`contents: read`, `issues: write`, `pull-requests: read`, `checks: read` e `actions: read`) e grava o relatório no corpo da issue fixada **Métricas de engenharia**, sempre a mesma; cada execução substitui o texto. Na primeira execução o script cria a issue completa: responsável, labels `Docs` e `area:ci`, issue type `Task` e a milestone de tema `Security and Quality`; sem ela aberta, recusa criar.
 
 Como ler o relatório:
 
