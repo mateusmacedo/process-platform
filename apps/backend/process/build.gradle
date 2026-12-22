@@ -52,6 +52,7 @@ dependencies {
   testImplementation 'io.quarkus:quarkus-junit-mockito'
   testImplementation 'io.quarkus:quarkus-test-security-oidc'
   testImplementation 'io.rest-assured:rest-assured'
+  testImplementation 'com.networknt:json-schema-validator:2.0.8'
 }
 
 // WHY: o catálogo de atividades mora em packages/contracts, a fonte única que

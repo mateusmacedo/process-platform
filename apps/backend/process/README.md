@@ -78,7 +78,7 @@ O corpo comum dos serviços (`AGENTS.md` de `apps/backend`), `{"error":{"code","
 
 ## Contrato
 
-O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` ([ADR 0031](../../../docs/adr/0031-contratos-entre-linguagens.md)); o `openapi.json` sai junto e fica fora do git. Só o build grava o contrato (`pnpm nx build process`); os testes não gravam, porque o gerariam com o emissor de teste.
+O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` ([ADR 0031](../../../docs/adr/0031-contratos-entre-linguagens.md)); o `openapi.json` sai junto e fica fora do git. Só o build grava o contrato (`pnpm nx build process`); os testes não gravam, porque o gerariam com o emissor de teste. O `GatewayRoutesParityTest` confere que cada operação do contrato tem um evento `httpApi` no `serverless.yml`, e que cada evento tem uma operação. O `OpenApiResponsesTest` confere cada resposta de sucesso e uma amostra por status de erro contra este arquivo, com os esquemas fechados em memória: o campo que o contrato não lista reprova a resposta.
 
 ## Configuração
 
