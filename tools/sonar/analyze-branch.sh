@@ -5,17 +5,9 @@
 # metas no commit (check-pull-request.sh). A análise completa é do CI. Sem
 # arquivo do delta no `sonar.sources`, diz por quê e sai com sucesso.
 
-# WHY: o plano gratuito do SonarQube Cloud só deixa ler a análise da `main` e
-# a de PR; a de outra branch é recusada ("not allowed to access data from non
-# main branches", 16/12/2026), e o PR precisa existir no GitHub ("Could not
-# find the pullrequest"). Por isso a branch vai como PR: o rascunho aberto
-# antes da esteira (rule local-ci-first), achado pelo gh ou informado em
-# --pull-request.
-# Uso, pela trava e pelo heavy-run, com 6 GB autorizados pelo mantenedor só
-# para esta análise (16/12/2026; o padrão do heavy-run é 4 GB):
-#   HEAVY_RUN_MEM=6G heavy-run 'bash tools/sonar/analyze-branch.sh [--analysis-only] [--pull-request <chave>]'
-# O --analysis-only pula os testes e reaproveita os relatórios de cobertura já
-# gravados; vale só quando o código testado não mudou depois deles.
+# WHY: o plano gratuito do SonarQube Cloud só lê a análise da `main` e a de PR,
+# e o PR precisa existir no GitHub; por isso a branch vai como PR, em rascunho.
+# Uso, flags, token e o porquê dos 6 GB do heavy-run: docs/guides/analise-local-do-sonar.md
 set -euo pipefail
 
 readonly token_file="${HOME}/.config/sonar/token"
