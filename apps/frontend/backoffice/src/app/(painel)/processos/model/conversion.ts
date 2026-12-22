@@ -1,12 +1,10 @@
-import {
-  acceptsExceptions,
-  type BlockData,
-  type BlockKind,
-  type Graph,
-  type GraphEdge,
-  type GraphNode,
-  kindOf,
-  specOf,
+import { acceptsExceptions, kindOf, specOf } from './block-specs';
+import type {
+  BlockData,
+  BlockKind,
+  Graph,
+  GraphEdge,
+  GraphNode,
 } from './blocks';
 import { sourceHandleOf } from './connections';
 import { outputHandles } from './ports';

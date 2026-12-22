@@ -1,4 +1,4 @@
-import { toRun } from './run-contract';
+import { toRun } from './run-contract-readers';
 import { toIncident } from './run-incident-contract';
 
 const RUN_BODY = {

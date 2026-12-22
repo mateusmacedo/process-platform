@@ -9,12 +9,8 @@ import {
 import { useId } from 'react';
 
 import { useBlockCatalog } from './block-catalog-context';
-import {
-  BLOCK_CATEGORIES,
-  BLOCK_SPECS,
-  type BlockKind,
-  type BlockSpec,
-} from './model/blocks';
+import { BLOCK_CATEGORIES, BLOCK_SPECS } from './model/block-specs';
+import type { BlockKind, BlockSpec } from './model/blocks';
 
 /** De onde veio o pedido: o + de uma conexão ou uma ligação solta numa área vazia. */
 export type PickerRequest =

@@ -2,8 +2,8 @@ import { cilPlus, cilTrash } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 import { CButton, CFormInput, CFormSelect } from '@coreui/react';
 import { useId } from 'react';
-
-import { type Branch, kindOf } from '../model/blocks';
+import { kindOf } from '../model/block-specs';
+import type { Branch } from '../model/blocks';
 import type { OfferedStep } from '../model/data-catalog';
 import type { ProcessIssue } from '../model/issues';
 import type { ProcessNode } from '../process-graph';

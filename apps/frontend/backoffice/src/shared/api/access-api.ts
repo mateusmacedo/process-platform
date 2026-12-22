@@ -19,7 +19,13 @@ import {
   type WorkspaceSummary,
   type WorkspacesPage,
 } from './access-contract';
-import { type ApiError, type ApiResult, failed, succeeded } from './api-result';
+import {
+  type ApiError,
+  type ApiResult,
+  failed,
+  SESSION_EXPIRED_MESSAGE,
+  succeeded,
+} from './api-result';
 import {
   createHttpClient,
   type HttpClient,
@@ -143,7 +149,7 @@ const STATUSES_WITH_SERVER_MESSAGE = new Set([
  */
 export function accessErrorMessage(error: ApiError): string {
   if (error.status === UNAUTHORIZED) {
-    return 'Sua sessão expirou. Entre de novo para continuar.';
+    return SESSION_EXPIRED_MESSAGE;
   }
   const fromServer = error.problem?.title;
   if (

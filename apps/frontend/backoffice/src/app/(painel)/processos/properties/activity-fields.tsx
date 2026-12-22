@@ -14,7 +14,7 @@ import {
 import { useActivityChoicesContext } from '../activity-choices-context';
 import { type ActivityProblems, activityProblems } from '../activity-problems';
 import { activityChange } from '../model/activity-inputs';
-import { kindOf } from '../model/blocks';
+import { kindOf } from '../model/block-specs';
 import { FIELD_LABEL } from '../model/conversion';
 import type { ProcessIssue } from '../model/issues';
 import type { ProcessGraph, ProcessNode } from '../process-graph';

@@ -1,4 +1,4 @@
-import type { ApiError } from './api-result';
+import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
 
 /** O limite de integrações de entrada por workspace, como o `integration` o aplica. */
 export const INBOUND_INTEGRATION_LIMIT = 20;
@@ -16,7 +16,6 @@ export type InboundErrorCode =
   | 'inbound_integration_removal_pending'
   | 'integration_unavailable';
 
-const SESSION_EXPIRED = 'Sua sessão expirou. Entre de novo para continuar.';
 const UNAUTHORIZED = 401;
 
 /** O texto de tela de cada `code`; quem escreve o texto é o painel, e não a mensagem do serviço. */
@@ -58,7 +57,7 @@ export function inboundErrorCode(error: ApiError): string | undefined {
  */
 export function inboundErrorMessage(error: ApiError): string {
   if (error.status === UNAUTHORIZED) {
-    return SESSION_EXPIRED;
+    return SESSION_EXPIRED_MESSAGE;
   }
   const code = inboundErrorCode(error);
   if (code === undefined || !isInboundErrorCode(code)) {

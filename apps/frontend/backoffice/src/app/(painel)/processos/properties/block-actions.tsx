@@ -4,15 +4,14 @@ import { CButton, CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
 
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
-
 import {
   acceptsExceptions,
-  type BlockKind,
   blockName,
   kindOf,
   PAIRED_SPLIT,
   specOf,
-} from '../model/blocks';
+} from '../model/block-specs';
+import type { BlockKind } from '../model/blocks';
 import { CONVERSIONS, conversionReport } from '../model/conversion';
 import type { Lane } from '../model/document';
 import { exceptionsOf, exceptionTriggerText } from '../model/exceptions';

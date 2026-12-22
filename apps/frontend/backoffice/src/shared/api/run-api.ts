@@ -9,16 +9,18 @@ import {
   workspacePath,
 } from './board-routes';
 import type { HttpClient } from './http-client';
+import type {
+  RunData,
+  RunLifecycle,
+  SignalReceipt,
+  TimelineEntry,
+} from './run-contract';
 import {
-  type RunData,
-  type RunLifecycle,
-  type SignalReceipt,
-  type TimelineEntry,
   toRun,
   toRunPage,
   toSignalReceipt,
   toTimelinePage,
-} from './run-contract';
+} from './run-contract-readers';
 import {
   type IncidentData,
   type IncidentResolutionKind,

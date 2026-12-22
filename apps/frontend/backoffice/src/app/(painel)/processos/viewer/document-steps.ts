@@ -1,11 +1,6 @@
 import { stepRefOf } from '@/shared/process/step-marks';
-
-import {
-  type BlockKind,
-  type ExpiryPolicy,
-  type InnerProcess,
-  kindOf,
-} from '../model/blocks';
+import { kindOf } from '../model/block-specs';
+import type { BlockKind, ExpiryPolicy, InnerProcess } from '../model/blocks';
 import { parseDocument } from '../model/draft';
 
 /** Uma etapa do desenho, pelo que o painel do diagrama precisa: o endereço, o nome escrito e o tipo do bloco. */

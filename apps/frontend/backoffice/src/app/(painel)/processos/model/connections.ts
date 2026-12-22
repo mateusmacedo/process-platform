@@ -1,10 +1,9 @@
+import { kindOf, specOf } from './block-specs';
 import {
   type Graph,
   type GraphEdge,
   INPUT_HANDLE,
-  kindOf,
   OUTPUT_HANDLE,
-  specOf,
 } from './blocks';
 import { inputLimit, outputHandles } from './ports';
 

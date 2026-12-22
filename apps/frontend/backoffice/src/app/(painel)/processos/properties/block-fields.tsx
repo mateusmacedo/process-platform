@@ -1,8 +1,12 @@
 import { CFormFeedback, CFormInput } from '@coreui/react';
 import { useId } from 'react';
-
+import {
+  blockName,
+  kindOf,
+  PAIRED_SPLIT,
+  usesActivity,
+} from '../model/block-specs';
 import type { BlockData, EndOutcome } from '../model/blocks';
-import { blockName, kindOf, PAIRED_SPLIT, usesActivity } from '../model/blocks';
 import {
   type BlockField,
   FIELD_LABEL,

@@ -1,4 +1,4 @@
-import type { ApiError } from './api-result';
+import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
 import type { ProblemField } from './problem';
 
 /** Os `code` que o serviço `process` e o BFF devolvem nas rotas de conexão. */
@@ -16,7 +16,6 @@ export type ConnectionErrorCode =
   | 'payload_too_large'
   | 'process_unavailable';
 
-const SESSION_EXPIRED = 'Sua sessão expirou. Entre de novo para continuar.';
 const UNAUTHORIZED = 401;
 
 /** O texto de tela de cada `code`; quem resolve o texto é o painel, e não a mensagem do serviço. */
@@ -27,7 +26,7 @@ export const CONNECTION_ERROR_MESSAGES: Readonly<
     'O serviço recusou os dados da conexão. Confira os campos e tente de novo.',
   forbidden:
     'Você não tem permissão para esta operação nas conexões deste espaço.',
-  unauthenticated: SESSION_EXPIRED,
+  unauthenticated: SESSION_EXPIRED_MESSAGE,
   connection_not_found:
     'Esta conexão não está mais no espaço. Ela pode ter sido removida.',
   connection_name_taken: 'Já existe uma conexão com esse nome neste espaço.',
@@ -105,7 +104,7 @@ function serviceDetail(error: ApiError): string {
 
 function baseMessage(error: ApiError): string {
   if (error.status === UNAUTHORIZED) {
-    return SESSION_EXPIRED;
+    return SESSION_EXPIRED_MESSAGE;
   }
   const code = connectionErrorCode(error);
   if (code === undefined || !isConnectionErrorCode(code)) {

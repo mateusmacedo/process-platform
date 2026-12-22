@@ -1,9 +1,6 @@
-import {
-  parseEntries,
-  parseFields,
-  type StepField,
-  validateValues,
-} from './fields';
+import { parseEntries, parseFields } from './field-parsing';
+import { validateValues } from './field-validation';
+import type { StepField } from './fields';
 
 const note: StepField = {
   id: 'note',

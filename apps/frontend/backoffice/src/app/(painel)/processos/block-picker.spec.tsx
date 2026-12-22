@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { BlockCatalogProvider } from './block-catalog-context';
 import { BlockPicker, compatibleSpecs } from './block-picker';
-import { specOf } from './model/blocks';
+import { specOf } from './model/block-specs';
 
 describe('compatibleSpecs', () => {
   it('no meio da conexão, só blocos com entrada e saída', () => {

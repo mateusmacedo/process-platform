@@ -1,4 +1,4 @@
-import type { ApiError } from './api-result';
+import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
 
 /** Os `code` que o serviço `run` e o BFF devolvem nas rotas de execuções. */
 export type RunErrorCode =
@@ -16,7 +16,6 @@ export type RunErrorCode =
   | 'idempotency_key_reused'
   | 'unauthenticated';
 
-const SESSION_EXPIRED = 'Sua sessão expirou. Entre de novo para continuar.';
 const UNAUTHORIZED = 401;
 const NOT_FOUND = 404;
 
@@ -43,7 +42,7 @@ export const RUN_ERROR_MESSAGES: Readonly<Record<RunErrorCode, string>> = {
     'O serviço não permite esta resolução para esta intervenção. Atualize a tela e escolha outra.',
   idempotency_key_reused:
     'Esta ação já foi enviada com outros dados. Faça o pedido de novo.',
-  unauthenticated: SESSION_EXPIRED,
+  unauthenticated: SESSION_EXPIRED_MESSAGE,
 };
 
 function isRunErrorCode(code: string): code is RunErrorCode {
@@ -61,7 +60,7 @@ export function isRunMissing(error: ApiError): boolean {
  */
 export function runErrorMessage(error: ApiError): string {
   if (error.status === UNAUTHORIZED) {
-    return SESSION_EXPIRED;
+    return SESSION_EXPIRED_MESSAGE;
   }
   const code = error.problem?.type;
   if (code === undefined || !isRunErrorCode(code)) {

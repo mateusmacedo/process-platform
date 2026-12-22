@@ -1,5 +1,6 @@
 import type { ProcessDocumentPayload } from '@/shared/api/process-contract';
-import { parseFields, type StepField } from '@/shared/process/fields';
+import { parseFields } from '@/shared/process/field-parsing';
+import type { StepField } from '@/shared/process/fields';
 import { stepRefOf } from '@/shared/process/step-marks';
 import { isRecord } from '@/shared/process/stored-values';
 

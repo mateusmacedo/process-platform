@@ -1,4 +1,5 @@
-import { type Graph, kindOf } from './blocks';
+import { kindOf } from './block-specs';
+import type { Graph } from './blocks';
 import type { OfferedStep } from './data-catalog';
 import { STEPS_ROOT } from './expression-roots';
 

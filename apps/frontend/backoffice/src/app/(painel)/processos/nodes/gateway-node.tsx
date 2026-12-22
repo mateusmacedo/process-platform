@@ -1,7 +1,8 @@
 import type { NodeProps } from '@xyflow/react';
 
 import { useElementIssues } from '../issues-context';
-import { type BlockKind, blockName, kindOf, specOf } from '../model/blocks';
+import { blockName, kindOf, specOf } from '../model/block-specs';
+import type { BlockKind } from '../model/blocks';
 import type { PortNode } from '../model/ports';
 import type { ProcessNode } from '../process-graph';
 import { BlockPorts } from './block-node';

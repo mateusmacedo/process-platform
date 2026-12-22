@@ -4,13 +4,8 @@ import {
   type StepState,
   stepRefOf,
 } from '@/shared/process/step-marks';
-
-import {
-  type Graph,
-  type GraphEdge,
-  type GraphNode,
-  kindOf,
-} from '../model/blocks';
+import { kindOf } from '../model/block-specs';
+import type { Graph, GraphEdge, GraphNode } from '../model/blocks';
 import { sourceHandleOf } from '../model/connections';
 import type { ProcessPath } from '../model/subprocess';
 

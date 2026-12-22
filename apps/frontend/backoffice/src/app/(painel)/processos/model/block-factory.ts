@@ -1,3 +1,4 @@
+import { specOf } from './block-specs';
 import {
   type BlockData,
   type BlockKind,
@@ -6,7 +7,6 @@ import {
   type InnerProcess,
   OUTPUT_HANDLE,
   type Point,
-  specOf,
 } from './blocks';
 import {
   DEFAULT_CONCURRENCY,

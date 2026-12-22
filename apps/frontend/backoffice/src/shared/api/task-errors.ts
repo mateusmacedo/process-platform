@@ -1,4 +1,4 @@
-import type { ApiError } from './api-result';
+import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
 
 /** Os `code` que o serviço `task` e o BFF devolvem nas rotas de tarefas. */
 export type TaskErrorCode =
@@ -17,7 +17,6 @@ export type TaskErrorCode =
   | 'assignee_not_member'
   | 'unauthenticated';
 
-const SESSION_EXPIRED = 'Sua sessão expirou. Entre de novo para continuar.';
 const UNAUTHORIZED = 401;
 
 /** O texto de tela de cada `code`; quem resolve o texto é o painel, e não a mensagem do serviço. */
@@ -45,7 +44,7 @@ export const TASK_ERROR_MESSAGES: Readonly<Record<TaskErrorCode, string>> = {
     'Esta ação já foi enviada com outros dados. Faça a decisão de novo.',
   assignee_not_member:
     'A pessoa escolhida não participa deste espaço. Escolha outra pessoa ou um papel.',
-  unauthenticated: SESSION_EXPIRED,
+  unauthenticated: SESSION_EXPIRED_MESSAGE,
 };
 
 function isTaskErrorCode(code: string): code is TaskErrorCode {
@@ -59,7 +58,7 @@ function isTaskErrorCode(code: string): code is TaskErrorCode {
  */
 export function taskErrorMessage(error: ApiError): string {
   if (error.status === UNAUTHORIZED) {
-    return SESSION_EXPIRED;
+    return SESSION_EXPIRED_MESSAGE;
   }
   const code = error.problem?.type;
   if (code === undefined || !isTaskErrorCode(code)) {
