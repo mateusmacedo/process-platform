@@ -203,10 +203,8 @@ function isShellReader(program) {
 }
 
 function readsShellFrom(line) {
-  return splitCommands(tokenize(line))
-    .map(programStart)
-    .filter((words) => words.length > 0)
-    .some((words) => isShellReader(words[0]));
+  const words = tokenize(line).filter((token) => typeof token === 'string');
+  return words.some(isShellReader) || line.trimEnd().endsWith('|');
 }
 
 function quotedHeredocOn(line) {
@@ -225,9 +223,9 @@ function closingLineOf(lines, from, { delimiter, indented }) {
 /**
  * WHY: o corpo de um heredoc com delimitador entre aspas é texto, mas o
  * `tokenize` o leria como comandos. Só sai com a linha de fechamento presente
- * (um `<<'X'` citado numa string não apaga o resto) e sem um shell lendo a linha
- * (`bash <<'X'`, `cat <<'X' | bash`). Sem aspas o corpo fica: a crase e o `$()`
- * executam de verdade.
+ * (um `<<'X'` citado numa string não apaga o resto) e sem um shell na linha
+ * (`sudo bash <<'X'`, `cat <<'X' | bash`) nem pipe que segue na linha de baixo.
+ * Sem aspas o corpo fica: a crase e o `$()` executam de verdade.
  */
 function withoutQuotedHeredocBodies(text) {
   const lines = text.split('\n');

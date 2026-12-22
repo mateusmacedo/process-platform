@@ -127,6 +127,26 @@ describe('corpo de heredoc', () => {
       lines("cat <<'EOF'", 'texto', 'next dev'),
     ],
     ['o here-string', lines("cat <<<'texto'", 'next dev')],
+    [
+      'um shell depois de um prefixo com opção',
+      lines("sudo -u root bash <<'EOF'", 'next dev', 'EOF'),
+    ],
+    [
+      'um shell depois do env com opção',
+      lines("env -i bash <<'EOF'", 'next dev', 'EOF'),
+    ],
+    [
+      'um shell depois do nice com argumento',
+      lines("nice -n 5 sh <<'EOF'", 'next dev', 'EOF'),
+    ],
+    [
+      'um shell depois de uma palavra-chave',
+      lines("if true; then bash <<'EOF'", 'next dev', 'EOF', 'fi'),
+    ],
+    [
+      'o pipe que segue na linha de baixo',
+      lines("cat <<'EOF' |", 'next dev', 'EOF', 'bash'),
+    ],
   ])('continua negando %s', (_name, command) => {
     expect(blockedReasons(command)).toContain(REASONS.hostServer);
   });
