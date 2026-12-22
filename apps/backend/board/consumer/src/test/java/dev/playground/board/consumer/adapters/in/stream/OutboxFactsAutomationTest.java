@@ -24,6 +24,7 @@ import dev.playground.board.core.application.service.AdmitCapacityWaits;
 import dev.playground.board.core.application.service.Handling;
 import dev.playground.board.core.application.service.RunAutomations;
 import dev.playground.board.core.domain.model.AutomationExecution;
+import dev.playground.outbox.StreamRecord;
 import io.smallrye.mutiny.Uni;
 
 class OutboxFactsAutomationTest {
@@ -124,7 +125,7 @@ class OutboxFactsAutomationTest {
 
   @Test
   void ignoresWhatIsNotAnInsert() {
-    facts.apply(new ChangeRecord("102", "MODIFY",
+    facts.apply(new StreamRecord("102", "MODIFY",
         outbox("card.created.v1", "{}"))).await().atMost(TIMEOUT);
     verify(runs, never()).execute(any());
   }
@@ -175,7 +176,7 @@ class OutboxFactsAutomationTest {
     image.putObject(attribute).put("S", value);
   }
 
-  private static ChangeRecord inserted(JsonNode image) {
-    return new ChangeRecord("1", "INSERT", image);
+  private static StreamRecord inserted(JsonNode image) {
+    return new StreamRecord("1", "INSERT", image);
   }
 }

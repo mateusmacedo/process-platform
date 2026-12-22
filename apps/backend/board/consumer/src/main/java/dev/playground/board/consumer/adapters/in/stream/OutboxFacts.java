@@ -17,6 +17,8 @@ import dev.playground.board.core.application.service.RunAutomations;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.IdempotencyKey;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.outbox.StreamChanges;
+import dev.playground.outbox.StreamRecord;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -40,7 +42,7 @@ import jakarta.inject.Inject;
  * reconciliador tenta de novo a cada minuto.
  */
 @ApplicationScoped
-public class OutboxFacts implements Changes {
+public class OutboxFacts implements StreamChanges {
 
   static final String MOVED = "card.moved.v1";
   static final String ARCHIVED = "card.archived.v1";
@@ -74,7 +76,7 @@ public class OutboxFacts implements Changes {
   }
 
   @Override
-  public Uni<Void> apply(ChangeRecord change) {
+  public Uni<Void> apply(StreamRecord change) {
     if (!isOutboxInsert(change)) {
       return Uni.createFrom().voidItem();
     }
@@ -86,7 +88,7 @@ public class OutboxFacts implements Changes {
     return admitted(fact, change).chain(() -> automated(fact));
   }
 
-  private static boolean isOutboxInsert(ChangeRecord change) {
+  private static boolean isOutboxInsert(StreamRecord change) {
     boolean outboxKey = change.text("sk").filter(OUTBOX_SORT_KEY::equals)
         .isPresent()
         && change.text("pk").filter(pk -> pk.contains(OUTBOX_PARTITION))
@@ -94,7 +96,7 @@ public class OutboxFacts implements Changes {
     return change.isInsert() && outboxKey;
   }
 
-  private Optional<OutboxFact> factOf(ChangeRecord change) {
+  private Optional<OutboxFact> factOf(StreamRecord change) {
     Optional<String> type = change.text("type");
     if (type.isEmpty() || !READ.contains(type.get())) {
       return Optional.empty();
@@ -132,7 +134,7 @@ public class OutboxFacts implements Changes {
     }
   }
 
-  private static Optional<String> filled(ChangeRecord change,
+  private static Optional<String> filled(StreamRecord change,
       String attribute) {
     return change.text(attribute).filter(value -> !value.isBlank());
   }
@@ -145,7 +147,7 @@ public class OutboxFacts implements Changes {
     }
   }
 
-  private Uni<Void> admitted(OutboxFact fact, ChangeRecord change) {
+  private Uni<Void> admitted(OutboxFact fact, StreamRecord change) {
     Optional<AdmitCapacityWaits.Command> command = CapacityOpenings
         .commandOf(fact);
     if (command.isEmpty()) {
