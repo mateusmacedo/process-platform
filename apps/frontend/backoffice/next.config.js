@@ -46,7 +46,8 @@ const monorepoRoot = join(__dirname, '../../..');
 
 /**
  * WHY: a partir do 16.4 o dev server responde 403 a /_next/* vindo de origem fora da lista (só localhost por padrão);
- * o e2e local acessa por 127.0.0.1. Vale só em desenvolvimento.
+ * o ADR 0006 manda declarar o 127.0.0.1, para quem abrir o painel por esse endereço. O e2e local abre o painel do
+ * Floci em localhost e não o usa. Vale só em desenvolvimento.
  */
 const e2eDevOrigins = ['127.0.0.1'];
 
