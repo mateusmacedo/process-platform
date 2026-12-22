@@ -1892,15 +1892,9 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * As etapas abertas que o passo resolveu: a ficha que deixou a etapa não
-   * volta. A da decisão leva as saídas tomadas (ou a exceção acionada); as
-   * outras saíram sem a decisão da pessoa, e o {@code task} é avisado
-   * ({@code task.withdrawn.v1}), a não ser no passo que encerra a execução,
-   * em que o {@code run.closed.v1} já fecha as tarefas. A etapa vencida sai
-   * sempre como vencida ({@code expired}), também nesse passo, para o
-   * {@code task} fechar a tarefa como vencida; o temporizador vencido sai
-   * como a decisão da própria ativação, sem saídas, e a espera por sinal
-   * resolvida pelo sinal ou pelo prazo, como a decisão da própria ativação,
-   * com a saída tomada.
+   * volta. Cada caso (decisão, retirada, vencimento, temporizador e espera por
+   * sinal) está em "Etapas fechadas pelo passo", no README do
+   * {@code run-worker}.
    */
   private List<EffectView> closedSteps(InterpreterResult.Accepted accepted,
       DecisionInput decision) {
