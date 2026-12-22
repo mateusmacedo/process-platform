@@ -71,6 +71,67 @@ describe('commandsIn', () => {
   });
 });
 
+describe('corpo de heredoc', () => {
+  const lines = (...entries) => entries.join('\n');
+  const body = 'Suba o painel com `next dev` no host.';
+
+  it.each([
+    ["<<'EOF'", lines("cat > nota.md <<'EOF'", body, 'EOF')],
+    ['<<"EOF"', lines('cat > nota.md <<"EOF"', body, 'EOF')],
+    ['<<\\EOF', lines('cat > nota.md <<\\EOF', body, 'EOF')],
+    [
+      "<<-'EOF' com o delimitador indentado",
+      lines("cat <<-'EOF'", `\t${body}`, '\tEOF'),
+    ],
+    ['uma atribuição antes do comando', lines("A=1; cat <<'EOF'", body, 'EOF')],
+    [
+      'a mensagem de commit com aspas escapadas no corpo',
+      lines(
+        "git commit -m \"$(cat <<'EOF'",
+        'fix: \\"run `next dev` first\\" is wrong',
+        'EOF',
+        ')"',
+      ),
+    ],
+  ])('lê como texto o corpo de %s', (_name, command) => {
+    expect(blockedReasons(command)).toEqual([]);
+  });
+
+  it('tira só o corpo e continua lendo o comando depois do delimitador', () => {
+    expect(commandsIn(lines("cat <<'EOF'", body, 'EOF', 'ls -l'))).toEqual([
+      ['cat', '<<EOF'],
+      ['ls', '-l'],
+    ]);
+  });
+
+  it.each([
+    ['um shell que lê o heredoc', lines("bash <<'EOF'", 'next dev', 'EOF')],
+    [
+      'o heredoc com pipe para um shell',
+      lines("cat <<'EOF' | bash", 'next dev', 'EOF'),
+    ],
+    [
+      'o heavy-run que lê o heredoc',
+      lines("heavy-run <<'EOF'", 'next dev', 'EOF'),
+    ],
+    [
+      'o heredoc sem aspas, em que a crase executa',
+      lines('cat <<EOF', body, 'EOF'),
+    ],
+    [
+      'o comando perigoso depois do delimitador',
+      lines("cat <<'EOF'", 'texto', 'EOF', 'next dev'),
+    ],
+    [
+      'o heredoc sem a linha de fechamento',
+      lines("cat <<'EOF'", 'texto', 'next dev'),
+    ],
+    ['o here-string', lines("cat <<<'texto'", 'next dev')],
+  ])('continua negando %s', (_name, command) => {
+    expect(blockedReasons(command)).toContain(REASONS.hostServer);
+  });
+});
+
 describe('criação de issue e PR', () => {
   it.each([
     'gh issue create --title x --body y',

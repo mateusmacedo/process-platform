@@ -48,6 +48,9 @@ const WRAPPERS = new Set([
 ]);
 const WRAPPERS_WITH_ARGUMENT = new Set(['timeout', 'flock']);
 const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
+const SHELL_READERS = new Set(['eval', 'source', '.', 'xargs', 'heavy-run']);
+const HEREDOC_OPENING =
+  /(?<!<)<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\([^\s;&|()<>]+))/;
 const GH_GLOBAL_WITH_VALUE = new Set(['-R', '--repo']);
 const GH_HELP = new Set(['--help', '-h']);
 const GH_FIELD_FLAGS = new Set([
@@ -194,14 +197,62 @@ function executedText(words) {
   return flag >= 0 ? (rest[flag + 1] ?? null) : null;
 }
 
+function isShellReader(program) {
+  const name = path.basename(program);
+  return SHELLS.has(name) || SHELL_READERS.has(name);
+}
+
+function readsShellFrom(line) {
+  return splitCommands(tokenize(line))
+    .map(programStart)
+    .filter((words) => words.length > 0)
+    .some((words) => isShellReader(words[0]));
+}
+
+function quotedHeredocOn(line) {
+  const opening = HEREDOC_OPENING.exec(line);
+  if (opening === null) return null;
+  const [, dash, single, double, escaped] = opening;
+  return { delimiter: single ?? double ?? escaped, indented: dash === '-' };
+}
+
+function closingLineOf(lines, from, { delimiter, indented }) {
+  const closes = (line) =>
+    (indented ? line.replace(/^\t+/, '') : line) === delimiter;
+  return lines.findIndex((line, index) => index >= from && closes(line));
+}
+
+/**
+ * WHY: o corpo de um heredoc com delimitador entre aspas é texto, mas o
+ * `tokenize` o leria como comandos. Só sai com a linha de fechamento presente
+ * (um `<<'X'` citado numa string não apaga o resto) e sem um shell lendo a linha
+ * (`bash <<'X'`, `cat <<'X' | bash`). Sem aspas o corpo fica: a crase e o `$()`
+ * executam de verdade.
+ */
+function withoutQuotedHeredocBodies(text) {
+  const lines = text.split('\n');
+  const kept = [];
+  let index = 0;
+  while (index < lines.length) {
+    const line = lines[index];
+    kept.push(line);
+    index += 1;
+    const heredoc = quotedHeredocOn(line);
+    if (heredoc === null || readsShellFrom(line)) continue;
+    const closing = closingLineOf(lines, index, heredoc);
+    if (closing >= 0) index = closing + 1;
+  }
+  return kept.join('\n');
+}
+
 /**
  * Os comandos de uma linha do Bash, cada um como lista de palavras a partir do
  * programa, inclusive os que um shell executa de dentro de aspas (`bash -c`,
- * `zsh -c`, `heavy-run`, `eval`); texto entre aspas de outro comando (o padrão
- * de um `grep`, a mensagem de um commit) não vira comando.
+ * `zsh -c`, `heavy-run`, `eval`); texto entre aspas de outro comando e o corpo
+ * de um heredoc com delimitador entre aspas não viram comando.
  */
 export function commandsIn(text = '', depth = 0) {
-  const commands = splitCommands(tokenize(text))
+  const commands = splitCommands(tokenize(withoutQuotedHeredocBodies(text)))
     .map(programStart)
     .filter((words) => words.length > 0);
   if (depth >= MAX_NESTING) return commands;
