@@ -9,7 +9,8 @@ plugins {
 // adaptadores da tabela vêm da lib board-persistence, os mesmos da API, e o
 // publicador e a varredura da outbox, da lib outbox, com o cliente do
 // EventBridge da extensão (ADR 0040). O cliente do SQS só entra nos testes,
-// para o flociTest do publicador ler a fila de entrada do run.
+// para o flociTest do publicador criar e ler a fila temporária que recebe o
+// evento de início da execução.
 dependencies {
   implementation enforcedPlatform(
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")

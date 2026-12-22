@@ -92,13 +92,13 @@ import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
  * o vínculo e o movimento gravam pelos comandos do núcleo na tabela
  * {@code playground-local-board}, os registros saem do stream pelo SDK e
  * chegam ao handler {@code publisher} da lib {@code outbox}, montado como na
- * aplicação, e o {@code run.start-requested.v1} chega à fila
- * {@code playground-local-run-inbox} pela regra do barramento de domínio.
+ * aplicação, e o {@code run.start-requested.v1} chega a uma fila temporária
+ * pela regra do barramento de domínio.
  * Cada teste usa um workspace novo, apagado no fim.
  *
  * <p>
  * WHY: um JUnit sem {@code @QuarkusTest}, como o
- * {@link FlociFollowChildrenTest}, porque o consumidor só tem o runtime da
+ * {@link FlociParentFollowsChildrenTest}, porque o consumidor só tem o runtime da
  * Lambda. A fila é lida com visibilidade de 1 s, para a mensagem de outro
  * teste voltar logo para quem a espera, e só a deste teste é apagada.
  *
