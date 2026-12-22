@@ -6,8 +6,8 @@ Ela publica também a outbox da tabela do `run` no barramento de domínio, pelas
 
 ## Estrutura
 
-- `adapters/in/stream/`: o `StreamHandler` (o handler de lote da Lambda, escolhido por `QUARKUS_LAMBDA_HANDLER=stream`), o `ChangeRecord` (um registro do stream) e a porta `Changes`, que traduz cada registro e chama o caso de uso do núcleo. O `LoggedChanges` é o ponto de partida do gerador, que só registra cada mudança.
-- O handler para no primeiro registro que falha e o devolve em `batchItemFailures`, e a Lambda entrega de novo o lote a partir dele; quem implementa `Changes` precisa ser idempotente.
+- `adapters/in/stream/`: o `StreamHandler` (o handler de lote da Lambda, escolhido por `QUARKUS_LAMBDA_HANDLER=stream`), que entrega o lote ao `StreamBatch` da lib `outbox`. O registro (`StreamRecord`) e a porta `StreamChanges`, que traduz cada registro e chama o caso de uso do núcleo, também são da lib. O `LoggedChanges` é o ponto de partida do gerador, que só registra cada mudança.
+- O handler para no primeiro registro que falha e o devolve em `batchItemFailures`, e a Lambda entrega de novo o lote a partir dele; quem implementa `StreamChanges` precisa ser idempotente.
 - `config/`: a configuração (`ConsumerConfig`, com a tabela, `RUN_TABLE_NAME`, e o ARN do barramento de domínio, `DOMAIN_BUS_ARN`) e a raiz de composição (`UseCases`), que produz o `OutboxSettings` e o `Clock` do publicador e da varredura.
 - Os handlers `publisher` (o lote do stream: publica cada item da outbox inserido que espera publicação e o marca como enviado) e `sweep` (agenda `rate(1 minute)`: republica o pendente há mais de 2 minutos) vêm da lib `outbox`, escolhidos por `QUARKUS_LAMBDA_HANDLER`; a aplicação liga a lib ao índice do Quarkus (`quarkus.index-dependency.outbox.*`) e traz o cliente do EventBridge pela extensão `quarkus-amazon-eventbridge`.
 
