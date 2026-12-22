@@ -1,0 +1,28 @@
+# GH-103: relatório de decisões
+
+Relatório da issue [#103](https://github.com/mateusmacedo/process-platform/issues/103), "Registrar o pós-merge das entregas de 21 e 22/12/2026", no formato do [relatório da entrega 01](./01-relatorio-de-decisoes.md). O plano é o [GH-103-registro-pos-merge.md](./GH-103-registro-pos-merge.md).
+
+## Decididas pelo mantenedor
+
+| Data e hora      | Questão                                                | Escolha                                                                                                                             |
+| ---------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| 21/12/2026 11:54 | Como seguir                                            | Seguir até todas as issues entrarem na `main`, pelos caminhos recomendados, registrando tudo como manda a regra do projeto          |
+| 22/12/2026 09:13 | Aprovações manuais e espera pela decisão do mantenedor | Nenhuma pergunta nem espera por aprovação até a entrega de todas as issues abertas: seguir sempre o caminho recomendado e registrar |
+
+## Escolhidas pelo caminho recomendado
+
+### Um registro só, no fim (22/12/2026, 09:20)
+
+- **Questão**: o pós-merge de cada PR só cabe num PR seguinte.
+- **Opções**: 1) uma issue de registro no fim, com o pós-merge de todas as issues da sessão, no PR que leva também a #102; ganha: um ciclo de CI para todos os registros; 2) um registro por merge; perde: um ciclo de CI para cada um.
+- **Escolhida**: 1.
+- **Por quê**: segue a decisão do relatório da GH-84 (registro em lote) e o pedido do mantenedor de menos PRs.
+- **Fonte**: o relatório da GH-84 ("Registro pós-merge em lote") e a decisão do mantenedor de 21/12/2026, 20:40, nos relatórios do lote.
+
+### O campo Por quê que faltava (22/12/2026, 09:40)
+
+- **Questão**: a rule `decision-report` manda cada entrada ter Opções, Escolhida e Por quê; 79 entradas desta sessão traziam o porquê só dentro das opções, e os revisores apontaram a falta.
+- **Opções**: 1) acrescentar a linha **Por quê** tirada só do texto da própria entrada, sem fato novo; ganha: o formato da rule, sem reescrever decisões; 2) deixar como está; perde: os relatórios ficam fora do formato.
+- **Escolhida**: 1, feito por um agente só de Markdown e conferido por script (as Escolhidas e as Fontes ficaram iguais, só em linhas separadas).
+- **Por quê**: corrige o formato sem mudar nenhuma decisão registrada.
+- **Fonte**: o retorno do agente e o diff dos 12 relatórios.
