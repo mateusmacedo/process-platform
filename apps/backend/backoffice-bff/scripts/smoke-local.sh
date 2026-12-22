@@ -71,13 +71,13 @@ delete_items() {
 }
 
 delete_board_items() {
-  aws dynamodb scan --table-name "${board_table}" --consistent-read \
+  aws dynamodb scan --table-name "${board_table}" --consistent-read --projection-expression 'pk, sk' \
     --filter-expression 'begins_with(pk, :prefix)' --output json \
     --expression-attribute-values "{\":prefix\":{\"S\":\"WS#${workspace_id}#\"}}" | delete_items "${board_table}"
 }
 
 delete_process_items() {
-  aws dynamodb scan --table-name "${process_table}" --consistent-read \
+  aws dynamodb scan --table-name "${process_table}" --consistent-read --projection-expression 'pk, sk' \
     --filter-expression 'begins_with(pk, :prefix)' --output json \
     --expression-attribute-values "{\":prefix\":{\"S\":\"WS#${workspace_id}#\"}}" | delete_items "${process_table}"
 }
@@ -94,9 +94,14 @@ delete_object_versions() {
     done
 }
 
+# NOTE: o item da outbox mora fora da partição do workspace
+# (WS#<id>#OUTBOX#<eventId>), por isso a varredura além da consulta.
 delete_workspace() {
   aws dynamodb query --table-name "${access_table}" --key-condition-expression 'pk = :pk' --output json \
     --expression-attribute-values "{\":pk\":{\"S\":\"WORKSPACE#${workspace_id}\"}}" | delete_items "${access_table}"
+  aws dynamodb scan --table-name "${access_table}" --consistent-read --projection-expression 'pk, sk' \
+    --filter-expression 'begins_with(pk, :outbox)' --output json \
+    --expression-attribute-values "{\":outbox\":{\"S\":\"WS#${workspace_id}#OUTBOX#\"}}" | delete_items "${access_table}"
 }
 
 # NOTE: os vínculos de identidade e de e-mail ficam fora da partição da pessoa
