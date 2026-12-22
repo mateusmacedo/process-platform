@@ -26,3 +26,17 @@ Relatório da issue [#106](https://github.com/mateusmacedo/process-platform/issu
 - **Escolhida**: 1.
 - **Por quê**: o PR e a issue fechada já guardam o merge, e um registro do registro não traz informação nova.
 - **Fonte**: o relatório da GH-84 ("Registro pós-merge em lote") e o da GH-103.
+
+### O registro do pós-merge pela #108 (22/12/2026, 12:38)
+
+- **Questão**: a entrada de 12:21 deixou o pós-merge desta issue no PR e na issue fechada, e o mantenedor pede tudo registrado no repositório na própria entrega.
+- **Opções**: 1) registrar este pós-merge pela [#108](https://github.com/mateusmacedo/process-platform/issues/108), e o fim da #108 no comentário de fechamento dela, como a rule `github-tracking` manda ("relate na issue o que foi entregue e a validação que passou"); ganha: tudo registrado, e o registro termina na issue; 2) manter a decisão de 12:21; perde: o plano seguiria "em andamento".
+- **Escolhida**: 1, no lugar da decisão de 12:21.
+- **Por quê**: o registro no repositório fica completo, e o último passo vai para a issue, onde a rule o põe.
+- **Fonte**: a rule `github-tracking` ("Fim do trabalho") e o pedido do mantenedor de 22/12/2026, 09:13.
+
+### Pós-merge (22/12/2026, 12:33)
+
+- O PR #107 entrou na `main` por rebase às 12:33 (`41b839bcf`), com 2 commits. O job `Análise` falhou na primeira vez por um HTTP 502 do SonarCloud ao carregar os perfis de qualidade; repetido só esse job, os 7 checks passaram, e o PR ficou `CLEAN`.
+- A #106 fechou com o `Target date` de 22/12/2026. Na `main`, depois do merge: nenhuma issue aberta e nenhum alerta do Dependabot aberto.
+- A worktree foi para a lixeira, e a branch local foi apagada.
