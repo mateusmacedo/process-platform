@@ -1,6 +1,6 @@
 # GH-110. O nome do template sai do repositório e do ambiente local
 
-Estado: em andamento | Issue: [#110](https://github.com/mateusmacedo/process-platform/issues/110) (transversal, milestone `Processo e ferramentas`) | Depende de: nada | Relatório: [GH-110-relatorio-de-decisoes.md](./GH-110-relatorio-de-decisoes.md)
+Estado: entregue pelo PR [#111](https://github.com/mateusmacedo/process-platform/pull/111), que fecha esta issue; o fim dela fica no comentário de fechamento da issue | Issue: [#110](https://github.com/mateusmacedo/process-platform/issues/110) (transversal, milestone `Processo e ferramentas`) | Depende de: nada | Relatório: [GH-110-relatorio-de-decisoes.md](./GH-110-relatorio-de-decisoes.md)
 
 ## Objetivo
 
