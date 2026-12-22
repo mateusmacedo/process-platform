@@ -21,6 +21,15 @@ allowBuilds:
   # o SDK está em modo de manutenção.
   aws-sdk: false
 
+# WORKAROUND(GH-86): o nx 24.1.1 fixa a minimatch 11.0.8 e o @swc/cli 0.8.2
+# pede a 9.x, as duas vulneráveis e sem versão corrigida; o terser transitivo
+# do vite e do webpack não sobe pelo `pnpm update` (GH-87). Sai quando esses
+# pacotes publicarem versões que resolvam sozinhas.
+overrides:
+  minimatch@11.0.8: 11.0.10
+  minimatch@9.0.9: 11.0.10
+  terser@5.51.2: 5.51.4
+
 # Catálogo: fonte única das versões. Cada package.json referencia com
 # "catalog:", então bump de nx, @nx/* e typescript acontece num lugar só.
 # NOTE: os especificadores abaixo são os mesmos que estavam nos package.json,
@@ -66,7 +75,7 @@ catalog:
   serverless-localstack: 1.4.0
   tslib: ^2.3.0
   typescript: ~6.0.3
-  typescript-eslint: ^8.58.0
+  typescript-eslint: ^8.76.0
   vite: ^8.0.0
   vitest: ~5.0.1
   yaml: 2.9.0
