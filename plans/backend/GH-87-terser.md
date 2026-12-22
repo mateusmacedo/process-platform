@@ -1,6 +1,6 @@
 # GH-87. O terser vulnerável fora do lock
 
-Estado: em andamento | Issue: [#87](https://github.com/mateusmacedo/process-platform/issues/87) (milestone `Security and Quality`) | Relatório: [GH-87-relatorio-de-decisoes.md](./GH-87-relatorio-de-decisoes.md)
+Estado: concluído, PR [#99](https://github.com/mateusmacedo/process-platform/pull/99) mesclado em 22/12/2026 (`2dcc6565e`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#87](https://github.com/mateusmacedo/process-platform/issues/87) (milestone `Security and Quality`) | Relatório: [GH-87-relatorio-de-decisoes.md](./GH-87-relatorio-de-decisoes.md)
 
 ## Objetivo
 

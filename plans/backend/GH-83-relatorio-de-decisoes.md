@@ -35,3 +35,9 @@ Relatório da issue [#83](https://github.com/mateusmacedo/process-platform/issue
 - **Questão**: a variável entra no objeto que a função devolve, e o comentário não pode ficar no corpo.
 - **Opções**: 1) uma constante com nome (`SERVERLESS_AWS_SDK_V3`) e o `WHY:` acima dela; ganha: segue a regra de comentário do repositório; 2) o comentário ao lado da chave; perde: fica dentro do corpo da função.
 - **Escolhida**: 1. **Fonte**: o `AGENTS.md` da raiz ("O código se explica pelos nomes").
+
+### Pós-merge (22/12/2026, 10:48)
+
+- A issue entrou no PR #101, o lote 2, com a #83, a #79, a #81, a #80 e a #78. A esteira rodou na máquina em partes, por memória; o e2e (322 verdes), o smoke do BFF e o `flociTest` do `board-consumer` passaram; a análise do Sonar do PR ficou com o gate OK (cobertura nova de 92,9%, duplicação de 1,2% e nenhum achado, depois de corrigir os dois achados da primeira análise).
+- O PR entrou na `main` por rebase (às 10:48 (`914172ecb`), com 92 commits), com os checks verdes, e a issue fechou com o `Target date` de 22/12/2026. Os alertas do `aws-sdk` (#4), do `uuid` (#5) e do `adm-zip` (#6, #7, #8, #19 e #23) estão `fixed`.
+- As worktrees do lote foram para a lixeira, e as branches locais foram apagadas.

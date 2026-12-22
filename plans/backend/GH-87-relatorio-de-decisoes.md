@@ -27,3 +27,9 @@ Relatório da issue [#87](https://github.com/mateusmacedo/process-platform/issue
 - **Escolhida**: 1; o mantenedor aprovou o override (tabela acima). Depois do `pnpm install`, o `pnpm why -r terser` mostra só a `terser@5.51.4`.
 - **Por quê**: Três tentativas terminaram sem mudar o lock e seguir tentando outras formas do `pnpm update` gastaria tempo sem causa conhecida, então o override que a documentação do pnpm indica foi ao mantenedor.
 - **Fonte**: a saída dos três `pnpm update` e o `pnpm view terser dist-tags`.
+
+### Pós-merge (22/12/2026, 01:20)
+
+- A issue entrou no PR #99, o lote 1, com a #75, a #76, a #77, a #93, a #87 e a #86. A esteira, o smoke do `access` (104 verificações) e o e2e (322 verdes) rodaram na máquina; a análise do Sonar do PR ficou com o gate OK, cobertura nova de 100%, duplicação 0% e nenhum achado.
+- O PR entrou na `main` por rebase às 01:20 (`2dcc6565e`), com 27 commits e os checks verdes, e a issue fechou com o `Target date` de 22/12/2026. Os alertas do `minimatch` (#32, #34 e #38) e do `terser` (#35) estão `fixed`.
+- As worktrees do lote foram para a lixeira, e as branches locais foram apagadas.

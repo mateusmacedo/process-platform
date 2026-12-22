@@ -1,6 +1,6 @@
 # GH-97. A espera da pausa nos testes do run-worker
 
-Estado: em andamento | Issue: [#97](https://github.com/mateusmacedo/process-platform/issues/97) (milestone `Security and Quality`) | Relatório: [GH-97-relatorio-de-decisoes.md](./GH-97-relatorio-de-decisoes.md)
+Estado: concluído, PR [#94](https://github.com/mateusmacedo/process-platform/pull/94) mesclado em 21/12/2026 (`91d4f6ffa`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#97](https://github.com/mateusmacedo/process-platform/issues/97) (milestone `Security and Quality`) | Relatório: [GH-97-relatorio-de-decisoes.md](./GH-97-relatorio-de-decisoes.md)
 
 ## Objetivo
 

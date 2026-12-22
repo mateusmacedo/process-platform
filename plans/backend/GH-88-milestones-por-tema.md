@@ -1,6 +1,6 @@
 # GH-88. Milestones por tema no lugar da Transversal e datas do Project pela execução
 
-Estado: em andamento | Issue: [#88](https://github.com/mateusmacedo/process-platform/issues/88) (milestone `Processo e ferramentas`) | Relatório: [GH-88-relatorio-de-decisoes.md](./GH-88-relatorio-de-decisoes.md)
+Estado: concluído, PR [#89](https://github.com/mateusmacedo/process-platform/pull/89) mesclado em 21/12/2026 (`30e1ff5c4`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#88](https://github.com/mateusmacedo/process-platform/issues/88) (milestone `Processo e ferramentas`) | Relatório: [GH-88-relatorio-de-decisoes.md](./GH-88-relatorio-de-decisoes.md)
 
 ## Objetivo
 

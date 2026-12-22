@@ -1,6 +1,6 @@
 # GH-95. O heap do daemon do Gradle no CI
 
-Estado: em andamento | Issue: [#95](https://github.com/mateusmacedo/process-platform/issues/95) (milestone `Processo e ferramentas`) | Relatório: [GH-95-relatorio-de-decisoes.md](./GH-95-relatorio-de-decisoes.md)
+Estado: concluído, PR [#96](https://github.com/mateusmacedo/process-platform/pull/96) mesclado em 21/12/2026 (`468c3c8ad`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#95](https://github.com/mateusmacedo/process-platform/issues/95) (milestone `Processo e ferramentas`) | Relatório: [GH-95-relatorio-de-decisoes.md](./GH-95-relatorio-de-decisoes.md)
 
 ## Objetivo
 

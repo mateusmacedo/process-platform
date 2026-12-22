@@ -1,6 +1,6 @@
 # GH-78. As arestas de ferramentas, esteira e configuração apontadas pelo Escoteiro
 
-Estado: em andamento | Issue: [#78](https://github.com/mateusmacedo/process-platform/issues/78) (milestone `Escoteiros`) | Relatório: [GH-78-relatorio-de-decisoes.md](./GH-78-relatorio-de-decisoes.md)
+Estado: concluído, PR [#101](https://github.com/mateusmacedo/process-platform/pull/101) mesclado em 22/12/2026 (`914172ecb`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#78](https://github.com/mateusmacedo/process-platform/issues/78) (milestone `Escoteiros`) | Relatório: [GH-78-relatorio-de-decisoes.md](./GH-78-relatorio-de-decisoes.md)
 
 ## Objetivo
 

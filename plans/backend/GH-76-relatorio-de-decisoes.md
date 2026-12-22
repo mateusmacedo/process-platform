@@ -156,3 +156,9 @@ Relatório da issue [#76](https://github.com/mateusmacedo/process-platform/issue
 - **Escolhida**: 1, com o teste `aDecisionOnItsWayWhenTheRunIsCancelledIsRejectedAsClosed` (a decisão da tarefa "h" na fila enquanto a projeção da "t" está presa, e o cancelamento a recusa com `run_closed`).
 - **Por quê**: o cancelamento deixava a mesma decisão sem resposta, e um marcador só cobre os dois encerramentos sem mudar o replay dos históricos antigos.
 - **Fonte**: `InterpreterWorkflowTest` (48 testes) e `RecordedHistoriesReplayTest` (2) verdes, e o ramo do cancelamento do `InterpreterWorkflow.run`.
+
+### Pós-merge (22/12/2026, 01:20)
+
+- A issue entrou no PR #99, o lote 1, com a #75, a #76, a #77, a #93, a #87 e a #86. A esteira, o smoke do `access` (104 verificações) e o e2e (322 verdes) rodaram na máquina; a análise do Sonar do PR ficou com o gate OK, cobertura nova de 100%, duplicação 0% e nenhum achado.
+- O PR entrou na `main` por rebase às 01:20 (`2dcc6565e`), com 27 commits e os checks verdes, e a issue fechou com o `Target date` de 22/12/2026. Os alertas do `minimatch` (#32, #34 e #38) e do `terser` (#35) estão `fixed`.
+- As worktrees do lote foram para a lixeira, e as branches locais foram apagadas.

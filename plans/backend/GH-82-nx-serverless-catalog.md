@@ -1,6 +1,6 @@
 # GH-82. O nx-serverless no nx do catálogo
 
-Estado: em andamento | Issue: [#82](https://github.com/mateusmacedo/process-platform/issues/82) (milestone `Security and Quality`) | Relatório: [GH-82-relatorio-de-decisoes.md](./GH-82-relatorio-de-decisoes.md)
+Estado: concluído, PR [#91](https://github.com/mateusmacedo/process-platform/pull/91) mesclado em 21/12/2026 (`3a8d4461d`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#82](https://github.com/mateusmacedo/process-platform/issues/82) (milestone `Security and Quality`) | Relatório: [GH-82-relatorio-de-decisoes.md](./GH-82-relatorio-de-decisoes.md)
 
 ## Objetivo
 

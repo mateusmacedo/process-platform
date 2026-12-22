@@ -41,3 +41,7 @@ Relatório da issue [#97](https://github.com/mateusmacedo/process-platform/issue
 - **Escolhida**: 1.
 - **Por quê**: O PR passa sem novo rebase nem force push e o teste fica no formato da #92, enquanto um PR próprio exigiria outro rebase e outro force push, com conflito nos imports.
 - **Fonte**: o diff da #92 no `InterpreterWorkflowPauseTest.java` (os imports).
+
+### Pós-merge (21/12/2026, 20:07)
+
+- A correção entrou no PR #94 (`91d4f6ffa`), e o `Checks` passou na rodada seguinte, com o `run-worker:test` verde. A #97 fechou com o `Target date` de 21/12/2026.

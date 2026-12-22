@@ -1,6 +1,6 @@
 # GH-79. Os contratos e as limpezas de teste do Escoteiro
 
-Estado: implementada, aguardando a esteira e o PR | Issue: [#79](https://github.com/mateusmacedo/process-platform/issues/79) (milestone `Escoteiros`) | Relatório: [GH-79-relatorio-de-decisoes.md](./GH-79-relatorio-de-decisoes.md)
+Estado: concluído, PR [#101](https://github.com/mateusmacedo/process-platform/pull/101) mesclado em 22/12/2026 (`914172ecb`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#79](https://github.com/mateusmacedo/process-platform/issues/79) (milestone `Escoteiros`) | Relatório: [GH-79-relatorio-de-decisoes.md](./GH-79-relatorio-de-decisoes.md)
 
 ## Objetivo
 

@@ -33,3 +33,9 @@ Relatório da issue [#95](https://github.com/mateusmacedo/process-platform/issue
 - **Escolhida**: 1. A análise do Sonar fica sem escopo (nenhum arquivo do delta nas pastas do `sonar.sources`).
 - **Por quê**: A prova é o próprio lote que falhou, enquanto forçar um lote grande neste PR pediria mudança artificial nos projetos Java.
 - **Fonte**: a rule `local-ci-first`.
+
+### Pós-merge (21/12/2026, 18:32)
+
+- O PR #96 entrou na `main` por rebase às 18:32 (`468c3c8ad`), com os 12 checks verdes, e a #95 fechou com o `Target date` de 21/12/2026. Na rodada seguinte do PR #94, o `Checks` passou do heap.
+- Divergência da rule `local-ci-first`: o `gh pr ready 96` saiu com uma execução do `PR rules` do rascunho ainda em andamento; as execuções do `ready_for_review` (CI, SonarQube, PR rules e actionlint) rodaram sem cancelamento.
+- A worktree foi para a lixeira, e a branch local foi apagada.

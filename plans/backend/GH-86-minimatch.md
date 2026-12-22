@@ -1,6 +1,6 @@
 # GH-86. As cópias vulneráveis do minimatch fora do lock
 
-Estado: em andamento | Issue: [#86](https://github.com/mateusmacedo/process-platform/issues/86) (milestone `Security and Quality`) | Relatório: [GH-86-relatorio-de-decisoes.md](./GH-86-relatorio-de-decisoes.md)
+Estado: concluído, PR [#99](https://github.com/mateusmacedo/process-platform/pull/99) mesclado em 22/12/2026 (`2dcc6565e`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#86](https://github.com/mateusmacedo/process-platform/issues/86) (milestone `Security and Quality`) | Relatório: [GH-86-relatorio-de-decisoes.md](./GH-86-relatorio-de-decisoes.md)
 
 ## Objetivo
 

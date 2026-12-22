@@ -39,3 +39,9 @@ Relatório da issue [#84](https://github.com/mateusmacedo/process-platform/issue
 - **Escolhida**: 1.
 - **Por quê**: A análise passa a comparar com a `main` certa e nada se perde, porque o único arquivo alterado no checkout principal não está nos commits novos, e o script não deixa analisar sem o ajuste.
 - **Fonte**: a mensagem do script e o `git diff --name-only 016dab294 origin/main` sem `.vscode/`.
+
+### Pós-merge (21/12/2026, 12:43)
+
+- O PR #90 abriu em rascunho às 12:33; a análise do Sonar no `c86f9113c` (12:38) ficou com o gate OK e nenhum achado; o `ready` saiu às 12:39, e os 12 checks passaram.
+- O merge por rebase entrou às 12:43 (`47b32df3f`), e a #84 fechou com o `Target date` de 21/12/2026. Os alertas #1, #2 e #3 do Dependabot estão `fixed`.
+- A worktree foi para a lixeira, e a branch local foi apagada.

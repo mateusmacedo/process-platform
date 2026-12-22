@@ -193,3 +193,9 @@ Relatório da issue [#75](https://github.com/mateusmacedo/process-platform/issue
 - **Escolhida**: 1, e os outros três commits já saíram com o corpo quebrado em 100 caracteres.
 - **Por quê**: Cumpre o `commitlint.config.mjs` sem contornar o hook e mantém o motivo da mudança no histórico, e o `--no-verify` é proibido pelo `AGENTS.md`.
 - **Fonte**: a saída do `commitlint` (`body's lines must not be longer than 100 characters`).
+
+### Pós-merge (22/12/2026, 01:20)
+
+- A issue entrou no PR #99, o lote 1, com a #75, a #76, a #77, a #93, a #87 e a #86. A esteira, o smoke do `access` (104 verificações) e o e2e (322 verdes) rodaram na máquina; a análise do Sonar do PR ficou com o gate OK, cobertura nova de 100%, duplicação 0% e nenhum achado.
+- O PR entrou na `main` por rebase às 01:20 (`2dcc6565e`), com 27 commits e os checks verdes, e a issue fechou com o `Target date` de 22/12/2026. Os alertas do `minimatch` (#32, #34 e #38) e do `terser` (#35) estão `fixed`.
+- As worktrees do lote foram para a lixeira, e as branches locais foram apagadas.

@@ -1,6 +1,6 @@
 # GH-77. A concorrência das leituras do CalledVersions
 
-Estado: em andamento | Issue: [#77](https://github.com/mateusmacedo/process-platform/issues/77) (milestone `Escoteiros`) | Relatório: [GH-77-relatorio-de-decisoes.md](./GH-77-relatorio-de-decisoes.md)
+Estado: concluído, PR [#99](https://github.com/mateusmacedo/process-platform/pull/99) mesclado em 22/12/2026 (`2dcc6565e`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#77](https://github.com/mateusmacedo/process-platform/issues/77) (milestone `Escoteiros`) | Relatório: [GH-77-relatorio-de-decisoes.md](./GH-77-relatorio-de-decisoes.md)
 
 ## Objetivo
 

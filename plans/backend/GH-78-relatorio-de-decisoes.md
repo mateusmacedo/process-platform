@@ -339,3 +339,9 @@ Relatório da issue [#78](https://github.com/mateusmacedo/process-platform/issue
 - **Escolhida**: 1.
 - **Por quê**: sozinho, o arquivo passou (9 testes em 3,4 s, com load de 3,8); a falha foi do tempo de espera sob a carga da suíte e da análise do Sonar.
 - **Fonte**: a saída do `backoffice:test` da esteira e a do arquivo rodado sozinho.
+
+### Pós-merge (22/12/2026, 10:48)
+
+- A issue entrou no PR #101, o lote 2, com a #83, a #79, a #81, a #80 e a #78. A esteira rodou na máquina em partes, por memória; o e2e (322 verdes), o smoke do BFF e o `flociTest` do `board-consumer` passaram; a análise do Sonar do PR ficou com o gate OK (cobertura nova de 92,9%, duplicação de 1,2% e nenhum achado, depois de corrigir os dois achados da primeira análise).
+- O PR entrou na `main` por rebase (às 10:48 (`914172ecb`), com 92 commits), com os checks verdes, e a issue fechou com o `Target date` de 22/12/2026.
+- As worktrees do lote foram para a lixeira, e as branches locais foram apagadas.

@@ -36,3 +36,8 @@ Relatório da issue [#85](https://github.com/mateusmacedo/process-platform/issue
 - **Escolhida**: 1.
 - **Por quê**: O e2e roda com as dependências do lock novo, enquanto o painel do checkout principal usaria o lock da `main`.
 - **Fonte**: a decisão do mantenedor de 13:30 (tabela acima) e o relatório da GH-82.
+
+### Pós-merge (21/12/2026, 20:54)
+
+- O PR #98 entrou na `main` por rebase às 20:54 (`8d76983e7`), com os 12 checks verdes, e a #85 fechou com o `Target date` de 21/12/2026. Os alertas #33, #36 e #37 do Dependabot estão `fixed`.
+- O state do env `backoffice` voltou ao checkout principal, com o `dev` dele; a worktree foi para a lixeira, e a branch local foi apagada.

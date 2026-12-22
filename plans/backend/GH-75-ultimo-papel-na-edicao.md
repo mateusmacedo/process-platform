@@ -1,6 +1,6 @@
 # GH-75. O último papel com `roles:manage` na edição de papel
 
-Estado: em andamento | Issue: [#75](https://github.com/mateusmacedo/process-platform/issues/75) (milestone `Escoteiros`) | Relatório: [GH-75-relatorio-de-decisoes.md](./GH-75-relatorio-de-decisoes.md)
+Estado: concluído, PR [#99](https://github.com/mateusmacedo/process-platform/pull/99) mesclado em 22/12/2026 (`2dcc6565e`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#75](https://github.com/mateusmacedo/process-platform/issues/75) (milestone `Escoteiros`) | Relatório: [GH-75-relatorio-de-decisoes.md](./GH-75-relatorio-de-decisoes.md)
 
 ## Objetivo
 

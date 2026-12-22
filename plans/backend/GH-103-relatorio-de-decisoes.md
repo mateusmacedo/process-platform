@@ -26,3 +26,11 @@ Relatório da issue [#103](https://github.com/mateusmacedo/process-platform/issu
 - **Escolhida**: 1, feito por um agente só de Markdown e conferido por script (as Escolhidas e as Fontes ficaram iguais, só em linhas separadas).
 - **Por quê**: corrige o formato sem mudar nenhuma decisão registrada.
 - **Fonte**: o retorno do agente e o diff dos 12 relatórios.
+
+### O estado dos planos (22/12/2026, 11:00)
+
+- **Questão**: os planos das 18 issues entregues ainda diziam "em andamento", e os planos fechados de antes (GH-54, GH-57, GH-71) dizem "concluído", com o PR, a data, o commit do merge e a issue do registro.
+- **Opções**: 1) o mesmo formato nos 18 planos; ganha: o índice mostra o estado real; 2) deixar o cabeçalho; perde: o plano contradiz a issue fechada.
+- **Escolhida**: 1.
+- **Por quê**: segue o formato que o repositório já usa para plano concluído.
+- **Fonte**: o cabeçalho de `GH-57-sonar-local-delta.md` e os merges dos PRs #89, #90, #91, #94, #96, #98, #99 e #101.
