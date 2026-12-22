@@ -66,6 +66,9 @@ jobs:
       - name: Nada sobe no host
         run: node tools/ai/check-floci-only.mjs
 
+      - name: Nome do projeto
+        run: node tools/ai/check-legacy-name.mjs
+
       # WHY: o Biome não formata Go; o script falha se o gofmt listar algum
       # arquivo e é o mesmo do release.yml e do lint dos serviços Go.
       - name: gofmt

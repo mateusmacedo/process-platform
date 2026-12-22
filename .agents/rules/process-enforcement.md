@@ -38,6 +38,7 @@ Além do que o `AGENTS.md` da raiz exige ao fim de toda tarefa:
 3. `pnpm nx validate infra-local` se mexeu em `infra/local`;
 4. `node tools/ai/check-instructions.mjs` se mexeu em `AGENTS.md`, `CLAUDE.md`, `.agents/` ou `.claude/`.
 5. `node tools/ai/check-floci-only.mjs` se mexeu em alvo do Nx, script, guia, rule ou skill (rule `floci-only`).
+6. `node tools/ai/check-legacy-name.mjs` se criou nome de recurso, pacote, imagem ou parâmetro: o projeto se chama `process-platform` (pacote Java `dev.processplatform`).
 
 ## Nada em paralelo
 

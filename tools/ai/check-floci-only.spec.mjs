@@ -516,10 +516,11 @@ describe('runCli', () => {
 });
 
 // WHY: o script calcula a raiz a partir do próprio caminho (`../..`) e importa
-// dois módulos irmãos, então o teste copia os três para `<raiz>/tools/ai` de
-// um repositório temporário.
+// módulos irmãos, então o teste copia todos para `<raiz>/tools/ai` de um
+// repositório temporário.
 function installScript(root) {
   const files = [
+    'check-cli.mjs',
     'check-floci-only.mjs',
     'check-instructions.mjs',
     'hooks/bash-guard.mjs',
@@ -544,7 +545,7 @@ describe('entrada de linha de comando', () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toBe(
-      'check-floci-only: ok (2 arquivos conferidos)\n',
+      'check-floci-only: ok (3 arquivos conferidos)\n',
     );
     expect(result.stderr).toBe('');
   });
