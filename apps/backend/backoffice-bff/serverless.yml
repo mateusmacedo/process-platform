@@ -78,8 +78,9 @@ package:
 
 # NOTE: as rotas do board, do process, do run e do task entram no API Gateway
 # por um caminho só;
-# a lista do que passa fica no BFF, que responde 404 ao resto. /access/* segue
-# só no modo HTTP local.
+# a lista do que passa fica no BFF, que responde 404 ao resto. A Lambda não
+# serve /access/* (ADR 0045): só o modo HTTP, o BFF em container no ECS do
+# Floci (ADR 0050), o serve.
 functions:
   handler:
     handler: bootstrap
