@@ -211,3 +211,11 @@ Passada final na árvore que vai para o commit (16:38 a 16:42): `format:check`, 
 - **Opções**: 1) `refactor(workspace)`, com o aviso sobre o ambiente local no corpo: a troca não gera versão. 2) `refactor(workspace)!`: descreve a mudança dos nomes como quebra; o primeiro `nx release` levaria todos os serviços a uma versão principal.
 - **Escolhida**: 1.
 - **Por quê**: o repositório ainda não tem release nem consumidor fora dele, e a primeira versão principal é decisão do mantenedor.
+
+### Teste do painel que falhou na análise local do Sonar (22/12/2026, 17:24)
+
+- **Questão**: na primeira análise local do PR #111, com cobertura, falhou 1 de 4.382 testes do painel: `analysis-step.spec.tsx`, "marca o relatório como vencido". O arquivo não mudou nesta entrega (é de 20/12) e passou sozinho, com carga 2. O aviso do diálogo de confirmação também contém "A análise ficou vencida", e o teste achava esse texto um render antes de o painel com o botão "Reanalisar" aparecer.
+- **Opções**: 1) corrigir o teste em commit próprio, esperando primeiro o botão, que só existe no painel: acaba com a corrida; amplia um pouco o escopo. 2) repetir a análise até passar: nada muda; o job `Análise` do CI roda os mesmos testes e pode falhar do mesmo jeito. 3) tirar o render intermediário do componente: muda código de produção que está certo para quem usa.
+- **Escolhida**: 1.
+- **Por quê**: a causa está na expressão ambígua do teste, e a rule `github-tracking` manda corrigir na causa o que as verificações acharem.
+- **Fonte**: o log do `backoffice:test` da análise e `analysis-step.tsx`.
