@@ -331,3 +331,11 @@ Relatório da issue [#78](https://github.com/mateusmacedo/process-platform/issue
 - **Escolhida**: 1.
 - **Por quê**: a correção na causa é pequena e o spec do `bash-guard` cobre as linhas com continuação.
 - **Fonte**: o achado do Sonar no PR #101 e o `bash-guard.spec.mjs` (165 testes verdes depois da troca).
+
+### O teste do painel que estourou o tempo na esteira do lote (22/12/2026, 09:49)
+
+- **Questão**: na esteira antes do push das correções do Sonar, o `kanban-steps.spec.tsx` falhou num caso ("lista as tarefas abertas do quadro...") por não achar a tempo o `status` "Avisos do quadro"; o painel não mudou desde a esteira das 02:27, em que ele passou.
+- **Opções**: 1) rodar só o arquivo, uma vez, e seguir se passar, como manda a rule `resource-safety`; ganha: separa a carga da máquina de um defeito; 2) repetir a suíte inteira; perde: proibido pela mesma rule.
+- **Escolhida**: 1.
+- **Por quê**: sozinho, o arquivo passou (9 testes em 3,4 s, com load de 3,8); a falha foi do tempo de espera sob a carga da suíte e da análise do Sonar.
+- **Fonte**: a saída do `backoffice:test` da esteira e a do arquivo rodado sozinho.
