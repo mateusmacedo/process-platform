@@ -34,3 +34,19 @@ Relatório da issue [#103](https://github.com/mateusmacedo/process-platform/issu
 - **Escolhida**: 1.
 - **Por quê**: segue o formato que o repositório já usa para plano concluído.
 - **Fonte**: o cabeçalho de `GH-57-sonar-local-delta.md` e os merges dos PRs #89, #90, #91, #94, #96, #98, #99 e #101.
+
+### A #38 no fim da entrega (22/12/2026, 12:07)
+
+- **Questão**: com todas as issues de trabalho na `main`, a #38 (o relatório de métricas de engenharia, fixado no repositório) seguia aberta, e o mantenedor pediu a entrega de todas as issues abertas.
+- **Opções**: 1) fechá-la como concluída, com um comentário que explica que o relatório continua vivo; ganha: nenhuma issue aberta, e o workflow `engineering-metrics.yml` segue reescrevendo o corpo dela, porque o `findReportIssue` acha a issue pelo título sem filtrar por estado; 2) mantê-la aberta como relatório vivo; perde: a lista de issues abertas não reflete o fim da entrega.
+- **Escolhida**: 1.
+- **Por quê**: fechar não muda o relatório nem a fixação, e o `Status` dela no Project já era `Done`.
+- **Fonte**: `tools/ai/github/metrics-issue.mjs` (`findReportIssue`), a consulta `pinnedIssues` depois do fechamento (a #38 segue fixada) e o pedido do mantenedor de 22/12/2026, 09:13.
+
+### O pós-merge da #100 (22/12/2026, 12:08)
+
+- **Questão**: a #100 entrou na `main` depois do PR deste registro (#104), e o pós-merge dela ficou de fora.
+- **Opções**: 1) registrar agora, num PR só de documentação ligado à #100, com o fechamento da #38; ganha: a entrega termina com tudo registrado; 2) deixar para um registro futuro; perde: contra a regra de registrar tudo na própria entrega.
+- **Escolhida**: 1.
+- **Por quê**: a regra pede o registro na entrega, e o PR só de documentação passa rápido pela esteira.
+- **Fonte**: a rule `decision-report` e o relatório da GH-100.

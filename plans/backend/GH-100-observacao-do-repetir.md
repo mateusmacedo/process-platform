@@ -1,6 +1,6 @@
 # GH-100. A observação da resolução `retry` de uma intervenção
 
-Estado: em andamento | Issue: [#100](https://github.com/mateusmacedo/process-platform/issues/100) (milestone `Escoteiros`) | Relatório: [GH-100-relatorio-de-decisoes.md](./GH-100-relatorio-de-decisoes.md)
+Estado: concluído, PR [#105](https://github.com/mateusmacedo/process-platform/pull/105) mesclado em 22/12/2026 (`622c316f1`); registro pós-merge no relatório | Issue: [#100](https://github.com/mateusmacedo/process-platform/issues/100) (milestone `Escoteiros`) | Relatório: [GH-100-relatorio-de-decisoes.md](./GH-100-relatorio-de-decisoes.md)
 
 ## Objetivo
 
