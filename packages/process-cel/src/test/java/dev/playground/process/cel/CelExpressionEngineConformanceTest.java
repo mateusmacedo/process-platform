@@ -28,10 +28,10 @@ import dev.playground.process.graph.domain.port.out.ExpressionEngine.NotEvaluate
 import dev.playground.process.graph.domain.port.out.ExpressionEngine.Scope;
 
 /**
- * Roda os casos de conformidade do dialeto, os mesmos que o Vitest roda contra
- * o adaptador do painel. O arquivo vem de {@code packages/contracts}, copiado
- * para o classpath de teste pelo {@code build.gradle}. Uma lista do arquivo
- * vira {@link List}, como o interpretador guarda o campo de lista.
+ * Roda os casos de conformidade do dialeto contra o {@code
+ * CelExpressionEngine}; o painel não avalia CEL. O arquivo vem de {@code
+ * packages/contracts}, copiado para o classpath de teste pelo {@code
+ * build.gradle}. Uma lista do arquivo vira {@link List}.
  */
 class CelExpressionEngineConformanceTest {
 
