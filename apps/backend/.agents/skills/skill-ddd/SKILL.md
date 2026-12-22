@@ -6,7 +6,7 @@ description: >-
 
 # DDD no núcleo puro
 
-> **Só o `access` tem domínio de negócio** (Java, no `access-core`: pessoas, workspaces, papéis e permissões); o `backoffice-bff` só cuida da sessão. Os exemplos abaixo usam um `Order` **fictício**, num serviço fictício `sales`, para mostrar o que o `access` ainda não tem (evento de domínio e relógio); o estilo é o do `access`: `record` imutável, validação no construtor compacto, erro de domínio com `code` e `Uni` nas portas. Não o trate como modelo do produto nem o crie em código real sem um pedido. DDD só compensa onde as regras são complexas: um caso de uso que só lê e devolve dispensa agregado.
+> **O domínio de negócio mora nos serviços Java, no `core/` de cada um** (`access`, `board`, `integration`, `process`, `run` e `task`); o `backoffice-bff` (sessão, tradução e mudanças) e o `activity-worker` (execução das atividades) são núcleos Go sem contextos de domínio. Os exemplos abaixo usam um `Order` **fictício**, num serviço fictício `sales`, para mostrar o padrão com evento de domínio e relógio sem copiar um serviço real; o estilo é o do `access`: `record` imutável, validação no construtor compacto, erro de domínio com `code` e `Uni` nas portas. Não o trate como modelo do produto nem o crie em código real sem um pedido. DDD só compensa onde as regras são complexas: um caso de uso que só lê e devolve dispensa agregado.
 
 ## Quando usar
 

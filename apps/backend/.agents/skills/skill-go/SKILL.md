@@ -118,9 +118,9 @@ O tipo `worker` (`--type=worker`) gera um serviço só de container, sem `server
 O handler padrão do `slog` escreve texto, não JSON: configure o logger no `main` antes de qualquer log, como o `setupLogger` do `backoffice-bff`. Na forma mínima:
 
 ```go
+// NOTE: LOG_LEVEL vem do SSM pelo serverless.yml; valor inválido cai em INFO.
 func newLogger() *slog.Logger {
 	var level slog.Level
-	// LOG_LEVEL vem do SSM pelo serverless.yml; valor inválido cai em INFO.
 	if err := level.UnmarshalText([]byte(os.Getenv("LOG_LEVEL"))); err != nil {
 		level = slog.LevelInfo
 	}
