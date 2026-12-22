@@ -1,6 +1,6 @@
 # GH-81. Documentação, comentários e textos de tela alinhados ao código
 
-Estado: em andamento | Issue: [#81](https://github.com/mateusmacedo/process-platform/issues/81) (milestone `Escoteiros`) | Relatório: [GH-81-relatorio-de-decisoes.md](./GH-81-relatorio-de-decisoes.md)
+Estado: pronto para o lote | Issue: [#81](https://github.com/mateusmacedo/process-platform/issues/81) (milestone `Escoteiros`) | Relatório: [GH-81-relatorio-de-decisoes.md](./GH-81-relatorio-de-decisoes.md)
 
 ## Objetivo
 
@@ -39,7 +39,7 @@ Textos de tela: o histórico do cartão, o rótulo único de carregar a próxima
 
 ## Validação
 
-Uma rodada no fim, pelo `heavy-run`: os specs do painel que mudaram, o `spotlessApply` dos projetos Java que mudaram e `pnpm exec biome check` nos arquivos alterados.
+Duas rodadas pelo `heavy-run`, sob a trava: a primeira com `biome check --write` nos arquivos alterados, o `spotlessApply` de `board-core`, `process-cel` e `run-worker` e o `CelExpressionEngineConformanceTest` (76 casos, os dois novos incluídos); a segunda com os 20 specs do painel que mudaram ou consomem o que mudou (234 testes) e o Biome sem correção. As checagens leves (`check-instructions`, `check-floci-only`, `gofmt -l`, `bash -n`) passaram, e o `AGENTS.md` da raiz ficou com 199 linhas. Não rodaram: o e2e, o lint, o build, o `spotlessCheck` e o Sonar, que são do lote final de quem orquestra.
 
 ## Como voltar atrás
 

@@ -129,6 +129,25 @@ Relatório da issue [#81](https://github.com/mateusmacedo/process-platform/issue
 - **Opções**: 1) uma rodada pelo `heavy-run`, sob a trava: `biome check --write` nos arquivos alterados (Markdown, JSON, TS e TSX, sem `.agents/`), `spotlessApply` de `board-core`, `process-cel` e `run-worker`, o `CelExpressionEngineConformanceTest` (prova os dois casos novos de CEL) e os specs do painel que mudaram e os que consomem o que mudou (`PersonPicker`, `AvailableData`, a tabela de Conexões e o histórico do cartão), mais as checagens leves fora do `heavy-run` (`check-instructions`, `check-floci-only`, `gofmt -l`, `bash -n`, `wc -l AGENTS.md`); ganha: cobre o que a issue muda sem a suíte inteira; 2) `nx affected` de lint, typecheck, test e build; perde: é o alvo do CI, de quem orquestra, uma vez por lote; 3) reproduzir antes o aviso de act (como o mapa pede); perde: uma rodada a mais.
 - **Escolhida**: 1. Não rodam o e2e (`connections.spec.ts` mudou) nem o Sonar, que são do lote final de quem orquestra. **Fonte**: critérios de aceite da issue #81, `AGENTS.md` da raiz (comandos de validação) e a rule `agent-orchestration`.
 
+### A rodada de validação parou na guarda do filtro (22/12/2026, 00:48)
+
+- **Questão**: a primeira rodada passou no Biome (4 arquivos corrigidos), no `spotlessApply` dos três projetos Java e no JUnit da CEL, e parou na guarda do filtro do Vitest (`specs a rodar: 0`, saída 3), antes de rodar qualquer spec do painel.
+- **Opções**: 1) investigar por que a lista veio vazia, com o `vitest list --filesOnly` dos filtros, e repetir só a parte do Vitest; ganha: não roda a suíte inteira por engano e não repete o Gradle; 2) tirar a guarda e rodar o comando; perde: se o filtro não chegasse ao Vitest, a suíte inteira rodaria, o que a regra de recursos proíbe; 3) repetir tudo; perde: repete o Gradle sem motivo.
+- **Escolhida**: 1. Duas sondagens com o `list` (fora da trava, sem rodar teste) mostraram que o filtro chegava ao Vitest e que a saída padrão do Nx escondia a lista; a segunda rodada usou `--output-style=static`: 20 arquivos, 234 testes, todos passaram, e o Biome sem correção. **Fonte**: saída do `nx test backoffice` com e sem `--output-style=static`.
+
+### O que a validação confirmou das conferências adiadas (22/12/2026, 00:48)
+
+- **Casos da CEL**: o `CelExpressionEngineConformanceTest` rodou 76 casos, sem falha, e o relatório de teste do Gradle traz os dois casos novos pelo nome ("escreve um dado numérico como decimal ao convertê-lo em texto" e "escreve o inteiro quando o dado numérico passa por int antes do texto"): `string(dado)` escreve "3.0" e `string(int(dado))` escreve "3", como o relatório da entrega 07 dizia. A dica ficou.
+- **Comentários**: depois do `spotlessApply`, os blocos de `RunStartRequested`, de `closedSteps` e do javadoc do teste de conformidade têm 6 linhas, e o cabeçalho do `analyze-branch.sh` tem 3.
+- **Avisos de act**: a saída da rodada tem um aviso "not wrapped in act" só do `PeopleScreen` (`people-screen.spec.tsx`), e nenhum do `WorkspacesScreen` nem do `WorkspacesPage`. O do `PeopleScreen` não é desta entrega (o spec só mudou o rótulo do botão) e vai para os achados do Escoteiro.
+- **Tipo dos commits**: `fix(backoffice)` para o conjunto dos textos de tela, `test(contracts)` para os casos novos da CEL e `docs` para o resto; o `nx release` lê o tipo. Opções: `fix` ou `feat` (as colunas de Conexões são visíveis ao usuário); escolhida `fix`, porque a issue trata tudo como alinhamento ao código atual.
+
+### Outros textos iguais que a entrega não tratou (22/12/2026, 00:48)
+
+- **Questão**: a busca por "Vitest do painel" e "adaptador do painel" achou mais três comentários de Java com a mesma divergência da CEL, fora da lista da issue: o `WHY` de `packages/process-cel/build.gradle` ("a fonte única que o Vitest do painel também lê"), `CelExpressionEngine.java:37` ("como no adaptador do painel") e `FailureMessages.java:13` ("os textos são os do adaptador do painel"). A frase "o BFF que cuida da sessão" também está em `apps/backend/AGENTS.md:3` e na rule `services-bff`.
+- **Opções**: 1) deixar para os achados do Escoteiro, sem tocar; ganha: o escopo da issue fica como pedido e não pede outra rodada de Java; 2) corrigir junto; perde: aumenta o escopo e a validação.
+- **Escolhida**: 1. **Fonte**: `git grep` por "Vitest" com CEL e por "adaptador do painel".
+
 ## Pendências
 
 - **Conferência visual do `xychart-beta`**: abrir a issue [#38](https://github.com/mateusmacedo/process-platform/issues/38) no navegador e, se as figuras renderizaram, trocar a frase da linha 133 do `docs/guides/github.md` por fato com data; se não, manter a tabela e abrir o ajuste em `tools/ai/github/metrics-markdown.mjs`.
@@ -138,3 +157,9 @@ Relatório da issue [#81](https://github.com/mateusmacedo/process-platform/issue
 - **E2E**: o `backoffice-e2e/src/connections.spec.ts` mudou (as células da linha da conexão ganharam "60" e "Não se aplica") e só roda no lote final.
 - **O minuto do cron do `engineering-metrics`**: issue pequena de CI, se os atrasos continuarem.
 - **O rótulo "Carregar mais" na convenção do painel**: não há texto escrito; sugestão de uma linha no `AGENTS.md` do backoffice, a decidir.
+- **Repetições que a issue não listou e a entrega não tratou**: o `WHY` de `packages/process-cel/build.gradle`, `CelExpressionEngine.java:37`, `FailureMessages.java:13` (todos citam o adaptador do painel), e `apps/backend/AGENTS.md:3` e a rule `services-bff` ("o BFF que cuida da sessão"); a linha 3 do `AGENTS.md` da raiz ainda diz que `board`, `process`, `run` e `task` têm "por ora só a rota mínima".
+- **Fatos do cartão sem frase**: `card.step-delegated.v1`, `card.step-released.v1`, `card.step-ended.v1`, `card.run-released.v1` e `task.completion-requested.v1` seguem como "Mudança registrada.".
+- **Blocos de comentário acima de 6 linhas que ficaram**: o de `write_delta_settings` em `tools/sonar/analyze-branch.sh`, os outros do `InterpreterWorkflow.java` (inclusive o javadoc de `closedView`) e `CardFact.java:6-12`.
+- **Aviso de act do `PeopleScreen`**: `people-screen.spec.tsx` imprime "not wrapped in act" na rodada; não é desta entrega.
+- **`skill-go`**: comentário no corpo de `main` (`SKILL.md:80-81`), código comentado (`:129`) e `references/erros-context-concorrencia.md:26`.
+- **E2E**: rodar `connections.spec.ts` (mudou) e `access-admin.spec.ts` (criar espaço agora relê a sessão).
