@@ -1,8 +1,8 @@
 # DDD em Go (`internal/core`)
 
-Complemento de `SKILL.md`. As ideias são as mesmas; em Go mudam a forma: sem classes, com composição, e com `internal/` garantindo que o núcleo só é importável dentro do módulo do serviço. O `Order` é **fictício** (o repositório não tem domínio de negócio); os trechos compilam e passam no `go vet`.
+Complemento de `SKILL.md`. As ideias são as mesmas; em Go mudam a forma: sem classes, com composição, e com `internal/` garantindo que o núcleo só é importável dentro do módulo do serviço. O `Order` é **fictício**: o domínio de negócio do repositório mora nos serviços Java, no `core/` de cada um, e os núcleos Go (o do `backoffice-bff` e o do `activity-worker`) não têm contextos de domínio; os trechos compilam e passam no `go vet`.
 
-Layout de um contexto (padrão a seguir; o `internal/core` do `backoffice-bff` tem só `session.go` e `relay.go`, sem contextos):
+Layout de um contexto (padrão a seguir; o `internal/core` do `backoffice-bff` tem `session.go`, `relay.go`, `changes.go` e `watch.go`, sem contextos, e o do `activity-worker` tem `activity.go`, `lease.go` e `runner.go`, também sem):
 
 ```text
 internal/core/
