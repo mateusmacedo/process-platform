@@ -92,7 +92,7 @@ Rode primeiro com `--dry-run` para ver o que será criado. O serviço nasce em `
 
 Só no `service-go`: `--goVersion` (padrão `1.26`), `--architecture` (`arm64` ou `amd64`, padrão `arm64`), `--modulePath` e `--skipGoModTidy`; no tipo `worker`, `--architecture`, `--memorySize` e `--timeout` são aceitas e ignoradas, porque não há função. Só no `service-java`: `--basePackage` (padrão `dev.playground`; o serviço fica em `<pacote base>.<nome sem hífens>`, e o consumidor do stream, em `<pacote base>.<cada palavra do nome>`) e `--skipGradle`; no `dynamodb-stream`, também `--service` (obrigatória: o serviço Java cujo `<serviço>-core` a aplicação usa; o nome precisa começar por `<serviço>-`) e `--streamParam` (padrão `<serviço>/table`: `<domínio>/<recurso>` da tabela no contrato SSM, com `name`, `arn` e `stream-arn`).
 
-O gerador adiciona ao `package.json` da raiz as dependências do Serverless (`serverless` e `serverless-localstack`), exceto no tipo `worker`, que não usa o Serverless Framework. Depois de gerar, rode:
+O gerador adiciona o `serverless` ao `package.json` da raiz, exceto no tipo `worker`, que não usa o Serverless Framework. Depois de gerar, rode:
 
 ```bash
 pnpm install
@@ -299,7 +299,7 @@ O que acontece, em ordem:
 
 1. O `pre-deploy` valida o serviço (e, em Go, o `build` gera `.bin/bootstrap.zip` antes).
 2. O Nx roda `serverless deploy --stage local` com as variáveis da configuration `floci`.
-3. O plugin `serverless-localstack`, declarado no `serverless.yml` e ativo só no stage `local`, redireciona ao Floci as chamadas de CloudFormation e S3. Ele é **obrigatório** no stage local: o Serverless v4 resolve as variáveis (`${ssm:}`, `${aws:accountId}`) com o AWS SDK v3, que respeita `AWS_ENDPOINT_URL`, mas o deploy em si (CloudFormation e S3) usa o AWS SDK v2, que a ignora. Sem o plugin, o `package` falha com `The security token included in the request is invalid`, porque a chamada vai para a AWS real.
+3. A configuration `floci` liga o `SLS_AWS_SDK=3`, e o deploy do Serverless v4 fala com CloudFormation e S3 pelo AWS SDK v3, que respeita o `AWS_ENDPOINT_URL` do Floci, como a resolução das variáveis (`${ssm:}`, `${aws:accountId}`) já fazia. Sem a variável, o deploy cai no caminho padrão, o AWS SDK v2, que ignora o endpoint: a chamada iria para a AWS real e falharia com `The security token included in the request is invalid`. Até 21/12/2026, o plugin `serverless-localstack` fazia esse redirecionamento; ele saiu porque trazia o AWS SDK v2 e versões vulneráveis do `adm-zip` e do `uuid` (GH-83).
 
 A saída do deploy lista o endpoint HTTP. Para conferir o que subiu:
 
