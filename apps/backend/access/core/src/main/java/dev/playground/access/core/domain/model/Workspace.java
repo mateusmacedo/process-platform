@@ -14,9 +14,14 @@ public record Workspace(WorkspaceId id, String name, long version,
     boolean deleted) {
 
   /**
-   * WHY: a ordem de toda listagem de workspaces: por nome sem espaços nas
-   * pontas e sem diferenciar maiúsculas, com desempate pelo id. A porta
-   * {@code Workspaces}, o caso de uso e os repositórios de teste usam esta.
+   * WHY: a ordem por nome sem espaços nas pontas e sem diferenciar maiúsculas,
+   * com desempate pelo id, que o caso de uso e os repositórios em memória dos
+   * testes usam.
+   *
+   * NOTE: o índice por nome do DynamoDB ordena pela chave e diverge deste
+   * comparador quando um nome é prefixo de outro e continua com um caractere
+   * abaixo de {@code #}, como o espaço ({@code ab} e {@code ab c}); o
+   * {@code AccessTableTest} fixa o caso.
    */
   public static final Comparator<Workspace> BY_NAME = Comparator
       .comparing(Workspace::normalizedName)
