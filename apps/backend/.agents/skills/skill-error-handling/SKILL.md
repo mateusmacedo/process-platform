@@ -140,11 +140,10 @@ O núcleo não loga. O entrypoint e os adapters escrevem uma linha JSON por even
 ```properties
 quarkus.log.level=${LOG_LEVEL:INFO}
 quarkus.log.console.json.key-overrides=timestamp=time
-%dev.quarkus.log.console.json.enabled=false
 %test.quarkus.log.console.json.enabled=false
 ```
 
-- O Quarkus só renomeia a chave: o nível sai em maiúsculas e o id da invocação da Lambda fica em `mdc.AWSRequestId` (o formato mínimo comum está no `AGENTS.md` de `apps/backend`). Em dev e teste o log volta a ser texto.
+- O Quarkus só renomeia a chave: o nível sai em maiúsculas e o id da invocação da Lambda fica em `mdc.AWSRequestId` (o formato mínimo comum está no `AGENTS.md` de `apps/backend`). No teste o log volta a ser texto.
 - Use o logger do JBoss (`org.jboss.logging.Logger`), com uma mensagem estável no começo (`request_failed`) e o contexto na linha (`requestId=...`). A exceção vai como primeiro argumento (`LOG.errorf(failure, ...)`), e o JSON a inclui com o stack.
 - Em Java não há lista de chaves seguras: o que vai ao logger sai como está. **Nunca** registre segredo, token, senha, dado pessoal nem o corpo da requisição. Em Go, a chave fora de `safeKeys` sai como `[redacted]` (`references/go.md`).
 - Uma mensagem estável (`request_failed`, `message_failed`) e os dados em campos: facilita filtrar.
