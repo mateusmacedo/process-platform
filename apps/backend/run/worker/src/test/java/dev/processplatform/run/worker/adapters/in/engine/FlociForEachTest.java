@@ -97,7 +97,8 @@ class FlociForEachTest {
     do {
       ScanResponse page = dynamo.scan(ScanRequest.builder()
           .tableName(env("TASK_TABLE_NAME")).consistentRead(true)
-          .filterExpression("begins_with(pk, :prefix)")
+          .filterExpression(
+              "begins_with(pk, :prefix) and attribute_exists(form)")
           .expressionAttributeValues(
               Map.of(":prefix", AttributeValue.fromS(prefix)))
           .exclusiveStartKey(next).build()).join();
