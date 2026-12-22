@@ -117,9 +117,9 @@ import io.temporal.workflow.Workflow;
  *
  * <p>
  * NOTE: a decisão aceita que fica na fila quando outro passo encerra a
- * execução sai como recusa {@code run_closed}, como o sinal e a resolução. No
- * histórico gravado antes do {@link #DECISION_REJECTIONS}, ela segue sem
- * resposta.
+ * execução, ou quando ela é cancelada, sai como recusa {@code run_closed}, como
+ * o sinal e a resolução. No histórico gravado antes do
+ * {@link #DECISION_REJECTIONS}, ela segue sem resposta.
  *
  * <p>
  * NOTE: a tarefa humana e a aprovação com a política de vencimento
@@ -425,6 +425,7 @@ public class InterpreterWorkflow implements RunWorkflow {
         calls.close(EngineResult.CANCELLED, null);
         rejectPendingSignals();
         rejectPendingResolutions();
+        rejectPendingDecisions();
       }).run();
       throw interrupted;
     }
@@ -956,8 +957,8 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * A decisão aceita que esperava na fila quando outro passo encerrou a
-   * execução sai como recusa da execução encerrada, como o sinal e a
-   * resolução. O marcador só é consultado com decisão na fila, para o
+   * execução, ou quando ela foi cancelada, sai como recusa da execução
+   * encerrada, como o sinal e a resolução. O marcador só é consultado com decisão na fila, para o
    * histórico sem ela não ganhar o marcador.
    */
   private void rejectPendingDecisions() {

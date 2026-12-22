@@ -677,6 +677,30 @@ class InterpreterWorkflowTest {
   }
 
   @Test
+  void aDecisionOnItsWayWhenTheRunIsCancelledIsRejectedAsClosed() {
+    try (WorkflowRig rig = WorkflowRig
+        .of(personBesideASubprocessThatTheExceptionEnds())) {
+      RunWorkflow workflow = rig.start("r-1", List.of());
+      List<Projection> first = List.of(rig.activities().nextProjection());
+      StepOpened t = openedIn(first, "t");
+      StepOpened h = openedIn(first, "sp/h");
+      rig.activities().holdProjections();
+      workflow.decide(complete("e-t", t.activation(), "t"));
+      rig.activities().awaitProjectionHeld();
+      workflow.decide(complete("e-h", h.activation(), "sp/h"));
+
+      rig.stub("r-1").cancel();
+      EngineResult cancelled = rig.activities().nextResult();
+      Rejection rejected = rig.activities().nextRejection();
+      rig.activities().releaseProjections();
+
+      assertEquals(EngineResult.CANCELLED, cancelled.closingCause());
+      assertEquals(new Rejection(WORKSPACE, "r-1", "r-1." + h.activation(),
+          Decisions.RUN_CLOSED, null, "e-h", CORRELATION), rejected);
+    }
+  }
+
+  @Test
   void runsTheVersionThatASubprocessCalls() {
     Node calling = node("sp", NodeKind.SUBPROCESS).with(NodeField.CALLED,
         new CalledProcess("p-sub", "Sub", 1));
