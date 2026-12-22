@@ -252,7 +252,7 @@ function milestoneAnsweredText({ body, names }: FactContext): string {
   const lane = laneName({ body, key: 'columnId', names });
   const milestone = text({ body, key: 'milestone' });
   if (text({ body, key: 'result' }) !== 'refused') {
-    return `Movido para ${lane} pelo marco "${milestone}".`;
+    return `O marco "${milestone}" deixou o cartão em ${lane}.`;
   }
   const reason = milestoneRefusalText(text({ body, key: 'reason' }));
   const refusal = `O marco "${milestone}" não levou o cartão para ${lane}`;

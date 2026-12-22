@@ -375,13 +375,13 @@ export const FACT_CASES: readonly FactCase[] = [
     'marco aplicado',
     'card.milestone-applied.v1',
     { runId: 'r-1', milestone: 'Entrega', result: 'applied', columnId: 'done' },
-    'Movido para Concluído pelo marco "Entrega".',
+    'O marco "Entrega" deixou o cartão em Concluído.',
   ],
   [
     'marco aplicado em coluna removida',
     'card.milestone-applied.v1',
     { runId: 'r-1', milestone: 'Entrega', result: 'applied', columnId: 'c-9' },
-    'Movido para uma coluna removida pelo marco "Entrega".',
+    'O marco "Entrega" deixou o cartão em uma coluna removida.',
   ],
   [
     'marco recusado por coluna travada',
