@@ -50,7 +50,13 @@ import io.temporal.testing.WorkflowReplayer;
  * O {@code activities} sai do cenário principal do
  * {@link InterpreterWorkflowActivitiesTest} e prova a atividade da semântica
  * 3 agendada na fila do worker Go, com a saída lida pela etapa seguinte
- * (ADR 0044).
+ * (ADR 0044). O {@code decision-rejections} sai do cenário
+ * {@code aDecisionOnItsWayWhenTheRunEndsIsRejectedAsClosed} do
+ * {@link InterpreterWorkflowTest} e prova a recusa {@code run_closed} da
+ * decisão que fica na fila quando outro passo encerra a execução; o
+ * {@code decision-left-queued} é o mesmo cenário gravado antes da recusa e
+ * prova a execução aberta que segue sem responder a essa decisão, porque o
+ * marcador falta no histórico dela.
  */
 class RecordedHistoriesReplayTest {
 
@@ -58,7 +64,7 @@ class RecordedHistoriesReplayTest {
       "gateways", "exception-subprocess", "milestone-blocking",
       "milestone-parking", "loops", "for-each", "real-timers", "signals",
       "pause-gates", "incidents", "child-runs", "compensation",
-      "activities");
+      "activities", "decision-left-queued", "decision-rejections");
 
   /**
    * WHY: os históricos gravados com a forma de hoje da projeção. O
@@ -70,7 +76,8 @@ class RecordedHistoriesReplayTest {
   private static final List<String> CURRENT_SHAPE = List.of(
       "milestone-blocking", "milestone-parking", "loops", "for-each",
       "real-timers", "signals", "pause-gates", "incidents", "child-runs",
-      "compensation", "activities");
+      "compensation", "activities", "decision-left-queued",
+      "decision-rejections");
   private static final String PROJECT_ACTIVITY = "Project";
   private static final ObjectMapper JSON = new ObjectMapper();
 
