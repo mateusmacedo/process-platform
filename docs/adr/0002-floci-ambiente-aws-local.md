@@ -27,5 +27,5 @@ Queremos uma regra simples: **o que roda no ambiente local roda igual na AWS**.
 - **Ganhos**: um único comando (`pnpm nx up infra-local`) deixa o ambiente pronto e igual para todo mundo; configuração de serviço e de stage `local` é a mesma da nuvem, trocando só o endpoint e os valores.
 - **Custos**: exige Docker. O Floci monta `/var/run/docker.sock` para criar os containers de Lambda, o que equivale a acesso de root no host: use só em máquina de desenvolvimento.
 - **Limites da emulação**: nenhum emulador tem paridade total. Recurso que o Floci não suporta vira **aviso** no bootstrap, sem abortar. Diferenças descobertas devem ser registradas no [guia do ambiente local](../onboarding/local-aws-floci.md). Dois exemplos já conhecidos: o IAM não é aplicado (uma permissão faltando só aparece na AWS) e o CloudFormation aceita em silêncio recursos que o Floci não implementa. A validação final é na AWS, depois que o deploy existir (roadmap).
-- **Estado**: por padrão o armazenamento é persistente (volume `floci-data`). `pnpm nx reset infra-local` apaga o volume e recria tudo do zero.
+- **Estado**: por padrão o armazenamento é persistente (volume `floci-data`). `pnpm nx run infra-local:reset` apaga o volume e recria tudo do zero.
 - **Gatilho de revisão**: o Floci deixar de ser mantido, ou uma lacuna de paridade bloquear um serviço do roadmap.

@@ -22,7 +22,7 @@ Os dois candidatos mais fortes a servidor de mock foram testados em container em
 
 ## Decisão
 
-**Contrato.** O contrato é o [`apps/frontend/backoffice-mock/openapi.yaml`](../../apps/frontend/backoffice-mock/openapi.yaml) (OpenAPI 3.1), **por documento inteiro**: o painel lê o documento, altera no navegador e grava o documento inteiro de volta.
+**Contrato.** O contrato é o `apps/frontend/backoffice-mock/openapi.yaml` (OpenAPI 3.1), **por documento inteiro**: o painel lê o documento, altera no navegador e grava o documento inteiro de volta.
 
 - O quadro não está mais neste contrato: o `BoardDocument` em `/boards` saiu quando o quadro passou ao serviço `board`, que tem contrato próprio (`apps/backend/board/openapi/openapi.yaml`).
 - `ProcessDefinitionDocument` (`id`, `revision`, `schemaVersion`, `definition`) em `/process-definitions` e `/process-definitions/{id}`, com `GET`, `POST` e `PUT`. Não há `DELETE`, porque o catálogo só arquiva.
@@ -30,7 +30,7 @@ Os dois candidatos mais fortes a servidor de mock foram testados em container em
 - Toda recusa vem em Problem Details (`application/problem+json`): 400, 404, 412, 422, 428, 500 e 503. O `POST` com `id` repetido responde 422, porque o conjunto de erros não tem 409.
 - Os schemas seguem os tipos do painel e são abertos: aceitam campo a mais e só anotam `format`. Para a divergência aparecer mesmo assim, os testes validam os dados iniciais e as amostras também contra uma cópia fechada do contrato.
 
-**Mock.** O servidor é o **Mockoon CLI 9.10.0** em container, no projeto Nx `backoffice-mock` ([`apps/frontend/backoffice-mock`](../../apps/frontend/backoffice-mock/README.md)), com a imagem fixada por tag e digest e a porta 4010 publicada só em `127.0.0.1`. Ele fica fora do `infra/local`: é só HTTP, e o Floci segue como o único ambiente AWS virtualizado.
+**Mock.** O servidor é o **Mockoon CLI 9.10.0** em container, no projeto Nx `backoffice-mock` (`apps/frontend/backoffice-mock`), com a imagem fixada por tag e digest e a porta 4010 publicada só em `127.0.0.1`. Ele fica fora do `infra/local`: é só HTTP, e o Floci segue como o único ambiente AWS virtualizado.
 
 - O arquivo de ambiente do Mockoon é gerado a partir do contrato e dos dados iniciais; ninguém o edita à mão.
 - O mock valida o nível de cima do documento e exige a revisão gravada mais 1; sem isso, um cliente que não incrementa a revisão nunca receberia 412.

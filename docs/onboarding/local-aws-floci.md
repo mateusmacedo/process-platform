@@ -8,7 +8,7 @@ O Floci é o **único** ambiente AWS virtualizado do repositório ([ADR 0002](..
 pnpm nx up infra-local       # sobe o Floci e provisiona os recursos iniciais
 pnpm nx status infra-local   # containers e saúde
 pnpm nx down infra-local     # derruba (os dados ficam no volume)
-pnpm nx reset infra-local    # apaga o volume e recria do zero
+pnpm nx run infra-local:reset # apaga o volume e recria do zero
 ```
 
 - Endpoint: `http://localhost:4566`
@@ -159,7 +159,7 @@ O bootstrap executa, em ordem, todo script `infra/local/init/floci/NN-nome.sh` (
 | O bootstrap termina com avisos                            | O Floci não suporta algum recurso pedido.                                                    | Avisos não abortam. Leia a mensagem e, se o recurso for necessário, registre a lacuna.                                         |
 | O bootstrap termina com `ERRO` e código 1                 | Falha que não é recurso não suportado: rede, credencial ou valor inválido em `FLOCI_SEED_*`. | Leia as linhas `ERRO`: os demais seeds já rodaram. Corrija e rode `up` de novo (é idempotente).                                |
 | `ECONNREFUSED` ou `Could not connect to the endpoint URL` | O Floci não está de pé, ou o `AWS_ENDPOINT_URL` está errado.                                 | `pnpm nx status infra-local` e confira o endpoint `http://localhost:4566`.                                                     |
-| Recursos antigos ou estado estranho                       | O armazenamento é persistente entre execuções.                                               | `pnpm nx reset infra-local` apaga o volume e recria.                                                                           |
+| Recursos antigos ou estado estranho                       | O armazenamento é persistente entre execuções.                                               | `pnpm nx run infra-local:reset` apaga o volume e recria.                                                                       |
 | URL de fila (`QueueUrl`) com host inesperado              | `FLOCI_HOSTNAME` foi definido.                                                               | Deixe vazio para manter `localhost:4566`.                                                                                      |
 | Uma Lambda não alcança o Floci                            | Ela roda em container na rede `playground-floci`, e não no host.                             | Use o `AWS_ENDPOINT_URL` que o Floci entrega à função (`http://localhost.floci.io:4566`), e não um `localhost` fixo no código. |
 

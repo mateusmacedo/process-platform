@@ -136,7 +136,7 @@ infra/terraform/envs/<stage>/{bootstrap,platform,data,services,edge}
 apps/backend/<svc>/serverless.yml        (já existe para os serviços)
 ```
 
-No `envs/local`, o provider do Terraform aponta para o Floci. Hoje existem só `modules/*` (8 módulos) e `envs/local/{platform,services}`; o resto da árvore entra por gatilho ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)).
+No `envs/local`, o provider do Terraform aponta para o Floci. Hoje existem só `modules/*` (16 módulos) e `envs/local/{platform,data,temporal,services,backoffice}`; o resto da árvore (`bootstrap`, `edge` e os demais estágios) entra por gatilho ([ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md)).
 
 ## Destinos de deploy
 
