@@ -632,6 +632,50 @@ class InterpreterWorkflowTest {
     }
   }
 
+  /**
+   * Dois ramos: a tarefa "t" e o subprocesso "sp" com a tarefa "h", preso à
+   * exceção interruptiva "x", que leva ao Fim.
+   */
+  private static Graph personBesideASubprocessThatTheExceptionEnds() {
+    return graph(
+        List.of(node("s", NodeKind.START), RunGraphs.split("p", "a", "b"),
+            task("t"), RunGraphs.subprocess("sp", around(task("h"))),
+            RunGraphs.exception("x", "sp"), end("e1"), end("e2"), end("e3")),
+        List.of(link("s", "p"), link("p", "a", "t"), link("p", "b", "sp"),
+            link("t", "e1"), link("sp", "e2"), link("x", "e3")));
+  }
+
+  /**
+   * NOTE: o histórico deste cenário gravado antes da correção é o
+   * {@code decision-left-queued}, e o gravado com ela, o
+   * {@code decision-rejections}, ambos do {@link RecordedHistoriesReplayTest}.
+   */
+  @Test
+  void aDecisionOnItsWayWhenTheRunEndsIsRejectedAsClosed() {
+    try (WorkflowRig rig = WorkflowRig
+        .of(personBesideASubprocessThatTheExceptionEnds())) {
+      RunWorkflow workflow = rig.start("r-1", List.of());
+      List<Projection> first = List.of(rig.activities().nextProjection());
+      StepOpened t = openedIn(first, "t");
+      StepOpened h = openedIn(first, "sp/h");
+      rig.activities().holdProjections();
+      workflow.decide(complete("e-t", t.activation(), "t"));
+      rig.activities().awaitProjectionHeld();
+
+      workflow.decide(new DecisionInput("e-x", "r-1.sp", null, "sp",
+          DecisionInput.RAISE, List.of(), Map.of(), null, "x"));
+      workflow.decide(complete("e-h", h.activation(), "sp/h"));
+      rig.activities().releaseProjections();
+      RunView done = rig.stub("r-1").getResult(RunView.class);
+      rig.recordHistory("r-1", "decision-rejections");
+      Rejection rejected = rig.activities().nextRejection();
+
+      assertEquals(RunView.COMPLETED, done.status());
+      assertEquals(new Rejection(WORKSPACE, "r-1", "r-1." + h.activation(),
+          Decisions.RUN_CLOSED, null, "e-h", CORRELATION), rejected);
+    }
+  }
+
   @Test
   void runsTheVersionThatASubprocessCalls() {
     Node calling = node("sp", NodeKind.SUBPROCESS).with(NodeField.CALLED,

@@ -116,6 +116,12 @@ import io.temporal.workflow.Workflow;
  * {@link #SIGNALS}, a espera segue como tarefa de pessoa.
  *
  * <p>
+ * NOTE: a decisão aceita que fica na fila quando outro passo encerra a
+ * execução sai como recusa {@code run_closed}, como o sinal e a resolução. No
+ * histórico gravado antes do {@link #DECISION_REJECTIONS}, ela segue sem
+ * resposta.
+ *
+ * <p>
  * NOTE: a tarefa humana e a aprovação com a política de vencimento
  * {@code open-incident} (ADR 0043) não seguem o caminho de vencimento: a
  * tarefa sai como vencida e a etapa para num incidente, na mesma ativação,
@@ -249,6 +255,12 @@ public class InterpreterWorkflow implements RunWorkflow {
   private static final String ACTIVITY_ENDED = "/activity-ended-";
   private static final String NOT_STARTED = "A execução ainda não começou.";
   private static final String ALREADY_CLOSED = "A execução já foi encerrada.";
+
+  // WHY: a recusa da decisão que fica na fila quando outro passo encerra a
+  // execução muda os comandos do workflow; o histórico gravado antes dela
+  // (sem o marcador) segue sem responder a essa decisão no replay.
+  static final String DECISION_REJECTIONS = "decision-rejections";
+  private static final int WITH_DECISION_REJECTIONS = 1;
 
   private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);
   private final RunInterpreter interpreter = new RunInterpreter();
@@ -399,6 +411,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       abandonParked();
       rejectPendingSignals();
       rejectPendingResolutions();
+      rejectPendingDecisions();
       Workflow.await(Workflow::isEveryHandlerFinished);
       return view();
     } catch (TemporalFailure interrupted) {
@@ -939,6 +952,33 @@ public class InterpreterWorkflow implements RunWorkflow {
     for (ResolutionInput resolution : pending) {
       calls.rejectResolution(resolution, ResolutionInput.RUN_CLOSED, null);
     }
+  }
+
+  /**
+   * A decisão aceita que esperava na fila quando outro passo encerrou a
+   * execução sai como recusa da execução encerrada, como o sinal e a
+   * resolução. O marcador só é consultado com decisão na fila, para o
+   * histórico sem ela não ganhar o marcador.
+   */
+  private void rejectPendingDecisions() {
+    List<DecisionInput> pending = new ArrayList<>();
+    for (Pending waiting : queue) {
+      if (waiting instanceof Decided(var decision)) {
+        pending.add(decision);
+      }
+    }
+    if (pending.isEmpty() || !decisionRejectionsOn()) {
+      return;
+    }
+    queue.removeIf(Decided.class::isInstance);
+    for (DecisionInput decision : pending) {
+      calls.rejectDecision(decision, Decisions.RUN_CLOSED, null);
+    }
+  }
+
+  private static boolean decisionRejectionsOn() {
+    return Workflow.getVersion(DECISION_REJECTIONS, Workflow.DEFAULT_VERSION,
+        WITH_DECISION_REJECTIONS) >= WITH_DECISION_REJECTIONS;
   }
 
   private void handle(Pending pending) {
