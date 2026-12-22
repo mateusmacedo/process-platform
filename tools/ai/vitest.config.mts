@@ -18,7 +18,9 @@ export default defineConfig(() => ({
       enabled: process.env.VITEST_COVERAGE === '1',
       include: [
         'check-instructions.mjs',
+        'check-cli.mjs',
         'check-floci-only.mjs',
+        'check-legacy-name.mjs',
         'github/*.mjs',
         'hooks/*.mjs',
       ],

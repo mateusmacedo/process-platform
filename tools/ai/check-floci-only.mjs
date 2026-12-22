@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { isEntryPoint, report } from './check-cli.mjs';
 import { envWithoutRepositoryVars, systemGit } from './check-instructions.mjs';
 import { commandsIn, hostServerIn } from './hooks/bash-guard.mjs';
 
@@ -252,7 +253,10 @@ function byPath(left, right) {
   return left < right ? -1 : 1;
 }
 
-function listFiles(root, git) {
+// WHY: lista os arquivos novos, além dos versionados, para a rodada local
+// enxergar o que ainda não entrou num commit; `--exclude-standard` mantém de
+// fora o que o git ignora, como as worktrees internas e o `node_modules`.
+export function listFiles(root, git) {
   if (!git) return { error: 'git não encontrado nas pastas do sistema' };
   const result = spawnSync(
     git,
@@ -298,9 +302,6 @@ function problemsIn(root, file, kind) {
   return { scanned: 1, errors };
 }
 
-// WHY: lista os arquivos novos, além dos versionados, para a rodada local
-// enxergar o que ainda não entrou num commit; `--exclude-standard` mantém de
-// fora o que o git ignora, como as worktrees internas e o `node_modules`.
 export function checkFlociOnly({ root, git = systemGit() }) {
   const listed = listFiles(path.resolve(root), git);
   if (listed.error !== undefined) return { errors: [listed.error], scanned: 0 };
@@ -316,29 +317,11 @@ export function checkFlociOnly({ root, git = systemGit() }) {
   return { errors, scanned };
 }
 
-// Imprime o relatório e devolve o código de saída; quem sai do processo é a
-// entrada de linha de comando, abaixo.
-export function runCli({
-  root,
-  git,
-  log = console.log,
-  logError = console.error,
-}) {
-  const { errors, scanned } = checkFlociOnly({ root, git });
-  if (errors.length > 0) {
-    logError(`check-floci-only: ${errors.length} problema(s)\n`);
-    for (const error of errors) logError(`- ${error}`);
-    return 1;
-  }
-  log(`check-floci-only: ok (${scanned} arquivos conferidos)`);
-  return 0;
+export function runCli({ root, git, log, logError }) {
+  const result = checkFlociOnly({ root, git });
+  return report({ name: 'check-floci-only', ...result, log, logError });
 }
 
-const isEntryPoint =
-  process.argv[1] !== undefined &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-
-if (isEntryPoint) {
-  const code = runCli({ root: ROOT });
-  if (code !== 0) process.exit(code);
+if (isEntryPoint(import.meta.url)) {
+  process.exitCode = runCli({ root: ROOT });
 }
