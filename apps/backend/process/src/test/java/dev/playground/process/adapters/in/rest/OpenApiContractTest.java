@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -83,8 +84,13 @@ class OpenApiContractTest {
     List<String> refusals = OpenApiContract.of(file).refusals(PROCESS, 200,
         SUMMARY);
 
-    assertEquals(1, refusals.size(), refusals::toString);
-    assertTrue(refusals.get(0).startsWith("additionalProperties at /"),
+    assertEquals(2, refusals.size(), refusals::toString);
+    assertTrue(refusals.stream()
+        .anyMatch(refusal -> refusal.startsWith("additionalProperties at /")),
+        refusals::toString);
+    assertTrue(refusals.stream().anyMatch(
+        refusal -> refusal.startsWith("required at /")
+            && refusal.contains("title")),
         refusals::toString);
   }
 
@@ -100,6 +106,52 @@ class OpenApiContractTest {
     assertEquals(1, refusals.size(), refusals::toString);
     assertTrue(refusals.get(0).startsWith("type at /archived"),
         refusals::toString);
+  }
+
+  @Test
+  void refusesAResponseThatLeavesOutADeclaredField() throws IOException {
+    String withoutName = SUMMARY.replace("\"name\":\"Admissão\",", "");
+
+    List<String> refusals = OpenApiContract.versioned().refusals(PROCESS, 200,
+        withoutName);
+
+    assertEquals(1, refusals.size(), refusals::toString);
+    assertTrue(refusals.get(0).startsWith("required at /"),
+        refusals::toString);
+    assertTrue(refusals.get(0).contains("name"), refusals::toString);
+  }
+
+  @Test
+  void refusesAnEmptyResponse() throws IOException {
+    assertFalse(OpenApiContract.versioned().refusals(PROCESS, 200, "{}")
+        .isEmpty());
+  }
+
+  @Test
+  void acceptsAFieldTheServiceLeavesOutWhenItIsNull() throws IOException {
+    String withoutFields = """
+        {"error":{"code":"not_found","message":"Processo não encontrado",\
+        "requestId":"r-1"}}""";
+
+    assertEquals(List.of(), OpenApiContract.versioned().refusals(PROCESS, 404,
+        withoutFields));
+  }
+
+  @Test
+  void namesOnlyOmittedPropertiesThatTheContractStillDeclares()
+      throws IOException {
+    JsonNode schemas = OpenApiContract.versionedFile().path("components")
+        .path("schemas");
+
+    for (Map.Entry<String, Set<String>> omitted : OpenApiContract
+        .omittedWhenNull().entrySet()) {
+      JsonNode properties = schemas.path(omitted.getKey()).path("properties");
+      for (String property : omitted.getValue()) {
+        assertTrue(properties.has(property),
+            () -> omitted.getKey() + "." + property
+                + " is not in the contract anymore");
+      }
+    }
   }
 
   @Test
