@@ -47,7 +47,17 @@ const WRAPPERS = new Set([
   'nohup',
 ]);
 const WRAPPERS_WITH_ARGUMENT = new Set(['timeout', 'flock']);
-const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash']);
+const SHELLS = new Set([
+  'sh',
+  'bash',
+  'zsh',
+  'dash',
+  'ksh',
+  'fish',
+  'csh',
+  'tcsh',
+  'su',
+]);
 const SHELL_READERS = new Set(['eval', 'source', '.', 'xargs', 'heavy-run']);
 const HEREDOC_OPENING =
   /(?<!<)<<(-?)[ \t]*(?:'([^'\n]+)'|"([^"\n]+)"|\\([^\s;&|()<>]+))/;
@@ -220,23 +230,40 @@ function closingLineOf(lines, from, { delimiter, indented }) {
   return lines.findIndex((line, index) => index >= from && closes(line));
 }
 
+function endsWithLineContinuation(line) {
+  const trailingBackslashes = /\\*$/.exec(line)[0].length;
+  return trailingBackslashes % 2 === 1;
+}
+
+function lastPhysicalLineOf(lines, first) {
+  let last = first;
+  while (last < lines.length - 1 && endsWithLineContinuation(lines[last])) {
+    last += 1;
+  }
+  return last;
+}
+
 /**
  * WHY: o corpo de um heredoc com delimitador entre aspas é texto, mas o
- * `tokenize` o leria como comandos. Só sai com a linha de fechamento presente
- * (um `<<'X'` citado numa string não apaga o resto) e sem um shell na linha
- * (`sudo bash <<'X'`, `cat <<'X' | bash`) nem pipe que segue na linha de baixo.
- * Sem aspas o corpo fica: a crase e o `$()` executam de verdade.
+ * `tokenize` o leria como comandos. O corpo só sai com a linha de fechamento
+ * presente e sem um shell na linha lógica (as linhas ligadas por `\`, como o
+ * shell as lê) nem pipe que segue na linha de baixo. Sem aspas o corpo fica: a
+ * crase e o `$()` executam de verdade. Limites aceitos: um `<<'X'` dentro de
+ * uma string, com a linha de fechamento adiante, também apaga o corpo, e um
+ * leitor fora da lista (`sudo -s`, `exec $SHELL`, `ssh`) o deixa escapar.
  */
 function withoutQuotedHeredocBodies(text) {
   const lines = text.split('\n');
   const kept = [];
   let index = 0;
   while (index < lines.length) {
-    const line = lines[index];
-    kept.push(line);
-    index += 1;
-    const heredoc = quotedHeredocOn(line);
-    if (heredoc === null || readsShellFrom(line)) continue;
+    const last = lastPhysicalLineOf(lines, index);
+    const physicalLines = lines.slice(index, last + 1);
+    const logicalLine = physicalLines.join('\n');
+    kept.push(...physicalLines);
+    index = last + 1;
+    const heredoc = quotedHeredocOn(logicalLine);
+    if (heredoc === null || readsShellFrom(logicalLine)) continue;
     const closing = closingLineOf(lines, index, heredoc);
     if (closing >= 0) index = closing + 1;
   }
