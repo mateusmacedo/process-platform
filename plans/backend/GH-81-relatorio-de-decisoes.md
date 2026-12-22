@@ -276,3 +276,9 @@ Substitui a frase "Movido para {coluna} pelo marco" da entrada de 00:21 (que fic
 - **Aviso de act do `PeopleScreen`**: `people-screen.spec.tsx` imprime "not wrapped in act" na rodada; não é desta entrega.
 - **`skill-go`**: comentário no corpo de `main` (`SKILL.md:80-81`), código comentado (`:129`) e `references/erros-context-concorrencia.md:26`.
 - **E2E**: rodar `connections.spec.ts` (mudou) e `access-admin.spec.ts` (criar espaço agora relê a sessão).
+
+### A conferência visual do `xychart-beta` (22/12/2026, 02:21)
+
+- **Questão**: o `docs/guides/github.md:133` dizia que a confirmação de que o `xychart-beta` renderiza só viria com a primeira publicação, e a implementação deixou a frase como estava, porque afirmar sem ver seria inventar.
+- **Opções**: 1) abrir a issue #38 num navegador e trocar a frase pelo fato, com a data; ganha: o guia passa a dizer o que foi visto; 2) deixar a frase; perde: o guia segue com uma dúvida que já tem resposta.
+- **Escolhida**: 1, por quem orquestrou o lote. A página da #38 tem nove iframes do renderizador de Mermaid do GitHub (`viewscreen.githubusercontent.com/markdown/mermaid`), e o primeiro mostra "Entregas por semana" com as barras. **Fonte**: a página pública da issue #38, aberta pelo Playwright em 22/12/2026.
