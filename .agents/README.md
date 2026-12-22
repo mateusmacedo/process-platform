@@ -13,7 +13,7 @@ As instruções de IA deste monorepo são organizadas por **escopo** ([ADR 0012]
 <escopo>/.claude/skills/skill-<nome> -> ../../.agents/skills/skill-<nome>   (um por skill)
 ```
 
-Só a raiz tem `.agents/agents/` (e o symlink `.claude/agents -> ../.agents/agents`): o Claude Code não descobre agentes em subpasta. Um escopo sem rules ou skills tem só o `AGENTS.md` e o `CLAUDE.md`.
+Só a raiz tem `.agents/agents/` (e o symlink `.claude/agents -> ../.agents/agents`): o Claude Code não descobre agentes em subpasta. Só a raiz tem também o `.agents/rules/ephemeral-refs.yml`, a configuração do hook de higiene de referências efêmeras (a allowlist dos arquivos que podem citar `plans/`); o `check-instructions.mjs` lê só os `.md` de `rules/`. Um escopo sem rules ou skills tem só o `AGENTS.md` e o `CLAUDE.md`.
 
 ## Como o Claude Code carrega
 
