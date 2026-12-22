@@ -12,7 +12,7 @@
         "parallel": false,
         "commands": [
           "FLOCI_ECS_HOST_VOLUME_ROOTS=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\" docker compose up -d --wait --remove-orphans floci",
-          "docker compose run --rm -T floci-bootstrap"
+          "docker compose run --rm --no-deps -T floci-bootstrap"
         ]
       }
     },
@@ -39,7 +39,7 @@
           "docker ps -aq --filter label=floci_namespace=process-platform | xargs -r docker rm -f",
           "docker volume ls -q | grep '^floci-aws-process-platform-' | xargs -r docker volume rm",
           "FLOCI_ECS_HOST_VOLUME_ROOTS=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\" docker compose up -d --wait floci",
-          "docker compose run --rm -T floci-bootstrap"
+          "docker compose run --rm --no-deps -T floci-bootstrap"
         ]
       }
     },

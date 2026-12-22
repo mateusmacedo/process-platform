@@ -32,7 +32,7 @@ pnpm nx up infra-local
 O target `up` faz duas coisas, em ordem:
 
 1. `docker compose up -d --wait floci`: sobe o emulador e espera ele ficar saudável.
-2. `docker compose run --rm -T floci-bootstrap`: roda o bootstrap, que cria os recursos iniciais e termina.
+2. `docker compose run --rm --no-deps -T floci-bootstrap`: roda o bootstrap, que cria os recursos iniciais e termina.
 
 Rodar `up` de novo é seguro: o bootstrap é **idempotente**. Recurso que já existe só é registrado no log, e o redrive e o tempo de visibilidade das filas são sincronizados.
 
