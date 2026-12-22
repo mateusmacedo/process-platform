@@ -4,7 +4,7 @@ Os esquemas das mensagens entre os serviços (comandos, eventos e atividades), e
 
 Mora aqui também o catálogo das atividades automáticas ([ADR 0044](../../docs/adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)), uma entrada imutável por versão de atividade, que o `process` serve e o worker Go embute.
 
-Moram aqui também os casos de conformidade do dialeto de expressões CEL ([ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md)), que o painel e o serviço `process` rodam para provar que calculam igual.
+Moram aqui também os casos de conformidade do dialeto de expressões CEL ([ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md)), que o JUnit do `process-cel` roda contra o avaliador do backend; o painel não avalia CEL.
 
 Projeto Nx `contracts` (tags `type:lib` e `scope:shared`), criado pelo gerador `@nx/js:library`. O que ele entrega são os arquivos JSON; o `build` (`tsc`) só compila a conferência em `dist/`, que o `validate` roda.
 

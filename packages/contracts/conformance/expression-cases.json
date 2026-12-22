@@ -1,5 +1,5 @@
 {
-  "description": "Casos de conformidade do dialeto CEL das expressões do processo (ADR 0019). Cada implementação (o adaptador do painel, em TypeScript, e o do serviço process, em Java) roda todos e precisa chegar ao mesmo resultado. Os dados podem ser listas de números ou de textos (ADR 0041), e a lista vazia fica ausente. Em evaluate, result.ok diz se a expressão foi calculada, value traz o resultado (todo número é decimal, inclusive o tamanho e cada número de uma lista) e message, quando existe, é o texto em PT-BR que as duas implementações produzem igual. Em check, result.ok diz se a escrita confere e references traz os caminhos dos dados lidos, sem repetição e na ordem em que aparecem.",
+  "description": "Casos de conformidade do dialeto CEL das expressões do processo (ADR 0019). O adaptador do serviço process, em Java (o CelExpressionEngine), roda todos e precisa chegar ao resultado de cada caso; o painel não avalia CEL. Os dados podem ser listas de números ou de textos (ADR 0041), e a lista vazia fica ausente. Em evaluate, result.ok diz se a expressão foi calculada, value traz o resultado (todo número é decimal, inclusive o tamanho e cada número de uma lista) e message, quando existe, é o texto em PT-BR que o adaptador produz. Em check, result.ok diz se a escrita confere e references traz os caminhos dos dados lidos, sem repetição e na ordem em que aparecem.",
   "scope": {
     "etapas": {
       "pedido": {
@@ -327,6 +327,16 @@
       "name": "recusa o acesso por posição, que não faz parte do dialeto",
       "expression": "etapas.compras.itens[0] > 5",
       "result": { "ok": false }
+    },
+    {
+      "name": "escreve um dado numérico como decimal ao convertê-lo em texto",
+      "expression": "string(etapas.pedido.quantidade)",
+      "result": { "ok": true, "value": "3.0" }
+    },
+    {
+      "name": "escreve o inteiro quando o dado numérico passa por int antes do texto",
+      "expression": "string(int(etapas.pedido.quantidade))",
+      "result": { "ok": true, "value": "3" }
     }
   ],
   "check": [
