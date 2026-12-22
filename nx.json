@@ -190,7 +190,8 @@
           "production",
           "^production",
           { "env": "NEXT_PUBLIC_APP_NAME" },
-          { "env": "NEXT_PUBLIC_STAGE" }
+          { "env": "NEXT_PUBLIC_STAGE" },
+          { "env": "BFF_URL" }
         ]
       },
       {
