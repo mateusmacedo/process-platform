@@ -322,8 +322,10 @@ describe('AnalysisStep', () => {
     fireEvent.click(screen.getByLabelText(/Entendo/));
     fireEvent.click(screen.getByRole('button', { name: 'Migrar 1 execução' }));
 
-    expect(await screen.findByText(/A análise ficou vencida/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Reanalisar' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Reanalisar' }),
+    ).toBeTruthy();
+    expect(screen.getByText(/A análise ficou vencida/)).toBeTruthy();
   });
 
   it('sai do relatório para o acompanhamento depois de confirmar o lote', async () => {
