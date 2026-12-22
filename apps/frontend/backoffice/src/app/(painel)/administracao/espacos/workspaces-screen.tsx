@@ -28,11 +28,15 @@ export function WorkspacesScreen({
 }: Readonly<WorkspacesScreenProps>) {
   const session = useSession();
   const list = useWorkspaceList(api);
+  const reloadAfterCreate = () => {
+    list.reload();
+    session.recheck?.();
+  };
 
   return (
     <>
       {session.platformAdmin && (
-        <NewWorkspaceForm api={api} onCreated={list.reload} />
+        <NewWorkspaceForm api={api} onCreated={reloadAfterCreate} />
       )}
       <WorkspaceList
         busy={list.busy}

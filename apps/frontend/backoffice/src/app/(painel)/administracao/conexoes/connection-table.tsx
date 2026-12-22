@@ -4,11 +4,24 @@ import type { ConnectionData } from '@/shared/api/connection-contract';
 
 import { CONNECTION_TYPE_LABELS } from './connection-form-fields';
 
+const NOT_APPLICABLE = 'Não se aplica';
+const ANY_RECIPIENT = 'Qualquer destinatário';
+
 function secretText(connection: ConnectionData): string {
   if (connection.type !== 'http') {
-    return 'Não se aplica';
+    return NOT_APPLICABLE;
   }
   return connection.secretConfigured ? 'Configurado' : 'Não configurado';
+}
+
+function domainsText(connection: ConnectionData): string {
+  if (connection.type !== 'email') {
+    return NOT_APPLICABLE;
+  }
+  if (connection.allowedRecipientDomains.length === 0) {
+    return ANY_RECIPIENT;
+  }
+  return connection.allowedRecipientDomains.join(', ');
 }
 
 export interface ConnectionTableProps {
@@ -17,7 +30,7 @@ export interface ConnectionTableProps {
   readonly onRemove: (connection: ConnectionData) => void;
 }
 
-/** Tabela das conexões do espaço: nome, tipo, destino, capacidade e se há segredo, nunca o valor dele. */
+/** Tabela das conexões do espaço: nome, tipo, destino, capacidade, chamadas por minuto, domínios dos destinatários e se há segredo, nunca o valor dele. */
 export function ConnectionTable({
   connections,
   onEdit,
@@ -33,6 +46,8 @@ export function ConnectionTable({
             <th scope="col">Tipo</th>
             <th scope="col">Destino</th>
             <th scope="col">Capacidade</th>
+            <th scope="col">Chamadas por minuto</th>
+            <th scope="col">Domínios</th>
             <th scope="col">Segredo</th>
             <th scope="col">
               <span className="visually-hidden">Ações</span>
@@ -46,6 +61,8 @@ export function ConnectionTable({
               <td>{CONNECTION_TYPE_LABELS[connection.type]}</td>
               <td className="text-break">{connection.destination}</td>
               <td>{connection.capacity}</td>
+              <td>{connection.ratePerMinute}</td>
+              <td className="text-break">{domainsText(connection)}</td>
               <td>{secretText(connection)}</td>
               <td className="text-nowrap">
                 <CButton

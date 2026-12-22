@@ -98,7 +98,7 @@ function SearchResults({
           type="button"
           variant="ghost"
         >
-          Mostrar mais
+          Carregar mais
         </CButton>
       )}
     </div>

@@ -248,6 +248,17 @@ function runSwappedText(body: UnknownRecord): string {
   return `A migração da execução foi recusada: ${cause}.`;
 }
 
+function milestoneAnsweredText({ body, names }: FactContext): string {
+  const lane = laneName({ body, key: 'columnId', names });
+  const milestone = text({ body, key: 'milestone' });
+  if (text({ body, key: 'result' }) !== 'refused') {
+    return `Movido para ${lane} pelo marco "${milestone}".`;
+  }
+  const reason = milestoneRefusalText(text({ body, key: 'reason' }));
+  const refusal = `O marco "${milestone}" não levou o cartão para ${lane}`;
+  return reason ? `${refusal}: ${reason}.` : `${refusal}.`;
+}
+
 type FactWriter = (fact: FactContext) => string;
 
 /** A frase de cada tipo de fato do histórico do card, pelo nome do contrato. */
@@ -268,6 +279,8 @@ const FACT_WRITERS: Readonly<Record<string, FactWriter>> = {
   'card.capacity-wait-retried.v1': (fact) =>
     `A espera por vaga em ${waitLane(fact)} voltou à fila, com prazo novo.`,
   'card.capacity-wait-ended.v1': waitEndedText,
+  'run.start-requested.v1': () => 'Execução do processo solicitada.',
+  'card.milestone-applied.v1': milestoneAnsweredText,
   'card.type-changed.v1': typeText,
   'card.type-cleared.v1': () => `Tipo alterado para ${DEFAULT_TYPE_NAME}.`,
   'card.fields-changed.v1': fieldsText,

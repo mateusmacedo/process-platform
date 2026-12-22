@@ -55,6 +55,44 @@ describe('ConnectionsScreen', () => {
     expect(within(third).getByText('Não se aplica')).toBeTruthy();
   });
 
+  it('mostra as chamadas por minuto e os domínios que a conexão de e-mail aceita', async () => {
+    const connections = fakeConnectionApi([
+      fakeConnection({ connectionId: 'c-1', ratePerMinute: 120 }),
+      fakeConnection({
+        connectionId: 'c-3',
+        name: 'Avisos',
+        type: 'email',
+        destination: 'avisos@exemplo.com',
+        allowedRecipientDomains: ['exemplo.com', 'parceiro.com.br'],
+      }),
+      fakeConnection({
+        connectionId: 'c-4',
+        name: 'Todos',
+        type: 'email',
+        destination: 'todos@exemplo.com',
+      }),
+    ]);
+    renderConnections({ connections });
+
+    const table = await screen.findByRole('table', {
+      name: 'Conexões do espaço',
+    });
+
+    const headers = within(table).getAllByRole('columnheader');
+    expect(headers.slice(3, 6).map((header) => header.textContent)).toEqual([
+      'Capacidade',
+      'Chamadas por minuto',
+      'Domínios',
+    ]);
+    const [, http, restricted, open] = within(table).getAllByRole('row');
+    expect(within(http).getByText('120')).toBeTruthy();
+    expect(within(http).getByText('Não se aplica')).toBeTruthy();
+    expect(
+      within(restricted).getByText('exemplo.com, parceiro.com.br'),
+    ).toBeTruthy();
+    expect(within(open).getByText('Qualquer destinatário')).toBeTruthy();
+  });
+
   it('pede só as conexões do workspace ativo', async () => {
     const connections = fakeConnectionApi([HTTP_WITH_SECRET]);
     const list = vi.spyOn(connections, 'listConnections');

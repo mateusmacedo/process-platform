@@ -189,6 +189,29 @@ describe('WorkspacesScreen', () => {
     ).toBe('');
   });
 
+  it('relê a sessão depois de criar, para o seletor de espaço mostrar o novo', async () => {
+    const recheck = vi.fn();
+    const workspaces = vi
+      .fn()
+      .mockResolvedValueOnce(pageOf([LEGAL]))
+      .mockResolvedValueOnce(pageOf([LEGAL, SALES]));
+    render(
+      <AdminProviders session={sessionWith({ platformAdmin: true, recheck })}>
+        <WorkspacesScreen api={fakeAccessApi({ workspaces })} />
+      </AdminProviders>,
+    );
+    await screen.findByRole('link', { name: 'Jurídico' });
+    expect(recheck).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Novo espaço de trabalho'), {
+      target: { value: 'Vendas' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Criar' }));
+
+    expect(await screen.findByRole('link', { name: 'Vendas' })).toBeTruthy();
+    expect(recheck).toHaveBeenCalledTimes(1);
+  });
+
   it('ao recarregar, descarta a página seguinte que ainda estava a caminho', async () => {
     let answerMore: (page: ApiResult<WorkspacesPageBody>) => void = () => {};
     const workspaces = vi
@@ -244,13 +267,14 @@ describe('WorkspacesScreen', () => {
     );
   });
 
-  it('não envia o formulário com o nome em branco', () => {
+  it('não envia o formulário com o nome em branco', async () => {
     const api = fakeAccessApi();
     render(
       <AdminProviders session={sessionWith({ platformAdmin: true })}>
         <WorkspacesScreen api={api} />
       </AdminProviders>,
     );
+    await screen.findByRole('link', { name: 'Jurídico' });
 
     fireEvent.submit(screen.getByLabelText('Novo espaço de trabalho'));
 
@@ -259,7 +283,11 @@ describe('WorkspacesScreen', () => {
 });
 
 describe('WorkspacesPage', () => {
-  it('tem o título da página', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('tem o título da página', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('{"items":[]}', { status: 200 })),
@@ -274,6 +302,8 @@ describe('WorkspacesPage', () => {
     expect(
       screen.getByRole('heading', { name: 'Espaços de trabalho' }),
     ).toBeTruthy();
-    vi.unstubAllGlobals();
+    expect(
+      await screen.findByText('Nenhum espaço de trabalho ainda.'),
+    ).toBeTruthy();
   });
 });

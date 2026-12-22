@@ -173,7 +173,7 @@ function FoundPeople({
           {search.busy && (
             <CSpinner aria-hidden="true" className="me-2" size="sm" />
           )}
-          Mostrar mais
+          Carregar mais
         </CButton>
       )}
     </>

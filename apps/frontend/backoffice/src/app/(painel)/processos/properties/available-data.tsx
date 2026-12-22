@@ -120,6 +120,12 @@ export function AvailableData({
           </ul>
         </div>
       ))}
+      {offering.length > 0 ? (
+        <p className="small text-body-secondary mt-2 mb-0">
+          Todo número é decimal: <code>string(dado)</code> escreve 3.0, e{' '}
+          <code>string(int(dado))</code> escreve 3.
+        </p>
+      ) : null}
     </details>
   );
 }
