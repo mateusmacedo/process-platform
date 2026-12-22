@@ -66,6 +66,8 @@ test.describe('Conexões', () => {
       'HTTP',
       'https://erp.exemplo.com',
       '3',
+      '60',
+      'Não se aplica',
       'Configurado',
       /Editar/,
     ]);
