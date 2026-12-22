@@ -70,6 +70,7 @@ const pullRequests = [
     mergeCommit: 'b',
   }),
   pr(3, {
+    labels: ['Feature', 'area:ci'],
     createdAt: '2026-12-01T00:00:00Z',
     mergedAt: '2026-12-02T12:00:00Z',
     firstCommitAt: '2026-12-01T00:00:00Z',
@@ -78,6 +79,7 @@ const pullRequests = [
   pr(4, {
     title: 'fix(x): [GH-4] correction',
     branch: 'fix/GH-4-correction',
+    labels: ['Bug', 'area:ci'],
     createdAt: '2026-12-02T20:00:00Z',
     mergedAt: '2026-12-03T12:00:00Z',
     firstCommitAt: '2026-12-02T12:00:00Z',
@@ -217,9 +219,13 @@ describe('changeFailureRate', () => {
       ...data,
       mainRuns: [],
       pullRequests: [
-        pr(1, { mergedAt: '2026-11-24T12:00:00Z' }),
+        pr(1, {
+          labels: ['Feature', 'area:ci'],
+          mergedAt: '2026-11-24T12:00:00Z',
+        }),
         pr(2, {
           title: 'fix(x): [GH-2] late',
+          labels: ['Bug', 'area:ci'],
           mergedAt: '2026-12-07T12:00:00Z',
         }),
       ],
@@ -227,6 +233,61 @@ describe('changeFailureRate', () => {
 
     expect(result.failed).toBe(0);
     expect(result.overall).toBe(0);
+  });
+
+  it.each([
+    [
+      'o antecessor só de documentação',
+      ['Docs', 'area:ci'],
+      ['Bug', 'area:ci'],
+    ],
+    [
+      'um antecessor sem área em comum com a correção',
+      ['Feature', 'area:tooling'],
+      ['Bug', 'area:ci'],
+    ],
+    [
+      'só a área docs em comum',
+      ['Feature', 'area:ci', 'area:docs'],
+      ['Bug', 'area:tooling', 'area:docs'],
+    ],
+    ['um antecessor sem nenhuma área', ['Feature'], ['Bug', 'area:ci']],
+    ['uma correção sem nenhuma área', ['Feature', 'area:ci'], ['Bug']],
+  ])('não conta o merge seguido de correção: %s', (_case, before, after) => {
+    const result = changeFailureRate({
+      ...data,
+      mainRuns: [],
+      pullRequests: [
+        pr(1, { labels: before, mergedAt: '2026-12-01T12:00:00Z' }),
+        pr(2, {
+          title: 'fix(x): [GH-2] correction',
+          labels: after,
+          mergedAt: '2026-12-02T12:00:00Z',
+        }),
+      ],
+    });
+
+    expect(result.failedNumbers).toEqual([]);
+  });
+
+  it('conta o merge seguido de correção com uma área de código em comum', () => {
+    const result = changeFailureRate({
+      ...data,
+      mainRuns: [],
+      pullRequests: [
+        pr(1, {
+          labels: ['Feature', 'area:ci', 'area:tooling', 'area:docs'],
+          mergedAt: '2026-12-01T12:00:00Z',
+        }),
+        pr(2, {
+          title: 'fix(x): [GH-2] correction',
+          labels: ['Bug', 'area:tooling', 'area:docs'],
+          mergedAt: '2026-12-02T12:00:00Z',
+        }),
+      ],
+    });
+
+    expect(result.failedNumbers).toEqual([1]);
   });
 
   it('devolve taxa nula sem merges', () => {

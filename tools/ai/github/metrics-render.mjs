@@ -133,7 +133,7 @@ function failureSection(metrics) {
     '### Taxa de falha de mudança',
     sourceAndFormula(
       'PRs mesclados na `main` e o run do workflow `CI` no commit do merge (check suite, GraphQL).',
-      `merges com falha divididos pelos merges, em %. O merge conta como falha quando o \`CI\` do commit dele na \`main\` termina em falha, ou quando o merge seguinte, em até ${FOLLOW_UP_DAYS} dias, é uma correção (label \`Bug\`, ou branch ou título começando por \`fix\` ou \`revert\`). Cada merge conta uma vez.`,
+      `merges com falha divididos pelos merges, em %. O merge conta como falha quando o \`CI\` do commit dele na \`main\` termina em falha, ou quando o merge seguinte, em até ${FOLLOW_UP_DAYS} dias, é uma correção (label \`Bug\`, ou branch ou título começando por \`fix\` ou \`revert\`) com ao menos uma \`area:*\` em comum com ele, sem contar \`area:docs\`; o PR só de documentação (label \`Docs\`) não conta por esse caminho. Cada merge conta uma vez.`,
     ),
     weeklyChart(metrics, {
       title: 'Taxa de falha de mudança',

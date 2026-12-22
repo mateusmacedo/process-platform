@@ -96,12 +96,12 @@ O repositório mede o próprio fluxo de trabalho com as três referências mais 
 
 As equivalências com o DORA clássico, sem deploy:
 
-| Métrica DORA              | No DORA                      | Aqui                                                                                                                                           |
-| ------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frequência de implantação | Deploys em produção          | Merges na `main` e releases por semana                                                                                                         |
-| Lead time para mudanças   | Commit até a produção        | Primeiro commit do PR até o merge na `main`                                                                                                    |
-| Taxa de falha de mudança  | Deploys que causam incidente | Merges cujo CI na `main` terminou em falha, ou seguidos, em até 7 dias, de um PR de correção (label `Bug`, branch ou título `fix` ou `revert`) |
-| Tempo de restauração      | Incidente até a restauração  | Issue `Bug` aberta até fechada, e `main` vermelha até a próxima verde                                                                          |
+| Métrica DORA              | No DORA                      | Aqui                                                                                                                                                                                                                                           |
+| ------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frequência de implantação | Deploys em produção          | Merges na `main` e releases por semana                                                                                                                                                                                                         |
+| Lead time para mudanças   | Commit até a produção        | Primeiro commit do PR até o merge na `main`                                                                                                                                                                                                    |
+| Taxa de falha de mudança  | Deploys que causam incidente | Merges cujo CI na `main` terminou em falha, ou seguidos, em até 7 dias, de um PR de correção (label `Bug`, branch ou título `fix` ou `revert`) com `area:*` em comum, sem contar `area:docs`; o PR só de documentação (label `Docs`) não conta |
+| Tempo de restauração      | Incidente até a restauração  | Issue `Bug` aberta até fechada, e `main` vermelha até a próxima verde                                                                                                                                                                          |
 
 ### Relatório semanal
 
