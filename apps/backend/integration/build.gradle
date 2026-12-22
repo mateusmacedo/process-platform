@@ -76,6 +76,7 @@ tasks.register('flociTest', Test) {
   }
   systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
   systemProperty 'quarkus.jacoco.enabled', 'false'
+  systemProperty 'floci.available', 'true'
   jacoco {
     enabled = false
   }
