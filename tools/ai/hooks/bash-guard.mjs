@@ -231,7 +231,10 @@ function closingLineOf(lines, from, { delimiter, indented }) {
 }
 
 function endsWithLineContinuation(line) {
-  const trailingBackslashes = /\\*$/.exec(line)[0].length;
+  let trailingBackslashes = 0;
+  while (line[line.length - 1 - trailingBackslashes] === '\\') {
+    trailingBackslashes += 1;
+  }
   return trailingBackslashes % 2 === 1;
 }
 
