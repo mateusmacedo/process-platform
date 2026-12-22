@@ -4,7 +4,7 @@ Estado: implementada, em validação | Issue: [#80](https://github.com/mateusmac
 
 ## Objetivo
 
-Remover as cópias de código que o Escoteiro apontou e dividir os 10 arquivos acima de ~300 linhas, sem mudar comportamento: os testes existentes passam sem alteração de asserção.
+Remover as cópias de código que o Escoteiro apontou e dividir os 10 arquivos acima de ~300 linhas, sem mudar comportamento, salvo a categoria do log do laço do stream (escopo 3): os testes existentes passam sem alteração de asserção.
 
 ## Estado atual (com evidência)
 
@@ -19,7 +19,7 @@ Remover as cópias de código que o Escoteiro apontou e dividir os 10 arquivos a
 
 1. Constante única `SESSION_EXPIRED_MESSAGE` em `shared/api/api-result.ts`, usada pelos 10 arquivos.
 2. Comparador único da ordem por nome do `access`, no domínio (`Workspace`), usado pelo caso de uso, pela tabela e pelos dois repositórios de teste.
-3. Código comum dos `StreamHandler` na lib `packages/outbox`: `StreamRecord`, `StreamChanges` e `StreamBatch`, sem bean, e um `StreamHandler` fino por consumer (`run`, `task` e `board`).
+3. Código comum dos `StreamHandler` na lib `packages/outbox`: `StreamRecord`, `StreamChanges` e `StreamBatch`, sem bean, e um `StreamHandler` fino por consumer (`run`, `task` e `board`). A única mudança observável é a categoria do logger do laço, que passa de `dev.playground.<serviço>.consumer.adapters.in.stream.StreamHandler` para `dev.playground.outbox.StreamBatch`; quem filtra log por essa categoria deixa de casar. Os textos (`Stream batch handled` e `Stream record failed`), o timeout de 20 s, a parada na primeira falha, o `batchItemFailures` e o MDC continuam iguais.
 4. Auxiliar de cópia do `ProcessRun`: `withSteps` e `closedAs` no lugar das seis cópias montadas à mão.
 5. Divisão dos 10 arquivos, sem barrel, com mão única de import; o spec do catálogo de blocos e o dos leitores do `run` seguem o nome do módulo.
 6. `metrics.go`: as duas cópias ficam, com o motivo registrado no relatório (decisão 7 do mantenedor); nenhum arquivo Go muda.
