@@ -30,6 +30,7 @@ import dev.playground.board.core.domain.model.BoardId;
 import dev.playground.board.core.domain.model.CardId;
 import dev.playground.board.core.domain.model.ColumnId;
 import dev.playground.board.core.domain.model.WorkspaceId;
+import dev.playground.outbox.StreamRecord;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.groups.UniAwait;
 
@@ -68,8 +69,8 @@ class OutboxFactsTest {
     image.putObject(attribute).put("S", value);
   }
 
-  private static ChangeRecord inserted(JsonNode image) {
-    return new ChangeRecord("100", "INSERT", image);
+  private static StreamRecord inserted(JsonNode image) {
+    return new StreamRecord("100", "INSERT", image);
   }
 
   private static String moved(String from, String to) {
@@ -77,7 +78,7 @@ class OutboxFactsTest {
         + "\",\"position\":\"a1\"}";
   }
 
-  private void apply(ChangeRecord change) {
+  private void apply(StreamRecord change) {
     assertNull(facts.apply(change).await().atMost(TIMEOUT));
   }
 
@@ -119,7 +120,7 @@ class OutboxFactsTest {
 
   @Test
   void ignoresWhatIsNotTheInsertOfAFactThePolicyFollows() {
-    apply(new ChangeRecord("101", "MODIFY",
+    apply(new StreamRecord("101", "MODIFY",
         outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
     ObjectNode card = outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"));
     text(card, "sk", "CARD");
@@ -220,7 +221,7 @@ class OutboxFactsTest {
     when(admit.execute(any())).thenReturn(Uni.createFrom()
         .failure(new IllegalStateException("tabela fora do ar")));
 
-    ChangeRecord change = inserted(
+    StreamRecord change = inserted(
         outbox(OutboxFacts.MOVED, moved("c-doing", "c-done")));
     UniAwait<Void> applying = facts.apply(change).await();
 

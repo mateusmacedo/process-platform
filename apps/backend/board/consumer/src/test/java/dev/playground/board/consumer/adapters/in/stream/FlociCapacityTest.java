@@ -86,6 +86,7 @@ import dev.playground.board.persistence.DynamoCards;
 import dev.playground.board.persistence.DynamoColumns;
 import dev.playground.board.persistence.DynamoReceipts;
 import dev.playground.board.persistence.TableName;
+import dev.playground.outbox.StreamRecord;
 import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -108,7 +109,7 @@ import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
  * <p>
  * WHY: os registros do stream são montados com os itens da outbox, e não
  * lidos do stream, para as duas admissões começarem juntas; a leitura do
- * stream já é provada pelo {@code FlociFollowChildrenTest}. Um JUnit sem
+ * stream já é provada pelo {@code FlociParentFollowsChildrenTest}. Um JUnit sem
  * {@code @QuarkusTest}, porque o consumidor só tem o runtime da Lambda.
  */
 @Tag("floci")
@@ -207,7 +208,7 @@ class FlociCapacityTest {
     long revisionBefore = column(contracts, contracts.analysis()).revision()
         .value();
     leaveTogether(contracts);
-    List<ChangeRecord> departures = departuresFrom(contracts);
+    List<StreamRecord> departures = departuresFrom(contracts);
 
     admitTogether(departures);
     admitTogether(departures);
@@ -390,21 +391,21 @@ class FlociCapacityTest {
   }
 
   /** Os {@code card.moved.v1} das saídas, como o stream os entrega. */
-  private List<ChangeRecord> departuresFrom(Contracts contracts) {
-    List<ChangeRecord> departures = new ArrayList<>();
+  private List<StreamRecord> departuresFrom(Contracts contracts) {
+    List<StreamRecord> departures = new ArrayList<>();
     for (CardId occupant : contracts.occupants()) {
       List<Map<String, AttributeValue>> moved = factsOf(MOVED, occupant);
       assertEquals(1, moved.size());
-      departures.add(new ChangeRecord(UUID.randomUUID().toString(), "INSERT",
+      departures.add(new StreamRecord(UUID.randomUUID().toString(), "INSERT",
           image(moved.get(0))));
     }
     return departures;
   }
 
   /** As admissões dos registros ao mesmo tempo, como dois lotes do stream. */
-  private void admitTogether(List<ChangeRecord> departures) {
+  private void admitTogether(List<StreamRecord> departures) {
     List<Uni<Void>> admissions = new ArrayList<>();
-    for (ChangeRecord departure : departures) {
+    for (StreamRecord departure : departures) {
       admissions.add(stream.apply(departure));
     }
     awaited(Uni.combine().all().unis(admissions).discardItems());
