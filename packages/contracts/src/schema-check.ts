@@ -36,7 +36,7 @@ export interface CompiledSchema {
 }
 
 const DRAFT_2020_12 = 'https://json-schema.org/draft/2020-12/schema';
-const ID_PREFIX = 'urn:playground:contracts:';
+const ID_PREFIX = 'urn:process-platform:contracts:';
 
 /** Confere o esquema (JSON, identidade e compilação no Ajv) e, com ele compilado, os exemplos da mensagem. */
 export function checkSchema(check: SchemaCheck): ContractProblem[] {

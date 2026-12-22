@@ -8,7 +8,7 @@ Quem resolve uma intervenção não deixa uma observação que se perde: ou ela 
 
 ## Estado atual (com evidência)
 
-- O `run-worker` só leva a observação da resolução à etapa no `skip` e no `confirm`; o `retry` e o `reassign` reabrem a etapa (`RunEvent.Reopen`) sem ela (`Incidents.eventOf`, `apps/backend/run/worker/src/main/java/dev/playground/run/worker/adapters/in/engine/Incidents.java:209-224`).
+- O `run-worker` só leva a observação da resolução à etapa no `skip` e no `confirm`; o `retry` e o `reassign` reabrem a etapa (`RunEvent.Reopen`) sem ela (`Incidents.eventOf`, `apps/backend/run/worker/src/main/java/dev/processplatform/run/worker/adapters/in/engine/Incidents.java:209-224`).
 - A janela de resolver (`incident-resolution-dialog.tsx`) mostra o campo "Observação" em toda resolução, e o `use-incident-resolution.ts` a envia também no `retry` e no `reassign`.
 
 ## Escopo

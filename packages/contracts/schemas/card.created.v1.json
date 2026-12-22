@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:card.created.v1",
+  "$id": "urn:process-platform:contracts:card.created.v1",
   "title": "card.created.v1",
   "description": "Evento de integração do board: um cartão foi criado numa coluna do quadro, por uma pessoa ou por uma política.",
   "type": "object",

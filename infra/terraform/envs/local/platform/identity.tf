@@ -22,7 +22,7 @@ module "identity" {
   deletion_protection = false
   self_signup_enabled = true
 
-  domain_prefix           = "playground-local"
+  domain_prefix           = "process-platform-local"
   hosted_ui_theme_enabled = false
 
   clients = {
@@ -33,7 +33,7 @@ module "identity" {
   }
 
   resource_servers = {
-    playground-services = {
+    process-platform-services = {
       name = "Serviços da plataforma"
       scopes = {
         "processes.read"      = "Ler versões publicadas de processos"
@@ -43,7 +43,7 @@ module "identity" {
   }
 
   machine_clients = {
-    run = { scopes = ["playground-services/processes.read"] }
+    run = { scopes = ["process-platform-services/processes.read"] }
   }
 
   groups = {
@@ -57,7 +57,7 @@ module "identity" {
 # NOTE: o segredo do app client vai para o Secrets Manager; o SSM publica só o
 # ARN dele (ADR 0004).
 resource "aws_secretsmanager_secret" "backoffice_cognito_client" {
-  name                    = "playground/local/backoffice/cognito-client"
+  name                    = "process-platform/local/backoffice/cognito-client"
   description             = "Cognito app client credentials used by the backoffice server"
   recovery_window_in_days = 0
 }
@@ -71,7 +71,7 @@ resource "aws_secretsmanager_secret_version" "backoffice_cognito_client" {
 }
 
 resource "aws_secretsmanager_secret" "run_cognito_client" {
-  name                    = "playground/local/run/cognito-client"
+  name                    = "process-platform/local/run/cognito-client"
   description             = "Cognito machine client credentials used by the run worker"
   recovery_window_in_days = 0
 }

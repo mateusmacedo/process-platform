@@ -1,0 +1,188 @@
+package dev.processplatform.task.adapters.in.rest;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import dev.processplatform.task.core.domain.model.Decided;
+import dev.processplatform.task.core.domain.model.HumanTask;
+import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskClaim;
+import dev.processplatform.task.core.domain.model.TaskForm;
+import dev.processplatform.task.core.domain.model.TaskId;
+
+/**
+ * A tarefa humana de uma etapa, como a pessoa a vê: a execução, o cartão e o
+ * quadro a que pertence, a etapa com o que dá para fazer nela e os valores
+ * com que os campos começam ({@code initialValues}, pelo id do campo: o texto
+ * do campo, a marca da caixa ou a lista dos textos dos itens, calculados pelo
+ * interpretador), a última
+ * decisão, quando houver, por que o processo a recusou ({@code rejection}),
+ * até a pessoa decidir de novo, quem responde por ela ({@code assignee}), quem
+ * a assumiu ({@code claim}), quando ela vence ({@code dueAt}), na tarefa
+ * de um item de um "para cada", o item ({@code item}) e, na tarefa com
+ * descrição, como a de compensação (ADR 0043), o texto ({@code description}).
+ *
+ * <p>
+ * NOTE: sem dado técnico do motor: a ficha da ativação, a pausa da execução
+ * com a versão dela e a revisão ficam fora; o estado {@code blocked} já diz
+ * que a execução está pausada.
+ */
+public record TaskResponse(String taskId, String runId, String cardId,
+    String boardId, String processId, int processVersion, String step,
+    String stepName,
+    @Schema(enumeration = {
+        "open", "blocked", "decided", "superseded", "closed",
+        "expired"}) String state,
+    @Schema(enumeration = {"task", "human-task", "approval", "decision",
+        "inclusive-split", "subprocess", "automated-task", "send-message",
+        "timer", "wait-event", "for-each",
+        "compensation"}) String nodeKind,
+    @Schema(enumeration = {"complete", "choose"}) String resolution,
+    List<StepOption> choices, List<StepException> exceptions,
+    List<StepField> fields, Map<String, Object> initialValues,
+    @Schema(nullable = true) Decision decision,
+    String openedAt, @Schema(nullable = true) String rejection,
+    Assignee assignee, @Schema(nullable = true) Claim claim,
+    @Schema(nullable = true) String dueAt,
+    @Schema(nullable = true) String successor,
+    @Schema(nullable = true) Item item,
+    @Schema(nullable = true) String description) {
+
+  /**
+   * O item de um "para cada" que a tarefa conclui: a posição na lista da
+   * fonte, a partir de zero, e o valor, texto ou número.
+   */
+  public record Item(int index, Object value) {
+  }
+
+  private static final String PERSON = "person";
+  private static final String ROLE = "role";
+  private static final String ANYONE = "anyone";
+
+  /**
+   * Quem responde pela tarefa: uma pessoa ({@code person}, pelo ID interno),
+   * um papel do workspace ({@code role}, pelo ID) ou qualquer membro com a
+   * permissão ({@code anyone}, sem {@code id}).
+   */
+  public record Assignee(
+      @Schema(enumeration = {
+          "person", "role", "anyone"}) String kind,
+      @Schema(nullable = true) String id) {
+
+    static Assignee of(TaskAssignee assignee) {
+      if (assignee instanceof TaskAssignee.Person person) {
+        return new Assignee(PERSON, person.person().value());
+      }
+      if (assignee instanceof TaskAssignee.Role role) {
+        return new Assignee(ROLE, role.role().value());
+      }
+      return new Assignee(ANYONE, null);
+    }
+  }
+
+  /** Quem assumiu a tarefa, pelo ID interno, e quando. */
+  public record Claim(String personId, String claimedAt) {
+
+    static Claim of(TaskClaim claim) {
+      return new Claim(claim.person().value(), claim.at().toString());
+    }
+  }
+
+  /** Uma saída que a escolha aceita. */
+  public record StepOption(String id, String name) {
+  }
+
+  /**
+   * Uma exceção que dá para acionar: a interruptiva encerra a etapa; a não
+   * interruptiva abre o caminho dela e deixa a tarefa aberta.
+   */
+  public record StepException(String id, String name, boolean interrupting) {
+  }
+
+  /**
+   * Um campo a preencher; {@code options} só aparece na lista de opções
+   * ({@code choice}), o único campo que o núcleo deixa ter opções, e
+   * {@code itemType}, o tipo dos itens, só na lista ({@code list}).
+   */
+  public record StepField(String id, String label,
+      @Schema(enumeration = {
+          "text", "long-text", "number", "date", "choice", "checkbox",
+          "list"}) String type,
+      boolean required,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> options,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Schema(enumeration = {
+          "text", "number", "date"}) String itemType) {
+  }
+
+  /**
+   * O que a pessoa decidiu: a ação, as saídas escolhidas, os valores pelo id
+   * do campo, a nota e a exceção acionada, quem decidiu e quando.
+   */
+  public record Decision(
+      @Schema(enumeration = {
+          "complete", "choose", "raise"}) String action,
+      List<String> exits,
+      Map<String, Object> values, @Schema(nullable = true) String note,
+      @Schema(nullable = true) String exception, String decidedBy,
+      String decidedAt) {
+
+    static Decision of(Decided decided) {
+      return new Decision(decided.decision().action().value(),
+          decided.decision().exits(), decided.decision().values(),
+          decided.decision().note().orElse(null),
+          decided.decision().exception().orElse(null), decided.by().value(),
+          decided.at().toString());
+    }
+  }
+
+  static TaskResponse of(HumanTask task) {
+    TaskForm form = task.form();
+    return new TaskResponse(task.id().value(), task.run().value(),
+        task.card().value(), task.board().value(), task.process().processId(),
+        task.process().version(), task.step(), task.stepName(),
+        task.state().value(), form.kind().value(), form.resolution().value(),
+        options(form.choices()), exceptions(form.exceptions()),
+        fields(form.fields()), form.initialValues(),
+        task.decided().map(Decision::of).orElse(null),
+        task.openedAt().toString(), task.rejection().orElse(null),
+        Assignee.of(task.assignee()), task.claim().map(Claim::of).orElse(null),
+        task.dueAt().map(Object::toString).orElse(null),
+        task.successor().map(TaskId::value).orElse(null),
+        form.item().map(item -> new Item(item.index(), item.value()))
+            .orElse(null),
+        form.description().orElse(null));
+  }
+
+  private static List<StepException> exceptions(
+      List<TaskForm.ExceptionOption> exceptions) {
+    List<StepException> shown = new ArrayList<>();
+    for (TaskForm.ExceptionOption exception : exceptions) {
+      shown.add(new StepException(exception.id(), exception.name(),
+          exception.interrupting()));
+    }
+    return shown;
+  }
+
+  private static List<StepOption> options(List<TaskForm.Option> options) {
+    List<StepOption> shown = new ArrayList<>();
+    for (TaskForm.Option option : options) {
+      shown.add(new StepOption(option.id(), option.name()));
+    }
+    return shown;
+  }
+
+  private static List<StepField> fields(List<TaskForm.FormField> fields) {
+    List<StepField> shown = new ArrayList<>();
+    for (TaskForm.FormField field : fields) {
+      shown.add(new StepField(field.id(), field.label(), field.type().value(),
+          field.required(), field.options(),
+          field.itemType().map(TaskForm.ItemType::value).orElse(null)));
+    }
+    return shown;
+  }
+}

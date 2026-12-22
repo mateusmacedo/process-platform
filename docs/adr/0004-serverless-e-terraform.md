@@ -47,12 +47,12 @@ Exemplos:
 
 Um lado **nunca** lê o state do outro.
 
-- O Terraform **publica** os outputs com `aws_ssm_parameter` em `/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>`.
-- O Serverless **lê** com `${ssm:/playground/${sls:stage}/${aws:region}/...}`.
+- O Terraform **publica** os outputs com `aws_ssm_parameter` em `/process-platform/<stage>/<região>/<domínio>/<recurso>/<atributo>`.
+- O Serverless **lê** com `${ssm:/process-platform/${sls:stage}/${aws:region}/...}`.
 - O Serverless **publica** a URL da API e os ARNs como `AWS::SSM::Parameter` em `resources`, para a camada edge do Terraform consumir.
 
 ```text
-/playground/local/us-east-1/backoffice/app/name
+/process-platform/local/us-east-1/backoffice/app/name
 ```
 
 `stage` é um de `local`, `dev`, `homolog` ou `prod` (os valores do `AppStage` do backoffice).

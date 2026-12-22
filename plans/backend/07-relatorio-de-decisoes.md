@@ -94,7 +94,7 @@ Relatório pedido pelo mantenedor em 13/12/2026, às 14:59: a entrega 07 segue a
 - **Opções**: 1) conexões com `workspace:manage`, que já existe no catálogo do `access`; a atividade age com a identidade do worker (a role dele), com a pessoa ou o evento de origem registrado; a credencial de cliente para sistemas externos fica para a entrega que trouxer a entrada externa (10): ganha nenhuma permissão nova e o escopo da 07 sem a entrada externa, que ela não tem; perde a separação entre quem administra o workspace e quem administra só conexões. 2) permissão nova `connections:manage` no catálogo do `access`: ganha a separação; perde uma permissão a mais no catálogo, nos papéis, no painel e nos testes, sem pedido de separação.
 - **Escolhida**: 1.
 - **Por quê**: é a recomendação da P30, e `workspace:manage` existe (`Permission.WORKSPACE_MANAGE`); a 07 não recebe chamada de sistema externo (a entrada externa é da 10), então a parte da credencial de cliente não tem onde ser aplicada aqui.
-- **Fonte**: `apps/backend/access/core/src/main/java/dev/playground/access/core/domain/model/Permission.java` (linha 14); a P30 no plano da 07; o objetivo da 10 no índice.
+- **Fonte**: `apps/backend/access/core/src/main/java/dev/processplatform/access/core/domain/model/Permission.java` (linha 14); a P30 no plano da 07; o objetivo da 10 no índice.
 - **Consequência** (anotada às 15:03): o plano da 10 diz "credencial de sistema prevista na 07" para os sinais externos (linha 16); a reescrita do 07.1 passa essa credencial para o plano da 10, junto da entrada externa, e não a deixa como pendência solta.
 
 ### 07.1: escolhas do agente do inventário de modelagem, infraestrutura e Go, lidas em 13/12 às 15:10
@@ -163,7 +163,7 @@ Conferência: o achado da linha 15 entra no escopo reescrito (origem de incident
 - **Questão**: o worker Go precisa do destino, da capacidade e da referência do segredo da conexão de cada chamada.
 - **Opções**: 1) o interpretador lê a conexão no `process` por uma atividade do `run-worker`, pelo `ProcessClient` que ele já usa para o grafo, e passa destino, capacidade e o nome do segredo (nunca o valor) na entrada da atividade Go; o worker lê o valor no Secrets Manager pelo nome: ganha nenhum cliente HTTP nem credencial de máquina no Go, e a conexão lida a cada chamada (troca de segredo vale na hora); perde uma atividade a mais por chamada no histórico. 2) o worker Go consulta o `process` com cliente de máquina próprio: ganha histórico menor; perde cliente do Cognito, escopo novo e código HTTP no Go. 3) o worker lê a tabela do `process`: perde o dono único do dado.
 - **Escolhida**: 1.
-- **Por quê**: reaproveita o caminho `run` -> `process` que já existe (`apps/backend/run/worker/src/main/java/dev/playground/run/worker/adapters/out/rest/ProcessClient.java`), e o segredo nunca entra no histórico.
+- **Por quê**: reaproveita o caminho `run` -> `process` que já existe (`apps/backend/run/worker/src/main/java/dev/processplatform/run/worker/adapters/out/rest/ProcessClient.java`), e o segredo nunca entra no histórico.
 - **Fonte**: `ProcessClient.java` e `ProcessApi.java` do `run-worker`; inventário de modelagem, seção 11, questão 2.
 
 ### 07.1 (13/12 15:14): falha, resultado incerto e incidentes
@@ -180,7 +180,7 @@ Conferência: o achado da linha 15 entra no escopo reescrito (origem de incident
 - **Opções**: 1) semântica 3 (`Semantics.CURRENT` passa de 2 a 3): só versões publicadas depois executam no worker; as anteriores continuam com a pessoa; o desvio no `dispatch` decide por `NodeKind` (`AUTOMATED_TASK`, `SEND_MESSAGE`), não por `Waiting.ACTIVITY`, que também cobre o "para cada", e entra com o marcador `Workflow.getVersion("ACTIVITIES")` e histórico novo de replay: ganha o mesmo precedente da 06; perde nada. 2) todas as versões passam a executar no worker: perde a P27 e quebra versões antigas sem atividade nem conexão declaradas.
 - **Escolhida**: 1.
 - **Por quê**: precedente da 06 (P27) e do próprio interpretador (marcadores `REAL_TIMERS`, `SIGNALS`, `INCIDENTS`).
-- **Fonte**: `packages/process-graph/src/main/java/dev/playground/process/graph/domain/model/Semantics.java`; inventário da execução, achados 3 e 4.
+- **Fonte**: `packages/process-graph/src/main/java/dev/processplatform/process/graph/domain/model/Semantics.java`; inventário da execução, achados 3 e 4.
 
 ### 07.1 (13/12 15:14): o que o bloco guarda e o que o editor mostra
 
@@ -226,7 +226,7 @@ Conferência: o achado da linha 15 entra no escopo reescrito (origem de incident
 
 - **Questão**: o plano previa `serverless.yml` com gatilho SQS e role com `states:SendTask*`.
 - **Opções**: 1) serviço ECS do Terraform em L4 no Floci, no molde do `run-worker` (`container_services` e `services.auto.tfvars`), com o repositório ECR na plataforma; permissões: ler segredos no prefixo das conexões, enviar e-mail pelo SES e ler e gravar a tabela do worker; o `process` ganha criar, trocar e apagar segredos no mesmo prefixo; o ARN curinga do prefixo vai para o SSM, porque o `task_permissions` só aceita ARN vindo de parâmetro: ganha o caminho já provado do `run-worker`; perde nada. 2) só `docker:run`: perde a implantação pelo Terraform que o `run-worker` já tem.
-- **Escolhida**: 1, com o prefixo `playground/local/process/connections/<workspace>/` (o domínio do dono, como a convenção `playground/local/<domínio>/<nome>` dos segredos atuais).
+- **Escolhida**: 1, com o prefixo `process-platform/local/process/connections/<workspace>/` (o domínio do dono, como a convenção `process-platform/local/<domínio>/<nome>` dos segredos atuais).
 - **Por quê**: precedente do `run-worker`; o prefixo do plano (`workflow/connections`) citava o serviço que não existe.
 - **Fonte**: inventário de modelagem, achados 7 e 10 e seção 4; inventário da execução, seção 5.
 
@@ -433,7 +433,7 @@ Origem: `/tmp/claude-1000/s/090869415733/scratchpad/07-retorno-go.md`, seção "
 - **Identidade do SES**: chave nova `platform/ses-identities/arn` (ARN `identity/*`) na plataforma, porque o `task_permissions` só aceita ARN lido do SSM e a identidade de envio é fundação da conta (L1).
 - **Prefixo dos segredos**: o `apply` do `data` criou também as duas chaves do prefixo que o agente do `process` declarou e não tinha aplicado (só criações, e o worker depende delas).
 - **Parada antes do `services`**: o `plan` recriaria a task definition do `run-worker` (1 alteração e 1 destruição), porque a tag de imagem é uma só sobre `apps/backend` e `packages` e passou de `sha-20ed51e-…` (implantada) para `sha-77b2168-…`, que não existe no ECR do `run-worker`; o agente parou sem aplicar, como pedia o briefing.
-- **Conferência sem ECS**: a imagem `sha-77b2168-dirty-c00a2e008eab` (35,1 MB) subiu pelo `docker:run`, conectou ao namespace `playground-local` e consultou a fila `activity-standard` (poller `UNVERSIONED`); health pelo binário e `SIGTERM` saíram com 0; o container foi removido.
+- **Conferência sem ECS**: a imagem `sha-77b2168-dirty-c00a2e008eab` (35,1 MB) subiu pelo `docker:run`, conectou ao namespace `process-platform-local` e consultou a fila `activity-standard` (poller `UNVERSIONED`); health pelo binário e `SIGTERM` saíram com 0; o container foi removido.
 - **Divergência anotada**: o README do Terraform diz que o `apply` do `services` depende do push da imagem de cada serviço, mas o `project.json` depende só do `init`, e o `local:provision` não publica imagens; o agente não mudou isso, para o worker não ficar diferente do `run-worker`.
 
 ### 07.11 (13/12 16:30): como aplicar o `services` sem recriar o `run-worker`
@@ -796,7 +796,7 @@ Origem: `/tmp/claude-1000/s/090869415733/scratchpad/07-retorno-fix-sec-worker.md
 - **F5 e F15**: porta pública fora de 80 e 443 recusada; nove faixas novas no guard.
 - **F6**: a `HTTP_PRIVATE_ALLOWLIST` só com `STAGE=local` e com o `AWS_ENDPOINT_URL` em loopback ou `floci`.
 - **F7**: o achado 4 no worker (recusar segredo em `http://`) não foi feito, por não estar no briefing (decidido na entrada seguinte).
-- **F8 a F10 e F13**: identidade de endereço verificada pelo seed novo `infra/local/init/floci/04-ses.sh` (no Floci 2.6.0, a de domínio não envia); remetente na variável `ses_sender_address` da plataforma (padrão `no-reply@playground.local`) e no SSM `platform/ses/sender-address`; o `task_permissions` ganhou o campo opcional `conditions`, e o `ses:SendEmail` do worker exige `ses:FromAddress` igual ao remetente (a política do `run-worker` não muda); `SES_SENDER_ADDRESS` obrigatória na partida.
+- **F8 a F10 e F13**: identidade de endereço verificada pelo seed novo `infra/local/init/floci/04-ses.sh` (no Floci 2.6.0, a de domínio não envia); remetente na variável `ses_sender_address` da plataforma (padrão `no-reply@process-platform.local`) e no SSM `platform/ses/sender-address`; o `task_permissions` ganhou o campo opcional `conditions`, e o `ses:SendEmail` do worker exige `ses:FromAddress` igual ao remetente (a política do `run-worker` não muda); `SES_SENDER_ADDRESS` obrigatória na partida.
 - **F14**: cabeçalho da resposta com teto de 64 KiB e espera de 20 s.
 - **F16 e F17**: `apply` só dos alvos do worker no `services` (1 adicionado, 2 alterados, 1 destruído, sem o `run-worker`) e da chave nova na plataforma; o `plan` preso à tag `sha-77b2168-dirty-fab5ede5cbb5`, porque outros agentes mexem nos arquivos do hash.
 
@@ -895,13 +895,13 @@ Origem: `/tmp/claude-1000/s/090869415733/scratchpad/07-retorno-deploy.md`, decis
 
 - **P1**: smoke novo `apps/backend/run/worker/scripts/smoke-activities.sh` (alvo `smoke:activities` do `run-worker`), porque o `smoke-journey.sh` fica em `apps/backend/run/scripts`, fora da lista dele.
 - **P2 e P4**: tag `sha-77b2168-dirty-b151965ff2c7` fixada nos dois push, no `plan` (`-var image_tag`, plano salvo) e no `promote`.
-- **P3**: `HTTP_PRIVATE_ALLOWLIST = "floci:4566"` no registro local do worker (alias `floci` conferido na rede `playground-floci`).
+- **P3**: `HTTP_PRIVATE_ALLOWLIST = "floci:4566"` no registro local do worker (alias `floci` conferido na rede `process-platform-floci`).
 - **P5**: `apply` completo do `services` (2 adicionados, 2 alterados, 2 destruídos: só as tasks e os serviços dos dois workers); `run-worker:9` e `activity-worker:3`; `promote` com a versão nova corrente; o replan dá `No changes`.
 - **P6**: uma linha de comando e um parágrafo no README do `run`.
 - **P7**: a primeira rodada do smoke falhou por erro do próprio script (não esperava a linha do tempo, que chega pela outbox); corrigido o script.
 - **P8**: o `process:smoke` deu 116 conferências ok e 1 falha (`smoke-local.sh:323` espera a semântica 2), e o `smoke-journey.sh:567` tem a mesma conferência; fora da lista dele, não editou.
 
-Resultado: `pnpm nx deploy process` e `pnpm nx deploy backoffice-bff` no Floci com saída 0; `pnpm nx smoke:activities run-worker` com saída 0 (execução `completed` em 24 s, `status` 200 e o corpo do destino nos dados da etapa, `messageId` gravado, 2 `activity-started` e 2 `activity-completed`, efeitos `done` na tabela do worker, mensagem em `/_aws/ses` com `Source` `no-reply@playground.local`, `To` e `Reply-To` certos e o `Id` igual ao `messageId`); `run-worker:smoke` ok, com o workflow `PINNED` na versão nova; nenhuma lentidão do Floci. Pendências anotadas: o `image-tag.sh` passa a calcular outra tag quando a árvore muda (o `apply` sem `-var image_tag` quebraria até o commit, como na 03 e na 06); 11 execuções de testes antigos ficaram `Running` na versão anterior do `run-worker`, sem worker, como o ADR 0029 descreve para `PINNED` no ambiente local.
+Resultado: `pnpm nx deploy process` e `pnpm nx deploy backoffice-bff` no Floci com saída 0; `pnpm nx smoke:activities run-worker` com saída 0 (execução `completed` em 24 s, `status` 200 e o corpo do destino nos dados da etapa, `messageId` gravado, 2 `activity-started` e 2 `activity-completed`, efeitos `done` na tabela do worker, mensagem em `/_aws/ses` com `Source` `no-reply@process-platform.local`, `To` e `Reply-To` certos e o `Id` igual ao `messageId`); `run-worker:smoke` ok, com o workflow `PINNED` na versão nova; nenhuma lentidão do Floci. Pendências anotadas: o `image-tag.sh` passa a calcular outra tag quando a árvore muda (o `apply` sem `-var image_tag` quebraria até o commit, como na 03 e na 06); 11 execuções de testes antigos ficaram `Running` na versão anterior do `run-worker`, sem worker, como o ADR 0029 descreve para `PINNED` no ambiente local.
 
 ### 07.15 (13/12 22:58): a semântica esperada nos smoke do `process` e da jornada
 
@@ -914,7 +914,7 @@ Resultado: `pnpm nx deploy process` e `pnpm nx deploy backoffice-bff` no Floci c
 ### 07.17 (13/12 23:07): conferência pela tela no navegador, com o Floci
 
 - **Questão**: o e2e completo passou (247 testes em 6,3 min, saída 0, com os 12 specs novos das conexões, do editor e da execução com atividade); falta a conferência pela tela com o Floci: configurar conexão, publicar processo com e-mail, ver a mensagem na caixa local, simular resposta perdida e resolver.
-- **Opções**: 1) um agente, como no 06.13: painel na 3000 e BFF local na 4020 contra o Floci, navegador pelo Playwright, workspace próprio da conferência e capturas no scratchpad; a resposta perdida simulada por um destino interno que responda 5xx a um `POST` (efeito incerto para atividade sem repetição segura) e, se nenhum destino já liberado servir, um container de teste temporário na rede `playground-floci`, liberado só pela lista local e removido no fim: ganha o percurso completo pela tela sem gastar o contexto principal; perde: o destino de teste pode pedir um `apply` com alvo do worker. 2) quem orquestra conduz o navegador: perde contexto principal.
+- **Opções**: 1) um agente, como no 06.13: painel na 3000 e BFF local na 4020 contra o Floci, navegador pelo Playwright, workspace próprio da conferência e capturas no scratchpad; a resposta perdida simulada por um destino interno que responda 5xx a um `POST` (efeito incerto para atividade sem repetição segura) e, se nenhum destino já liberado servir, um container de teste temporário na rede `process-platform-floci`, liberado só pela lista local e removido no fim: ganha o percurso completo pela tela sem gastar o contexto principal; perde: o destino de teste pode pedir um `apply` com alvo do worker. 2) quem orquestra conduz o navegador: perde contexto principal.
 - **Escolhida**: 1, sem zerar o estado do Floci e sem mudar código; qualquer achado volta a quem orquestra.
 - **Por quê**: precedente do 06.13; a rule `frontend-delivery` pede o recurso conferido pela tela.
 - **Fonte**: `/tmp/claude-1000/s/090869415733/scratchpad/e2e-full.log`; plano da 06 (Registro do 06.13); `apps/frontend/backoffice/README.md` (seção "Sessão").
@@ -931,7 +931,7 @@ Resultado: `pnpm nx deploy process` e `pnpm nx deploy backoffice-bff` no Floci c
 
 Origem: `/tmp/claude-1000/s/090869415733/scratchpad/07-retorno-tela.md` (passos, achados A1 a A9, decisões D1 a D11) e 33 capturas em `/tmp/claude-1000/s/090869415733/scratchpad/07-tela/`.
 
-- Percurso pela tela, painel na 3000 e BFF local na 4020 contra o Floci, workspace "Conferência 07" com `ana@example.com`: conexões (vazio, HTTP com segredo, e-mail com endereço para respostas, edição das chamadas por minuto, segredo nunca exibido nem devolvido pelo BFF); editor com `http.request.v1` e `email.send.v1`, campos do resultado e versão publicada com `semantics` 3; vínculo e movimento do cartão; execução concluída com HTTP 200 e a mensagem no SES com remetente `no-reply@playground.local` e o `ReplyTo` certo; efeito incerto (destino de teste `conf07-alvo` respondendo 5xx, liberado só pela lista local num `apply` com alvo): "confirmar" com status, corpo e observação fechou a execução sem chamar o destino de novo (um único `POST`); "repetir" só habilitou com a marca e repetiu uma vez; "Executando: Requisição HTTP" na página da execução.
+- Percurso pela tela, painel na 3000 e BFF local na 4020 contra o Floci, workspace "Conferência 07" com `ana@example.com`: conexões (vazio, HTTP com segredo, e-mail com endereço para respostas, edição das chamadas por minuto, segredo nunca exibido nem devolvido pelo BFF); editor com `http.request.v1` e `email.send.v1`, campos do resultado e versão publicada com `semantics` 3; vínculo e movimento do cartão; execução concluída com HTTP 200 e a mensagem no SES com remetente `no-reply@process-platform.local` e o `ReplyTo` certo; efeito incerto (destino de teste `conf07-alvo` respondendo 5xx, liberado só pela lista local num `apply` com alvo): "confirmar" com status, corpo e observação fechou a execução sem chamar o destino de novo (um único `POST`); "repetir" só habilitou com a marca e repetiu uma vez; "Executando: Requisição HTTP" na página da execução.
 - Ambiente desfeito pelo agente: lista local de volta a `floci:4566` (revisão 5, mesmo conteúdo da 3), container de teste removido, BFF, painel e navegador parados; ficam no Floci o workspace da conferência e um e-mail a mais (D7).
 - O agente anotou que apagou com `rmdir`, e não com `trash`, uma pasta vazia que a própria captura criou em `~/.playwright-mcp`, fora da política de exclusão; relatado ao mantenedor.
 

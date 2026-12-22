@@ -1779,7 +1779,7 @@ Decisões que a auditoria de 09/12/2026 encontrou nas fontes primárias e que n�
 
 ### Depois da entrega (09/12/2026): Relatório da 02 em arquivo próprio e o da 01 restaurado (D79)
 
-- **Opções**: opções não registradas na fonte; a fonte registra só a escolha. A meta da sessão mandava registrar em `01-relatorio-de-decisoes.md` ("Goal set: seguir ate finalizar a entrega adotando as recomendações e registrando como foi feito em: /home/mateus/work/Projects/estudos/playground/plans/backend/01-relatorio-de-decisoes.md").
+- **Opções**: opções não registradas na fonte; a fonte registra só a escolha. A meta da sessão mandava registrar em `01-relatorio-de-decisoes.md` ("Goal set: seguir ate finalizar a entrega adotando as recomendações e registrando como foi feito em: …/plans/backend/01-relatorio-de-decisoes.md").
 - **Escolhida**: comando "Mover o bloco da 02 para um relatório próprio e restaurar o da 01" (`sed -n '1880,$p' 01-relatorio-de-decisoes.md > 02-relatorio-de-decisoes.md` e `git checkout -- 01-relatorio-de-decisoes.md`, com cópia antes no scratchpad); depois, "Agora ajusto a abertura do relatório novo para seguir a da 01, e troco as citações do plano 02 e do índice por links para o arquivo novo."
 - **Por quê**: porquê não registrado na fonte além da mensagem do mantenedor das 12:43:40 UTC ("foi pedido explicitamebnte um igual").
 - **Fonte**: transcrição da sessão, 08/12/2026 22:21:28 UTC, mensagem 1ec5bf03 (meta da sessão); 09/12/2026 12:45:17 UTC, mensagem da7a75cb; 09/12/2026 12:45:18 UTC, mensagem 4b4edd02.
@@ -2060,7 +2060,7 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 - **Opções**:
   1. Rodar os specs de cada arquivo alterado e os que importam diretamente o kit de teste e os módulos de produção alterados: `catalog-actions.spec.ts`, `process-status.spec.ts`, `process-workspace-conflict.spec.tsx`, `simulation-trail-text.spec.ts`, `simulation-step-details.spec.ts` (o outro chamador de `shown`), os 7 outros specs que usam o `workspace-test-kit` (`process-workspace.spec.tsx`, `-catalog`, `-versions`, `-permissions`, `page.spec.tsx`, `version-plan.spec.ts`, `use-block-catalog.spec.tsx`, que também cobrem `process-workspace.tsx`, o único que renderiza o `ProcessSwitcher`) e `process-api-fake.spec.ts`. Ganha: cobre cada mudança pelo teste que a exercita. Perde: os outros 18 specs que só usam o serviço simulado ficam de fora; a mudança nele é o `.map` com a função explícita, exercitado por todos os specs acima que passam sementes (`twoProcesses`).
   2. Rodar os 26 importadores do serviço simulado também. Ganha: cobertura total do fake. Perde: o dobro de specs de interface pesados para uma mudança equivalente, contra o "só os specs dos arquivos que mudou".
-  3. Tipos: ler os diagnósticos do language server (Serena, projeto `playground` já ativo) nos arquivos alterados, sem typecheck do projeto. Complementa a 1.
+  3. Tipos: ler os diagnósticos do language server (Serena, projeto `process-platform` já ativo) nos arquivos alterados, sem typecheck do projeto. Complementa a 1.
 - **Escolhida**: 1 com 3.
 - **Por quê**: segue o briefing (uma rodada, só os specs afetados) e cobre o que mudou. Diagnósticos: os 7 arquivos que não são spec voltaram sem erro; o spec de conflito só tem os códigos 2304, 2593 e 2307 (globals do Vitest e alias `@/` que o language server não resolve, porque o spec fica fora do `tsconfig` que ele lê), em todas as linhas do arquivo, não só nas alteradas. Fonte: `get_diagnostics_for_file` do Serena.
 - **Fonte**: retorno do agente das correções do painel (arquivo de trabalho fora do repositório), decisão 8.
@@ -2088,7 +2088,7 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 
 ### Correções do SonarCloud no PR #31, aplicação process: java:S1845 no `IfMatch` (campo `ETAG` x métodos `etag`)
 
-- **Opções**: (a) renomear os métodos `etag(long)` e `etag(DraftRevisionId)` para `toEtag`, o nome que o `board` usa para o mesmo papel (`Revisions.toEtag`, `apps/backend/board/src/main/java/dev/playground/board/adapters/in/rest/Revisions.java:33`); (b) renomear o campo `ETAG` (ex.: `ETAG_HEADER`), que aparece em 9 anotações `@Header(ref = IfMatch.ETAG)` do OpenAPI do `DraftResource` e do `ProcessesResource`.
+- **Opções**: (a) renomear os métodos `etag(long)` e `etag(DraftRevisionId)` para `toEtag`, o nome que o `board` usa para o mesmo papel (`Revisions.toEtag`, `apps/backend/board/src/main/java/dev/processplatform/board/adapters/in/rest/Revisions.java:33`); (b) renomear o campo `ETAG` (ex.: `ETAG_HEADER`), que aparece em 9 anotações `@Header(ref = IfMatch.ETAG)` do OpenAPI do `DraftResource` e do `ProcessesResource`.
 - **Escolhida**: (a).
 - **Por quê**: segue o nome já usado no `board`, deixa o campo do cabeçalho igual ao do `board` (`Revisions.ETAG`) e não toca nenhuma anotação do OpenAPI. Usos trocados: `DraftResource:132`, `ProcessReplies:20` e `:30` e o `IfMatchTest:44-45` (só o nome do método chamado; o teste não muda de comportamento).
 - **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D2.
@@ -2098,7 +2098,7 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 
 - **Opções**: (a) renomear o método que monta o item da revisão do rascunho para `draftRevision(WorkspaceId, ProcessId, DraftRevision)`, sobrecarga do leitor `draftRevision(Map)` do mesmo arquivo, como o `VersionItems` faz com `version(WorkspaceId, ...)` (monta) e `version(Map, ...)` (lê); (b) renomear o método para `revisionItem`; (c) renomear o campo `REVISION` (o atributo `revision` do item da definição), usado no `DynamoDefinitions:222-224`.
 - **Escolhida**: (a).
-- **Por quê**: o nome passa a ser o tipo que o item guarda (`DraftRevision`), no mesmo padrão de escrita e leitura com o mesmo nome do `VersionItems` (`apps/backend/process/src/main/java/dev/playground/process/adapters/out/persistence/VersionItems.java:30` e `:62`); (b) criaria um sufixo que nenhum outro construtor de item usa (`definition`, `listing`, `reservation`, `version`); (c) quebraria a simetria com os outros nomes de atributo (`LATEST_VERSION`, `UPDATED_AT`). Usos trocados: `DynamoDefinitions:179` e `:209` e `DynamoDefinitionsTest:156` (só o nome do método).
+- **Por quê**: o nome passa a ser o tipo que o item guarda (`DraftRevision`), no mesmo padrão de escrita e leitura com o mesmo nome do `VersionItems` (`apps/backend/process/src/main/java/dev/processplatform/process/adapters/out/persistence/VersionItems.java:30` e `:62`); (b) criaria um sufixo que nenhum outro construtor de item usa (`definition`, `listing`, `reservation`, `version`); (c) quebraria a simetria com os outros nomes de atributo (`LATEST_VERSION`, `UPDATED_AT`). Usos trocados: `DynamoDefinitions:179` e `:209` e `DynamoDefinitionsTest:156` (só o nome do método).
 - **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D3.
 - **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
 
@@ -2128,7 +2128,7 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 
 ### Correções do SonarCloud no PR #31, aplicação process: java:S6878 no `SimulationEffectResponse.of` (12 casos do `switch`)
 
-- **Opções**: (a) record pattern com os tipos explícitos de cada componente, como o `board` faz (`instanceof StoredFile(String fileMediaType, long fileSize)`, `apps/backend/board/src/main/java/dev/playground/board/adapters/in/rest/AttachmentResponse.java:27`); (b) record pattern com `var` nos componentes.
+- **Opções**: (a) record pattern com os tipos explícitos de cada componente, como o `board` faz (`instanceof StoredFile(String fileMediaType, long fileSize)`, `apps/backend/board/src/main/java/dev/processplatform/board/adapters/in/rest/AttachmentResponse.java:27`); (b) record pattern com `var` nos componentes.
 - **Escolhida**: (a).
 - **Por quê**: segue o único exemplo do repositório, e o código de produção dos serviços não usa `var` (só alguns testes). Custa três imports (`NodeKind`, `RunStep`, e os tipos aninhados `RunEffect.ResolvedBy`, `RunEffect.ExitTaken` e `RunEffect.Entry` qualificados) e acopla o caso à ordem dos componentes dos registros do núcleo, o que o compilador confere. O que cada caso monta é o mesmo de antes, campo a campo. Custo visível depois do `spotlessApply`: o formatador Eclipse 4.41 do projeto não quebra o record pattern no rótulo do `case` e junta o padrão numa linha só (até ~160 colunas); a alternativa que manteria as linhas curtas seria um `of(RunEffect.X)` em cada variante (como o `ExitTaken.of` do mesmo arquivo), que não usa record pattern e não foi o pedido.
 - **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D7.
@@ -2144,7 +2144,7 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 
 ### Correções do SonarCloud no PR #31, aplicação process: java:S6244 (builder aninhado) no `ProcessTable:101`, `ReceiptItems:50` e `DynamoDefinitions:238`
 
-- **Opções**: (a) o consumer builder do SDK (`TransactWriteItem.builder().put(put -> put...)` e `.delete(delete -> delete...)`), como o `packages/board-persistence/src/main/java/dev/playground/board/persistence/BoardTable.java:219` e `:231` já fazem; (b) manter o `Put`/`Delete` montado numa variável.
+- **Opções**: (a) o consumer builder do SDK (`TransactWriteItem.builder().put(put -> put...)` e `.delete(delete -> delete...)`), como o `packages/board-persistence/src/main/java/dev/processplatform/board/persistence/BoardTable.java:219` e `:231` já fazem; (b) manter o `Put`/`Delete` montado numa variável.
 - **Escolhida**: (a).
 - **Por quê**: é a forma que a regra pede e a que a persistência do `board` usa; o pedido ao DynamoDB fica igual (mesma tabela, item, chave, condição, nomes e valores). Os imports de `Put` (`ProcessTable`, `ReceiptItems`) e de `Delete` (`DynamoDefinitions`) ficaram sem uso e saíram.
 - **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D9.
@@ -2172,13 +2172,13 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
 - **Apuração**: o estado compartilhado entre testes não pede `@Singleton`: o `@ApplicationScoped` também é uma instância por aplicação, e os testes usam os fakes só por métodos públicos (`ResourceTestBase:41`, `InMemoryVersions:14`). O que decide é o proxy: o guia de CDI do Quarkus (Context7, `/websites/quarkus_io_guides`) diz que o construtor sem argumentos de um bean de escopo normal é gerado, "no no-args constructor is generated if the bean class extends a class without a no-args constructor". Os fakes do núcleo (`core/src/testFixtures/.../InMemoryDefinitions.java:33` e `InMemoryVersions.java:34`) só têm construtor com parâmetros; o `InMemoryDraftDocuments` do núcleo não declara construtor (tem o implícito sem argumentos) e só tem métodos públicos, que o proxy repassa.
 - **Opções**: (a) `@ApplicationScoped` onde dá (`InMemoryDraftDocuments`) e `@Singleton` com um `WHY:` acima da classe onde é necessário (`InMemoryDefinitions` e `InMemoryVersions`); (b) `WHY:` nos três; (c) `@ApplicationScoped` nos três.
 - **Escolhida**: (a).
-- **Por quê**: é o que é verdade em cada classe. (b) escreveria um porquê falso no `InMemoryDraftDocuments`; (c) não sobe nos dois fakes cujo pai não tem construtor sem argumentos. O texto do `WHY:` segue o do `board` (`apps/backend/board/src/test/java/dev/playground/board/adapters/out/persistence/InMemoryCards.java`, que usa `NOTE:`; aqui usei `WHY:`, como o pedido manda) e cita a palavra `Singleton`, como o `InMemoryReceipts` do `process`, que já tinha o comentário e não recebeu achado.
+- **Por quê**: é o que é verdade em cada classe. (b) escreveria um porquê falso no `InMemoryDraftDocuments`; (c) não sobe nos dois fakes cujo pai não tem construtor sem argumentos. O texto do `WHY:` segue o do `board` (`apps/backend/board/src/test/java/dev/processplatform/board/adapters/out/persistence/InMemoryCards.java`, que usa `NOTE:`; aqui usei `WHY:`, como o pedido manda) e cita a palavra `Singleton`, como o `InMemoryReceipts` do `process`, que já tinha o comentário e não recebeu achado.
 - **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D12.
 - **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.
 
 ### Correções do SonarCloud no PR #31, aplicação process: java:S5778 no `S3DraftDocumentsTest:80` (duas chamadas que podem lançar dentro do `assertThrows`)
 
-- **Opções**: (a) montar o `Uni` antes (`Uni<ProcessDocument> reading = drafts.find(...)`) e deixar só o `await(reading)` na lambda, como `apps/backend/board/src/test/java/dev/playground/board/adapters/out/persistence/S3AttachmentFilesTest.java:108-110` e `apps/backend/access/src/test/java/dev/playground/access/adapters/out/persistence/DynamoPeopleTest.java:102-104` fazem; (b) manter as duas chamadas e trocar o `assertThrows` por outro estilo.
+- **Opções**: (a) montar o `Uni` antes (`Uni<ProcessDocument> reading = drafts.find(...)`) e deixar só o `await(reading)` na lambda, como `apps/backend/board/src/test/java/dev/processplatform/board/adapters/out/persistence/S3AttachmentFilesTest.java:108-110` e `apps/backend/access/src/test/java/dev/processplatform/access/adapters/out/persistence/DynamoPeopleTest.java:102-104` fazem; (b) manter as duas chamadas e trocar o `assertThrows` por outro estilo.
 - **Escolhida**: (a).
 - **Por quê**: é o padrão dos outros serviços e o teste confere o mesmo comportamento: o `find` do `S3DraftDocuments` só monta o `Uni` (a leitura e o parse acontecem na inscrição, `S3DraftDocuments.java:60-67`), então a `IllegalStateException` continua nascendo dentro do `await`. A mudança é no próprio código do teste apontado pelo achado, e não na asserção.
 - **Fonte**: retorno do agente das correções da aplicação process (arquivo de trabalho fora do repositório), decisão D13.
@@ -2190,7 +2190,7 @@ Achados das duas auditorias e das duas redações que mudam o entendimento de en
   1. `transient` no campo, com `WHY:` acima: ganha consistência com o `BoardError` do `board-core` (mesmo achado, já corrigido assim no commit 750d996) e não toca o modelo de domínio; perde as `issues` se a exceção um dia for serializada (hoje nunca é: o entrypoint a traduz dentro do processo).
   2. `ValidationIssue implements Serializable`: ganha a serialização completa da exceção; perde a consistência com o `board` e acopla um value object do domínio a `java.io.Serializable` só por causa de uma exceção que não é serializada.
 - **Escolhida**: 1.
-- **Por quê**: convenção existente no repositório para o mesmo caso (`apps/backend/board/core/src/main/java/dev/playground/board/core/BoardError.java:56-63`), e a regra S1948 aceita `transient` como solução quando o campo não precisa ir na serialização.
+- **Por quê**: convenção existente no repositório para o mesmo caso (`apps/backend/board/core/src/main/java/dev/processplatform/board/core/BoardError.java:56-63`), e a regra S1948 aceita `transient` como solução quando o campo não precisa ir na serialização.
 - **Fonte**: `BoardError.java`, `mcp__sonarqube__show_rule java:S1948`.
 - **Fonte**: retorno do agente das correções do process-core (arquivo de trabalho fora do repositório), decisão D1.
 - **Registro**: escrita pelo agente no momento da escolha; copiada para este relatório às 12:21, quando o orquestrador leu o retorno.

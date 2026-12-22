@@ -8,7 +8,7 @@ module "route" {
 
   listener_arn  = local.contract["platform/alb/http-listener-arn"]
   priority      = 100
-  host_headers  = ["backoffice-bff.playground.local"]
+  host_headers  = ["backoffice-bff.process-platform.local"]
   path_patterns = ["/backoffice-bff", "/backoffice-bff/*"]
   target_groups = {
     ec2 = { arn = module.ec2.target_group_arn, weight = 50 }

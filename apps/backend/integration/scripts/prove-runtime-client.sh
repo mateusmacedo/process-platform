@@ -8,10 +8,10 @@ set -euo pipefail
 
 readonly endpoint="${AWS_ENDPOINT_URL:-http://localhost:4566}"
 readonly region="${AWS_REGION:-us-east-1}"
-readonly resource_server="playground-services"
+readonly resource_server="process-platform-services"
 readonly scope_name="${1:-integrations.ingest}"
 readonly full_scope="${resource_server}/${scope_name}"
-readonly prefix="/playground/local/${region}"
+readonly prefix="/process-platform/local/${region}"
 readonly run_id="prove-runtime-$(date +%s)-$$"
 readonly work_dir="$(mktemp -d)"
 

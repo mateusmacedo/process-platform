@@ -24,7 +24,7 @@ Relatório da issue transversal [#71](https://github.com/mateusmacedo/process-pl
 
 ### Esteira local (21/12/2026, 05:05 a 05:08)
 
-- Afetado só o projeto `playground` (a raiz). `bash tools/lint-actions.sh`, `pnpm format:check`, `pnpm nx sync:check`, `pnpm lint` e os afetados (`typecheck`, `test` e `build`, sem tarefa): verdes, um por vez, pela trava e pelo `heavy-run`. A análise local do Sonar não tem escopo: o PR muda só `.github/`, `docs/` e `plans/`.
+- Afetado só o projeto `process-platform` (a raiz). `bash tools/lint-actions.sh`, `pnpm format:check`, `pnpm nx sync:check`, `pnpm lint` e os afetados (`typecheck`, `test` e `build`, sem tarefa): verdes, um por vez, pela trava e pelo `heavy-run`. A análise local do Sonar não tem escopo: o PR muda só `.github/`, `docs/` e `plans/`.
 - **O run do próprio PR**: o evento `issues` usa o workflow da `main`, então o `milestoned` do PR desta correção ainda roda o `Issue rules` antigo e falha uma vez; a prova da correção fica para depois do merge, num evento de PR e num de issue.
 
 ### Entrega e prova depois do merge (21/12/2026, 05:08 a 05:17)

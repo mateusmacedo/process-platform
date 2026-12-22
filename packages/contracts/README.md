@@ -59,7 +59,7 @@ packages/contracts/
 
 Cada esquema:
 
-- declara `$schema` `https://json-schema.org/draft/2020-12/schema` e `$id` `urn:playground:contracts:<nome>.v<n>`;
+- declara `$schema` `https://json-schema.org/draft/2020-12/schema` e `$id` `urn:process-platform:contracts:<nome>.v<n>`;
 - traz o envelope do [ADR 0032](../../docs/adr/0032-outbox-eventos-e-idempotencia.md) inteiro, com `type` fixo no nome do arquivo (`const`), `origin` fixo no serviço que publica (`const`) e o corpo do fato em `body`, um objeto. O envelope se repete em cada arquivo, sem `$ref` entre arquivos, para cada linguagem ler um esquema sozinho; um teste confere que ele é o mesmo em todos os esquemas, salvo o `origin` e as descrições;
 - tem o `aggregateId` e o `aggregateVersion` do agregado que o serviço produtor grava: o cartão no `board`, a execução no `run` e a tarefa no `task`; a descrição de cada esquema diz qual é;
 - traz, no envelope, os campos opcionais da proteção contra laço das automações ([ADR 0047](../../docs/adr/0047-automacoes-configuraveis-no-quadro.md)): `chainDepth`, inteiro maior ou igual a 0 (ausente vale 0; uma pessoa causa 0 e um efeito de automação grava a origem mais 1), e `automationId`, texto não vazio, só quando uma automação causou o fato. Nenhum deles entra em `required`, e o limite máximo de profundidade é política do `board`, fora do contrato;

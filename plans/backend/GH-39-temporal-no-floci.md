@@ -50,13 +50,13 @@ ADR 0029 (o ambiente local e o "pelo Terraform"), ADR 0009 se a ordem dentro do 
 ## Passos
 
 - [x] **0. Prova no Floci, sem mudar código.** Feito em 20/12/2026, com a flag do endpoint do RDS na VPC também provada (decisão do mantenedor, 13:13); resultado no [relatório](./GH-39-relatorio-de-decisoes.md#resultado-do-passo-0-20122026-1251-a-1340). Recursos descartáveis, criados pela API do Floci e removidos no fim:
-  - 0a. Instância RDS Postgres; conexão a partir de um container descartável na rede `playground-floci`, com o endpoint padrão e, se preciso, com o host do Floci; dados gravados mantidos depois de reiniciar o Floci.
+  - 0a. Instância RDS Postgres; conexão a partir de um container descartável na rede `process-platform-floci`, com o endpoint padrão e, se preciso, com o host do Floci; dados gravados mantidos depois de reiniciar o Floci.
   - 0b. Namespace privado do Cloud Map e um serviço ECS de teste com `serviceRegistries`; o nome resolvido a partir de outra tarefa.
   - 0c. `temporalio/server` 1.32.4 com o job do `admin-tools` contra o Postgres da prova; memória do servidor e do Postgres medida.
   - O reinício do Floci recria as tarefas dos workers; os smokes do ambiente rodam de novo no fim da prova.
 - [x] **1.** Decisões: a D1 pelo mantenedor (Cloud Map, 13:56); da D2 em diante pelo assistente, pelo caminho recomendado, a pedido do mantenedor (13:56). Todas no [relatório](./GH-39-relatorio-de-decisoes.md).
 - [x] **2.** Convenção do relatório transversal na rule `decision-report` e no índice dos planos (seção "Trabalho transversal").
-- [x] **3. L1 (`platform`)**: namespace privado do Cloud Map na VPC, publicado em `platform/service-discovery-namespace/*`; repositórios `playground-temporal-server` e `playground-temporal-admin-tools` no ECR.
+- [x] **3. L1 (`platform`)**: namespace privado do Cloud Map na VPC, publicado em `platform/service-discovery-namespace/*`; repositórios `process-platform-temporal-server` e `process-platform-temporal-admin-tools` no ECR.
 - [x] **4. L2 (`data`)**: subnet group, security group e instância Postgres 16.4 do Temporal; senha em `random_password` e no Secrets Manager; `temporal/database/*` no SSM. A flag `FLOCI_SERVICES_RDS_ENDPOINTS_IN_VPC` fixa no compose.
 - [x] **5. L3 (imagens)**: espelho das imagens do servidor e do `admin-tools` no ECR do Floci, a partir de `tag@digest` fixado no env `temporal` e acompanhado pelo Renovate.
 - [x] **6. L4 (`temporal`)**: env e projeto Nx `infra-local-temporal`, módulo `temporal-server` (containers `schema`, `temporal` e `namespace`, Cloud Map, `secrets`, troca 100/0, espera do serviço estável); publica `temporal/frontend/address` e `temporal/namespace/name`.
@@ -98,7 +98,7 @@ ADR 0029 (o ambiente local e o "pelo Terraform"), ADR 0009 se a ordem dentro do 
 | D2  | Quem publica `temporal/*` e em qual env do Terraform                                                            | Depois da D1; o `plan` do `services` exige o parâmetro antes                                                                                     |
 | D3  | Alcance do RDS pelas tarefas e senha do banco                                                                   | Os dois caminhos passaram (proxy e endpoint na VPC); `secrets` com `valueFrom` do Secrets Manager chega à tarefa                                 |
 | D4  | Schema, namespace e `workspaceId`                                                                               | Job do `admin-tools` (schema idempotente; namespace com describe antes do create), antes dos workers; a imagem exige o arquivo de dynamic config |
-| D5  | Acesso do host (smokes, `promote`, `flociTest`, `%dev`)                                                         | Script único que roda o `admin-tools` na rede `playground-floci`                                                                                 |
+| D5  | Acesso do host (smokes, `promote`, `flociTest`, `%dev`)                                                         | Script único que roda o `admin-tools` na rede `process-platform-floci`                                                                           |
 | D6  | Web UI (8233)                                                                                                   | Retirar e documentar: nenhum script nem guia a usa                                                                                               |
 | D7  | Versão do servidor                                                                                              | 1.32.4, o mesmo minor de hoje                                                                                                                    |
 | D8  | Ordem na partida do zero                                                                                        | Servidor, schema, namespace e atributo antes dos workers, no mesmo `local:provision`                                                             |

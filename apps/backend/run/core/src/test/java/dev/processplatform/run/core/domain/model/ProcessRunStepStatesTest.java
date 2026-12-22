@@ -1,0 +1,172 @@
+package dev.processplatform.run.core.domain.model;
+
+import static dev.processplatform.run.core.RunSamples.activeRun;
+import static dev.processplatform.run.core.RunSamples.bySystem;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
+class ProcessRunStepStatesTest {
+
+  private static final List<String> TAKEN = List.of("n-start:out",
+      "n-split:a");
+
+  private static final Map<String, StepStates.StepData> DATA = Map.of(
+      "n-order", new StepStates.StepData(Map.of("valor", 500.0),
+          Optional.empty(), Optional.of("Urgente"), Map.of()));
+
+  private static StepStates inCourse() {
+    Map<String, StepStates.State> states = new LinkedHashMap<>();
+    states.put("n-start", StepStates.State.DONE);
+    states.put("n-split", StepStates.State.DONE);
+    states.put("n-approve", StepStates.State.ACTIVE);
+    states.put("n-join", StepStates.State.WAITING);
+    return new StepStates(states, TAKEN, DATA);
+  }
+
+  private static StepStates resolvedOnly() {
+    Map<String, StepStates.State> states = new LinkedHashMap<>();
+    states.put("n-start", StepStates.State.DONE);
+    states.put("n-split", StepStates.State.DONE);
+    return new StepStates(states, TAKEN, DATA);
+  }
+
+  private static ProcessRun closed(ProcessRun run) {
+    return run.reconcile(new EngineState.Closed(Closing.Cause.CANCELLED,
+        Optional.empty(), Optional.empty()), bySystem("evt-end")).state();
+  }
+
+  @Test
+  void aNewRunHasNoStateOfItsSteps() {
+    assertEquals(Optional.empty(), activeRun().steps());
+  }
+
+  @Test
+  void keepsTheStateOfEachStepTheWorkflowSent() {
+    ProcessRun marked = activeRun().markSteps(inCourse());
+
+    assertEquals(Optional.of(inCourse()), marked.steps());
+  }
+
+  @Test
+  void pausingKeepsTheStateOfEachStep() {
+    ProcessRun paused = activeRun().markSteps(inCourse())
+        .reconcile(new EngineState.Paused(), bySystem("evt-pause")).state();
+
+    assertEquals(Lifecycle.PAUSED, paused.lifecycle());
+    assertEquals(Optional.of(inCourse()), paused.steps());
+  }
+
+  @Test
+  void closingLeavesNoStepInCourseNorWaiting() {
+    ProcessRun ended = closed(activeRun().markSteps(inCourse()));
+
+    assertEquals(Optional.of(resolvedOnly()), ended.steps());
+  }
+
+  @Test
+  void closingDropsTheProgressOfTheLoopsInCourse() {
+    StepStates looping = new StepStates(inCourse().states(), TAKEN, DATA,
+        Map.of("n-loop", new StepStates.Progress(2, 3)));
+
+    ProcessRun ended = closed(activeRun().markSteps(looping));
+
+    assertEquals(Map.of("n-loop", new StepStates.Progress(2, 3)),
+        looping.progress());
+    assertEquals(Optional.of(resolvedOnly()), ended.steps());
+  }
+
+  @Test
+  void refusesAProgressWithoutTheStepOrBelowZero() {
+    Map<String, StepStates.Progress> blank = Map.of(" ",
+        new StepStates.Progress(1, 2));
+    Map<String, StepStates.State> none = Map.of();
+
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates(none, List.of(), Map.of(), blank));
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates.Progress(-1, 2));
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates.Progress(1, -2));
+  }
+
+  @Test
+  void closingARunWithoutTheStateOfItsStepsKeepsItAbsent() {
+    assertEquals(Optional.empty(), closed(activeRun()).steps());
+  }
+
+  @Test
+  void aClosedRunKeepsOnlyTheResolvedStepsItIsSent() {
+    ProcessRun marked = closed(activeRun()).markSteps(inCourse());
+
+    assertEquals(Optional.of(resolvedOnly()), marked.steps());
+  }
+
+  @Test
+  void refusesAStateWithoutTheStep() {
+    Map<String, StepStates.State> states = new LinkedHashMap<>();
+    states.put(" ", StepStates.State.DONE);
+
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates(states, List.of(), Map.of()));
+  }
+
+  @Test
+  void refusesAStepWithoutState() {
+    Map<String, StepStates.State> states = new LinkedHashMap<>();
+    states.put("n-start", null);
+
+    assertThrows(NullPointerException.class,
+        () -> new StepStates(states, List.of(), Map.of()));
+  }
+
+  @Test
+  void refusesDataWithoutTheStep() {
+    Map<String, StepStates.StepData> data = new LinkedHashMap<>();
+    data.put(" ", DATA.get("n-order"));
+
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates(Map.of(), List.of(), data));
+  }
+
+  @Test
+  void theDataOfAStepIsTextNumberMarkOrAListOfThem() {
+    StepStates.StepData data = new StepStates.StepData(
+        Map.of("nome", "Ana", "valor", 500.0, "ok", true, "itens",
+            List.of("a", 2.0), "conferidos", Arrays.asList(true, null)),
+        Optional.of("Sim"), Optional.empty(), Map.of("pedido", 1));
+    Map<String, Object> listOfGroups = Map.of("lista",
+        List.of(Map.of("a", 1)));
+    Map<String, Object> nestedList = Map.of("lista", List.of(List.of("a")));
+    Map<String, Object> group = Map.of("grupo", Map.of("a", 1));
+    Map<String, Object> blankInput = Map.of(" ", "a");
+    Map<String, Object> none = Map.of();
+    Optional<String> absent = Optional.empty();
+
+    assertEquals(Map.of("nome", "Ana", "valor", 500.0, "ok", true, "itens",
+        List.of("a", 2.0), "conferidos", Arrays.asList(true, null)),
+        data.values());
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates.StepData(listOfGroups, absent, absent, none));
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates.StepData(nestedList, absent, absent, none));
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates.StepData(group, absent, absent, none));
+    assertThrows(IllegalArgumentException.class,
+        () -> new StepStates.StepData(none, absent, absent, blankInput));
+  }
+
+  @Test
+  void eachStateHasTheNameTheApiShows() {
+    assertEquals(List.of("active", "waiting", "done"), List.of(
+        StepStates.State.ACTIVE.value(), StepStates.State.WAITING.value(),
+        StepStates.State.DONE.value()));
+  }
+}

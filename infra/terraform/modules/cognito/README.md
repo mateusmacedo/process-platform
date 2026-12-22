@@ -6,7 +6,7 @@ User pool do Cognito da plataforma (L1), com app clients confidenciais e grupos.
 module "identity" {
   source = "../../../modules/cognito"
 
-  name            = "playground-local"
+  name            = "process-platform-local"
   issuer_base_url = "http://localhost:4566"
 
   clients = {

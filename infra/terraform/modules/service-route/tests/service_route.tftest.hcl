@@ -3,7 +3,7 @@ mock_provider "aws" {}
 variables {
   listener_arn  = "arn:aws:elasticloadbalancing:us-east-1:111122223333:listener/app/x/1/2"
   priority      = 100
-  host_headers  = ["backoffice-bff.playground.local"]
+  host_headers  = ["backoffice-bff.process-platform.local"]
   path_patterns = ["/backoffice-bff", "/backoffice-bff/*"]
   target_groups = {
     ec2 = { arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/backoffice-bff-ec2/1", weight = 50 }

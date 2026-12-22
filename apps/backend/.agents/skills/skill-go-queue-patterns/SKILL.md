@@ -18,10 +18,10 @@ O consumidor tem **dois drivers** sobre o mesmo núcleo ([ADR 0008](../../../../
 
 | Fila | Dono | O serviço declara |
 | --- | --- | --- |
-| Mensagens importam, ou 2 ou mais serviços usam | **Terraform** (L2) | só o gatilho; ARN e URL vêm do SSM (`/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>`) |
+| Mensagens importam, ou 2 ou mais serviços usam | **Terraform** (L2) | só o gatilho; ARN e URL vêm do SSM (`/process-platform/<stage>/<região>/<domínio>/<recurso>/<atributo>`) |
 | Descartável, de um único consumidor, morre com a função | **Serverless** | fila e DLQ em `resources` do `serverless.yml` (o `remove` apaga as mensagens pendentes) |
 
-O generator tem a opção `queue` para o tipo `sqs`: `external` (fila do Terraform lida do SSM) e `owned` (fila e DLQ no próprio serviço); confira os valores e o padrão em `tools/serverless/src/generators/service-go/schema.json`. Em qualquer caso o serviço recebe a URL por variável de ambiente (`QUEUE_URL`), nunca fixa no código. No Floci, o bootstrap semeia a fila `playground-local-sample-events` com DLQ e publica `.../shared/sample-events-queue/url` e `.../arn` no SSM (`infra/local/README.md`).
+O generator tem a opção `queue` para o tipo `sqs`: `external` (fila do Terraform lida do SSM) e `owned` (fila e DLQ no próprio serviço); confira os valores e o padrão em `tools/serverless/src/generators/service-go/schema.json`. Em qualquer caso o serviço recebe a URL por variável de ambiente (`QUEUE_URL`), nunca fixa no código. No Floci, o bootstrap semeia a fila `process-platform-local-sample-events` com DLQ e publica `.../shared/sample-events-queue/url` e `.../arn` no SSM (`infra/local/README.md`).
 
 ## Contrato da fila padrão
 
@@ -226,7 +226,7 @@ Gravar a marca **antes** do efeito perde a mensagem se o efeito falhar: a retent
 export AWS_ENDPOINT_URL=http://localhost:4566 AWS_REGION=us-east-1
 export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test
 aws sqs send-message \
-  --queue-url http://localhost:4566/000000000000/playground-local-sample-events \
+  --queue-url http://localhost:4566/000000000000/process-platform-local-sample-events \
   --message-body '{"id":"1","type":"demo","version":1,"occurredAt":"2026-01-01T00:00:00Z","data":{}}'
 ```
 

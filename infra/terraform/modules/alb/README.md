@@ -6,7 +6,7 @@ ALB compartilhado da plataforma (L1). O listener HTTPS tem ação padrão `404` 
 module "alb" {
   source = "../../../modules/alb"
 
-  name               = "playground-local"
+  name               = "process-platform-local"
   subnet_ids         = module.network.public_subnet_ids
   security_group_ids = [module.network.alb_security_group_id]
   certificate_arn    = aws_acm_certificate.alb.arn

@@ -127,7 +127,7 @@ describe('scanText: linhas de shell', () => {
 
   it.each([
     'pnpm nx dev backoffice',
-    'docker run --rm -i --network playground-floci imagem',
+    'docker run --rm -i --network process-platform-floci imagem',
     'exec docker run --rm -i imagem',
     'docker ps',
     'go test ./cmd/...',

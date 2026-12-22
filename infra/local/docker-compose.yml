@@ -1,4 +1,4 @@
-name: playground-infra-local
+name: process-platform-infra-local
 
 services:
   floci:
@@ -25,8 +25,8 @@ services:
       FLOCI_STORAGE_PERSISTENT_PATH: /app/data
       # WHY: rede nomeada fixa os containers filhos (Lambda, RDS) na rede do
       # Floci; o prefixo evita colisão com órfãos de outros projetos Floci.
-      FLOCI_SERVICES_DOCKER_NETWORK: playground-floci
-      FLOCI_DOCKER_RESOURCE_NAMESPACE: playground
+      FLOCI_SERVICES_DOCKER_NETWORK: process-platform-floci
+      FLOCI_DOCKER_RESOURCE_NAMESPACE: process-platform
       # WHY: cada instância do RDS responde no próprio endereço da VPC, na porta
       # pedida e com o nome do RDS, como na AWS; sem isto, o endpoint é o IP do
       # Floci numa porta de proxy (7001 a 7099), que muda quando o container é
@@ -71,16 +71,16 @@ services:
       AWS_REGION: ${AWS_REGION:-us-east-1}
       AWS_PAGER: ''
       FLOCI_WAIT_TIMEOUT: ${FLOCI_WAIT_TIMEOUT:-120}
-      LOCAL_APP: ${LOCAL_APP:-playground}
+      LOCAL_APP: ${LOCAL_APP:-process-platform}
       LOCAL_STAGE: ${LOCAL_STAGE:-local}
       FLOCI_SEED_SSM_DOMAIN: ${FLOCI_SEED_SSM_DOMAIN:-shared}
       # WHY: `${VAR-padrão}` (sem dois pontos) deixa o .env desligar um seed
       # com variável vazia, em vez de cair no padrão.
-      FLOCI_SEED_BUCKETS: ${FLOCI_SEED_BUCKETS-playground-local-uploads}
-      FLOCI_SEED_QUEUES: ${FLOCI_SEED_QUEUES-playground-local-sample-events}
+      FLOCI_SEED_BUCKETS: ${FLOCI_SEED_BUCKETS-process-platform-local-uploads}
+      FLOCI_SEED_QUEUES: ${FLOCI_SEED_QUEUES-process-platform-local-sample-events}
       FLOCI_SEED_QUEUE_MAX_RECEIVES: ${FLOCI_SEED_QUEUE_MAX_RECEIVES:-5}
       FLOCI_SEED_TABLES: ${FLOCI_SEED_TABLES-}
-      FLOCI_SEED_SSM_PARAMETERS: ${FLOCI_SEED_SSM_PARAMETERS-backoffice/app/name=Playground Backoffice}
+      FLOCI_SEED_SSM_PARAMETERS: ${FLOCI_SEED_SSM_PARAMETERS-backoffice/app/name=Process Platform Backoffice}
     entrypoint: ['/bin/sh', '-c']
     command: ['bash /init/floci/bootstrap.sh']
     volumes:
@@ -92,4 +92,4 @@ volumes:
 
 networks:
   default:
-    name: playground-floci
+    name: process-platform-floci

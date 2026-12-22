@@ -6,7 +6,7 @@ Bucket S3 da camada de dados (L2), com acesso público bloqueado, ACLs desligada
 module "board_attachments" {
   source = "../../../modules/s3-bucket"
 
-  name          = "playground-local-board-attachments"
+  name          = "process-platform-local-board-attachments"
   force_destroy = true
 }
 ```

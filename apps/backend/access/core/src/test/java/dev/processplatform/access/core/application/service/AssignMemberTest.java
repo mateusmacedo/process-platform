@@ -1,0 +1,94 @@
+package dev.processplatform.access.core.application.service;
+
+import static dev.processplatform.access.core.application.service.LegalWorkspace.ANA;
+import static dev.processplatform.access.core.application.service.LegalWorkspace.BIA;
+import static dev.processplatform.access.core.application.service.LegalWorkspace.CAIO;
+import static dev.processplatform.access.core.application.service.LegalWorkspace.ID;
+import static dev.processplatform.access.core.application.service.LegalWorkspace.MANAGER;
+import static dev.processplatform.access.core.application.service.LegalWorkspace.READER;
+import static dev.processplatform.access.core.application.service.LegalWorkspace.actor;
+import static dev.processplatform.access.core.application.service.LegalWorkspace.assertFails;
+import static dev.processplatform.access.core.application.service.LegalWorkspace.await;
+import static dev.processplatform.access.core.application.service.LegalWorkspace.failureOf;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
+import dev.processplatform.access.core.AccessError;
+import dev.processplatform.access.core.AccessError.Code;
+import dev.processplatform.access.core.domain.model.Membership;
+import dev.processplatform.access.core.domain.model.PersonId;
+import dev.processplatform.access.core.domain.model.Profile;
+import dev.processplatform.access.core.domain.model.RoleId;
+
+class AssignMemberTest {
+
+  private final LegalWorkspace legal = new LegalWorkspace();
+  private final AssignMember assignMember = new AssignMember(
+      legal.resolveGrants, legal.people, legal.memberships);
+
+  @Test
+  void addsAPersonWhoWasNotAMember() {
+    WorkspaceMember added = await(assignMember.execute(
+        new AssignMember.Command(actor(BIA), ID, CAIO, Set.of(READER))));
+
+    assertEquals(new Membership(ID, CAIO, Set.of(READER), 1),
+        added.membership());
+    assertEquals(new Profile("Caio Reis", "caio@example.com"),
+        added.profile());
+    assertEquals(added.membership(), await(legal.memberships.find(ID, CAIO)));
+  }
+
+  @Test
+  void changesTheRolesOfAMemberOverTheVersionThatWasRead() {
+    legal.join(CAIO, READER);
+
+    WorkspaceMember changed = await(assignMember.execute(
+        new AssignMember.Command(actor(ANA), ID, CAIO, Set.of(MANAGER))));
+
+    assertEquals(new Membership(ID, CAIO, Set.of(MANAGER), 2),
+        changed.membership());
+  }
+
+  @Test
+  void savesNothingWhenTheDomainRefuses() {
+    assertFails(Code.FORBIDDEN, assignMember.execute(
+        new AssignMember.Command(actor(BIA), ID, ANA, Set.of(READER))));
+
+    assertEquals(1, await(legal.memberships.find(ID, ANA)).version());
+  }
+
+  @Test
+  void refusesWithoutMemberManagementWhetherThePersonExistsOrNot() {
+    legal.join(CAIO, READER);
+
+    AccessError existing = failureOf(assignMember.execute(
+        new AssignMember.Command(actor(CAIO), ID, BIA, Set.of(READER))));
+    AccessError unknown = failureOf(assignMember.execute(
+        new AssignMember.Command(actor(CAIO), ID, new PersonId("p-new"),
+            Set.of(READER))));
+
+    assertEquals(Code.FORBIDDEN, existing.code());
+    assertEquals(existing.code(), unknown.code());
+    assertEquals(existing.getMessage(), unknown.getMessage());
+  }
+
+  @Test
+  void refusesAnUnknownRoleBeforeLookingForThePerson() {
+    assertFails(Code.INVALID_INPUT,
+        assignMember.execute(new AssignMember.Command(actor(ANA), ID,
+            new PersonId("p-new"), Set.of(new RoleId("r-unknown")))));
+  }
+
+  @Test
+  void reportsAPersonWhoNeverSignedIn() {
+    assertFails(Code.NOT_FOUND,
+        assignMember.execute(new AssignMember.Command(actor(ANA), ID,
+            new PersonId("p-new"), Set.of(READER))));
+
+    assertNull(await(legal.memberships.find(ID, new PersonId("p-new"))));
+  }
+}

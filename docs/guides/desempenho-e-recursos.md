@@ -128,7 +128,7 @@ Medido **sem cache do Nx**, na máquina de desenvolvimento, com o serviço Quark
 
 Por isso o `spotlessCheck` fica só no nível completo. O `nx affected -t test` roda os testes Java e Go: o `^build` do `targetDefaults.test` vale só para os testes do `@nx/vitest`, e não faz o `affected` ignorá-los.
 
-**O que o `nx affected` roda para Java**: os projetos Gradle entram no `affected` quando há mudança em Java ou nos arquivos de build do Gradle (`build.gradle`, `settings.gradle`, `gradle.properties`). Uma mudança só em documentação ou README afeta apenas o projeto `playground`, que não tem targets úteis, e **não roda nada** de Java.
+**O que o `nx affected` roda para Java**: os projetos Gradle entram no `affected` quando há mudança em Java ou nos arquivos de build do Gradle (`build.gradle`, `settings.gradle`, `gradle.properties`). Uma mudança só em documentação ou README afeta apenas o projeto `process-platform`, que não tem targets úteis, e **não roda nada** de Java.
 
 **Execução completa de referência**: `nx run-many -t lint typecheck test build` com 7 projetos rodou **17 tarefas em 2 min 29 s, sem cache**. A RAM livre ficou em cerca de 6,7 GiB antes e 6,9 GiB depois, com o `gradle.properties` limitando o Gradle a 2 workers e 1,5 GiB de heap.
 
@@ -150,7 +150,7 @@ Se a lista vem vazia, o job termina sem instalar o Chromium (custa cerca de 1 mi
 
 ## Medidas da operação no Floci
 
-Os serviços escrevem as medidas como linhas EMF (formato de métricas embutidas da CloudWatch) no stdout, com namespace `Playground` e dimensão `Service` ([ADR 0045](../adr/0045-tempo-real-do-painel-por-sse-no-bff.md) e P31): nos serviços Java, pelo `MetricLines` da lib `outbox` e um handler de log próprio (`emf`); no BFF e no `activity-worker`, pelo `metrics.go` de cada um. Na AWS, a CloudWatch extrai as métricas dessas linhas; no Floci, elas ficam só no log (`aws logs filter-log-events --filter-pattern '"CloudWatchMetrics"'`). Painéis e alarmes esperam o gatilho do [ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md).
+Os serviços escrevem as medidas como linhas EMF (formato de métricas embutidas da CloudWatch) no stdout, com namespace `ProcessPlatform` e dimensão `Service` ([ADR 0045](../adr/0045-tempo-real-do-painel-por-sse-no-bff.md) e P31): nos serviços Java, pelo `MetricLines` da lib `outbox` e um handler de log próprio (`emf`); no BFF e no `activity-worker`, pelo `metrics.go` de cada um. Na AWS, a CloudWatch extrai as métricas dessas linhas; no Floci, elas ficam só no log (`aws logs filter-log-events --filter-pattern '"CloudWatchMetrics"'`). Painéis e alarmes esperam o gatilho do [ADR 0011](../adr/0011-estrutura-profissional-do-terraform.md).
 
 | Medida                                                                                                                             | Quem escreve                                        | O que mede                                                                   |
 | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------- |

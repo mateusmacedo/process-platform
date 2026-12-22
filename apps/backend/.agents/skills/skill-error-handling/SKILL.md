@@ -20,10 +20,10 @@ description: >-
 
 ## Erro de domínio no núcleo
 
-Um tipo só por serviço, na raiz do núcleo, com `code` de um conjunto fechado, em vez de hierarquia com `statusCode`. Assim o núcleo não conhece HTTP. Trecho do `AccessError` (`dev.playground.access.core`; o arquivo tem também `invalidInput` e `forbidden`):
+Um tipo só por serviço, na raiz do núcleo, com `code` de um conjunto fechado, em vez de hierarquia com `statusCode`. Assim o núcleo não conhece HTTP. Trecho do `AccessError` (`dev.processplatform.access.core`; o arquivo tem também `invalidInput` e `forbidden`):
 
 ```java
-package dev.playground.access.core;
+package dev.processplatform.access.core;
 
 import java.util.Objects;
 
@@ -187,6 +187,6 @@ Erros são valores: `(T, error)`, contexto com `%w`, identidade com `errors.Is` 
 ## Veja também
 
 - `references/go.md` (erros em Go) e `references/timeout-e-retry.md` (prazo e falha de dependência em Java).
-- O `ErrorMapper` do `access`, em `apps/backend/access/src/main/java/dev/playground/access/adapters/in/rest/`, e a lib `rest-errors` (`ErrorResponse`, `ErrorReplies` e `CommonErrorMapper`), em `packages/rest-errors/`.
+- O `ErrorMapper` do `access`, em `apps/backend/access/src/main/java/dev/processplatform/access/adapters/in/rest/`, e a lib `rest-errors` (`ErrorResponse`, `ErrorReplies` e `CommonErrorMapper`), em `packages/rest-errors/`.
 - `docs/adr/0008-adapters-de-runtime.md` (contrato de container e logs JSON) e `docs/adr/0004-serverless-e-terraform.md` (dono da fila e da DLQ).
 - `docs/guides/servico-serverless.md` (tipo `sqs`) e as skills `skill-ddd`, `skill-architecture-patterns` e `skill-go-queue-patterns`.

@@ -24,16 +24,16 @@ pnpm nx show project backoffice --json
 
 Quadro atual dos principais targets:
 
-| Projeto          | Targets                                                                                                                                                                                                                                                                            |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `backoffice`     | `dev`, `build`, `start`, `serve-static`, `lint`, `test`, `test-ci`                                                                                                                                                                                                                 |
-| `backoffice-e2e` | `e2e`, `e2e-ci`, `lint`, `typecheck`                                                                                                                                                                                                                                               |
-| `infra-local`    | `up`, `down`, `reset`, `logs`, `status`, `validate`                                                                                                                                                                                                                                |
-| `backoffice-bff` | `test`, `lint`, `build`, `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove`, `smoke`                                                                                                                                                                                        |
-| `access`         | `test`, `spotlessCheck` e as demais tasks do Gradle (**124 targets** no total; `quarkusDev`, `quarkusRun` e `quarkusRemoteDev` recusam, porque o serviço roda no Floci), mais `build`, `pre-deploy`, `package`, `deploy`, `pre-remove` e `remove` do plugin serverless e o `smoke` |
-| `access-core`    | Tasks do Gradle (`test`, `spotlessCheck`, `build`...); o `build` é o do Gradle e roda o `check`                                                                                                                                                                                    |
-| `playground`     | Raiz do build Gradle, sem targets úteis                                                                                                                                                                                                                                            |
-| `nx-serverless`  | `test`, `typecheck`, `lint`                                                                                                                                                                                                                                                        |
+| Projeto            | Targets                                                                                                                                                                                                                                                                            |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backoffice`       | `dev`, `build`, `start`, `serve-static`, `lint`, `test`, `test-ci`                                                                                                                                                                                                                 |
+| `backoffice-e2e`   | `e2e`, `e2e-ci`, `lint`, `typecheck`                                                                                                                                                                                                                                               |
+| `infra-local`      | `up`, `down`, `reset`, `logs`, `status`, `validate`                                                                                                                                                                                                                                |
+| `backoffice-bff`   | `test`, `lint`, `build`, `pre-deploy`, `package`, `deploy`, `pre-remove`, `remove`, `smoke`                                                                                                                                                                                        |
+| `access`           | `test`, `spotlessCheck` e as demais tasks do Gradle (**124 targets** no total; `quarkusDev`, `quarkusRun` e `quarkusRemoteDev` recusam, porque o serviço roda no Floci), mais `build`, `pre-deploy`, `package`, `deploy`, `pre-remove` e `remove` do plugin serverless e o `smoke` |
+| `access-core`      | Tasks do Gradle (`test`, `spotlessCheck`, `build`...); o `build` é o do Gradle e roda o `check`                                                                                                                                                                                    |
+| `process-platform` | Raiz do build Gradle, sem targets úteis                                                                                                                                                                                                                                            |
+| `nx-serverless`    | `test`, `typecheck`, `lint`                                                                                                                                                                                                                                                        |
 
 `build-deps` e `watch-deps` também existem para os projetos com dependências construíveis. O `backoffice` não tem `typecheck`: o `next build` faz a checagem de tipos. Os targets de serviço (`pre-deploy`, `deploy`...) vêm do plugin local `tools/serverless`; veja o [guia de serviço serverless](./servico-serverless.md). Rode o `reset` do `infra-local` como `pnpm nx run infra-local:reset`, porque `nx reset` é comando do próprio Nx.
 
@@ -124,7 +124,7 @@ Cada projeto declara tags:
 | `access-core`    | `type:lib`, `stack:java`                                          | `project.json`                    |
 | `nx-serverless`  | `type:tool`, `scope:shared`                                       | `project.json`                    |
 
-O `playground`, a raiz do Gradle, vem do `@nx/gradle` e não declara tags. Use as tags para filtrar:
+O projeto `process-platform`, a raiz do Gradle, vem do `@nx/gradle` e não declara tags. Use as tags para filtrar:
 
 ```bash
 pnpm nx run-many -t lint --projects=tag:type:app

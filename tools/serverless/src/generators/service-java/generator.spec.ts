@@ -45,7 +45,7 @@ vi.mock('../shared/biome-format.js', () => ({
   biomeFormatTask: vi.fn(() => vi.fn()),
 }));
 
-const SETTINGS = `rootProject.name = 'playground'
+const SETTINGS = `rootProject.name = 'process-platform'
 
 include ':existing-service'
 project(':existing-service').projectDir =
@@ -53,8 +53,8 @@ project(':existing-service').projectDir =
 `;
 
 const ROOT = 'apps/backend/access';
-const APP_PACKAGE = `${ROOT}/src/main/java/dev/playground/access`;
-const CORE_PACKAGE = `${ROOT}/core/src/main/java/dev/playground/access/core`;
+const APP_PACKAGE = `${ROOT}/src/main/java/dev/processplatform/access`;
+const CORE_PACKAGE = `${ROOT}/core/src/main/java/dev/processplatform/access/core`;
 
 function createTree(): Tree {
   const tree = createTreeWithEmptyWorkspace();
@@ -102,11 +102,11 @@ describe('serviceJavaGenerator', () => {
       `${ROOT}/src/main/resources/application.properties`,
       `${APP_PACKAGE}/HelloResource.java`,
       `${APP_PACKAGE}/UseCases.java`,
-      `${ROOT}/src/test/java/dev/playground/access/HelloResourceTest.java`,
+      `${ROOT}/src/test/java/dev/processplatform/access/HelloResourceTest.java`,
       `${ROOT}/core/build.gradle`,
       `${CORE_PACKAGE}/SayHello.java`,
       `${CORE_PACKAGE}/HelloResponse.java`,
-      `${ROOT}/core/src/test/java/dev/playground/access/core/SayHelloTest.java`,
+      `${ROOT}/core/src/test/java/dev/processplatform/access/core/SayHelloTest.java`,
     ]) {
       expect(tree.exists(file), file).toBe(true);
     }
@@ -117,7 +117,7 @@ describe('serviceJavaGenerator', () => {
 
     expect(read(`${ROOT}/core/build.gradle`)).not.toContain('quarkus');
     expect(read(`${CORE_PACKAGE}/SayHello.java`)).toContain(
-      'package dev.playground.access.core;',
+      'package dev.processplatform.access.core;',
     );
     expect(read(`${CORE_PACKAGE}/SayHello.java`)).not.toContain('io.quarkus');
     expect(read(`${ROOT}/build.gradle`)).toContain(
@@ -184,7 +184,7 @@ describe('serviceJavaGenerator', () => {
       timeout: 20,
     });
     expect(raw).toContain(
-      "${ssm:/playground/${sls:stage}/${aws:region}/access/config/log-level, 'info'}",
+      "${ssm:/process-platform/${sls:stage}/${aws:region}/access/config/log-level, 'info'}",
     );
     expect(raw).toContain('artifact: build/function.zip');
     expect(raw).toContain('path: /access');
@@ -283,8 +283,8 @@ describe('serviceJavaGenerator', () => {
 });
 
 const STREAM_ROOT = 'apps/backend/board/consumer';
-const STREAM_PACKAGE = `${STREAM_ROOT}/src/main/java/dev/playground/board/consumer/adapters/in/stream`;
-const STREAM_TESTS = `${STREAM_ROOT}/src/test/java/dev/playground/board/consumer/adapters/in/stream`;
+const STREAM_PACKAGE = `${STREAM_ROOT}/src/main/java/dev/processplatform/board/consumer/adapters/in/stream`;
+const STREAM_TESTS = `${STREAM_ROOT}/src/test/java/dev/processplatform/board/consumer/adapters/in/stream`;
 
 describe('serviceJavaGenerator: tipo dynamodb-stream', () => {
   let tree: Tree;
@@ -337,7 +337,7 @@ describe('serviceJavaGenerator: tipo dynamodb-stream', () => {
       expect(tree.exists(file), file).toBe(true);
     }
     expect(read(`${STREAM_PACKAGE}/StreamHandler.java`)).toContain(
-      'package dev.playground.board.consumer.adapters.in.stream;',
+      'package dev.processplatform.board.consumer.adapters.in.stream;',
     );
   });
 

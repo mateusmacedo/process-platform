@@ -6,7 +6,7 @@ Instância Postgres da camada de dados (L2), com o DB subnet group, um security 
 module "temporal_database" {
   source = "../../../modules/rds-postgres"
 
-  name                       = "playground-local-temporal"
+  name                       = "process-platform-local-temporal"
   vpc_id                     = local.platform.vpc_id
   subnet_ids                 = local.platform.subnet_ids
   allowed_security_group_ids = [local.platform.services_security_group_id]

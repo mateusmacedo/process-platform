@@ -17,7 +17,7 @@ import (
 	"apps/backend/activity-worker/internal/core"
 )
 
-const platformSender = "no-reply@playground.local"
+const platformSender = "no-reply@process-platform.local"
 
 type fakeSender struct {
 	inputs []*sesv2.SendEmailInput
@@ -176,7 +176,7 @@ func TestExecuteLogaSoOCodigoEOIdDaRequisicaoDoSES(t *testing.T) {
 				Response: &smithyhttp.Response{Response: &http.Response{StatusCode: http.StatusBadRequest}},
 				Err: &smithy.GenericAPIError{
 					Code:    "MessageRejected",
-					Message: "Email address is not verified. The following identities failed the check in region US-EAST-1: no-reply@playground.local, ana@exemplo.com",
+					Message: "Email address is not verified. The following identities failed the check in region US-EAST-1: no-reply@process-platform.local, ana@exemplo.com",
 					Fault:   smithy.FaultClient,
 				},
 			},

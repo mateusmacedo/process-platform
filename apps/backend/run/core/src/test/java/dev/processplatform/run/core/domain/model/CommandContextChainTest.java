@@ -1,0 +1,51 @@
+package dev.processplatform.run.core.domain.model;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import org.junit.jupiter.api.Test;
+
+import dev.processplatform.run.core.RunError;
+
+class CommandContextChainTest {
+
+  @Test
+  void aContextWithoutChainIsAPersonCommand() {
+    CommandContext context = new CommandContext(Actor.system(),
+        new IdempotencyKey("k-1"), "hash", "corr-1");
+
+    assertEquals(CausalChain.person(), context.chain());
+  }
+
+  @Test
+  void aContextCarriesTheChainOfAnAutomation() {
+    CommandContext context = new CommandContext(Actor.system(),
+        new IdempotencyKey("k-1"), "hash", "corr-1",
+        CausalChain.of(3, "auto-1"));
+
+    assertEquals(CausalChain.of(3, "auto-1"), context.chain());
+  }
+
+  @Test
+  void refusesAContextWithoutChain() {
+    var actor = Actor.system();
+    var key = new IdempotencyKey("k-1");
+    assertThrows(NullPointerException.class,
+        () -> new CommandContext(actor, key, "hash", "corr-1", null));
+  }
+
+  @Test
+  void refusesANegativeDepth() {
+    assertThrows(RunError.class, () -> CausalChain.of(-1, "auto-1"));
+  }
+
+  @Test
+  void refusesAnAutomationWithoutDepth() {
+    assertThrows(RunError.class, () -> CausalChain.of(0, "auto-1"));
+  }
+
+  @Test
+  void refusesADepthWithoutAutomation() {
+    assertThrows(RunError.class, () -> CausalChain.of(2, null));
+  }
+}

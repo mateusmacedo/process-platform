@@ -1,6 +1,6 @@
 # outbox
 
-Lib Java compartilhada, no pacote `dev.playground.outbox`, com a outbox do [ADR 0032](../../docs/adr/0032-outbox-eventos-e-idempotencia.md) e o caminho de publicação do [ADR 0040](../../docs/adr/0040-topologia-de-mensagens-da-execucao.md): a forma do item da outbox, que as libs `board-persistence`, `run-persistence` e `task-persistence` gravam do mesmo jeito (o `access` grava com o mesmo `OutboxItem`, na própria aplicação), e o publicador e a varredura, que as aplicações `board-consumer`, `run-consumer`, `task-consumer` e `access-consumer` ligam. O build é o Gradle multi-projeto da raiz, sempre pelo wrapper `./gradlew`, e a lib não é publicada nem versionada pelo `nx release` ([ADR 0034](../../docs/adr/0034-lib-java-do-corpo-de-erro-http.md)).
+Lib Java compartilhada, no pacote `dev.processplatform.outbox`, com a outbox do [ADR 0032](../../docs/adr/0032-outbox-eventos-e-idempotencia.md) e o caminho de publicação do [ADR 0040](../../docs/adr/0040-topologia-de-mensagens-da-execucao.md): a forma do item da outbox, que as libs `board-persistence`, `run-persistence` e `task-persistence` gravam do mesmo jeito (o `access` grava com o mesmo `OutboxItem`, na própria aplicação), e o publicador e a varredura, que as aplicações `board-consumer`, `run-consumer`, `task-consumer` e `access-consumer` ligam. O build é o Gradle multi-projeto da raiz, sempre pelo wrapper `./gradlew`, e a lib não é publicada nem versionada pelo `nx release` ([ADR 0034](../../docs/adr/0034-lib-java-do-corpo-de-erro-http.md)).
 
 ## O item da outbox
 
@@ -20,7 +20,7 @@ O índice `gsi5` é o registro de mudanças do workspace ([ADR 0045](../../docs/
 
 ## Publicador e varredura
 
-- **`OutboxPublisher`**: confere a mensagem (o envelope com o corpo como objeto) contra o esquema do `type`, quando ele existe, faz o `PutEvents` no barramento de domínio (`EventBusName` = o ARN do SSM `events/domain-bus/arn`, `Source` = `dev.playground.<origin>`, `DetailType` = `type`, `Detail` = a mensagem) e marca o item como enviado, tirando o `gsi3pk` e o `gsi3sk` com a condição de eles ainda existirem. A mensagem que o esquema recusa, ou o item malformado, não vai para o barramento: sai do índice com `rejectedAt` e `rejection` e um log de erro. A falha do barramento ou da tabela sobe, para quem chamou tentar de novo; o consumidor descarta a repetição pelo `eventId`.
+- **`OutboxPublisher`**: confere a mensagem (o envelope com o corpo como objeto) contra o esquema do `type`, quando ele existe, faz o `PutEvents` no barramento de domínio (`EventBusName` = o ARN do SSM `events/domain-bus/arn`, `Source` = `dev.processplatform.<origin>`, `DetailType` = `type`, `Detail` = a mensagem) e marca o item como enviado, tirando o `gsi3pk` e o `gsi3sk` com a condição de eles ainda existirem. A mensagem que o esquema recusa, ou o item malformado, não vai para o barramento: sai do índice com `rejectedAt` e `rejection` e um log de erro. A falha do barramento ou da tabela sobe, para quem chamou tentar de novo; o consumidor descarta a repetição pelo `eventId`.
 - **`OutboxSweep`**: lê o `gsi3` com `Scan` (a chave é por workspace) e republica, pelo mesmo publicador, o que foi gravado há mais de 2 minutos, até 100 itens por execução, um de cada vez.
 - **Handlers**: `PublisherHandler` (`@Named("publisher")`), o lote do DynamoDB Streams, que publica cada item pendente inserido e para no primeiro registro que falha (`batchItemFailures`), e `SweepHandler` (`@Named("sweep")`), que roda a varredura e responde o resumo. O `OutboxProducers` monta o publicador e a varredura sobre o `DynamoDbAsyncClient` e o `EventBridgeAsyncClient` das extensões da aplicação e o `OutboxSettings` e o `Clock` da raiz de composição dela.
 - **Lote do stream** (`StreamBatch`, `StreamRecord` e `StreamChanges`, sem bean): o laço comum dos consumidores do DynamoDB Streams do `board`, do `run` e do `task`. Lê os registros, entrega cada um às `StreamChanges` da aplicação, para no primeiro que falha e responde `batchItemFailures`. Cada consumidor declara o próprio `StreamHandler` (`@Named("stream")`), que monta o `StreamBatch` com as `StreamChanges` dele.
@@ -52,7 +52,7 @@ dependencies {
 ```
 
 ```properties
-quarkus.index-dependency.outbox.group-id=dev.playground
+quarkus.index-dependency.outbox.group-id=dev.processplatform
 quarkus.index-dependency.outbox.artifact-id=outbox
 ```
 

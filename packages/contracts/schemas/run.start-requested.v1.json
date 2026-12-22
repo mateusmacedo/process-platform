@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:run.start-requested.v1",
+  "$id": "urn:process-platform:contracts:run.start-requested.v1",
   "title": "run.start-requested.v1",
   "description": "Comando do board para o run: iniciar a execução de um processo para um cartão, na versão publicada e pelo vínculo que o board fixou no cartão. O board grava o pedido na mesma transação em que reserva o runId no cartão.",
   "type": "object",

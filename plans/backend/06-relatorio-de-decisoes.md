@@ -66,7 +66,7 @@ Retorno em `scratchpad/06/inventario-execucao.md` (seção 11). Escolhas interna
 Retorno em `scratchpad/06/inventario-modelagem.md` (seção 9):
 
 - **M1. Nomes do plano** (`workflow`, `workflow-core`, `smoke workflow`, `states:*`): opções: 1) citar o nome do plano; 2) citar o nome real. Escolhida: 2 (`run`, `run-core`, `run-worker`, `process-graph`, `run:smoke:journey`). Por quê: o plano pede comandos exatos do repositório, e os do plano não existem.
-- **M2. Fonte da proposta**: opções: 1) declarar "não verificado"; 2) ler a v1.1 em `~/.cache/claude-work/playground/proposta-v1.1.md`, fora do repositório. Escolhida: 2, dizendo que ela está fora do repositório (`docs/proposals/` está vazia).
+- **M2. Fonte da proposta**: opções: 1) declarar "não verificado"; 2) ler a v1.1 (`proposta-v1.1.md`) no cache de trabalho, fora do repositório. Escolhida: 2, dizendo que ela está fora do repositório (`docs/proposals/` está vazia).
 - **M3. A 04 já mudou versões antigas**: registrado como inferência de leitura de código, sem teste rodado.
 
 ### 06.1 (13/12 ~00:17): P27, semântica nova em versões publicadas antes

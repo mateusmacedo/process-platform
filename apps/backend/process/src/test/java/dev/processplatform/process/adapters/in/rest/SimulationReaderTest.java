@@ -1,0 +1,135 @@
+package dev.processplatform.process.adapters.in.rest;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import dev.processplatform.process.core.ProcessError;
+import dev.processplatform.process.graph.domain.model.RunEvent;
+
+class SimulationReaderTest {
+
+  private static final ObjectMapper JSON = new ObjectMapper();
+
+  private static JsonNode json(String text) {
+    try {
+      return JSON.readTree(text);
+    } catch (JsonProcessingException unreadable) {
+      throw new IllegalArgumentException(unreadable);
+    }
+  }
+
+  @Test
+  void readsEachKindOfAnswer() {
+    List<RunEvent> answers = SimulationReader.answers(json("""
+        [{"type":"complete","step":"a","token":"token-1","values":{"f":"x",\
+        "n":3,"c":true,"z":null},"note":"ok"},
+         {"type":"choose","step":"b","exits":["sim","nao"]},
+         {"type":"raise","step":"c","exception":"x","note":"fora do ar"},
+         {"type":"activity-result","step":"d","values":{"f-numero":"NF-10"}},
+         {"type":"deadline","step":"e","exception":null},
+         {"type":"deadline","step":"e","exception":"x"},
+         {"type":"message","step":"f","token":"token-9"}]
+        """));
+
+    Map<String, Object> filled = new LinkedHashMap<>();
+    filled.put("f", "x");
+    filled.put("n", 3);
+    filled.put("c", true);
+    filled.put("z", null);
+    assertEquals(List.of(
+        new RunEvent.Complete("a", "token-1", filled, "ok"),
+        new RunEvent.Choose("b", null, List.of("sim", "nao"), Map.of(), null),
+        new RunEvent.Raise("c", null, "x", "fora do ar"),
+        new RunEvent.ActivityResult("d", null, Map.of("f-numero", "NF-10")),
+        new RunEvent.DeadlineReached("e", null, null),
+        new RunEvent.DeadlineReached("e", null, "x"),
+        new RunEvent.MessageReceived("f", "token-9")), answers);
+  }
+
+  @Test
+  void readsTheSamplesByStepAndField() {
+    Map<String, Map<String, Object>> samples = SimulationReader.input(json(
+        """
+            {"Pedido":{"f-valor":"1500","f-ok":false},"pay/Cobranca":{}}"""));
+
+    assertEquals(Map.of("f-valor", "1500", "f-ok", false),
+        samples.get("Pedido"));
+    assertEquals(Map.of(), samples.get("pay/Cobranca"));
+  }
+
+  @Test
+  void readsAListValueItemByItem() {
+    List<RunEvent> answers = SimulationReader.answers(json("""
+        [{"type":"complete","step":"a","values":{"f":["x",2,true],"v":[]}}]
+        """));
+
+    Map<String, Object> values = ((RunEvent.Complete) answers.get(0))
+        .values();
+    assertEquals(List.of("x", 2, true), values.get("f"));
+    assertEquals(List.of(), values.get("v"));
+    assertEquals(Map.of("f", List.of("a")), SimulationReader
+        .input(json("{\"a\":{\"f\":[\"a\"]}}")).get("a"));
+  }
+
+  @Test
+  void treatsAMissingOrNullPartAsEmpty() {
+    assertTrue(SimulationReader.input(null).isEmpty());
+    assertTrue(SimulationReader.input(json("null")).isEmpty());
+    assertTrue(SimulationReader.answers(null).isEmpty());
+    assertTrue(SimulationReader.answers(json("null")).isEmpty());
+    assertTrue(SimulationReader.answers(json("[]")).isEmpty());
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {
+      "{}|answers",
+      "[1]|answers[0]",
+      "[{\"step\":\"a\"}]|answers[0].type",
+      "[{\"type\":\"cancel\",\"step\":\"a\"}]|answers[0].type",
+      "[{\"type\":\"complete\"}]|answers[0].step",
+      "[{\"type\":\"complete\",\"step\":1}]|answers[0].step",
+      "[{\"type\":\"complete\",\"step\":\"a\",\"token\":7}]|answers[0].token",
+      "[{\"type\":\"complete\",\"step\":\"a\",\"note\":[]}]|answers[0].note",
+      "[{\"type\":\"complete\",\"step\":\"a\",\"values\":[]}]|answers[0].values",
+      "[{\"type\":\"complete\",\"step\":\"a\",\"values\":{\"f\":[[1]]}}]|answers[0].values.f[0]",
+      "[{\"type\":\"complete\",\"step\":\"a\",\"values\":{\"f\":[\"a\",null]}}]|answers[0].values.f[1]",
+      "[{\"type\":\"complete\",\"step\":\"a\",\"values\":{\"f\":{}}}]|answers[0].values.f",
+      "[{\"type\":\"choose\",\"step\":\"a\"}]|answers[0].exits",
+      "[{\"type\":\"choose\",\"step\":\"a\",\"exits\":\"sim\"}]|answers[0].exits",
+      "[{\"type\":\"choose\",\"step\":\"a\",\"exits\":[\"sim\",2]}]|answers[0].exits[1]",
+      "[{\"type\":\"raise\",\"step\":\"a\"}]|answers[0].exception",
+      "[{\"type\":\"message\",\"step\":\"a\"},{\"type\":\"x\",\"step\":\"b\"}]|answers[1].type"})
+  void refusesAnAnswerThatIsNotShapedAsExpected(String answers, String path) {
+    ProcessError refusal = assertThrows(ProcessError.class,
+        () -> SimulationReader.answers(json(answers)));
+
+    assertEquals(ProcessError.Code.INVALID_INPUT, refusal.code());
+    assertTrue(refusal.getMessage().endsWith("em " + path + "."),
+        refusal.getMessage());
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {"[]|input", "{\"a\":1}|input.a",
+      "{\"a\":null}|input.a", "{\"a\":{\"f\":[{}]}}|input.a.f[0]"})
+  void refusesSamplesThatAreNotShapedAsExpected(String input, String path) {
+    ProcessError refusal = assertThrows(ProcessError.class,
+        () -> SimulationReader.input(json(input)));
+
+    assertEquals(ProcessError.Code.INVALID_INPUT, refusal.code());
+    assertTrue(refusal.getMessage().endsWith("em " + path + "."),
+        refusal.getMessage());
+  }
+}

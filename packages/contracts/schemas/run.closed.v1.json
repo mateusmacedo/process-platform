@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:run.closed.v1",
+  "$id": "urn:process-platform:contracts:run.closed.v1",
   "title": "run.closed.v1",
   "description": "Evento do run para o board e o task: a execução terminou. O board libera a reserva do cartão só se o runId ainda for o dele e aplica o que o vínculo manda para o fim do processo; o task fecha as tarefas abertas da execução.",
   "type": "object",

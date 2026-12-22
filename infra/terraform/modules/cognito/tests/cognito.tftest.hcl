@@ -14,7 +14,7 @@ mock_provider "aws" {
 }
 
 variables {
-  name = "playground-test"
+  name = "process-platform-test"
   clients = {
     backoffice = {
       callback_urls = ["https://painel.example.com/auth/callback"]
@@ -133,13 +133,13 @@ run "machine_client_uses_client_credentials_only" {
 
   variables {
     resource_servers = {
-      playground-services = {
+      process-platform-services = {
         name   = "Serviços da plataforma"
         scopes = { "processes.read" = "Ler versões publicadas de processos" }
       }
     }
     machine_clients = {
-      run = { scopes = ["playground-services/processes.read"] }
+      run = { scopes = ["process-platform-services/processes.read"] }
     }
   }
 
@@ -159,7 +159,7 @@ run "machine_client_uses_client_credentials_only" {
   }
 
   assert {
-    condition     = aws_cognito_user_pool_client.machine["run"].allowed_oauth_scopes == toset(["playground-services/processes.read"])
+    condition     = aws_cognito_user_pool_client.machine["run"].allowed_oauth_scopes == toset(["process-platform-services/processes.read"])
     error_message = "O client de máquina pede só os escopos declarados."
   }
 
@@ -199,11 +199,11 @@ run "domain_and_theme_on_aws" {
   command = apply
 
   variables {
-    domain_prefix = "playground-test"
+    domain_prefix = "process-platform-test"
   }
 
   assert {
-    condition     = aws_cognito_user_pool_domain.this[0].domain == "playground-test"
+    condition     = aws_cognito_user_pool_domain.this[0].domain == "process-platform-test"
     error_message = "O domínio usa o prefixo pedido."
   }
 
@@ -213,7 +213,7 @@ run "domain_and_theme_on_aws" {
   }
 
   assert {
-    condition     = output.hosted_ui_base_url == "https://playground-test.auth.us-east-1.amazoncognito.com"
+    condition     = output.hosted_ui_base_url == "https://process-platform-test.auth.us-east-1.amazoncognito.com"
     error_message = "Na AWS, a base da página de login vem do domínio."
   }
 }
@@ -222,7 +222,7 @@ run "theme_can_be_turned_off" {
   command = apply
 
   variables {
-    domain_prefix           = "playground-test"
+    domain_prefix           = "process-platform-test"
     hosted_ui_theme_enabled = false
   }
 
@@ -236,13 +236,13 @@ run "floci_keeps_its_own_hosted_ui_address" {
   command = apply
 
   variables {
-    domain_prefix           = "playground-test"
+    domain_prefix           = "process-platform-test"
     hosted_ui_theme_enabled = false
     issuer_base_url         = "http://localhost:4566"
   }
 
   assert {
-    condition     = output.hosted_ui_base_url == null && output.domain == "playground-test"
+    condition     = output.hosted_ui_base_url == null && output.domain == "process-platform-test"
     error_message = "Com o emissor do Floci, a base da página de login não é publicada pelo domínio."
   }
 }
@@ -251,7 +251,7 @@ run "invalid_domain_prefix_rejected" {
   command = plan
 
   variables {
-    domain_prefix = "Playground_Test"
+    domain_prefix = "ProcessPlatform_Test"
   }
 
   expect_failures = [var.domain_prefix]

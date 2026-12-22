@@ -64,7 +64,7 @@ export interface JavaPackageInput {
   readonly basePackage: string;
 }
 
-/** O pacote da aplicação (`dev.playground.orders`) e o mesmo pacote como caminho de pasta (`dev/playground/orders`). */
+/** O pacote da aplicação (`dev.processplatform.orders`) e o mesmo pacote como caminho de pasta (`dev/processplatform/orders`). */
 export interface JavaPackage {
   readonly name: string;
   readonly path: string;
@@ -86,7 +86,7 @@ function packageFromSegments({
 }: PackageSegmentsInput): JavaPackage {
   if (!BASE_PACKAGE.test(basePackage)) {
     throw new Error(
-      `Pacote base "${basePackage}" inválido. Use segmentos em minúsculas separados por ponto, como dev.playground.`,
+      `Pacote base "${basePackage}" inválido. Use segmentos em minúsculas separados por ponto, como dev.processplatform.`,
     );
   }
   const segments = [...basePackage.split('.'), ...nameSegments];
@@ -108,7 +108,7 @@ export function resolveJavaPackage({
   return packageFromSegments({ basePackage, nameSegments: [segment] });
 }
 
-/** O pacote de uma lib: cada palavra do nome vira um segmento (`rest-errors` em `dev.playground.rest.errors`). */
+/** O pacote de uma lib: cada palavra do nome vira um segmento (`rest-errors` em `dev.processplatform.rest.errors`). */
 export function resolveLibJavaPackage({
   libName,
   basePackage,

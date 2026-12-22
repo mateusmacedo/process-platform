@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:card.milestone-requested.v1",
+  "$id": "urn:process-platform:contracts:card.milestone-requested.v1",
   "title": "card.milestone-requested.v1",
   "description": "Comando do run para o board: mover o cartão para a coluna que o vínculo liga ao marco que a execução alcançou. O workflow só pede os marcos que o início listou e só segue depois do card.milestone-applied.v1.",
   "type": "object",

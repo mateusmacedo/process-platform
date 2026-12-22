@@ -15,8 +15,8 @@ variables {
   subnet_ids         = ["subnet-1", "subnet-2"]
   security_group_ids = ["sg-1"]
   ami_id             = "ami-alpine"
-  image              = "000000000000.dkr.ecr.us-east-1.localhost:4566/playground-backoffice-bff:sha-abc1234"
-  ecr_repository_arn = "arn:aws:ecr:us-east-1:000000000000:repository/playground-backoffice-bff"
+  image              = "000000000000.dkr.ecr.us-east-1.localhost:4566/process-platform-backoffice-bff:sha-abc1234"
+  ecr_repository_arn = "arn:aws:ecr:us-east-1:000000000000:repository/process-platform-backoffice-bff"
   registry_alias     = "floci"
 }
 

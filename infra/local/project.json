@@ -24,7 +24,7 @@
         "parallel": false,
         "commands": [
           "docker compose down --remove-orphans",
-          "docker ps -aq --filter label=floci_namespace=playground | xargs -r docker rm -f"
+          "docker ps -aq --filter label=floci_namespace=process-platform | xargs -r docker rm -f"
         ]
       }
     },
@@ -36,8 +36,8 @@
         "parallel": false,
         "commands": [
           "docker compose down -v --remove-orphans",
-          "docker ps -aq --filter label=floci_namespace=playground | xargs -r docker rm -f",
-          "docker volume ls -q | grep '^floci-aws-playground-' | xargs -r docker volume rm",
+          "docker ps -aq --filter label=floci_namespace=process-platform | xargs -r docker rm -f",
+          "docker volume ls -q | grep '^floci-aws-process-platform-' | xargs -r docker volume rm",
           "FLOCI_ECS_HOST_VOLUME_ROOTS=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\" docker compose up -d --wait floci",
           "docker compose run --rm -T floci-bootstrap"
         ]

@@ -25,7 +25,7 @@ vi.mock('../shared/gradle-tasks.js', () => ({
   gradleTasks: vi.fn(() => vi.fn()),
 }));
 
-const SETTINGS = `rootProject.name = 'playground'
+const SETTINGS = `rootProject.name = 'process-platform'
 
 include ':existing-service'
 project(':existing-service').projectDir =
@@ -39,8 +39,8 @@ function createTree(): Tree {
 }
 
 const WORKER_ROOT = 'apps/backend/run/worker';
-const WORKER_PACKAGE = `${WORKER_ROOT}/src/main/java/dev/playground/run/worker`;
-const WORKER_TESTS = `${WORKER_ROOT}/src/test/java/dev/playground/run/worker`;
+const WORKER_PACKAGE = `${WORKER_ROOT}/src/main/java/dev/processplatform/run/worker`;
+const WORKER_TESTS = `${WORKER_ROOT}/src/test/java/dev/processplatform/run/worker`;
 
 describe('serviceJavaGenerator: tipo worker', () => {
   let tree: Tree;
@@ -91,7 +91,7 @@ describe('serviceJavaGenerator: tipo worker', () => {
       expect(tree.exists(file), file).toBe(true);
     }
     expect(read(`${WORKER_PACKAGE}/config/WorkerLifecycle.java`)).toContain(
-      'package dev.playground.run.worker.config;',
+      'package dev.processplatform.run.worker.config;',
     );
   });
 

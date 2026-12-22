@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:workspace.deleted.v1",
+  "$id": "urn:process-platform:contracts:workspace.deleted.v1",
   "title": "workspace.deleted.v1",
   "description": "Evento do access para o run: o workspace foi excluído (exclusão lógica). O run cancela as execuções abertas do workspace; os dados dos serviços ficam retidos e fechados, porque a consulta ao access a cada comando já não acha o workspace.",
   "type": "object",

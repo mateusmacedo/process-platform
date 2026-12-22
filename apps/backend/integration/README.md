@@ -35,7 +35,7 @@ Toda rota é do workspace e exige um token `Bearer` do Cognito. A permissão é 
 
 - Alterar e excluir usam o `If-Match` com a revisão lida no `ETag`. Sem o cabeçalho, a resposta é `428`; com revisão velha, `412`.
 - A integração de entrada aceita `CREATE_CARD` (com `target` de quadro e coluna) ou `SIGNAL_RUN` (sem alvo). O `enabled` ausente na criação vale `true`. Cada workspace tem no máximo 20 integrações de entrada (`422`, `inbound_integration_limit_reached`). Quando o provedor de identidade não responde, criar e revogar devolvem `503` com `identity_provider_unavailable`; na revogação, a integração fica marcada e a repetição com a mesma chave termina a remoção.
-- A rota de eventos é a entrada externa (ADR 0048, decisão 2): o sistema de fora chama `POST .../events` com o token de máquina da própria integração (Cognito, `client_credentials`, escopo `playground-services/integrations.ingest`). O tenant OIDC dessa rota é separado do padrão (que exige o client do BFF) e aceita só o escopo de ingestão. A checagem por pedido confere o `client_id` com a integração ativa do workspace e do id da rota; integração desligada, em remoção, revogada ou de outro workspace recebe 403, sem revelar se existe.
+- A rota de eventos é a entrada externa (ADR 0048, decisão 2): o sistema de fora chama `POST .../events` com o token de máquina da própria integração (Cognito, `client_credentials`, escopo `process-platform-services/integrations.ingest`). O tenant OIDC dessa rota é separado do padrão (que exige o client do BFF) e aceita só o escopo de ingestão. A checagem por pedido confere o `client_id` com a integração ativa do workspace e do id da rota; integração desligada, em remoção, revogada ou de outro workspace recebe 403, sem revelar se existe.
 - `Idempotency-Key` é o id do remetente (de 1 a 63 caracteres visíveis, sem espaço) e é obrigatório (400 sem ele). A mesma chave com a mesma carga devolve o mesmo recibo; com outra carga, 409. A janela de idempotência é de 7 dias: depois dela, a chave é aceita de novo.
 - O corpo é JSON de até 64 KiB. `CREATE_CARD` aceita `title` (obrigatório, até 80 caracteres) e `description` (até 1000); `SIGNAL_RUN` aceita `runId` e `eventName`. Campo desconhecido ou de tipo errado recebe 422 com a lista `fields`, e a recusa aparece nas recepções como `REJECTED`.
 - Limites conhecidos: o sinal com `data` é recusado (422); o sinal para uma execução inexistente é descartado pelo worker com `run_not_found` no log, sem DLQ; o token emitido segue válido até o `exp` depois da revogação, mas a rota o recusa por pedido (403); corpo acima de 64 KiB recebe a resposta de limite do Quarkus (413), sem o envelope de erro do serviço.
@@ -49,11 +49,11 @@ Toda rota é do workspace e exige um token `Bearer` do Cognito. A permissão é 
 
 ## Prova do client em tempo de execução
 
-`scripts/prove-runtime-client.sh [escopo]` prova, no Floci, o que a entrada externa depende só do Cognito (ADR 0048, decisão em aberto 2). Padrão: o escopo `playground-services/integrations.ingest`, criado em `infra/terraform/envs/local/platform/identity.tf`.
+`scripts/prove-runtime-client.sh [escopo]` prova, no Floci, o que a entrada externa depende só do Cognito (ADR 0048, decisão em aberto 2). Padrão: o escopo `process-platform-services/integrations.ingest`, criado em `infra/terraform/envs/local/platform/identity.tf`.
 
 Prova:
 
-- o escopo existe no servidor de recursos `playground-services`;
+- o escopo existe no servidor de recursos `process-platform-services`;
 - um app client criado pela API durante a execução, com segredo e fluxo `client_credentials`, obtém token com `iss` do pool, `client_id` dele, `token_use=access`, o escopo e `exp` no futuro;
 - dois clients criados na execução emitem tokens com `client_id` diferentes;
 - depois de `delete-user-pool-client`, um pedido novo com as credenciais do client apagado é recusado (`400` no Floci), enquanto o outro client segue obtendo token;
@@ -79,7 +79,7 @@ A tabela é `integration/table/name`. Toda chave começa pelo workspace:
 - O TTL (`expiresAt`) limpa os recibos em 24 horas e as entregas em 14 dias.
 - A criação, a alteração, a exclusão e o reenvio gravam o recibo na mesma transação da mudança. A exclusão marca a inscrição, apaga o segredo e só então apaga a inscrição, com a vaga do limite. Se o segredo não sair, a inscrição fica marcada e a exclusão pode ser repetida com a mesma revisão.
 
-O nome do segredo é `<prefixo><workspace>/<inscrição>`, com o prefixo em `integration/webhooks-secret-prefix/name` (`playground/<stage>/integration/webhooks/`).
+O nome do segredo é `<prefixo><workspace>/<inscrição>`, com o prefixo em `integration/webhooks-secret-prefix/name` (`process-platform/<stage>/integration/webhooks/`).
 
 ## Adaptador de runtime
 

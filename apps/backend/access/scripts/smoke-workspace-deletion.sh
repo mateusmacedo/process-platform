@@ -11,7 +11,7 @@ readonly repo_root
 readonly endpoint="${AWS_ENDPOINT_URL:-http://localhost:4566}"
 readonly region="${AWS_REGION:-us-east-1}"
 readonly wait_seconds="${SMOKE_WAIT_SECONDS:-120}"
-readonly temporal_namespace="${TEMPORAL_NAMESPACE:-playground-local}"
+readonly temporal_namespace="${TEMPORAL_NAMESPACE:-process-platform-local}"
 TEMPORAL_ADDRESS="$(bash "${repo_root}/infra/local/scripts/temporal-address.sh")"
 export TEMPORAL_ADDRESS
 suffix="$(date +%s).$$"
@@ -34,7 +34,7 @@ aws_local() {
 
 ssm_value() {
   local parameter="$1"
-  aws_local ssm get-parameter --name "/playground/local/${region}/${parameter}" --query Parameter.Value --output text
+  aws_local ssm get-parameter --name "/process-platform/local/${region}/${parameter}" --query Parameter.Value --output text
 }
 
 ok() { printf 'ok     %s\n' "$1"; }

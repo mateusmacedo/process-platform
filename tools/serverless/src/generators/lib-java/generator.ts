@@ -19,7 +19,7 @@ import type { LibJavaGeneratorSchema } from './schema.js';
 
 const templatesDir = join(import.meta.dirname, 'files');
 
-const DEFAULT_BASE_PACKAGE = 'dev.playground';
+const DEFAULT_BASE_PACKAGE = 'dev.processplatform';
 const LIBS_DIRECTORY = 'packages';
 const LIB_TAGS: readonly string[] = ['type:lib', 'scope:shared', 'stack:java'];
 

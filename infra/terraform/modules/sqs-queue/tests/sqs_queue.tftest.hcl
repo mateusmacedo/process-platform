@@ -1,14 +1,14 @@
 mock_provider "aws" {}
 
 variables {
-  name = "playground-test-run-inbox"
+  name = "process-platform-test-run-inbox"
 }
 
 run "dead_letter_queue_and_redrive" {
   command = apply
 
   assert {
-    condition     = aws_sqs_queue.dlq.name == "playground-test-run-inbox-dlq"
+    condition     = aws_sqs_queue.dlq.name == "process-platform-test-run-inbox-dlq"
     error_message = "A DLQ leva o nome da fila com o sufixo -dlq."
   }
 
@@ -85,8 +85,8 @@ run "event_rules_policy" {
 
   variables {
     allowed_event_rule_arns = [
-      "arn:aws:events:us-east-1:000000000000:rule/playground-test-domain/run.start-requested.v1",
-      "arn:aws:events:us-east-1:000000000000:rule/playground-test-domain/task.decided.v1",
+      "arn:aws:events:us-east-1:000000000000:rule/process-platform-test-domain/run.start-requested.v1",
+      "arn:aws:events:us-east-1:000000000000:rule/process-platform-test-domain/task.decided.v1",
     ]
   }
 
@@ -120,7 +120,7 @@ run "invalid_name" {
   command = plan
 
   variables {
-    name = "playground.test.run-inbox"
+    name = "process-platform.test.run-inbox"
   }
 
   expect_failures = [var.name]

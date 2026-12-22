@@ -27,15 +27,15 @@ Prefira o modelo reativo, com Mutiny, **onde ele fizer sentido**: onde há I/O, 
 
 **OBRIGATÓRIO** em serviço com domínio. Referência viva: `access`. Cada serviço é um contexto (skill `skill-ddd`), e as camadas da arquitetura hexagonal (skill `skill-architecture-patterns`) ficam direto no pacote do núcleo, com os nomes de pacote usuais em Java.
 
-**OBRIGATÓRIO**: nenhum pacote repete um segmento. O nome do serviço aparece uma vez: `dev.playground.access.core.domain.model`, e nunca `dev.playground.access.core.access.domain.model`.
+**OBRIGATÓRIO**: nenhum pacote repete um segmento. O nome do serviço aparece uma vez: `dev.processplatform.access.core.domain.model`, e nunca `dev.processplatform.access.core.access.domain.model`.
 
 ```text
-access/core  (dev.playground.access.core, Java puro)
+access/core  (dev.processplatform.access.core, Java puro)
   domain/model/            entidades, agregados e value objects
   domain/port/out/         portas que o domínio declara (repositório, publicação)
   application/service/     casos de uso
   AccessError              erro de domínio, na raiz do núcleo
-access  (dev.playground.access, a aplicação Quarkus: a infraestrutura)
+access  (dev.processplatform.access, a aplicação Quarkus: a infraestrutura)
   adapters/in/rest/         recursos JAX-RS, corpos de requisição e resposta, tradução de erro
   adapters/in/stream/       handler de lote do DynamoDB Streams e tradução do registro no caso de uso (na aplicação de gatilhos não HTTP)
   adapters/in/queue/        consumidor de fila SQS: lote na Lambda ou long-polling no container, traduzindo a mensagem no caso de uso
@@ -52,7 +52,7 @@ access  (dev.playground.access, a aplicação Quarkus: a infraestrutura)
 - **Um caso de uso por classe, com um único método público `execute`** e nome de ação (`CreateRole`, e não `ManageRoles` com `create` e `update`). O caso de uso carrega, chama o domínio, persiste e devolve; a regra de negócio fica no `domain/model` (skill `skill-ddd`).
 - A dependência aponta para dentro: `adapters` e `config` conhecem o núcleo; `application` conhece `domain`; `domain` não conhece ninguém.
 - Não crie pasta fora desta lista nem nome de camada próprio. Caso que a lista não cobre é levado ao usuário, com as referências, antes de escrever.
-- Lib de domínio em `packages/` (código de núcleo que dois serviços usam, como a `process-graph`) mantém as camadas do núcleo de onde o código saiu, sob o pacote da lib (`dev.playground.process.graph.domain.model`, `.domain.port.out`), e é Java puro, como o `core`. Lib de adaptadores (como a `board-persistence`) e lib de adaptador de biblioteca (como a `process-cel`, o CEL atrás da porta `ExpressionEngine`) podem ser planas, no pacote da lib.
+- Lib de domínio em `packages/` (código de núcleo que dois serviços usam, como a `process-graph`) mantém as camadas do núcleo de onde o código saiu, sob o pacote da lib (`dev.processplatform.process.graph.domain.model`, `.domain.port.out`), e é Java puro, como o `core`. Lib de adaptadores (como a `board-persistence`) e lib de adaptador de biblioteca (como a `process-cel`, o CEL atrás da porta `ExpressionEngine`) podem ser planas, no pacote da lib.
 - O tipo `http` do gerador `service-java` ainda não segue esta estrutura; o `dynamodb-stream` já nasce com `adapters/in/stream`.
 
 ## Gradle e Quarkus

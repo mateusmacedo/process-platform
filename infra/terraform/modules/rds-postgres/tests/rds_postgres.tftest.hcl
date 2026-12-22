@@ -1,7 +1,7 @@
 mock_provider "aws" {}
 
 variables {
-  name                       = "playground-local-temporal"
+  name                       = "process-platform-local-temporal"
   vpc_id                     = "vpc-123"
   subnet_ids                 = ["subnet-1", "subnet-2"]
   allowed_security_group_ids = ["sg-services"]
@@ -17,7 +17,7 @@ run "private_encrypted_and_protected_by_default" {
   }
 
   assert {
-    condition     = aws_db_instance.this.deletion_protection && !aws_db_instance.this.skip_final_snapshot && aws_db_instance.this.final_snapshot_identifier == "playground-local-temporal-final"
+    condition     = aws_db_instance.this.deletion_protection && !aws_db_instance.this.skip_final_snapshot && aws_db_instance.this.final_snapshot_identifier == "process-platform-local-temporal-final"
     error_message = "Por padrão, a instância é protegida contra exclusão e pede o snapshot final."
   }
 

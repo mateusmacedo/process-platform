@@ -1,4 +1,4 @@
-# Playground: instruções para agentes
+# Process Platform: instruções para agentes
 
 Monorepo **Nx 24 + pnpm 11** (setup TypeScript solution, Node 24). Hoje contém o painel `apps/frontend/backoffice` (Next.js 16 com CoreUI), o e2e `apps/frontend/backoffice-e2e`, o ambiente AWS local `infra/local` (Floci), o plugin Nx `tools/serverless` e os serviços serverless de `apps/backend`: o `backoffice-bff` (Go), o BFF do painel: a sessão, a tradução para o `access` e a ponte da API do painel em `/panel-api` ([ADR 0023](./docs/adr/0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)), o `access` (Java com Quarkus), a API de autorização, e os de quadros e processos `board`, `process`, `run` e `task` (Java com Quarkus), por ora só com a rota mínima; o `integration`, de integrações (Java com Quarkus, [ADR 0048](./docs/adr/0048-servico-de-integracoes-webhooks-e-entrada-externa.md)), com a administração e a entrega de webhooks de saída e a entrada externa de eventos por token de máquina; e o `activity-worker` (Go, só container), o worker das atividades automáticas do Temporal. O mapa completo está em [`docs/README.md`](./docs/README.md).
 
@@ -64,7 +64,7 @@ A seção "Estrutura de pastas" do [`README.md`](./README.md) tem o quadro atual
 - **Branch** `tipo/GH-<n>-descricao-curta`, com `tipo` em `feat`, `fix`, `refactor`, `perf`, `docs`, `test` ou `chore`, a issue de origem e descrição em kebab-case minúsculo. Exemplo: `feat/GH-12-customers-page`. Issue, PR e Project: rule `github-tracking`, sempre pelos scripts `tools/ai/github/issue-create.mjs` e `pr-create.mjs`.
 - **PR sempre para a `main`.** Não existe `develop` como base. O ruleset da `main` exige PR, os checks do CI e o gate do SonarQube, histórico linear, e bloqueia push direto, force push e remoção; a única exceção é a deploy key do release ([ADR 0015](./docs/adr/0015-metas-de-qualidade-e-gate-obrigatorio.md)).
 - **Merge só por rebase.** O repositório tem merge commit e squash desativados: o rebase mantém o histórico linear, um commit por mudança e a data de autoria de cada commit. A branch remota do PR é apagada no merge; rode `git fetch --prune` para limpar as referências locais.
-- **Commits** em Conventional Commits, em **inglês**: `tipo(scope): descrição`, no imperativo, minúscula, só ASCII, até 120 caracteres, sem ponto final. O `scope` é o nome de um projeto Nx ou um destes: `workspace`, `ci`, `deps`, `release`, `docs`, `tooling`, `infra`. Os projetos da raiz (`@org/source` do pnpm e `playground` do Gradle) **não** valem como scope: use `workspace`. O `commitlint.config.mjs` valida isso no hook `commit-msg`.
+- **Commits** em Conventional Commits, em **inglês**: `tipo(scope): descrição`, no imperativo, minúscula, só ASCII, até 120 caracteres, sem ponto final. O `scope` é o nome de um projeto Nx ou um destes: `workspace`, `ci`, `deps`, `release`, `docs`, `tooling`, `infra`. Os projetos da raiz (`@org/source` do pnpm e `process-platform` do Gradle) **não** valem como scope: use `workspace`. O `commitlint.config.mjs` valida isso no hook `commit-msg`.
 - O `.gitattributes` fixa o fim de linha em **LF** (CRLF só em `*.bat`; o `gradlew` em LF; `*.jar` e `*.zip` como binários). O `.editorconfig` segue o mesmo critério.
 - Nunca use `--no-verify` para contornar hook. Se um hook falhar, corrija a causa.
 - Não faça commit, push nem force push sem pedido explícito do usuário.
@@ -127,7 +127,7 @@ A política é **rápida por padrão, completa só no release**. O `ci.yml` (PR 
 
 - **OBRIGATÓRIO**: o **Floci é o único ambiente AWS virtualizado** do repositório. Não introduza outro emulador (LocalStack, moto, DynamoDB Local, SAM local) nem Docker Compose paralelo para serviços AWS. Endpoint `http://localhost:4566`, credenciais fictícias.
 - **OBRIGATÓRIO**: configuração de stage `local` nunca aponta para uma conta AWS real, e credenciais reais nunca entram em arquivo versionado.
-- Parâmetros SSM seguem o caminho canônico `/playground/local/us-east-1/<dominio>/<recurso>/<atributo>`. O que o Floci provisiona no bootstrap é a referência do que existe no ambiente local.
+- Parâmetros SSM seguem o caminho canônico `/process-platform/local/us-east-1/<dominio>/<recurso>/<atributo>`. O que o Floci provisiona no bootstrap é a referência do que existe no ambiente local.
 
 ### Serviços serverless
 
@@ -148,7 +148,7 @@ A política é **rápida por padrão, completa só no release**. O `ci.yml` (PR 
 ### Arquitetura e infraestrutura
 
 - **OBRIGATÓRIO**: **um único dono por recurso** (Terraform ou Serverless), decidido pela regra em ordem do [ADR 0004](./docs/adr/0004-serverless-e-terraform.md): dado que sobrevive ao código, recurso de 2 ou mais serviços, fundação de rede, segurança ou identidade e backend em container são do **Terraform**; o que pertence 1:1 a uma Lambda e pode morrer com ela é do **Serverless**.
-- **OBRIGATÓRIO**: referência entre os dois lados **só pelo SSM** canônico (`/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>`). Não use `${terraform:outputs}`, `terraform_remote_state` nem leia o state do outro lado.
+- **OBRIGATÓRIO**: referência entre os dois lados **só pelo SSM** canônico (`/process-platform/<stage>/<região>/<domínio>/<recurso>/<atributo>`). Não use `${terraform:outputs}`, `terraform_remote_state` nem leia o state do outro lado.
 - Núcleo puro, entrypoints por runtime e contrato de execução de um serviço: [`apps/backend/AGENTS.md`](./apps/backend/AGENTS.md).
 - Camadas L0 a L6. **A dependência só aponta para baixo**: uma camada usa as de número menor (L5 usa L4, nunca o contrário), sempre via SSM canônico, sem `terraform_remote_state` nem entre camadas do próprio Terraform ([ADR 0009](./docs/adr/0009-camadas-e-ordem-de-implantacao.md)). O `nx deploy` local nunca aplica infraestrutura como dependência.
 - Tudo roda no Floci localmente. Os destinos de container (EC2, ECS, EKS) foram provados numa PoC no Floci 2.4.0 ([ADR 0008](./docs/adr/0008-adapters-de-runtime.md)); na 2.6.0, fixada hoje, só o EKS com alvo `instance` atrás do ALB foi reconferido.

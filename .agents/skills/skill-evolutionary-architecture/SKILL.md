@@ -1,7 +1,7 @@
 ---
 name: skill-evolutionary-architecture
 description: >-
-  Evolução da arquitetura do playground: modelo EC2 -> ECS -> EKS com artefato único (ADR 0008), estágios e migração blue/green no ALB, fitness functions (fronteiras do Nx, `pre-deploy`, `contract:check`, contrato de container), refatoração incremental e decisões adiadas (YAGNI, Last Responsible Moment). Use ao planejar migração de runtime ou de estágio, mover código entre `internal/core`, o `core/` de um serviço Java e `packages/`, criar ou avaliar uma fitness function, ou decidir se algo vira ADR. NÃO usar para estrutura de pastas e camadas (use skill-architecture-patterns) nem para a regra de dono Serverless x Terraform (ADR 0004).
+  Evolução da arquitetura do Process Platform: modelo EC2 -> ECS -> EKS com artefato único (ADR 0008), estágios e migração blue/green no ALB, fitness functions (fronteiras do Nx, `pre-deploy`, `contract:check`, contrato de container), refatoração incremental e decisões adiadas (YAGNI, Last Responsible Moment). Use ao planejar migração de runtime ou de estágio, mover código entre `internal/core`, o `core/` de um serviço Java e `packages/`, criar ou avaliar uma fitness function, ou decidir se algo vira ADR. NÃO usar para estrutura de pastas e camadas (use skill-architecture-patterns) nem para a regra de dono Serverless x Terraform (ADR 0004).
 ---
 
 # Arquitetura evolutiva

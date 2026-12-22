@@ -41,7 +41,7 @@ aws_local() {
 
 ssm_value() {
   local name="$1"
-  aws_local ssm get-parameter --name "/playground/local/${region}/${name}" --query Parameter.Value --output text
+  aws_local ssm get-parameter --name "/process-platform/local/${region}/${name}" --query Parameter.Value --output text
 }
 
 failed=0

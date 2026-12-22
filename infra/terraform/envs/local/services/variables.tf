@@ -18,7 +18,7 @@ variable "region" {
 variable "domain_name" {
   description = "Domínio dos hosts dos serviços no ALB (<serviço>.<domínio>)."
   type        = string
-  default     = "playground.local"
+  default     = "process-platform.local"
 }
 
 variable "image_tag" {

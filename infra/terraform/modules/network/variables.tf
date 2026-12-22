@@ -1,5 +1,5 @@
 variable "name" {
-  description = "Prefixo dos nomes dos recursos, por exemplo playground-local."
+  description = "Prefixo dos nomes dos recursos, por exemplo process-platform-local."
   type        = string
 }
 

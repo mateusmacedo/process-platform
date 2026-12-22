@@ -18,10 +18,10 @@ func env(values map[string]string) lookupFunc {
 func requiredEnv(extra map[string]string) map[string]string {
 	values := map[string]string{
 		"TEMPORAL_ADDRESS":         "temporal:7233",
-		"TEMPORAL_NAMESPACE":       "playground",
-		"ACTIVITY_TABLE_NAME":      "playground-local-activity-worker",
-		"CONNECTION_SECRET_PREFIX": "playground/local/process/connections/",
-		"SES_SENDER_ADDRESS":       "no-reply@playground.local",
+		"TEMPORAL_NAMESPACE":       "process-platform",
+		"ACTIVITY_TABLE_NAME":      "process-platform-local-activity-worker",
+		"CONNECTION_SECRET_PREFIX": "process-platform/local/process/connections/",
+		"SES_SENDER_ADDRESS":       "no-reply@process-platform.local",
 	}
 	maps.Copy(values, extra)
 	return values
@@ -37,10 +37,10 @@ func TestLoadConfigLeAsVariaveisObrigatoriasEOsPadroes(t *testing.T) {
 		port:              "8080",
 		logLevel:          slog.LevelInfo,
 		temporalAddress:   "temporal:7233",
-		temporalNamespace: "playground",
-		tableName:         "playground-local-activity-worker",
-		secretPrefix:      "playground/local/process/connections/",
-		senderAddress:     "no-reply@playground.local",
+		temporalNamespace: "process-platform",
+		tableName:         "process-platform-local-activity-worker",
+		secretPrefix:      "process-platform/local/process/connections/",
+		senderAddress:     "no-reply@process-platform.local",
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Fatalf("config = %+v, esperava %+v", cfg, want)

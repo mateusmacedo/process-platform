@@ -66,13 +66,13 @@ func TestMetricsWriterEscreveUmaLinhaEMFComOServicoEAsDimensoes(t *testing.T) {
 	}
 	line := emfLines(t, &output)[0]
 	want := emfMetadata{Timestamp: 1_765_800_000_456, CloudWatchMetrics: []emfDirective{{
-		Namespace:  "Playground",
+		Namespace:  "ProcessPlatform",
 		Dimensions: [][]string{{"Service", "Connector"}},
 		Metrics:    []emfMetric{{Name: "ConnectorCallDuration", Unit: "Milliseconds"}},
 	}}}
 	got := line.metadata
 	if got.Timestamp != want.Timestamp || len(got.CloudWatchMetrics) != 1 ||
-		got.CloudWatchMetrics[0].Namespace != "Playground" ||
+		got.CloudWatchMetrics[0].Namespace != "ProcessPlatform" ||
 		!slices.Equal(got.CloudWatchMetrics[0].Dimensions[0], want.CloudWatchMetrics[0].Dimensions[0]) ||
 		!slices.Equal(got.CloudWatchMetrics[0].Metrics, want.CloudWatchMetrics[0].Metrics) {
 		t.Fatalf("bloco _aws %+v, esperava %+v", got, want)

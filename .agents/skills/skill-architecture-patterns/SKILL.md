@@ -1,7 +1,7 @@
 ---
 name: skill-architecture-patterns
 description: >-
-  Arquitetura dos serviços do playground: hexagonal (núcleo puro, portas e adapters), entrypoints nativos por runtime (Lambda e container), camadas L0 a L6 com dono único Serverless x Terraform, contrato via SSM e a regra entre serviços (consulta de leitura sim, operação só por mensagem). Use ao decidir onde colocar código ou recurso em `apps/backend`, `internal/core`, `cmd/<svc>`, no `core/` e na aplicação Quarkus de um serviço Java, `serverless.yml` ou Terraform, ao definir fronteiras entre camadas e ao ligar portas a adapters. NÃO usar para evolução e migração de estágio (use skill-evolutionary-architecture) nem para modelagem do domínio (use skill-ddd).
+  Arquitetura dos serviços do Process Platform: hexagonal (núcleo puro, portas e adapters), entrypoints nativos por runtime (Lambda e container), camadas L0 a L6 com dono único Serverless x Terraform, contrato via SSM e a regra entre serviços (consulta de leitura sim, operação só por mensagem). Use ao decidir onde colocar código ou recurso em `apps/backend`, `internal/core`, `cmd/<svc>`, no `core/` e na aplicação Quarkus de um serviço Java, `serverless.yml` ou Terraform, ao definir fronteiras entre camadas e ao ligar portas a adapters. NÃO usar para evolução e migração de estágio (use skill-evolutionary-architecture) nem para modelagem do domínio (use skill-ddd).
 ---
 
 # Padrões de arquitetura
@@ -143,11 +143,11 @@ Serviço que precisa de recurso de dono Terraform muda **dois lugares no mesmo P
 
 ### Contrato só pelo SSM
 
-Um lado **nunca** lê o state do outro. O caminho é `/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>`, e o `serverless.yml` lê assim:
+Um lado **nunca** lê o state do outro. O caminho é `/process-platform/<stage>/<região>/<domínio>/<recurso>/<atributo>`, e o `serverless.yml` lê assim:
 
 ```yaml
 environment:
-  LOG_LEVEL: ${ssm:/playground/${sls:stage}/${aws:region}/access/config/log-level, 'info'}
+  LOG_LEVEL: ${ssm:/process-platform/${sls:stage}/${aws:region}/access/config/log-level, 'info'}
 ```
 
 O `contract:check`, que falharia quando um `${ssm:...}` não existe no catálogo, é roadmap.

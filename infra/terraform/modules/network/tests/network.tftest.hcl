@@ -1,7 +1,7 @@
 mock_provider "aws" {}
 
 variables {
-  name       = "playground-local"
+  name       = "process-platform-local"
   cidr_block = "10.20.0.0/16"
   public_subnets = {
     us-east-1a = "10.20.0.0/24"

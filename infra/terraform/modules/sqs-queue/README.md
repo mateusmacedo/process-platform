@@ -6,7 +6,7 @@ Fila SQS padrão da camada de dados (L2), com a DLQ (`<nome>-dlq`) e o redrive, 
 module "run_inbox" {
   source = "../../../modules/sqs-queue"
 
-  name                       = "playground-local-run-inbox"
+  name                       = "process-platform-local-run-inbox"
   visibility_timeout_seconds = 360
   allowed_event_rule_arns    = [module.domain_bus.rule_arns["run.start-requested.v1"]]
 }

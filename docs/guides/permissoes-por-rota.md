@@ -105,7 +105,7 @@ Caminhos relativos a `/v1/workspaces/{workspaceId}`. No comando, a chave de idem
 
 ## process
 
-Caminhos relativos a `/v1/workspaces/{workspaceId}`. O client de máquina do `run` (credenciais de cliente, escopo `playground-services/processes.read`) lê só as rotas marcadas como abertas a ele, com a leitura de processos; nas demais, o token de máquina recebe `403` antes da permissão (`MachineCallers`).
+Caminhos relativos a `/v1/workspaces/{workspaceId}`. O client de máquina do `run` (credenciais de cliente, escopo `process-platform-services/processes.read`) lê só as rotas marcadas como abertas a ele, com a leitura de processos; nas demais, o token de máquina recebe `403` antes da permissão (`MachineCallers`).
 
 | Método | Caminho                                                 | Permissão                              | Sem ela         | Além da permissão                                                    |
 | ------ | ------------------------------------------------------- | -------------------------------------- | --------------- | -------------------------------------------------------------------- |

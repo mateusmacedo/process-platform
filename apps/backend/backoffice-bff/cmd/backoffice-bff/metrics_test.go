@@ -69,7 +69,7 @@ func TestMetricsWriterEscreveUmaLinhaEMFPorMedicao(t *testing.T) {
 		t.Fatalf("bloco _aws inesperado: %+v", line.metadata)
 	}
 	directive := line.metadata.CloudWatchMetrics[0]
-	if directive.Namespace != "Playground" || len(directive.Dimensions) != 1 || !slices.Equal(directive.Dimensions[0], []string{"Service"}) {
+	if directive.Namespace != "ProcessPlatform" || len(directive.Dimensions) != 1 || !slices.Equal(directive.Dimensions[0], []string{"Service"}) {
 		t.Fatalf("namespace ou dimensões inesperados: %+v", directive)
 	}
 	wantMetrics := []emfMetric{{Name: "RealtimeOwnerQueries", Unit: "Count"}, {Name: "RealtimeConnectionDuration", Unit: "Milliseconds"}}

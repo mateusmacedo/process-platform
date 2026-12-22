@@ -30,7 +30,7 @@ Nada disto rodou: a rodada não usa o Floci. Com o Floci no ar, o `run-worker`, 
 ```bash
 pnpm nx flociTest board-consumer
 sleep 60
-aws --endpoint-url http://localhost:4566 dynamodb scan --table-name playground-local-board \
+aws --endpoint-url http://localhost:4566 dynamodb scan --table-name process-platform-local-board \
   --filter-expression 'begins_with(pk, :ws)' --expression-attribute-values '{":ws":{"S":"WS#w-floci-"}}' \
   --query 'Items[].[pk.S,sk.S,type.S]' --output text
 ```
@@ -42,9 +42,9 @@ aws --endpoint-url http://localhost:4566 dynamodb scan --table-name playground-l
 O smoke do BFF, para conferir a limpeza da pessoa descartável (`pnpm nx dev backoffice` e `pnpm nx deploy backoffice-bff` antes):
 
 ```bash
-aws --endpoint-url http://localhost:4566 dynamodb scan --table-name playground-local-access --select COUNT
+aws --endpoint-url http://localhost:4566 dynamodb scan --table-name process-platform-local-access --select COUNT
 pnpm nx smoke backoffice-bff
-aws --endpoint-url http://localhost:4566 dynamodb scan --table-name playground-local-access --select COUNT
+aws --endpoint-url http://localhost:4566 dynamodb scan --table-name process-platform-local-access --select COUNT
 ```
 
 - As duas contagens têm de ser iguais.

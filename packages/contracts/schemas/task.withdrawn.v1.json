@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:task.withdrawn.v1",
+  "$id": "urn:process-platform:contracts:task.withdrawn.v1",
   "title": "task.withdrawn.v1",
   "description": "Aviso do run para o task: a etapa da tarefa fechou sem a decisão da pessoa, por uma exceção interruptiva ou um prazo, ou pelo fim do caminho dela, e a tarefa fica superada.",
   "type": "object",

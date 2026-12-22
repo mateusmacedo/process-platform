@@ -1,4 +1,4 @@
-# Fitness functions do playground
+# Fitness functions do Process Platform
 
 Complemento de `SKILL.md`. Cada seção diz o status: **Existe** (está no repositório), **Padrão a seguir** (não existe; trecho verificado ou esboço) ou **Roadmap** (ADR aceito, sem implementação).
 

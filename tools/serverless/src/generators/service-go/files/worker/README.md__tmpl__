@@ -23,8 +23,8 @@ internal/core/   núcleo puro, com os testes ao lado
 pnpm nx test <%= serviceName %>
 pnpm nx lint <%= serviceName %>
 pnpm nx build <%= serviceName %>              # .bin/<%= serviceName %>, binário estático
-pnpm nx docker:build <%= serviceName %>       # imagem playground/<%= serviceName %>:<tag>
-pnpm nx docker:push-floci <%= serviceName %>  # publica no ECR do Floci (playground-<%= serviceName %>)
+pnpm nx docker:build <%= serviceName %>       # imagem process-platform/<%= serviceName %>:<tag>
+pnpm nx docker:push-floci <%= serviceName %>  # publica no ECR do Floci (process-platform-<%= serviceName %>)
 pnpm nx docker:run <%= serviceName %>         # publica a imagem e aplica o env services: o worker sobe no Floci
 ```
 

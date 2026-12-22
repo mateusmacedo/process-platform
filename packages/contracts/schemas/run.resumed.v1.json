@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:run.resumed.v1",
+  "$id": "urn:process-platform:contracts:run.resumed.v1",
   "title": "run.resumed.v1",
   "description": "Evento do run para o task: a execução foi retomada, e o task libera a decisão das tarefas abertas dela.",
   "type": "object",

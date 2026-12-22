@@ -21,7 +21,7 @@ readonly email="${service}-smoke.${run_id}@example.com"
 readonly password='Smoke-Senha-12345'
 readonly receiver_host="${SMOKE_RECEIVER_HOST:-172.20.0.1}"
 readonly receiver_port="${SMOKE_RECEIVER_PORT:-18080}"
-readonly secret_prefix="playground/local/${service}/webhooks/"
+readonly secret_prefix="process-platform/local/${service}/webhooks/"
 work_dir="$(mktemp -d)"
 readonly work_dir
 readonly body="${work_dir}/body"
@@ -43,7 +43,7 @@ aws_local() {
 
 ssm_value() {
   local name="$1"
-  aws_local ssm get-parameter --name "/playground/local/${region}/${name}" --query Parameter.Value --output text
+  aws_local ssm get-parameter --name "/process-platform/local/${region}/${name}" --query Parameter.Value --output text
 }
 
 failed=0
@@ -380,7 +380,7 @@ inbound_client_id="${signal_client_id}"
 
 # NOTE: o token de máquina sai do Cognito (client_credentials) com o segredo da
 # criação; a rota de eventos é chamada só com ele, nunca com o token da pessoa.
-readonly inbound_token_scope="playground-services/integrations.ingest"
+readonly inbound_token_scope="process-platform-services/integrations.ingest"
 machine_token() {
   local client_id="$1" client_secret="$2"
   curl -sS --max-time 30 -X POST "${inbound_token_url}" -u "${client_id}:${client_secret}" \

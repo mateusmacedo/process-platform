@@ -42,7 +42,7 @@
     "basePackage": {
       "type": "string",
       "description": "Pacote Java base; o serviço fica em <basePackage>.<nome sem hífens>.",
-      "default": "dev.playground",
+      "default": "dev.processplatform",
       "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)*$"
     },
     "memorySize": {

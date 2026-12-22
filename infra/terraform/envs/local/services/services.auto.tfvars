@@ -13,7 +13,7 @@
 # run-worker (ADR 0029 e ADR 0040): sem tráfego, só no ECS, com a saúde em
 # /health/live (reiniciar a task não resolve o Temporal fora do ar).
 # NOTE: o endpoint e as credenciais fictícias levam o SDK ao Floci pela rede
-# playground-floci, a das tasks do ECS local; o Temporal é o do env temporal,
+# process-platform-floci, a das tasks do ECS local; o Temporal é o do env temporal,
 # pelo nome do Cloud Map que o contrato traz (temporal/frontend/address); os
 # endereços do contrato que apontam para o Floci do host (a API do process e o
 # OAuth do pool) trocam localhost:4566 por floci:4566 (parameter_host). O

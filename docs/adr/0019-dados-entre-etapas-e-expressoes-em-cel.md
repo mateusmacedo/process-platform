@@ -17,7 +17,7 @@ A linguagem das expressões precisa rodar no backend, que no repositório tem se
 
 **Etapas e campos têm uma chave estável.** A expressão lê `etapas.<chave do bloco>.<chave do dado>`. A chave é a escrita no editor ou, sem ela, a sugerida pelo nome (sem acento, em minúsculas, com `_`). O roteiro publicado leva a chave já resolvida. Toda etapa que escolhe um caminho oferece `saida`, e a aprovação oferece também `parecer`; por isso um campo não pode usar essas duas chaves.
 
-**As expressões são escritas em CEL (Common Expression Language).** Quem confere e avalia é o backend: o painel guarda a expressão como texto no desenho e mostra os problemas que a validação do `process` aponta, sem biblioteca de CEL no navegador. A porta `ExpressionEngine` mora na lib `process-graph`, ao lado do interpretador, e o adaptador `CelExpressionEngine` na lib `process-cel` (pacote `dev.playground.process.cel`), com `dev.cel:cel` 0.13.1, usados pelo `process` na simulação e pelo `run` na execução, a implementação de referência do CEL em Java. A linguagem não tem laço nem acesso ao ambiente.
+**As expressões são escritas em CEL (Common Expression Language).** Quem confere e avalia é o backend: o painel guarda a expressão como texto no desenho e mostra os problemas que a validação do `process` aponta, sem biblioteca de CEL no navegador. A porta `ExpressionEngine` mora na lib `process-graph`, ao lado do interpretador, e o adaptador `CelExpressionEngine` na lib `process-cel` (pacote `dev.processplatform.process.cel`), com `dev.cel:cel` 0.13.1, usados pelo `process` na simulação e pelo `run` na execução, a implementação de referência do CEL em Java. A linguagem não tem laço nem acesso ao ambiente.
 
 Regras do dialeto, que o adaptador aplica:
 
