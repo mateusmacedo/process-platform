@@ -51,8 +51,8 @@ func secretsManager(ctx context.Context) (secretReader, error) {
 const providerTimeout = 5 * time.Second
 
 // WHY: o access é outra função; o prazo cobre a partida a frio dele e ainda
-// fica bem abaixo dos 29 s desta. Passado o prazo, a sessão responde sem as
-// permissões.
+// fica bem abaixo dos 29 s desta. Passado o prazo, a sessão responde 502
+// authorization_unavailable.
 const accessTimeout = 10 * time.Second
 
 // WHY: o board é outra função e consulta o access a cada comando; o prazo
