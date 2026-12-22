@@ -16,16 +16,22 @@ Relatório da issue [#93](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: o `DynamoPeople` foi para `SCALAR_ONLY`, e o `DynamoAutomations` perdeu a opção.
 - **Opções**: 1) `MAPS_ONLY` nos dois; ganha: o comportamento da `main`, que o próprio SDK declara equivalente; 2) manter o `SCALAR_ONLY` no `DynamoPeople`; perde: o SDK monta a atualização por caminho aninhado e recusa quando o mapa ainda não existe no item; 3) deixar o `DynamoAutomations` sem a opção; perde: o avanço do disparo apaga os atributos da automação.
-- **Escolhida**: 1. **Fonte**: o javadoc de `IgnoreNullsMode` e de `UpdateItemEnhancedRequest.Builder.ignoreNulls` no `dynamodb-enhanced` 2.54.13.
+- **Escolhida**: 1.
+- **Por quê**: O `MAPS_ONLY` mantém o comportamento da `main`, que o próprio SDK declara equivalente, enquanto o `SCALAR_ONLY` no `DynamoPeople` é recusado quando o mapa ainda não existe no item e deixar o `DynamoAutomations` sem a opção apagaria os atributos da automação.
+- **Fonte**: o javadoc de `IgnoreNullsMode` e de `UpdateItemEnhancedRequest.Builder.ignoreNulls` no `dynamodb-enhanced` 2.54.13.
 
 ### O prazo da conferência de saúde do Temporal (21/12/2026, 18:10)
 
 - **Questão**: o mantenedor tirou o `setHealthCheckTimeout(2 s)`, depreciado, e o `WHY` que dizia que ele mantinha o `/health` rápido.
 - **Opções**: 1) aceitar a remoção, sem substituto; ganha: o comportamento é o da `main`, porque o `healthCheck()` da prontidão usa o `healthCheckAttemptTimeout` (5 s por padrão), e o valor tirado só valia para o `newConnectedServiceStubs`, que o worker não usa; 2) o `newConnectedServiceStubs` com prazo, como o SDK indica; perde: a conexão deixa de ser preguiçosa, e o worker não sobe com o Temporal fora do ar (o `NOTE` da classe); 3) pôr um prazo de 2 s na prontidão; perde: muda o comportamento, fora do escopo desta issue.
-- **Escolhida**: 1. O prazo de 2 s que o `WHY` prometia nunca valeu; fica como achado. **Fonte**: `ChannelManager.java:335` e `ServiceStubsOptions.java:943` do `temporal-serviceclient` 1.42.0, e o `TemporalReadiness`.
+- **Escolhida**: 1. O prazo de 2 s que o `WHY` prometia nunca valeu; fica como achado.
+- **Por quê**: O comportamento é o da `main`, porque o `healthCheck()` da prontidão usa o `healthCheckAttemptTimeout` e o valor tirado só valia para o `newConnectedServiceStubs`, que o worker não usa, enquanto as outras opções tirariam a conexão preguiçosa ou mudariam o comportamento, fora do escopo.
+- **Fonte**: `ChannelManager.java:335` e `ServiceStubsOptions.java:943` do `temporal-serviceclient` 1.42.0, e o `TemporalReadiness`.
 
 ### O stubbing do `OutboxFactsTest` (22/12/2026, 00:08)
 
 - **Questão**: na esteira do PR do lote, o `OutboxFactsTest.goesOnWhenTheAdmissionIsDisputedOrApplied` falhou. A troca do mantenedor chamava `thenReturn` três vezes sobre o mesmo `OngoingStubbing`, e no Mockito cada chamada solta substitui a resposta anterior, em vez de enfileirá-la.
 - **Opções**: 1) encadear as três respostas (`when(...).thenReturn(a).thenReturn(b).thenReturn(c)`); ganha: a sequência do teste original, sem o varargs genérico que a troca queria evitar; 2) voltar ao `thenReturn(a, b, c)`; perde: o aviso de varargs genérico volta.
-- **Escolhida**: 1. As outras cinco trocas de stubbing da issue já encadeiam ou reatribuem o resultado (`stubbing = stubbing.thenReturn(...)`). **Fonte**: a saída do `board-consumer:test` e o `OutboxFactsTest` rodado sozinho (11 testes) depois da correção.
+- **Escolhida**: 1. As outras cinco trocas de stubbing da issue já encadeiam ou reatribuem o resultado (`stubbing = stubbing.thenReturn(...)`).
+- **Por quê**: Encadear as três respostas mantém a sequência do teste original sem o varargs genérico que a troca queria evitar, enquanto voltar ao `thenReturn(a, b, c)` traria o aviso de volta.
+- **Fonte**: a saída do `board-consumer:test` e o `OutboxFactsTest` rodado sozinho (11 testes) depois da correção.

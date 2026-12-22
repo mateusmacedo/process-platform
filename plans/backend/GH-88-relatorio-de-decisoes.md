@@ -106,7 +106,9 @@ Relatório da issue [#88](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: na milestone por tema, a mudança do processo de rastreamento não cabe na `Escoteiros` nem na `Security and Quality`.
 - **Opções**: 1) uma milestone nova de tema, `Processo e ferramentas`; ganha: o trabalho planejado de processo e ferramentas tem casa; perde: mais uma milestone; 2) a `Escoteiros`; perde: mistura trabalho planejado com achados do Escoteiro.
-- **Escolhida**: 1, aprovada pelo mantenedor no plano às 11:07. **Fonte**: a resposta do mantenedor.
+- **Escolhida**: 1, aprovada pelo mantenedor no plano às 11:07.
+- **Por quê**: O trabalho planejado de processo e ferramentas ganha casa própria, e a `Escoteiros` o misturaria com os achados do Escoteiro.
+- **Fonte**: a resposta do mantenedor.
 
 ### O alcance da milestone por tema na rule (21/12/2026, 11:15)
 
@@ -126,7 +128,9 @@ Relatório da issue [#88](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: o `metrics-issue.mjs`, sem a `Security and Quality` aberta, pode recusar criar ou cair numa outra milestone.
 - **Opções**: 1) recusar, com o problema na mensagem, como o script já faz com label, issue type e responsável; 2) cair na milestone aberta de prazo mais próximo, como antes; perde: o relatório nasce no tema errado sem aviso.
-- **Escolhida**: 1, e a função `nearestMilestone` sai, porque ficou sem uso. **Fonte**: `tools/ai/github/metrics-issue.mjs` e os testes que a cobriam.
+- **Escolhida**: 1, e a função `nearestMilestone` sai, porque ficou sem uso.
+- **Por quê**: Recusar com o problema na mensagem segue o que o script já faz com label, issue type e responsável, e cair na milestone aberta de prazo mais próximo faria o relatório nascer no tema errado sem aviso.
+- **Fonte**: `tools/ai/github/metrics-issue.mjs` e os testes que a cobriam.
 
 ### Esteira local (21/12/2026, 11:15 a 11:19)
 
