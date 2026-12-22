@@ -237,12 +237,12 @@ describe('serviceJavaGenerator', () => {
     );
   });
 
-  it('adiciona o serverless e o serverless-localstack na raiz', async () => {
+  it('adiciona o serverless na raiz, sem o serverless-localstack', async () => {
     await generate();
 
     const { devDependencies } = readJson(tree, 'package.json');
     expect(devDependencies.serverless).toBeDefined();
-    expect(devDependencies['serverless-localstack']).toBeDefined();
+    expect(devDependencies['serverless-localstack']).toBeUndefined();
   });
 
   it('recusa tipo que o Java não tem', async () => {

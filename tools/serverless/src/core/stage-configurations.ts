@@ -29,6 +29,11 @@ export const detectHostGoArch = (): GoArch =>
 
 // WHY: o Floci executa as Lambdas em containers no próprio host, então o
 // artefato precisa ter a arquitetura da máquina, não a de produção (arm64).
+
+// WHY: com SLS_AWS_SDK=3, o deploy do Serverless v4 fala com CloudFormation e
+// S3 pelo AWS SDK v3, que respeita o AWS_ENDPOINT_URL do Floci; o caminho
+// padrão, no SDK v2, ignora o endpoint e pedia o plugin serverless-localstack.
+const SERVERLESS_AWS_SDK_V3 = '3';
 export function stageDefinitions(
   options: NormalizedPluginOptions,
   hostGoArch: GoArch,
@@ -43,6 +48,7 @@ export function stageDefinitions(
         AWS_ACCESS_KEY_ID: 'test',
         AWS_SECRET_ACCESS_KEY: 'test',
         SLS_ARCH: GO_TO_AWS_ARCH[hostGoArch],
+        SLS_AWS_SDK: SERVERLESS_AWS_SDK_V3,
       },
     },
     dev: { stage: 'dev' },

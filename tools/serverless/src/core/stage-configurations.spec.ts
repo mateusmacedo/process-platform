@@ -31,6 +31,7 @@ describe('stageDefinitions', () => {
         AWS_ACCESS_KEY_ID: 'test',
         AWS_SECRET_ACCESS_KEY: 'test',
         SLS_ARCH: 'x86_64',
+        SLS_AWS_SDK: '3',
       },
     });
     expect(definitions.dev).toEqual({ stage: 'dev' });
