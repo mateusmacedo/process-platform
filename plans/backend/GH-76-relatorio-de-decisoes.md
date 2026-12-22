@@ -16,19 +16,19 @@ Relatório da issue [#76](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: a correção cobre também o encerramento por cancelamento (o ramo `catch TemporalFailure`), ou só o laço do `run` que a issue cita?
 - **Opções**: 1) incluir o cancelamento no mesmo `rejectPendingDecisions()` e no mesmo marcador; ganha: fecha a mesma lacuna em todos os encerramentos, sem marcador a mais; perde: um teste de cancelamento a montar por experimento e um escopo maior que o texto da issue; 2) só o laço do `run` (linhas 391-401), como a issue descreve; ganha: escopo mínimo e teste simples; perde: a decisão enfileirada antes de um cancelamento segue sem resposta.
-- **Escolhida**: 2, e o cancelamento vira pergunta ao mantenedor (seção "Pendentes do mantenedor"). **Por quê**: a issue cita só o laço (`InterpreterWorkflow.java:389`), o critério de aceite diz "quando a execução encerra", e o mapa marcou a questão como `precisa_decisao`; o `AGENTS.md` da raiz manda reportar a melhoria e não incluí-la. **Fonte**: corpo da issue #76; `scout-critic.md`, seção 3; o briefing da tarefa.
+- **Escolhida**: 2, e o cancelamento vira pergunta ao mantenedor (seção "Pendentes do mantenedor"). **Por quê**: a issue cita só o laço (`InterpreterWorkflow.java:389`), o critério de aceite diz "quando a execução encerra", e o mapa marcou a questão como `precisa_decisao`; o `AGENTS.md` da raiz manda reportar a melhoria e não incluí-la. **Fonte**: corpo da issue #76; o retorno do agente crítico do mapeamento, seção 3; as instruções de quem orquestrou a entrega.
 
 ### Como provar que as execuções abertas seguem reproduzindo o histórico (21/12/2026, 20:38)
 
 - **Questão**: o critério de aceite 2 pede que as execuções abertas antes da mudança sigam sem erro de não determinismo; que prova o teste dá?
 - **Opções**: 1) só o histórico novo, gravado com o código novo (convenção do ADR 0043); ganha: esforço mínimo, igual ao `COMPENSATION`; perde: não prova o caminho sem marcador com decisão sobrando; 2) o histórico novo e o do mesmo cenário gravado no worker sem a correção; ganha: usa o replay real do Temporal sobre um histórico anterior à mudança, que é o que o critério pede; perde: duas gravações, uma antes de editar o workflow; 3) uma subclasse no `WorkflowRig` que responde falso ao marcador, no molde do `PauseBeforeGates`; ganha: sem arquivo gravado; perde: não é replay real.
-- **Escolhida**: 2. **Fonte**: ADR 0043 ("Estado e política no interpretador"); `RecordedHistoriesReplayTest.java:54-83`; `WorkflowRig.java:171` e `:195`; o mapa da #76 (decisão 2) e o briefing da tarefa.
+- **Escolhida**: 2. **Fonte**: ADR 0043 ("Estado e política no interpretador"); `RecordedHistoriesReplayTest.java:54-83`; `WorkflowRig.java:171` e `:195`; o mapa da #76 (decisão 2) e as instruções de quem orquestrou a entrega.
 
 ### Ordem do trabalho: escrever o teste e gravar o histórico antes de editar o workflow (21/12/2026, 20:38)
 
 - **Questão**: o histórico "sem a correção" só existe se for gravado com o workflow ainda sem ela.
 - **Opções**: 1) escrever o teste primeiro, gravar com o workflow intocado e só depois editar o workflow; ganha: o teste falha antes da correção (prova que reproduz a corrida) e a gravação sai do código real da `main`; perde: a primeira execução do teste reprova (estoura o prazo de 10 s do `nextRejection`) de propósito; 2) editar o workflow e desfazer a mudança só para gravar (`git stash`); perde: mais passos e risco de gravar com o código errado.
-- **Escolhida**: 1, com o `recordHistory` entre o `getResult` e o `nextRejection`, para a gravação sair mesmo com o teste reprovando, e o arquivo da primeira gravação renomeado para `decision-left-queued.json`. **Fonte**: o briefing da tarefa; o mapa da #76 (risco 4).
+- **Escolhida**: 1, com o `recordHistory` entre o `getResult` e o `nextRejection`, para a gravação sair mesmo com o teste reprovando, e o arquivo da primeira gravação renomeado para `decision-left-queued.json`. **Fonte**: as instruções de quem orquestrou a entrega; o mapa da #76 (risco 4).
 
 ### Quando consultar o marcador (21/12/2026, 20:38)
 
@@ -58,7 +58,7 @@ Relatório da issue [#76](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: a gravação com o workflow intocado reprova o teste de propósito; vale usar esse histórico, e como gravar o segundo.
 - **Opções**: 1) usar o histórico da primeira execução como o "sem a correção" e gravar o segundo depois da edição, só com o teste novo e `RECORD_HISTORIES`; ganha: o teste reprovou no `nextRejection` com "o workflow não chamou a atividade a tempo" (a corrida está reproduzida) e o histórico saiu completo (44 eventos, 3 atividades `Project` e nenhuma `RejectDecision`, nenhum marcador); perde: nada; 2) gravar o segundo junto com os outros testes da classe; perde: o `InterpreterWorkflowTest` grava mais dois históricos (`milestone-parking`, `real-timers`) e os sobrescreveria.
-- **Escolhida**: 1. O segundo histórico, gravado com a correção, tem 51 eventos, a atividade `RejectDecision` e o marcador `Version`. **Fonte**: `runA.log` e `runB.log` do scratchpad (`:run-worker:test` com `--tests` do cenário, `RECORD_HISTORIES` apontando para `src/test/resources/histories`); a leitura dos dois JSON.
+- **Escolhida**: 1. O segundo histórico, gravado com a correção, tem 51 eventos, a atividade `RejectDecision` e o marcador `Version`. **Fonte**: a saída das duas execuções (`:run-worker:test` com `--tests` do cenário, `RECORD_HISTORIES` apontando para `src/test/resources/histories`); a leitura dos dois JSON.
 
 ### Quais históricos entram no `CURRENT_SHAPE` (21/12/2026, 20:42)
 
@@ -76,13 +76,13 @@ Relatório da issue [#76](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: que testes rodar, e quantas vezes, sobre uma mudança no workflow que todos os testes de workflow exercitam.
 - **Opções**: 1) uma rodada, no fim, com o `spotlessApply` do `run-worker` e as duas classes que mudaram (`InterpreterWorkflowTest` e `RecordedHistoriesReplayTest`), num comando só; ganha: cobre o teste novo, os dois replays e o resto da classe do teste, com o custo de uma rodada; perde: as outras classes de workflow (`Signals`, `Incidents`, `Compensation`, `Pause`, `Children`, `Activities`) ficam para quem orquestra, com o `nx affected`; 2) também essas classes; perde: a rule `agent-orchestration` dá a suíte afetada a quem orquestra, uma vez por lote; 3) a suíte inteira; perde: proibida pela rule `resource-safety`.
-- **Escolhida**: 1. O replay de todos os históricos antigos, que protege as outras classes contra mudança de comandos, entra pela `RecordedHistoriesReplayTest`. **Fonte**: rule `agent-orchestration` (seção "Validação"); o briefing da tarefa.
+- **Escolhida**: 1. O replay de todos os históricos antigos, que protege as outras classes contra mudança de comandos, entra pela `RecordedHistoriesReplayTest`. **Fonte**: rule `agent-orchestration` (seção "Validação"); as instruções de quem orquestrou a entrega.
 
 ### O `commit-msg` reprovou por tempo (21/12/2026, 21:01)
 
 - **Questão**: o `commitlint` do primeiro commit do `run-worker` falhou depois de 202 s com "Gradle project graph generation timed out after 120 seconds" (o `commitlint.config.mjs` lê o grafo do Nx, e o plugin do Gradle montou o grafo a frio); o que fazer.
 - **Opções**: 1) montar o grafo antes, com `NX_DAEMON=false` e `GRADLE_OPTS=-Dorg.gradle.daemon=false` pelo `heavy-run` (`pnpm nx show project run-worker --json`, 5 s), e repetir o commit com as mesmas variáveis; ganha: a causa é a partida a frio, e o hook roda inteiro, sem daemon deixado no ar; 2) `--no-verify`; perde: proibido pela rule `git` e pelo `AGENTS.md` da raiz; 3) repetir o commit sem preparar; perde: o mesmo estouro, se o Gradle estiver frio de novo.
-- **Escolhida**: 1; o segundo commit passou (`commitlint` em 3,9 s) com o hook inteiro. **Fonte**: `commit1.log` e a saída do primeiro commit no scratchpad; rule `agent-orchestration` (daemon do Gradle e do Nx).
+- **Escolhida**: 1; o segundo commit passou (`commitlint` em 3,9 s) com o hook inteiro. **Fonte**: a saída do primeiro commit; rule `agent-orchestration` (daemon do Gradle e do Nx).
 
 ### Sem tela nova (21/12/2026, 20:38, corrigida às 21:05)
 
@@ -101,13 +101,13 @@ Relatório da issue [#76](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: o primeiro `git commit` rodou o `commit-msg` sem `NX_DAEMON=false` nem `GRADLE_OPTS=-Dorg.gradle.daemon=false` e deixou um daemon do Nx e um do Gradle no ar, contra a rule `agent-orchestration`.
 - **Opções**: 1) encerrar só os dois que pertencem a esta worktree (o do Nx, pelo `cwd`; o do Gradle, porque o log dele cita só esta worktree), com `kill` de cada pid; ganha: não derruba o que outros agentes usam; 2) `./gradlew --stop`; perde: encerra todos os daemons da versão, inclusive os das outras worktrees.
-- **Escolhida**: 1. **Fonte**: `/proc/<pid>/cwd` do daemon do Nx e `~/.gradle/daemon/9.7.0/daemon-1324255.out.log`.
+- **Escolhida**: 1. **Fonte**: `/proc/<pid>/cwd` do daemon do Nx e o log do daemon do Gradle.
 
 ### A prova do replay depois da formatação (21/12/2026, 21:05)
 
 - **Questão**: o Biome reformatou os dois JSON depois da rodada final de testes; os arquivos commitados não são os que a rodada leu.
 - **Opções**: 1) rodar de novo só o `RecordedHistoriesReplayTest` sobre o que está commitado, uma vez; ganha: a prova do critério de aceite 2 vale para os arquivos que entram na `main`; 2) confiar que o Biome só muda espaço em branco; perde: não é prova.
-- **Escolhida**: 1; passou (2 testes, 0 falhas). O Biome roda também no `pre-commit`, então o formato commitado é o que o hook deixa. **Fonte**: `runD.log` do scratchpad e o relatório do Gradle do `RecordedHistoriesReplayTest`.
+- **Escolhida**: 1; passou (2 testes, 0 falhas). O Biome roda também no `pre-commit`, então o formato commitado é o que o hook deixa. **Fonte**: a saída da execução e o relatório do Gradle do `RecordedHistoriesReplayTest`.
 
 ## Pendentes do mantenedor
 
