@@ -1,10 +1,8 @@
 package dev.playground.access.core.application.service;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import dev.playground.access.core.AccessError;
@@ -16,11 +14,6 @@ import dev.playground.access.core.domain.port.out.Workspaces;
 import io.smallrye.mutiny.Uni;
 
 class InMemoryWorkspaces implements Workspaces {
-
-  private static final Comparator<Workspace> BY_NAME = Comparator
-      .comparing((Workspace workspace) -> workspace.name().strip()
-          .toLowerCase(Locale.ROOT))
-      .thenComparing(workspace -> workspace.id().value());
 
   private final Map<WorkspaceId, Workspace> stored = new LinkedHashMap<>();
   private final List<WorkspaceDeleted> deletions = new ArrayList<>();
@@ -94,6 +87,6 @@ class InMemoryWorkspaces implements Workspaces {
 
   private List<Workspace> byName() {
     return stored.values().stream().filter(workspace -> !workspace.deleted())
-        .sorted(BY_NAME).toList();
+        .sorted(Workspace.BY_NAME).toList();
   }
 }
