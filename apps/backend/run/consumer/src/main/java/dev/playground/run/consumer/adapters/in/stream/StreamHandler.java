@@ -3,96 +3,38 @@ package dev.playground.run.consumer.adapters.in.stream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.time.Duration;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
-
-import org.jboss.logging.Logger;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import dev.playground.outbox.LogContext;
+import dev.playground.outbox.StreamBatch;
+import dev.playground.outbox.StreamChanges;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
 /**
- * O handler de lote do DynamoDB Streams na Lambda: lê os registros na ordem
- * do shard, entrega cada um a {@link Changes} e devolve a falha parcial do
- * lote em {@code batchItemFailures}, que o evento do serverless.yml liga com
- * {@code functionResponseType: ReportBatchItemFailures}.
+ * O handler de lote do DynamoDB Streams na Lambda, escolhido por
+ * {@code QUARKUS_LAMBDA_HANDLER=stream}: entrega o lote ao {@link StreamBatch}
+ * com as {@link StreamChanges} desta aplicação.
  *
  * <p>
- * WHY: no stream, a Lambda entrega de novo o lote a partir do menor
- * {@code itemIdentifier} que falhou, com todos os registros depois dele; por
- * isso o handler para no primeiro registro que falha e devolve só ele, sem
- * processar à toa o que vai voltar.
+ * NOTE: o handler é por aplicação, e não da lib, porque só a aplicação sabe
+ * qual {@link StreamChanges} aplica os registros dela.
  */
 @Named("stream")
 public class StreamHandler implements RequestStreamHandler {
 
-  static final Duration RECORD_TIMEOUT = Duration.ofSeconds(20);
-  private static final Logger LOG = Logger.getLogger(StreamHandler.class);
-
-  private final ObjectMapper json;
-  private final Changes changes;
+  private final StreamBatch batch;
 
   @Inject
-  public StreamHandler(ObjectMapper json, Changes changes) {
-    this.json = Objects.requireNonNull(json, "json");
-    this.changes = Objects.requireNonNull(changes, "changes");
+  public StreamHandler(ObjectMapper json, StreamChanges changes) {
+    this.batch = new StreamBatch(json, changes);
   }
 
   @Override
   public void handleRequest(InputStream input, OutputStream output,
       Context context) throws IOException {
-    List<ChangeRecord> records = ChangeRecord.allOf(json.readTree(input));
-    Optional<String> failed = firstFailure(records);
-    LOG.infof("Stream batch handled records=%d failedAt=%s", records.size(),
-        failed.orElse("none"));
-    json.writeValue(output, response(failed));
-  }
-
-  private Optional<String> firstFailure(List<ChangeRecord> records) {
-    for (ChangeRecord change : records) {
-      Optional<String> failed = failureWithContext(change);
-      if (failed.isPresent()) {
-        return failed;
-      }
-    }
-    return Optional.empty();
-  }
-
-  /** Aplica o registro com as chaves de correlação dele no MDC. */
-  private Optional<String> failureWithContext(ChangeRecord change) {
-    try (LogContext scope = LogContext
-        .open(LogContext.ofStreamImage(change.newImage(), json))) {
-      return failureOf(change);
-    }
-  }
-
-  private Optional<String> failureOf(ChangeRecord change) {
-    try {
-      changes.apply(change).await().atMost(RECORD_TIMEOUT);
-      return Optional.empty();
-    } catch (RuntimeException failure) {
-      LOG.warnf(failure,
-          "Stream record failed; the batch resumes from it"
-              + " sequenceNumber=%s eventName=%s",
-          change.sequenceNumber(), change.eventName());
-      return Optional.of(change.sequenceNumber());
-    }
-  }
-
-  private ObjectNode response(Optional<String> failed) {
-    ObjectNode response = json.createObjectNode();
-    ArrayNode failures = response.putArray("batchItemFailures");
-    failed.ifPresent(sequence -> failures.addObject().put("itemIdentifier",
-        sequence));
-    return response;
+    batch.handle(input, output);
   }
 }
