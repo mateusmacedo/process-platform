@@ -11,8 +11,8 @@
 # para ela, e a chamada ao /auth/callback é feita aqui, com o código que o
 # provedor devolveu.
 # Cria um usuário e um workspace descartáveis; na saída, apaga o usuário e,
-# direto nas tabelas e no bucket, o que o workspace deixou, porque nem o board
-# nem o access excluem o que ele criou.
+# direto nas tabelas e no bucket, o que o workspace e a pessoa deixaram, porque
+# nem o board nem o access excluem o que o teste criou.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -45,6 +45,7 @@ cookie_prefix=""
 readonly cookie_prefix
 readonly id_cookie="${cookie_prefix}bo_id"
 workspace_id=""
+person_id=""
 
 failed=0
 ok() { printf 'ok     %s\n' "$1"; }
@@ -70,13 +71,13 @@ delete_items() {
 }
 
 delete_board_items() {
-  aws dynamodb scan --table-name "${board_table}" --consistent-read --projection-expression 'pk, sk' \
+  aws dynamodb scan --table-name "${board_table}" --consistent-read \
     --filter-expression 'begins_with(pk, :prefix)' --output json \
     --expression-attribute-values "{\":prefix\":{\"S\":\"WS#${workspace_id}#\"}}" | delete_items "${board_table}"
 }
 
 delete_process_items() {
-  aws dynamodb scan --table-name "${process_table}" --consistent-read --projection-expression 'pk, sk' \
+  aws dynamodb scan --table-name "${process_table}" --consistent-read \
     --filter-expression 'begins_with(pk, :prefix)' --output json \
     --expression-attribute-values "{\":prefix\":{\"S\":\"WS#${workspace_id}#\"}}" | delete_items "${process_table}"
 }
@@ -98,6 +99,18 @@ delete_workspace() {
     --expression-attribute-values "{\":pk\":{\"S\":\"WORKSPACE#${workspace_id}\"}}" | delete_items "${access_table}"
 }
 
+# NOTE: os vínculos de identidade e de e-mail ficam fora da partição da pessoa
+# (sk LINK, com o personId), por isso a varredura além da consulta.
+delete_person() {
+  [[ -n "${person_id}" && "${person_id}" != null ]] || return 0
+  aws dynamodb query --table-name "${access_table}" --key-condition-expression 'pk = :pk' --output json \
+    --expression-attribute-values "{\":pk\":{\"S\":\"PERSON#${person_id}\"}}" | delete_items "${access_table}"
+  aws dynamodb scan --table-name "${access_table}" --consistent-read \
+    --filter-expression 'personId = :id AND sk = :link' --output json \
+    --expression-attribute-values "{\":id\":{\"S\":\"${person_id}\"},\":link\":{\"S\":\"LINK\"}}" |
+    delete_items "${access_table}"
+}
+
 cleanup() {
   aws cognito-idp admin-delete-user --user-pool-id "${pool_id}" --username "${email}" >/dev/null 2>&1 || true
   if [[ -n "${workspace_id}" && "${workspace_id}" != null ]]; then
@@ -107,6 +120,7 @@ cleanup() {
     delete_object_versions "${drafts_bucket}" || true
     delete_workspace || true
   fi
+  delete_person || true
   [[ "${failed}" == 0 ]] || echo "Log do BFF: aws --endpoint-url ${AWS_ENDPOINT_URL} logs tail /ecs/backoffice-bff --since 10m" >&2
 }
 trap cleanup EXIT
@@ -242,6 +256,7 @@ after_login="$(redirect_of "${bff}/auth/callback?${panel_callback#*\?}")"
 expect "/auth/callback volta para o destino pedido" "${after_login}" "${PUBLIC_BASE_URL}/quadro"
 
 expect "com sessão, /auth/session responde 200" "$(status_of "${bff}/auth/session")" 200
+person_id="$(jq -r .user.personId "${work_dir}/body")"
 expect "a sessão é da pessoa que entrou" "$(jq -r .user.email "${work_dir}/body")" "${email}"
 expect "o nome exibido vem do provedor" "$(jq -r .user.displayName "${work_dir}/body")" "BFF Smoke"
 expect "a administração da plataforma vem do access" "$(jq -r .platformAdmin "${work_dir}/body")" true
