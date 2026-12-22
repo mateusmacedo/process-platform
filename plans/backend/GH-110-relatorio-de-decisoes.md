@@ -106,8 +106,8 @@ Relatório da issue [#110](https://github.com/mateusmacedo/process-platform/issu
 ### Prova de que a troca é só a troca (22/12/2026, 14:45)
 
 - **Opções**: opções não registradas na fonte; as alternativas não foram pesadas.
-- **Escolhida**: aplicar as mesmas regras à versão da `main` e comparar com a árvore nova, arquivo por arquivo. Resultado final (22/12/2026 16:56): nenhum arquivo perdido, 18 com diferença só de espaço (formatadores), 50 com conteúdo alterado à mão ou por quebra de texto e 7 novos; os demais são idênticos ao antigo com o nome trocado.
-- **Por quê**: ler 2.500 arquivos não acha um erro; ler os 75 que sobram, sim.
+- **Escolhida**: aplicar as mesmas regras à versão da `main` e comparar com a árvore nova, arquivo por arquivo. Resultado final (22/12/2026 16:56): nenhum arquivo perdido, 18 com diferença só de espaço (formatadores), 51 com conteúdo alterado à mão ou por quebra de texto e 7 novos; os demais são idênticos ao antigo com o nome trocado.
+- **Por quê**: ler 2.500 arquivos não acha um erro; ler os 76 que sobram, sim.
 
 ### Alcance da limpeza do Docker (22/12/2026, 14:56)
 
@@ -232,3 +232,37 @@ Passada final na árvore que vai para o commit (16:38 a 16:42): `format:check`, 
 - **Opções**: 1) no comentário de fechamento da #110, com o plano já no estado "entregue pelo PR": o registro termina aqui, como na [#108](./GH-108-relatorio-de-decisoes.md). 2) uma issue só para o registro, como a #106 e a #108: tudo fica no repositório; pede outra branch, outro PR e outra esteira.
 - **Escolhida**: 1.
 - **Por quê**: a rule `github-tracking` manda relatar o fim do trabalho na issue.
+
+### Envio que caiu depois do `pre-push` (22/12/2026, 17:38)
+
+- **Questão**: o hook passou em 471 s, mas o `git push` saiu com 141: o GitHub fechou a conexão SSH, parada enquanto os testes rodavam.
+- **Opções**: 1) repetir o push, com o resultado dos testes já no cache: 41 s; não evita a queda da próxima vez que o painel inteiro rodar. 2) mudar o `ServerAliveInterval` do SSH: resolve de vez; mexe na configuração da máquina, fora do repositório.
+- **Escolhida**: 1.
+- **Por quê**: basta para a entrega, e a configuração global é do mantenedor.
+
+### Alcance da terceira análise local do Sonar (22/12/2026, 18:02)
+
+- **Opções**: 1) `--analysis-only`, com a cobertura da rodada anterior e só a do `ai-instructions` refeita: 6 minutos; vale porque só o `check-cli.mjs` e o teste dele mudaram depois daquela rodada. 2) a análise inteira: 20 minutos para os mesmos números.
+- **Escolhida**: 1. Resultado no `4cd029b51`: gate OK, as quatro notas em A, cobertura de 98,0%, duplicação de 0,9% e nenhum achado. O commit que só acrescenta este registro usa o mesmo modo.
+- **Por quê**: os outros projetos não mudaram.
+
+### Corpo do PR (22/12/2026, 18:09)
+
+- **Questão**: o `gh pr edit` não gravou o corpo novo, por um erro da API de Projects clássico.
+- **Opções**: 1) a mutação `updatePullRequest`, que os scripts de `tools/ai/github` já usam: grava o corpo. 2) deixar o corpo antigo: não cita o teste do painel e traz a contagem anterior.
+- **Escolhida**: 1.
+- **Por quê**: o corpo é o que o revisor lê, e o caminho já existe no repositório.
+
+### Revisão antes do merge (22/12/2026, 18:12)
+
+- **Questão**: depois de o PR ficar pronto, uma segunda leitura achou estas entradas em falta e as checagens de nome, do Floci e de instruções sem rodar depois da última edição do `check-cli.mjs`.
+- **Opções**: 1) um commit só com o registro, depois do `pnpm lint` completo e da análise local: a esteira recomeça. 2) seguir com o PR como estava e registrar numa issue nova: poupa uma esteira; o relatório entraria incompleto na `main`.
+- **Escolhida**: 1.
+- **Por quê**: a rule `decision-report` não aceita entrega sem o relatório completo.
+
+### Falha do `PR rules` na primeira esteira (22/12/2026, 18:12)
+
+- **Questão**: o check acusou o título, mas o motivo era outro: o `commitlint` lê os scopes do grafo do Nx, e o Gradle do runner não baixou o plugin `io.quarkus` 3.40.1.2. O artefato responde 200 em `plugins.gradle.org`, e o job `Checks`, no mesmo commit, montou o grafo sem erro.
+- **Opções**: 1) tratar como falha passageira de rede e rodar o check de novo, no push deste registro: nada muda no código. 2) pôr retentativa no `check-pr.mjs` ou no workflow: protege das próximas; muda a esteira numa entrega que não trata dela, por uma ocorrência só.
+- **Escolhida**: 1.
+- **Por quê**: a causa está fora do repositório, e a mesma falha passageira na #106 (HTTP 502 do SonarCloud) foi resolvida repetindo o job.
