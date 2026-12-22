@@ -23,3 +23,9 @@ Relatório da issue [#93](https://github.com/mateusmacedo/process-platform/issue
 - **Questão**: o mantenedor tirou o `setHealthCheckTimeout(2 s)`, depreciado, e o `WHY` que dizia que ele mantinha o `/health` rápido.
 - **Opções**: 1) aceitar a remoção, sem substituto; ganha: o comportamento é o da `main`, porque o `healthCheck()` da prontidão usa o `healthCheckAttemptTimeout` (5 s por padrão), e o valor tirado só valia para o `newConnectedServiceStubs`, que o worker não usa; 2) o `newConnectedServiceStubs` com prazo, como o SDK indica; perde: a conexão deixa de ser preguiçosa, e o worker não sobe com o Temporal fora do ar (o `NOTE` da classe); 3) pôr um prazo de 2 s na prontidão; perde: muda o comportamento, fora do escopo desta issue.
 - **Escolhida**: 1. O prazo de 2 s que o `WHY` prometia nunca valeu; fica como achado. **Fonte**: `ChannelManager.java:335` e `ServiceStubsOptions.java:943` do `temporal-serviceclient` 1.42.0, e o `TemporalReadiness`.
+
+### O stubbing do `OutboxFactsTest` (22/12/2026, 00:08)
+
+- **Questão**: na esteira do PR do lote, o `OutboxFactsTest.goesOnWhenTheAdmissionIsDisputedOrApplied` falhou. A troca do mantenedor chamava `thenReturn` três vezes sobre o mesmo `OngoingStubbing`, e no Mockito cada chamada solta substitui a resposta anterior, em vez de enfileirá-la.
+- **Opções**: 1) encadear as três respostas (`when(...).thenReturn(a).thenReturn(b).thenReturn(c)`); ganha: a sequência do teste original, sem o varargs genérico que a troca queria evitar; 2) voltar ao `thenReturn(a, b, c)`; perde: o aviso de varargs genérico volta.
+- **Escolhida**: 1. As outras cinco trocas de stubbing da issue já encadeiam ou reatribuem o resultado (`stubbing = stubbing.thenReturn(...)`). **Fonte**: a saída do `board-consumer:test` e o `OutboxFactsTest` rodado sozinho (11 testes) depois da correção.
