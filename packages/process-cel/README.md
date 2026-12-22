@@ -18,7 +18,7 @@ dependencies {
 
 ## Conformidade do dialeto
 
-O `CelExpressionEngineConformanceTest` roda os mesmos casos que o Vitest roda contra o adaptador do painel. O arquivo `expression-cases.json` mora em [`packages/contracts/conformance`](../contracts/README.md), e o `build.gradle` da lib o copia para o classpath de teste.
+O `CelExpressionEngineConformanceTest` roda os casos de conformidade contra o `CelExpressionEngine`, pelo JUnit; o painel não avalia CEL. O arquivo `expression-cases.json` mora em [`packages/contracts/conformance`](../contracts/README.md), e o `build.gradle` da lib o copia para o classpath de teste.
 
 ## Comandos
 
