@@ -180,7 +180,7 @@ describe('PeopleScreen: busca de pessoas', () => {
 
     searchFor('example');
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Mostrar mais' }),
+      await screen.findByRole('button', { name: 'Carregar mais' }),
     );
 
     expect(await screen.findByText('Bia Lima')).toBeTruthy();
@@ -189,7 +189,7 @@ describe('PeopleScreen: busca de pessoas', () => {
       query: 'example',
       cursor: 'c-2',
     });
-    expect(screen.queryByRole('button', { name: 'Mostrar mais' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Carregar mais' })).toBeNull();
   });
 
   it('mostra o erro da busca sem trocar a tabela', async () => {

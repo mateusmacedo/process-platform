@@ -231,7 +231,7 @@ describe('WorkspaceScreen: membros', () => {
     fireEvent.change(input, { target: { value: 'x' } });
     fireEvent.submit(input);
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Mostrar mais' }),
+      await screen.findByRole('button', { name: 'Carregar mais' }),
     );
 
     expect(await screen.findByRole('button', { name: 'Dois' })).toBeTruthy();
@@ -240,7 +240,7 @@ describe('WorkspaceScreen: membros', () => {
       query: 'x',
       cursor: 'c-2',
     });
-    expect(screen.queryByRole('button', { name: 'Mostrar mais' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Carregar mais' })).toBeNull();
 
     fireEvent.submit(input);
     expect(

@@ -366,6 +366,48 @@ export const FACT_CASES: readonly FactCase[] = [
     'A espera por vaga em Concluído acabou.',
   ],
   [
+    'início da execução pedido',
+    'run.start-requested.v1',
+    { runId: 'r-1', cardId: 'c-1', trigger: 'column' },
+    'Execução do processo solicitada.',
+  ],
+  [
+    'marco aplicado',
+    'card.milestone-applied.v1',
+    { runId: 'r-1', milestone: 'Entrega', result: 'applied', columnId: 'done' },
+    'Movido para Concluído pelo marco "Entrega".',
+  ],
+  [
+    'marco aplicado em coluna removida',
+    'card.milestone-applied.v1',
+    { runId: 'r-1', milestone: 'Entrega', result: 'applied', columnId: 'c-9' },
+    'Movido para uma coluna removida pelo marco "Entrega".',
+  ],
+  [
+    'marco recusado por coluna travada',
+    'card.milestone-applied.v1',
+    {
+      runId: 'r-1',
+      milestone: 'Entrega',
+      result: 'refused',
+      columnId: 'done',
+      reason: 'column_locked',
+    },
+    'O marco "Entrega" não levou o cartão para Concluído: a coluna do marco está travada.',
+  ],
+  [
+    'marco recusado sem motivo conhecido',
+    'card.milestone-applied.v1',
+    {
+      runId: 'r-1',
+      milestone: 'Entrega',
+      result: 'refused',
+      columnId: 'done',
+      reason: 'outro',
+    },
+    'O marco "Entrega" não levou o cartão para Concluído.',
+  ],
+  [
     'execução migrada para a nova versão',
     'card.run-swapped.v1',
     { result: 'swapped' },
