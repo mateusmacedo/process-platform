@@ -35,6 +35,7 @@ describe('isEntryPoint', () => {
     ['/repo/tools/ai/checagem.mjs', true],
     ['/repo/tools/ai/../ai/checagem.mjs', true],
     ['/repo/tools/ai/outra.mjs', false],
+    ['', false],
   ])('com o script %s devolve %s', (script, expected) => {
     expect(isEntryPoint(moduleUrl, script)).toBe(expected);
   });

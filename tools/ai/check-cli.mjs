@@ -21,7 +21,5 @@ export function report({
 }
 
 export function isEntryPoint(moduleUrl, script = process.argv[1]) {
-  return (
-    script !== undefined && path.resolve(script) === fileURLToPath(moduleUrl)
-  );
+  return Boolean(script) && path.resolve(script) === fileURLToPath(moduleUrl);
 }
