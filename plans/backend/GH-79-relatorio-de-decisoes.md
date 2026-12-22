@@ -264,3 +264,17 @@ O revisor reprovou a primeira versão da entrega (1 achado que bloqueia, 2 impor
 - **Escolhida**: 1. A contagem de itens da tabela do `access` (o comando está no plano, seção "Reconferência pendente no Floci"), o `pnpm nx smoke backoffice-bff`, o e2e, o Sonar, a variante `-Pcoverage test :process:quarkusBuild -Pruntime=container` e a esteira inteira ficam para a esteira do PR do lote; o comentário na issue com a reconferência do critério 3 também é de quem orquestra.
 - **Por quê**: o que muda nesta rodada é o teste de contrato do `process`, um Javadoc e um script de smoke, e a esteira do lote cobre o resto com o cache do Nx; a única parte que depende do Floci é a contagem do smoke, que só a máquina com o Floci prova.
 - **Fonte**: a rule `agent-orchestration` (validação por quem edita só nos arquivos que mudou; alvos do CI, e2e e Floci são de quem orquestra); saída da execução: `bash -n` sem erro, `BUILD SUCCESSFUL`, `OpenApiContractTest` com 14 testes e `OpenApiResponsesTest` com 34, sem falha nem erro, ou seja, o `required` em memória não achou nas 34 respostas nenhuma omissão além das da lista, e o Biome sem correção a aplicar.
+
+### A reconferência no Floci, na esteira do lote (22/12/2026, 03:15)
+
+- **Questão**: o smoke do BFF e os órfãos `card.run-released.v1` do `FlociCommandsTest` e do `FlociPublisherTest` só se conferem com o Floci no ar.
+- **Opções**: 1) rodar na janela do Floci do lote, com a branch implantada: contar os itens da tabela do `access` antes e depois do `pnpm nx smoke backoffice-bff`, rodar o `pnpm nx flociTest board-consumer` e procurar itens de outbox na tabela do `board` depois; ganha: a medição que a decisão de 00:21 esperava; 2) deixar como pendente; perde: o critério de aceite 3 ficaria sem resposta.
+- **Escolhida**: 1, por quem orquestrou o lote. O smoke do BFF passou com a tabela do `access` em 19 itens antes e depois; o `flociTest` passou (22 testes, 1 ignorado), e a tabela `playground-local-board` ficou sem nenhum item de outbox. Os órfãos não se reproduzem, e os dois testes ficam como estão. **Fonte**: a saída do smoke e do `flociTest`, e o `scan` da tabela do `board` filtrado por `#OUTBOX#`.
+
+### O achado do Sonar no `OpenApiResponsesTest` (22/12/2026, 09:36)
+
+- **Questão**: a análise do Sonar do PR #101 apontou a regra `java:S8745`: a classe tinha dois métodos `@BeforeEach`, sem ordem garantida entre eles.
+- **Opções**: 1) um `@BeforeEach` só, que guarda a operação coberta e concede as permissões; ganha: uma preparação, na ordem escrita; 2) marcar o achado como aceito; perde: proibido pela rule `ci-quality`.
+- **Escolhida**: 1.
+- **Por quê**: as duas preparações não dependem uma da outra, e juntas ficam numa ordem só.
+- **Fonte**: o achado do Sonar no PR #101 e o `OpenApiResponsesTest` (34 testes verdes depois da troca).

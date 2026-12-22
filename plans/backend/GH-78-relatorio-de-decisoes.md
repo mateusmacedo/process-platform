@@ -4,16 +4,17 @@ Relatório da issue [#78](https://github.com/mateusmacedo/process-platform/issue
 
 ## Decididas pelo mantenedor
 
-| Data e hora      | Questão                                              | Escolha                                                                                                                                                                                  |
-| ---------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 21/12/2026 11:54 | Como seguir                                          | Seguir até todas as issues entrarem na `main`, pelos caminhos recomendados, registrando tudo como manda a regra do projeto                                                               |
-| 21/12/2026 20:40 | Quantos PRs para as issues que restam                | Dois PRs no total (pedido do mantenedor: um PR por issue, com o CI completo, não é aceitável). Esta issue vai no PR 2, com #83, #79, #81 e #80 (prova no Floci e decisões do mantenedor) |
-| 22/12/2026 00:05 | Item 3: o `sonar.yml` e o `analyze-branch.sh`        | Não unificar o `sonar.yml` e o `analyze-branch.sh`; documentar as diferenças                                                                                                             |
-| 22/12/2026 00:05 | Item 5: a config de `ephemeral-refs`                 | Allowlist mínima de `ephemeral-refs`                                                                                                                                                     |
-| 22/12/2026 00:05 | Item 7: a relação que faz um merge contar como falha | O PR só de documentação não conta como antecessor, e os dois PRs precisam de `area:*` em comum                                                                                           |
-| 22/12/2026 00:05 | Item 9: as rotas `/access` no API Gateway do BFF     | Não declarar `/access` no API Gateway do BFF e corrigir o NOTE                                                                                                                           |
-| 22/12/2026 00:05 | Item 10a: o `allowedDevOrigins` com `127.0.0.1`      | Manter o `allowedDevOrigins` e corrigir o WHY                                                                                                                                            |
-| 22/12/2026 00:07 | Como seguir daqui em diante                          | Seguir até todas as issues entrarem na `main` pelos caminhos recomendados, registrando tudo, sem interromper mais a entrega com perguntas                                                |
+| Data e hora      | Questão                                                | Escolha                                                                                                                                                                                  |
+| ---------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 21/12/2026 11:54 | Como seguir                                            | Seguir até todas as issues entrarem na `main`, pelos caminhos recomendados, registrando tudo como manda a regra do projeto                                                               |
+| 21/12/2026 20:40 | Quantos PRs para as issues que restam                  | Dois PRs no total (pedido do mantenedor: um PR por issue, com o CI completo, não é aceitável). Esta issue vai no PR 2, com #83, #79, #81 e #80 (prova no Floci e decisões do mantenedor) |
+| 22/12/2026 00:05 | Item 3: o `sonar.yml` e o `analyze-branch.sh`          | Não unificar o `sonar.yml` e o `analyze-branch.sh`; documentar as diferenças                                                                                                             |
+| 22/12/2026 00:05 | Item 5: a config de `ephemeral-refs`                   | Allowlist mínima de `ephemeral-refs`                                                                                                                                                     |
+| 22/12/2026 00:05 | Item 7: a relação que faz um merge contar como falha   | O PR só de documentação não conta como antecessor, e os dois PRs precisam de `area:*` em comum                                                                                           |
+| 22/12/2026 00:05 | Item 9: as rotas `/access` no API Gateway do BFF       | Não declarar `/access` no API Gateway do BFF e corrigir o NOTE                                                                                                                           |
+| 22/12/2026 00:05 | Item 10a: o `allowedDevOrigins` com `127.0.0.1`        | Manter o `allowedDevOrigins` e corrigir o WHY                                                                                                                                            |
+| 22/12/2026 00:07 | Como seguir daqui em diante                            | Seguir até todas as issues entrarem na `main` pelos caminhos recomendados, registrando tudo, sem interromper mais a entrega com perguntas                                                |
+| 22/12/2026 09:13 | Aprovações manuais e espera pela decisão do mantenedor | Nenhuma pergunta nem espera por aprovação até a entrega de todas as issues abertas: seguir sempre o caminho recomendado e registrar                                                      |
 
 ## Escolhidas pelo caminho recomendado
 
@@ -310,3 +311,23 @@ Relatório da issue [#78](https://github.com/mateusmacedo/process-platform/issue
 - **Questão**: na esteira do PR do lote 2, o `nx affected -t test` foi morto pelo OOM killer no teto de 4 GB do `heavy-run`. A mudança do `nx.json` (a `BFF_URL` nos inputs do `build`) invalida o cache de todos os projetos, e o lote juntou o daemon do Gradle, os testes do Vitest e as JVMs dos testes Java.
 - **Opções**: 1) dividir a rodada: os projetos sem a tag `stack:java` pelo `affected`, e os Java pelo `run-many` com uma tarefa por vez, no `test` e no `build`; ganha: o mesmo conjunto de alvos dentro do teto; 2) subir o teto do `heavy-run`; perde: proibido pela rule `agent-orchestration`; 3) repetir o mesmo comando; perde: a falta de memória volta com o mesmo lote.
 - **Escolhida**: 1. **Fonte**: o `journalctl` do escopo do `heavy-run` (`oom-kill`, pico de 4G) e a saída do Nx (290 tarefas paradas).
+
+### O 500 do `board` depois do logout, item 10b (22/12/2026, 09:15)
+
+- **Questão**: a reconferência pedia reproduzir no Floci o 500 do `board` num pedido em voo durante o logout.
+- **Opções**: 1) registrar a decisão de não corrigir nesta issue, com a causa lida no código: qualquer falha do `access` vira `IllegalStateException` no `AccessGrants` (`apps/backend/board/src/main/java/dev/playground/board/adapters/out/rest/AccessGrants.java`) e sai como 500 pelo mapeamento comum; mudar o mapeamento é decisão da rule `error-handling` e pede issue própria; ganha: o item fecha com a decisão registrada, como o critério de aceite permite; 2) reproduzir no navegador com login real; perde: pede a sessão do Cognito local e o tempo de uma janela do Floci só para confirmar o que o código já mostra.
+- **Escolhida**: 1; o mapeamento de falha do `access` no `board` vai para a lista do Escoteiro. **Fonte**: o `AccessGrants.java` do `board` e o relatório da entrega 09, que já registra um 500 do `board` com causa não investigada.
+
+### Os testes e o build Java em grupos (22/12/2026, 02:40)
+
+- **Questão**: depois da divisão das 02:27, o `run-many -t test` dos projetos Java, mesmo com uma tarefa por vez, foi morto de novo pelo OOM killer, porque o `@nx/gradle` junta as 290 tarefas numa invocação só do Gradle.
+- **Opções**: 1) seis grupos de projetos Java (bibliotecas, núcleos, persistências, serviços em duas partes e consumidores com o worker), um `heavy-run` por grupo, no `test` e no `build`; ganha: cada invocação do Gradle cabe no teto; 2) desligar o modo em lote do `@nx/gradle`; perde: uma invocação do Gradle por tarefa, muito mais lenta.
+- **Escolhida**: 1. Os seis grupos passaram no `test` e no `build`, e o `build` dos projetos que não são Java também. **Fonte**: a saída de cada grupo.
+
+### O achado do Sonar no `bash-guard` (22/12/2026, 09:36)
+
+- **Questão**: a análise do Sonar do PR #101 reprovou o gate pela confiabilidade, com a regra `javascript:S8786` no `endsWithLineContinuation` do `tools/ai/hooks/bash-guard.mjs`: a regex `/\\*$/` tem custo superlinear por backtracking numa linha com muitas barras.
+- **Opções**: 1) contar as barras do fim da linha com um laço, sem regex; ganha: custo linear e o mesmo resultado; 2) marcar o achado como aceito; perde: proibido pela rule `ci-quality`.
+- **Escolhida**: 1.
+- **Por quê**: a correção na causa é pequena e o spec do `bash-guard` cobre as linhas com continuação.
+- **Fonte**: o achado do Sonar no PR #101 e o `bash-guard.spec.mjs` (165 testes verdes depois da troca).
