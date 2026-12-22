@@ -2,6 +2,8 @@ package dev.playground.task.consumer.adapters.in.stream;
 
 import org.jboss.logging.Logger;
 
+import dev.playground.outbox.StreamChanges;
+import dev.playground.outbox.StreamRecord;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -10,12 +12,12 @@ import jakarta.enterprise.context.ApplicationScoped;
  * pela tradução do registro no caso de uso do núcleo.
  */
 @ApplicationScoped
-public class LoggedChanges implements Changes {
+public class LoggedChanges implements StreamChanges {
 
   private static final Logger LOG = Logger.getLogger(LoggedChanges.class);
 
   @Override
-  public Uni<Void> apply(ChangeRecord change) {
+  public Uni<Void> apply(StreamRecord change) {
     LOG.debugf("Stream record received sequenceNumber=%s eventName=%s",
         change.sequenceNumber(), change.eventName());
     return Uni.createFrom().voidItem();

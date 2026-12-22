@@ -8,11 +8,13 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import dev.playground.outbox.StreamRecord;
+
 class LoggedChangesTest {
 
   @Test
   void acceptsEveryRecord() {
-    ChangeRecord change = new ChangeRecord("1", "INSERT",
+    StreamRecord change = new StreamRecord("1", "INSERT",
         new ObjectMapper().createObjectNode());
 
     assertNull(new LoggedChanges().apply(change).await()
