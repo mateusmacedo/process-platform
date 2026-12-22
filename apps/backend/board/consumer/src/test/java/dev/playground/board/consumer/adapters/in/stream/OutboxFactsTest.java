@@ -201,13 +201,12 @@ class OutboxFactsTest {
 
   @Test
   void goesOnWhenTheAdmissionIsDisputedOrApplied() {
-    var admission = when(admit.execute(any()));
-    admission.thenReturn(Uni.createFrom()
-        .failure(BoardError.conflict("ocupado")));
-    admission.thenReturn(Uni.createFrom()
-        .failure(BoardError.preconditionFailed("mudou")));
-    admission.thenReturn(Uni.createFrom().item(
-        new Handling(Handling.Kind.APPLIED, "admitted=1")));
+    when(admit.execute(any()))
+        .thenReturn(Uni.createFrom().failure(BoardError.conflict("ocupado")))
+        .thenReturn(
+            Uni.createFrom().failure(BoardError.preconditionFailed("mudou")))
+        .thenReturn(Uni.createFrom()
+            .item(new Handling(Handling.Kind.APPLIED, "admitted=1")));
 
     apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
     apply(inserted(outbox(OutboxFacts.MOVED, moved("c-doing", "c-done"))));
