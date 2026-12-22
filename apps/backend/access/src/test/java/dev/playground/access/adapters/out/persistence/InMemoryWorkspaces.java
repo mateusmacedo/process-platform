@@ -1,8 +1,6 @@
 package dev.playground.access.adapters.out.persistence;
 
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -21,11 +19,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 @Mock
 @ApplicationScoped
 public class InMemoryWorkspaces implements Workspaces {
-
-  private static final Comparator<Workspace> BY_NAME = Comparator
-      .comparing((Workspace workspace) -> workspace.name().strip()
-          .toLowerCase(Locale.ROOT))
-      .thenComparing(workspace -> workspace.id().value());
 
   private final Map<WorkspaceId, Workspace> stored = new ConcurrentHashMap<>();
   private final AtomicReference<RuntimeException> nextFailure = new AtomicReference<>();
@@ -100,6 +93,6 @@ public class InMemoryWorkspaces implements Workspaces {
 
   private List<Workspace> byName() {
     return stored.values().stream().filter(workspace -> !workspace.deleted())
-        .sorted(BY_NAME).toList();
+        .sorted(Workspace.BY_NAME).toList();
   }
 }

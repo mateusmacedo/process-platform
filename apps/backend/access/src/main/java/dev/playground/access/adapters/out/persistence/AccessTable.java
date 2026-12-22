@@ -2,7 +2,6 @@ package dev.playground.access.adapters.out.persistence;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Function;
 
 import dev.playground.access.core.AccessError;
@@ -76,8 +75,8 @@ final class AccessTable {
    * id no fim desempata nomes iguais.
    */
   static String workspaceByName(Workspace workspace) {
-    String normalized = workspace.name().strip().toLowerCase(Locale.ROOT);
-    return NAME_PREFIX + normalized + "#" + workspace.id().value();
+    return NAME_PREFIX + workspace.normalizedName() + "#"
+        + workspace.id().value();
   }
 
   static Key key(String partition, String sort) {
