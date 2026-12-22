@@ -1,6 +1,6 @@
 # GH-84. O go-jose do backoffice-bff na 4.1.6
 
-Estado: em andamento | Issue: [#84](https://github.com/mateusmacedo/process-platform/issues/84) (milestone `Security and Quality`) | Relatório: [GH-84-relatorio-de-decisoes.md](./GH-84-relatorio-de-decisoes.md)
+Estado: concluído, PR [#90](https://github.com/mateusmacedo/process-platform/pull/90) mesclado em 21/12/2026 (`47b32df3f`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#84](https://github.com/mateusmacedo/process-platform/issues/84) (milestone `Security and Quality`) | Relatório: [GH-84-relatorio-de-decisoes.md](./GH-84-relatorio-de-decisoes.md)
 
 ## Objetivo
 

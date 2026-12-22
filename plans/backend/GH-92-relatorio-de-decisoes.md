@@ -149,3 +149,9 @@ Relatório da issue [#92](https://github.com/mateusmacedo/process-platform/issue
 - **Escolhida**: 1. A esteira passou (o Java do cache, com as mesmas entradas), o e2e veio do cache com as mesmas entradas e o mesmo painel (322 verdes; a branch só ganhou, da `main`, a action e o guia), e o Sonar ficou com o gate OK, as notas em A, nenhum achado e nenhum hotspot.
 - **Por quê**: Cobre o que o CI vai rodar, e a rule `local-ci-first` pede a análise do Sonar antes do push para PR pronto, que só a esteira não traria.
 - **Fonte**: `/tmp/claude-1000/s/729990382894/scratchpad/revalidate-92.log`.
+
+### Pós-merge (21/12/2026, 20:07)
+
+- O PR #94 entrou na `main` por rebase às 20:07 (`91d4f6ffa`), com 31 commits e os 12 checks verdes, na terceira rodada do CI: a primeira parou no heap do Gradle (corrigido pela #95, PR #96) e a segunda no teste de pausa do `run-worker` (corrigido pela #97, no mesmo PR).
+- Antes de cada push para o PR pronto, a esteira, o e2e e a análise do Sonar rodaram de novo na máquina, todos verdes. A #92 fechou com o `Target date` de 21/12/2026.
+- O checkout principal voltou à `main`, e a branch local foi apagada.

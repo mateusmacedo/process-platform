@@ -1,6 +1,6 @@
 # GH-76. As decisões que ficam na fila quando a execução encerra
 
-Estado: em andamento | Issue: [#76](https://github.com/mateusmacedo/process-platform/issues/76) (milestone `Escoteiros`) | Relatório: [GH-76-relatorio-de-decisoes.md](./GH-76-relatorio-de-decisoes.md)
+Estado: concluído, PR [#99](https://github.com/mateusmacedo/process-platform/pull/99) mesclado em 22/12/2026 (`2dcc6565e`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#76](https://github.com/mateusmacedo/process-platform/issues/76) (milestone `Escoteiros`) | Relatório: [GH-76-relatorio-de-decisoes.md](./GH-76-relatorio-de-decisoes.md)
 
 ## Objetivo
 

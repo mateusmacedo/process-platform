@@ -1,6 +1,6 @@
 # GH-80. Tirar a duplicação e dividir os arquivos grandes apontados pelo Escoteiro
 
-Estado: implementada, em validação | Issue: [#80](https://github.com/mateusmacedo/process-platform/issues/80) (milestone `Escoteiros`) | Relatório: [GH-80-relatorio-de-decisoes.md](./GH-80-relatorio-de-decisoes.md)
+Estado: concluído, PR [#101](https://github.com/mateusmacedo/process-platform/pull/101) mesclado em 22/12/2026 (`914172ecb`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#80](https://github.com/mateusmacedo/process-platform/issues/80) (milestone `Escoteiros`) | Relatório: [GH-80-relatorio-de-decisoes.md](./GH-80-relatorio-de-decisoes.md)
 
 ## Objetivo
 

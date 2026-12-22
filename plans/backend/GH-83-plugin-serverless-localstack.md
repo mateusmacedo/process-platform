@@ -1,6 +1,6 @@
 # GH-83. O serverless-localstack fora, com o deploy no AWS SDK v3
 
-Estado: em andamento | Issue: [#83](https://github.com/mateusmacedo/process-platform/issues/83) (milestone `Security and Quality`) | Relatório: [GH-83-relatorio-de-decisoes.md](./GH-83-relatorio-de-decisoes.md)
+Estado: concluído, PR [#101](https://github.com/mateusmacedo/process-platform/pull/101) mesclado em 22/12/2026 (`914172ecb`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#83](https://github.com/mateusmacedo/process-platform/issues/83) (milestone `Security and Quality`) | Relatório: [GH-83-relatorio-de-decisoes.md](./GH-83-relatorio-de-decisoes.md)
 
 ## Objetivo
 

@@ -35,3 +35,9 @@ Relatório da issue [#93](https://github.com/mateusmacedo/process-platform/issue
 - **Escolhida**: 1. As outras cinco trocas de stubbing da issue já encadeiam ou reatribuem o resultado (`stubbing = stubbing.thenReturn(...)`).
 - **Por quê**: Encadear as três respostas mantém a sequência do teste original sem o varargs genérico que a troca queria evitar, enquanto voltar ao `thenReturn(a, b, c)` traria o aviso de volta.
 - **Fonte**: a saída do `board-consumer:test` e o `OutboxFactsTest` rodado sozinho (11 testes) depois da correção.
+
+### Pós-merge (22/12/2026, 01:20)
+
+- A issue entrou no PR #99, o lote 1, com a #75, a #76, a #77, a #93, a #87 e a #86. A esteira, o smoke do `access` (104 verificações) e o e2e (322 verdes) rodaram na máquina; a análise do Sonar do PR ficou com o gate OK, cobertura nova de 100%, duplicação 0% e nenhum achado.
+- O PR entrou na `main` por rebase às 01:20 (`2dcc6565e`), com 27 commits e os checks verdes, e a issue fechou com o `Target date` de 22/12/2026. Os alertas do `minimatch` (#32, #34 e #38) e do `terser` (#35) estão `fixed`.
+- As worktrees do lote foram para a lixeira, e as branches locais foram apagadas.

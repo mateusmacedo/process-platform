@@ -1,6 +1,6 @@
 # GH-85. O cross-spawn na versão corrigida
 
-Estado: em andamento | Issue: [#85](https://github.com/mateusmacedo/process-platform/issues/85) (milestone `Security and Quality`) | Relatório: [GH-85-relatorio-de-decisoes.md](./GH-85-relatorio-de-decisoes.md)
+Estado: concluído, PR [#98](https://github.com/mateusmacedo/process-platform/pull/98) mesclado em 21/12/2026 (`8d76983e7`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#85](https://github.com/mateusmacedo/process-platform/issues/85) (milestone `Security and Quality`) | Relatório: [GH-85-relatorio-de-decisoes.md](./GH-85-relatorio-de-decisoes.md)
 
 ## Objetivo
 

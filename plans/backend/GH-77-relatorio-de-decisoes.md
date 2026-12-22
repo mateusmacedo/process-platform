@@ -66,3 +66,9 @@ Relatório da issue [#77](https://github.com/mateusmacedo/process-platform/issue
 - **Por quê**: a rule `agent-orchestration` limita o agente a uma validação, uma única vez, só dos arquivos que mudou; a esteira inteira é de quem orquestra; o `grep` de `CalledProcess` e `SUBPROCESS` nos testes do `process-core` mostra os chamadores do `CalledVersions` que valem como regressão.
 - **Fonte**: rule `agent-orchestration` (Validação); instruções de quem orquestrou a entrega da tarefa; `UniJoinAll.java`; `AnalysisTest.java:45` e `SimulateProcessTest.java:76-80`; conselho do revisor sobre tirar o `UsedConnectionsTest` do comando.
 - **Resultado** (21/12/2026, 20:46): `./gradlew --no-daemon --max-workers=2 :process-core:spotlessApply :process-core:test --tests "*CalledVersionsTest" --tests "*SimulateProcessTest" --tests "*AnalysisTest"`, pela trava e pelo `heavy-run`: `BUILD SUCCESSFUL` em 21 s; `CalledVersionsTest` 4 testes, `SimulateProcessTest` 10 e `AnalysisTest` 7, sem falha. No mesmo comando, `pnpm exec biome format --write` nos dois documentos: "No fixes applied".
+
+### Pós-merge (22/12/2026, 01:20)
+
+- A issue entrou no PR #99, o lote 1, com a #75, a #76, a #77, a #93, a #87 e a #86. A esteira, o smoke do `access` (104 verificações) e o e2e (322 verdes) rodaram na máquina; a análise do Sonar do PR ficou com o gate OK, cobertura nova de 100%, duplicação 0% e nenhum achado.
+- O PR entrou na `main` por rebase às 01:20 (`2dcc6565e`), com 27 commits e os checks verdes, e a issue fechou com o `Target date` de 22/12/2026. Os alertas do `minimatch` (#32, #34 e #38) e do `terser` (#35) estão `fixed`.
+- As worktrees do lote foram para a lixeira, e as branches locais foram apagadas.

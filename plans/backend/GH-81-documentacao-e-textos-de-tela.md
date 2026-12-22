@@ -1,6 +1,6 @@
 # GH-81. Documentação, comentários e textos de tela alinhados ao código
 
-Estado: pronto para o lote | Issue: [#81](https://github.com/mateusmacedo/process-platform/issues/81) (milestone `Escoteiros`) | Relatório: [GH-81-relatorio-de-decisoes.md](./GH-81-relatorio-de-decisoes.md)
+Estado: concluído, PR [#101](https://github.com/mateusmacedo/process-platform/pull/101) mesclado em 22/12/2026 (`914172ecb`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#81](https://github.com/mateusmacedo/process-platform/issues/81) (milestone `Escoteiros`) | Relatório: [GH-81-relatorio-de-decisoes.md](./GH-81-relatorio-de-decisoes.md)
 
 ## Objetivo
 

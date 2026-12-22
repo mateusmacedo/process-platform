@@ -1,6 +1,6 @@
 # GH-92. A organização e a formatação do código pelos formatadores do repositório
 
-Estado: em andamento | Issue: [#92](https://github.com/mateusmacedo/process-platform/issues/92) (milestone `Processo e ferramentas`) | Relatório: [GH-92-relatorio-de-decisoes.md](./GH-92-relatorio-de-decisoes.md)
+Estado: concluído, PR [#94](https://github.com/mateusmacedo/process-platform/pull/94) mesclado em 21/12/2026 (`91d4f6ffa`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#92](https://github.com/mateusmacedo/process-platform/issues/92) (milestone `Processo e ferramentas`) | Relatório: [GH-92-relatorio-de-decisoes.md](./GH-92-relatorio-de-decisoes.md)
 
 ## Objetivo
 

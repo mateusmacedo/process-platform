@@ -173,3 +173,9 @@ Relatório da issue [#88](https://github.com/mateusmacedo/process-platform/issue
 | 11 Migração de execuções entre versões        | 23/12 | 20/12  |
 
 - **Validação**: a releitura das milestones confere cada prazo com a tabela.
+
+### Pós-merge (21/12/2026, 12:05)
+
+- O PR #89 entrou na `main` por rebase (`30e1ff5c4`), com os 12 checks verdes; a análise do Sonar do PR ficou com o gate OK, cobertura de 100% e nenhum achado.
+- Na `main`, o CI, o push e o Sonar passaram (cobertura nova 97,3%, duplicação 0,7%). O README do Project 6 e o status update `COMPLETE` (de 01/12 a 20/12) foram publicados, e a #88 fechou com o `Target date` de 21/12/2026.
+- A worktree foi para a lixeira, e a branch local foi apagada.

@@ -45,3 +45,9 @@ Relatório da issue [#82](https://github.com/mateusmacedo/process-platform/issue
 ### E2E da branch (21/12/2026, 13:33 a 13:42)
 
 - `pnpm nx e2e backoffice-e2e` contra o painel montado na worktree: 322 testes verdes em 9,3 minutos, sem cache (`Cache: 0/1 hit`). **Fonte**: `e2e-82c.log` da sessão.
+
+### Pós-merge (21/12/2026, 14:31)
+
+- O e2e da branch rodou de novo com o painel do Floci montado na worktree (state movido, decisão do mantenedor de 13:30): 322 verdes. A análise do Sonar no `d4aaa7036` ficou com o gate OK e nenhum achado; o `ready` saiu às 14:13, e os 12 checks passaram.
+- O merge por rebase entrou às 14:31 (`3a8d4461d`), e a #82 fechou com o `Target date` de 21/12/2026. Os alertas do `undici` (#9 a #18 e #24 a #31) e do `semver` (#39) estão `fixed`.
+- O state do env `backoffice` voltou ao checkout principal às 17:44, com o `dev` da #92, e a worktree foi para a lixeira às 17:58.

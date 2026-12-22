@@ -282,3 +282,9 @@ Substitui a frase "Movido para {coluna} pelo marco" da entrada de 00:21 (que fic
 - **Questão**: o `docs/guides/github.md:133` dizia que a confirmação de que o `xychart-beta` renderiza só viria com a primeira publicação, e a implementação deixou a frase como estava, porque afirmar sem ver seria inventar.
 - **Opções**: 1) abrir a issue #38 num navegador e trocar a frase pelo fato, com a data; ganha: o guia passa a dizer o que foi visto; 2) deixar a frase; perde: o guia segue com uma dúvida que já tem resposta.
 - **Escolhida**: 1, por quem orquestrou o lote. A página da #38 tem nove iframes do renderizador de Mermaid do GitHub (`viewscreen.githubusercontent.com/markdown/mermaid`), e o primeiro mostra "Entregas por semana" com as barras. **Fonte**: a página pública da issue #38, aberta pelo Playwright em 22/12/2026.
+
+### Pós-merge (22/12/2026, 10:48)
+
+- A issue entrou no PR #101, o lote 2, com a #83, a #79, a #81, a #80 e a #78. A esteira rodou na máquina em partes, por memória; o e2e (322 verdes), o smoke do BFF e o `flociTest` do `board-consumer` passaram; a análise do Sonar do PR ficou com o gate OK (cobertura nova de 92,9%, duplicação de 1,2% e nenhum achado, depois de corrigir os dois achados da primeira análise).
+- O PR entrou na `main` por rebase (às 10:48 (`914172ecb`), com 92 commits), com os checks verdes, e a issue fechou com o `Target date` de 22/12/2026.
+- As worktrees do lote foram para a lixeira, e as branches locais foram apagadas.

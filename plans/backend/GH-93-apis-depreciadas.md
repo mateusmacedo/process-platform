@@ -1,6 +1,6 @@
 # GH-93. As APIs depreciadas do Java pelos equivalentes, sem mudar o comportamento
 
-Estado: em andamento | Issue: [#93](https://github.com/mateusmacedo/process-platform/issues/93) (milestone `Security and Quality`) | Relatório: [GH-93-relatorio-de-decisoes.md](./GH-93-relatorio-de-decisoes.md)
+Estado: concluído, PR [#99](https://github.com/mateusmacedo/process-platform/pull/99) mesclado em 22/12/2026 (`2dcc6565e`); registro pós-merge pela [#103](https://github.com/mateusmacedo/process-platform/issues/103) | Issue: [#93](https://github.com/mateusmacedo/process-platform/issues/93) (milestone `Security and Quality`) | Relatório: [GH-93-relatorio-de-decisoes.md](./GH-93-relatorio-de-decisoes.md)
 
 ## Objetivo
 
