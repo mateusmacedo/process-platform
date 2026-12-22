@@ -8,6 +8,7 @@ import {
   summarize,
   toTime,
 } from './metrics-time.mjs';
+import { AREA_PREFIX, areaLabelsOf } from './tracking.mjs';
 
 /**
  * Cálculo das métricas de engenharia a partir dos dados já normalizados por
@@ -18,6 +19,8 @@ export const FOLLOW_UP_HOURS = 7 * 24;
 const FAILED_CONCLUSIONS = new Set(['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE']);
 const FINISHED_CONCLUSIONS = new Set(['SUCCESS', ...FAILED_CONCLUSIONS]);
 const BUG_LABEL = 'Bug';
+const DOCS_LABEL = 'Docs';
+const DOCS_AREA = `${AREA_PREFIX}docs`;
 const CORRECTION_TITLE = /^(fix|revert)\b/i;
 const CORRECTION_BRANCH = /^(fix|revert)\//;
 const PERCENT = 100;
@@ -83,6 +86,34 @@ export function changeLeadTime(data) {
   };
 }
 
+function isDocumentationOnly(pullRequest) {
+  return pullRequest.labels.includes(DOCS_LABEL);
+}
+
+function codeAreasOf(pullRequest) {
+  return areaLabelsOf(pullRequest.labels).filter((area) => area !== DOCS_AREA);
+}
+
+function shareCodeArea(previous, correction) {
+  const correctionAreas = new Set(codeAreasOf(correction));
+  return codeAreasOf(previous).some((area) => correctionAreas.has(area));
+}
+
+/**
+ * WHY: a correção só pesa contra o merge anterior quando os dois mexem na mesma
+ * área de código (`area:*`, sem contar `area:docs`) e o anterior não é só
+ * documentação; sem isso, qualquer correção seguinte, de outra área, contava
+ * (o #70, de documentação, contou pelo #72).
+ */
+function followsRelatedCorrection(previous, next) {
+  return (
+    isCorrection(next) &&
+    hoursBetween(previous.mergedAt, next.mergedAt) <= FOLLOW_UP_HOURS &&
+    !isDocumentationOnly(previous) &&
+    shareCodeArea(previous, next)
+  );
+}
+
 function failedMerges(merged, mainRuns) {
   const redCommits = new Set(
     mainRuns
@@ -96,8 +127,7 @@ function failedMerges(merged, mainRuns) {
   );
   for (let index = 1; index < merged.length; index += 1) {
     const previous = merged[index - 1];
-    const hours = hoursBetween(previous.mergedAt, merged[index].mergedAt);
-    if (isCorrection(merged[index]) && hours <= FOLLOW_UP_HOURS) {
+    if (followsRelatedCorrection(previous, merged[index])) {
       failed.add(previous.number);
     }
   }
