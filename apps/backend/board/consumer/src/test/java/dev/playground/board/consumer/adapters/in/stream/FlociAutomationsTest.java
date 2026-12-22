@@ -107,7 +107,7 @@ import software.amazon.awssdk.services.dynamodb.streams.DynamoDbStreamsAsyncClie
  *
  * <p>
  * WHY: um JUnit sem {@code @QuarkusTest}, pelo mesmo motivo do
- * {@code FlociFollowChildrenTest}: o consumidor só tem o runtime da Lambda.
+ * {@code FlociParentFollowsChildrenTest}: o consumidor só tem o runtime da Lambda.
  */
 @Tag("floci")
 class FlociAutomationsTest {
@@ -174,7 +174,7 @@ class FlociAutomationsTest {
           new AdmitCapacityWaits(boards, columns, cards, waits, clock), runs,
           JSON));
 
-  /** Apaga os itens do workspace do teste, como o FlociFollowChildrenTest. */
+  /** Apaga os itens do workspace do teste, como o FlociParentFollowsChildrenTest. */
   @AfterEach
   void removeTheWorkspace() {
     for (Map<String, AttributeValue> item : scan(
