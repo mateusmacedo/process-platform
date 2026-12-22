@@ -47,7 +47,6 @@
     "nx": "catalog:",
     "sass": "catalog:",
     "serverless": "catalog:",
-    "serverless-localstack": "catalog:",
     "tslib": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
