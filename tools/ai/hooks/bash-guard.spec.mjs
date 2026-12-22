@@ -85,16 +85,25 @@ describe('corpo de heredoc', () => {
     ],
     ['uma atribuição antes do comando', lines("A=1; cat <<'EOF'", body, 'EOF')],
     [
-      'a mensagem de commit com aspas escapadas no corpo',
-      lines(
-        "git commit -m \"$(cat <<'EOF'",
-        'fix: \\"run `next dev` first\\" is wrong',
-        'EOF',
-        ')"',
-      ),
+      'uma linha ligada por barra invertida antes do heredoc',
+      lines('cat > nota.md \\', "  <<'EOF'", body, 'EOF'),
     ],
   ])('lê como texto o corpo de %s', (_name, command) => {
     expect(blockedReasons(command)).toEqual([]);
+  });
+
+  it('não regride a mensagem de commit com aspas escapadas no corpo', () => {
+    const commit = lines(
+      "git commit -m \"$(cat <<'EOF'",
+      'fix: \\"run `next dev` first\\" is wrong',
+      'EOF',
+      ')"',
+    );
+    expect(blockedReasons(commit)).toEqual([]);
+  });
+
+  it('lê a barra invertida solta no fim do texto como uma palavra', () => {
+    expect(commandsIn('ls \\')).toEqual([['ls', '\\']]);
   });
 
   it('tira só o corpo e continua lendo o comando depois do delimitador', () => {
@@ -146,6 +155,23 @@ describe('corpo de heredoc', () => {
     [
       'o pipe que segue na linha de baixo',
       lines("cat <<'EOF' |", 'next dev', 'EOF', 'bash'),
+    ],
+    [
+      'o shell numa linha ligada por barra invertida ao heredoc',
+      lines('bash -s \\', "  <<'EOF'", 'next dev', 'EOF'),
+    ],
+    [
+      'o pipe para um shell numa linha ligada por barra invertida',
+      lines("cat <<'EOF' | \\", '  bash', 'next dev', 'EOF'),
+    ],
+    ['o ksh que lê o heredoc', lines("ksh <<'EOF'", 'next dev', 'EOF')],
+    ['o fish que lê o heredoc', lines("fish <<'EOF'", 'next dev', 'EOF')],
+    ['o csh que lê o heredoc', lines("csh <<'EOF'", 'next dev', 'EOF')],
+    ['o tcsh que lê o heredoc', lines("tcsh <<'EOF'", 'next dev', 'EOF')],
+    ['o su que lê o heredoc', lines("su <<'EOF'", 'next dev', 'EOF')],
+    [
+      'o sudo su que lê o heredoc',
+      lines("sudo su root <<'EOF'", 'next dev', 'EOF'),
     ],
   ])('continua negando %s', (_name, command) => {
     expect(blockedReasons(command)).toContain(REASONS.hostServer);
