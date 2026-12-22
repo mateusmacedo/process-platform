@@ -205,7 +205,6 @@ O que é igual: os comandos de teste (`./gradlew --no-daemon -Pcoverage :<projet
 ## Checklist ao mexer na esteira
 
 - Mexeu nos passos de teste com cobertura do `sonar.yml` ou do `tools/sonar/analyze-branch.sh`: confira o outro lado e a tabela de diferenças acima.
-
 - Um novo limite entra **no arquivo que o aplica**, com um comentário `WHY:` dizendo o porquê, e depois nesta tabela.
 - Variável que muda o resultado de uma tarefa precisa entrar nos `inputs` do target, no `nx.json`, para o cache não misturar execuções diferentes.
 - Variáveis de limite de memória ficam nos workflows, e não no `package.json` nem no `nx.json`.
