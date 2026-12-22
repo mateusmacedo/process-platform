@@ -6,7 +6,7 @@ export function connectionsTable(page: Page): Locator {
   return page.getByRole('table', { name: 'Conexões do espaço' });
 }
 
-/** As células da linha da conexão: nome, tipo, destino, capacidade, segredo e ações. */
+/** As células da linha da conexão: nome, tipo, destino, capacidade, chamadas por minuto, domínios, segredo e ações. */
 export function rowCells(page: Page, name: string): Locator {
   return connectionsTable(page)
     .getByRole('row')
