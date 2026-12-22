@@ -316,12 +316,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
    */
   public ProcessRun markSteps(StepStates marked) {
     Objects.requireNonNull(marked, "marked");
-    StepStates kept = isClosed() ? marked.settled() : marked;
-    return new ProcessRun(id, workspace, card, board, process, processName,
-        binding, milestones, trigger, cardAssignee, startedBy, startedAt,
-        lifecycle,
-        activations, incidents, Optional.of(kept), pending, closing,
-        revision, parent, chain, migratedFrom, migratedTo);
+    return withSteps(isClosed() ? marked.settled() : marked);
   }
 
   /**
@@ -651,11 +646,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     }
     Closing closed = new Closing(Closing.Cause.MIGRATED, Optional.empty(),
         Optional.empty(), by.at());
-    ProcessRun run = new ProcessRun(id, workspace, card, board, process,
-        processName, binding, milestones, trigger, cardAssignee, startedBy,
-        startedAt, Lifecycle.CLOSED, List.of(), closedIncidents(),
-        steps.map(StepStates::settled), Optional.empty(), Optional.of(closed),
-        revision, parent, chain, migratedFrom, Optional.of(newRun));
+    ProcessRun run = closedAs(closed, Optional.of(newRun));
     RunMigrated fact = new RunMigrated(occurrence(by), newRun.value(),
         process.processId(), process.version(), toVersion, card.value(),
         board.value(), activationId.value(), requestedBy.value(), migrationId);
@@ -1117,12 +1108,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Optional<String> why = Texts.optional(reason)
         .or(() -> cancellation.flatMap(Intervention::reason));
     Closing closed = new Closing(cause, outcome, why, by.at());
-    ProcessRun run = new ProcessRun(id, workspace, card, board, process,
-        processName, binding, milestones, trigger, cardAssignee, startedBy,
-        startedAt,
-        Lifecycle.CLOSED, List.of(), closedIncidents(),
-        steps.map(StepStates::settled), Optional.empty(), Optional.of(closed),
-        revision, parent, chain, migratedFrom, migratedTo);
+    ProcessRun run = closedAs(closed, migratedTo);
     RunClosed fact = new RunClosed(occurrence(author), card.value(),
         board.value(), cause.value(), outcome, closed.reason());
     return Change.of(run, fact);
@@ -1196,6 +1182,21 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt, next,
         activations, incidents, steps, request, closing, revision, parent,
         chain, migratedFrom, migratedTo);
+  }
+
+  private ProcessRun withSteps(StepStates next) {
+    return new ProcessRun(id, workspace, card, board, process, processName,
+        binding, milestones, trigger, cardAssignee, startedBy, startedAt,
+        lifecycle, activations, incidents, Optional.of(next), pending, closing,
+        revision, parent, chain, migratedFrom, migratedTo);
+  }
+
+  private ProcessRun closedAs(Closing closed, Optional<RunId> migratedInto) {
+    return new ProcessRun(id, workspace, card, board, process, processName,
+        binding, milestones, trigger, cardAssignee, startedBy, startedAt,
+        Lifecycle.CLOSED, List.of(), closedIncidents(),
+        steps.map(StepStates::settled), Optional.empty(), Optional.of(closed),
+        revision, parent, chain, migratedFrom, migratedInto);
   }
 
   private ProcessRun withActivations(List<Activation> next) {
