@@ -16,10 +16,14 @@ Relatório da issue [#86](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: a `10.2.6` vem do `typescript-estree@8.72.2`, dentro da faixa `^8.58.0` do `typescript-eslint`.
 - **Opções**: 1) atualizar o `typescript-eslint` e os `@typescript-eslint/*` só no lock; ganha: a cópia sai sem override; 2) cobrir também com o override; perde: um seletor a mais sem necessidade.
-- **Escolhida**: 1. **Fonte**: o mapa da issue (cópia de teste: a 8.76.0 com a `minimatch@11.0.10`).
+- **Escolhida**: 1.
+- **Por quê**: A cópia sai pela atualização só no lock, sem override, e cobri-la também com o override seria um seletor a mais sem necessidade.
+- **Fonte**: o mapa da issue (cópia de teste: a 8.76.0 com a `minimatch@11.0.10`).
 
 ### A forma do override (21/12/2026, 20:41)
 
 - **Questão**: o seletor e o valor do bloco que o mantenedor aprovou.
 - **Opções**: 1) por versão declarada, com valor exato: `minimatch@11.0.8` e `minimatch@9.0.9` para `11.0.10`; ganha: uma linha por cópia e uma única 11.x no lock; 2) por pai (`nx>minimatch` e outros quatro); perde: uma linha a cada pacote do `nx` que fixar a 11.0.8; 3) valor em faixa; perde: o lock pode andar sozinho.
-- **Escolhida**: 1, conferida depois com `pnpm why -r minimatch`; se outra aresta mudar, troca para o seletor por pai. **Fonte**: o mapa da issue (cópia de teste) e a opção aprovada pelo mantenedor.
+- **Escolhida**: 1, conferida depois com `pnpm why -r minimatch`; se outra aresta mudar, troca para o seletor por pai.
+- **Por quê**: Uma linha por cópia deixa uma única 11.x no lock, enquanto o seletor por pai exigiria uma linha a cada pacote do `nx` que fixar a 11.0.8 e o valor em faixa deixaria o lock andar sozinho.
+- **Fonte**: o mapa da issue (cópia de teste) e a opção aprovada pelo mantenedor.

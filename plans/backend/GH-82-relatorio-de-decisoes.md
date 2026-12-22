@@ -15,7 +15,9 @@ Relatório da issue [#82](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: o `tools/serverless/package.json` declara `nx` só como `peerDependencies` (`>=24.0.0`), sem `autoInstallPeers` configurado no `pnpm-workspace.yaml`; o pnpm instala para o projeto a versão mais baixa da faixa, a 24.0.0, que traz o `undici@7.29.0` e o `semver@7.8.5`.
 - **Opções**: 1) manter o peer e declarar `nx` com `catalog:` em `devDependencies`, o padrão de peer com devDependency; ganha: o projeto usa a 24.1.1 da raiz, e quem consome o plugin continua com a faixa do peer; 2) estreitar a faixa do peer para `>=24.1.1`; perde: a faixa vira cópia da versão do catálogo e diverge a cada atualização do Nx; 3) override no `pnpm-workspace.yaml`; perde: esconde a causa.
-- **Escolhida**: 1. **Fonte**: o `pnpm-lock.yaml` (`tools/serverless`: `nx` `>=24.0.0` resolvido para a 24.0.0) e o catálogo (`nx: 24.1.1`).
+- **Escolhida**: 1.
+- **Por quê**: O projeto passa a usar a 24.1.1 da raiz e quem consome o plugin continua com a faixa do peer, enquanto estreitar a faixa a transformaria em cópia da versão do catálogo e o override esconderia a causa.
+- **Fonte**: o `pnpm-lock.yaml` (`tools/serverless`: `nx` `>=24.0.0` resolvido para a 24.0.0) e o catálogo (`nx: 24.1.1`).
 - **Atualização direta**: pelo mesmo motivo da GH-84, o Renovate não age no repositório.
 
 ### Esteira local (21/12/2026, 12:46 a 13:18)
@@ -35,7 +37,9 @@ Relatório da issue [#82](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: com o painel montado na worktree (o `pnpm nx dev backoffice` da worktree passou, e o `docker inspect` mostrou a tarefa nova montando `.claude/worktrees/GH-82-nx-serverless-catalog`), o `pnpm nx e2e backoffice-e2e` voltou do cache em 201 ms, com o resultado da rodada das 13:08, que testou o código da `main`: os inputs da tarefa não incluem o painel que ela testa.
 - **Opções**: 1) mandar para a lixeira só a entrada de cache dessa tarefa (`~/.nx/b82a07c55126485a/cache/4530219874141500926` e a saída dela) e rodar de novo; ganha: o e2e roda contra a branch, sem mexer no resto do cache; 2) pular o cache do Nx na chamada; perde: a rule `agent-orchestration` proíbe; 3) `pnpm nx reset`; perde: apaga o cache de todos os projetos e encarece as próximas validações.
-- **Escolhida**: 1. **Fonte**: a saída "existing outputs match the cache" e a busca pela saída do e2e criada depois das 13h no cache.
+- **Escolhida**: 1.
+- **Por quê**: Só a entrada de cache dessa tarefa vai para a lixeira, então o e2e roda contra a branch sem mexer no resto do cache, ao contrário de pular o cache, que a rule `agent-orchestration` proíbe, e do `pnpm nx reset`, que encarece as próximas validações.
+- **Fonte**: a saída "existing outputs match the cache" e a busca pela saída do e2e criada depois das 13h no cache.
 - **Achado**: o alvo `e2e` com cache não percebe a troca do código servido pelo painel; vale levar ao mantenedor.
 
 ### E2E da branch (21/12/2026, 13:33 a 13:42)

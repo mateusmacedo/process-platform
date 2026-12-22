@@ -14,7 +14,9 @@ Relatório da issue [#84](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: a ordem das 13 issues abertas das milestones `Escoteiros` e `Security and Quality`.
 - **Opções**: 1) as P1 primeiro, das menores às maiores (#84, #82, #85, #83, #75, #76), e depois as P2; ganha: os alertas altos e o crítico saem antes, e cada PR é pequeno; 2) pela numeração; perde: a P2 #77 passaria na frente dos alertas de segurança.
-- **Escolhida**: 1. **Fonte**: a `Priority` e a `Estimate` de cada issue no Project 6.
+- **Escolhida**: 1.
+- **Por quê**: Os alertas altos e o crítico saem antes e cada PR é pequeno, enquanto a ordem pela numeração poria a P2 #77 na frente dos alertas de segurança.
+- **Fonte**: a `Priority` e a `Estimate` de cada issue no Project 6.
 
 ### Atualizar direto, e não pelo Renovate (21/12/2026, 12:30)
 
@@ -26,10 +28,14 @@ Relatório da issue [#84](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: depois de cada merge, o relatório da issue precisa registrar o merge, e esse registro só cabe num PR seguinte.
 - **Opções**: 1) uma issue de registro ao fim do lote, com o pós-merge de cada issue no relatório dela; ganha: um ciclo de PR só para todos os registros; 2) uma issue de registro por merge, como a #73; perde: um ciclo inteiro de PR para cada registro.
-- **Escolhida**: 1, com cada registro no relatório da própria issue, como pede a rule `decision-report`. **Fonte**: a #61, a #69 e a #73, que faziam um registro por issue.
+- **Escolhida**: 1, com cada registro no relatório da própria issue, como pede a rule `decision-report`.
+- **Por quê**: Gasta um ciclo de PR só para todos os registros, e não um ciclo inteiro para cada merge.
+- **Fonte**: a #61, a #69 e a #73, que faziam um registro por issue.
 
 ### A análise do Sonar e a `main` local (21/12/2026, 12:36)
 
 - **Questão**: o `tools/sonar/analyze-branch.sh` recusou começar, porque a `main` local do checkout principal (`016dab294`) diferia da `origin/main` (`30e1ff5c4`, com o merge do PR #89).
 - **Opções**: 1) `git merge --ff-only origin/main` no checkout principal, como o próprio script pede; ganha: a análise compara com a `main` certa; perde: nada, porque o único arquivo alterado ali (`.vscode/settings.json`, do mantenedor) não está nos commits novos; 2) analisar sem o ajuste; perde: o script não deixa.
-- **Escolhida**: 1. **Fonte**: a mensagem do script e o `git diff --name-only 016dab294 origin/main` sem `.vscode/`.
+- **Escolhida**: 1.
+- **Por quê**: A análise passa a comparar com a `main` certa e nada se perde, porque o único arquivo alterado no checkout principal não está nos commits novos, e o script não deixa analisar sem o ajuste.
+- **Fonte**: a mensagem do script e o `git diff --name-only 016dab294 origin/main` sem `.vscode/`.
