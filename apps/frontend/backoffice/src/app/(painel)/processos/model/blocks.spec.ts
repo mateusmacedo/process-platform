@@ -10,7 +10,7 @@ import {
   kindOf,
   specOf,
   usesActivity,
-} from './blocks';
+} from './block-specs';
 
 describe('catálogo de blocos', () => {
   it('lista os vinte blocos na ordem da biblioteca', () => {

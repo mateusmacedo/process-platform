@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import type { BlockCatalog } from './block-catalog';
 import { BlockCatalogProvider } from './block-catalog-context';
 import { BLOCK_DRAG_TYPE, BlockPalette } from './block-palette';
-import { BLOCK_SPECS, specOf } from './model/blocks';
+import { BLOCK_SPECS, specOf } from './model/block-specs';
 
 function renderWith(catalog: BlockCatalog, onAdd = vi.fn()) {
   render(

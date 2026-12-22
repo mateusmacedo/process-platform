@@ -1,4 +1,5 @@
-import { blockName, type Graph, kindOf, specOf } from './blocks';
+import { blockName, kindOf, specOf } from './block-specs';
+import type { Graph } from './blocks';
 
 export interface SearchResult {
   readonly nodeId: string;

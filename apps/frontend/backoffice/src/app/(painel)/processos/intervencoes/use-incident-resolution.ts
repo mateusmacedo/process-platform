@@ -10,11 +10,8 @@ import type {
 } from '@/shared/api/run-incident-contract';
 import { ANYONE, type TaskAssignee } from '@/shared/api/task-contract';
 import { chosenAssignee } from '@/shared/process/assignee-fields';
-import {
-  type FieldValues,
-  type RefusedValues,
-  validateValues,
-} from '@/shared/process/fields';
+import { validateValues } from '@/shared/process/field-validation';
+import type { FieldValues, RefusedValues } from '@/shared/process/fields';
 import type { FieldChange } from '@/shared/process/use-task-decision';
 
 export interface IncidentResolutionForm {

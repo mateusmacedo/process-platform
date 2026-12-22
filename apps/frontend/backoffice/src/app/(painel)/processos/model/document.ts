@@ -1,10 +1,5 @@
-import {
-  type Graph,
-  type GraphEdge,
-  type GraphNode,
-  hasRole,
-  kindOf,
-} from './blocks';
+import { hasRole, kindOf } from './block-specs';
+import type { Graph, GraphEdge, GraphNode } from './blocks';
 import { BLOCK_SIZE, GRID_STEP, snapToGrid } from './geometry';
 
 /** Coluna de um papel responsável; as raias ficam lado a lado a partir de x = 0, na ordem da lista. */

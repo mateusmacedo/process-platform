@@ -1,7 +1,7 @@
 import type { NodeType } from '@/shared/api/process-contract';
 
 import { LOCAL_BLOCK_CATALOG, specsOfNodeTypes } from './block-catalog';
-import { BLOCK_SPECS } from './model/blocks';
+import { BLOCK_SPECS } from './model/block-specs';
 
 function type(overrides: Partial<NodeType> & Pick<NodeType, 'kind'>): NodeType {
   return {

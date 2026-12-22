@@ -1,4 +1,4 @@
-import { toRun } from './run-contract';
+import { toRun } from './run-contract-readers';
 
 const RUN_BODY = {
   runId: 'run-1',

@@ -1,15 +1,16 @@
 import { type Edge, MarkerType, type Node } from '@xyflow/react';
-
 import {
   acceptsExceptions,
-  type BlockData,
-  type BlockKind,
   blockName,
-  type Graph,
   kindOf,
-  type LinkData,
-  type Point,
   specOf,
+} from './model/block-specs';
+import type {
+  BlockData,
+  BlockKind,
+  Graph,
+  LinkData,
+  Point,
 } from './model/blocks';
 import { sourceHandleOf } from './model/connections';
 import { exceptionLinks } from './model/exceptions';

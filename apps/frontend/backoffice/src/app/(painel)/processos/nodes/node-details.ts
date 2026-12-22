@@ -1,4 +1,5 @@
-import { type BlockData, type GraphNode, kindOf } from '../model/blocks';
+import { kindOf } from '../model/block-specs';
+import type { BlockData, GraphNode } from '../model/blocks';
 import {
   channelLabel,
   formatDateTime,

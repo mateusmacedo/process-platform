@@ -1,4 +1,4 @@
-import type { ApiResult } from './api-result';
+import { type ApiResult, SESSION_EXPIRED_MESSAGE } from './api-result';
 import { type AutomationApi, createAutomationApi } from './automation-api';
 import { type BindingApi, createBindingApi } from './binding-api';
 import { type BoardApi, createBoardApi } from './board-api';
@@ -60,7 +60,6 @@ export const PANEL_API_TIMEOUT_MS = 15_000;
  */
 export const PANEL_API_ROUTE = '/panel-api';
 const UNAUTHORIZED = 401;
-const SESSION_EXPIRED = 'Sua sessão expirou. Entre de novo para continuar.';
 
 /**
  * O 401 do BFF é a sessão que acabou; as telas mostram a mensagem do erro, então ela já sai com o texto de sessão
@@ -72,7 +71,7 @@ function withExpiryMessage<T>(result: ApiResult<T>): ApiResult<T> {
   }
   return {
     ok: false,
-    error: { ...result.error, message: SESSION_EXPIRED },
+    error: { ...result.error, message: SESSION_EXPIRED_MESSAGE },
   };
 }
 

@@ -1,4 +1,4 @@
-import type { ApiError } from './api-result';
+import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
 
 /** Os `code` que o serviço `integration` devolve nas rotas de webhook, em `problem.type`. */
 export type WebhookErrorCode =
@@ -15,7 +15,6 @@ export type WebhookErrorCode =
   | 'webhook_limit_reached'
   | 'integration_unavailable';
 
-const SESSION_EXPIRED = 'Sua sessão expirou. Entre de novo para continuar.';
 const UNAUTHORIZED = 401;
 
 /** O texto de tela de cada `code`; quem escreve o texto é o painel, e não a mensagem do serviço. */
@@ -63,7 +62,7 @@ export function webhookErrorCode(error: ApiError): string | undefined {
  */
 export function webhookErrorMessage(error: ApiError): string {
   if (error.status === UNAUTHORIZED) {
-    return SESSION_EXPIRED;
+    return SESSION_EXPIRED_MESSAGE;
   }
   const code = webhookErrorCode(error);
   if (code === undefined || !isWebhookErrorCode(code)) {

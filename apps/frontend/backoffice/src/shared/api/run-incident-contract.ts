@@ -11,12 +11,11 @@ import { listOf } from './access-contract';
 import type { Page } from './board-contract';
 import { toPage } from './board-contract-readers';
 import { toFieldValues } from './field-values-contract';
+import type { TaskField, TaskOption } from './task-contract';
 import {
-  type TaskField,
-  type TaskOption,
   toField as toTaskField,
   toOption as toTaskOption,
-} from './task-contract';
+} from './task-contract-readers';
 
 /**
  * Por que a etapa parou: a tarefa venceu, a espera por vaga venceu, a execução filha falhou ou foi cancelada, a atividade

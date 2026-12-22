@@ -1,10 +1,5 @@
-import {
-  type Graph,
-  type GraphEdge,
-  type GraphNode,
-  kindOf,
-  type Point,
-} from './blocks';
+import { kindOf } from './block-specs';
+import type { Graph, GraphEdge, GraphNode, Point } from './blocks';
 import { LANE_WIDTH, type Lane, laneBands } from './document';
 import { BLOCK_SIZE, GRID_STEP, snapToGrid } from './geometry';
 

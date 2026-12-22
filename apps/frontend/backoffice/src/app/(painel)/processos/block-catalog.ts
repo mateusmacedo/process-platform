@@ -1,11 +1,6 @@
 import type { NodeType } from '@/shared/api/process-contract';
-
-import {
-  BLOCK_SPECS,
-  type BlockSpec,
-  type InputLimit,
-  type OutputMode,
-} from './model/blocks';
+import { BLOCK_SPECS } from './model/block-specs';
+import type { BlockSpec, InputLimit, OutputMode } from './model/blocks';
 
 /** Os blocos que a biblioteca oferece: lidos do serviço, com a leitura em andamento ou falha. */
 export type BlockCatalog =

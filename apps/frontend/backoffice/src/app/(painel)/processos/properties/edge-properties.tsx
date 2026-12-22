@@ -3,7 +3,7 @@ import CIcon from '@coreui/icons-react';
 import { CButton, CFormInput } from '@coreui/react';
 import { useId } from 'react';
 
-import { blockName } from '../model/blocks';
+import { blockName } from '../model/block-specs';
 import { sourceHandleOf } from '../model/connections';
 import type { ProcessIssue } from '../model/issues';
 import { findOutputPort, TRANSITION_TEXT } from '../model/ports';

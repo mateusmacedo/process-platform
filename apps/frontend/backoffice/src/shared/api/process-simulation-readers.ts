@@ -1,4 +1,5 @@
-import { parseFields, type StepField } from '@/shared/process/fields';
+import { parseFields } from '@/shared/process/field-parsing';
+import type { StepField } from '@/shared/process/fields';
 import type { StepState } from '@/shared/process/step-marks';
 import {
   isCount,

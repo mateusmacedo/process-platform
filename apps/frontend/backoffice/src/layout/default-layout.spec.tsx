@@ -224,6 +224,14 @@ describe('SessionGate', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it('na sessão expirada, mostra o texto de sessão expirada', () => {
+    renderGate({ status: 'expired' });
+
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Sua sessão expirou. Entre de novo para continuar.',
+    );
+  });
+
   it('falha em vez de liberar a página quando o estado não tem tela', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
 

@@ -7,15 +7,8 @@ import {
 } from '@/shared/process/data-keys';
 import { fieldKeys, stepFieldName } from '@/shared/process/field-keys';
 import type { FieldType } from '@/shared/process/fields';
-
-import {
-  type BlockKind,
-  blockName,
-  type Graph,
-  type GraphNode,
-  kindOf,
-  usesActivity,
-} from './blocks';
+import { blockName, kindOf, usesActivity } from './block-specs';
+import type { BlockKind, Graph, GraphNode } from './blocks';
 import { FIELDS_BY_KIND } from './conversion';
 import { nextBlocks, previousBlocks, walk } from './validation-graph';
 

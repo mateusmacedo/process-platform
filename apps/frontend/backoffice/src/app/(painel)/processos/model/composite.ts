@@ -1,10 +1,9 @@
+import { kindOf, PAIRED_SPLIT } from './block-specs';
 import {
   type BlockKind,
   type Graph,
   type GraphNode,
   INPUT_HANDLE,
-  kindOf,
-  PAIRED_SPLIT,
   type Point,
 } from './blocks';
 import { type ConnectionRequest, connectionProblem } from './connections';

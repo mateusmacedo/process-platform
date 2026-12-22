@@ -1,11 +1,5 @@
-import {
-  blockName,
-  type Graph,
-  type GraphEdge,
-  type GraphNode,
-  type InnerProcess,
-  kindOf,
-} from './blocks';
+import { blockName, kindOf } from './block-specs';
+import type { Graph, GraphEdge, GraphNode, InnerProcess } from './blocks';
 
 /** Ids dos subprocessos abertos, do nível raiz até o atual; vazio é o processo principal. */
 export type ProcessPath = readonly string[];

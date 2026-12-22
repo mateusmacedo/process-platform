@@ -4,7 +4,7 @@ import type { NodeProps } from '@xyflow/react';
 import type { CSSProperties } from 'react';
 
 import { useElementIssues } from '../issues-context';
-import { blockName, kindOf, specOf } from '../model/blocks';
+import { blockName, kindOf, specOf } from '../model/block-specs';
 import { exceptionTriggerText } from '../model/exceptions';
 import type { PortNode } from '../model/ports';
 import type { ProcessNode } from '../process-graph';

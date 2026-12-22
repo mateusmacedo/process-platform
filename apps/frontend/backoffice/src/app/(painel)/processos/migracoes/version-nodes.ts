@@ -1,6 +1,6 @@
 import type { ProcessDocumentPayload } from '@/shared/api/process-contract';
 import { textOfPayload } from '../document-payload';
-import { blockName } from '../model/blocks';
+import { blockName } from '../model/block-specs';
 import { parseDocument } from '../model/draft';
 
 /** Um nó de uma versão, com o nome que a tela mostra. */

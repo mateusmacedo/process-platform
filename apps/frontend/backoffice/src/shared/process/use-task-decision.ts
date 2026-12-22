@@ -4,13 +4,8 @@ import { usePanelApi } from '@/shared/api/panel-api-context';
 import type { TaskDecision } from '@/shared/api/task-api';
 import type { DecisionReceipt, TaskData } from '@/shared/api/task-contract';
 import { taskErrorMessage } from '@/shared/api/task-errors';
-
-import {
-  type FieldInputValue,
-  type FieldValues,
-  type RefusedValues,
-  validateValues,
-} from './fields';
+import { validateValues } from './field-validation';
+import type { FieldInputValue, FieldValues, RefusedValues } from './fields';
 
 /** Resolver a etapa (concluir ou escolher o caminho) ou acionar uma exceção dela. */
 export type DecisionMode = 'resolve' | 'raise';

@@ -1,8 +1,5 @@
-import {
-  LEGACY_MESSAGING_APP_CHANNEL,
-  legacyDuration,
-  sanitizeBlockData,
-} from './draft-fields';
+import { sanitizeBlockData } from './draft-fields';
+import { LEGACY_MESSAGING_APP_CHANNEL, legacyDuration } from './draft-legacy';
 
 describe('legacyDuration', () => {
   it('converte o texto livre reconhecível da versão 1', () => {

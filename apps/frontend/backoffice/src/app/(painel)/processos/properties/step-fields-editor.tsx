@@ -6,8 +6,8 @@ import { useId } from 'react';
 import { isDataKey } from '@/shared/process/data-keys';
 import { fieldKeys, stepFieldName } from '@/shared/process/field-keys';
 import { CheckField } from '@/shared/ui/check-field';
-
-import { type BlockKind, kindOf } from '../model/blocks';
+import { kindOf } from '../model/block-specs';
+import type { BlockKind } from '../model/blocks';
 import { fieldLabel } from '../model/conversion';
 import type { ProcessIssue } from '../model/issues';
 import { fieldTypeOptions, type StepFieldPatch } from '../model/step-fields';

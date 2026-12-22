@@ -1,4 +1,5 @@
-import { type Graph, kindOf } from './model/blocks';
+import { kindOf } from './model/block-specs';
+import type { Graph } from './model/blocks';
 import {
   DOCUMENT_VERSION,
   type Lane,

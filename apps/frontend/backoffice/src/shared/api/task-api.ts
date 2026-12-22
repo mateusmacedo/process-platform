@@ -13,17 +13,15 @@ import {
   toActivityEntry,
 } from './card-extras-contract';
 import type { HttpClient } from './http-client';
-import {
-  type DecisionAction,
-  type DecisionReceipt,
-  type TaskAssignee,
-  type TaskData,
-  type TaskState,
-  type TaskValue,
-  toDecisionReceipt,
-  toTask,
-  toTaskPage,
+import type {
+  DecisionAction,
+  DecisionReceipt,
+  TaskAssignee,
+  TaskData,
+  TaskState,
+  TaskValue,
 } from './task-contract';
+import { toDecisionReceipt, toTask, toTaskPage } from './task-contract-readers';
 
 export interface TasksListing extends InWorkspace {
   /** O estado das tarefas; sem ele, todos. */

@@ -5,11 +5,8 @@ import { type DragEvent, useId } from 'react';
 
 import type { BlockCatalog } from './block-catalog';
 import { useBlockCatalog } from './block-catalog-context';
-import {
-  BLOCK_CATEGORIES,
-  type BlockKind,
-  type BlockSpec,
-} from './model/blocks';
+import { BLOCK_CATEGORIES } from './model/block-specs';
+import type { BlockKind, BlockSpec } from './model/blocks';
 
 /** Tipo do dado no arraste da biblioteca para o canvas; o valor é o tipo do bloco. */
 export const BLOCK_DRAG_TYPE = 'application/x-process-block';

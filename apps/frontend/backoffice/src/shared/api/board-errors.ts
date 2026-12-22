@@ -1,4 +1,4 @@
-import type { ApiError } from './api-result';
+import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
 import type { ProblemField } from './problem';
 
 /** Os `code` que o serviço `board` e o BFF devolvem nas rotas do quadro. */
@@ -33,7 +33,6 @@ export type BoardErrorCode =
   | 'capacity_wait_not_expired'
   | 'automation_invalid';
 
-const SESSION_EXPIRED = 'Sua sessão expirou. Entre de novo para continuar.';
 const UNAUTHORIZED = 401;
 
 /** O texto de tela de cada `code`; quem resolve o texto é o painel, e não a mensagem do serviço. */
@@ -74,7 +73,7 @@ export const BOARD_ERROR_MESSAGES: Readonly<Record<BoardErrorCode, string>> = {
   task_unavailable:
     'O serviço de tarefas não respondeu a tempo, e nada mudou. Tente de novo em instantes.',
   run_paused: 'O processo está pausado: a etapa só anda depois da retomada.',
-  unauthenticated: SESSION_EXPIRED,
+  unauthenticated: SESSION_EXPIRED_MESSAGE,
   payload_too_large: 'O envio passa do tamanho que o painel aceita.',
   board_unavailable:
     'O serviço do quadro não respondeu a tempo. Tente de novo em instantes.',
@@ -132,7 +131,7 @@ function describeFields(fields: readonly ProblemField[]): string {
  */
 export function boardErrorMessage(error: ApiError): string {
   if (error.status === UNAUTHORIZED) {
-    return SESSION_EXPIRED;
+    return SESSION_EXPIRED_MESSAGE;
   }
   const code = boardErrorCode(error);
   if (code === undefined || !isBoardErrorCode(code)) {

@@ -8,6 +8,7 @@ import { lacksWorkspace } from '@/core/session/no-workspace';
 import type { Session } from '@/core/session/session';
 import { useSession } from '@/core/session/session-context';
 import { NO_ACCESS_PAGE } from '@/core/session/session-routes';
+import { SESSION_EXPIRED_MESSAGE } from '@/shared/api/api-result';
 import { ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { AppFooter } from './app-footer';
@@ -100,7 +101,7 @@ export function SessionGate({ children }: Readonly<SessionGateProps>) {
       return (
         <ErrorState
           actionLabel={signIn ? 'Entrar de novo' : 'Recarregar'}
-          message="Sua sessão expirou. Entre de novo para continuar."
+          message={SESSION_EXPIRED_MESSAGE}
           onRetry={signIn ?? reload}
         />
       );

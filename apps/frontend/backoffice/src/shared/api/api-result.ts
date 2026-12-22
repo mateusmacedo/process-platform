@@ -33,6 +33,10 @@ export interface ApiFailure {
 /** Resultado de uma chamada à API: o valor ou o erro, nunca uma exceção. */
 export type ApiResult<T> = ApiSuccess<T> | ApiFailure;
 
+/** O texto de tela da sessão que acabou: o 401 do BFF. */
+export const SESSION_EXPIRED_MESSAGE =
+  'Sua sessão expirou. Entre de novo para continuar.';
+
 /** O texto de tela de cada caso de erro. */
 export const API_ERROR_MESSAGES: Readonly<Record<ApiErrorKind, string>> = {
   network:

@@ -1,4 +1,5 @@
-import { blockName, type GraphNode, kindOf } from './blocks';
+import { blockName, kindOf } from './block-specs';
+import type { GraphNode } from './blocks';
 import { formatDuration } from './fields';
 import { EXCEPTION_LABEL } from './ports';
 

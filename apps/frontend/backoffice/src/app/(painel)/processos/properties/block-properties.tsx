@@ -6,12 +6,12 @@ import { isDataKey } from '@/shared/process/data-keys';
 import { activityResultOf } from '../activity-choices';
 import { useActivityChoicesContext } from '../activity-choices-context';
 import {
-  type GraphNode,
   hasBranches,
   hasStepFields,
   kindOf,
   specOf,
-} from '../model/blocks';
+} from '../model/block-specs';
+import type { GraphNode } from '../model/blocks';
 import { hasDataKey, offeredSteps, upstreamIds } from '../model/data-catalog';
 import { declaredInputs } from '../model/declared-inputs';
 import type { Lane } from '../model/document';

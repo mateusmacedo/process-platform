@@ -2,15 +2,8 @@ import type {
   ProcessDocumentPayload,
   RevisionComparison,
 } from '@/shared/api/process-contract';
-
-import {
-  blockName,
-  type Graph,
-  type GraphEdge,
-  type GraphNode,
-  kindOf,
-  specOf,
-} from './model/blocks';
+import { blockName, kindOf, specOf } from './model/block-specs';
+import type { Graph, GraphEdge, GraphNode } from './model/blocks';
 import { parseDocument } from './model/draft';
 import type { LabeledEdge } from './model/editing';
 

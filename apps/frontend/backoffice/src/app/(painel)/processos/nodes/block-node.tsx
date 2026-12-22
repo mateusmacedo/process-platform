@@ -10,7 +10,8 @@ import { useEffect } from 'react';
 
 import { useCanvasActions } from '../canvas-actions';
 import { useElementIssues } from '../issues-context';
-import { blockName, INPUT_HANDLE, kindOf, specOf } from '../model/blocks';
+import { blockName, kindOf, specOf } from '../model/block-specs';
+import { INPUT_HANDLE } from '../model/blocks';
 import {
   inputPortLabel,
   type OutputPort,

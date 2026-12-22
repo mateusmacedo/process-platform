@@ -1,11 +1,9 @@
+import { blockName, kindOf, specOf } from './block-specs';
 import {
   type BlockKind,
-  blockName,
   type GraphNode,
   type InputLimit,
-  kindOf,
   OUTPUT_HANDLE,
-  specOf,
 } from './blocks';
 
 /** Id da saída de Aguardar evento quando o evento chega. */

@@ -1,4 +1,4 @@
-import type { ApiError } from './api-result';
+import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
 import type { ProblemField } from './problem';
 
 /** Os `code` que o serviço `process` e o BFF devolvem nas rotas de processo. */
@@ -17,7 +17,6 @@ export type ProcessErrorCode =
   | 'payload_too_large'
   | 'process_unavailable';
 
-const SESSION_EXPIRED = 'Sua sessão expirou. Entre de novo para continuar.';
 const UNAUTHORIZED = 401;
 
 /** O texto de tela de cada `code`; quem resolve o texto é o painel, e não a mensagem do serviço. */
@@ -41,7 +40,7 @@ export const PROCESS_ERROR_MESSAGES: Readonly<
     'Esta revisão do rascunho já foi publicada como uma versão.',
   idempotency_key_reused:
     'Esta ação já foi enviada com outros dados. Faça a mudança de novo.',
-  unauthenticated: SESSION_EXPIRED,
+  unauthenticated: SESSION_EXPIRED_MESSAGE,
   payload_too_large: 'O envio passa do tamanho que o painel aceita.',
   process_unavailable:
     'O serviço de processos não respondeu a tempo. Tente de novo em instantes.',
@@ -71,7 +70,7 @@ function describeFields(fields: readonly ProblemField[]): string {
  */
 export function processErrorMessage(error: ApiError): string {
   if (error.status === UNAUTHORIZED) {
-    return SESSION_EXPIRED;
+    return SESSION_EXPIRED_MESSAGE;
   }
   const code = processErrorCode(error);
   if (code === undefined || !isProcessErrorCode(code)) {

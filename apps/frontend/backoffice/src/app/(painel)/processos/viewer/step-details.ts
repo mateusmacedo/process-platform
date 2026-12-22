@@ -9,7 +9,7 @@ import {
   stepRefPath,
 } from '@/shared/process/step-marks';
 
-import { blockName, kindOf, specOf } from '../model/blocks';
+import { blockName, kindOf, specOf } from '../model/block-specs';
 import { exceptionsOf, exceptionTriggerText } from '../model/exceptions';
 import type { EdgeDisplay, ProcessGraph, ProcessNode } from '../process-graph';
 import type { RunMark } from './run-marks';
