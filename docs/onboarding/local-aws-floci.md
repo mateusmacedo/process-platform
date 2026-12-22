@@ -5,10 +5,10 @@ O Floci é o **único** ambiente AWS virtualizado do repositório ([ADR 0002](..
 ## TL;DR
 
 ```bash
-pnpm nx up infra-local       # sobe o Floci e provisiona os recursos iniciais
-pnpm nx status infra-local   # containers e saúde
-pnpm nx down infra-local     # derruba (os dados ficam no volume)
-pnpm nx run infra-local:reset # apaga o volume e recria do zero
+pnpm nx up infra-local         # sobe o Floci e provisiona os recursos iniciais
+pnpm nx status infra-local     # containers e saúde
+pnpm nx down infra-local       # derruba (os dados ficam no volume)
+pnpm nx run infra-local:reset  # apaga o volume e recria do zero
 ```
 
 - Endpoint: `http://localhost:4566`
