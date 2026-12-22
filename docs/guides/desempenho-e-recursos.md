@@ -183,7 +183,7 @@ Execução no Floci 2.6.0, nesta máquina (8 CPUs, 14 GB), com os smokes do `boa
 
 ## Os testes com cobertura do Sonar, no CI e na máquina
 
-Os passos de teste com cobertura do Sonar existem em dois lugares: o job `Análise` do `.github/workflows/sonar.yml` (a esteira) e o `tools/sonar/analyze-branch.sh` (a máquina, antes do PR; rule `local-ci-first`). Os dois **não se unificam** (decisão do mantenedor, 22/12/2026, [issue #78](https://github.com/mateusmacedo/process-platform/issues/78)): o workflow roda a análise completa com a action do scanner fixada por SHA, e o script só faz o modo delta, no `heavy-run`; um script compartilhado esconderia o que muda entre eles, e o workflow só se prova no `ready_for_review`. Cada lado mantém os próprios passos, e quem muda um confere o outro.
+Os passos de teste com cobertura do Sonar existem em dois lugares: o job `Análise` do `.github/workflows/sonar.yml` (a esteira) e o `tools/sonar/analyze-branch.sh` (a máquina, antes do PR; rule `local-ci-first`). Os dois **não se unificam** (decisão do mantenedor, 22/12/2026, [issue #78](https://github.com/mateusmacedo/process-platform/issues/78)), e as diferenças ficam documentadas aqui. O workflow roda a análise completa com a action do scanner fixada por SHA, e o script só faz o modo delta, no `heavy-run`. Cada lado mantém os próprios passos, e quem muda um confere o outro.
 
 O que é igual: os comandos de teste (`./gradlew --no-daemon -Pcoverage :<projeto>:test`, o `go test -race -coverprofile` com a meta de mais de 90% sobre os statements e o Vitest com `--coverage.enabled --coverage.reporter=lcov`) e o ajuste dos caminhos do lcov. O que difere:
 
