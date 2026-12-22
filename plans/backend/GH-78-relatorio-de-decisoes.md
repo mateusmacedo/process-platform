@@ -304,3 +304,9 @@ Relatório da issue [#78](https://github.com/mateusmacedo/process-platform/issue
 - **Escolhida**: 1. Também fica registrado que a afirmação da entrada dos leitores de shell sobre o `-c` foi conferida por sondagem direta com `node`, e não por spec: `fish -c 'next dev'`, `ksh -c 'next dev'`, `su -c 'next dev'`, `su root -c 'next dev'` e `sudo su -c 'next dev'` dão uma negação cada.
 - **Por quê**: a rule `decision-report` pede o registro no momento da escolha e a nota honesta; reescrever as horas apagaria o que a nota deve mostrar.
 - **Fonte**: `git show --stat` dos commits da rodada, `tools/ai/hooks/bash-guard.mjs` (`executedText` e `SHELLS`) e a saída da sondagem.
+
+### A esteira do lote sem memória no `test` (22/12/2026, 02:27)
+
+- **Questão**: na esteira do PR do lote 2, o `nx affected -t test` foi morto pelo OOM killer no teto de 4 GB do `heavy-run`. A mudança do `nx.json` (a `BFF_URL` nos inputs do `build`) invalida o cache de todos os projetos, e o lote juntou o daemon do Gradle, os testes do Vitest e as JVMs dos testes Java.
+- **Opções**: 1) dividir a rodada: os projetos sem a tag `stack:java` pelo `affected`, e os Java pelo `run-many` com uma tarefa por vez, no `test` e no `build`; ganha: o mesmo conjunto de alvos dentro do teto; 2) subir o teto do `heavy-run`; perde: proibido pela rule `agent-orchestration`; 3) repetir o mesmo comando; perde: a falta de memória volta com o mesmo lote.
+- **Escolhida**: 1. **Fonte**: o `journalctl` do escopo do `heavy-run` (`oom-kill`, pico de 4G) e a saída do Nx (290 tarefas paradas).
