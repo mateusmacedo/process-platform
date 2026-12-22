@@ -153,4 +153,6 @@ Relatório da issue [#76](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: o mantenedor mandou incluir o cancelamento (tabela acima). O ramo `catch TemporalFailure` do `run` já recusa os sinais e as resoluções no escopo desanexado.
 - **Opções**: 1) chamar o mesmo `rejectPendingDecisions()` depois do `calls.close(CANCELLED)`, atrás do mesmo marcador `decision-rejections`; ganha: uma regra para os dois encerramentos, e o histórico antigo de cancelamento segue sem o marcador no replay, porque o marcador só é consultado com decisão na fila; 2) um marcador próprio para o cancelamento; perde: dois marcadores para a mesma mudança.
-- **Escolhida**: 1, com o teste `aDecisionOnItsWayWhenTheRunIsCancelledIsRejectedAsClosed` (a decisão da tarefa "h" na fila enquanto a projeção da "t" está presa, e o cancelamento a recusa com `run_closed`). **Fonte**: `InterpreterWorkflowTest` (48 testes) e `RecordedHistoriesReplayTest` (2) verdes, e o ramo do cancelamento do `InterpreterWorkflow.run`.
+- **Escolhida**: 1, com o teste `aDecisionOnItsWayWhenTheRunIsCancelledIsRejectedAsClosed` (a decisão da tarefa "h" na fila enquanto a projeção da "t" está presa, e o cancelamento a recusa com `run_closed`).
+- **Por quê**: o cancelamento deixava a mesma decisão sem resposta, e um marcador só cobre os dois encerramentos sem mudar o replay dos históricos antigos.
+- **Fonte**: `InterpreterWorkflowTest` (48 testes) e `RecordedHistoriesReplayTest` (2) verdes, e o ramo do cancelamento do `InterpreterWorkflow.run`.
