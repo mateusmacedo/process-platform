@@ -61,6 +61,20 @@ interface DraftParams {
   readonly note: string;
 }
 
+/**
+ * WHY: só o `skip` e o `confirm` levam a observação à etapa; o `retry` e o
+ * `reassign` reabrem a etapa sem ela (`Incidents.eventOf` no `run-worker`).
+ */
+const KINDS_THAT_KEEP_THE_NOTE: ReadonlySet<IncidentResolutionKind> = new Set([
+  'skip',
+  'confirm',
+]);
+
+/** Se a resolução guarda a observação na etapa. */
+export function keepsTheNote(kind: IncidentResolutionKind | null): boolean {
+  return kind !== null && KINDS_THAT_KEEP_THE_NOTE.has(kind);
+}
+
 function noteOf(note: string): string | undefined {
   const trimmed = note.trim();
   return trimmed === '' ? undefined : trimmed;
@@ -138,7 +152,7 @@ function reassignDraft(params: DraftParams): Drafted {
   }
   return {
     ok: true,
-    body: { kind: 'reassign', assignee, note: noteOf(params.note) },
+    body: { kind: 'reassign', assignee },
   };
 }
 
@@ -154,7 +168,7 @@ function draftResolution(params: DraftParams): Drafted {
   if (kind === 'reassign') {
     return reassignDraft(params);
   }
-  return { ok: true, body: { kind, note: noteOf(params.note) } };
+  return { ok: true, body: { kind } };
 }
 
 /**
