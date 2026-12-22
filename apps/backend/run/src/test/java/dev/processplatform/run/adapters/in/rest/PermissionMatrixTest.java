@@ -1,0 +1,305 @@
+package dev.processplatform.run.adapters.in.rest;
+
+import static io.restassured.RestAssured.given;
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import org.eclipse.microprofile.rest.client.inject.RestClient;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import dev.processplatform.run.adapters.out.rest.AccessClient;
+import io.quarkus.test.InjectMock;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.security.TestSecurity;
+import io.quarkus.test.security.oidc.Claim;
+import io.quarkus.test.security.oidc.OidcSecurity;
+import io.restassured.http.ContentType;
+import io.restassured.response.Response;
+import io.restassured.specification.RequestSpecification;
+import io.smallrye.mutiny.Uni;
+
+/**
+ * A matriz rota por permissão do {@code run} (ADR 0033; guia
+ * {@code docs/guides/permissoes-por-rota.md}): cada operação do OpenAPI tem a
+ * sua linha, e quem não tem a permissão, mesmo com todas as outras do
+ * catálogo, é recusado. Operação nova sem linha quebra o teste.
+ */
+@QuarkusTest
+@TestSecurity(user = "sub-matrix")
+@OidcSecurity(claims = {@Claim(key = "iss", value = "https://issuer.test/pool"),
+    @Claim(key = "sub", value = "sub-matrix")})
+class PermissionMatrixTest {
+
+  static final String WORKSPACE = "w-matrix";
+  private static final String W = "/v1/workspaces/{workspaceId}";
+  private static final String READ = "executions:read";
+  private static final String MANAGE = "executions:manage";
+  private static final String MIGRATE = "executions:migrate";
+
+  // NOTE: o catálogo do access (Permission.java do access-core); a pessoa da
+  // matriz recebe todas, menos as que a linha tira.
+  static final List<String> CATALOG = List.of("workspace:manage",
+      "roles:manage", "members:manage", "boards:read", "boards:create",
+      "boards:update", "boards:delete", "processes:read", "processes:create",
+      "processes:update", "processes:publish", "executions:read",
+      "executions:start", "executions:manage", "executions:migrate",
+      "tasks:read", "tasks:assign",
+      "tasks:complete");
+
+  static final List<Route> MATRIX = List.of(
+      Route.get(W + "/changes").allOf(READ),
+      Route.get(W + "/cards/{cardId}/runs").allOf(READ),
+      Route.get(W + "/incidents").allOf(READ),
+      Route.get(W + "/runs").allOf(READ),
+      Route.get(W + "/runs/{runId}").allOf(READ),
+      Route.get(W + "/runs/{runId}/children").allOf(READ),
+      Route.get(W + "/runs/{runId}/timeline").allOf(READ),
+      Route.post(W + "/runs/{runId}/cancellations").body("{}").allOf(MANAGE),
+      Route.post(W + "/runs/{runId}/pauses").body("{}").allOf(MANAGE),
+      Route.post(W + "/runs/{runId}/resumptions").body("{}").allOf(MANAGE),
+      Route.post(W + "/runs/{runId}/signals")
+          .body("{\"activationId\":\"m-activation\",\"eventName\":\"paid\"}")
+          .allOf(MANAGE),
+      Route.post(W + "/runs/{runId}/incidents/{incidentId}/resolutions")
+          .body("{\"kind\":\"retry\"}").allOf(MANAGE),
+      Route.post(W + "/migration-plans")
+          .body("{\"processId\":\"m-process\",\"fromVersion\":1,"
+              + "\"toVersion\":2}")
+          .allOf(MIGRATE),
+      Route.get(W + "/migration-plans/{planId}").allOf(MIGRATE),
+      Route.patch(W + "/migration-plans/{planId}")
+          .body("{\"nodeMap\":{}}").allOf(MIGRATE),
+      Route.post(W + "/migration-plans/{planId}/analyses").allOf(MIGRATE),
+      Route.get(W + "/migration-plans/{planId}/analyses/{analysisId}")
+          .allOf(MIGRATE),
+      Route.post(W + "/migration-plans/{planId}/batches")
+          .body("{\"analysisId\":\"m-analysis\",\"runIds\":[\"m-run\"]}")
+          .allOf(MIGRATE),
+      Route.get(W + "/migration-batches/{batchId}").allOf(MIGRATE),
+      Route.post(W + "/migration-batches/{batchId}/cancellations")
+          .body("{}").allOf(MIGRATE));
+
+  @InjectMock
+  @RestClient
+  AccessClient access;
+
+  static Stream<String> operations() {
+    return MATRIX.stream().map(Route::operation);
+  }
+
+  @Test
+  void coversEveryOperationOfTheOpenApi() {
+    Set<String> documented = documentedOperations();
+    Set<String> covered = new TreeSet<>();
+    for (Route route : MATRIX) {
+      covered.add(route.operation());
+    }
+    Set<String> withoutRow = new TreeSet<>(documented);
+    withoutRow.removeAll(covered);
+    Set<String> withoutOperation = new TreeSet<>(covered);
+    withoutOperation.removeAll(documented);
+    assertAll(
+        () -> assertTrue(withoutRow.isEmpty(),
+            "operations of the OpenAPI without a row: " + withoutRow),
+        () -> assertTrue(withoutOperation.isEmpty(),
+            "rows without an operation in the OpenAPI: " + withoutOperation),
+        () -> assertEquals(MATRIX.size(), covered.size(),
+            "the matrix repeats an operation"));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("operations")
+  void refusesWhoLacksThePermission(String operation) {
+    Route route = routeOf(operation);
+    for (Set<String> granted : route.refusedGrants(CATALOG)) {
+      grant(granted);
+      Response response = route.call();
+      assertEquals(route.refusedWith(), response.statusCode(),
+          () -> operation + " granted " + granted + " answered "
+              + response.asString());
+      assertEquals(route.refusalCode(), response.path("error.code"),
+          () -> operation + " answered " + response.asString());
+    }
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("operations")
+  void letsWhoHasThePermissionThrough(String operation) {
+    Route route = routeOf(operation);
+    for (Set<String> granted : route.allowedGrants(CATALOG)) {
+      grant(granted);
+      Response response = route.call();
+      assertFalse(Route.STOPPED_AT_THE_BARRIER.contains(response.statusCode()),
+          () -> operation + " granted " + granted + " answered "
+              + response.statusCode() + " " + response.asString());
+    }
+  }
+
+  private void grant(Set<String> permissions) {
+    AccessClient.Me person = new AccessClient.Me("p-matrix",
+        List.of(new AccessClient.JoinedWorkspace(WORKSPACE,
+            List.copyOf(permissions))));
+    when(access.me(anyString())).thenReturn(Uni.createFrom().item(person));
+  }
+
+  private static Route routeOf(String operation) {
+    for (Route route : MATRIX) {
+      if (route.operation().equals(operation)) {
+        return route;
+      }
+    }
+    throw new IllegalArgumentException("no row for " + operation);
+  }
+
+  private static Set<String> documentedOperations() {
+    Map<String, Map<String, Object>> paths = given()
+        .queryParam("format", "json").when().get("/q/openapi").then()
+        .statusCode(200).extract().jsonPath().getMap("paths");
+    Set<String> operations = new TreeSet<>();
+    for (Map.Entry<String, Map<String, Object>> path : paths.entrySet()) {
+      for (String method : path.getValue().keySet()) {
+        if (Route.HTTP_METHODS.contains(method)) {
+          operations.add(
+              method.toUpperCase(Locale.ROOT) + " " + path.getKey());
+        }
+      }
+    }
+    return operations;
+  }
+
+  /**
+   * Uma linha da matriz: a operação, as permissões que a liberam, o status de
+   * quem não as tem e o pedido mínimo que chega até a barreira. Cada comando
+   * leva uma chave de idempotência nova e o {@code If-Match}, que a entrada
+   * valida antes da permissão.
+   */
+  record Route(String method, String path, String body, Rule rule,
+      List<String> permissions, int refusedWith, String refusalCode) {
+
+    static final Set<String> HTTP_METHODS = Set.of("get", "post", "put",
+        "patch", "delete");
+    static final Set<Integer> STOPPED_AT_THE_BARRIER = Set.of(401, 403, 500);
+    private static final Pattern PARAMETER = Pattern.compile("\\{(\\w+)}");
+
+    enum Rule {
+      ALL_OF,
+      ANY_OF
+    }
+
+    static Route get(String path) {
+      return new Route("GET", path, null, Rule.ALL_OF, List.of(), 403,
+          "forbidden");
+    }
+
+    static Route post(String path) {
+      return new Route("POST", path, null, Rule.ALL_OF, List.of(), 403,
+          "forbidden");
+    }
+
+    static Route patch(String path) {
+      return new Route("PATCH", path, null, Rule.ALL_OF, List.of(), 403,
+          "forbidden");
+    }
+
+    Route body(String json) {
+      return new Route(method, path, json, rule, permissions, refusedWith,
+          refusalCode);
+    }
+
+    Route allOf(String... required) {
+      return new Route(method, path, body, Rule.ALL_OF, List.of(required),
+          refusedWith, refusalCode);
+    }
+
+    String operation() {
+      return method + " " + path;
+    }
+
+    /** Quem deve ser recusado: o catálogo sem uma das exigidas, ou sem todas. */
+    List<Set<String>> refusedGrants(List<String> catalog) {
+      List<Set<String>> refused = new ArrayList<>();
+      if (rule == Rule.ANY_OF) {
+        refused.add(without(catalog, permissions));
+        return refused;
+      }
+      for (String required : permissions) {
+        refused.add(without(catalog, List.of(required)));
+      }
+      return refused;
+    }
+
+    /** Quem deve passar: o catálogo inteiro, ou cada alternativa sozinha. */
+    List<Set<String>> allowedGrants(List<String> catalog) {
+      List<Set<String>> allowed = new ArrayList<>();
+      if (rule == Rule.ALL_OF) {
+        allowed.add(new LinkedHashSet<>(catalog));
+        return allowed;
+      }
+      for (String alternative : permissions) {
+        Set<String> granted = without(catalog, permissions);
+        granted.add(alternative);
+        allowed.add(granted);
+      }
+      return allowed;
+    }
+
+    Response call() {
+      RequestSpecification request = given();
+      if (!"GET".equals(method)) {
+        request.header("Idempotency-Key", UUID.randomUUID().toString())
+            .header("If-Match", "\"1\"");
+      }
+      if (body != null) {
+        request.contentType(ContentType.JSON).body(body);
+      }
+      return request.when().request(method, resolvedPath());
+    }
+
+    @Override
+    public String toString() {
+      return operation();
+    }
+
+    private String resolvedPath() {
+      Matcher parameter = PARAMETER.matcher(path);
+      StringBuilder resolved = new StringBuilder();
+      while (parameter.find()) {
+        parameter.appendReplacement(resolved, valueOf(parameter.group(1)));
+      }
+      parameter.appendTail(resolved);
+      return resolved.toString();
+    }
+
+    private static String valueOf(String parameter) {
+      if ("workspaceId".equals(parameter)) {
+        return WORKSPACE;
+      }
+      return "m-" + parameter.toLowerCase(Locale.ROOT);
+    }
+
+    private static Set<String> without(List<String> catalog,
+        List<String> removed) {
+      Set<String> granted = new LinkedHashSet<>(catalog);
+      granted.removeAll(removed);
+      return granted;
+    }
+  }
+}

@@ -27,7 +27,7 @@ Nota (22/12/2026, 01:56): as entradas de 00:15 a 00:48 receberam o campo **Por q
 
 - **Questão**: `pnpm nx reset infra-local` aparece no `README.md:168`, no ADR 0002 (linha 30) e em `docs/onboarding/local-aws-floci.md:11`; `nx reset` é o comando do Nx que limpa cache e daemon, e o alvo do projeto é `reset`. A issue não cita a linha 162 do guia do Floci, que repete o erro.
 - **Opções**: 1) trocar por `pnpm nx run infra-local:reset` nos quatro pontos, o ADR 0002 no lugar (mesma regra do ADR 0021); ganha: o comando passa a apagar o volume, como o texto diz; 2) só os três pontos da issue; perde: a linha 162 do guia continua errada.
-- **Escolhida**: 1. Não mudam `README.md:219` e `docs/guides/nx-tarefas.md:72`, onde `pnpm nx reset` (cache do Nx) está certo. **Fonte**: alvo `reset` em `infra/local/project.json` (`down -v`, remoção dos volumes `floci-aws-playground-*`, subida e bootstrap), `infra/local/README.md:18` e `docs/guides/ordem-de-implantacao.md:63`, que já usam a forma certa.
+- **Escolhida**: 1. Não mudam `README.md:219` e `docs/guides/nx-tarefas.md:72`, onde `pnpm nx reset` (cache do Nx) está certo. **Fonte**: alvo `reset` em `infra/local/project.json` (`down -v`, remoção dos volumes `floci-aws-process-platform-*`, subida e bootstrap), `infra/local/README.md:18` e `docs/guides/ordem-de-implantacao.md:63`, que já usam a forma certa.
 - **Por quê**: `nx reset` limpa o cache e o daemon do Nx, e o alvo `reset` do projeto é o que apaga o volume, como o texto diz; o `infra/local/README.md:18` e o `docs/guides/ordem-de-implantacao.md:63` já usam a forma certa, e a linha 162 do guia do Floci repetia o erro.
 
 ### A linha 3 do AGENTS.md da raiz (22/12/2026, 00:15)

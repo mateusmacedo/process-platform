@@ -13,7 +13,7 @@ run "canonical_path" {
   command = plan
 
   assert {
-    condition     = aws_ssm_parameter.this["platform/vpc/id"].name == "/playground/dev/us-east-1/platform/vpc/id"
+    condition     = aws_ssm_parameter.this["platform/vpc/id"].name == "/process-platform/dev/us-east-1/platform/vpc/id"
     error_message = "O nome segue /<app>/<stage>/<região>/<domínio>/<recurso>/<atributo>."
   }
 

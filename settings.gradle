@@ -8,7 +8,7 @@ pluginManagement {
   }
 }
 
-rootProject.name = 'playground'
+rootProject.name = 'process-platform'
 
 // NOTE: o nome do projeto Gradle vira o nome do projeto no Nx (@nx/gradle);
 // o serviço fica na mesma raiz do serverless.yml para os targets do Gradle e

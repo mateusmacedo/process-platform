@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:card.moved.v1",
+  "$id": "urn:process-platform:contracts:card.moved.v1",
   "title": "card.moved.v1",
   "description": "Evento de integração do board: um cartão mudou de lugar, para outra coluna ou dentro da mesma, por uma pessoa ou por uma política.",
   "type": "object",

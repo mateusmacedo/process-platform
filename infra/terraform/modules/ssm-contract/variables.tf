@@ -1,7 +1,7 @@
 variable "app" {
   description = "Primeiro segmento do caminho canônico."
   type        = string
-  default     = "playground"
+  default     = "process-platform"
 }
 
 variable "stage" {

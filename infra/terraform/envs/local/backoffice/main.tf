@@ -1,12 +1,12 @@
 locals {
   tags = {
-    app        = "playground"
+    app        = "process-platform"
     stage      = "local"
     layer      = "services"
     managed-by = "terraform"
   }
 
-  ssm_prefix = "/playground/local/${var.region}"
+  ssm_prefix = "/process-platform/local/${var.region}"
 
   # NOTE: o endereço do Floci como o host e o navegador o veem, e como a rede dos
   # containers o vê: o BFF chama as APIs, o provedor e o Secrets Manager pelo

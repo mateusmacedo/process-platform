@@ -85,7 +85,7 @@ resource "aws_eks_access_policy_association" "eks_deployer" {
 resource "aws_secretsmanager_secret" "eks_deployer" {
   count = var.enable_eks ? 1 : 0
 
-  name                    = "playground/local/platform/eks-deployer"
+  name                    = "process-platform/local/platform/eks-deployer"
   description             = "Local-only IAM key used by the services layer to reach the emulated EKS"
   recovery_window_in_days = 0
 }

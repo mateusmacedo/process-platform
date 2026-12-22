@@ -1,0 +1,217 @@
+package dev.processplatform.process.graph.domain.model;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
+
+/**
+ * O trabalho de um passo da execução, como o {@code engine-flow.ts} do
+ * painel: as fichas, as que ainda estão a caminho de uma etapa, os dados, as
+ * saídas percorridas e os efeitos do passo.
+ *
+ * <p>
+ * NOTE: é mutável, mas vive só dentro de um passo e nunca sai dele: quem
+ * chama recebe o {@link RunState} novo, e o estado recebido não muda.
+ */
+final class RunFlow {
+
+  private final RunLevel plan;
+  private final ExpressionEngine expressions;
+  private final List<RunToken> tokens;
+  private final Set<String> takenExits;
+  private final Map<String, RunStepData> data;
+  private final Map<String, Integer> passes;
+  private final Map<String, RunCollection> collections;
+  private final List<RunEffect> effects = new ArrayList<>();
+  private final Deque<RunPlace> arrivals = new ArrayDeque<>();
+  private int nextToken;
+  private RunStep.Outcome outcome = RunStep.Outcome.DEAD_END;
+  private RunState.Milestone milestone;
+
+  private RunFlow(RunLevel plan, RunState state,
+      ExpressionEngine expressions) {
+    this.plan = plan;
+    this.expressions = expressions;
+    this.tokens = new ArrayList<>(state.tokens());
+    this.takenExits = new LinkedHashSet<>(state.takenExits());
+    this.data = new LinkedHashMap<>(state.data());
+    this.passes = new LinkedHashMap<>(state.passes());
+    this.collections = new LinkedHashMap<>(state.collections());
+    this.nextToken = state.nextToken();
+    this.milestone = state.milestone();
+  }
+
+  static RunFlow open(RunLevel plan, RunState state,
+      ExpressionEngine expressions) {
+    return new RunFlow(plan, state, expressions);
+  }
+
+  RunLevel plan() {
+    return plan;
+  }
+
+  ExpressionEngine expressions() {
+    return expressions;
+  }
+
+  List<RunToken> tokens() {
+    return List.copyOf(tokens);
+  }
+
+  Map<String, RunStepData> data() {
+    return data;
+  }
+
+  List<RunEffect> effects() {
+    return List.copyOf(effects);
+  }
+
+  void addEffect(RunEffect effect) {
+    effects.add(effect);
+  }
+
+  /** Guarda o que a etapa produziu, no lugar do que ela tinha deixado. */
+  void keep(String ref, RunStepData stepData) {
+    data.put(ref, stepData);
+  }
+
+  /**
+   * Apaga o que uma passagem anterior deixou dentro do subprocesso: os
+   * dados, as passagens contadas nos Laços e os itens dos "para cada".
+   */
+  void forgetWithin(String scope) {
+    data.keySet().removeIf(ref -> RunRefs.isWithin(ref, scope));
+    passes.keySet().removeIf(ref -> RunRefs.isWithin(ref, scope));
+    collections.keySet().removeIf(ref -> RunRefs.isWithin(ref, scope));
+  }
+
+  RunCollection collection(String forEachRef) {
+    return collections.get(forEachRef);
+  }
+
+  void keepCollection(String forEachRef, RunCollection collection) {
+    collections.put(forEachRef, collection);
+  }
+
+  void dropCollection(String forEachRef) {
+    collections.remove(forEachRef);
+  }
+
+  /** As passagens já contadas no Laço desde que o contador zerou. */
+  int passes(String loopRef) {
+    return passes.getOrDefault(loopRef, 0);
+  }
+
+  void countPasses(String loopRef, int counted) {
+    passes.put(loopRef, counted);
+  }
+
+  void resetPasses(String loopRef) {
+    passes.remove(loopRef);
+  }
+
+  void removeTokens(Predicate<RunToken> gone) {
+    tokens.removeIf(gone);
+  }
+
+  void arrive(RunPlace place) {
+    arrivals.addLast(place);
+  }
+
+  /** A próxima etapa a que uma ficha chegou, ou {@code null} sem nenhuma. */
+  RunPlace nextArrival() {
+    return arrivals.pollFirst();
+  }
+
+  /** Marca o marco da etapa como o último alcançado. */
+  void reachMilestone(RunPlace place) {
+    String name = place.step().milestone();
+    if (name == null) {
+      return;
+    }
+    addEffect(new RunEffect.MilestoneReached(place.ref(), place.step().name(),
+        name));
+    int count = milestone == null ? 1 : milestone.count() + 1;
+    milestone = new RunState.Milestone(name, count);
+  }
+
+  /** Para uma ficha nova na etapa, com um id que ainda não existiu. */
+  RunToken rest(RunPlace place, RunToken.State state) {
+    RunToken token = new RunToken("token-" + nextToken, place.ref(), state);
+    nextToken++;
+    tokens.add(token);
+    return token;
+  }
+
+  /** Para a ficha numa etapa que pede ação e abre a tarefa ou a espera. */
+  RunToken open(RunPlace place) {
+    RunToken token = rest(place, RunToken.State.PENDING);
+    RunStep step = place.step();
+    addEffect(new RunEffect.StepOpened(place.ref(), token.id(), step.kind(),
+        step.name(), step.waiting()));
+    return token;
+  }
+
+  /**
+   * Reabre a ficha numa etapa de espera com o id que a execução anterior
+   * usava, para a tarefa manter a mesma ativação; não gera id novo.
+   */
+  RunToken reopen(RunPlace place, String tokenId) {
+    RunToken token = new RunToken(tokenId, place.ref(),
+        RunToken.State.PENDING);
+    tokens.add(token);
+    RunStep step = place.step();
+    addEffect(new RunEffect.StepOpened(place.ref(), token.id(), step.kind(),
+        step.name(), step.waiting()));
+    return token;
+  }
+
+  /** Encerra um caminho; na raiz, o desfecho vale para a execução. */
+  void endPath(RunPlace place, RunStep.Outcome ending) {
+    addEffect(new RunEffect.PathEnded(place.ref(), place.step().name(),
+        ending));
+    if (place.scope() == null) {
+      outcome = ending;
+    }
+  }
+
+  /**
+   * Leva uma ficha da etapa pelo caminho: marca a saída como percorrida e
+   * põe a ficha a caminho do destino. Sem caminho, ou sem destino no nível,
+   * o caminho termina ali, sem continuação.
+   */
+  void depart(RunPlace place, RunStep.Way way) {
+    if (way == null) {
+      endPath(place, RunStep.Outcome.DEAD_END);
+      return;
+    }
+    takenExits.add(RunRefs.exitKey(place.ref(), way.id()));
+    RunPlace target = place.target(way);
+    if (target == null) {
+      endPath(place, RunStep.Outcome.DEAD_END);
+      return;
+    }
+    arrive(target);
+  }
+
+  /** O estado depois do passo; sem fichas, a execução termina. */
+  RunState close() {
+    if (!tokens.isEmpty()) {
+      return new RunState(RunState.Status.RUNNING, tokens, nextToken,
+          List.copyOf(takenExits), data, null, milestone, passes,
+          collections);
+    }
+    addEffect(new RunEffect.ProcessFinished(outcome));
+    return new RunState(RunState.Status.COMPLETED, List.of(), nextToken,
+        List.copyOf(takenExits), data, outcome, milestone, passes,
+        collections);
+  }
+}

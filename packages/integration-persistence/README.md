@@ -1,6 +1,6 @@
 # integration-persistence
 
-Os adaptadores do serviço `integration` no DynamoDB e no Secrets Manager, no pacote `dev.playground.integration.persistence`: as implementações das portas de dados do `integration-core` (`WebhookSubscriptions`, `WebhookDeliveries`, `Receipts` e `WebhookSecrets`), a tabela própria com as chaves que começam pelo workspace e a leitura das inscrições, das entregas e dos recibos de idempotência.
+Os adaptadores do serviço `integration` no DynamoDB e no Secrets Manager, no pacote `dev.processplatform.integration.persistence`: as implementações das portas de dados do `integration-core` (`WebhookSubscriptions`, `WebhookDeliveries`, `Receipts` e `WebhookSecrets`), a tabela própria com as chaves que começam pelo workspace e a leitura das inscrições, das entregas e dos recibos de idempotência.
 
 A lib existe porque o serviço tem duas aplicações Quarkus sobre o mesmo núcleo, a API (`integration`) e o consumidor de gatilhos (`integration-consumer`), e as duas gravam e leem a tabela e os segredos pelos mesmos adaptadores ([ADR 0048](../../docs/adr/0048-servico-de-integracoes-webhooks-e-entrada-externa.md)). Ela é do `integration` (tag `scope:integration`): nenhum outro serviço a usa, porque a tabela e os segredos são só dele.
 

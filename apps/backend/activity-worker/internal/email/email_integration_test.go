@@ -87,7 +87,7 @@ func readMailbox(t *testing.T) mailbox {
 func TestExecuteEnviaPeloSESDoFloci(t *testing.T) {
 	client := flociSES(t)
 	token := strings.ToLower(rand.Text()[:10])
-	sender := "no-reply-" + token + "@playground.local"
+	sender := "no-reply-" + token + "@process-platform.local"
 	replyTo := "avisos-" + token + "@exemplo.com"
 	verifySender(t, client, sender)
 	request := emailRequest(map[string]any{"to": "destino-" + token + "@exemplo.com", "subject": "Teste " + token, "body": "Mensagem de teste."})

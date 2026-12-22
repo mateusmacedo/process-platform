@@ -23,15 +23,15 @@ As bases são fixadas por digest (`tag@sha256:...`). Para atualizar, troque tag 
 ## Comandos
 
 ```bash
-pnpm nx docker:build <serviço>          # playground/<serviço>:<tag>
+pnpm nx docker:build <serviço>          # process-platform/<serviço>:<tag>
 pnpm nx docker:run <serviço>            # publica a imagem no ECR do Floci e aplica o env que roda o container no ECS
-pnpm nx docker:push-floci <serviço>     # constrói e publica no ECR do Floci (playground-<serviço>)
+pnpm nx docker:push-floci <serviço>     # constrói e publica no ECR do Floci (process-platform-<serviço>)
 bash tools/container/image-tag.sh        # imprime a tag, para quem precisa dela fora do Nx
 ```
 
 O serviço com imagem declara os três targets no próprio `project.json`. O `docker:build` e o `docker:push-floci` chamam `tools/container/image.sh`, que concentra o nome da imagem e o push; a tag vem de `tools/container/image-tag.sh`. O `docker:run` não roda container no Docker do host ([ADR 0050](../adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)): publica a imagem no ECR do Floci e aplica o env Terraform que a roda no ECS, o `infra-local-services` nos dois workers (o `apply` dele publica antes as imagens dos dois) e o `infra-local-backoffice` no `backoffice-bff`. A task do ECS tem 30 s de prazo de parada (`stopTimeout`). O `docker:push-floci` depende do `docker:build`, roda sem cache e faz tudo sozinho: login no ECR do Floci, retag e push. Se o repositório não existe, ele para e manda rodar `pnpm nx apply infra-local-platform`.
 
-Imagem de terceiro, sem build nosso (hoje, o servidor do Temporal e o `admin-tools`), entra no ECR do Floci pelo `image.sh mirror-floci <projeto> <imagem>:<tag>@sha256:<digest>`: puxa a origem fixada por digest e a publica em `playground-<projeto>` com a tag de origem seguida dos 12 primeiros caracteres do digest (um digest novo na mesma tag vira tag nova, mesmo num repositório IMMUTABLE). O `pnpm nx run infra-local-temporal:images:push-floci` chama o espelho com as imagens fixadas no `images.auto.tfvars` do env `temporal`, que o Renovate acompanha.
+Imagem de terceiro, sem build nosso (hoje, o servidor do Temporal e o `admin-tools`), entra no ECR do Floci pelo `image.sh mirror-floci <projeto> <imagem>:<tag>@sha256:<digest>`: puxa a origem fixada por digest e a publica em `process-platform-<projeto>` com a tag de origem seguida dos 12 primeiros caracteres do digest (um digest novo na mesma tag vira tag nova, mesmo num repositório IMMUTABLE). O `pnpm nx run infra-local-temporal:images:push-floci` chama o espelho com as imagens fixadas no `images.auto.tfvars` do env `temporal`, que o Renovate acompanha.
 
 ## Decisões
 
@@ -43,14 +43,14 @@ Imagem de terceiro, sem build nosso (hoje, o servidor do Temporal e o `admin-too
 
 ## Push no ECR do Floci
 
-O repositório é do Terraform (`playground-<projeto>`, criado pelo `apply` do `infra-local-platform`); o script não cria repositório. Ele resolve o URI com `aws ecr describe-repositories`, faz `docker login` com `aws ecr get-login-password`, retagueia e publica.
+O repositório é do Terraform (`process-platform-<projeto>`, criado pelo `apply` do `infra-local-platform`); o script não cria repositório. Ele resolve o URI com `aws ecr describe-repositories`, faz `docker login` com `aws ecr get-login-password`, retagueia e publica.
 
 - O script só fala com o Floci: recusa endpoint que não seja loopback (`AWS_ENDPOINT_URL`, padrão `http://localhost:4566`) e força as credenciais `test`.
 - Em repositório `IMMUTABLE` (o caso dos repositórios atuais), o Floci recusa até o re-push do mesmo manifest; como a tag identifica o conteúdo, se ela já existe o script avisa e não publica.
 - Os URIs saem como `000000000000.dkr.ecr.us-east-1.localhost:4566/<repositório>`. Um daemon com o containerd image store (padrão do Docker Engine 29 em instalações novas) só confia em `localhost` e `127.0.0.1` por HTTP; ali o Floci precisa de `floci.services.ecr.uri-style: path`. Este caminho, descrito na documentação do Floci, **não foi testado** aqui: o daemon do ambiente usa `overlay2`.
 
 ```bash
-aws --endpoint-url http://localhost:4566 ecr list-images --repository-name playground-<serviço>
+aws --endpoint-url http://localhost:4566 ecr list-images --repository-name process-platform-<serviço>
 ```
 
 ## Operação

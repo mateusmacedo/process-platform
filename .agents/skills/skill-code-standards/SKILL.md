@@ -1,7 +1,7 @@
 ---
 name: skill-code-standards
 description: >-
-  Como aplicar na prática os padrões de código do playground: onde o import leva sufixo `.js` e onde não, `type` x `interface`, testes Vitest ao lado do código, tags do Nx, estrutura de pastas de `apps/backend` (Java e Go) e de `apps/frontend/backoffice/src`, e o que o Biome faz. Use ao criar ou editar código e precisar do estilo certo do projeto em que está. NÃO repete o AGENTS.md (leia-o primeiro) nem trata de princípios de código limpo (use skill-clean-code).
+  Como aplicar na prática os padrões de código do Process Platform: onde o import leva sufixo `.js` e onde não, `type` x `interface`, testes Vitest ao lado do código, tags do Nx, estrutura de pastas de `apps/backend` (Java e Go) e de `apps/frontend/backoffice/src`, e o que o Biome faz. Use ao criar ou editar código e precisar do estilo certo do projeto em que está. NÃO repete o AGENTS.md (leia-o primeiro) nem trata de princípios de código limpo (use skill-clean-code).
 ---
 
 # Padrões de código na prática

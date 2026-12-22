@@ -1,0 +1,118 @@
+package dev.processplatform.integration.consumer.adapters.in.queue;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import dev.processplatform.integration.core.application.service.FanOutEvent;
+import dev.processplatform.integration.core.application.service.Scenario;
+import dev.processplatform.integration.core.domain.model.DeliveryAttempt;
+import dev.processplatform.integration.core.domain.model.WebhookId;
+import io.smallrye.mutiny.Uni;
+
+class InboxHandlerTest {
+
+  private static final String EVENT = "{\"detail-type\":\"card.created.v1\","
+      + "\"detail\":{\"eventId\":\"evt-1\",\"workspaceId\":\"w-1\","
+      + "\"occurredAt\":\"2026-12-17T11:59:00Z\",\"body\":{\"boardId\":\"b-1\"}}}";
+
+  private final ObjectMapper json = new ObjectMapper();
+  private final Scenario scenario = new Scenario();
+  private final List<DeliveryAttempt> queued = new ArrayList<>();
+  private boolean queueDown;
+  private InboxHandler handler;
+
+  @BeforeEach
+  void subscribe() {
+    scenario.store.seed(Scenario.subscription(new WebhookId("sub-1"), 1));
+    handler = new InboxHandler(json, new FanOutEvent(scenario.store,
+        scenario.store, this::publish, Scenario.CLOCK));
+  }
+
+  @Test
+  void fansAValidEventOutAndReportsNoFailure() throws Exception {
+    assertEquals(List.of(), failures(run(sqsRecord("m-1", EVENT))));
+    assertEquals(1, queued.size());
+  }
+
+  @Test
+  void reportsAMessageThatIsNotABusEventAsFailedSoItGoesToTheDlq()
+      throws Exception {
+    assertEquals(List.of("m-2"), failures(run(sqsRecord("m-2", "{}"))));
+  }
+
+  @Test
+  void reportsAMessageWhoseBodyIsNotJsonAsFailed() throws Exception {
+    assertEquals(List.of("m-3"), failures(run(sqsRecord("m-3", "não é json"))));
+  }
+
+  @Test
+  void reportsAMessageWhoseFanOutFailsSoItIsDeliveredAgain() throws Exception {
+    queueDown = true;
+
+    assertEquals(List.of("m-1"), failures(run(sqsRecord("m-1", EVENT))));
+  }
+
+  @Test
+  void acknowledgesAnEventTheServiceDoesNotSubscribe() throws Exception {
+    String other = EVENT.replace("card.created.v1", "invoice.paid.v1");
+
+    assertEquals(List.of(), failures(run(sqsRecord("m-4", other))));
+    assertTrue(queued.isEmpty());
+  }
+
+  @Test
+  void keepsGoingAfterAFailedRecord() throws Exception {
+    assertEquals(List.of("m-5"), failures(run(sqsRecord("m-5", "{}"),
+        sqsRecord("m-6", EVENT))));
+    assertEquals(1, queued.size());
+  }
+
+  private Uni<Void> publish(DeliveryAttempt attempt) {
+    if (queueDown) {
+      return Uni.createFrom().failure(new IllegalStateException("fila fora"));
+    }
+    queued.add(attempt);
+    return Uni.createFrom().voidItem();
+  }
+
+  private ObjectNode sqsRecord(String messageId, String body) {
+    ObjectNode sqsEntry = json.createObjectNode();
+    sqsEntry.put("messageId", messageId);
+    sqsEntry.put("body", body);
+    return sqsEntry;
+  }
+
+  private JsonNode run(ObjectNode... records) throws Exception {
+    ArrayNode array = json.createArrayNode();
+    for (ObjectNode sqsEntry : records) {
+      array.add(sqsEntry);
+    }
+    ObjectNode batch = json.createObjectNode();
+    batch.set("Records", array);
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+    handler.handleRequest(new ByteArrayInputStream(
+        json.writeValueAsBytes(batch)), out, null);
+    return json.readTree(out.toString(StandardCharsets.UTF_8));
+  }
+
+  private static List<String> failures(JsonNode response) {
+    List<String> ids = new ArrayList<>();
+    response.path("batchItemFailures")
+        .forEach(item -> ids.add(item.path("itemIdentifier").asText()));
+    return ids;
+  }
+}

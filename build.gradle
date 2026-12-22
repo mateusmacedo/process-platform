@@ -42,7 +42,7 @@ subprojects {
   apply plugin: 'java-library'
   apply plugin: 'com.diffplug.spotless'
 
-  group = 'dev.playground'
+  group = 'dev.processplatform'
   version = '0.1.0-SNAPSHOT'
 
   repositories {
@@ -91,7 +91,7 @@ subprojects {
       enabled = coverage
       // WHY: sem o filtro, o agente instrumenta também o Quarkus e as
       // dependências.
-      includes = ['dev.playground.*']
+      includes = ['dev.processplatform.*']
     }
     if (coverage) {
       finalizedBy 'jacocoTestReport', 'jacocoTestCoverageVerification'

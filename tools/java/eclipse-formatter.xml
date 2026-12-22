@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!-- Formatação do Java, lida pelo Spotless e pelo editor (java.format.settings.url); o resto segue o padrão do Eclipse. -->
 <profiles version="23">
-  <profile kind="CodeFormatterProfile" name="playground" version="23">
+  <profile kind="CodeFormatterProfile" name="process-platform" version="23">
     <setting id="org.eclipse.jdt.core.formatter.tabulation.char" value="space"/>
     <setting id="org.eclipse.jdt.core.formatter.tabulation.size" value="2"/>
     <setting id="org.eclipse.jdt.core.formatter.indentation.size" value="2"/>

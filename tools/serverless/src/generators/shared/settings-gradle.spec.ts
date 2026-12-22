@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { addGradleProjects, type GradleProject } from './settings-gradle.js';
 
-const SETTINGS = "rootProject.name = 'playground'\n\n\n";
+const SETTINGS = "rootProject.name = 'process-platform'\n\n\n";
 
 const ACCESS_PROJECTS: readonly GradleProject[] = [
   { gradleProject: 'access', directory: 'apps/backend/access' },
@@ -24,7 +24,7 @@ describe('addGradleProjects', () => {
 
     expect(tree.read('settings.gradle', 'utf-8')).toBe(
       [
-        "rootProject.name = 'playground'",
+        "rootProject.name = 'process-platform'",
         "include ':access'",
         "project(':access').projectDir =",
         "    file('apps/backend/access')",

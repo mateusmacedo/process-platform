@@ -10,7 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager/types"
 )
 
-const testPrefix = "playground/local/process/connections/"
+const testPrefix = "process-platform/local/process/connections/"
 
 type fakeClient struct {
 	names       []string

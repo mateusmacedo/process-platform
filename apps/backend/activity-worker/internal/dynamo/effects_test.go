@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	testTable = "playground-local-activity-worker"
+	testTable = "process-platform-local-activity-worker"
 	testKey   = "ws/run/act/1"
 )
 

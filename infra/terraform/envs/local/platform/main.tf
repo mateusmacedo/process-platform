@@ -1,8 +1,8 @@
 locals {
-  name = "playground-local"
+  name = "process-platform-local"
 
   tags = {
-    app        = "playground"
+    app        = "process-platform"
     stage      = "local"
     layer      = "platform"
     managed-by = "terraform"
@@ -24,7 +24,7 @@ module "network" {
 module "ecr" {
   source = "../../../modules/ecr"
 
-  repositories = toset([for svc in var.container_services : "playground-${svc}"])
+  repositories = toset([for svc in var.container_services : "process-platform-${svc}"])
   force_delete = true
 }
 
@@ -45,7 +45,7 @@ resource "tls_self_signed_cert" "alb" {
 
   subject {
     common_name  = "localhost"
-    organization = "playground"
+    organization = "process-platform"
   }
 }
 
@@ -200,9 +200,9 @@ module "contract" {
     },
     merge([
       for svc in var.container_services : {
-        "${svc}/ecr-repository/name" = module.ecr.repositories["playground-${svc}"].name
-        "${svc}/ecr-repository/arn"  = module.ecr.repositories["playground-${svc}"].arn
-        "${svc}/ecr-repository/url"  = module.ecr.repositories["playground-${svc}"].url
+        "${svc}/ecr-repository/name" = module.ecr.repositories["process-platform-${svc}"].name
+        "${svc}/ecr-repository/arn"  = module.ecr.repositories["process-platform-${svc}"].arn
+        "${svc}/ecr-repository/url"  = module.ecr.repositories["process-platform-${svc}"].url
       }
     ]...),
     var.enable_eks ? {

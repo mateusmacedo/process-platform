@@ -11,34 +11,34 @@ mock_provider "aws" {
 
 variables {
   name               = "backoffice"
-  cluster_arn        = "arn:aws:ecs:us-east-1:000000000000:cluster/playground-local"
+  cluster_arn        = "arn:aws:ecs:us-east-1:000000000000:cluster/process-platform-local"
   vpc_id             = "vpc-123"
   subnet_ids         = ["subnet-1", "subnet-2"]
   security_group_ids = ["sg-1"]
-  image              = "000000000000.dkr.ecr.us-east-1.localhost:4566/playground-backoffice-dev:24-bookworm-slim-57701ab7c5e9"
-  ecr_repository_arn = "arn:aws:ecr:us-east-1:000000000000:repository/playground-backoffice-dev"
-  host_path          = "/home/dev/playground"
+  image              = "000000000000.dkr.ecr.us-east-1.localhost:4566/process-platform-backoffice-dev:24-bookworm-slim-57701ab7c5e9"
+  ecr_repository_arn = "arn:aws:ecr:us-east-1:000000000000:repository/process-platform-backoffice-dev"
+  host_path          = "/home/dev/process-platform"
   working_directory  = "apps/frontend/backoffice"
   user               = "1000:1000"
   command            = ["node_modules/.bin/next", "dev", "-H", "0.0.0.0"]
-  environment        = { BFF_URL = "http://backoffice-bff.local.playground.internal:8080" }
+  environment        = { BFF_URL = "http://backoffice-bff.local.process-platform.internal:8080" }
 }
 
 run "mounts_the_host_workspace" {
   command = plan
 
   assert {
-    condition     = one(aws_ecs_task_definition.this.volume).host_path == "/home/dev/playground"
+    condition     = one(aws_ecs_task_definition.this.volume).host_path == "/home/dev/process-platform"
     error_message = "A tarefa monta o repositório do host."
   }
 
   assert {
-    condition     = jsondecode(aws_ecs_task_definition.this.container_definitions)[0].mountPoints[0].containerPath == "/home/dev/playground"
+    condition     = jsondecode(aws_ecs_task_definition.this.container_definitions)[0].mountPoints[0].containerPath == "/home/dev/process-platform"
     error_message = "O repositório fica no mesmo caminho dentro do container."
   }
 
   assert {
-    condition     = jsondecode(aws_ecs_task_definition.this.container_definitions)[0].workingDirectory == "/home/dev/playground/apps/frontend/backoffice"
+    condition     = jsondecode(aws_ecs_task_definition.this.container_definitions)[0].workingDirectory == "/home/dev/process-platform/apps/frontend/backoffice"
     error_message = "O servidor roda na pasta do projeto."
   }
 
@@ -76,7 +76,7 @@ run "refuses_a_relative_host_path" {
   command = plan
 
   variables {
-    host_path = "playground"
+    host_path = "process-platform"
   }
 
   expect_failures = [var.host_path]

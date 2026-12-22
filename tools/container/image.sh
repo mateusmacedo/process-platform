@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Build e push no ECR do Floci das imagens dos serviços, e o
 # espelho de imagens de terceiros fixadas por digest.
-# Imagem: playground/<projeto>:<tag>, com a tag de image-tag.sh (ADR 0008).
-# Repositório no ECR: playground-<projeto>, criado pelo Terraform.
+# Imagem: process-platform/<projeto>:<tag>, com a tag de image-tag.sh (ADR 0008).
+# Repositório no ECR: process-platform-<projeto>, criado pelo Terraform.
 
 set -euo pipefail
 
-readonly IMAGE_NAMESPACE="playground"
+readonly IMAGE_NAMESPACE="process-platform"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 

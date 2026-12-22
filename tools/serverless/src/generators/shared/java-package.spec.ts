@@ -6,12 +6,12 @@ describe('resolveJavaPackage', () => {
   it('junta o pacote base ao nome do serviço sem hífens', () => {
     const javaPackage = resolveJavaPackage({
       serviceName: 'order-events',
-      basePackage: 'dev.playground',
+      basePackage: 'dev.processplatform',
     });
 
     expect(javaPackage).toEqual({
-      name: 'dev.playground.orderevents',
-      path: 'dev/playground/orderevents',
+      name: 'dev.processplatform.orderevents',
+      path: 'dev/processplatform/orderevents',
     });
   });
 
@@ -23,7 +23,10 @@ describe('resolveJavaPackage', () => {
 
   it('recusa nome de serviço que é palavra reservada', () => {
     expect(() =>
-      resolveJavaPackage({ serviceName: 'new', basePackage: 'dev.playground' }),
+      resolveJavaPackage({
+        serviceName: 'new',
+        basePackage: 'dev.processplatform',
+      }),
     ).toThrow('"new" é palavra reservada do Java');
   });
 
@@ -38,12 +41,12 @@ describe('resolveLibJavaPackage', () => {
   it('transforma cada palavra do nome da lib num segmento do pacote', () => {
     const javaPackage = resolveLibJavaPackage({
       libName: 'rest-errors',
-      basePackage: 'dev.playground',
+      basePackage: 'dev.processplatform',
     });
 
     expect(javaPackage).toEqual({
-      name: 'dev.playground.rest.errors',
-      path: 'dev/playground/rest/errors',
+      name: 'dev.processplatform.rest.errors',
+      path: 'dev/processplatform/rest/errors',
     });
   });
 
@@ -51,7 +54,7 @@ describe('resolveLibJavaPackage', () => {
     'recusa o nome de lib "%s", que não vira pacote Java',
     (libName) => {
       expect(() =>
-        resolveLibJavaPackage({ libName, basePackage: 'dev.playground' }),
+        resolveLibJavaPackage({ libName, basePackage: 'dev.processplatform' }),
       ).toThrow(`Nome de lib inválido "${libName}"`);
     },
   );
@@ -60,7 +63,7 @@ describe('resolveLibJavaPackage', () => {
     expect(() =>
       resolveLibJavaPackage({
         libName: 'rest-default',
-        basePackage: 'dev.playground',
+        basePackage: 'dev.processplatform',
       }),
     ).toThrow('"default" é palavra reservada do Java');
   });

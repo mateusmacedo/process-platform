@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:card.run-swap-requested.v1",
+  "$id": "urn:process-platform:contracts:card.run-swap-requested.v1",
   "title": "card.run-swap-requested.v1",
   "description": "Comando do run para o board: trocar a execução que tem a reserva do cartão pela execução nova da migração. O board só troca se a reserva ainda for da execução antiga e se o cartão tem coluna para cada marco que a versão de destino exige; a resposta é o card.run-swapped.v1.",
   "type": "object",

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:card.create-requested.v1",
+  "$id": "urn:process-platform:contracts:card.create-requested.v1",
   "title": "card.create-requested.v1",
   "description": "Comando da integração para o board: criar um cartão numa coluna do quadro, a pedido de um sistema de fora que chamou a entrada externa. A chave de idempotência é integrationId:senderKey, e a repetição com a mesma chave não cria outro cartão.",
   "type": "object",

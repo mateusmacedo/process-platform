@@ -31,7 +31,7 @@ vi.mock('../shared/biome-format.js', () => ({
   biomeFormatTask: vi.fn(() => vi.fn()),
 }));
 
-const SETTINGS = `rootProject.name = 'playground'
+const SETTINGS = `rootProject.name = 'process-platform'
 
 include ':access'
 project(':access').projectDir =
@@ -39,8 +39,8 @@ project(':access').projectDir =
 `;
 
 const ROOT = 'packages/rest-errors';
-const MAIN_PACKAGE = `${ROOT}/src/main/java/dev/playground/rest/errors`;
-const TEST_PACKAGE = `${ROOT}/src/test/java/dev/playground/rest/errors`;
+const MAIN_PACKAGE = `${ROOT}/src/main/java/dev/processplatform/rest/errors`;
+const TEST_PACKAGE = `${ROOT}/src/test/java/dev/processplatform/rest/errors`;
 
 describe('libJavaGenerator', () => {
   let tree: Tree;
@@ -86,13 +86,13 @@ describe('libJavaGenerator', () => {
     await generate();
 
     expect(read(`${MAIN_PACKAGE}/Greeter.java`)).toContain(
-      'package dev.playground.rest.errors;',
+      'package dev.processplatform.rest.errors;',
     );
     expect(read(`${MAIN_PACKAGE}/Greeter.java`)).toContain(
       '"Olá de rest-errors"',
     );
     expect(read(`${TEST_PACKAGE}/GreeterTest.java`)).toContain(
-      'package dev.playground.rest.errors;',
+      'package dev.processplatform.rest.errors;',
     );
   });
 

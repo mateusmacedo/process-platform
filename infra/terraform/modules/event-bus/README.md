@@ -6,7 +6,7 @@ Barramento EventBridge da camada de dados (L2), com uma regra por tipo de mensag
 module "domain_bus" {
   source = "../../../modules/event-bus"
 
-  name = "playground-local-domain"
+  name = "process-platform-local-domain"
   rules = {
     "run.start-requested.v1" = {
       targets = { "run-inbox" = module.run_inbox.arn }

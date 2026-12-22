@@ -7,7 +7,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$SCRIPT_DIR/_common.sh"
 
 # NOTE: o mesmo valor do ses_sender_address do infra-local-platform (SSM).
-readonly SES_SENDER_ADDRESS="no-reply@playground.local"
+readonly SES_SENDER_ADDRESS="no-reply@process-platform.local"
 
 # WHY: só a identidade de endereço envia no Floci; a que já existe (modo
 # persistente) conta como verificada, para o seed ser idempotente.

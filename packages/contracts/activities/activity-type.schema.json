@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:activity-type",
+  "$id": "urn:process-platform:contracts:activity-type",
   "title": "Tipo de atividade",
   "description": "Uma versão imutável de uma atividade automática (ADR 0044): nome, versão, categoria, tipo de conexão aceito, prazo, heartbeat, política de tentativa e os esquemas de entrada e de saída, no recorte do ADR 0035. Versão nova é arquivo novo.",
   "type": "object",

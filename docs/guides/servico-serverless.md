@@ -90,7 +90,7 @@ Rode primeiro com `--dry-run` para ver o que será criado. O serviço nasce em `
 | `--queue`           | `external`            | Só no tipo `sqs`: quem é dono da fila. `external` (padrão): o serviço só declara o gatilho e lê o ARN e a URL do SSM. `owned`: o `serverless.yml` cria a fila e a DLQ.                                                                                                                                                                                                                                                                            |
 | `--queueParam`      | `<serviço>/queue`     | Só no tipo `sqs` com `--queue=external`: `<domínio>/<recurso>` do contrato SSM da fila. Ex.: `shared/sample-events-queue`.                                                                                                                                                                                                                                                                                                                        |
 
-Só no `service-go`: `--goVersion` (padrão `1.26`), `--architecture` (`arm64` ou `amd64`, padrão `arm64`), `--modulePath` e `--skipGoModTidy`; no tipo `worker`, `--architecture`, `--memorySize` e `--timeout` são aceitas e ignoradas, porque não há função. Só no `service-java`: `--basePackage` (padrão `dev.playground`; o serviço fica em `<pacote base>.<nome sem hífens>`, e o consumidor do stream, em `<pacote base>.<cada palavra do nome>`) e `--skipGradle`; no `dynamodb-stream`, também `--service` (obrigatória: o serviço Java cujo `<serviço>-core` a aplicação usa; o nome precisa começar por `<serviço>-`) e `--streamParam` (padrão `<serviço>/table`: `<domínio>/<recurso>` da tabela no contrato SSM, com `name`, `arn` e `stream-arn`).
+Só no `service-go`: `--goVersion` (padrão `1.26`), `--architecture` (`arm64` ou `amd64`, padrão `arm64`), `--modulePath` e `--skipGoModTidy`; no tipo `worker`, `--architecture`, `--memorySize` e `--timeout` são aceitas e ignoradas, porque não há função. Só no `service-java`: `--basePackage` (padrão `dev.processplatform`; o serviço fica em `<pacote base>.<nome sem hífens>`, e o consumidor do stream, em `<pacote base>.<cada palavra do nome>`) e `--skipGradle`; no `dynamodb-stream`, também `--service` (obrigatória: o serviço Java cujo `<serviço>-core` a aplicação usa; o nome precisa começar por `<serviço>-`) e `--streamParam` (padrão `<serviço>/table`: `<domínio>/<recurso>` da tabela no contrato SSM, com `name`, `arn` e `stream-arn`).
 
 O gerador adiciona o `serverless` ao `package.json` da raiz, exceto no tipo `worker`, que não usa o Serverless Framework. Depois de gerar, rode:
 
@@ -136,7 +136,7 @@ Os targets de deploy para ECS, EKS e EC2 **ainda não existem**.
 
 **A fila do tipo `sqs`**, pela [regra de dono do ADR 0004](../adr/0004-serverless-e-terraform.md#2-regra-de-dono-aplicada-em-ordem):
 
-- **`external` (padrão)**: a fila e a redrive policy são do **Terraform** (ou, no Floci, do bootstrap). O serviço só declara o gatilho e lê `${ssm:/playground/${sls:stage}/${aws:region}/<serviço>/queue/arn}` e `.../queue/url`. O **deploy falha se o contrato não existir** no SSM, e o `remove` **preserva a fila** e as mensagens.
+- **`external` (padrão)**: a fila e a redrive policy são do **Terraform** (ou, no Floci, do bootstrap). O serviço só declara o gatilho e lê `${ssm:/process-platform/${sls:stage}/${aws:region}/<serviço>/queue/arn}` e `.../queue/url`. O **deploy falha se o contrato não existir** no SSM, e o `remove` **preserva a fila** e as mensagens.
 - **`owned`**: o `serverless.yml` cria a fila e a DLQ. **Só serve para fila descartável de um único consumidor**, porque o `remove` apaga a fila e as mensagens pendentes.
 - **`--queueParam=<domínio>/<recurso>`** troca o contrato lido. Para consumir a fila compartilhada que o bootstrap do Floci semeia: `--queueParam=shared/sample-events-queue`.
 
@@ -169,7 +169,7 @@ O serviço são **dois projetos Gradle**, que viram dois projetos do Nx:
 - `access-core` (pasta `core/`): o domínio e os casos de uso em **Java puro**, **sem Quarkus no classpath**. É o que impede o núcleo de depender do runtime: o compilador barra o import.
 - `access` (pasta `src/`): a aplicação Quarkus. Os recursos JAX-RS de `adapters/in/rest` traduzem a requisição e chamam os casos de uso; `config/UseCases` os entrega ao CDI.
 
-O nome do projeto Gradle vira o nome do projeto no Nx, e a aplicação fica **na mesma pasta do `serverless.yml`**, para os targets do Gradle e os do plugin serverless caírem no mesmo projeto. O `@nx/gradle` também cria um projeto `playground`, que é a raiz do build Gradle e não tem código de serviço.
+O nome do projeto Gradle vira o nome do projeto no Nx, e a aplicação fica **na mesma pasta do `serverless.yml`**, para os targets do Gradle e os do plugin serverless caírem no mesmo projeto. O `@nx/gradle` também cria um projeto `process-platform`, que é a raiz do build Gradle e não tem código de serviço.
 
 ### Targets
 
@@ -186,7 +186,7 @@ Detalhes que costumam surpreender:
 - **`buildTargetName` do `@nx/gradle` não tem efeito.** Com o `dev.nx.gradle.project-graph` 0.1.26, só `testTargetName`, `ciTestTargetName` e `targetNamePrefix` funcionam, mesmo a documentação do Nx dizendo o contrário. O `targetNamePrefix` vale para **todos** os targets, então não o use para "resolver" o nome do `build`. Por isso o `nx.json` declara só `ciTestTargetName: "test-ci"` para o `@nx/gradle`: a entrada `buildTargetName` foi removida.
 - **Entradas dos targets do Gradle.** Eles têm como `inputs` o `settings.gradle`, o `build.gradle` da raiz e o do projeto (via `targetDefaults` com `filter.plugin: "@nx/gradle"`), e o input `production` exclui `src/test/**`. O `sharedGlobals` **não** alcança os targets do Gradle.
 - **Grafo e JDK.** O grafo do Nx chama o `./gradlew`, que precisa de JDK 17 ou superior (o projeto usa 21). A **primeira** carga do grafo leva cerca de 27 s; as seguintes, cerca de 3 s, com cache.
-- **Projetos que entram no grafo**: `access`, `access-core` (no Gradle o caminho é `:access-core`) e `playground`, a raiz do build, sem targets úteis. Em commit que mexe só na raiz do Gradle, o scope do commitlint é **`workspace`**: o `playground` não é aceito como scope.
+- **Projetos que entram no grafo**: `access`, `access-core` (no Gradle o caminho é `:access-core`) e `process-platform`, a raiz do build, sem targets úteis. Em commit que mexe só na raiz do Gradle, o scope do commitlint é **`workspace`**: o projeto `process-platform` não é aceito como scope.
 
 ### Configurations do `build`
 
@@ -216,7 +216,7 @@ A extensão de Lambda troca, no build, o servidor HTTP pelo loop de eventos da L
 
 Esse jar não roda no host: o serviço sobe no Floci, pelo deploy (`pnpm nx deploy access`) ou, no caso de um `worker`, pela imagem no ECR do Floci ([ADR 0050](../adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)).
 
-O contrato de execução do [ADR 0008](../adr/0008-adapters-de-runtime.md) vale aqui: `PORT` (padrão `8080`), health em **`/health`** (com `/health/live` e `/health/ready`, pelo `quarkus-smallrye-health`), log em **JSON** no stdout e `SIGTERM` esperando até 10 s pelas requisições em andamento. As rotas de negócio (`/me`, `/workspaces` e as demais do README) pedem o access token e as variáveis de ambiente do serviço. O nível de log vem de `LOG_LEVEL`, lido do SSM em `/playground/<stage>/<região>/access/config/log-level`.
+O contrato de execução do [ADR 0008](../adr/0008-adapters-de-runtime.md) vale aqui: `PORT` (padrão `8080`), health em **`/health`** (com `/health/live` e `/health/ready`, pelo `quarkus-smallrye-health`), log em **JSON** no stdout e `SIGTERM` esperando até 10 s pelas requisições em andamento. As rotas de negócio (`/me`, `/workspaces` e as demais do README) pedem o access token e as variáveis de ambiente do serviço. O nível de log vem de `LOG_LEVEL`, lido do SSM em `/process-platform/<stage>/<região>/access/config/log-level`.
 
 ### Comandos
 
@@ -351,7 +351,7 @@ Proteções do plugin:
 Todo parâmetro segue a convenção de **três segmentos** depois da região:
 
 ```text
-/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>
+/process-platform/<stage>/<região>/<domínio>/<recurso>/<atributo>
 ```
 
 Para a configuração própria de um serviço, o `<domínio>` é o nome do serviço, o `<recurso>` é `config` e o `<atributo>` é o nome da chave. Os templates dos generators e os serviços já seguem essa forma: o serviço lê com um valor padrão no próprio `serverless.yml`.
@@ -359,24 +359,24 @@ Para a configuração própria de um serviço, o `<domínio>` é o nome do servi
 ```yaml
 provider:
   environment:
-    LOG_LEVEL: ${ssm:/playground/${sls:stage}/${aws:region}/backoffice-bff/config/log-level, 'info'}
+    LOG_LEVEL: ${ssm:/process-platform/${sls:stage}/${aws:region}/backoffice-bff/config/log-level, 'info'}
 ```
 
 No Floci, para trocar o valor:
 
 ```bash
 aws ssm put-parameter \
-  --name /playground/local/us-east-1/backoffice-bff/config/log-level \
+  --name /process-platform/local/us-east-1/backoffice-bff/config/log-level \
   --type String --value debug --overwrite
 ```
 
-O prefixo `/playground/<stage>/<região>/` e os três segmentos são os mesmos dos parâmetros que o bootstrap do Floci publica (por exemplo `/playground/local/us-east-1/backoffice/app/name`). Os recursos compartilhados que o bootstrap semeia, como a fila `shared/sample-events-queue`, estão na tabela [Parâmetros SSM publicados](../../infra/local/README.md#parâmetros-ssm-publicados) e no [guia do Floci](../onboarding/local-aws-floci.md#parâmetros-ssm-que-o-bootstrap-publica). Veja também a [convenção](../onboarding/local-aws-floci.md#convenção-dos-parâmetros-ssm).
+O prefixo `/process-platform/<stage>/<região>/` e os três segmentos são os mesmos dos parâmetros que o bootstrap do Floci publica (por exemplo `/process-platform/local/us-east-1/backoffice/app/name`). Os recursos compartilhados que o bootstrap semeia, como a fila `shared/sample-events-queue`, estão na tabela [Parâmetros SSM publicados](../../infra/local/README.md#parâmetros-ssm-publicados) e no [guia do Floci](../onboarding/local-aws-floci.md#parâmetros-ssm-que-o-bootstrap-publica). Veja também a [convenção](../onboarding/local-aws-floci.md#convenção-dos-parâmetros-ssm).
 
 ### O contrato com o Terraform
 
 A divisão de donos está no [ADR 0004](../adr/0004-serverless-e-terraform.md). Para quem escreve um `serverless.yml`, o que importa é:
 
-- **Leia** o que o Terraform criou **só pelo SSM**, com `${ssm:/playground/${sls:stage}/${aws:region}/...}`. Não use `${terraform:outputs}` (não lê state local) nem leia o state do outro lado.
+- **Leia** o que o Terraform criou **só pelo SSM**, com `${ssm:/process-platform/${sls:stage}/${aws:region}/...}`. Não use `${terraform:outputs}` (não lê state local) nem leia o state do outro lado.
 - **Publique** a URL da API e os ARNs que outras camadas precisam como `AWS::SSM::Parameter` em `resources`, para a camada edge do Terraform consumir. Os generators ainda **não** geram esse recurso: é **a implementar**. A referência é o `access`, que publica `access/api/base-url` e `access/api/id` para o BFF do painel.
 - **Não declare** em `resources` o que o Terraform é dono: tabelas, buckets, user pools, filas compartilhadas, rede, IAM base, domínio, CloudFront, WAF.
 - Cada serviço tem **uma** HTTP API própria. Um API Gateway único e compartilhado foi rejeitado, porque acopla os deploys de serviços diferentes.

@@ -18,8 +18,8 @@ Worker do serviço `<%= ownerService %>`, em Java 21 com Quarkus: uma aplicaçã
 ```bash
 pnpm nx test <%= serviceName %>
 pnpm nx spotlessCheck <%= serviceName %>
-pnpm nx docker:build <%= serviceName %>       # imagem playground/<%= serviceName %>:<tag>
-pnpm nx docker:push-floci <%= serviceName %>  # publica no ECR do Floci (playground-<%= serviceName %>)
+pnpm nx docker:build <%= serviceName %>       # imagem process-platform/<%= serviceName %>:<tag>
+pnpm nx docker:push-floci <%= serviceName %>  # publica no ECR do Floci (process-platform-<%= serviceName %>)
 pnpm nx docker:run <%= serviceName %>         # publica a imagem e aplica o env services: o worker sobe no Floci
 ```
 

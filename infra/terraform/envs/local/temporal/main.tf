@@ -1,12 +1,12 @@
 locals {
   tags = {
-    app        = "playground"
+    app        = "process-platform"
     stage      = "local"
     layer      = "services"
     managed-by = "terraform"
   }
 
-  ssm_prefix = "/playground/local/${var.region}"
+  ssm_prefix = "/process-platform/local/${var.region}"
 
   required_parameters = toset([
     "platform/public-subnets/ids",

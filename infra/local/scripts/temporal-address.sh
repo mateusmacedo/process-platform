@@ -25,7 +25,7 @@ floci_aws() {
     --endpoint-url "${endpoint}" --region "${region}" --output text "$@"
 }
 
-# WHY: o Floci não autentica, e qualquer container da rede playground-floci grava
+# WHY: o Floci não autentica, e qualquer container da rede process-platform-floci grava
 # no SSM e no Cloud Map; o que vem de lá só entra num comando depois de casar com
 # o formato esperado, e o IP e a porta chegam ao bash -c como argumentos.
 readonly dns_label='[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
@@ -48,7 +48,7 @@ first_reachable() {
   return 1
 }
 
-address="$(floci_aws ssm get-parameter --name "/playground/local/${region}/temporal/frontend/address" \
+address="$(floci_aws ssm get-parameter --name "/process-platform/local/${region}/temporal/frontend/address" \
   --query Parameter.Value)" ||
   die "sem temporal/frontend/address no SSM; aplique o infra-local-temporal (pnpm nx run infra-local:local:provision)"
 host="${address%:*}"

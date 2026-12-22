@@ -1,15 +1,15 @@
 locals {
-  name = "playground-local"
+  name = "process-platform-local"
 
   # NOTE: prefixo dos segredos das conexões do process (ADR 0044). O process os
   # cria, troca e apaga no Secrets Manager, e o activity-worker só os lê; os
   # dois alcançam só segredos com este prefixo, pelo ARN curinga do contrato.
-  connections_secret_prefix = "playground/local/process/connections/"
+  connections_secret_prefix = "process-platform/local/process/connections/"
 
   # NOTE: prefixo dos segredos de assinatura dos webhooks do integration (ADR
   # 0048). O serviço os cria, troca e apaga no Secrets Manager em tempo de
   # execução; o ARN curinga deste prefixo vai ao SSM, como o das conexões.
-  webhooks_secret_prefix = "playground/local/integration/webhooks/"
+  webhooks_secret_prefix = "process-platform/local/integration/webhooks/"
 
   # NOTE: o registro de mudanças do workspace (ADR 0045), o mesmo nas tabelas
   # do board, do run e do task: a lib outbox grava as chaves em todo item da
@@ -37,7 +37,7 @@ locals {
   }
 
   tags = {
-    app        = "playground"
+    app        = "process-platform"
     stage      = "local"
     layer      = "data"
     managed-by = "terraform"
@@ -351,7 +351,7 @@ data "aws_ssm_parameter" "platform" {
     "platform/temporal-security-group/id",
   ])
 
-  name = "/playground/local/${var.region}/${each.key}"
+  name = "/process-platform/local/${var.region}/${each.key}"
 }
 
 # Banco do servidor do Temporal (ADR 0029): o servidor cria nele os bancos

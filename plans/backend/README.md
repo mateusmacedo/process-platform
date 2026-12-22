@@ -174,7 +174,7 @@ Cada uma com a recomendação e a entrega que ela bloqueia. O detalhe e os trade
 - Uma entrega por vez, de ponta a ponta, com a tela: API, rota no BFF e página na mesma entrega (`.agents/rules/frontend-delivery.md`).
 - API por comandos: toda escrita é um comando sobre um recurso (ex.: `POST /v1/cards/{id}/moves`), com `Idempotency-Key`, e edição de atributo com `If-Match`; o painel deixa de gravar o documento inteiro (entrega 01).
 - O painel fala com serviços só pelo BFF, e nenhuma tela abre sem sessão (`.agents/rules/login-required.md`, ADR 0023).
-- Um dono por recurso (Terraform ou Serverless) e contrato só pelo SSM canônico `/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>` (`AGENTS.md` da raiz, ADR 0004 e ADR 0009).
+- Um dono por recurso (Terraform ou Serverless) e contrato só pelo SSM canônico `/process-platform/<stage>/<região>/<domínio>/<recurso>/<atributo>` (`AGENTS.md` da raiz, ADR 0004 e ADR 0009).
 - Decisão de arquitetura vira ADR em `docs/adr/` junto da mudança (`.agents/rules/process-enforcement.md`).
 - Dependência nova é apresentada antes de adotar, com evidência conferida (`.agents/rules/process-enforcement.md`), e entra com os locks e o `gradle/verification-metadata.xml` (`apps/backend/.agents/rules/services-java.md`).
 - Pacotes por contexto e camada hexagonal, um caso de uso por classe com `execute`, Mutiny onde há I/O (`services-java.md`, ADR 0022).

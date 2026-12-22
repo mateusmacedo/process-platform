@@ -7,7 +7,7 @@ set -euo pipefail
 
 repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 readonly repo_root
-readonly namespace="${TEMPORAL_NAMESPACE:-playground-local}"
+readonly namespace="${TEMPORAL_NAMESPACE:-process-platform-local}"
 readonly deployment=run-worker
 readonly wait_seconds="${PROMOTE_WAIT_SECONDS:-180}"
 build_id="${IMAGE_TAG:-$(bash "${repo_root}/tools/container/image-tag.sh")}"

@@ -46,7 +46,7 @@ custom:
     language: java
     type: http
     gradleProject: process
-  ssm: /playground/${sls:stage}/${aws:region}
+  ssm: /process-platform/${sls:stage}/${aws:region}
 
 # WHY: a arquitetura padrão é x86_64 porque o native-image não faz
 # cross-compile: o executável tem a arquitetura da máquina do build.

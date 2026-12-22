@@ -11,7 +11,7 @@ import (
 // CloudWatch no stdout, ao lado do log; a CloudWatch Logs extrai as métricas
 // da linha, sem SDK nem chamada à API.
 const (
-	metricsNamespace = "Playground"
+	metricsNamespace = "ProcessPlatform"
 	metricsService   = "backoffice-bff"
 	serviceDimension = "Service"
 )

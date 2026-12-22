@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:run.external-signal-requested.v1",
+  "$id": "urn:process-platform:contracts:run.external-signal-requested.v1",
   "title": "run.external-signal-requested.v1",
   "description": "Comando do integration para o run: um sistema de fora mandou um sinal para a espera por evento de uma execução, pela integração de entrada (ADR 0048). O run-worker entrega o sinal à ativação única que espera aquele evento, de forma idempotente pela chave integrationId:senderKey.",
   "type": "object",

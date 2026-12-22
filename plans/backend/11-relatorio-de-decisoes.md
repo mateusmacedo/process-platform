@@ -167,7 +167,7 @@ Relatório da entrega 11, aberto em 19/12/2026, às 09:42, no formato do [relat�
 - **Opções**: (a) depois de `EXECUTIONS_MANAGE`, agrupada com as de execuções; (b) no fim do enum, depois de `TASKS_COMPLETE`, para não deslocar a ordem existente.
 - **Escolhida**: (a).
 - **Por quê**: o catálogo é agrupado por recurso e a lista de `GET /permissions` segue a ordem do enum; a permissão é do mesmo recurso. A ordem não é persistida (a gravação usa `code`, lido por `fromCode`), então o deslocamento não quebra dado.
-- **Fonte**: `apps/backend/access/core/src/main/java/dev/playground/access/core/domain/model/Permission.java`.
+- **Fonte**: `apps/backend/access/core/src/main/java/dev/processplatform/access/core/domain/model/Permission.java`.
 
 #### Sem backfill nem migração para workspaces existentes
 
@@ -251,7 +251,7 @@ Relatório da entrega 11, aberto em 19/12/2026, às 09:42, no formato do [relat�
 - **Opções**: 1) sem esquema, como os comandos internos `run.pause-requested.v1` etc., acrescentado ao `Set` de `OutboxItem.java`; 2) criar esquema.
 - **Escolhida**: 1.
 - **Por quê**: o plano pede o comando interno sem schema; o `Messages.withSchemasAndCommands` aceita comando sem esquema para o próprio serviço.
-- **Fonte**: `packages/run-persistence/src/main/java/dev/playground/run/persistence/OutboxItem.java:38-42`.
+- **Fonte**: `packages/run-persistence/src/main/java/dev/processplatform/run/persistence/OutboxItem.java:38-42`.
 
 #### Lacuna do teste do OutboxItem
 
@@ -267,7 +267,7 @@ Relatório da entrega 11, aberto em 19/12/2026, às 09:42, no formato do [relat�
 - **Opções**: 1) não ajustar; 2) acrescentar asserção dos tipos novos.
 - **Escolhida**: 1.
 - **Por quê**: o teste só usa `run.start-requested.v1` e `card.moved.v1`; a contagem de esquemas está em `ContractSchemasTest`, que lê o classpath e não fixa a contagem.
-- **Fonte**: `packages/outbox/src/test/java/dev/playground/outbox/MessagesTest.java`.
+- **Fonte**: `packages/outbox/src/test/java/dev/processplatform/outbox/MessagesTest.java`.
 
 #### Posição das linhas em message_destinations
 
@@ -462,7 +462,7 @@ Relatório da entrega 11, aberto em 19/12/2026, às 09:42, no formato do [relat�
 
 - **Escolhida**: 2.
 - **Por quê**: o `run` espera resposta em toda troca (lev-consumidores, item 2 e item 2 da sequência do relatório); a recusa tem de ter a revisão que o cartão já tinha (contrato `aggregateVersion`: "na recusa, a que ele já tinha"). A opção 3 deixaria a migração sem resposta.
-- **Fonte**: `apps/backend/board/core/src/main/java/dev/playground/board/core/domain/port/out/RunSwapAnswers.java`; `packages/board-persistence/src/main/java/dev/playground/board/persistence/DynamoRunSwapAnswers.java`; `packages/contracts/schemas/card.run-swapped.v1.json` (descrição de `aggregateVersion`); `CommandRecords.java:161` (`commit` com agregado vazio).
+- **Fonte**: `apps/backend/board/core/src/main/java/dev/processplatform/board/core/domain/port/out/RunSwapAnswers.java`; `packages/board-persistence/src/main/java/dev/processplatform/board/persistence/DynamoRunSwapAnswers.java`; `packages/contracts/schemas/card.run-swapped.v1.json` (descrição de `aggregateVersion`); `CommandRecords.java:161` (`commit` com agregado vazio).
 
 #### Revisão do fato de cartão inexistente
 
@@ -474,7 +474,7 @@ Relatório da entrega 11, aberto em 19/12/2026, às 09:42, no formato do [relat�
 
 - **Escolhida**: 2.
 - **Por quê**: o schema de `card.run-swapped.v1` exige `aggregateVersion >= 1`; o cartão não existe, então não há revisão real a informar.
-- **Fonte**: `packages/contracts/schemas/card.run-swapped.v1.json:40-44`; `apps/backend/board/core/src/main/java/dev/playground/board/core/application/service/SwapCardRun.java` (constante `FIRST_REVISION`).
+- **Fonte**: `packages/contracts/schemas/card.run-swapped.v1.json:40-44`; `apps/backend/board/core/src/main/java/dev/processplatform/board/core/application/service/SwapCardRun.java` (constante `FIRST_REVISION`).
 
 #### Espera por vaga da execução antiga
 
@@ -488,7 +488,7 @@ Relatório da entrega 11, aberto em 19/12/2026, às 09:42, no formato do [relat�
 
 - **Escolhida**: 1. Lacuna relatada no retorno para decisão do mantenedor.
 - **Por quê**: o plano (11.1) e a análise do `run` já deixam de migrar execução em espera por vaga; o caso é defensivo. A opção 4 é a correta se o mantenedor quiser o motivo exato.
-- **Fonte**: `apps/backend/board/core/src/main/java/dev/playground/board/core/application/service/SwapCardRun.java` (`waitsForRun`); `CapacityWait.java:14-16`; `lev-consumidores.md` (item 4 dos riscos, risco 4).
+- **Fonte**: `apps/backend/board/core/src/main/java/dev/processplatform/board/core/application/service/SwapCardRun.java` (`waitsForRun`); `CapacityWait.java:14-16`; `lev-consumidores.md` (item 4 dos riscos, risco 4).
 
 #### Checagem de delegação: nos filhos, não no cartão trocado
 
@@ -500,7 +500,7 @@ Relatório da entrega 11, aberto em 19/12/2026, às 09:42, no formato do [relat�
 
 - **Escolhida**: 2.
 - **Por quê**: é onde o elo mora (`ReleaseDelegatedSteps.java`, `StepDelegation.java:10`); o índice de filhos é o caminho já usado pelo encerramento.
-- **Fonte**: `apps/backend/board/core/src/main/java/dev/playground/board/core/application/service/ReleaseDelegatedSteps.java` (`cards.children`); `apps/backend/board/core/src/main/java/dev/playground/board/core/domain/model/StepDelegation.java:10`.
+- **Fonte**: `apps/backend/board/core/src/main/java/dev/processplatform/board/core/application/service/ReleaseDelegatedSteps.java` (`cards.children`); `apps/backend/board/core/src/main/java/dev/processplatform/board/core/domain/model/StepDelegation.java:10`.
 
 #### Campos preservados na reserva trocada
 
@@ -512,7 +512,7 @@ Relatório da entrega 11, aberto em 19/12/2026, às 09:42, no formato do [relat�
 
 - **Escolhida**: 1. `process` vira `ProcessVersionRef(processId do pedido, toVersion)` e `milestoneVersion` zera pelo construtor de 8 argumentos.
 - **Por quê**: o contrato pede manter o vínculo e a `bindingVersion` fixados e zerar a revisão de marcos; os demais campos não mudam de significado.
-- **Fonte**: `apps/backend/board/core/src/main/java/dev/playground/board/core/domain/model/RunReservation.java:14-42`; `CardRunning.java` (`swap`).
+- **Fonte**: `apps/backend/board/core/src/main/java/dev/processplatform/board/core/domain/model/RunReservation.java:14-42`; `CardRunning.java` (`swap`).
 
 #### processId do pedido não é conferido contra o vínculo
 
@@ -544,7 +544,7 @@ Relatório da entrega 11, aberto em 19/12/2026, às 09:42, no formato do [relat�
 
 - **Escolhida**: 1, como pendência registrada.
 - **Por quê**: a mudança no `CommandRecords` é transversal a todos os fatos; o efeito é restrito a um item órfão.
-- **Fonte**: `packages/board-persistence/src/main/java/dev/playground/board/persistence/CommandRecords.java:187-190`.
+- **Fonte**: `packages/board-persistence/src/main/java/dev/processplatform/board/persistence/CommandRecords.java:187-190`.
 
 #### Guardas do run antigo depois da troca cobertas por teste
 
@@ -558,7 +558,7 @@ Relatório da entrega 11, aberto em 19/12/2026, às 09:42, no formato do [relat�
 
 - **Questão**: o stream do `board-consumer` não pode disparar automação com `card.run-swapped.v1`.
 - **Escolhida**: teste `theSwapAnswerOfTheRunMigrationRunsNothing` em `OutboxFactsAutomationTest`, com `swapped` e `refused`, verifica que nem a admissão nem as automações rodam.
-- **Fonte**: `apps/backend/board/consumer/src/main/java/dev/playground/board/consumer/adapters/in/stream/OutboxFacts.java:48-50,96`.
+- **Fonte**: `apps/backend/board/consumer/src/main/java/dev/processplatform/board/consumer/adapters/in/stream/OutboxFacts.java:48-50,96`.
 
 #### Validação executada
 
@@ -712,13 +712,13 @@ Relatório da entrega 11, aberto em 19/12/2026, às 09:42, no formato do [relat�
 - **Opções**: 1) ampliar `ProcessVersions`, o que muda a porta usada pela API. 2) porta nova no `domain/port/out` só para a leitura de grafo da migração. 3) deixar o analisador puro, recebendo `RunLevel` já compilado, e adiar a porta para o 11.10.
 - **Escolhida**: 3 por enquanto. A análise é função pura; a porta de leitura entra no 11.10, em que o caso de uso a usa.
 - **Por quê**: o 11.5 não precisa de I/O. Relatar a lacuna ao team-lead como pendência do 11.10.
-- **Fonte**: `apps/backend/run/core/src/main/java/dev/playground/run/core/domain/port/out/ProcessVersions.java`.
+- **Fonte**: `apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/port/out/ProcessVersions.java`.
   (As demais decisões são acrescentadas abaixo conforme forem tomadas.)
 
 #### Pacote do domínio de migração (convenção do repositório)
 
 - **Questão**: onde os tipos de migração moram, já que o briefing fala em "pacote de migração".
-- **Opções**: 1) pacote novo `dev.playground.run.core.migration`, que quebra o padrão flat de `domain/model`. 2) `domain/model` com prefixo `Migration`, como o resto do núcleo. 3) `application/service`, que não cabe para modelo puro.
+- **Opções**: 1) pacote novo `dev.processplatform.run.core.migration`, que quebra o padrão flat de `domain/model`. 2) `domain/model` com prefixo `Migration`, como o resto do núcleo. 3) `application/service`, que não cabe para modelo puro.
 - **Escolhida**: 2. Portas em `domain/port/out` (`MigrationPlans`, `MigrationRecords`, `MigrationBatches`); fakes em testFixtures (`application/service`, como `InMemoryRuns`).
 - **Por quê**: a convenção do `services-java` manda seguir o pacote existente (`domain/model`, `domain/port/out`, `application/service`); o `RunResume` é package-private, então o analisador fica no mesmo pacote que a sonda.
 - **Fonte**: `apps/backend/.agents/rules/services-java.md` (Pacotes); `apps/backend/run/core/.../domain/model/`.
@@ -877,7 +877,7 @@ Relatório da entrega 11, aberto em 19/12/2026, às 09:42, no formato do [relat�
 - **Opções**: 1) código próprio `MIGRATION_IN_PROGRESS` em `RunError` (409, no grupo `CONFLICT` do `ErrorMapper`); 2) reaproveitar `RUN_PAUSED` ou `CONFLICT`. Ganha da 1: o cliente distingue a migração. Perde: um caso a mais no `switch`.
 - **Escolhida**: 1, conforme a instrução do líder.
 - **Por quê**: o briefing pede o erro novo `RunError.migrationInProgress` (`409 migration_in_progress`).
-- **Fonte**: `apps/backend/run/core/src/main/java/dev/playground/run/core/RunError.java`; `apps/backend/run/src/main/java/dev/playground/run/adapters/in/rest/ErrorMapper.java:33-36`.
+- **Fonte**: `apps/backend/run/core/src/main/java/dev/processplatform/run/core/RunError.java`; `apps/backend/run/src/main/java/dev/processplatform/run/adapters/in/rest/ErrorMapper.java:33-36`.
 
 #### Estado `MIGRATE` pendente sobre `PAUSED`
 
@@ -1049,7 +1049,7 @@ Registro incremental: cada escolha entra aqui no momento em que é feita.
 - **Opções**: 1) deixar a repetição do `eventId` e reenviar mensagem com atraso. Perde: o poller não tem `DelaySeconds` nem dedupe (`InboxPoller.java:205-236`, só entrega à rota; apaga na sucesso; volta pela visibilidade na falha). 2) o condutor é idempotente por estado (cada passo converge), a rota faz um passo curto e responde, e o reconciliador chama o caso de uso direto para avançar os registros parados. Ganha: nenhum atraso de mensagem, a repetição não duplica efeito porque o passo é idempotente. Perde: depende do reconciliador para avançar a espera.
 - **Escolhida**: 2.
 - **Por quê**: o poller não deduplica, então a idempotência precisa estar no estado do registro e nos métodos do `ProcessRun` (`requestMigration`, `abortMigration` devolvem `Change.none` ou o mesmo estado). Não há `DelaySeconds` no código.
-- **Fonte**: `apps/backend/run/worker/src/main/java/dev/playground/run/worker/adapters/in/queue/InboxPoller.java:196-236`; `ProcessRun.java:558-609`.
+- **Fonte**: `apps/backend/run/worker/src/main/java/dev/processplatform/run/worker/adapters/in/queue/InboxPoller.java:196-236`; `ProcessRun.java:558-609`.
 
 #### D3: como o reconciliador acha os registros parados
 
@@ -1201,14 +1201,14 @@ Agente: a1110-rest. Escrito no momento de cada escolha.
 - **Opções**: 1) segundo `@ServerExceptionMapper` com `switch` exaustivo sobre `MigrationError.Code`; 2) traduzir `MigrationError` para `RunError` no caso de uso. Ganha da 1: uma tradução só. Perde: o caso de uso passa a conhecer `RunError`.
 - **Escolhida**: 1. O núcleo de migração segue com o próprio erro tipado; a tradução para HTTP fica no entrypoint, como manda a rule `services-errors`.
 - **Por quê**: a rule diz que o núcleo não conhece status HTTP e o entrypoint traduz; o `RunError` já é o erro do serviço, mas os códigos de migração têm semântica própria do plano.
-- **Fonte**: `apps/backend/run/core/.../domain/model/MigrationError.java:10-19`; `apps/backend/run/src/main/java/dev/playground/run/adapters/in/rest/ErrorMapper.java:22-26`.
+- **Fonte**: `apps/backend/run/core/.../domain/model/MigrationError.java:10-19`; `apps/backend/run/src/main/java/dev/processplatform/run/adapters/in/rest/ErrorMapper.java:22-26`.
 
 #### Códigos novos no RunError: run_not_migratable (409), precondition_failed (412), precondition_required (428)
 
 - **Questão**: quais códigos do run entram para `If-Match`, `428` e a execução que a análise não migra.
 - **Opções**: 1) acrescentar no `RunError` no molde do `board` (`PRECONDITION_FAILED` 412, `PRECONDITION_REQUIRED` 428); 2) códigos só de migração no `MigrationError`. Ganha da 1: o `ErrorMapper` do `run` já é o ponto único do corpo de erro e o `board` usa o mesmo molde. Perde: o `RunError.Code` cresce.
 - **Escolhida**: 1, conforme o plano (11.10: "acrescente-os no RunError/ErrorMapper no molde do board"). `run_not_migratable` fica no `RunError` (409), e `migration_plan_stale` (412) é o `MigrationError.PLAN_STALE`, mapeado pelo segundo mapper.
-- **Correção**: o precedente de `428` é do `process` (não do `board`, que só tem 412): `apps/backend/process/core/src/main/java/dev/playground/process/core/ProcessError.java:23`, `apps/backend/process/src/main/java/dev/playground/process/adapters/in/rest/ErrorMapper.java:25,61`, e a leitura do `If-Match` em `.../adapters/in/rest/IfMatch.java:10`. O `board` (`ErrorMapper.java`, `statusOf`) confirma o 412 (`PRECONDITION_FAILED`).
+- **Correção**: o precedente de `428` é do `process` (não do `board`, que só tem 412): `apps/backend/process/core/src/main/java/dev/processplatform/process/core/ProcessError.java:23`, `apps/backend/process/src/main/java/dev/processplatform/process/adapters/in/rest/ErrorMapper.java:25,61`, e a leitura do `If-Match` em `.../adapters/in/rest/IfMatch.java:10`. O `board` (`ErrorMapper.java`, `statusOf`) confirma o 412 (`PRECONDITION_FAILED`).
 
 #### Validação executada (uma vez, até aqui)
 
@@ -1222,7 +1222,7 @@ Agente: a1110-rest. Escrito no momento de cada escolha.
 #### Bloqueio 1: conversão do documento da versão para `Graph` (validação do mapa)
 
 - **Questão**: o caso de uso de plano precisa de `Graph` das duas versões (`MigrationPlan.create(..., Graph fromGraph, Graph toGraph, ...)`). A porta `ProcessVersions` devolve só `PublishedVersion` sem grafo (retorno-11.4, pendência 2).
-- **Achado**: o worker lê o documento com `ProcessClient.version` (`apps/backend/run/worker/src/main/java/dev/playground/run/worker/adapters/out/rest/ProcessClient.java:23-28`), mas não há conversão do documento JSON para `Graph` nos arquivos lidos. `Graph.of(nodes, edges)` existe em `packages/process-graph/.../domain/model/Graph.java:34`. Não localizei o conversor.
+- **Achado**: o worker lê o documento com `ProcessClient.version` (`apps/backend/run/worker/src/main/java/dev/processplatform/run/worker/adapters/out/rest/ProcessClient.java:23-28`), mas não há conversão do documento JSON para `Graph` nos arquivos lidos. `Graph.of(nodes, edges)` existe em `packages/process-graph/.../domain/model/Graph.java:34`. Não localizei o conversor.
 - **Ação concreta**: localizar o conversor do documento (ou o codec do `process-graph`) e definir a porta `ProcessGraphs` no `run-core` com o adaptador REST no app `run`. Sem isso, a validação do mapa e a análise não têm grafo.
 
 #### Bloqueio 2: configuração do cliente do `process` no app `run`
@@ -1242,7 +1242,7 @@ Agente: a1110-rest. Escrito no momento de cada escolha.
 
 #### Bloqueio 5: permissão `executions:migrate`
 
-- **Achado**: `RunPermission` tem só `READ` e `MANAGE` (`apps/backend/run/core/src/main/java/dev/playground/run/core/domain/model/RunPermission.java:7-8`). O catálogo do `access` precisa do valor (agente `a113-access`, decisão 11.3).
+- **Achado**: `RunPermission` tem só `READ` e `MANAGE` (`apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/RunPermission.java:7-8`). O catálogo do `access` precisa do valor (agente `a113-access`, decisão 11.3).
 - **Ação concreta**: confirmar com o `a113-access` o nome e o valor, e então acrescentar `MIGRATE("executions:migrate")` em `RunPermission`.
 ## Estado ao encerrar (11.10)
 
@@ -1272,7 +1272,7 @@ Agente: a1110-rest. Escrito no momento de cada escolha.
 - **Opções**: 1) o cancelamento só encerra os registros não enviados, e o enviado é marcado antes (outra escrita); 2) encerra todo registro em `REQUESTED` e o condutor trata o comando de um registro já encerrado como no-op. Ganha da 1: nenhuma escrita extra e nenhum estado novo no registro. Perde: o condutor precisa tolerar comando de registro encerrado.
 - **Escolhida**: 2, pelos registros (a fonte da verdade do estado do item). O teste `cancelAbortsEveryItemWhoseRecordHasNotStarted` fixa o comportamento.
 - **Pendência para o condutor (fora da minha lista)**: `MigrationConductor.advance` recusa com `migration_transition_refused` um registro já terminal (`MigrationRecord.advance`, "A migração já terminou"). Ação: o `MigrateRunRoute` precisa tratar o registro terminal ou `ABORTED` como no-op, senão a mensagem vai para a DLQ. Relatar ao líder.
-- **Fonte**: `apps/backend/run/core/src/main/java/dev/playground/run/core/application/service/CancelMigrationBatch.java` (`abortIfRequested`); `MigrationRecord.java:71-80` (`advance` recusa terminal).
+- **Fonte**: `apps/backend/run/core/src/main/java/dev/processplatform/run/core/application/service/CancelMigrationBatch.java` (`abortIfRequested`); `MigrationRecord.java:71-80` (`advance` recusa terminal).
 ## Rodada final: decisões e desvios
 
 #### Persistência atômica: DynamoMigrationRequests (desvio de CommandRecords)
@@ -1471,7 +1471,7 @@ Cada achado foi conferido no código antes da correção. Abaixo: o que foi conf
 - (c) Pedir ao backend um campo `fromVersion` no `RunResponse` (mudança de contrato em outro serviço, fora deste passo).
   **Escolhida:** (a).
   **Por quê:** o `RunResponse` da execução nova traz só `migratedFrom` (o identificador) e `processVersion` (= versão de destino). A versão de origem só existe no fato `run.migrated.v1` da própria origem (`RunFact.java:297-307`, campo `fromVersion`). Ler a origem só para o texto adiciona uma chamada em tela e no cartão; o contrato não tem o campo. Fica como pendência para o mantenedor decidir entre (b) e (c).
-  **Fonte:** `apps/backend/run/core/src/main/java/dev/playground/run/core/domain/model/RunFact.java:240-250` (`RunStarted` com `migratedFrom`, sem versão de origem) e `RunFact.java:297-307` (`RunMigrated` com `fromVersion`, `toVersion`).
+  **Fonte:** `apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/RunFact.java:240-250` (`RunStarted` com `migratedFrom`, sem versão de origem) e `RunFact.java:297-307` (`RunMigrated` com `fromVersion`, `toVersion`).
 
 #### Texto da execução de origem e de destino nos links do cabeçalho
 
@@ -1529,7 +1529,7 @@ Cada achado foi conferido no código antes da correção. Abaixo: o que foi conf
   **Escolhida:** texto genérico para o desfazer (sem motivo).
   **Por quê:** o fato `MigrationAborted` tem só `occurrence` (`RunFact.java:267-273`) e `ProcessRun.abortMigration` não passa motivo. Inventar motivo na tela seria fabricar dado.
   Para `run.migration-requested.v1` o texto usa `requestedBy` quando vier no corpo e cai para "Migração pedida" quando não vier. Para `run.migrated.v1` usa `toVersion` e `migratedTo`. Para `run.started.v1` com `migratedFrom` usa "Iniciada por migração da execução X".
-  **Fonte:** `apps/backend/run/core/src/main/java/dev/playground/run/core/domain/model/RunFact.java:258-273` (requested e aborted sem campos de negócio); `ProcessRun.java:585-612` (`abortMigration`).
+  **Fonte:** `apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/RunFact.java:258-273` (requested e aborted sem campos de negócio); `ProcessRun.java:585-612` (`abortMigration`).
   **Ponto não confirmado:** o corpo do `run.migration-requested.v1` com `requestedBy` não aparece explicitamente em `RunFact.java`. O texto só mostra "por X" se o serviço mandar esse campo. Para confirmar, conferir a serialização do `Occurrence` no adaptador de timeline.
 
 #### Validação: `typecheck` não é alvo do projeto
@@ -1673,7 +1673,7 @@ Cada achado foi conferido no código antes da correção. Abaixo: o que foi conf
 - **Questão**: o REST precisa mostrar a falha com motivo, o aviso de corte e a análise de origem do lote, que o núcleo agora guarda.
 - **Escolhida**: `AnalysisResponse` ganhou `note` (nulo quando não há); `BatchResponse` ganhou `analysisId` (nas duas construções: leitura e criação).
 - **Por quê**: aditivo, sem renomear nem remover campo; o OpenAPI regenerado tem 439 linhas inseridas e nenhuma removida.
-- **Fonte**: `apps/backend/run/src/main/java/dev/playground/run/adapters/in/rest/MigrationBodies.java`; `MigrationBatchesResource.java`; `apps/backend/run/openapi/openapi.yaml`.
+- **Fonte**: `apps/backend/run/src/main/java/dev/processplatform/run/adapters/in/rest/MigrationBodies.java`; `MigrationBatchesResource.java`; `apps/backend/run/openapi/openapi.yaml`.
 
 ### 11.19a (19/12 15:08): decisões do agente a1119a-wizard (arquivo de decisões lido e conferido)
 
@@ -1935,7 +1935,7 @@ Comandos e resultados (todos pelo `flock` e `heavy-run`):
 2. Não criar mapa; mostrar o texto do aviso como chega. Ganha: não inventa nada. Perde: o texto fica como o `run` escreve, sem tradução própria.
 
 - **Escolhida**: 2.
-- **Por quê**: em `RunMigrationAnalyzer` (`apps/backend/run/core/src/main/java/dev/playground/run/core/domain/model/RunMigrationAnalyzer.java:251-279`) os avisos de uma migrável são frases já em PT-BR ("Dados da etapa X descartados: a etapa não tem correspondente no destino.", "Saída X descartada: ..."), sem código. Os códigos em `reasons` existem só para bloqueios (`MigrationBlock`), e `migrationBlockText` já devolve o texto que não reconhece. O `migration-contract.ts` dizia "códigos estáveis" para os avisos; a doc foi corrigida.
+- **Por quê**: em `RunMigrationAnalyzer` (`apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/RunMigrationAnalyzer.java:251-279`) os avisos de uma migrável são frases já em PT-BR ("Dados da etapa X descartados: a etapa não tem correspondente no destino.", "Saída X descartada: ..."), sem código. Os códigos em `reasons` existem só para bloqueios (`MigrationBlock`), e `migrationBlockText` já devolve o texto que não reconhece. O `migration-contract.ts` dizia "códigos estáveis" para os avisos; a doc foi corrigida.
 - **Fonte**: `MigrationBodies.java:58-76` (`EntryResponse.of`: migrável recebe `migratable.warnings()`, não migra recebe `blocks().code()`).
 
 #### Coluna de cartão sem link
@@ -2205,7 +2205,7 @@ Comandos e resultados (todos pelo `flock` e `heavy-run`):
 - **Questão**: o `run` precisa do endereço do `process`.
 - **Opções**: (a) SSM `process/api/base-url` resolvido no `serverless.yml`; (b) variável fixa.
 - **Escolhida**: (a). `apps/backend/run/serverless.yml:23` e `:74` (`RUN_PROCESS_URL: ${param:processUrl}`).
-- **Por quê**: o parâmetro existe no Floci (`/playground/local/us-east-1/process/api/base-url`), então nenhum parâmetro novo foi necessário, e não houve escrita no Terraform de L2.
+- **Por quê**: o parâmetro existe no Floci (`/process-platform/local/us-east-1/process/api/base-url`), então nenhum parâmetro novo foi necessário, e não houve escrita no Terraform de L2.
 - **Fonte**: listagem SSM por `aws --endpoint-url http://localhost:4566 ssm get-parameters-by-path`.
 
 #### Smoke de migração ainda não escrito
@@ -2222,26 +2222,26 @@ Comandos e resultados (todos pelo `flock` e `heavy-run`):
 **Causa**: `apps/backend/run/serverless.yml` não declarava as rotas de migração (`migration-plans`, `analyses`, `migration-batches`), embora o Quarkus as tivesse.
 **Correção**: 9 eventos `httpApi` para as rotas de plano, análise e lote em `apps/backend/run/serverless.yml` (após `cards/{cardId}/runs`). Redeploy do `run`.
 
-- **Fonte**: `apps/backend/run/serverless.yml` (bloco de `events`); `apps/backend/run/src/main/java/dev/playground/run/adapters/in/rest/Migration*Resource.java`.
+- **Fonte**: `apps/backend/run/serverless.yml` (bloco de `events`); `apps/backend/run/src/main/java/dev/processplatform/run/adapters/in/rest/Migration*Resource.java`.
   **Nota**: o hook de higiene (Eixo A) apontou "plan/efêmero" nas rotas `migration-plans`; é falso positivo (caminho de API, não referência a plano de trabalho). Não marquei exceção.
 
 #### Causação vazia em comando da outbox (defeito real, corrigido com teste)
 
 **Sintoma**: no `run-consumer`, o publicador recusava o `run.analysis-requested.v1` com `malformed outbox item` (eventId=unknown), e a análise nunca terminava.
-**Causa**: `packages/run-persistence/.../OutboxItem.command` gravava `causationId` vazio; o leitor (`dev.playground.outbox.OutboxItem.eventOf`) exige todos os textos não vazios e descarta o item.
+**Causa**: `packages/run-persistence/.../OutboxItem.command` gravava `causationId` vazio; o leitor (`dev.processplatform.outbox.OutboxItem.eventOf`) exige todos os textos não vazios e descarta o item.
 
 - **Opções**: (a) causação = chave do pedido (`context.key().value()`); (b) causação = `correlationId`; (c) afrouxar o leitor para aceitar causação vazia.
 - **Escolhida**: (a). Por quê: o pedido de uma pessoa não tem evento que o cause, e a chave de idempotência é a única identidade estável do pedido; (c) mudaria o contrato do envelope da ADR 0032 para todos os serviços; (b) mistura correlação com causa.
-- **Fonte**: `packages/run-persistence/src/main/java/dev/playground/run/persistence/OutboxItem.java` (método `command`, com `WHY:`); `packages/outbox/src/main/java/dev/playground/outbox/OutboxItem.java:44-60` (TEXTS e leitura); `docs/adr/0032-outbox-eventos-e-idempotencia.md:18`.
-  **Teste**: `packages/run-persistence/src/test/java/dev/playground/run/persistence/MigrationCommandOutboxTest.java`, novo caso `theCommandCarriesTheRequestKeyAsCausationSoThePublisherReadsIt`. Validação: `pnpm nx test run-persistence` passou; `MigrationCommandOutboxTest` com 3 testes, 0 falhas.
+- **Fonte**: `packages/run-persistence/src/main/java/dev/processplatform/run/persistence/OutboxItem.java` (método `command`, com `WHY:`); `packages/outbox/src/main/java/dev/processplatform/outbox/OutboxItem.java:44-60` (TEXTS e leitura); `docs/adr/0032-outbox-eventos-e-idempotencia.md:18`.
+  **Teste**: `packages/run-persistence/src/test/java/dev/processplatform/run/persistence/MigrationCommandOutboxTest.java`, novo caso `theCommandCarriesTheRequestKeyAsCausationSoThePublisherReadsIt`. Validação: `pnpm nx test run-persistence` passou; `MigrationCommandOutboxTest` com 3 testes, 0 falhas.
   **Ponto a confirmar pelo mantenedor**: a escolha (a) altera o valor de causação de comandos de pessoa; é decisão de contrato, ver ADR 0032.
 
 #### Análise de migração às vezes sem todas as execuções candidatas (NÃO resolvido)
 
 **Sintoma**: a análise termina em `DONE`, mas às vezes lista só uma execução ou nenhuma. Em 11 tentativas do smoke, a execução 1 saiu de `[]` (3 vezes) e a execução 2 faltou em repetições da mesma análise (1 de 4 repetições).
-**Evidência**: `AnalyzeMigrationPlan.candidates` (`apps/backend/run/core/src/main/java/dev/playground/run/core/application/service/AnalyzeMigrationPlan.java:103-118`) lista por `Lifecycle.ACTIVE` e `PAUSED` e filtra `run.process().equals(plan.from())`. Consulta direta ao `gsi1` no mesmo instante mostrou as duas execuções com `processId` e `processVersion` corretos (contagem 2 em 5 leituras). A lista da API `GET runs` também mostrou as duas.
+**Evidência**: `AnalyzeMigrationPlan.candidates` (`apps/backend/run/core/src/main/java/dev/processplatform/run/core/application/service/AnalyzeMigrationPlan.java:103-118`) lista por `Lifecycle.ACTIVE` e `PAUSED` e filtra `run.process().equals(plan.from())`. Consulta direta ao `gsi1` no mesmo instante mostrou as duas execuções com `processId` e `processVersion` corretos (contagem 2 em 5 leituras). A lista da API `GET runs` também mostrou as duas.
 **Hipótese não verificada**: Floci atualiza entradas do GSI de forma assíncrona, e os sweeps (`board-consumer-local-sweep`, `reconciler`, `schedule-sweep`, `task-consumer-local-sweep`) reescrevem execuções durante a análise. Não confirmei.
-**Próximo passo para quem continua**: no `candidates`, registrar (log) o número de itens por página e o cursor, rodar a análise 10 vezes com o cenário montado e comparar com a consulta direta ao gsi1; se o GSI perder itens, é limite do Floci (decidir com o mantenedor se o smoke espera ou se o adaptador faz leitura consistente); se a consulta não perder, o defeito está em `RunListing`/`DynamoRuns.list` (`packages/run-persistence/src/main/java/dev/playground/run/persistence/RunListing.java`).
+**Próximo passo para quem continua**: no `candidates`, registrar (log) o número de itens por página e o cursor, rodar a análise 10 vezes com o cenário montado e comparar com a consulta direta ao gsi1; se o GSI perder itens, é limite do Floci (decidir com o mantenedor se o smoke espera ou se o adaptador faz leitura consistente); se a consulta não perder, o defeito está em `RunListing`/`DynamoRuns.list` (`packages/run-persistence/src/main/java/dev/processplatform/run/persistence/RunListing.java`).
 
 ### 11.17 (19/12 19:00): o agente do smoke foi parado e o orquestrador fechou o diagnóstico
 
@@ -2320,7 +2320,7 @@ Escopo deste retorno: camada de API do painel (contrato, cliente, motivos). A te
 - **Opções**: (a) uma tabela nova escrita no painel; (b) copiar os textos já em PT-BR de `MigrationBlock`; (c) mostrar só o código.
 - **Escolhida**: (b), copiada para `migration-block-texts.ts`, com código desconhecido caindo no próprio código.
 - **Por quê**: o núcleo já tem texto em PT-BR por código estável; reescrever criaria duas fontes que divergem. Opção (c) esconde o motivo para a pessoa.
-- **Fonte**: `apps/backend/run/core/src/main/java/dev/playground/run/core/domain/model/MigrationBlock.java` (17 códigos).
+- **Fonte**: `apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/MigrationBlock.java` (17 códigos).
 - **Pendência de manutenção**: a tabela é cópia; se `MigrationBlock` mudar, a tabela precisa acompanhar. Opções não registradas para isso (sem geração automática).
 
 #### Erro de análise vencida: distinguir pelo `problem.type`, não pelo status

@@ -1,7 +1,7 @@
 ---
 name: security
 description: >-
-  Auditor de segurança do playground: IAM e permissões de Lambda e containers, segredos (Secrets Manager, SSM, `.env`, `NEXT_PUBLIC_*`), isolamento do Floci x conta real, validação de entrada e autorização em serviços Java e Go, Server Actions e rotas do backoffice, workflows do GitHub Actions e dependências. Use após criar ou alterar `serverless.yml`, `infra/`, autenticação, tratamento de entrada, `.github/` ou ao adicionar dependência. NÃO faz revisão geral de qualidade nem de performance.
+  Auditor de segurança do Process Platform: IAM e permissões de Lambda e containers, segredos (Secrets Manager, SSM, `.env`, `NEXT_PUBLIC_*`), isolamento do Floci x conta real, validação de entrada e autorização em serviços Java e Go, Server Actions e rotas do backoffice, workflows do GitHub Actions e dependências. Use após criar ou alterar `serverless.yml`, `infra/`, autenticação, tratamento de entrada, `.github/` ou ao adicionar dependência. NÃO faz revisão geral de qualidade nem de performance.
 tools: Read, Grep, Glob, Bash
 model: opus
 color: red

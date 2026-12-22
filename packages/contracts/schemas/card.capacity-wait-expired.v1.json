@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:card.capacity-wait-expired.v1",
+  "$id": "urn:process-platform:contracts:card.capacity-wait-expired.v1",
   "title": "card.capacity-wait-expired.v1",
   "description": "Evento do board para o run: o prazo da espera por vaga na coluna do marco venceu, e a espera saiu da fila. O run abre um incidente no marco que esperava a vaga.",
   "type": "object",

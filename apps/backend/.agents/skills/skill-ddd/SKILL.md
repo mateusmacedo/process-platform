@@ -18,8 +18,8 @@ description: >-
 
 Tudo isto fica no núcleo, **sem import de runtime** (Quarkus, Lambda, HTTP, SDK da AWS), como pede `docs/adr/0008-adapters-de-runtime.md`. Em Java o compilador garante: o Quarkus não está no classpath do `<serviço>-core`, cuja única dependência é o Mutiny (`docs/adr/0022-mutiny-no-nucleo-dos-servicos-java.md`).
 
-| Conceito | Java (`core/`, pacote `dev.playground.<serviço>.core`) | Go |
-| -------- | ------------------------------------------------------ | -- |
+| Conceito | Java (`core/`, pacote `dev.processplatform.<serviço>.core`) | Go |
+| -------- | ----------------------------------------------------------- | -- |
 | Agregado, entidade, value object | `domain/model/` | `internal/core/<contexto>/` |
 | Evento de domínio | junto do agregado, em `domain/model/` | junto do agregado |
 | Erro de domínio | `<Serviço>Error` na raiz do núcleo (`AccessError`) | `internal/core/errors.go` |
@@ -43,9 +43,9 @@ A lista completa de pacotes Java está na rule `services-java`; o formato dos er
 Imutável, sem identidade, igual por valor, válido desde a construção. Em Java é um `record`: `equals` e `hashCode` vêm prontos, e a validação fica no construtor compacto, como no `WorkspaceId` e no `Role` do `access`. Operações devolvem um valor novo. Dinheiro em inteiro (centavos, `long`), nunca em `double`.
 
 ```java
-package dev.playground.sales.core.orders.domain.model;
+package dev.processplatform.sales.core.orders.domain.model;
 
-import dev.playground.sales.core.SalesError;
+import dev.processplatform.sales.core.SalesError;
 import java.util.Objects;
 
 public record Money(long cents, String currency) {
@@ -88,7 +88,7 @@ Fronteira de consistência: **uma transação altera um agregado**. A exceção 
 - O agregado **devolve** o evento junto do estado novo; o caso de uso grava e publica depois de persistir.
 
 ```java
-package dev.playground.sales.core.orders.domain.model;
+package dev.processplatform.sales.core.orders.domain.model;
 
 public record OrderPlaced(String orderId, long totalCents,
     String occurredAt) {
@@ -96,9 +96,9 @@ public record OrderPlaced(String orderId, long totalCents,
 ```
 
 ```java
-package dev.playground.sales.core.orders.domain.model;
+package dev.processplatform.sales.core.orders.domain.model;
 
-import dev.playground.sales.core.SalesError;
+import dev.processplatform.sales.core.SalesError;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -183,10 +183,10 @@ public record Order(OrderId id, List<Line> lines, Status status,
 O caso de uso carrega, chama o domínio, persiste e publica. **Não contém regra de negócio**: ela mora no agregado. Uma classe por ação, com um único método público `execute` (rule `services-java`). As portas são `interface`s no vocabulário do domínio, sem vazar tabela, item do SDK nem `CompletionStage`: o que faz I/O devolve `Uni` (ADR 0022), e o contrato que a assinatura não diz vai num `NOTE` acima da declaração, como no `Roles` e no `Workspaces` do `access`.
 
 ```java
-package dev.playground.sales.core.orders.domain.port.out;
+package dev.processplatform.sales.core.orders.domain.port.out;
 
-import dev.playground.sales.core.orders.domain.model.Order;
-import dev.playground.sales.core.orders.domain.model.OrderId;
+import dev.processplatform.sales.core.orders.domain.model.Order;
+import dev.processplatform.sales.core.orders.domain.model.OrderId;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -203,13 +203,13 @@ public interface Orders {
 ```
 
 ```java
-package dev.playground.sales.core.orders.application.service;
+package dev.processplatform.sales.core.orders.application.service;
 
-import dev.playground.sales.core.SalesError;
-import dev.playground.sales.core.orders.domain.model.Order;
-import dev.playground.sales.core.orders.domain.model.OrderId;
-import dev.playground.sales.core.orders.domain.port.out.OrderEvents;
-import dev.playground.sales.core.orders.domain.port.out.Orders;
+import dev.processplatform.sales.core.SalesError;
+import dev.processplatform.sales.core.orders.domain.model.Order;
+import dev.processplatform.sales.core.orders.domain.model.OrderId;
+import dev.processplatform.sales.core.orders.domain.port.out.OrderEvents;
+import dev.processplatform.sales.core.orders.domain.port.out.Orders;
 import io.smallrye.mutiny.Uni;
 import java.time.Clock;
 import java.util.Objects;

@@ -49,7 +49,7 @@ Relatório pedido pelo mantenedor em 12/12/2026, às 01:23 (os horários com "~"
 ### 04.1 (12/12 ~01:38): realinhamento do plano aos quatro serviços e ao Temporal
 
 - **Questão**: o plano cita o serviço `workflow`, a ASL (`TimeoutSeconds`, `Catch` de `States.Timeout`), a "projeção da 01", a tabela "do `workflow`" e rotas fora do workspace; nada disso existe depois da 00 a 03.
-- **Opções**: 1) reescrever o escopo, os passos e a validação para os donos reais: `task` (tarefa, atribuição, elegibilidade, assumir, prazo), `process` e `process-graph` (catálogo e interpretador), `run` (despacho e temporizador no workflow do Temporal), `board` (responsável do cartão no pedido de início), tabela `playground-local-task` em `infra-local-data` (L2), e manter os 17 passos com o mesmo número e o mesmo "pronto quando" sempre que couber: ganha o histórico dos passos e um plano executável; perde a comparação literal com o texto antigo, que fica no git. 2) acrescentar um passo de tradução e manter o texto antigo: ganha nada que o git não guarde; perde um plano que contradiz o código.
+- **Opções**: 1) reescrever o escopo, os passos e a validação para os donos reais: `task` (tarefa, atribuição, elegibilidade, assumir, prazo), `process` e `process-graph` (catálogo e interpretador), `run` (despacho e temporizador no workflow do Temporal), `board` (responsável do cartão no pedido de início), tabela `process-platform-local-task` em `infra-local-data` (L2), e manter os 17 passos com o mesmo número e o mesmo "pronto quando" sempre que couber: ganha o histórico dos passos e um plano executável; perde a comparação literal com o texto antigo, que fica no git. 2) acrescentar um passo de tradução e manter o texto antigo: ganha nada que o git não guarde; perde um plano que contradiz o código.
 - **Escolhida**: 1 (o índice do programa manda cada entrega rever no primeiro passo a divisão em quatro serviços e trocar `workflow` pelo dono de cada parte, "como já faz com a P48"; a issue #7 diz o mesmo: "revisto no primeiro passo para os quatro serviços e para o Temporal").
 - **Por quê**: é a recomendação escrita no índice e na issue; a 02 e a 03 fizeram o mesmo no primeiro passo.
 - **Fonte**: `plans/backend/README.md` ("Nomes e fronteira"); corpo da #7; inventários do 04.1.
@@ -651,7 +651,7 @@ Origem: retorno do agente do 04.3 no trabalho do 04.7 a 04.9 e do consumidor do 
 - **Opções**: 1) aceitar: delegar resolve a etapa por um cartão filho, e só quem responde por ela (ou distribui o trabalho) deve poder fazê-lo; o painel mostra a ação só para quem pode (04.15): ganha a mesma regra em todas as formas de agir sobre a tarefa; perde a delegação por quem só tinha `tasks:complete` e não é elegível. 2) o `board` ler a tarefa com credencial de máquina: perde, porque o ADR 0033 deixa a máquina fora do `access` e a autorização tem de ser a da pessoa.
 - **Escolhida**: 1.
 - **Por quê**: segue a escolha "quem vê a tarefa e quem assume" do 04.1 e o ADR 0033 (a API autoriza com a identidade da pessoa).
-- **Fonte**: retorno do agente ("Achados para quem orquestra", item 2); `apps/backend/board/src/main/java/dev/playground/board/adapters/out/rest/TaskServiceTasks.java`.
+- **Fonte**: retorno do agente ("Achados para quem orquestra", item 2); `apps/backend/board/src/main/java/dev/processplatform/board/adapters/out/rest/TaskServiceTasks.java`.
 
 ### 04.12 (12/12 02:22): quem faz a allowlist do BFF
 

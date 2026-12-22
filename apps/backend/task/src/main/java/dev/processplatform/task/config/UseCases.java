@@ -1,0 +1,104 @@
+package dev.processplatform.task.config;
+
+import java.time.Clock;
+
+import dev.processplatform.task.core.application.service.AssignTask;
+import dev.processplatform.task.core.application.service.ClaimTask;
+import dev.processplatform.task.core.application.service.DecideTask;
+import dev.processplatform.task.core.application.service.ListChanges;
+import dev.processplatform.task.core.application.service.ListMyTasks;
+import dev.processplatform.task.core.application.service.ListTaskActivity;
+import dev.processplatform.task.core.application.service.ListTasks;
+import dev.processplatform.task.core.application.service.ReleaseTask;
+import dev.processplatform.task.core.application.service.ViewTask;
+import dev.processplatform.task.core.domain.port.out.Changes;
+import dev.processplatform.task.core.domain.port.out.Grants;
+import dev.processplatform.task.core.domain.port.out.People;
+import dev.processplatform.task.core.domain.port.out.TaskActivities;
+import dev.processplatform.task.core.domain.port.out.Tasks;
+import dev.processplatform.task.persistence.TableName;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Produces;
+import jakarta.inject.Singleton;
+
+/**
+ * WHY: os casos de uso do núcleo não conhecem CDI; aqui eles são montados à
+ * mão e entregues ao container. {@code Grants} e {@code People} chegam como
+ * proxy do bean de cada requisição, e por isso os casos de uso podem viver a
+ * aplicação inteira.
+ */
+@ApplicationScoped
+public class UseCases {
+
+  /** NOTE: {@code Singleton}, porque um record não aceita proxy. */
+  @Produces
+  @Singleton
+  TableName tableName(TaskConfig config) {
+    return new TableName(config.tableName());
+  }
+
+  /** NOTE: {@code Singleton}, porque um {@code Clock} do JDK não aceita proxy. */
+  @Produces
+  @Singleton
+  Clock clock() {
+    return Clock.systemUTC();
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListTasks listTasks(Grants grants, People people, Tasks tasks) {
+    return new ListTasks(grants, people, tasks);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListMyTasks listMyTasks(Grants grants, People people, Tasks tasks) {
+    return new ListMyTasks(grants, people, tasks);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ViewTask viewTask(Grants grants, People people, Tasks tasks) {
+    return new ViewTask(grants, people, tasks);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListTaskActivity listTaskActivity(Grants grants, People people,
+      Tasks tasks, TaskActivities activities) {
+    return new ListTaskActivity(grants, people, tasks, activities);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListChanges listChanges(Grants grants, Changes changes) {
+    return new ListChanges(grants, changes);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DecideTask decideTask(Grants grants, People people, Tasks tasks,
+      Clock clock) {
+    return new DecideTask(grants, people, tasks, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ClaimTask claimTask(Grants grants, People people, Tasks tasks,
+      Clock clock) {
+    return new ClaimTask(grants, people, tasks, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ReleaseTask releaseTask(Grants grants, Tasks tasks, Clock clock) {
+    return new ReleaseTask(grants, tasks, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  AssignTask assignTask(Grants grants, People people, Tasks tasks,
+      Clock clock) {
+    return new AssignTask(grants, people, tasks, clock);
+  }
+}

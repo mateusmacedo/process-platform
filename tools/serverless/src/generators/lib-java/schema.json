@@ -16,7 +16,7 @@
     "basePackage": {
       "type": "string",
       "description": "Pacote Java base; a lib fica em <basePackage>.<palavras do nome>.",
-      "default": "dev.playground",
+      "default": "dev.processplatform",
       "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)*$"
     },
     "skipFormat": {

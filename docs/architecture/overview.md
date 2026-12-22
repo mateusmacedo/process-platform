@@ -16,7 +16,7 @@ flowchart LR
   operador(["Operador<br/>usa o painel administrativo"])
   dev(["Pessoa desenvolvedora<br/>constrói e opera o sistema"])
 
-  subgraph playground["Playground (este monorepo)"]
+  subgraph platform["Process Platform (este monorepo)"]
     sistema["Painel administrativo<br/>e serviços serverless"]
   end
 
@@ -89,7 +89,7 @@ flowchart TB
 | **Plugin Nx de Serverless** | `tools/serverless` (projeto `nx-serverless`) | TypeScript, `@nx/devkit`                                 | Infere os targets de cada serviço (`pre-deploy`, `package`, `deploy`, `remove` e, em Go e Java, `build`), com uma configuration por stage (`floci`, `dev`, `homolog`, `prod`). Traz os executors `validate` e `go-build` e os generators `service-go` e `service-java` (eventos `http`, `sqs` e `scheduled`; em Java, só `http`).                                                                                                                                                              |
 | **Serviços**                | `apps/backend`                               | Serverless Framework v4, Go e Java 21 (Quarkus e Gradle) | O `backoffice-bff` é o BFF do painel, o `access` é a API de autorização e `board`, `process`, `run` e `task` são os de quadros e processos (só a rota mínima); `integration` é o de integrações, com a administração e a entrega assinada de webhooks de saída e a entrada externa de eventos por token de máquina. Cada serviço Java tem núcleo puro (`<serviço>-core`) e aplicação Quarkus. TypeScript não entra no backend ([ADR 0027](../adr/0027-linguagens-do-backend-de-processos.md)). |
 
-O Java entra no Nx pelo `@nx/gradle` (que também cria o projeto `playground`, a raiz do build Gradle) e usa o Gradle 9.7.0 pelo wrapper `./gradlew`; o build nativo roda em container (Docker). Veja a seção [Serviço Java (Quarkus)](../guides/servico-serverless.md#serviço-java-quarkus).
+O Java entra no Nx pelo `@nx/gradle` (que também cria o projeto `process-platform`, a raiz do build Gradle) e usa o Gradle 9.7.0 pelo wrapper `./gradlew`; o build nativo roda em container (Docker). Veja a seção [Serviço Java (Quarkus)](../guides/servico-serverless.md#serviço-java-quarkus).
 
 O fluxo de criação e deploy está no guia [Serviço serverless](../guides/servico-serverless.md). O deploy na AWS continua no roadmap.
 
@@ -122,7 +122,7 @@ Três decisões orientam o que vem pela frente. Os detalhes estão nos ADRs; aqu
 | **Terraform**  | Rede, ECR, clusters ECS e EKS, EC2 e ASG, ALB, CloudFront, Cognito, RDS, IAM base, tudo que guarda dado ou é compartilhado, e os backends em container. Publica o contrato no SSM. |
 | **Serverless** | As funções Lambda de cada serviço e os eventos que as disparam.                                                                                                                    |
 
-A regra de dono, aplicada em ordem, está no [ADR 0004](../adr/0004-serverless-e-terraform.md#2-regra-de-dono-aplicada-em-ordem): dado que sobrevive ao código, recurso usado por 2 ou mais serviços, fundação de rede, segurança ou identidade, e backend em container são do **Terraform**; o que pertence 1:1 a uma Lambda e pode morrer com ela é do **Serverless**. O contrato é o SSM, em `/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>`, e um lado nunca lê o state do outro.
+A regra de dono, aplicada em ordem, está no [ADR 0004](../adr/0004-serverless-e-terraform.md#2-regra-de-dono-aplicada-em-ordem): dado que sobrevive ao código, recurso usado por 2 ou mais serviços, fundação de rede, segurança ou identidade, e backend em container são do **Terraform**; o que pertence 1:1 a uma Lambda e pode morrer com ela é do **Serverless**. O contrato é o SSM, em `/process-platform/<stage>/<região>/<domínio>/<recurso>/<atributo>`, e um lado nunca lê o state do outro.
 
 ### Camadas e ordem
 

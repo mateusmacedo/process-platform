@@ -1,0 +1,139 @@
+package dev.processplatform.process.graph.domain.model;
+
+import java.util.List;
+import java.util.Objects;
+
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
+
+/**
+ * A semântica de execução dos tipos de nó (ADR 0039), na mesma regra do
+ * motor do navegador: dado o estado e um acontecimento, devolve o estado
+ * seguinte e os efeitos, ou a recusa. Função pura: sem I/O, sem relógio e
+ * sem número aleatório, para rodar igual na simulação e no workflow.
+ */
+public final class Interpreter {
+
+  private final ExpressionEngine expressions;
+
+  public Interpreter(ExpressionEngine expressions) {
+    this.expressions = Objects.requireNonNull(expressions, "expressions");
+  }
+
+  /**
+   * Inicia a execução: põe uma ficha no Início e atravessa os passos
+   * automáticos até as etapas que pedem ação.
+   */
+  public InterpreterResult start(RunLevel plan) {
+    RunPlace start = RunPlace.in(plan, null, plan.startId());
+    if (start == null) {
+      return new InterpreterResult.Refused(RunRefusal.MISSING_START);
+    }
+    RunFlow flow = RunFlow.open(plan, RunState.initial(), expressions);
+    flow.addEffect(new RunEffect.ProcessStarted());
+    flow.arrive(start);
+    return RunSettle.conclude(flow);
+  }
+
+  /**
+   * Retoma a execução numa etapa de espera, sem passar pelo Início: a ficha
+   * reabre na etapa de destino com o id que a execução anterior usava, e o
+   * estado é o que a entrada traz. Emite só a abertura da etapa, sem o
+   * início do processo, e recusa quando a etapa não pode receber a retomada.
+   */
+  public InterpreterResult resume(RunLevel plan, ResumeEntry entry) {
+    RunPlace place = RunPlace.locate(plan, entry.step());
+    if (place == null) {
+      return refused(RunRefusal.UNKNOWN_STEP);
+    }
+    RunRefusal refusal = RunResume.refusal(plan, place, entry);
+    if (refusal != null) {
+      return refused(refusal);
+    }
+    RunState state = new RunState(RunState.Status.RUNNING, List.of(),
+        entry.nextToken(), entry.takenExits(), entry.data(), null, null,
+        entry.passes());
+    RunFlow flow = RunFlow.open(plan, state, expressions);
+    flow.reopen(place, entry.activationId());
+    return RunSettle.conclude(flow);
+  }
+
+  /**
+   * Aplica um acontecimento à execução e atravessa os passos automáticos que
+   * ele libera. O estado recebido não muda.
+   */
+  public InterpreterResult apply(RunLevel plan, RunState state,
+      RunEvent event) {
+    if (state.status() != RunState.Status.RUNNING) {
+      return refused(RunRefusal.NOT_RUNNING);
+    }
+    RunPlace place = RunPlace.locate(plan, event.step());
+    if (place == null) {
+      return refused(RunRefusal.UNKNOWN_STEP);
+    }
+    RunToken token = tokenOf(state, event);
+    if (token == null) {
+      return refused(event.token() == null
+          ? RunRefusal.NOT_ACTIONABLE
+          : RunRefusal.UNKNOWN_TOKEN);
+    }
+    RunTarget target = new RunTarget(plan, state, token, place, expressions);
+    return switch (event) {
+      case RunEvent.Complete complete -> RunActions.complete(target,
+          complete.values(), complete.note(), RunEffect.ResolvedBy.PERSON);
+      case RunEvent.Choose choose -> RunActions.choose(target, choose.exits(),
+          choose.values(), choose.note(), RunEffect.ResolvedBy.PERSON);
+      case RunEvent.Raise raise -> RunActions.raise(target, raise.exception(),
+          raise.note());
+      case RunEvent.ActivityResult result -> RunSignals
+          .activityResult(target, result.values());
+      case RunEvent.DeadlineReached deadline -> RunSignals.deadline(target,
+          deadline.exception());
+      case RunEvent.MessageReceived message -> RunSignals
+          .messageReceived(target);
+      case RunEvent.Reopen reopen -> RunActions.reopen(target);
+      case RunEvent.Skip skip -> RunActions.skip(target, skip.exits(),
+          skip.note());
+      case RunEvent.ChildFinished finished -> RunActions.childFinished(target,
+          finished.offered());
+    };
+  }
+
+  /**
+   * A ficha do acontecimento: a informada, se ainda está na etapa; sem ela,
+   * a mais antiga da etapa que não espera numa junção ou, só havendo essa, a
+   * que espera, para a ação ser recusada pelo motivo certo.
+   */
+  private static RunToken tokenOf(RunState state, RunEvent event) {
+    if (event.token() != null) {
+      return informedToken(state, event);
+    }
+    RunToken waiting = null;
+    for (RunToken token : state.tokens()) {
+      if (!token.ref().equals(event.step())) {
+        continue;
+      }
+      if (token.state() != RunToken.State.WAITING) {
+        return token;
+      }
+      if (waiting == null) {
+        waiting = token;
+      }
+    }
+    return waiting;
+  }
+
+  private static RunToken informedToken(RunState state, RunEvent event) {
+    for (RunToken token : state.tokens()) {
+      boolean same = token.id().equals(event.token())
+          && token.ref().equals(event.step());
+      if (same) {
+        return token;
+      }
+    }
+    return null;
+  }
+
+  private static InterpreterResult refused(RunRefusal refusal) {
+    return new InterpreterResult.Refused(refusal);
+  }
+}

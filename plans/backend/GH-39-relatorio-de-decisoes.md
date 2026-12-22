@@ -68,14 +68,14 @@ Cada entrada traz a questão, as opções com o que cada uma ganha e perde, a es
 - **Questão**: como montar as provas 0a, 0b e 0c para que cada uma responda às decisões D1 a D5, com um só reinício do Floci.
 - **Opções**: 1) o servidor da 0c como o serviço ECS da 0b (com `serviceRegistries`), o banco da 0a por trás dele e um único reinício no fim, cobrindo as três; ganha: a primeira prova de tarefa ECS contra o RDS e a volta do servidor depois do reinício, que nenhuma prova do repositório tem; perde: uma falha na 0c deixa a 0b sem o caso real, e pede um serviço leve de reserva. 2) cada prova separada, com o servidor da 0c num `docker run` solto; ganha: provas independentes; perde: não prova o ECS contra o RDS e pede um reinício por prova.
 - **Escolhida**: 1. Recursos com o prefixo `probe-gh39-`, num cluster ECS próprio (`probe-gh39`), nas subnets e no security group que os workers já usam (`subnet-86bb3d92`, `subnet-99a75e63`, `sg-4b08759eb900e33ab`, só como referência, sem alterar). Linha de base de `docker ps -a`, volumes, redes e listagens do Floci antes de criar, e comparação no fim; o que sobrar é relatado, e não removido sem confirmação.
-- **Fonte**: documentação do Floci 2.6.0 (`docs/services/ecs.md`, seções "Service discovery" e "Restarts"); `aws ecs describe-services --cluster playground-local`.
+- **Fonte**: documentação do Floci 2.6.0 (`docs/services/ecs.md`, seções "Service discovery" e "Restarts"); `aws ecs describe-services --cluster process-platform-local`.
 
 ### Modo de reinício do Floci (20/12/2026, 12:50)
 
 - **Questão**: o Floci no ar foi criado a partir do checkout principal (`com.docker.compose.project.working_dir` = `infra/local` da raiz), e a worktree não tem `.env`.
-- **Opções**: 1) `docker restart playground-infra-local-floci-1`; ganha: mantém env, mounts e volume exatamente como estão; perde: nada para a prova. 2) `docker compose up` a partir da worktree; perde: recriaria o container com outro caminho de `./init/floci` e sem o `.env` do checkout. 3) `pnpm nx run infra-local:down` e `up`; perde: derruba e sobe o `temporal` do compose junto, fora do que a prova mede.
+- **Opções**: 1) `docker restart process-platform-infra-local-floci-1`; ganha: mantém env, mounts e volume exatamente como estão; perde: nada para a prova. 2) `docker compose up` a partir da worktree; perde: recriaria o container com outro caminho de `./init/floci` e sem o `.env` do checkout. 3) `pnpm nx run infra-local:down` e `up`; perde: derruba e sobe o `temporal` do compose junto, fora do que a prova mede.
 - **Escolhida**: 1.
-- **Fonte**: `docker inspect playground-infra-local-floci-1` (labels do compose); `infra/local/project.json`, alvos `up`, `down` e `reset`.
+- **Fonte**: `docker inspect process-platform-infra-local-floci-1` (labels do compose); `infra/local/project.json`, alvos `up`, `down` e `reset`.
 
 ### Versão do Postgres, shards e imagens da prova (20/12/2026, 12:50)
 
@@ -110,7 +110,7 @@ Cada entrada traz a questão, as opções com o que cada uma ganha e perde, a es
 - **Questão**: a decisão do mantenedor das 13:13 muda o modo de reinício escolhido às 12:50: a env de um container não muda com `docker restart`.
 - **Opções**: 1) `docker compose up -d --no-deps floci` no diretório do projeto do compose no ar (`infra/local` do checkout principal, na `main` em `c2336944f`, com o `docker-compose.yml` igual ao versionado), com um override no scratchpad que só acrescenta a flag, e no fim o mesmo comando sem o override; ganha: o mesmo projeto, volume e rede, e só o `floci` recriado; perde: nada para a prova. 2) `docker run` de um Floci à parte; perde: outro estado e outra rede, fora do que a prova mede.
 - **Escolhida**: 1. Antes, um DB subnet group `probe-gh39-subnets` com as subnets dos workers. Depois da recriação com a flag: conferir o dado, a porta e o endpoint da instância, o Cloud Map, o servidor e os workers; mover a instância para o grupo (`ModifyDBInstance`) e apontar o servidor para o nome do RDS na 5432. Depois da recriação sem a flag: conferir de novo e rodar os smokes.
-- **Fonte**: `docker inspect playground-infra-local-floci-1` (labels do compose); documentação do Floci 2.6.0 (`docs/services/rds.md`, "Endpoints in a VPC": a instância sem DB subnet group fica na VPC default).
+- **Fonte**: `docker inspect process-platform-infra-local-floci-1` (labels do compose); documentação do Floci 2.6.0 (`docs/services/rds.md`, "Endpoints in a VPC": a instância sem DB subnet group fica na VPC default).
 
 ### Servidor de volta ao proxy antes de desligar a flag (20/12/2026, 13:17)
 
@@ -122,7 +122,7 @@ Cada entrada traz a questão, as opções com o que cada uma ganha e perde, a es
 ### Smoke do `run-worker` com o endereço da tarefa (20/12/2026, 13:36)
 
 - **Questão**: o `run-worker:smoke` falhou só no health (`esperado UP, veio sem resposta`): o padrão é `127.0.0.1:8080`, e o worker roda como tarefa ECS, sem porta no host. O workflow de verificação passou.
-- **Opções**: 1) rodar de novo com `HEALTH_URL` no endereço da tarefa na rede `playground-floci`, como o README do worker prevê (linha 84); ganha: confere o health de verdade; perde: nada. 2) aceitar a falha do health como esperada; perde: o smoke fica vermelho sem conferência.
+- **Opções**: 1) rodar de novo com `HEALTH_URL` no endereço da tarefa na rede `process-platform-floci`, como o README do worker prevê (linha 84); ganha: confere o health de verdade; perde: nada. 2) aceitar a falha do health como esperada; perde: o smoke fica vermelho sem conferência.
 - **Escolhida**: 1. Passou (`HEALTH_URL=http://172.20.0.7:8080/health`).
 - **Fonte**: `apps/backend/run/worker/scripts/smoke-local.sh`, linhas 8 e 27; `apps/backend/run/worker/README.md`, linha 84.
 
@@ -133,15 +133,15 @@ Provas no Floci 2.6.0, com recursos `probe-gh39-*` criados pela API e removidos 
 ### 0a. RDS Postgres
 
 - `CreateDBInstance` (Postgres 16.4, imagem `postgres:16.4-alpine`) disponível em 32 s.
-- **Sem a flag (caminho do proxy)**: o endpoint devolvido é `172.20.0.3:7001`, o IP do Floci na rede `playground-floci` (detectado sozinho, com `FLOCI_HOSTNAME` vazio), e não `localhost`. Containers e tarefas ECS conectam por esse IP e pelo nome `floci`; `localhost` recusa; o host conecta pelo IP (Linux). O servidor do Temporal no ECS usou `floci:7001`.
-- **Com `FLOCI_SERVICES_RDS_ENDPOINTS_IN_VPC=true`**: o endpoint vira `probe-gh39-pg.<id>.us-east-1.rds.amazonaws.com:5432`, resolvido pelo DNS do Floci. Sem DB subnet group, a instância fica na VPC default (`172.31.0.10`), que as tarefas não alcançam; num grupo com as subnets dos workers, o nome aponta para `10.20.0.10`, a tarefa ECS abre a 5432 e o servidor do Temporal sobe por ele. Um container comum na `playground-floci` resolve o nome (com `--dns` do Floci), mas não alcança o endereço; o host alcança. O proxy continua escutando.
+- **Sem a flag (caminho do proxy)**: o endpoint devolvido é `172.20.0.3:7001`, o IP do Floci na rede `process-platform-floci` (detectado sozinho, com `FLOCI_HOSTNAME` vazio), e não `localhost`. Containers e tarefas ECS conectam por esse IP e pelo nome `floci`; `localhost` recusa; o host conecta pelo IP (Linux). O servidor do Temporal no ECS usou `floci:7001`.
+- **Com `FLOCI_SERVICES_RDS_ENDPOINTS_IN_VPC=true`**: o endpoint vira `probe-gh39-pg.<id>.us-east-1.rds.amazonaws.com:5432`, resolvido pelo DNS do Floci. Sem DB subnet group, a instância fica na VPC default (`172.31.0.10`), que as tarefas não alcançam; num grupo com as subnets dos workers, o nome aponta para `10.20.0.10`, a tarefa ECS abre a 5432 e o servidor do Temporal sobe por ele. Um container comum na `process-platform-floci` resolve o nome (com `--dns` do Floci), mas não alcança o endereço; o host alcança. O proxy continua escutando.
 - **Persistência**: a linha gravada antes sobreviveu às duas recriações do Floci (com e sem a flag), com a mesma porta do proxy. Sem a flag, o relay da VPC some e o endpoint volta ao proxy.
 - **Senha**: o `secrets` com `valueFrom` do Secrets Manager chega à tarefa. O Floci não aplica IAM (`infra/local/README.md`, linha 120), então a policy da role de execução não foi provada.
 
 ### 0b. Cloud Map
 
-- Namespace privado na `vpc-6a14fc16` e serviço com `serviceRegistries`: o nome `temporal.<namespace>` resolve de outra tarefa ECS (as tarefas usam o DNS do Floci) e o `temporal operator cluster health` responde `SERVING` por ele. O endereço registrado é o da rede `playground-floci`.
-- Um container comum na `playground-floci` só resolve com `--dns` do Floci; o host não resolve, mas alcança o IP da tarefa na 7233.
+- Namespace privado na `vpc-6a14fc16` e serviço com `serviceRegistries`: o nome `temporal.<namespace>` resolve de outra tarefa ECS (as tarefas usam o DNS do Floci) e o `temporal operator cluster health` responde `SERVING` por ele. O endereço registrado é o da rede `process-platform-floci`.
+- Um container comum na `process-platform-floci` só resolve com `--dns` do Floci; o host não resolve, mas alcança o IP da tarefa na 7233.
 - `stop-task`: tarefa nova em 6 s, registro antigo removido, o nome segue resolvendo, e uma execução aberta continua `RUNNING`.
 - **Defeito do Floci 2.6.0**: as tarefas que saem sozinhas (`EssentialContainerExited`, no laço de falha da partida) deixam o registro no Cloud Map. Em 9 minutos de laço ficaram cerca de 111 registros mortos, e o DNS (`MULTIVALUE`, até 8 respostas) devolvia 4 endereços mortos junto com o vivo. O reinício do Floci limpou todos.
 - Depois de cada recriação do Floci, as tarefas voltaram em cerca de 25 s, com o banco de pé antes delas; o servidor subiu sem reinício e a execução aberta continuou.
@@ -158,7 +158,7 @@ Provas no Floci 2.6.0, com recursos `probe-gh39-*` criados pela API e removidos 
 
 - Smokes, depois da segunda recriação: `run:smoke`, `run-worker:smoke` (com `HEALTH_URL`), `run-worker:smoke:activities` e `run:smoke:journey` passaram.
 - Removidos: serviços, cluster e task definitions do ECS, serviços e namespace do Cloud Map, instância e subnet group do RDS, segredo e role.
-- **Sobraram**, para decisão do mantenedor: o volume Docker da instância (`floci-aws-playground-rds-db-49A31540ED7147B38C222215-1a713b`; o `DeleteDBInstance` não o apagou, como o de 02/12), a rede Docker da VPC default (`floci-aws-playground-vpc-4566-us-east-1-vpc-default-us-east-1`, criada pelo relay com a flag ligada), o log group `/aws/rds/instance/probe-gh39-pg/error` e as imagens `temporalio/server` e `temporalio/admin-tools` 1.32.4.
+- **Sobraram**, para decisão do mantenedor: o volume Docker da instância (o do RDS que termina em `49A31540ED7147B38C222215-1a713b`; o `DeleteDBInstance` não o apagou, como o de 02/12), a rede Docker da VPC default (criada pelo relay com a flag ligada), o log group `/aws/rds/instance/probe-gh39-pg/error` e as imagens `temporalio/server` e `temporalio/admin-tools` 1.32.4.
 - O console do Floci sobe de novo na primeira visita (`infra/local/README.md`, linha 47).
 
 ### D2: quem publica `temporal/*` e em qual env (20/12/2026, 14:04)
@@ -170,7 +170,7 @@ Provas no Floci 2.6.0, com recursos `probe-gh39-*` criados pela API e removidos 
 
 ### D3a: alcance do RDS pelas tarefas (20/12/2026, 14:04)
 
-- **Opções**: 1) endpoint na VPC: `FLOCI_SERVICES_RDS_ENDPOINTS_IN_VPC=true` fixo no compose, DB subnet group nas subnets da plataforma e security group do banco aceitando a 5432 do security group dos serviços; ganha: o `address` e o `port` do recurso vão direto ao SSM, como na AWS, sem contorno; perde: só tarefa na VPC (ECS) e o host (Linux) alcançam o banco, e não um container comum na `playground-floci`. 2) o proxy: o endpoint é o IP do Floci na `playground-floci` (muda quando o container é recriado) numa porta de 7001 a 7099; perde: pede um `WORKAROUND` para trocar o host por `floci`, e diverge da AWS.
+- **Opções**: 1) endpoint na VPC: `FLOCI_SERVICES_RDS_ENDPOINTS_IN_VPC=true` fixo no compose, DB subnet group nas subnets da plataforma e security group do banco aceitando a 5432 do security group dos serviços; ganha: o `address` e o `port` do recurso vão direto ao SSM, como na AWS, sem contorno; perde: só tarefa na VPC (ECS) e o host (Linux) alcançam o banco, e não um container comum na `process-platform-floci`. 2) o proxy: o endpoint é o IP do Floci na `process-platform-floci` (muda quando o container é recriado) numa porta de 7001 a 7099; perde: pede um `WORKAROUND` para trocar o host por `floci`, e diverge da AWS.
 - **Escolhida**: 1. Consequência para a D4: o que fala com o banco roda como container de tarefa ECS.
 - **Fonte**: resultado da 0a, com e sem a flag (seção "Resultado do passo 0").
 
@@ -188,7 +188,7 @@ Provas no Floci 2.6.0, com recursos `probe-gh39-*` criados pela API e removidos 
 
 ### D5: acesso do host (20/12/2026, 14:04)
 
-- **Opções**: 1) um script `infra/local/scripts/temporal-address.sh` que lê no Cloud Map (`list-instances`) o IP da tarefa e devolve `ip:7233`; os scripts que usam a CLI rodam o `admin-tools` num `docker run` na `playground-floci` com esse endereço, e o `flociTest` e o `%dev` leem `TEMPORAL_ADDRESS`; ganha: um mecanismo só, provado (host e container chegam no IP da tarefa na 7233); perde: depende do host Linux, que roteia para as redes do Docker. 2) um encaminhador (`socat`) no compose publicando a 7233 no loopback; perde: contraria o critério "nada do Temporal no docker-compose". 3) NLB; já descartado na D1.
+- **Opções**: 1) um script `infra/local/scripts/temporal-address.sh` que lê no Cloud Map (`list-instances`) o IP da tarefa e devolve `ip:7233`; os scripts que usam a CLI rodam o `admin-tools` num `docker run` na `process-platform-floci` com esse endereço, e o `flociTest` e o `%dev` leem `TEMPORAL_ADDRESS`; ganha: um mecanismo só, provado (host e container chegam no IP da tarefa na 7233); perde: depende do host Linux, que roteia para as redes do Docker. 2) um encaminhador (`socat`) no compose publicando a 7233 no loopback; perde: contraria o critério "nada do Temporal no docker-compose". 3) NLB; já descartado na D1.
 - **Escolhida**: 1. O `discover-instances` não serve: o CLI chama o host com o prefixo `data-`.
 - **Fonte**: resultado da 0b; os usos em `apps/backend/run/worker/scripts/{smoke-local,promote-version}.sh`, `apps/backend/access/scripts/smoke-workspace-deletion.sh`, `FlociProfile.java:38`, `application.properties:36` e `infra/local/project.json:63`.
 
@@ -198,7 +198,7 @@ Provas no Floci 2.6.0, com recursos `probe-gh39-*` criados pela API e removidos 
 - **D7, versão e dynamic config**: opções: 1.32.4 (o minor de hoje, 1.32.2) ou 1.33.0 (minor novo de 17/12). Escolhida: 1.32.4, para não trocar o motor e o minor juntos. O dynamic config repete o que o `start-dev` liga hoje (`system.forceSearchAttributesCacheRefreshOnRead`, `system.forceNexusEndpointRefreshOnRead`, o `persistenceMaxQPS` do frontend e do history, `history.hostLevelCacheMaxSize` e `frontend.namespaceRPS.visibility`), para os workers e os smokes verem o mesmo servidor; ganha: paridade com o que os smokes já validam; perde: valores de desenvolvimento no servidor local. Fonte: `temporalio/cli` v1.10.1, `internal/temporalcli/commands.server.go` e `internal/devserver/server.go`.
 - **Shards**: opções: 1 (o `start-dev` de hoje), 4 (padrão da imagem e do compose oficial) ou 512 (o que a documentação do Temporal sugere para produção). Escolhida: 4, fixo por variável; vale para o banco local, e o número da conta AWS fica para quando ela existir. Fixo na criação do banco.
 - **D8, ordem**: platform (Cloud Map), data (RDS e segredo), imagens publicadas antes, temporal (schema, servidor, namespace, com espera do serviço estável) e services (workers), no `local:provision`.
-- **D9, imagens**: espelhadas em repositórios `playground-temporal-server` e `playground-temporal-admin-tools` do ECR do Floci, a partir de `tag@digest` fixado num lugar que o Renovate acompanha (custom manager). Opção descartada: puxar do Docker Hub na tarefa (provado, mas fora do L3 do ADR 0009).
+- **D9, imagens**: espelhadas em repositórios `process-platform-temporal-server` e `process-platform-temporal-admin-tools` do ECR do Floci, a partir de `tag@digest` fixado num lugar que o Renovate acompanha (custom manager). Opção descartada: puxar do Docker Hub na tarefa (provado, mas fora do L3 do ADR 0009).
 - **D10, troca do servidor**: `maximumPercent` 100 e `minimumHealthyPercent` 0: nunca dois servidores contra o mesmo banco.
 - **D11, "sobe tudo do zero"**: pelo guia de ordem de implantação, com as imagens publicadas antes e fora do `local:provision`, como as dos workers hoje.
 
@@ -250,40 +250,40 @@ Provas no Floci 2.6.0, com recursos `probe-gh39-*` criados pela API e removidos 
 
 ### Ajustes do marco A no servidor (20/12/2026, 14:50)
 
-- **Atributo de busca logo depois do namespace**: com o modo `retry`, o servidor subiu na terceira tentativa, depois do schema, e o `namespace` criou o namespace, mas o atributo pedido em seguida falhou com "Namespace playground-local is not found": o namespace novo leva alguns segundos para entrar no cache do servidor. Opções: 1) o atributo no mesmo laço de nova tentativa do script; 2) uma espera fixa antes do atributo; perde: um tempo chutado. Escolhida: 1. Na tarefa seguinte, o namespace já existia e o atributo foi criado na primeira volta.
+- **Atributo de busca logo depois do namespace**: com o modo `retry`, o servidor subiu na terceira tentativa, depois do schema, e o `namespace` criou o namespace, mas o atributo pedido em seguida falhou com "Namespace process-platform-local is not found": o namespace novo leva alguns segundos para entrar no cache do servidor. Opções: 1) o atributo no mesmo laço de nova tentativa do script; 2) uma espera fixa antes do atributo; perde: um tempo chutado. Escolhida: 1. Na tarefa seguinte, o namespace já existia e o atributo foi criado na primeira volta.
 - **Achado, sem mudança**: com 100/0, o Floci 2.6.0 partiu a tarefa nova (17:48:41 UTC) antes de parar a velha (17:48:45), e os dois servidores conviveram por cerca de 4 s contra o mesmo banco. Na AWS, o ECS para a velha antes, com `maximumPercent` 100. Fica registrado no README do módulo; a D10 segue, porque o efeito no local é curto e o servidor do Temporal aceita mais de um nó no mesmo banco.
 - **Fonte**: `docker logs` dos containers `namespace` das tarefas `a47a1fe8` e `707a6b5b`; log do Floci das 17:48 UTC.
 
 ### Tag das imagens no marco A: troca depois de falha (20/12/2026, 14:54)
 
-- **O que houve**: com `IMAGE_TAG=sha-7e69aa3` (entrada "Como rodar o marco A"), o `run-worker` subiu no servidor novo, mas o `activity-worker` não: o ECR do Floci não tem `playground-activity-worker:sha-7e69aa3` ("manifest unknown"), e o circuit breaker voltou a tarefa à revisão anterior, ainda em `temporal:7233`. A falha já existia: a imagem que rodava era a `sha-2d18f34-dirty-a2b2c3`, do cache local do Docker, e o deploy das 03:49 nunca publicou a do `activity-worker` com a tag nova. Achado de ambiente, fora do escopo da #39.
+- **O que houve**: com `IMAGE_TAG=sha-7e69aa3` (entrada "Como rodar o marco A"), o `run-worker` subiu no servidor novo, mas o `activity-worker` não: o ECR do Floci não tem `process-platform-activity-worker:sha-7e69aa3` ("manifest unknown"), e o circuit breaker voltou a tarefa à revisão anterior, ainda em `temporal:7233`. A falha já existia: a imagem que rodava era a `sha-2d18f34-dirty-a2b2c3`, do cache local do Docker, e o deploy das 03:49 nunca publicou a do `activity-worker` com a tag nova. Achado de ambiente, fora do escopo da #39.
 - **Opções**: 1) construir e publicar as duas imagens com a tag real da worktree (`image-tag.sh`), aplicar o `services` sem `IMAGE_TAG` e fazer o `promote` com ela; ganha: o fluxo do passo 10 (imagens publicadas antes, D11) já no marco, e o `%dev` novo na imagem; perde: um build Java e um Go agora. 2) republicar a imagem local `sha-2d18f34-dirty-a2b2c3` com a tag `sha-7e69aa3`; perde: a tag passaria a nomear um conteúdo que não é o dela.
 - **Escolhida**: 1.
-- **Fonte**: `aws ecs describe-tasks` (motivo "Status 404 ... manifest unknown"); `aws ecr describe-images --repository-name playground-activity-worker`; `docker image inspect 900d3c6632d4`.
+- **Fonte**: `aws ecs describe-tasks` (motivo "Status 404 ... manifest unknown"); `aws ecr describe-images --repository-name process-platform-activity-worker`; `docker image inspect 900d3c6632d4`.
 
 ## Resultado do marco A (20/12/2026, 14:25 a 15:28)
 
 Workers no servidor novo, com o `temporal` do compose ainda no ar (sem uso).
 
-- **Floci** recriado da worktree com `FLOCI_SERVICES_RDS_ENDPOINTS_IN_VPC` e `FLOCI_SERVICES_ECS_SHARED_TASK_NETWORK`: as tarefas dos workers voltaram com o auxiliar de rede (`floci-aws-playground-netns-<tarefa>`), e o IP delas na `playground-floci` passou a ser o do auxiliar.
+- **Floci** recriado da worktree com `FLOCI_SERVICES_RDS_ENDPOINTS_IN_VPC` e `FLOCI_SERVICES_ECS_SHARED_TASK_NETWORK`: as tarefas dos workers voltaram com o auxiliar de rede (`floci-aws-process-platform-netns-<tarefa>`), e o IP delas na `process-platform-floci` passou a ser o do auxiliar.
 - **L1**: 14 recursos novos (namespace do Cloud Map, dois repositórios do ECR e os parâmetros), nada alterado. **L2**: banco em 1m20s, `plan` vazio depois do contorno do security group.
-- **Espelho**: `playground-temporal-server:1.32.4` e `playground-temporal-admin-tools:1.32.4` no ECR do Floci.
+- **Espelho**: `process-platform-temporal-server:1.32.4` e `process-platform-temporal-admin-tools:1.32.4` no ECR do Floci.
 - **L4 `temporal`**: no modo `retry`, o servidor subiu na terceira tentativa, depois do schema; o `namespace` criou o namespace (retenção de 24h) e o `workspaceId`. `temporal-address.sh` devolve o IP da tarefa em cerca de 4 s.
-- **Workers**: imagens `sha-c233694-dirty-4af2c7b0daa6` construídas e publicadas; o `services` trocou só o `TEMPORAL_ADDRESS` (para `temporal.local.playground.internal:7233`), e os dois subiram nele.
+- **Workers**: imagens `sha-c233694-dirty-4af2c7b0daa6` construídas e publicadas; o `services` trocou só o `TEMPORAL_ADDRESS` (para `temporal.local.process-platform.internal:7233`), e os dois subiram nele.
 - **`promote`**: a versão do `run-worker` ficou corrente no namespace (Worker Versioning funciona com o dynamic config escolhido).
 - **Smokes**: `run:smoke` (42 s), `run-worker:smoke` (13 s, com `HEALTH_URL` no IP do auxiliar), `run-worker:smoke:activities` (147 s) e `access:smoke:workspace-deletion` (163 s) passaram. O `run:smoke:journey` fez as 49 conferências sem falha e chegou à última linha do script, mas o limite de 900 s que pus no comando o cortou na limpeza final (a da manhã, no servidor antigo, levou 12m51s). Roda de novo no passo 10, sozinho e com limite maior.
 
 ### Retirada do compose (20/12/2026, 15:29)
 
-- **Container antigo**: sem o serviço `temporal` no compose, o container que já rodava vira órfão do projeto. Opções: 1) `--remove-orphans` no `up` do `infra-local`; ganha: o `up` deixa o ambiente igual ao compose; perde: nada, o `floci-bootstrap` roda com `run --rm` e não é órfão. 2) deixar o container e avisar; perde: um servidor antigo no ar, sem uso. Escolhida: 1. O volume `playground-infra-local_temporal-data` (o SQLite antigo) fica no Docker: o `down -v` só apaga volume declarado no compose. Vai no relato e no PR, para remoção à mão, e não no README (é passo de uma vez só).
+- **Container antigo**: sem o serviço `temporal` no compose, o container que já rodava vira órfão do projeto. Opções: 1) `--remove-orphans` no `up` do `infra-local`; ganha: o `up` deixa o ambiente igual ao compose; perde: nada, o `floci-bootstrap` roda com `run --rm` e não é órfão. 2) deixar o container e avisar; perde: um servidor antigo no ar, sem uso. Escolhida: 1. O volume `temporal-data` do Compose anterior (o SQLite antigo) fica no Docker: o `down -v` só apaga volume declarado no compose. Vai no relato e no PR, para remoção à mão, e não no README (é passo de uma vez só).
 - **`status`**: a saúde do Temporal passa a ser `bash scripts/temporal-cli.sh operator cluster health`, pelo servidor do ECS.
 - **Fonte**: `infra/local/project.json` (alvos `up`, `down`, `reset` e `status`); `docker compose down --help`.
 
 ### Como rodar o passo 10, do zero (20/12/2026, 15:30)
 
 - **Ordem do zero**: o `plan` do `services` exige `process/api/base-url`, que o deploy do `process` (Serverless) publica, e o push das imagens exige os repositórios do L1. Opções: 1) `reset`; `platform`; imagens (workers e espelho do Temporal); `data`; `temporal`; os deploys das Lambdas na ordem das consultas pelo SSM (`access`, `access-consumer`, `process`, `task`, `board`, `board-consumer`, `run`, `run-consumer`, `task-consumer`, `integration`, `integration-consumer`, `backoffice-bff`); `services`; e então o `local:provision` inteiro, que tem de passar sem mudança; ganha: prova cada camada do zero e o encadeamento do `local:provision` sobre ela; perde: o `local:provision` sozinho não é o primeiro passo (a ordem já era assim antes da #39, pelo guia). 2) só o `local:provision` depois do `reset`; perde: falha no `services` por falta do `process`, sem relação com a #39.
-- **Segunda volta**: o `reset` apaga os volumes `floci-aws-playground-*`, então o banco novo não reaproveita volume nem senha. A segunda volta vira o `local:provision` de novo, que tem de sair sem mudança, em vez de um segundo `reset`.
-- **Volumes que sobraram das provas**: o `reset` apagaria também os volumes `floci-aws-playground-rds-db-49A31540ED7147B38C222215-1a713b` (prova de hoje) e `...C6C2AC4375A64ACA99150BB2-382fc6` (prova de 02/12), que deixei de fora da autorização (entrada das 13:56). Opções: 1) rodar os comandos do alvo `reset` um a um, poupando esses dois; 2) o alvo como está; perde: remove o que eu disse que ficaria para o mantenedor. Escolhida: 1.
+- **Segunda volta**: o `reset` apaga os volumes `floci-aws-process-platform-*`, então o banco novo não reaproveita volume nem senha. A segunda volta vira o `local:provision` de novo, que tem de sair sem mudança, em vez de um segundo `reset`.
+- **Volumes que sobraram das provas**: o `reset` apagaria também os volumes do RDS que terminam em `49A31540ED7147B38C222215-1a713b` (prova de hoje) e `...C6C2AC4375A64ACA99150BB2-382fc6` (prova de 02/12), que deixei de fora da autorização (entrada das 13:56). Opções: 1) rodar os comandos do alvo `reset` um a um, poupando esses dois; 2) o alvo como está; perde: remove o que eu disse que ficaria para o mantenedor. Escolhida: 1.
 - **Validação depois**: `promote`, os cinco smokes, `stop-task` do servidor com uma execução aberta e reinício do Floci (`docker restart`) com os smokes rápidos de novo; o `journey` roda sozinho, com limite de 30 minutos.
 - **Fonte**: `infra/terraform/envs/local/services/main.tf` (postcondition) e `services.auto.tfvars` (`PROCESS_BASE_URL`); `infra/local/project.json` (alvo `reset`); `grep` das consultas `*/api/base-url` nos `serverless.yml`.
 
@@ -305,7 +305,7 @@ Workers no servidor novo, com o `temporal` do compose ainda no ar (sem uso).
 
 ## Esteira local (20/12/2026, 16:34 a 16:58)
 
-`pnpm format:check`, `node tools/ai/check-instructions.mjs`, `bash tools/lint-actions.sh`, `pnpm nx sync:check`, `pnpm nx affected -t lint` (10 tarefas), `-t typecheck`, `-t test` (360 s), `-t build`, `pnpm nx run run-worker:spotlessCheck` e `pnpm nx e2e backoffice-e2e` (16m20s) passaram, um por vez, pela trava e pelo `heavy-run`. Projetos afetados: `access`, `activity-worker`, `run-worker`, `backoffice-e2e`, `playground` e os cinco do `infra-local`.
+`pnpm format:check`, `node tools/ai/check-instructions.mjs`, `bash tools/lint-actions.sh`, `pnpm nx sync:check`, `pnpm nx affected -t lint` (10 tarefas), `-t typecheck`, `-t test` (360 s), `-t build`, `pnpm nx run run-worker:spotlessCheck` e `pnpm nx e2e backoffice-e2e` (16m20s) passaram, um por vez, pela trava e pelo `heavy-run`. Projetos afetados: `access`, `activity-worker`, `run-worker`, `backoffice-e2e`, `process-platform` e os cinco do `infra-local`.
 
 ### Definição nova do mantenedor durante a entrega (20/12/2026, 16:57)
 
@@ -368,7 +368,7 @@ Retorno lido às 18:05 (auditoria do diff até `d0ed42b8e`, somente leitura). Pe
 - **Aplicado sobre o ambiente no ar**: `platform` (4 recursos: o security group do Temporal e as regras), `data` (a regra do banco trocada para o security group novo; o segredo e a senha do banco trocados pelos atributos só de escrita, 1m21s no RDS; o state ficou sem `password` e sem `secret_string`, e o `random_password` saiu), o espelho com as tags novas (`1.32.4-2626fe0b9d50` e `1.32.4-23566c9013ff`) e o `temporal` (tarefa nova, `schema` com a senha nova, servidor sem nova tentativa). O log do servidor não cita a senha. `plan` sem mudança no `platform`, no `data` e no `temporal`; o do `services` só troca a tag das imagens dos workers para `sha-d0ed42b` (a regra do `image-tag.sh` segue a `HEAD`), publicada no pós-merge com o commit da `main`.
 - **Reinício do Floci e smokes**: `infra-local-temporal:smoke` na primeira tentativa; `run:smoke` a frio, com carga de 2,6, 24 de 24 em 48 s (as falhas a frio de antes vieram com carga entre 3 e 4); `run-worker:smoke` (12 s) e `run-worker:smoke:activities` (139 s) passaram.
 - **`flociTest` (`prove-start.sh`)**: 27 testes, 26 passaram. O `FlociForEachTest.keepsTwoItemTasksOpenUntilTheLastAndAlignsTheResult` falhou com `NullPointerException` (linha 108): o teste lê todo item da tabela do `task` sob o prefixo da execução como tarefa, e as linhas do histórico (`sk` `ACTIVITY#...`, tipos `task.opened.v1` e `task.closed.v1`) não têm `form`. Essas linhas entraram em 15/12 (`370b07715`, "serve the change log and the history of tasks"), depois da última mudança do teste (12/12, `9708fa361`): falha anterior à #39, sem relação com o Temporal. Opções: 1) relatar e deixar para correção própria; 2) corrigir aqui; perde: mexe num teste do `task` fora do escopo (rule `process-enforcement`: o que já falhava é reportado). Escolhida: 1.
-- **`docker:run` do `activity-worker`** com o `container-env.sh` novo: o endereço veio do `temporal-address.sh` (`172.20.0.7:7233`), e o worker partiu na fila `activity-standard` do namespace `playground-local`; parado depois de 25 s.
+- **`docker:run` do `activity-worker`** com o `container-env.sh` novo: o endereço veio do `temporal-address.sh` (`172.20.0.7:7233`), e o worker partiu na fila `activity-standard` do namespace `process-platform-local`; parado depois de 25 s.
 
 ## Depois do merge (20/12/2026, 18:57 em diante)
 
@@ -386,7 +386,7 @@ PR [#54](https://github.com/mateusmacedo/process-platform/pull/54) com os 12 che
 - **Fonte**: `docs/guides/ordem-de-implantacao.md` (sequência do zero); entrada "Como validar as correções de segurança".
 - **Resultado** (18:59 a 19:16, a partir do checkout principal na `main` em `40bf619fa`): `platform` (107 s), `docker:push-floci` do `run-worker` (79 s) e do `activity-worker` (23 s) com a tag `sha-40bf619`, espelho do Temporal (41 s), `data` (124 s), `temporal` (41 s), `infra-local-temporal:smoke` (18 s), deploys do `access` e do `process`, `local:provision` (262 s, com o `smoke` do `temporal` no meio), `promote` (18 s) e os outros 10 deploys (de 23 s a 27 s cada), todos com saída 0, na ordem do guia.
 - **Smokes depois do zero na `main`** (19:16 a 19:35, carga de 2,1 a 2,6): `run:smoke` a frio, 24 de 24 em 44 s; `run-worker:smoke` (17 s); `run-worker:smoke:activities` (133 s); `access:smoke:workspace-deletion` (120 s); `run:smoke:journey`, 49 conferências em 13m04s (a da manhã, no `start-dev`, levou 12m51s; os 16m13s de antes vieram com carga entre 3 e 4). Todos sem falha.
-- **State**: o do checkout principal nasceu do zero nesta subida; os antigos estão na lixeira e em `/tmp/claude-backups/`. Os volumes das provas (`...49A31540ED7147B38C222215-1a713b` e `...C6C2AC4375A64ACA99150BB2-382fc6`) e o `playground-infra-local_temporal-data` seguem no Docker para o mantenedor decidir.
+- **State**: o do checkout principal nasceu do zero nesta subida; os antigos estão na lixeira e em `/tmp/claude-backups/`. Os volumes das provas (`...49A31540ED7147B38C222215-1a713b` e `...C6C2AC4375A64ACA99150BB2-382fc6`) e o `temporal-data` do Compose anterior seguem no Docker para o mantenedor decidir.
 
 ### Análise local do Sonar do PR #56 (20/12/2026, 19:55)
 

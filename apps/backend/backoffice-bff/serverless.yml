@@ -36,7 +36,7 @@ custom:
     language: go
     type: http
     goPackage: cmd/backoffice-bff
-  ssm: /playground/${sls:stage}/${aws:region}
+  ssm: /process-platform/${sls:stage}/${aws:region}
 
 # NOTE: os parâmetros do contrato da plataforma (L1) não têm valor padrão: o
 # deploy falha se eles ainda não estiverem no SSM.

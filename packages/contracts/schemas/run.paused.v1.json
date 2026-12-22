@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:run.paused.v1",
+  "$id": "urn:process-platform:contracts:run.paused.v1",
   "title": "run.paused.v1",
   "description": "Evento do run para o task: a execução foi pausada, e o task bloqueia a decisão das tarefas abertas dela. O workflow continua como guarda final, e a decisão que corre com a pausa volta como run.decision-rejected.v1.",
   "type": "object",

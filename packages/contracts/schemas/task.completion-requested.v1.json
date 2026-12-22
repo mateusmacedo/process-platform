@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:task.completion-requested.v1",
+  "$id": "urn:process-platform:contracts:task.completion-requested.v1",
   "title": "task.completion-requested.v1",
   "description": "Comando do board para o task: concluir a tarefa da etapa que um cartão filho executa, porque uma pessoa levou o filho para a coluna de conclusão e a etapa não pede escolha nem campo obrigatório. O board grava o pedido na mesma transação do movimento do filho, e o task aplica a decisão complete em nome da pessoa.",
   "type": "object",

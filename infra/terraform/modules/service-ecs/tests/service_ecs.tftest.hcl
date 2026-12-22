@@ -11,12 +11,12 @@ mock_provider "aws" {
 
 variables {
   name               = "backoffice-bff"
-  cluster_arn        = "arn:aws:ecs:us-east-1:111122223333:cluster/playground-local"
+  cluster_arn        = "arn:aws:ecs:us-east-1:111122223333:cluster/process-platform-local"
   vpc_id             = "vpc-123"
   subnet_ids         = ["subnet-1", "subnet-2"]
   security_group_ids = ["sg-1"]
-  image              = "111122223333.dkr.ecr.us-east-1.amazonaws.com/playground-backoffice-bff:sha-abc1234"
-  ecr_repository_arn = "arn:aws:ecr:us-east-1:111122223333:repository/playground-backoffice-bff"
+  image              = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-backoffice-bff:sha-abc1234"
+  ecr_repository_arn = "arn:aws:ecr:us-east-1:111122223333:repository/process-platform-backoffice-bff"
 }
 
 run "fargate_with_logs" {
@@ -114,7 +114,7 @@ run "registered_in_cloud_map" {
     load_balancer_enabled = false
     service_discovery_namespace = {
       id   = "ns-test"
-      name = "local.playground.internal"
+      name = "local.process-platform.internal"
     }
   }
 
@@ -124,7 +124,7 @@ run "registered_in_cloud_map" {
   }
 
   assert {
-    condition     = output.service_discovery_address == "backoffice-bff.local.playground.internal:8080"
+    condition     = output.service_discovery_address == "backoffice-bff.local.process-platform.internal:8080"
     error_message = "O endereço é <name>.<namespace>:<porta>."
   }
 }

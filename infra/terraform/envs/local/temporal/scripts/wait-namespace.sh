@@ -25,7 +25,7 @@ esac
 
 namespace="$(AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_SESSION_TOKEN="" AWS_PAGER="" \
   aws --cli-connect-timeout 5 --cli-read-timeout 30 --endpoint-url "${endpoint}" --region "${region}" \
-  ssm get-parameter --name "/playground/local/${region}/temporal/namespace/name" \
+  ssm get-parameter --name "/process-platform/local/${region}/temporal/namespace/name" \
   --query Parameter.Value --output text)"
 readonly namespace
 

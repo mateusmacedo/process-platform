@@ -6,7 +6,7 @@ Tabela DynamoDB da camada de dados (L2), com chave `pk` e `sk`, cobrança sob de
 module "access_table" {
   source = "../../../modules/dynamodb-table"
 
-  name                = "playground-local-access"
+  name                = "process-platform-local-access"
   deletion_protection = false
 }
 ```

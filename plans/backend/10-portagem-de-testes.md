@@ -6,7 +6,7 @@ Regra de origem: `P39` do plano (as três reações viram modelos de automação
 
 ## Arquivos inteiros removidos
 
-### `apps/backend/board/core/src/test/java/dev/playground/board/core/domain/model/ParentFollowsChildrenTest.java` (8 casos)
+### `apps/backend/board/core/src/test/java/dev/processplatform/board/core/domain/model/ParentFollowsChildrenTest.java` (8 casos)
 
 Regra antiga `parentFollowsChildren` (classe `ParentFollowsChildren`, retirada). O modelo novo é `parentFollowsChildren` (gatilho `card.moved`), e o caso de arquivado vai para o modelo `parentFollowsArchivedChildren`.
 
@@ -19,7 +19,7 @@ Regra antiga `parentFollowsChildren` (classe `ParentFollowsChildren`, retirada).
 7. `keepsTheParentWhenTheBoardHasNoDoneColumn`: quadro sem coluna de conclusão não move o pai.
 8. `requiresTheBoardAndTheParent`: a regra exige quadro e pai carregados.
 
-### `apps/backend/board/core/src/test/java/dev/playground/board/core/application/service/FollowDoneChildrenTest.java` (13 casos de teste; helpers `place` e `bothChildrenDone` saem junto)
+### `apps/backend/board/core/src/test/java/dev/processplatform/board/core/application/service/FollowDoneChildrenTest.java` (13 casos de teste; helpers `place` e `bothChildrenDone` saem junto)
 
 Regra antiga `FollowDoneChildren` (classe retirada), que reagia a `card.moved` e a `card.archived`. Portar para os modelos `parentFollowsChildren` (`card.moved`) e `parentFollowsArchivedChildren` (`card.archived`, novo).
 
@@ -41,7 +41,7 @@ Obs.: os casos 18 e 19 (recusas por barreira) testam a barreira, que fica; a por
 
 ## Casos parciais removidos ou ajustados
 
-### `apps/backend/board/core/src/test/java/dev/playground/board/core/application/service/CloseCardRunTest.java` (linhas 104 a 201)
+### `apps/backend/board/core/src/test/java/dev/processplatform/board/core/application/service/CloseCardRunTest.java` (linhas 104 a 201)
 
 Regra antiga `processEndMovesCard` (ramo de conclusão de `CloseCardRun`, retirado). O modelo novo é `processEndMovesCard` (gatilho `run.closed`, condição `entrada.evento.causa == "completed"`, ação `MoveCard(EVENT_CARD, Done)`).
 
@@ -53,17 +53,17 @@ Regra antiga `processEndMovesCard` (ramo de conclusão de `CloseCardRun`, retira
 
 Ficam no `CloseCardRunTest`: `storeTheRunningContract`, `releasesTheRunOfTheCard`, `keepsTheRunOfANewerExecution`, `ignoresACardThatDoesNotExist`, `onlyReleasesTheCardOfACancelledRun`, `onlyReleasesTheCardOfABoardThatDoesNotExist`, `endsTheWaitOfTheClosedRunAndTakesItOutOfTheQueue`, `clearsTheExpiredWaitThatIsNoLongerQueued`. Essas são da liberação e da espera, não da regra retirada.
 
-### `apps/backend/board/core/src/test/java/dev/playground/board/core/application/service/CardChildrenTest.java`
+### `apps/backend/board/core/src/test/java/dev/processplatform/board/core/application/service/CardChildrenTest.java`
 
 27. `inheritsTheAssigneeAndTheLabelsWithTheRule` (linha 119): herança síncrona do responsável e das etiquetas pela regra `childInherits` na criação. Retirada (a herança passa a ser o modelo `childInherits`, assíncrono, depois do `card.created`).
 28. `convertsWithTheInheritanceOfTheRule` (linha 159): conversão de item de checklist em filho herda pela regra. Retirada pelo mesmo motivo.
 
-### `apps/backend/board/core/src/test/java/dev/playground/board/core/domain/model/CardHierarchyTest.java`
+### `apps/backend/board/core/src/test/java/dev/processplatform/board/core/domain/model/CardHierarchyTest.java`
 
 29. `inheritsTheAssigneeAndTheLabelsTheCatalogStillHas` (linha 214): `Card.inheritFrom` com o catálogo de etiquetas. Retirado com `Card.inheritFrom`.
 30. `inheritsOnlyWithTheRuleOfTheBoard` (linha 235): `Board.inherited` só com a regra ligada. Retirado com `Board.inherited`.
 
-### `apps/backend/board/consumer/src/test/java/dev/playground/board/consumer/adapters/in/stream/OutboxFactsTest.java`
+### `apps/backend/board/consumer/src/test/java/dev/processplatform/board/consumer/adapters/in/stream/OutboxFactsTest.java`
 
 Parte de política (`FollowDoneChildren` e `ParentFollowsChildren`, linhas de 95 a 115 e 209). A parte de admissão de vagas (`admitsTheWaitsOf...`, `leavesToTheReconcilerTheFactWithoutTheBoardOrTheColumn`, `goesOnWhenTheAdmissionIsDisputedOrApplied`, `failsTheRecordWhenTheAdmissionFailsForAnotherReason`, `requiresThePolicyTheAdmissionAndTheReader`) FICA e precisa só de construtor novo.
 
@@ -76,7 +76,7 @@ Parte de política (`FollowDoneChildren` e `ParentFollowsChildren`, linhas de 95
 
 Observações: o caso `ignoresTheMoveInsideTheSameColumn` (linha 123) e `discardsTheMalformedFact` (linha 161) ficam como casos de leitura do fato; confirmar no corpo antes de remover. `admitsNothingForTheMoveInsideTheSameColumn` (232) fica.
 
-### `apps/backend/board/consumer/src/test/java/dev/playground/board/consumer/adapters/in/stream/FlociFollowChildrenTest.java`
+### `apps/backend/board/consumer/src/test/java/dev/processplatform/board/consumer/adapters/in/stream/FlociFollowChildrenTest.java`
 
 37. Casos Floci que exercitam `FollowDoneChildren`, `ParentFollowsChildren` e a herança síncrona. A lista exata dos métodos ainda não foi levantada nesta rodada; cada caso entra aqui antes da remoção (ver anotação a completar na próxima rodada).
 
@@ -88,7 +88,7 @@ Observações: o caso `ignoresTheMoveInsideTheSameColumn` (linha 123) e `discard
 
 ## Adendo da rodada 10.10-A (remoções feitas depois da lista acima)
 
-Confirmado pelo uso do mock `follow` (`verify(follow...)`, `when(follow.execute...)`) no arquivo antes da remoção. Caminho de origem: `apps/backend/board/consumer/src/test/java/dev/playground/board/consumer/adapters/in/stream/OutboxFactsTest.java`.
+Confirmado pelo uso do mock `follow` (`verify(follow...)`, `when(follow.execute...)`) no arquivo antes da remoção. Caminho de origem: `apps/backend/board/consumer/src/test/java/dev/processplatform/board/consumer/adapters/in/stream/OutboxFactsTest.java`.
 
 - 36 (era "conferir"): o `@BeforeEach` `answerWithNothingToDo` (linha 56) tinha dois stubs: o do `follow` (só política, removido) e o do `admit` (IGNORED, padrão da admissão). Restaurado como `@BeforeEach` só com o stub de admissão; não é caso de teste, então não entra na contagem.
 - 33 e 34: `ignoresTheMoveInsideTheSameColumn` (linha 123, `verify(follow, never())`) e `discardsTheMalformedFact` (linha 161, `verify(follow, never())`). Removidos. Portagem: o caso "mover dentro da mesma coluna não dispara a regra" vira teste do gatilho `card.moved` (modelo `parentFollowsChildren`); o caso do fato malformado vira teste do `OutboxFacts` na leitura, sem política.
@@ -100,7 +100,7 @@ Contagem atualizada dos casos retirados neste arquivo: 7 casos de teste (sendsTh
 
 ## Adendo 2: `FlociFollowChildrenTest` (removido inteiro)
 
-Caminho de origem: `apps/backend/board/consumer/src/test/java/dev/playground/board/consumer/adapters/in/stream/FlociFollowChildrenTest.java`. Versão íntegra no HEAD: `git show HEAD:apps/backend/board/consumer/src/test/java/dev/playground/board/consumer/adapters/in/stream/FlociFollowChildrenTest.java` (o arquivo tem alteração não commitada desta entrega, então o HEAD é a versão de referência; os helpers que a portagem reaproveita estão lá).
+Caminho de origem: `apps/backend/board/consumer/src/test/java/dev/processplatform/board/consumer/adapters/in/stream/FlociFollowChildrenTest.java`. Versão íntegra no HEAD: `git show HEAD:apps/backend/board/consumer/src/test/java/dev/processplatform/board/consumer/adapters/in/stream/FlociFollowChildrenTest.java` (o arquivo tem alteração não commitada desta entrega, então o HEAD é a versão de referência; os helpers que a portagem reaproveita estão lá).
 
 Os três casos de teste verificavam o pai seguindo os filhos pelo stream contra o Floci, todos da regra retirada:
 

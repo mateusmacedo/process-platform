@@ -36,7 +36,7 @@ const (
 	maxHeaderBytes      = 64 * 1024
 	tlsHandshakeTimeout = 10 * time.Second
 	idleConnTimeout     = 90 * time.Second
-	userAgent           = "playground-activity-worker"
+	userAgent           = "process-platform-activity-worker"
 )
 
 // WHY: a espera pelo cabeçalho fica abaixo dos 27 s que sobram do prazo de

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:run.migrated.v1",
+  "$id": "urn:process-platform:contracts:run.migrated.v1",
   "title": "run.migrated.v1",
   "description": "Evento do run para o task: a execução antiga foi fechada por uma migração de versão e a execução nova tomou o lugar dela no cartão. O task supera as tarefas abertas da antiga e as reabre na nova; o board e a integração não reagem, porque a migração não é fim de processo.",
   "type": "object",

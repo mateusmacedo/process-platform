@@ -192,7 +192,7 @@ Origem: agente do 09.5b (lado `access`, Opus), retorno em `/tmp/claude-1000/s/20
 - **Opções**: 1) criar o esquema em `packages/contracts` (esquema, exemplos, README e os números fixos do `check-contracts.spec.ts`): ganha o contrato no lugar do ADR 0031 e o evento publicado; perde a lista exclusiva (divergência). 2) não criar: ganha a lista exclusiva; perde o evento, porque `Messages.withSchemas()` só grava as chaves do `gsi3` quando `ContractSchemas.exists(type)` acha o esquema no classpath, e sem elas o item fica na outbox sem nunca ser publicado, sem erro nenhum. 3) esquema dentro do `access`: contra o ADR 0031 ("esquemas dentro de um serviço" é alternativa descartada).
 - **Escolhida**: 1, como divergência aceita (nenhum agente em paralelo mexe em `packages/contracts`; o do `run` vem depois).
 - **Por quê**: o item 1 do briefing e o ADR 0031; sem o esquema o publicador não publica (lib `outbox`, `Messages.published` e `OutboxItem.of`).
-- **Fonte**: `docs/adr/0031-contratos-entre-linguagens.md` ("Onde os esquemas moram"); `packages/outbox/src/main/java/dev/playground/outbox/Messages.java` e `OutboxItem.java`; `packages/contracts/src/check-contracts.spec.ts` (linhas 22 e 113-114).
+- **Fonte**: `docs/adr/0031-contratos-entre-linguagens.md` ("Onde os esquemas moram"); `packages/outbox/src/main/java/dev/processplatform/outbox/Messages.java` e `OutboxItem.java`; `packages/contracts/src/check-contracts.spec.ts` (linhas 22 e 113-114).
 
 ### D2 (~01:38): local real do Terraform (lacuna do briefing)
 
@@ -249,7 +249,7 @@ Origem: agente do 09.5b (lado `access`, Opus), retorno em `/tmp/claude-1000/s/20
 ### D9 (~01:48): fila de destino da regra `workspace.deleted.v1`
 
 - **Questão**: reusar a fila de entrada do worker do `run` com roteamento por tipo ou criar uma fila só para o evento.
-- **Opções**: 1) a `run-inbox` que já existe (`playground-local-run-inbox`, SSM `run/inbox-queue/{url,arn}`, DLQ `run/inbox-dlq/{url,arn}`), com uma linha em `local.message_destinations` (`"workspace.deleted.v1" = ["run"]`): a regra nasce no `module "domain_bus"` com o tipo como nome e `detail-type` como padrão, e a policy da fila passa a aceitar a regra nova pelo `local.inbox_rule_arns`. Ganha: o desenho do ADR 0040 ("uma fila de entrada por aplicação consumidora", "uma regra do barramento por tipo") e o `InboxRoutes` do worker, que já roteia por `type`; nenhum módulo muda. Perde: o evento divide a fila (visibilidade de 60 s, DLQ) com os comandos da execução. 2) fila nova só para o evento: ganha isolamento; perde, porque o ADR 0040 põe a fila por tipo como gatilho de revisão ("um tipo de mensagem que peça concorrência ou retenção própria"), e pediria outro long-polling no worker.
+- **Opções**: 1) a `run-inbox` que já existe (`process-platform-local-run-inbox`, SSM `run/inbox-queue/{url,arn}`, DLQ `run/inbox-dlq/{url,arn}`), com uma linha em `local.message_destinations` (`"workspace.deleted.v1" = ["run"]`): a regra nasce no `module "domain_bus"` com o tipo como nome e `detail-type` como padrão, e a policy da fila passa a aceitar a regra nova pelo `local.inbox_rule_arns`. Ganha: o desenho do ADR 0040 ("uma fila de entrada por aplicação consumidora", "uma regra do barramento por tipo") e o `InboxRoutes` do worker, que já roteia por `type`; nenhum módulo muda. Perde: o evento divide a fila (visibilidade de 60 s, DLQ) com os comandos da execução. 2) fila nova só para o evento: ganha isolamento; perde, porque o ADR 0040 põe a fila por tipo como gatilho de revisão ("um tipo de mensagem que peça concorrência ou retenção própria"), e pediria outro long-polling no worker.
 - **Escolhida**: 1.
 - **Fonte**: ADR 0040 ("Uma fila de entrada por aplicação consumidora" e "Gatilho de revisão"); `apps/backend/run/worker/.../adapters/in/queue/InboxRoutes.java` e `InboxPoller.java` (linhas 220-226: tipo sem rota fica `UNROUTED`, volta à fila e vai para a DLQ); `infra/terraform/envs/local/data/main.tf` e `modules/event-bus/main.tf` (regra com `name = each.key` e `event_pattern = {"detail-type": [tipo]}`, alvo `run-inbox`).
 
@@ -286,15 +286,15 @@ Origem: agente do 09.5b (lado `access`, Opus), retorno em `/tmp/claude-1000/s/20
 ### D14 (~02:04): como provar no Floci sem a aplicação de gatilhos importar a API
 
 - **Questão**: o `board` prova a outbox no Floci num teste só (`FlociPublisherTest` do `board-consumer`), porque os adaptadores da tabela estão na lib `board-persistence`; no `access`, o adaptador está na aplicação HTTP, e o `access-consumer` não pode importá-la (rule `services-java`).
-- **Opções**: 1) dois testes `floci`, um em cada aplicação: no `access`, o `FlociWorkspaceDeletionTest` (JUnit sem `@QuarkusTest`, sobre o `DynamoWorkspaces` real e a tabela `playground-local-access`) prova a transação (workspace marcado e item pendente juntos; leitura velha volta `conflict` sem gravar o evento); no `access-consumer`, o `FlociPublisherTest` grava o item na forma da lib (`OutboxItem.of`, o mesmo caminho do `WorkspaceOutbox`), lê o stream pelo SDK e chama o `publisher` da lib, que publica no barramento e tira o item do `gsi3` sem `rejectedAt` (o esquema aceitou). Ganha: cada aplicação prova o que é dela, sem dependência nova. Perde: o item do consumidor é montado no teste, e não pela exclusão. 2) extrair a persistência do `access` para uma lib `access-persistence`, como a `board-persistence`: ganha um teste só; perde, por ser refatoração ampla fora do passo (a rule manda a lib quando as duas aplicações usam os adaptadores, e o `access-consumer` não usa). 3) só o teste do publicador: perde a prova da transação real no Floci.
+- **Opções**: 1) dois testes `floci`, um em cada aplicação: no `access`, o `FlociWorkspaceDeletionTest` (JUnit sem `@QuarkusTest`, sobre o `DynamoWorkspaces` real e a tabela `process-platform-local-access`) prova a transação (workspace marcado e item pendente juntos; leitura velha volta `conflict` sem gravar o evento); no `access-consumer`, o `FlociPublisherTest` grava o item na forma da lib (`OutboxItem.of`, o mesmo caminho do `WorkspaceOutbox`), lê o stream pelo SDK e chama o `publisher` da lib, que publica no barramento e tira o item do `gsi3` sem `rejectedAt` (o esquema aceitou). Ganha: cada aplicação prova o que é dela, sem dependência nova. Perde: o item do consumidor é montado no teste, e não pela exclusão. 2) extrair a persistência do `access` para uma lib `access-persistence`, como a `board-persistence`: ganha um teste só; perde, por ser refatoração ampla fora do passo (a rule manda a lib quando as duas aplicações usam os adaptadores, e o `access-consumer` não usa). 3) só o teste do publicador: perde a prova da transação real no Floci.
 - **Escolhida**: 1. A fila `run-inbox` não é lida (o `run-worker` no ar a disputa); a entrega na fila fica para o teste de ponta a ponta do cancelamento, do agente do `run`.
 - **Infra de teste**: `flociTest` no `build.gradle` do `access` (sem a trava de `-Pruntime=container` do `board`, porque o teste não é `@QuarkusTest`) e do `access-consumer`, com a tag excluída do `test`; alvo `flociTest` sem cache nos dois `project.json`, como o `board-consumer`. `MockedDynamo.onTable(<tabela>)` dá a configuração com a tabela do Floci.
 - **Fonte**: `apps/backend/board/consumer/src/test/.../FlociPublisherTest.java`, `apps/backend/board/build.gradle` e `consumer/build.gradle` (`flociTest`), rule `services-java` ("Testes").
 
 #### O evento, a regra e a fila (do retorno)
 
-- **Tipo e `detail-type`**: `workspace.deleted.v1` (o `DetailType` do `PutEvents` é o `type`; `Source` = `dev.playground.access`; `EventBusName` = ARN de `events/domain-bus/arn`, barramento `playground-local-domain`).
-- **Esquema**: `packages/contracts/schemas/workspace.deleted.v1.json` (`$id` `urn:playground:contracts:workspace.deleted.v1`), exemplos em `packages/contracts/examples/workspace.deleted.v1/{valid,invalid}`.
+- **Tipo e `detail-type`**: `workspace.deleted.v1` (o `DetailType` do `PutEvents` é o `type`; `Source` = `dev.processplatform.access`; `EventBusName` = ARN de `events/domain-bus/arn`, barramento `process-platform-local-domain`).
+- **Esquema**: `packages/contracts/schemas/workspace.deleted.v1.json` (`$id` `urn:process-platform:contracts:workspace.deleted.v1`), exemplos em `packages/contracts/examples/workspace.deleted.v1/{valid,invalid}`.
 - **Mensagem publicada** (o `detail` do evento do EventBridge, envelope do ADR 0032 com o corpo como objeto):
 
 ```json
@@ -317,9 +317,9 @@ Origem: agente do 09.5b (lado `access`, Opus), retorno em `/tmp/claude-1000/s/20
 
 ## Regra e fila de destino
 
-- **Regra**: `workspace.deleted.v1` no barramento `playground-local-domain` (`module.domain_bus`, `local.message_destinations` em `infra/terraform/envs/local/data/main.tf`), padrão `{"detail-type": ["workspace.deleted.v1"]}`, alvo `run-inbox` (id do alvo `playground-local-domain-workspace.deleted.v1-run-inbox`). Aplicada no Floci às ~02:00.
-- **Fila**: `playground-local-run-inbox`, SSM `/playground/local/us-east-1/run/inbox-queue/url` e `.../run/inbox-queue/arn`; DLQ em `.../run/inbox-dlq/url` e `.../run/inbox-dlq/arn`. A policy da fila já aceita a regra nova (`local.inbox_rule_arns["run"]`). Nenhuma fila nova.
-- **Stream da tabela do access**: SSM `/playground/local/us-east-1/access/table/stream-arn` (novo).
+- **Regra**: `workspace.deleted.v1` no barramento `process-platform-local-domain` (`module.domain_bus`, `local.message_destinations` em `infra/terraform/envs/local/data/main.tf`), padrão `{"detail-type": ["workspace.deleted.v1"]}`, alvo `run-inbox` (id do alvo `process-platform-local-domain-workspace.deleted.v1-run-inbox`). Aplicada no Floci às ~02:00.
+- **Fila**: `process-platform-local-run-inbox`, SSM `/process-platform/local/us-east-1/run/inbox-queue/url` e `.../run/inbox-queue/arn`; DLQ em `.../run/inbox-dlq/url` e `.../run/inbox-dlq/arn`. A policy da fila já aceita a regra nova (`local.inbox_rule_arns["run"]`). Nenhuma fila nova.
+- **Stream da tabela do access**: SSM `/process-platform/local/us-east-1/access/table/stream-arn` (novo).
 
 ## O que o agente do `run` precisa saber para consumir
 
@@ -504,7 +504,7 @@ public interface IdentityAdministration {
 6. **Log.** Falha inesperada do provedor: um `WARN` no adaptador (operação e causa, sem e-mail nem senha); `UserNotFound` e `UsernameExists` são resposta esperada e não geram log. A mensagem do erro de domínio é fixa em PT-BR, sem texto do SDK (teste cobre).
 7. **`@Unremovable` no `IdentityProviderConfig`.** Sem usuário (o `UseCases` ainda não injeta a porta), o ArC remove o adaptador e o mapeamento, e dois testes `@QuarkusTest` com perfil próprio (`MeResourceTest`, `OtherClaimPathTest`) falharam com `SRCFG00050: access.identity.user-pool-id does not map to any root`. Opções: (a) `@Unremovable` no mapeamento (escolhida; some quando o 09.9 injetar a porta, e pode ser retirado então); (b) suprimir as chaves nos perfis de teste (mexe em testes alheios ao passo). Verificado: os dois testes passam depois.
 8. **Verificação de dependência.** O `resolveAndLockAll` falha antes de a metadata existir (artefatos novos sem checksum); a ordem usada foi: locks com `--dependency-verification=lenient` e depois `--write-verification-metadata sha256` (escopo só dos projetos do access, e não de todos os projetos, para não rodar a suíte inteira). Ver lacuna 3.
-9. **Descoberta do pool no teste do Floci.** O teste lista os pools (`ListUserPools`) e pega o de nome `playground-local`, porque o cliente SSM não está no classpath do `access`. Dispensa variável de ambiente.
+9. **Descoberta do pool no teste do Floci.** O teste lista os pools (`ListUserPools`) e pega o de nome `process-platform-local`, porque o cliente SSM não está no classpath do `access`. Dispensa variável de ambiente.
 10. **Substituto do núcleo.** `InMemoryIdentityAdministration` (padrão `InMemory*` dos vizinhos) com falhas de domínio iguais às do adaptador e a chave `unavailable`. Como não há caso de uso ainda, ele é exercitado por um teste próprio (`InMemoryIdentityAdministrationTest`), para o 09.9 partir de comportamento já conferido.
 
 ## Configuração de implantação
@@ -661,7 +661,7 @@ Origem: agente do 09.10 (Sonnet), retorno em `/tmp/claude-1000/s/209261527263/sc
 
 ## Evidência do critério de pronto (`FlociSessionRenewalTest`, `-Pruntime=container :access:flociTest`, 2 testes verdes)
 
-1. Cria a pessoa pela porta (`provider.create`), cria um client descartável no pool `playground-local` (`ALLOW_ADMIN_USER_PASSWORD_AUTH` + `ALLOW_REFRESH_TOKEN_AUTH`, sem segredo; o client do pool só permite `ALLOW_REFRESH_TOKEN_AUTH`), define senha permanente (`AdminSetUserPassword`) e entra (`AdminInitiateAuth`).
+1. Cria a pessoa pela porta (`provider.create`), cria um client descartável no pool `process-platform-local` (`ALLOW_ADMIN_USER_PASSWORD_AUTH` + `ALLOW_REFRESH_TOKEN_AUTH`, sem segredo; o client do pool só permite `ALLOW_REFRESH_TOKEN_AUTH`), define senha permanente (`AdminSetUserPassword`) e entra (`AdminInitiateAuth`).
 2. Antes: renovação com sucesso pela API do pool (`REFRESH_TOKEN_AUTH`) e pelo `/cognito-idp/oauth2/token` (`grant_type=refresh_token`, o que o BFF chama): 200.
 3. `deactivate` + `endSessions` pela porta.
 4. Depois: a API do pool lança `NotAuthorizedException` e o `/oauth2/token` responde 400 `invalid_grant`.
@@ -717,7 +717,7 @@ Origem: agente do 09.10 (Sonnet), retorno em `/tmp/claude-1000/s/209261527263/sc
 #### Achados fora do escopo (do retorno)
 
 - `docs/guides/permissoes-por-rota.md` (matriz de permissões), `docs/guides/backoffice-api.md`, o `README.md` do backoffice, o e2e (o BFF simulado não conhece as 2 rotas novas, 09.16), o plano e o relatório de decisões ficaram sem atualização (fora da minha lista).
-- O Serena foi ativado no projeto `playground` para ler código (serviço compartilhado de projeto único).
+- O Serena foi ativado no projeto `process-platform` para ler código (serviço compartilhado de projeto único).
 
 ### 09.10 (03:37, 17/12): o que fazer com as lacunas do agente do 09.10
 
@@ -809,7 +809,7 @@ Origem: agente do 09.11 (Sonnet), retorno em `/tmp/claude-1000/s/209261527263/sc
 
 Origem: agente do 09.12 (Sonnet), retorno em `/tmp/claude-1000/s/209261527263/scratchpad/09.12-retorno.md`, lido às 04:16; arquivos conferidos pelo resumo do agente.
 
-## O que o Floci 2.6.0 aceita (sondas em pools descartáveis, todos apagados; só sobrou `playground-local`)
+## O que o Floci 2.6.0 aceita (sondas em pools descartáveis, todos apagados; só sobrou `process-platform-local`)
 
 | Recurso                        | Comando                                       | Resultado                                                                                       |
 | ------------------------------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -826,7 +826,7 @@ Origem: agente do 09.12 (Sonnet), retorno em `/tmp/claude-1000/s/209261527263/sc
 ## Decisões (questão, opções, escolhida, porquê, fonte)
 
 1. **Tema no local**: (a) ligar e deixar o apply falhar (perde: apply quebra); (b) desligar por variável com WORKAROUND (ganha: apply passa, liga na AWS; perde: tema não exercitado no Floci); (c) omitir o tema do módulo (perde: P17 pede o tema). Escolhida: b. Fonte: sondas acima, plano 09 (P17).
-2. **Domínio no local**: ligar (aceito e inócuo, exercita o recurso) ou deixar desligado. Escolhida: ligar com `playground-local`. Ganha cobertura real do recurso; perde: um recurso que o Floci só guarda.
+2. **Domínio no local**: ligar (aceito e inócuo, exercita o recurso) ou deixar desligado. Escolhida: ligar com `process-platform-local`. Ganha cobertura real do recurso; perde: um recurso que o Floci só guarda.
 3. **Chave do contorno**: `hosted_ui_theme_enabled` (padrão `true`) no módulo, em vez de `floci_workaround` (o módulo não tem chave do tipo; usa `issuer_base_url` como sinal do Floci). Escolhida: variável explícita do recurso, desligada pelo env. Porquê: desligável, segue o AGENTS.md de `infra/terraform`.
 4. **SSM novo**: nenhum. O BFF descobre os endereços pelo `/.well-known/openid-configuration`; o `oauth-base-url` já existe e o comentário dele já dizia que numa conta real viria do domínio. Passei a ligá-lo à saída `hosted_ui_base_url` com `coalesce` (local inalterado). Opção descartada: parâmetro `.../domain` novo, sem consumidor.
 5. **Logotipo**: sem `image_file` (nenhum ativo de marca no repositório; o painel só tem `favicon.ico`). A variável de imagem não foi criada (YAGNI).

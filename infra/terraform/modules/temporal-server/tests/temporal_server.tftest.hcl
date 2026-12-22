@@ -20,26 +20,26 @@ mock_provider "aws" {
 }
 
 variables {
-  cluster_arn         = "arn:aws:ecs:us-east-1:111122223333:cluster/playground-local"
+  cluster_arn         = "arn:aws:ecs:us-east-1:111122223333:cluster/process-platform-local"
   subnet_ids          = ["subnet-1", "subnet-2"]
   security_group_ids  = ["sg-services"]
-  server_image        = "111122223333.dkr.ecr.us-east-1.amazonaws.com/playground-temporal-server:1.32.4"
-  admin_tools_image   = "111122223333.dkr.ecr.us-east-1.amazonaws.com/playground-temporal-admin-tools:1.32.4"
-  ecr_repository_arns = ["arn:aws:ecr:us-east-1:111122223333:repository/playground-temporal-server"]
-  temporal_namespace  = "playground-local"
+  server_image        = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-temporal-server:1.32.4"
+  admin_tools_image   = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-temporal-admin-tools:1.32.4"
+  ecr_repository_arns = ["arn:aws:ecr:us-east-1:111122223333:repository/process-platform-temporal-server"]
+  temporal_namespace  = "process-platform-local"
   search_attributes   = { workspaceId = "Keyword" }
   dynamic_config      = { "system.forceSearchAttributesCacheRefreshOnRead" = true }
 
   database = {
-    address             = "playground-local-temporal.abc.us-east-1.rds.amazonaws.com"
+    address             = "process-platform-local-temporal.abc.us-east-1.rds.amazonaws.com"
     port                = 5432
     username            = "temporal"
-    password_secret_arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:playground-local-temporal/master-password-AbCdEf"
+    password_secret_arn = "arn:aws:secretsmanager:us-east-1:111122223333:secret:process-platform-local-temporal/master-password-AbCdEf"
   }
 
   service_discovery_namespace = {
     id   = "ns-123"
-    name = "local.playground.internal"
+    name = "local.process-platform.internal"
   }
 }
 
@@ -150,7 +150,7 @@ run "one_server_at_a_time_and_stable_name" {
   }
 
   assert {
-    condition     = aws_service_discovery_service.this.name == "temporal" && output.address == "temporal.local.playground.internal:7233"
+    condition     = aws_service_discovery_service.this.name == "temporal" && output.address == "temporal.local.process-platform.internal:7233"
     error_message = "O endereço é o nome do Cloud Map na porta 7233."
   }
 

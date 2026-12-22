@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:card.milestone-applied.v1",
+  "$id": "urn:process-platform:contracts:card.milestone-applied.v1",
   "title": "card.milestone-applied.v1",
   "description": "Evento do board para o run: o resultado do pedido de marco. O workflow segue só depois dele, e a recusa chega com o motivo.",
   "type": "object",

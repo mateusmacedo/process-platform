@@ -154,7 +154,7 @@ Tipos: `http` (HTTP API), `sqs` (fila com DLQ), `scheduled` (EventBridge) e
 (consumidor do DynamoDB Streams) e `worker` (aplicação só de container) no
 `service-java`. Os serviços de Lambda vão para `apps/backend/<nome>`, com `frameworkVersion: '4'`,
 `stage: ${opt:stage, 'local'}` e parâmetros em
-`${ssm:/playground/<stage>/<região>/<serviço>/<recurso>/<atributo>, <padrão>}`.
+`${ssm:/process-platform/<stage>/<região>/<serviço>/<recurso>/<atributo>, <padrão>}`.
 
 O código separa o núcleo do runtime, para que o mesmo serviço possa ir para a
 Lambda e, no futuro, para container:
@@ -182,7 +182,7 @@ No tipo `sqs`, a opção `--queue` define o dono da fila
 
 - `external` (padrão): a fila e a redrive policy são do Terraform (ou, no
   local, do bootstrap do Floci). O serviço só declara o gatilho e lê
-  `${ssm:/playground/${sls:stage}/${aws:region}/<serviço>/queue/arn}` e
+  `${ssm:/process-platform/${sls:stage}/${aws:region}/<serviço>/queue/arn}` e
   `.../queue/url`; o deploy falha se o contrato não existir. Com
   `--queueParam=<domínio>/<recurso>` o serviço lê outro contrato, por exemplo
   `--queueParam=shared/sample-events-queue` para consumir a fila compartilhada
@@ -201,7 +201,7 @@ execuções: `spotlessApply` da aplicação e do núcleo, `resolveAndLockAll
 `gradle-container.lockfile`. `--skipGradle` desliga as três; se uma falhar, o
 gerador avisa qual comando rodar à mão e o serviço continua gerado. O pacote
 Java é `<basePackage>.<nome sem hífens>` (`--basePackage`, padrão
-`dev.playground`), e um nome que vira palavra reservada do Java é recusado.
+`dev.processplatform`), e um nome que vira palavra reservada do Java é recusado.
 Nos tipos `http` e `dynamodb-stream`, o gerador não cria `Dockerfile` nem os
 targets `docker:*`; o `worker` cria (abaixo).
 
@@ -230,7 +230,7 @@ de gatilhos não HTTP de um serviço Java que já existe
 nome começa por `<serviço>-` e a pasta padrão é
 `apps/backend/<serviço>/<resto do nome>`, com o pacote
 `<basePackage>.<cada palavra do nome>` (`board-consumer` vira
-`dev.playground.board.consumer`). Ele gera o `StreamHandler` (handler de lote
+`dev.processplatform.board.consumer`). Ele gera o `StreamHandler` (handler de lote
 que para no primeiro registro que falha e devolve `batchItemFailures`), o
 `ChangeRecord`, a porta `Changes` e um `LoggedChanges` de partida, em
 `adapters/in/stream/`, só com `quarkus-amazon-lambda` (sem `-Pruntime`). O
@@ -245,7 +245,7 @@ No `service-java`, o tipo `worker` cria a aplicação de container de um serviç
 Java que já existe ([ADR 0008](../../docs/adr/0008-adapters-de-runtime.md)),
 com as mesmas regras de nome, pasta e pacote do `dynamodb-stream`
 (`--service=<serviço>` obrigatório, sobre o `<serviço>-core`; `run-worker`
-vira `apps/backend/run/worker` e `dev.playground.run.worker`). Ela não tem
+vira `apps/backend/run/worker` e `dev.processplatform.run.worker`). Ela não tem
 extensão de Lambda, `serverless.yml` nem rota HTTP de domínio: só o
 `quarkus-smallrye-health`, os logs JSON e o `WorkerLifecycle` em `config/`
 (partida, parada e prontidão, que cai no `SIGTERM` enquanto o trabalho drena).
@@ -281,7 +281,7 @@ compilador da IDE grava.
 
 Cada palavra do nome vira um segmento do pacote Java:
 `rest-errors` gera `<basePackage>.rest.errors` (`--basePackage`, padrão
-`dev.playground`). Nome com palavra que não começa por letra, ou que é
+`dev.processplatform`). Nome com palavra que não começa por letra, ou que é
 reservada do Java, é recusado. Ao final, o gerador roda pelo wrapper da raiz o
 `spotlessApply` e o `resolveAndLockAll --write-locks` da lib; `--skipGradle`
 desliga os dois. Depois, formata a pasta da lib com o Biome do workspace, salvo

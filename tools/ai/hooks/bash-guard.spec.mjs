@@ -339,7 +339,7 @@ describe('servidor no host', () => {
     'pnpm nx run-many -t test lint -p serve-x',
     'pnpm nx run-many -t build --parallel=3',
     'pnpm nx show project backoffice-bff --json',
-    'docker run --rm -i --network playground-floci imagem',
+    'docker run --rm -i --network process-platform-floci imagem',
     'exec docker run --rm -i imagem',
     'docker run -d --rm --name x imagem',
     'docker run --rm=true imagem',

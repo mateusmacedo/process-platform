@@ -7,7 +7,7 @@ set -euo pipefail
 
 readonly endpoint="${AWS_ENDPOINT_URL:-http://localhost:4566}"
 readonly region="${AWS_REGION:-us-east-1}"
-readonly prefix="/playground/local/${region}"
+readonly prefix="/process-platform/local/${region}"
 
 export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION="${region}" AWS_PAGER=""
 

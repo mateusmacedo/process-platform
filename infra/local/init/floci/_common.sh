@@ -80,7 +80,7 @@ each_item() {
   return 0
 }
 
-: "${LOCAL_APP:=playground}"
+: "${LOCAL_APP:=process-platform}"
 : "${LOCAL_STAGE:=local}"
 : "${FLOCI_SEED_SSM_DOMAIN:=shared}"
 
@@ -103,7 +103,7 @@ ssm_publish() {
 }
 
 # Nome do recurso no SSM: o nome real sem o prefixo <LOCAL_APP>-<LOCAL_STAGE>-,
-# em minúsculas, mais o sufixo do tipo (ex.: playground-local-uploads + bucket
+# em minúsculas, mais o sufixo do tipo (ex.: process-platform-local-uploads + bucket
 # vira uploads-bucket).
 ssm_resource() {
   local resource_name="$1" type_suffix="$2"

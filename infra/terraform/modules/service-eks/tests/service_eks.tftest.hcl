@@ -9,7 +9,7 @@ mock_provider "kubernetes" {
 variables {
   name      = "backoffice-bff"
   vpc_id    = "vpc-123"
-  image     = "000000000000.dkr.ecr.us-east-1.localhost:4566/playground-backoffice-bff:sha-abc1234"
+  image     = "000000000000.dkr.ecr.us-east-1.localhost:4566/process-platform-backoffice-bff:sha-abc1234"
   node_port = 30100
 }
 

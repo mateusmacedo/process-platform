@@ -1,16 +1,16 @@
 mock_provider "aws" {}
 
 variables {
-  name = "playground-test-domain"
+  name = "process-platform-test-domain"
 
   rules = {
     "run.start-requested.v1" = {
-      targets = { "run-inbox" = "arn:aws:sqs:us-east-1:000000000000:playground-test-run-inbox" }
+      targets = { "run-inbox" = "arn:aws:sqs:us-east-1:000000000000:process-platform-test-run-inbox" }
     }
     "task.decided.v1" = {
       targets = {
-        "run-inbox"   = "arn:aws:sqs:us-east-1:000000000000:playground-test-run-inbox"
-        "board-inbox" = "arn:aws:sqs:us-east-1:000000000000:playground-test-board-inbox"
+        "run-inbox"   = "arn:aws:sqs:us-east-1:000000000000:process-platform-test-run-inbox"
+        "board-inbox" = "arn:aws:sqs:us-east-1:000000000000:process-platform-test-board-inbox"
       }
     }
   }
@@ -20,7 +20,7 @@ run "bus" {
   command = plan
 
   assert {
-    condition     = aws_cloudwatch_event_bus.this.name == "playground-test-domain"
+    condition     = aws_cloudwatch_event_bus.this.name == "process-platform-test-domain"
     error_message = "O barramento leva o nome dado."
   }
 }
@@ -34,7 +34,7 @@ run "one_rule_per_type" {
   }
 
   assert {
-    condition     = alltrue([for detail_type, rule in aws_cloudwatch_event_rule.this : rule.name == detail_type && rule.event_bus_name == "playground-test-domain"])
+    condition     = alltrue([for detail_type, rule in aws_cloudwatch_event_rule.this : rule.name == detail_type && rule.event_bus_name == "process-platform-test-domain"])
     error_message = "A regra leva o tipo como nome e vive no barramento."
   }
 }
@@ -57,17 +57,17 @@ run "targets_per_rule" {
   }
 
   assert {
-    condition     = aws_cloudwatch_event_target.this["run.start-requested.v1/run-inbox"].arn == "arn:aws:sqs:us-east-1:000000000000:playground-test-run-inbox"
+    condition     = aws_cloudwatch_event_target.this["run.start-requested.v1/run-inbox"].arn == "arn:aws:sqs:us-east-1:000000000000:process-platform-test-run-inbox"
     error_message = "O alvo aponta para a fila dada."
   }
 
   assert {
-    condition     = toset([for key, target in aws_cloudwatch_event_target.this : target.arn if target.rule == "task.decided.v1"]) == toset(["arn:aws:sqs:us-east-1:000000000000:playground-test-run-inbox", "arn:aws:sqs:us-east-1:000000000000:playground-test-board-inbox"])
+    condition     = toset([for key, target in aws_cloudwatch_event_target.this : target.arn if target.rule == "task.decided.v1"]) == toset(["arn:aws:sqs:us-east-1:000000000000:process-platform-test-run-inbox", "arn:aws:sqs:us-east-1:000000000000:process-platform-test-board-inbox"])
     error_message = "Uma regra com dois alvos entrega nas duas filas."
   }
 
   assert {
-    condition     = alltrue([for key, target in aws_cloudwatch_event_target.this : target.event_bus_name == "playground-test-domain"])
+    condition     = alltrue([for key, target in aws_cloudwatch_event_target.this : target.event_bus_name == "process-platform-test-domain"])
     error_message = "Todo alvo é do barramento."
   }
 }
@@ -81,7 +81,7 @@ run "outputs" {
   }
 
   assert {
-    condition     = output.arn == aws_cloudwatch_event_bus.this.arn && output.name == "playground-test-domain"
+    condition     = output.arn == aws_cloudwatch_event_bus.this.arn && output.name == "process-platform-test-domain"
     error_message = "A saída traz o nome e o ARN do barramento."
   }
 }
@@ -125,7 +125,7 @@ run "invalid_rule_name" {
   variables {
     rules = {
       "run closed" = {
-        targets = { "task-inbox" = "arn:aws:sqs:us-east-1:000000000000:playground-test-task-inbox" }
+        targets = { "task-inbox" = "arn:aws:sqs:us-east-1:000000000000:process-platform-test-task-inbox" }
       }
     }
   }

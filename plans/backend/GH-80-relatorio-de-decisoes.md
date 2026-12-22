@@ -45,9 +45,9 @@ Relatório da issue [#80](https://github.com/mateusmacedo/process-platform/issue
 
 ### A categoria do log passa a ser a da lib (22/12/2026, 00:16)
 
-- **Questão**: o laço logava na categoria `dev.playground.<serviço>.consumer.adapters.in.stream.StreamHandler`; dentro da lib, a categoria vira `dev.playground.outbox.StreamBatch`.
+- **Questão**: o laço logava na categoria `dev.processplatform.<serviço>.consumer.adapters.in.stream.StreamHandler`; dentro da lib, a categoria vira `dev.processplatform.outbox.StreamBatch`.
 - **Opções**: 1) aceitar a categoria nova, com os mesmos textos de log (`Stream batch handled` e `Stream record failed`); ganha: o laço fica sem parâmetro de logger; perde: um filtro por categoria deixaria de casar; 2) o `StreamHandler` fino passar o `Logger` dele; perde: um parâmetro a mais só para manter um nome que nada usa.
-- **Escolhida**: 1. **Fonte**: busca nos `application.properties` dos consumers (só a categoria `dev.playground.metrics` é configurada), em `docs`, `infra` e no gerador: nada filtra pelo nome da classe nem pelo texto.
+- **Escolhida**: 1. **Fonte**: busca nos `application.properties` dos consumers (só a categoria `dev.processplatform.metrics` é configurada), em `docs`, `infra` e no gerador: nada filtra pelo nome da classe nem pelo texto.
 - **Por quê**: manter o nome antigo pediria um parâmetro de logger só para preservar um nome que nada filtra, e a busca não achou filtro por categoria nem por texto.
 
 ### Os testes do `StreamHandler` (22/12/2026, 00:17)
@@ -200,7 +200,7 @@ A revisão adversarial da entrega (aprovada com ressalvas: 3 achados importantes
 
 - **Questão**: a decisão 8 do mantenedor deixou o `StreamHandler` do `integration-consumer` fora, mas o motivo conferido no código não está numa entrada.
 - **Opções**: 1) fora (recomendada, decidida pelo mantenedor); ganha: o `StreamBatch` abre um `LogContext` por registro, com as chaves de correlação no MDC, e loga a falha como `Stream record failed`, e o handler do `integration` não faz nenhuma das duas coisas (loga `Stream change failed`, sem MDC); levá-lo ao `StreamBatch` mudaria o MDC e o texto do log do `integration-consumer`, e a issue pede para não mudar comportamento; perde: a variante fica no repositório; 2) dentro, com o mesmo `StreamBatch`; perde: muda o log de outro serviço e o escopo da issue.
-- **Escolhida**: 1. **Fonte**: `apps/backend/integration/consumer/.../adapters/in/stream/StreamHandler.java:64-69` (log de falha sem MDC); `packages/outbox/src/main/java/dev/playground/outbox/StreamBatch.java:68-69` e `:79-82` (`LogContext` por registro e o texto da falha); decisão do mantenedor de 22/12/2026 00:05.
+- **Escolhida**: 1. **Fonte**: `apps/backend/integration/consumer/.../adapters/in/stream/StreamHandler.java:64-69` (log de falha sem MDC); `packages/outbox/src/main/java/dev/processplatform/outbox/StreamBatch.java:68-69` e `:79-82` (`LogContext` por registro e o texto da falha); decisão do mantenedor de 22/12/2026 00:05.
 - **Por quê**: a diferença é de comportamento observável (MDC e texto do log), e a issue só tira duplicação sem mudar comportamento.
 
 ### A constante `UNAUTHORIZED = 401` fica fora (22/12/2026, 01:52)

@@ -8,7 +8,7 @@ repo_root="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 readonly repo_root
 readonly region="${AWS_REGION:-us-east-1}"
 readonly endpoint="${AWS_ENDPOINT_URL:-http://localhost:4566}"
-readonly namespace="${TEMPORAL_NAMESPACE:-playground-local}"
+readonly namespace="${TEMPORAL_NAMESPACE:-process-platform-local}"
 readonly task_queue=run-worker
 token="smoke-$(date +%s)"
 readonly token
@@ -30,14 +30,14 @@ floci_aws() {
 # não precisa alcançar as redes do Docker.
 task_container() {
   local cluster task_arn task_id
-  cluster="$(floci_aws ssm get-parameter --name "/playground/local/${region}/platform/ecs-cluster/name" --query Parameter.Value)"
+  cluster="$(floci_aws ssm get-parameter --name "/process-platform/local/${region}/platform/ecs-cluster/name" --query Parameter.Value)"
   task_arn="$(floci_aws ecs list-tasks --cluster "${cluster}" --service-name run-worker --query 'taskArns[0]')"
   task_id="${task_arn##*/}"
   if [[ ! "${task_id}" =~ ^[0-9a-f]{32}$ ]]; then
     echo "Nenhuma tarefa do run-worker no ECS do Floci: aplique o infra-local-services ou informe HEALTH_URL." >&2
     return 1
   fi
-  printf 'floci-aws-playground-ecs-%s-run-worker\n' "${task_id}"
+  printf 'floci-aws-process-platform-ecs-%s-run-worker\n' "${task_id}"
 }
 
 health_target="${HEALTH_URL:-}"

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:integration.webhook-event.v1",
+  "$id": "urn:process-platform:contracts:integration.webhook-event.v1",
   "title": "integration.webhook-event.v1",
   "description": "Envelope público de um webhook de saída do serviço de integrações: o corpo enviado a quem assina um evento da plataforma, com a assinatura nos cabeçalhos da Standard Webhooks.",
   "type": "object",

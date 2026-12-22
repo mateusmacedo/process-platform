@@ -30,7 +30,7 @@ variable "panel_https_port" {
 variable "ses_sender_address" {
   description = "Remetente fixo dos e-mails da plataforma (SSM platform/ses/sender-address). No Floci, a identidade é verificada pelo seed 04-ses.sh do infra-local, com o mesmo valor."
   type        = string
-  default     = "no-reply@playground.local"
+  default     = "no-reply@process-platform.local"
 
   validation {
     condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.ses_sender_address))
@@ -51,11 +51,11 @@ variable "public_subnets" {
 variable "service_discovery_namespace" {
   description = "Domínio privado do Cloud Map na VPC, onde os serviços de container se registram."
   type        = string
-  default     = "local.playground.internal"
+  default     = "local.process-platform.internal"
 }
 
 variable "container_services" {
-  description = "Serviços de container; cada um ganha o repositório ECR playground-<serviço>."
+  description = "Serviços de container; cada um ganha o repositório ECR process-platform-<serviço>."
   type        = set(string)
 }
 

@@ -89,4 +89,4 @@ export const AWS_LAMBDA_GO_API_PROXY_VERSION = 'v0.16.2';
 
 export const DEFAULT_SERVICES_DIRECTORY = 'apps/backend';
 
-export const SSM_PREFIX = '/playground';
+export const SSM_PREFIX = '/process-platform';

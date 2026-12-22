@@ -1,0 +1,35 @@
+package dev.processplatform.process.graph.domain.model;
+
+import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * A entrada de uma execução que começa numa etapa de espera, e não no Início
+ * (migração entre versões, ADR 0029 e a 11). Leva o nó de destino, a ficha
+ * que a execução anterior deixou parada ({@code activationId}), o limite do
+ * próximo número de ficha, os dados e as saídas já remapeados para o destino,
+ * as passagens dos Laços e a espera absoluta: o responsável da tarefa, o
+ * vencimento do temporizador ou o evento do sinal.
+ *
+ * <p>
+ * WHY: o responsável e o prazo são instantes absolutos. A etapa que reabre
+ * não pode recalculá-los a partir do relógio, senão a migração deslocaria o
+ * prazo que a pessoa já via.
+ */
+public record ResumeEntry(String step, String activationId, int nextToken,
+    List<String> takenExits, Map<String, RunStepData> data,
+    Map<String, Integer> passes, StepAssignee assignee, Instant dueAt,
+    String eventName) {
+
+  public ResumeEntry {
+    Objects.requireNonNull(step, "step");
+    Objects.requireNonNull(activationId, "activationId");
+    takenExits = List.copyOf(takenExits);
+    data = Collections.unmodifiableMap(new LinkedHashMap<>(data));
+    passes = Collections.unmodifiableMap(new LinkedHashMap<>(passes));
+  }
+}

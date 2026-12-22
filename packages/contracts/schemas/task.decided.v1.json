@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:task.decided.v1",
+  "$id": "urn:process-platform:contracts:task.decided.v1",
   "title": "task.decided.v1",
   "description": "Evento do task para o run e o board: uma pessoa decidiu a tarefa. O run entrega a decisão ao workflow como update com o eventId como identificador; o board leva para a conclusão o cartão filho de uma etapa delegada quando a ação é complete ou choose.",
   "type": "object",

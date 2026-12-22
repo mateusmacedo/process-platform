@@ -1,0 +1,291 @@
+package dev.processplatform.run.worker.adapters.in.engine;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonSubTypes;
+import com.fasterxml.jackson.annotation.JsonTypeInfo;
+
+/**
+ * Um efeito de um passo do interpretador, como o workflow o manda projetar:
+ * a forma serializável, no histórico do Temporal, do
+ * {@code InterpreterEffect} do {@code run-core}, que a atividade monta.
+ *
+ * <p>
+ * NOTE: a ativação é a ficha do interpretador ({@code token-<n>}) ou, no
+ * marco, a espera que o workflow numera ({@code milestone-<n>}); a decisão
+ * que a regra tomou sozinha não tem ativação.
+ */
+@JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
+@JsonSubTypes({
+    @JsonSubTypes.Type(value = EffectView.StepOpened.class,
+        name = "step-opened"),
+    @JsonSubTypes.Type(value = EffectView.TimerStarted.class,
+        name = "timer-started"),
+    @JsonSubTypes.Type(value = EffectView.SignalWaitStarted.class,
+        name = "signal-wait-started"),
+    @JsonSubTypes.Type(value = EffectView.DecisionTaken.class,
+        name = "decision-taken"),
+    @JsonSubTypes.Type(value = EffectView.MilestoneReached.class,
+        name = "milestone-reached"),
+    @JsonSubTypes.Type(value = EffectView.MilestoneSettled.class,
+        name = "milestone-settled"),
+    @JsonSubTypes.Type(value = EffectView.StepWithdrawn.class,
+        name = "step-withdrawn"),
+    @JsonSubTypes.Type(value = EffectView.IncidentOpened.class,
+        name = "incident-opened"),
+    @JsonSubTypes.Type(value = EffectView.IncidentResolved.class,
+        name = "incident-resolved"),
+    @JsonSubTypes.Type(value = EffectView.IncidentWithdrawn.class,
+        name = "incident-withdrawn"),
+    @JsonSubTypes.Type(value = EffectView.ChildStarted.class,
+        name = "child-started"),
+    @JsonSubTypes.Type(value = EffectView.ChildClosed.class,
+        name = "child-closed"),
+    @JsonSubTypes.Type(value = EffectView.ActivityStarted.class,
+        name = "activity-started"),
+    @JsonSubTypes.Type(value = EffectView.ActivityCompleted.class,
+        name = "activity-completed"),
+    @JsonSubTypes.Type(value = EffectView.CompensationStarted.class,
+        name = "compensation-started"),
+    @JsonSubTypes.Type(value = EffectView.CompensationCompleted.class,
+        name = "compensation-completed"),
+    @JsonSubTypes.Type(value = EffectView.Finished.class, name = "finished")})
+public sealed interface EffectView {
+
+  /**
+   * Uma etapa aberta para uma pessoa, com o formulário dela, o responsável já
+   * resolvido e o instante em que ela vence ({@code AAAA-MM-DDTHH:MM:SSZ}).
+   *
+   * <p>
+   * NOTE: {@code assignee} e {@code dueAt} faltam ({@code null}) na tarefa de
+   * qualquer membro, na que não vence e na projeção pedida por um workflow
+   * anterior a eles.
+   */
+  record StepOpened(String activation, String step, String stepName,
+      FormView form, AssigneeView assignee, String dueAt)
+      implements
+        EffectView {
+  }
+
+  /**
+   * O temporizador passou a esperar o relógio, sem tarefa, até o instante em
+   * que vence ({@code AAAA-MM-DDTHH:MM:SSZ}, ADR 0043).
+   */
+  record TimerStarted(String activation, String step, String stepName,
+      String dueAt) implements EffectView {
+  }
+
+  /**
+   * A espera por evento passou a esperar um sinal, sem tarefa (ADR 0043), com
+   * o evento aguardado e o instante em que vence
+   * ({@code AAAA-MM-DDTHH:MM:SSZ}); os dois faltam ({@code null}) quando o
+   * desenho não traz o evento ou o prazo.
+   */
+  record SignalWaitStarted(String activation, String step, String stepName,
+      String eventName, String dueAt) implements EffectView {
+  }
+
+  /**
+   * A etapa foi resolvida: pela pessoa da ativação, pelo vencimento do
+   * temporizador dela, pelo sinal ou pelo vencimento da espera por sinal, ou
+   * pela regra.
+   */
+  record DecisionTaken(String activation, String step, String stepName,
+      List<String> exits) implements EffectView {
+
+    public DecisionTaken {
+      exits = List.copyOf(exits);
+    }
+  }
+
+  record MilestoneReached(String activation, String step, String stepName,
+      String milestone) implements EffectView {
+  }
+
+  /**
+   * O workflow seguiu depois da resposta do {@code board} ao marco: aplicado
+   * ou recusado, com a coluna e, na recusa, o motivo.
+   */
+  record MilestoneSettled(String activation, String milestone, String result,
+      String columnId, String reason) implements EffectView {
+  }
+
+  /**
+   * A etapa de uma pessoa, o temporizador, a espera por sinal ou a espera da
+   * execução filha saiu sem a decisão dela:
+   * interrompida ({@code interrupted}), com o caminho terminado
+   * ({@code path_ended}) ou vencida pelo prazo da tarefa ({@code expired}).
+   */
+  record StepWithdrawn(String activation, String step, String stepName,
+      String reason) implements EffectView {
+  }
+
+  /**
+   * A etapa parou num incidente, na mesma ativação (ADR 0043): a tarefa
+   * vencida ({@code task-expired}), com o formulário dela, a espera por
+   * vaga vencida ({@code capacity-expired}), com o marco, a execução filha
+   * que falhou ou foi cancelada ({@code child-failed}), com um campo por
+   * saída do subprocesso, ou a atividade do worker que falhou
+   * ({@code activity-failed}) ou ficou com o efeito incerto
+   * ({@code uncertain-effect}, ADR 0044), com um campo por propriedade da
+   * saída e o motivo do worker; o que não se aplica falta ({@code null}).
+   *
+   * <p>
+   * WHY: sem o motivo, {@code detail} sai do JSON, e a projeção dos
+   * incidentes das outras origens fica igual à dos históricos gravados.
+   */
+  record IncidentOpened(String activation, String incident, String step,
+      String stepName, String cause, String milestone, FormView form,
+      @JsonInclude(JsonInclude.Include.NON_NULL) DetailView detail)
+      implements
+        EffectView {
+  }
+
+  /**
+   * O motivo da falha da atividade, como o worker o deu; {@code code} falta
+   * no efeito incerto informado sem código.
+   */
+  record DetailView(
+      @JsonInclude(JsonInclude.Include.NON_NULL) String code,
+      String message) {
+  }
+
+  /** O workflow aplicou a resolução do incidente, com o tipo dela. */
+  record IncidentResolved(String activation, String incident, String kind)
+      implements
+        EffectView {
+  }
+
+  /**
+   * A etapa do incidente saiu por outro caminho: interrompida
+   * ({@code interrupted}) ou com o caminho terminado ({@code path_ended}).
+   */
+  record IncidentWithdrawn(String activation, String incident, String reason)
+      implements
+        EffectView {
+  }
+
+  /**
+   * A etapa de subprocesso iniciou a execução filha da versão chamada
+   * (ADR 0043), que a mesma ativação passa a esperar.
+   */
+  record ChildStarted(String activation, String step, String stepName,
+      String childRunId, String processId, int processVersion)
+      implements
+        EffectView {
+  }
+
+  /**
+   * A execução filha que a ativação esperava fechou: concluída
+   * ({@code completed}), cancelada ({@code cancelled}) ou com falha
+   * ({@code failed}).
+   */
+  record ChildClosed(String activation, String childRunId, String cause)
+      implements
+        EffectView {
+  }
+
+  /**
+   * A etapa passou a esperar a atividade do catálogo que o worker Go executa
+   * (ADR 0044): o nome versionado, o título, o nome da conexão e a chave do
+   * efeito da tentativa.
+   */
+  record ActivityStarted(String activation, String step, String stepName,
+      String activityType, String activityTitle, String connectionName,
+      String effectKey)
+      implements
+        EffectView {
+  }
+
+  /** O worker concluiu a atividade, com o resumo do efeito. */
+  record ActivityCompleted(String activation, String summary)
+      implements
+        EffectView {
+  }
+
+  /**
+   * A execução cancelada abriu a tarefa que desfaz uma etapa concluída
+   * (ADR 0043): o endereço e o nome da etapa, o formulário da tarefa e quem
+   * desfaz, já resolvido ({@code null} é a tarefa de qualquer membro).
+   */
+  record CompensationStarted(String activation, String compensationOf,
+      String stepName, FormView form, AssigneeView assignee)
+      implements
+        EffectView {
+  }
+
+  /** Uma pessoa concluiu a tarefa que desfazia a etapa (ADR 0043). */
+  record CompensationCompleted(String activation, String compensationOf)
+      implements
+        EffectView {
+  }
+
+  /** A execução chegou ao fim, com o desfecho do Fim. */
+  record Finished(String outcomeKind, String outcomeLabel)
+      implements
+        EffectView {
+  }
+
+  /**
+   * O que a pessoa pode fazer na etapa: o tipo do nó, como ela se resolve
+   * ({@code complete} ou {@code choose}), as saídas, as exceções, os campos e
+   * os valores com que os campos começam, pelo id.
+   *
+   * <p>
+   * NOTE: {@code initialValues} falta ({@code null}) na projeção pedida por um
+   * workflow anterior a eles, e vira vazio. {@code item} só existe na tarefa
+   * de um item de um "para cada", e {@code description}, na tarefa de
+   * compensação; os dois saem do JSON nas demais, para a projeção delas ficar
+   * igual à dos históricos gravados.
+   */
+  record FormView(String kind, String resolution, List<OptionView> choices,
+      List<ExceptionView> exceptions, List<FieldView> fields,
+      Map<String, Object> initialValues,
+      @JsonInclude(JsonInclude.Include.NON_NULL) ItemView item,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String description) {
+
+    public FormView {
+      choices = List.copyOf(choices);
+      exceptions = List.copyOf(exceptions);
+      fields = List.copyOf(fields);
+      initialValues = initialValues == null
+          ? Map.of()
+          : Collections.unmodifiableMap(new LinkedHashMap<>(initialValues));
+    }
+  }
+
+  record OptionView(String id, String name) {
+  }
+
+  /** O item de um "para cada": a posição e o valor, texto ou número. */
+  record ItemView(int index, Object value) {
+  }
+
+  /** Uma pessoa ({@code person}) ou um papel ({@code role}), pelo id. */
+  record AssigneeView(String kind, String id) {
+  }
+
+  /** Uma exceção presa à etapa, com a marca de interruptiva. */
+  record ExceptionView(String id, String name, boolean interrupting) {
+  }
+
+  /**
+   * Um campo da etapa; {@code itemType} só existe no campo de lista.
+   *
+   * <p>
+   * WHY: sem o tipo dos itens, o campo sai sem a chave, e a projeção das
+   * etapas sem lista fica igual à dos históricos já gravados.
+   */
+  record FieldView(String id, String label, String type, boolean required,
+      List<String> options,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String itemType) {
+
+    public FieldView {
+      options = List.copyOf(options);
+    }
+  }
+}

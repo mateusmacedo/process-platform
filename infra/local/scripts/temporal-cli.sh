@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Roda a CLI do Temporal (a da imagem admin-tools fixada no env temporal do
 # Terraform) contra o servidor no ECS do Floci, num container na rede
-# playground-floci. O namespace vem de TEMPORAL_NAMESPACE (padrão:
-# playground-local), e o endereço, de TEMPORAL_ADDRESS ou, sem ela, do
+# process-platform-floci. O namespace vem de TEMPORAL_NAMESPACE (padrão:
+# process-platform-local), e o endereço, de TEMPORAL_ADDRESS ou, sem ela, do
 # temporal-address.sh. Exemplo: temporal-cli.sh workflow list
 set -euo pipefail
 
@@ -17,7 +17,7 @@ image="$(sed -n 's/^admin_tools_image *= *"\([^"]*\)"$/\1/p' "${images_file}")"
 }
 address="${TEMPORAL_ADDRESS:-$(bash "${script_dir}/temporal-address.sh")}"
 
-exec docker run --rm -i --network playground-floci \
+exec docker run --rm -i --network process-platform-floci \
   -e TEMPORAL_ADDRESS="${address}" \
-  -e TEMPORAL_NAMESPACE="${TEMPORAL_NAMESPACE:-playground-local}" \
+  -e TEMPORAL_NAMESPACE="${TEMPORAL_NAMESPACE:-process-platform-local}" \
   --entrypoint temporal "${image}" "$@"

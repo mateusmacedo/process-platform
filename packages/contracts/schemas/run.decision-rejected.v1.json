@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:run.decision-rejected.v1",
+  "$id": "urn:process-platform:contracts:run.decision-rejected.v1",
   "title": "run.decision-rejected.v1",
   "description": "Evento do run para o task: o workflow recusou a decisão de uma tarefa, porque a execução estava pausada ou encerrada, porque a etapa já tinha sido resolvida ou porque a decisão não cabe na etapa.",
   "type": "object",

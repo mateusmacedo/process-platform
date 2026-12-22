@@ -7,7 +7,7 @@ mock_provider "aws" {
 }
 
 variables {
-  name = "playground-test-files"
+  name = "process-platform-test-files"
 }
 
 run "protected_by_default" {
@@ -55,12 +55,12 @@ run "access_logged_in_own_bucket" {
   command = plan
 
   assert {
-    condition     = aws_s3_bucket.this.bucket == "playground-test-files" && aws_s3_bucket.logs.bucket == "playground-test-files-logs"
+    condition     = aws_s3_bucket.this.bucket == "process-platform-test-files" && aws_s3_bucket.logs.bucket == "process-platform-test-files-logs"
     error_message = "O registro de acesso vai para um bucket com o sufixo -logs."
   }
 
   assert {
-    condition     = aws_s3_bucket_logging.this.target_prefix == "playground-test-files/"
+    condition     = aws_s3_bucket_logging.this.target_prefix == "process-platform-test-files/"
     error_message = "O registro de acesso leva o nome do bucket como prefixo."
   }
 }
@@ -101,7 +101,7 @@ run "rejects_invalid_name" {
   command = plan
 
   variables {
-    name = "Playground_Files"
+    name = "ProcessPlatform_Files"
   }
 
   expect_failures = [var.name]
@@ -111,7 +111,7 @@ run "rejects_name_too_long_for_the_logs_bucket" {
   command = plan
 
   variables {
-    name = "playground-local-board-attachments-with-a-name-far-too-long"
+    name = "process-platform-local-board-attachments-with-a-name-far-too-long"
   }
 
   expect_failures = [var.name]

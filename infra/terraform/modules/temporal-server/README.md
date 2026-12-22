@@ -9,12 +9,12 @@ module "temporal" {
   cluster_arn                 = local.platform.ecs_cluster_arn
   subnet_ids                  = local.platform.subnet_ids
   security_group_ids          = [local.platform.services_security_group_id]
-  server_image                = "<ecr>/playground-temporal-server:1.32.4"
-  admin_tools_image           = "<ecr>/playground-temporal-admin-tools:1.32.4"
+  server_image                = "<ecr>/process-platform-temporal-server:1.32.4"
+  admin_tools_image           = "<ecr>/process-platform-temporal-admin-tools:1.32.4"
   ecr_repository_arns         = [local.contract["temporal-server/ecr-repository/arn"], local.contract["temporal-admin-tools/ecr-repository/arn"]]
   database                    = { address = "...", port = 5432, username = "temporal", password_secret_arn = "..." }
-  service_discovery_namespace = { id = "...", name = "local.playground.internal" }
-  temporal_namespace          = "playground-local"
+  service_discovery_namespace = { id = "...", name = "local.process-platform.internal" }
+  temporal_namespace          = "process-platform-local"
   search_attributes           = { workspaceId = "Keyword" }
 }
 ```

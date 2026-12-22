@@ -11,7 +11,7 @@ Cumprir a definição do mantenedor de 20/12/2026, 19:53: "análise do sonar dev
 - O `analyze-branch.sh` compila todo o Java (`./gradlew classes testClasses`), roda os testes com cobertura de todos os projetos com o target `test` (Java, Go e TypeScript) e analisa `apps`, `infra`, `packages` e `tools` inteiros (`sonar-project.properties`, linhas 12 a 14). No PR #54, a análise local levou 1476 s ([relatório da GH-39](./GH-39-relatorio-de-decisoes.md)).
 - O `sonar.yml`, no PR, já testa só os projetos afetados (`nx show projects --affected`, com os SHAs do `nrwl/nx-set-shas`) e analisa tudo; a cada push na `main`, testa e analisa tudo e confere as metas do projeto inteiro (`check-quality-gate.sh`).
 - `sonar.sources` e `sonar.tests` aceitam lista de arquivos (documentação do SonarQube Cloud, "Setting the initial scope"). As duas pastas se sobrepõem (`apps`, `packages` e `tools`): o `sonar.exclusions` tira os testes das fontes, e o `sonar.test.inclusions` deixa só os padrões de teste nos testes.
-- Todo projeto Java e Go tem o target `test`. Mudança só em `tools/sonar/` afeta só o projeto `playground` (a raiz do Gradle), que não tem `test`.
+- Todo projeto Java e Go tem o target `test`. Mudança só em `tools/sonar/` afeta só o projeto `process-platform` (a raiz do Gradle), que não tem `test`.
 - A análise de PR normal reaproveita os tokens de duplicação dos arquivos não alterados, guardados na análise da `main` (documentação do SonarQube Cloud, "Incremental analysis mechanisms").
 
 ## Escopo

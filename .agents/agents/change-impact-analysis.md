@@ -26,7 +26,7 @@ A mudança toca:
 
 1. **Escopo no Nx**: `pnpm nx show projects --affected --base=origin/main` (projetos afetados) e `pnpm nx graph --print --focus=<projeto>` (quem depende de quem). `pnpm nx show project <nome> --json` mostra targets e tags. O Nx só enxerga dependência **entre projetos**; dependência dentro do projeto (núcleo e entrypoint) é com busca.
 2. **Consumidores de um símbolo**: `rg` pelo nome (imports, mocks de teste, imports dinâmicos, re-exports, strings, configs). Em Go, `go list -deps ./...` e `go list -f '{{.Imports}}' ./...` na pasta do serviço.
-3. **Contrato SSM**: `rg '/playground/' -g '!node_modules'` e `rg '\$\{ssm:'` achar quem **lê** (`serverless.yml`), quem **publica** (`infra/local/init/floci` e o Terraform local em `infra/terraform/envs/local`, pelo módulo `ssm-contract`) e o que está documentado. Ainda **não existe `contract:check`** (roadmap): a conferência é manual.
+3. **Contrato SSM**: `rg '/process-platform/' -g '!node_modules'` e `rg '\$\{ssm:'` achar quem **lê** (`serverless.yml`), quem **publica** (`infra/local/init/floci` e o Terraform local em `infra/terraform/envs/local`, pelo módulo `ssm-contract`) e o que está documentado. Ainda **não existe `contract:check`** (roadmap): a conferência é manual.
 4. **Camadas e ordem**: identifique a camada de cada recurso tocado (ADR 0009). A implantação segue L0, L1, L2, L3, L4, L5, L6; a destruição, o inverso. Mudança de produtor de parâmetro (L1, L2) vem **antes** do consumidor (L4); parâmetro removido só depois que nenhum consumidor o lê.
 5. **Dono**: se o recurso muda de dono, a regra do ADR 0004 decide; em geral são **dois lugares no mesmo PR** (módulo ou seed local e `serverless.yml`).
 

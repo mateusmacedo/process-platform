@@ -1,7 +1,7 @@
 mock_provider "aws" {}
 
 variables {
-  name = "playground-test-access"
+  name = "process-platform-test-access"
 }
 
 run "protected_by_default" {

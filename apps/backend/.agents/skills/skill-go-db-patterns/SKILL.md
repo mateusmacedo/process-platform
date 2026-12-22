@@ -26,16 +26,16 @@ Dado que sobrevive ao código é do **Terraform**, na camada L2 ([ADR 0009](../.
 # padrão a seguir; o parâmetro vem do Terraform (L2), no caminho canônico
 provider:
   environment:
-    TABLE_NAME: ${ssm:/playground/${sls:stage}/${aws:region}/orders/table/name}
+    TABLE_NAME: ${ssm:/process-platform/${sls:stage}/${aws:region}/orders/table/name}
   iam:
     role:
       statements:
         - Effect: Allow
           Action: [dynamodb:GetItem, dynamodb:PutItem]
-          Resource: ${ssm:/playground/${sls:stage}/${aws:region}/orders/table/arn}
+          Resource: ${ssm:/process-platform/${sls:stage}/${aws:region}/orders/table/arn}
 ```
 
-O caminho é `/playground/<stage>/<região>/<domínio>/<recurso>/<atributo>`; o bootstrap do Floci já publica nome e ARN de bucket e fila nesse formato (`infra/local/README.md`). **Credencial de banco não vai no SSM `String`**: o parâmetro guarda o ARN do segredo e o serviço lê o valor no Secrets Manager. O Floci não aplica IAM, então uma permissão que falta só aparece na AWS: revise as policies à mão.
+O caminho é `/process-platform/<stage>/<região>/<domínio>/<recurso>/<atributo>`; o bootstrap do Floci já publica nome e ARN de bucket e fila nesse formato (`infra/local/README.md`). **Credencial de banco não vai no SSM `String`**: o parâmetro guarda o ARN do segredo e o serviço lê o valor no Secrets Manager. O Floci não aplica IAM, então uma permissão que falta só aparece na AWS: revise as policies à mão.
 
 Localmente, enquanto o Terraform não existe, o bootstrap cria só tabelas mínimas (`FLOCI_SEED_TABLES`, chave `pk` string); veja [`docs/onboarding/local-aws-floci.md`](../../../../../docs/onboarding/local-aws-floci.md).
 

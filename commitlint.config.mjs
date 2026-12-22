@@ -14,9 +14,9 @@ const extraScopes = [
   'infra',
 ];
 
-// WHY: os projetos da raiz (`@org/source` do pnpm e `playground` do Gradle) são
+// WHY: os projetos da raiz (`@org/source` do pnpm e `process-platform` do Gradle) são
 // cobertos pelo scope `workspace`.
-const rootProjects = new Set(['@org/source', 'playground']);
+const rootProjects = new Set(['@org/source', 'process-platform']);
 
 // Verbos imperativos que terminam como o passado ou o gerúndio e não são.
 const imperativeAllowlist = new Set([

@@ -12,7 +12,7 @@ custom:
     language: java
     type: http
     gradleProject: integration
-  ssm: /playground/${sls:stage}/${aws:region}
+  ssm: /process-platform/${sls:stage}/${aws:region}
 
 # WHY: no Floci o zip é o build JVM, rápido e leve para o ciclo de dev; nos
 # stages da AWS é o executável nativo, com cold start curto.
@@ -61,7 +61,7 @@ provider:
     INTEGRATION_ACCESS_URL: ${param:accessUrl}
     INTEGRATION_COGNITO_USER_POOL_ID: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
     INTEGRATION_COGNITO_OAUTH_BASE_URL: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}
-    INTEGRATION_INGEST_SCOPE: playground-services/integrations.ingest
+    INTEGRATION_INGEST_SCOPE: process-platform-services/integrations.ingest
   # NOTE: a transação do DynamoDB pede a permissão de cada ação que ela grava
   # (PutItem, UpdateItem, DeleteItem e ConditionCheckItem), e o serviço só lê
   # a tabela que a camada de dados publica. Nos segredos, o prefixo dos webhooks

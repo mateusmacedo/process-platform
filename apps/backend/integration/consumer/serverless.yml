@@ -22,7 +22,7 @@ custom:
     language: java
     type: dynamodb-stream
     gradleProject: integration-consumer
-  ssm: /playground/${sls:stage}/${aws:region}
+  ssm: /process-platform/${sls:stage}/${aws:region}
 
 # WHY: em provider.architecture, o native-image não faz cross-compile; o
 # executável tem a arquitetura da máquina do build.

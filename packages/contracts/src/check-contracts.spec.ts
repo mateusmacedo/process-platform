@@ -38,7 +38,7 @@ function schemaFor(overrides: SchemaOverrides = {}): Record<string, unknown> {
   const message = overrides.message ?? MESSAGE;
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    $id: `urn:playground:contracts:${message}`,
+    $id: `urn:process-platform:contracts:${message}`,
     type: 'object',
     required: ['type', 'name'],
     properties: {
@@ -184,7 +184,7 @@ describe('checkContracts: esquemas', () => {
 
     expect(messagesOf(sources({ schemas }))).toEqual([
       `${SCHEMA_PATH}: $schema precisa ser https://json-schema.org/draft/2020-12/schema`,
-      `${SCHEMA_PATH}: $id precisa ser urn:playground:contracts:${MESSAGE}`,
+      `${SCHEMA_PATH}: $id precisa ser urn:process-platform:contracts:${MESSAGE}`,
       `${SCHEMA_PATH}: properties.type.const precisa ser ${MESSAGE}`,
     ]);
   });

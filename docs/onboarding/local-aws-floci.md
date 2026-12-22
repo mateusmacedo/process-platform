@@ -40,11 +40,11 @@ Rodar `up` de novo é seguro: o bootstrap é **idempotente**. Recurso que já ex
 
 Com os padrões de `infra/local/.env.example`:
 
-| Tipo | Nome                                                                                                                                 |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| S3   | `playground-local-uploads`                                                                                                           |
-| SQS  | `playground-local-sample-events` e a DLQ `playground-local-sample-events-dlq` (redrive após 5 recebimentos, visibilidade de 180 s)   |
-| SSM  | `/playground/local/us-east-1/backoffice/app/name` = `Playground Backoffice`, e os parâmetros de cada recurso semeado (tabela abaixo) |
+| Tipo | Nome                                                                                                                                             |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S3   | `process-platform-local-uploads`                                                                                                                 |
+| SQS  | `process-platform-local-sample-events` e a DLQ `process-platform-local-sample-events-dlq` (redrive após 5 recebimentos, visibilidade de 180 s)   |
+| SSM  | `/process-platform/local/us-east-1/backoffice/app/name` = `Process Platform Backoffice`, e os parâmetros de cada recurso semeado (tabela abaixo) |
 
 Tabelas DynamoDB não são criadas por padrão (`FLOCI_SEED_TABLES` vazia). Quando informadas, ganham só a chave de partição `pk` (string): o esquema de cada tabela é responsabilidade do deploy do serviço dono dela.
 
@@ -52,10 +52,10 @@ Tabelas DynamoDB não são criadas por padrão (`FLOCI_SEED_TABLES` vazia). Quan
 
 ```text
 /<LOCAL_APP>/<LOCAL_STAGE>/<AWS_REGION>/<dominio>/<recurso>/<atributo>
-/playground/local/us-east-1/backoffice/app/name
+/process-platform/local/us-east-1/backoffice/app/name
 ```
 
-Os serviços seguem a mesma forma: a configuração de um serviço é `<serviço>/config/<chave>`, por exemplo `/playground/local/us-east-1/backoffice-bff/config/log-level` ([guia de serviço serverless](../guides/servico-serverless.md#parâmetros-ssm)).
+Os serviços seguem a mesma forma: a configuração de um serviço é `<serviço>/config/<chave>`, por exemplo `/process-platform/local/us-east-1/backoffice-bff/config/log-level` ([guia de serviço serverless](../guides/servico-serverless.md#parâmetros-ssm)).
 
 No `.env`, o seed recebe só o trecho `dominio/recurso/atributo=valor`, separado por vírgula quando houver mais de um; o prefixo é montado pelo bootstrap. O valor não pode conter vírgula.
 
@@ -63,16 +63,16 @@ No `.env`, o seed recebe só o trecho `dominio/recurso/atributo=valor`, separado
 
 Todo recurso semeado publica o próprio identificador no SSM, que é como os serviços o encontram, em vez de nomes fixos no código. O nome no SSM é o nome real do recurso **sem** o prefixo `<LOCAL_APP>-<LOCAL_STAGE>-`, mais o sufixo do tipo, sob o domínio `FLOCI_SEED_SSM_DOMAIN` (padrão `shared`). A publicação usa `put-parameter --overwrite`, então o `up` repete sem efeito colateral e repara parâmetros apagados.
 
-Com os padrões (prefixo `/playground/local/us-east-1`):
+Com os padrões (prefixo `/process-platform/local/us-east-1`):
 
-| Parâmetro                         | Valor                                                                   |
-| --------------------------------- | ----------------------------------------------------------------------- |
-| `/shared/uploads-bucket/name`     | `playground-local-uploads`                                              |
-| `/shared/uploads-bucket/arn`      | `arn:aws:s3:::playground-local-uploads`                                 |
-| `/shared/sample-events-queue/url` | `http://localhost:4566/000000000000/playground-local-sample-events`     |
-| `/shared/sample-events-queue/arn` | `arn:aws:sqs:us-east-1:000000000000:playground-local-sample-events`     |
-| `/shared/sample-events-dlq/arn`   | `arn:aws:sqs:us-east-1:000000000000:playground-local-sample-events-dlq` |
-| `/backoffice/app/name`            | `Playground Backoffice` (vem de `FLOCI_SEED_SSM_PARAMETERS`)            |
+| Parâmetro                         | Valor                                                                         |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| `/shared/uploads-bucket/name`     | `process-platform-local-uploads`                                              |
+| `/shared/uploads-bucket/arn`      | `arn:aws:s3:::process-platform-local-uploads`                                 |
+| `/shared/sample-events-queue/url` | `http://localhost:4566/000000000000/process-platform-local-sample-events`     |
+| `/shared/sample-events-queue/arn` | `arn:aws:sqs:us-east-1:000000000000:process-platform-local-sample-events`     |
+| `/shared/sample-events-dlq/arn`   | `arn:aws:sqs:us-east-1:000000000000:process-platform-local-sample-events-dlq` |
+| `/backoffice/app/name`            | `Process Platform Backoffice` (vem de `FLOCI_SEED_SSM_PARAMETERS`)            |
 
 Atributos por tipo de recurso:
 
@@ -86,7 +86,7 @@ Atributos por tipo de recurso:
 Um serviço SQS lê a fila pelo par `url` e `arn`: com `--queueParam=shared/sample-events-queue`, o gerador aponta o serviço para `/shared/sample-events-queue/arn` e `/shared/sample-events-queue/url` ([guia de serviço serverless](../guides/servico-serverless.md#o-que-cada-tipo-traz)). Para listar tudo:
 
 ```bash
-aws ssm get-parameters-by-path --path /playground/local --recursive
+aws ssm get-parameters-by-path --path /process-platform/local --recursive
 ```
 
 A fonte da tabela é o [`infra/local/README.md`](../../infra/local/README.md#parâmetros-ssm-publicados).
@@ -110,7 +110,7 @@ export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1
 aws sts get-caller-identity
 aws s3 ls
 aws sqs list-queues
-aws ssm get-parameters-by-path --path /playground/local/us-east-1 --recursive
+aws ssm get-parameters-by-path --path /process-platform/local/us-east-1 --recursive
 ```
 
 Para validar a **configuração** do ambiente sem subir containers (sintaxe do compose e dos scripts, imagens fixadas por digest, `.env.example` cobrindo as variáveis do compose, `.env` ignorado pelo git):
@@ -127,23 +127,23 @@ Abra `http://localhost:4566/_floci/ui`. O Floci sobe o console como container au
 
 Copie `infra/local/.env.example` para `infra/local/.env` para customizar. O `.env` é ignorado pelo git. Os valores do exemplo são os mesmos padrões do compose, então o ambiente sobe sem `.env`.
 
-| Variável                        | Padrão                                      | Para quê                                                                                                                   |
-| ------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `AWS_REGION`                    | `us-east-1`                                 | Região dos recursos e dos ARNs.                                                                                            |
-| `FLOCI_STORAGE_MODE`            | `persistent`                                | `memory`, `persistent`, `hybrid` ou `wal`.                                                                                 |
-| `FLOCI_LAMBDA_TIMEOUT`          | `60`                                        | Timeout padrão das Lambdas, em segundos.                                                                                   |
-| `FLOCI_LAMBDA_HOT_RELOAD`       | `false`                                     | Monta o código direto do disco (`S3Bucket=hot-reload`).                                                                    |
-| `FLOCI_HOSTNAME`                | vazio                                       | Vazio mantém `localhost:4566` nas URLs devolvidas. Mude só com motivo.                                                     |
-| `FLOCI_CFN_ALLOW_STUBS`         | `true`                                      | Se `true`, o CloudFormation aceita em silêncio recursos que o Floci não implementa; `false` faz a stack falhar nesse caso. |
-| `FLOCI_WAIT_TIMEOUT`            | `120`                                       | Segundos de espera pelo Floci antes de o bootstrap falhar.                                                                 |
-| `LOCAL_APP`                     | `playground`                                | Primeiro segmento do caminho SSM.                                                                                          |
-| `LOCAL_STAGE`                   | `local`                                     | Segundo segmento do caminho SSM.                                                                                           |
-| `FLOCI_SEED_SSM_DOMAIN`         | `shared`                                    | Domínio sob o qual o bootstrap publica os parâmetros dos recursos semeados.                                                |
-| `FLOCI_SEED_BUCKETS`            | `playground-local-uploads`                  | Buckets, separados por vírgula. Vazia desliga o seed.                                                                      |
-| `FLOCI_SEED_QUEUES`             | `playground-local-sample-events`            | Filas; cada uma ganha uma DLQ `<nome>-dlq`.                                                                                |
-| `FLOCI_SEED_QUEUE_MAX_RECEIVES` | `5`                                         | Recebimentos antes de a mensagem ir para a DLQ (inteiro de 1 a 1000).                                                      |
-| `FLOCI_SEED_TABLES`             | vazia                                       | Tabelas mínimas (chave `pk`).                                                                                              |
-| `FLOCI_SEED_SSM_PARAMETERS`     | `backoffice/app/name=Playground Backoffice` | Parâmetros no formato `dominio/recurso/atributo=valor`.                                                                    |
+| Variável                        | Padrão                                            | Para quê                                                                                                                   |
+| ------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `AWS_REGION`                    | `us-east-1`                                       | Região dos recursos e dos ARNs.                                                                                            |
+| `FLOCI_STORAGE_MODE`            | `persistent`                                      | `memory`, `persistent`, `hybrid` ou `wal`.                                                                                 |
+| `FLOCI_LAMBDA_TIMEOUT`          | `60`                                              | Timeout padrão das Lambdas, em segundos.                                                                                   |
+| `FLOCI_LAMBDA_HOT_RELOAD`       | `false`                                           | Monta o código direto do disco (`S3Bucket=hot-reload`).                                                                    |
+| `FLOCI_HOSTNAME`                | vazio                                             | Vazio mantém `localhost:4566` nas URLs devolvidas. Mude só com motivo.                                                     |
+| `FLOCI_CFN_ALLOW_STUBS`         | `true`                                            | Se `true`, o CloudFormation aceita em silêncio recursos que o Floci não implementa; `false` faz a stack falhar nesse caso. |
+| `FLOCI_WAIT_TIMEOUT`            | `120`                                             | Segundos de espera pelo Floci antes de o bootstrap falhar.                                                                 |
+| `LOCAL_APP`                     | `process-platform`                                | Primeiro segmento do caminho SSM.                                                                                          |
+| `LOCAL_STAGE`                   | `local`                                           | Segundo segmento do caminho SSM.                                                                                           |
+| `FLOCI_SEED_SSM_DOMAIN`         | `shared`                                          | Domínio sob o qual o bootstrap publica os parâmetros dos recursos semeados.                                                |
+| `FLOCI_SEED_BUCKETS`            | `process-platform-local-uploads`                  | Buckets, separados por vírgula. Vazia desliga o seed.                                                                      |
+| `FLOCI_SEED_QUEUES`             | `process-platform-local-sample-events`            | Filas; cada uma ganha uma DLQ `<nome>-dlq`.                                                                                |
+| `FLOCI_SEED_QUEUE_MAX_RECEIVES` | `5`                                               | Recebimentos antes de a mensagem ir para a DLQ (inteiro de 1 a 1000).                                                      |
+| `FLOCI_SEED_TABLES`             | vazia                                             | Tabelas mínimas (chave `pk`).                                                                                              |
+| `FLOCI_SEED_SSM_PARAMETERS`     | `backoffice/app/name=Process Platform Backoffice` | Parâmetros no formato `dominio/recurso/atributo=valor`.                                                                    |
 
 ## Adicionar um seed
 
@@ -161,7 +161,7 @@ O bootstrap executa, em ordem, todo script `infra/local/init/floci/NN-nome.sh` (
 | `ECONNREFUSED` ou `Could not connect to the endpoint URL` | O Floci não está de pé, ou o `AWS_ENDPOINT_URL` está errado.                                 | `pnpm nx status infra-local` e confira o endpoint `http://localhost:4566`.                                                     |
 | Recursos antigos ou estado estranho                       | O armazenamento é persistente entre execuções.                                               | `pnpm nx run infra-local:reset` apaga o volume e recria.                                                                       |
 | URL de fila (`QueueUrl`) com host inesperado              | `FLOCI_HOSTNAME` foi definido.                                                               | Deixe vazio para manter `localhost:4566`.                                                                                      |
-| Uma Lambda não alcança o Floci                            | Ela roda em container na rede `playground-floci`, e não no host.                             | Use o `AWS_ENDPOINT_URL` que o Floci entrega à função (`http://localhost.floci.io:4566`), e não um `localhost` fixo no código. |
+| Uma Lambda não alcança o Floci                            | Ela roda em container na rede `process-platform-floci`, e não no host.                       | Use o `AWS_ENDPOINT_URL` que o Floci entrega à função (`http://localhost.floci.io:4566`), e não um `localhost` fixo no código. |
 
 ## O que já foi exercitado
 

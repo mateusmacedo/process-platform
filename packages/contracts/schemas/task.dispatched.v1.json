@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:task.dispatched.v1",
+  "$id": "urn:process-platform:contracts:task.dispatched.v1",
   "title": "task.dispatched.v1",
   "description": "Comando do run para o task: abrir a tarefa de uma etapa que pede uma pessoa, ligada à execução, à ativação, ao cartão e ao quadro. A mesma ativação gera sempre o mesmo taskId, e a repetição não cria outra tarefa.",
   "type": "object",

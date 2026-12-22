@@ -13,7 +13,7 @@ mock_provider "aws" {
 }
 
 variables {
-  name               = "playground-local"
+  name               = "process-platform-local"
   subnet_ids         = ["subnet-1", "subnet-2"]
   security_group_ids = ["sg-1"]
   certificate_arn    = "arn:aws:acm:us-east-1:000000000000:certificate/test"
@@ -66,17 +66,17 @@ run "access_logs_in_protected_bucket" {
   command = plan
 
   assert {
-    condition     = aws_lb.this.access_logs[0].enabled && aws_lb.this.access_logs[0].prefix == "playground-local"
+    condition     = aws_lb.this.access_logs[0].enabled && aws_lb.this.access_logs[0].prefix == "process-platform-local"
     error_message = "O ALB grava os access logs com o próprio nome como prefixo."
   }
 
   assert {
-    condition     = aws_s3_bucket.alb_access_logs.bucket == "playground-local-alb-access-logs" && aws_s3_bucket.s3_access_logs.bucket == "playground-local-s3-access-logs"
+    condition     = aws_s3_bucket.alb_access_logs.bucket == "process-platform-local-alb-access-logs" && aws_s3_bucket.s3_access_logs.bucket == "process-platform-local-s3-access-logs"
     error_message = "Um bucket recebe os access logs do ALB e outro, o registro de acesso dele."
   }
 
   assert {
-    condition     = aws_s3_bucket_logging.alb_access_logs.target_prefix == "playground-local-alb-access-logs/"
+    condition     = aws_s3_bucket_logging.alb_access_logs.target_prefix == "process-platform-local-alb-access-logs/"
     error_message = "O bucket dos access logs registra os próprios acessos no bucket s3."
   }
 
@@ -114,7 +114,7 @@ run "rejects_long_name" {
   command = plan
 
   variables {
-    name = "playground-local-with-a-very-long-name"
+    name = "process-platform-local-with-a-very-long-name"
   }
 
   expect_failures = [var.name]

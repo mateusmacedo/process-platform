@@ -18,7 +18,7 @@ variable "region" {
 variable "temporal_namespace" {
   description = "Namespace do Temporal do ambiente (um por ambiente, ADR 0029)."
   type        = string
-  default     = "playground-local"
+  default     = "process-platform-local"
 }
 
 variable "server_image" {

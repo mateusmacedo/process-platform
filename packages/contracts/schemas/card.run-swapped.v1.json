@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:playground:contracts:card.run-swapped.v1",
+  "$id": "urn:process-platform:contracts:card.run-swapped.v1",
   "title": "card.run-swapped.v1",
   "description": "Evento do board para o run: a resposta do pedido de troca de reserva. Com swapped, o cartão passou a ser da execução nova e a antiga pode terminar; com refused, a reserva continua com a antiga e a migração desfaz o que fez antes do ponto sem volta.",
   "type": "object",

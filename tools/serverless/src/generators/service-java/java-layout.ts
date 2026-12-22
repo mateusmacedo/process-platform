@@ -4,7 +4,7 @@ import type { GradleInvocation } from '../shared/gradle-tasks.js';
 import type { NormalizedService } from '../shared/service-project.js';
 import type { ServiceJavaGeneratorSchema } from './schema.js';
 
-export const DEFAULT_BASE_PACKAGE = 'dev.playground';
+export const DEFAULT_BASE_PACKAGE = 'dev.processplatform';
 
 /** O que o gerador monta além do serviço normalizado. */
 export interface JavaLayout {
