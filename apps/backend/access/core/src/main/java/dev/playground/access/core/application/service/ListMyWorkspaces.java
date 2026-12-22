@@ -2,13 +2,13 @@ package dev.playground.access.core.application.service;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 
 import dev.playground.access.core.domain.model.Grants;
 import dev.playground.access.core.domain.model.Membership;
 import dev.playground.access.core.domain.model.PersonId;
+import dev.playground.access.core.domain.model.Workspace;
 import dev.playground.access.core.domain.port.out.Memberships;
 import dev.playground.access.core.domain.port.out.Roles;
 import dev.playground.access.core.domain.port.out.Workspaces;
@@ -19,12 +19,8 @@ public final class ListMyWorkspaces {
   // WHY: cada workspace custa duas leituras; o teto evita disparar todas de uma
   // vez para quem participa de muitos.
   private static final int CONCURRENCY = 4;
-  // WHY: a mesma ordem da porta Workspaces: por nome, sem diferenciar
-  // maiúsculas, com desempate pelo id.
   private static final Comparator<WorkspaceAccess> BY_NAME = Comparator
-      .comparing((WorkspaceAccess access) -> access.workspace().name().strip()
-          .toLowerCase(Locale.ROOT))
-      .thenComparing(access -> access.workspace().id().value());
+      .comparing(WorkspaceAccess::workspace, Workspace.BY_NAME);
 
   private final Workspaces workspaces;
   private final Roles roles;
