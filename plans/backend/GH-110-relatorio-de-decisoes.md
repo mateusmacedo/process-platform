@@ -219,3 +219,16 @@ Passada final na árvore que vai para o commit (16:38 a 16:42): `format:check`, 
 - **Escolhida**: 1.
 - **Por quê**: a causa está na expressão ambígua do teste, e a rule `github-tracking` manda corrigir na causa o que as verificações acharem.
 - **Fonte**: o log do `backoffice:test` da análise e `analysis-step.tsx`.
+
+### Achado do Sonar na análise local (22/12/2026, 18:00)
+
+- **Questão**: a segunda análise local do PR #111 passou nos testes e deu cobertura de 98,0% e duplicação de 0,9% no código novo, mas reprovou o gate por um achado de confiabilidade (`javascript:S3403`) no `isEntryPoint` do `check-cli.mjs`: pelos tipos do Node, `process.argv[1]` é sempre texto, e a comparação com `undefined` seria sempre verdadeira.
+- **Opções**: 1) `Boolean(script)`, como o `isMain` de `tools/ai/github/cli.mjs`: mesma proteção, com a forma que o repositório já usa. 2) tirar a guarda: menos código; a checagem quebra quando o módulo é importado sem script (`node -e`). 3) importar o `isMain`: uma função a menos; a checagem passaria a carregar o cliente do GitHub.
+- **Escolhida**: 1.
+- **Por quê**: resolve a causa sem perder a proteção.
+
+### Onde fica o pós-merge desta issue (22/12/2026, 18:00)
+
+- **Opções**: 1) no comentário de fechamento da #110, com o plano já no estado "entregue pelo PR": o registro termina aqui, como na [#108](./GH-108-relatorio-de-decisoes.md). 2) uma issue só para o registro, como a #106 e a #108: tudo fica no repositório; pede outra branch, outro PR e outra esteira.
+- **Escolhida**: 1.
+- **Por quê**: a rule `github-tracking` manda relatar o fim do trabalho na issue.
