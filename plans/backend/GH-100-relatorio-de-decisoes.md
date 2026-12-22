@@ -35,3 +35,17 @@ Relatório da issue [#100](https://github.com/mateusmacedo/process-platform/issu
 - **Escolhida**: 1.
 - **Por quê**: a regra de quais resoluções guardam a nota fica num lugar, perto de quem monta o pedido.
 - **Fonte**: a rule `file-organization` (colocalização).
+
+### A rede caiu no `dev` do painel (22/12/2026, 11:34)
+
+- **Questão**: o `pnpm nx dev backoffice` na worktree falhou com o DNS da máquina estourando o tempo para o `registry-1.docker.io`, o `registry.terraform.io` e o Nx Cloud.
+- **Opções**: 1) conferir a rede e relançar o mesmo passo quando os nomes voltassem a resolver; ganha: a falha era do ambiente, e o código não mudou; 2) seguir sem o e2e; perde: o e2e era afetado e a rule `local-ci-first` o exige.
+- **Escolhida**: 1.
+- **Por quê**: os três nomes voltaram a resolver em minutos, e o passo seguinte (o e2e) dependia do painel da branch.
+- **Fonte**: os logs do `images:push-floci` e do `init` do `infra-local-backoffice` e o `getent hosts` dos três nomes.
+
+### Pós-merge (22/12/2026, 12:04)
+
+- A esteira e o e2e (322 verdes, contra o painel montado na worktree) rodaram na máquina; a análise do Sonar do PR passou, e os checks do CI ficaram verdes.
+- O `gh pr merge` voltou com 504 do GitHub, mas o merge foi aplicado: o PR #105 entrou na `main` às 12:04 (`622c316f1`), com 2 commits, e a #100 fechou com o `Target date` de 22/12/2026.
+- O state do env `backoffice` voltou ao checkout principal, com o `dev` dele; a worktree foi para a lixeira, e a branch local foi apagada.
