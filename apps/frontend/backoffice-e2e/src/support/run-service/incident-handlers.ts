@@ -1,9 +1,9 @@
+import { requestResolution } from '../execution/incident-resolution';
 import {
   allowedResolutionsOf,
   type ResolutionAssignee,
   type ResolutionRequest,
-  requestResolution,
-} from '../execution/incident-resolution';
+} from '../execution/incident-resolution-rules';
 import type {
   FieldRecord,
   IncidentRecord,

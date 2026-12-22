@@ -1,7 +1,7 @@
 import { openIncident, reopenTask } from './incidents';
 import type { TaskRecord } from './records';
-import { resolveStep } from './run-flow';
-import { expiryOf } from './step-forms';
+import { resolveStep } from './run-entries';
+import { expiryOf } from './step-settings';
 import { documentOf } from './task-opening';
 import type { ExecutionWorld } from './world';
 

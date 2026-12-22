@@ -12,7 +12,7 @@ import type {
   RunRecord,
   TaskRecord,
 } from './records';
-import { expiryOf } from './step-forms';
+import { expiryOf } from './step-settings';
 import { documentOf, openTask, type RunAt } from './task-opening';
 import type { ExecutionWorld } from './world';
 

@@ -10,7 +10,7 @@ import type {
   RunRecord,
   TaskRecord,
 } from './records';
-import { resolveStep } from './run-flow';
+import { resolveStep } from './run-entries';
 import { keepDecidedData } from './step-data';
 import {
   isEligible,

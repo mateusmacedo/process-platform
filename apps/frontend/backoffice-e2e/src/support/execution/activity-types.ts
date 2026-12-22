@@ -1,6 +1,7 @@
 import { activityCatalog } from '../process-service/activity-catalog';
 import type { FieldRecord, FieldType, JsonObject } from './records';
-import { activityOf, type StepFormParams } from './step-forms';
+import type { StepFormParams } from './step-graph';
+import { activityOf } from './step-settings';
 
 /** Uma entrada do catálogo de atividades, só com o que o `run` simulado lê. */
 export interface ActivityTypeEntry {
