@@ -23,8 +23,8 @@ Relatório da issue [#77](https://github.com/mateusmacedo/process-platform/issue
 - **Questão**: o teste precisa deixar as leituras pendentes para contar quantas estão abertas, como o `UsedConnectionsTest` faz com o `HeldConnections`.
 - **Opções**: 1) extrair um helper `HeldReads` e usá-lo também no `UsedConnectionsTest`; ganha: sem bloco quase igual em dois arquivos; perde: mexe num teste existente, fora do pedido; 2) um `HeldVersions` dentro do `CalledVersionsTest`, sem tocar o `UsedConnectionsTest`; ganha: diff mínimo; perde: cerca de 30 linhas parecidas com as do `HeldConnections`; 3) helper novo usado só pelo `CalledVersionsTest`; ganha: não toca teste existente; perde: arquivo novo para um uso, e a semelhança com o `HeldConnections` continua.
 - **Escolhida**: 2.
-- **Por quê**: o briefing de quem orquestra (apoiado na crítica do mapa) pede a opção de menor diff, sem mexer no `UsedConnectionsTest`; o risco de duplicação que a opção 1 evitaria não existe, porque o `sonar-project.properties` deixa `**/src/test/**` fora da análise (`sonar.exclusions`, linha 20) e o `HeldVersions` ainda difere do `HeldConnections` (cancelamento, falha da primeira).
-- **Fonte**: briefing da tarefa; crítica do mapa (seção 3, último parágrafo); `sonar-project.properties:14,20`; `UsedConnectionsTest.java:25-50`.
+- **Por quê**: as instruções de quem orquestrou a entrega de quem orquestra (apoiado na crítica do mapa) pede a opção de menor diff, sem mexer no `UsedConnectionsTest`; o risco de duplicação que a opção 1 evitaria não existe, porque o `sonar-project.properties` deixa `**/src/test/**` fora da análise (`sonar.exclusions`, linha 20) e o `HeldVersions` ainda difere do `HeldConnections` (cancelamento, falha da primeira).
+- **Fonte**: instruções de quem orquestrou a entrega da tarefa; crítica do mapa (seção 3, último parágrafo); `sonar-project.properties:14,20`; `UsedConnectionsTest.java:25-50`.
 
 ### Trocar as duas linhas ou extrair a leitura em lote (21/12/2026, 20:36)
 
@@ -53,7 +53,7 @@ Relatório da issue [#77](https://github.com/mateusmacedo/process-platform/issue
 ### Escopo cortado: o teste de falha do UsedConnections (21/12/2026, 20:36)
 
 - **Questão**: o `UsedConnections` também não tem teste de `andFailFast`.
-- **Opções**: 1) incluir na entrega; perde: mexe no `UsedConnectionsTest`, que o briefing manda não tocar, e a issue trata só do `CalledVersions`; 2) reportar como achado do Escoteiro.
+- **Opções**: 1) incluir na entrega; perde: mexe no `UsedConnectionsTest`, que as instruções de quem orquestrou a entrega manda não tocar, e a issue trata só do `CalledVersions`; 2) reportar como achado do Escoteiro.
 - **Escolhida**: 2.
 - **Por quê**: o `AGENTS.md` da raiz manda reportar, e não incluir, a melhoria encontrada pelo caminho.
 - **Fonte**: mapa da issue (risco 5); `AGENTS.md` da raiz ("Precedência e escopo").
@@ -64,5 +64,5 @@ Relatório da issue [#77](https://github.com/mateusmacedo/process-platform/issue
 - **Opções**: 1) uma rodada só, no fim, com `spotlessApply` e os testes das classes que mudaram mais os dois que passam pelo `CalledVersions` (`SimulateProcessTest`, pelo `ofAllLevels`, e `AnalysisTest`, pelo `of`, na validação com subprocesso); ganha: cumpre a regra e confere os chamadores existentes; perde: não há execução do `CalledVersionsTest` contra o código sem o teto; 2) uma rodada antes da mudança para ver o teste vermelho, e outra depois; perde: duas rodadas de Gradle e a regra de uma por agente; 3) incluir também o `UsedConnectionsTest` e o `PublicationTest`, como o mapa sugeria; perde: o `UsedConnectionsTest` não muda nesta entrega, e o `PublicationTest` não tem subprocesso.
 - **Escolhida**: 1; a falha do teste sem o teto sai da leitura do código: sem `usingConcurrencyOf`, o `UniJoinAll` assina as 50 leituras de uma vez (`concurrency == -1` em `triggerSubscriptions`) e o `mostOpen` seria 50.
 - **Por quê**: a rule `agent-orchestration` limita o agente a uma validação, uma única vez, só dos arquivos que mudou; a esteira inteira é de quem orquestra; o `grep` de `CalledProcess` e `SUBPROCESS` nos testes do `process-core` mostra os chamadores do `CalledVersions` que valem como regressão.
-- **Fonte**: rule `agent-orchestration` (Validação); briefing da tarefa; `UniJoinAll.java`; `AnalysisTest.java:45` e `SimulateProcessTest.java:76-80`; conselho do revisor sobre tirar o `UsedConnectionsTest` do comando.
+- **Fonte**: rule `agent-orchestration` (Validação); instruções de quem orquestrou a entrega da tarefa; `UniJoinAll.java`; `AnalysisTest.java:45` e `SimulateProcessTest.java:76-80`; conselho do revisor sobre tirar o `UsedConnectionsTest` do comando.
 - **Resultado** (21/12/2026, 20:46): `./gradlew --no-daemon --max-workers=2 :process-core:spotlessApply :process-core:test --tests "*CalledVersionsTest" --tests "*SimulateProcessTest" --tests "*AnalysisTest"`, pela trava e pelo `heavy-run`: `BUILD SUCCESSFUL` em 21 s; `CalledVersionsTest` 4 testes, `SimulateProcessTest` 10 e `AnalysisTest` 7, sem falha. No mesmo comando, `pnpm exec biome format --write` nos dois documentos: "No fixes applied".

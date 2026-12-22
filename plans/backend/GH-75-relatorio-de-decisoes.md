@@ -12,15 +12,15 @@ Relatório da issue [#75](https://github.com/mateusmacedo/process-platform/issue
 
 ### Seguir o mapa da issue (21/12/2026, 20:35)
 
-- **Questão**: o trabalho parte de um mapa da #75 feito só lendo o código (`scout.json`) e de uma crítica do mapa (`scout-critic.md`); o briefing diz que o mapa está completo.
+- **Questão**: o trabalho parte de um mapa da #75 feito só lendo o código (o retorno do agente de mapeamento, feito antes da implementação) e de uma crítica do mapa (o retorno do agente crítico do mapeamento); as instruções de quem orquestrou a entrega diz que o mapa está completo.
 - **Opções**: 1) seguir o mapa, relendo cada trecho de código antes de editar; ganha: aproveita o levantamento e as recomendações já pesadas, e a crítica só confirma que a tela e o BFF já repassam o 409; perde: o mapa pode ter envelhecido, e cada citação precisa ser reconferida; 2) refazer o levantamento; perde: gasta tempo sem trazer informação nova, porque o `access` e o painel não mudaram desde a `016dab294`.
 - **Escolhida**: 1. **Fonte**: o mapa da #75 e a seção 2 da crítica (`#75: a tela e o BFF já repassam o 409`), conferidos no `Grants.java` desta worktree (base `91d4f6ffa`).
 
 ### Nome do plano e do relatório (21/12/2026, 20:35)
 
-- **Questão**: o mapa propõe `GH-75-ultimo-papel-com-roles-manage.md`, e o briefing manda `GH-75-ultimo-papel-na-edicao.md`.
-- **Opções**: 1) o nome do briefing; ganha: é o que quem orquestra vai citar no índice; perde: nada relevante; 2) o nome do mapa; perde: o índice do programa, que é de quem orquestra, ficaria com um link diferente do combinado.
-- **Escolhida**: 1. **Fonte**: o briefing da tarefa; o formato é o do GH-97 (`GH-<n>-<tema>.md`, rule `decision-report`).
+- **Questão**: o mapa propõe `GH-75-ultimo-papel-com-roles-manage.md`, e as instruções de quem orquestrou a entrega manda `GH-75-ultimo-papel-na-edicao.md`.
+- **Opções**: 1) o nome das instruções de quem orquestrou a entrega; ganha: é o que quem orquestra vai citar no índice; perde: nada relevante; 2) o nome do mapa; perde: o índice do programa, que é de quem orquestra, ficaria com um link diferente do combinado.
+- **Escolhida**: 1. **Fonte**: as instruções de quem orquestrou a entrega; o formato é o do GH-97 (`GH-<n>-<tema>.md`, rule `decision-report`).
 
 ### Posição do 409 na ordem dos erros (21/12/2026, 20:35)
 
@@ -43,14 +43,14 @@ Relatório da issue [#75](https://github.com/mateusmacedo/process-platform/issue
 ### O painel e o BFF não mudam de código (21/12/2026, 20:35)
 
 - **Questão**: a tela de papéis precisa de código novo para mostrar a recusa na edição.
-- **Opções**: 1) não mudar o painel nem o BFF, e cobrir a tela com um teste novo; ganha: o diálogo de edição já mostra qualquer 409 do `access` (`roles-panel.tsx`, `accessErrorMessage`), e o BFF repassa o corpo (`access_routes.go`); o briefing também proíbe mudar o painel; perde: nada; 2) tratar o código `last_admin_role` na tela; perde: duplica o texto do servidor no painel, e a exclusão não faz isso.
-- **Escolhida**: 1. **Fonte**: o mapa e a crítica (seção 2), e o briefing da tarefa.
+- **Opções**: 1) não mudar o painel nem o BFF, e cobrir a tela com um teste novo; ganha: o diálogo de edição já mostra qualquer 409 do `access` (`roles-panel.tsx`, `accessErrorMessage`), e o BFF repassa o corpo (`access_routes.go`); as instruções de quem orquestrou a entrega também proíbe mudar o painel; perde: nada; 2) tratar o código `last_admin_role` na tela; perde: duplica o texto do servidor no painel, e a exclusão não faz isso.
+- **Escolhida**: 1. **Fonte**: o mapa e a crítica (seção 2), e as instruções de quem orquestrou a entrega.
 
 ### O fake do e2e fica como está (21/12/2026, 20:35)
 
 - **Questão**: estender o fake do `access` do e2e com a edição de papel nesta issue.
 - **Opções**: 1) não: teste de unidade do painel mais a recusa coberta no `access`; ganha: escopo mínimo, e o e2e não tem nenhum teste que chame o PUT de papel; perde: o e2e segue sem cobrir a edição de papel, lacuna que já existe; 2) handler do PUT, método no `AccessWorld`, regra em `role-rules.ts` e cenário novo; ganha: cobre o fluxo de ponta a ponta; perde: cresce o escopo e o e2e precisa do Floci para validar.
-- **Escolhida**: 1; a lacuna sai como achado do Escoteiro, ao fim da entrega. **Fonte**: `apps/frontend/backoffice-e2e/AGENTS.md` (só as operações que a tela exercita têm handler), a crítica do mapa (seção 3) e o briefing ("O fake do e2e não muda").
+- **Escolhida**: 1; a lacuna sai como achado do Escoteiro, ao fim da entrega. **Fonte**: `apps/frontend/backoffice-e2e/AGENTS.md` (só as operações que a tela exercita têm handler), a crítica do mapa (seção 3) e as instruções de quem orquestrou a entrega ("O fake do e2e não muda").
 
 ### O 409 do PUT no OpenAPI e como regenerar o contrato (21/12/2026, 20:35)
 
@@ -68,7 +68,7 @@ Relatório da issue [#75](https://github.com/mateusmacedo/process-platform/issue
 
 - **Questão**: que comandos rodar nesta entrega, dado que a esteira inteira é de quem orquestra.
 - **Opções**: 1) uma rodada só, pelo `heavy-run` e pela trava, com o `spotlessApply` dos dois projetos Java, os testes das classes que mudei e das de regressão do método compartilhado, e o teste do painel; ganha: segue a rule `agent-orchestration` (cada agente roda uma vez, no fim, só o que mudou); perde: lint, typecheck, build, e2e e Sonar ficam sem rodar aqui; 2) rodar `affected` de lint, test e build; perde: é de quem orquestra, e roda a máquina além do limite.
-- **Escolhida**: 1. **Fonte**: o briefing da tarefa e a rule `agent-orchestration`.
+- **Escolhida**: 1. **Fonte**: as instruções de quem orquestrou a entrega e a rule `agent-orchestration`.
 
 ### A corrida entre papéis diferentes fica de fora (21/12/2026, 20:35)
 
@@ -115,8 +115,8 @@ Relatório da issue [#75](https://github.com/mateusmacedo/process-platform/issue
 ### A forma do comando de validação (21/12/2026, 20:44)
 
 - **Questão**: como rodar, numa rodada só, o `spotlessApply`, os testes Java, o `quarkusBuild` e o teste do painel, dentro do `heavy-run` e da trava.
-- **Opções**: 1) um script no scratchpad que encadeia quatro etapas, cada uma com o código de saída impresso (`biome check --write` dos Markdown e do spec, `spotlessApply` dos dois projetos Java, uma chamada do Gradle com os testes das classes e o `quarkusBuild`, e o `pnpm nx test backoffice -- espaco/workspace-screen.spec.tsx`), em segundo plano e com log e marcador de fim; ganha: o `spotlessApply` termina antes de compilar os testes, uma falha não esconde a outra, e o filtro do Vitest evita os parênteses de `(painel)`; perde: o script é um arquivo à parte da linha de comando do briefing; 2) uma linha só de `heavy-run '... && ...'` em primeiro plano; perde: com a fila da trava e do `heavy-run`, o timeout de 10 minutos de uma chamada pode matar a rodada no meio, e o `spotlessApply` e a compilação ficariam na mesma chamada do Gradle, sem ordem garantida.
-- **Escolhida**: 1, com `NX_DAEMON=false`, `CI=true` (o alvo `test` do Vitest é inferido com `testMode: watch`, e sem TTY ele roda uma vez) e `GRADLE_OPTS=-Dorg.gradle.daemon=false`, e o `--no-daemon` no Gradle. **Fonte**: o briefing, a rule `agent-orchestration` e `nx.json` (`@nx/vitest`, `testMode`).
+- **Opções**: 1) um script no scratchpad que encadeia quatro etapas, cada uma com o código de saída impresso (`biome check --write` dos Markdown e do spec, `spotlessApply` dos dois projetos Java, uma chamada do Gradle com os testes das classes e o `quarkusBuild`, e o `pnpm nx test backoffice -- espaco/workspace-screen.spec.tsx`), em segundo plano e com log e marcador de fim; ganha: o `spotlessApply` termina antes de compilar os testes, uma falha não esconde a outra, e o filtro do Vitest evita os parênteses de `(painel)`; perde: o script é um arquivo à parte da linha de comando das instruções de quem orquestrou a entrega; 2) uma linha só de `heavy-run '... && ...'` em primeiro plano; perde: com a fila da trava e do `heavy-run`, o timeout de 10 minutos de uma chamada pode matar a rodada no meio, e o `spotlessApply` e a compilação ficariam na mesma chamada do Gradle, sem ordem garantida.
+- **Escolhida**: 1, com `NX_DAEMON=false`, `CI=true` (o alvo `test` do Vitest é inferido com `testMode: watch`, e sem TTY ele roda uma vez) e `GRADLE_OPTS=-Dorg.gradle.daemon=false`, e o `--no-daemon` no Gradle. **Fonte**: as instruções de quem orquestrou a entrega, a rule `agent-orchestration` e `nx.json` (`@nx/vitest`, `testMode`).
 
 ### Ver o resultado do Vitest depois da rodada (21/12/2026, 20:49)
 
@@ -132,15 +132,15 @@ Relatório da issue [#75](https://github.com/mateusmacedo/process-platform/issue
 
 ### Como dividir os commits (21/12/2026, 20:50)
 
-- **Questão**: quantos commits e com que escopo, dado que o repositório pede um scope por projeto Nx e o briefing manda um commit por projeto.
+- **Questão**: quantos commits e com que escopo, dado que o repositório pede um scope por projeto Nx e as instruções de quem orquestrou a entrega manda um commit por projeto.
 - **Opções**: 1) cinco commits: `fix(access-core)` (o `Grants` e os dois testes do núcleo); `fix(access)` (o `@APIResponse`, o `openapi.yaml`, o teste da rota, o README do `access` e o passo do smoke, todos dentro de `apps/backend/access`); `test(backoffice)` (o spec do painel); `docs(docs)` para o guia de permissões; e o `docs(docs)` do plano e do relatório; ganha: cada commit tem um projeto e um tipo, e o guia, que não é de nenhum projeto Nx, sai com o scope `docs`; perde: o guia fica separado do README, que descrevem a mesma rota; 2) o guia junto do commit do `access`; perde: o scope `access` não cobre `docs/guides` e o commit mistura dois escopos.
-- **Escolhida**: 1. **Fonte**: o briefing, a seção Git do `AGENTS.md` da raiz (o `scope` é o nome de um projeto Nx ou `docs`) e `git status`.
+- **Escolhida**: 1. **Fonte**: as instruções de quem orquestrou a entrega, a seção Git do `AGENTS.md` da raiz (o `scope` é o nome de um projeto Nx ou `docs`) e `git status`.
 
 ### O que fica de fora e vira Escoteiro (21/12/2026, 20:50)
 
 - **Questão**: o que descobri e não entra na entrega.
-- **Opções**: 1) listar no retorno: o fake do e2e sem o handler do PUT de papel, a corrida entre papéis diferentes que têm `roles:manage`, e a rota de criação de papel (`post .../roles`), que também não está no fake; ganha: o mantenedor decide; perde: nada; 2) incluir no escopo; perde: invade a regra de escopo do `AGENTS.md` e o briefing ("o fake do e2e não muda").
-- **Escolhida**: 1. **Fonte**: `access-handlers.ts` (só o `delete` de papel), `Roles.java` (a versão protege só o próprio papel) e o briefing.
+- **Opções**: 1) listar no retorno: o fake do e2e sem o handler do PUT de papel, a corrida entre papéis diferentes que têm `roles:manage`, e a rota de criação de papel (`post .../roles`), que também não está no fake; ganha: o mantenedor decide; perde: nada; 2) incluir no escopo; perde: invade a regra de escopo do `AGENTS.md` e as instruções de quem orquestrou a entrega ("o fake do e2e não muda").
+- **Escolhida**: 1. **Fonte**: `access-handlers.ts` (só o `delete` de papel), `Roles.java` (a versão protege só o próprio papel) e as instruções de quem orquestrou a entrega.
 
 ### O corpo dos commits depois da recusa do commitlint (21/12/2026, 20:52)
 
