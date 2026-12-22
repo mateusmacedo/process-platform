@@ -46,7 +46,7 @@ Relatório da issue [#103](https://github.com/mateusmacedo/process-platform/issu
 ### O pós-merge da #100 (22/12/2026, 12:08)
 
 - **Questão**: a #100 entrou na `main` depois do PR deste registro (#104), e o pós-merge dela ficou de fora.
-- **Opções**: 1) registrar agora, num PR só de documentação ligado à #100, com o fechamento da #38; ganha: a entrega termina com tudo registrado; 2) deixar para um registro futuro; perde: contra a regra de registrar tudo na própria entrega.
+- **Opções**: 1) registrar agora, num PR só de documentação, pela [#106](https://github.com/mateusmacedo/process-platform/issues/106) (o `pr-create` recusa ligar um PR à #100, já fechada), com o fechamento da #38; ganha: a entrega termina com tudo registrado; 2) deixar para um registro futuro; perde: contra a regra de registrar tudo na própria entrega.
 - **Escolhida**: 1.
 - **Por quê**: a regra pede o registro na entrega, e o PR só de documentação passa rápido pela esteira.
 - **Fonte**: a rule `decision-report` e o relatório da GH-100.
