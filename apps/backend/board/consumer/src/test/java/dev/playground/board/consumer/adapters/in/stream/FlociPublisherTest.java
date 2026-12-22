@@ -100,7 +100,8 @@ import software.amazon.awssdk.services.sqs.model.QueueAttributeName;
  * WHY: um JUnit sem {@code @QuarkusTest}, como o
  * {@link FlociParentFollowsChildrenTest}, porque o consumidor só tem o runtime da
  * Lambda. A fila é lida com visibilidade de 1 s, para a mensagem de outro
- * teste voltar logo para quem a espera, e só a deste teste é apagada.
+ * evento do mesmo workspace voltar logo para a próxima leitura, e só a do
+ * evento esperado é apagada.
  *
  * <p>
  * WHY: o teste da varredura não lê a {@code run-inbox} real, porque o
