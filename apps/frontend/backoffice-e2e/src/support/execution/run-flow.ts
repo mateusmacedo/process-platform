@@ -1,15 +1,13 @@
-import type { RunReservation } from '../board-service/execution-port';
 import { applyMilestone, closeCardRun } from '../board-service/run-reactions';
 import { openActivity } from './activity-opening';
 import { settleParent } from './child-closing';
 import { openChild } from './child-opening';
-import { openCollection, settleItem } from './collections';
+import { openCollection } from './collections';
 import type {
   ActivationRecord,
   ClosingCause,
   OutcomeKind,
   ProgressRecord,
-  TaskRecord,
 } from './records';
 import { type ScriptStop, stepOf } from './run-scripts';
 import { keepPassedData } from './step-data';
@@ -21,7 +19,6 @@ import {
   type StepOpening,
 } from './task-opening';
 import { openWait } from './wait-opening';
-import type { ExecutionWorld } from './world';
 
 /** O rótulo de cada desfecho, como o `run` o devolve no fim que não declara um. */
 const OUTCOME_LABELS: Readonly<Record<OutcomeKind, string>> = {
@@ -172,51 +169,6 @@ export function enterStop({ world, run, stop }: StopEntry): void {
   }
 }
 
-export interface RunBeginning {
-  readonly world: ExecutionWorld;
-  readonly reservation: RunReservation;
-}
-
-/** Começa a execução reservada pelo `board`: o fato de início e a primeira parada do roteiro. */
-export function beginRun({ world, reservation }: RunBeginning): void {
-  const { runId, card, binding, trigger, actor } = reservation;
-  const process = world.processes.find(binding.processId);
-  const run = world.addRun({
-    runId,
-    cardId: card.id,
-    boardId: card.boardId,
-    processId: binding.processId,
-    processVersion: binding.processVersion,
-    processName: process?.name ?? null,
-    bindingKey: binding.bindingKey,
-    bindingVersion: binding.version,
-    milestones: binding.milestones.map((milestone) => milestone.milestone),
-    trigger,
-    startedBy: actor,
-    startedAt: new Date().toISOString(),
-    lifecycle: 'active',
-    activations: [],
-    pending: null,
-    closing: null,
-    data: {},
-    stop: 0,
-  });
-  world.record({
-    run,
-    type: 'run.started.v1',
-    body: {
-      cardId: card.id,
-      boardId: card.boardId,
-      processId: binding.processId,
-      processVersion: binding.processVersion,
-      bindingKey: binding.bindingKey,
-      bindingVersion: binding.version,
-      trigger,
-    },
-  });
-  enterStop({ world, run, stop: 0 });
-}
-
 export interface RunClosing extends RunAt {
   readonly cause: ClosingCause;
   readonly outcome?: OutcomeKind;
@@ -273,80 +225,4 @@ export function closeRun(closing: RunClosing): void {
     runId: closed.runId,
   });
   settleParent({ world, child: closed, enterStop });
-}
-
-export interface StepResolution extends RunAt {
-  readonly task: TaskRecord;
-  readonly exits: readonly string[];
-}
-
-/**
- * A etapa resolvida (`run.step-decided.v1`) sai das em curso; o item do "para cada" abre o seguinte da lista, até o
- * teto. Sem nenhuma etapa em curso, abre a parada seguinte.
- */
-export function resolveStep({ world, run, task, exits }: StepResolution): void {
-  const activation = run.activations.find(
-    (candidate) => candidate.taskId === task.taskId,
-  );
-  world.record({
-    run,
-    type: 'run.step-decided.v1',
-    body: {
-      activationId: activation?.activationId ?? null,
-      step: task.step,
-      stepName: task.stepName,
-      exits: [...exits],
-    },
-  });
-  const others = run.activations.filter(
-    (candidate) => candidate.taskId !== task.taskId,
-  );
-  const activations =
-    task.item === undefined ? others : settleItem({ world, run, task, others });
-  const remaining = world.saveRun({ ...world.run(run.runId), activations });
-  if (activations.length === 0) {
-    enterStop({ world, run: remaining, stop: remaining.stop + 1 });
-  }
-}
-
-export interface MilestoneSettling {
-  readonly world: ExecutionWorld;
-  readonly runId: string;
-  readonly milestone: string;
-}
-
-/**
- * O `board` aplicou o marco que esperava vaga (`card.milestone-applied.v1`): o `run` registra o marco aplicado, tira a
- * etapa das em curso e, sem outra em curso, abre a parada seguinte do roteiro.
- */
-export function settleWaitingMilestone({
-  world,
-  runId,
-  milestone,
-}: MilestoneSettling): void {
-  const run = world.run(runId);
-  const parked = run.activations.find(
-    (candidate) =>
-      candidate.waiting === 'milestone' && candidate.milestone === milestone,
-  );
-  if (parked === undefined) {
-    return;
-  }
-  world.record({
-    run,
-    type: 'run.milestone-settled.v1',
-    body: {
-      activationId: parked.activationId,
-      milestone,
-      result: 'applied',
-      reason: null,
-    },
-  });
-  const activations = run.activations.filter(
-    (candidate) => candidate.activationId !== parked.activationId,
-  );
-  const remaining = world.saveRun({ ...run, activations });
-  if (activations.length === 0) {
-    enterStop({ world, run: remaining, stop: remaining.stop + 1 });
-  }
 }

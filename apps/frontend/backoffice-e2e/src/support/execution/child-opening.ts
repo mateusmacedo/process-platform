@@ -1,5 +1,6 @@
 import type { ActivationRecord, RunRecord } from './records';
-import { calledOf, stepNameOf } from './step-forms';
+import { stepNameOf } from './step-forms';
+import { calledOf } from './step-settings';
 import { documentOf, type StepOpening } from './task-opening';
 
 const SYSTEM_ACTOR = 'system';

@@ -7,10 +7,8 @@ import type {
   RunReservation,
 } from '../board-service/execution-port';
 import { completeChild, failChild } from './child-runs';
-import {
-  type ResolutionRequest,
-  requestResolution,
-} from './incident-resolution';
+import { requestResolution } from './incident-resolution';
+import type { ResolutionRequest } from './incident-resolution-rules';
 import { expireCapacityWaitWithIncident } from './incidents';
 import { reachSafePoint } from './interventions';
 import type {
@@ -20,7 +18,7 @@ import type {
   TaskRecord,
 } from './records';
 import { RunActivities } from './run-activities';
-import { beginRun, settleWaitingMilestone } from './run-flow';
+import { beginRun, settleWaitingMilestone } from './run-entries';
 import type { RunScript } from './run-scripts';
 import { assignTask, claimTask } from './task-claims';
 import { decideTask } from './task-decisions';

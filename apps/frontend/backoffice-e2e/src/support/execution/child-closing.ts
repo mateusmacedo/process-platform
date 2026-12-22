@@ -1,6 +1,6 @@
 import { openIncident } from './incidents';
 import type { ActivationRecord, FieldRecord, RunRecord } from './records';
-import { outputKeysOf } from './step-forms';
+import { outputKeysOf } from './step-settings';
 import { documentOf } from './task-opening';
 import type { ExecutionWorld } from './world';
 

@@ -6,7 +6,7 @@ import type {
   TaskRecord,
 } from './records';
 import { closeRun } from './run-flow';
-import { cancelPropagationOf, compensationFor } from './step-forms';
+import { cancelPropagationOf, compensationFor } from './step-settings';
 import { documentOf, type RunAt } from './task-opening';
 import type { ExecutionWorld } from './world';
 
