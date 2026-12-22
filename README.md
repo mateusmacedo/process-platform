@@ -21,7 +21,7 @@ Plataforma para organizar o trabalho em quadros e processos: quadro de tarefas, 
 | Ambiente AWS local                             | `infra/local`                  | **Existe.** Floci, o único ambiente AWS virtualizado.                                                                             |
 | Plugin Nx de Serverless                        | `tools/serverless`             | **Existe.** Targets, executors e generators para o Serverless Framework v4.                                                       |
 | Serviços                                       | `apps/backend`                 | **Existe.** `backoffice-bff` (Go, BFF do painel); `access`, `board`, `integration`, `process`, `run` e `task` (Java com Quarkus). |
-| Terraform do ambiente local                    | `infra/terraform`              | **Existe.** 8 módulos e 2 envs (plataforma e serviços), provados no Floci.                                                        |
+| Terraform do ambiente local                    | `infra/terraform`              | **Existe.** 16 módulos e 5 envs (plataforma, dados, Temporal, serviços e backoffice), provados no Floci.                          |
 | Angular, Go via `@nx-go/nx-go` e deploy na AWS | —                              | **Roadmap.** Ainda não existem.                                                                                                   |
 
 A visão completa, com diagramas, está em [`docs/architecture/overview.md`](./docs/architecture/overview.md).
@@ -165,7 +165,7 @@ pnpm nx up infra-local         # sobe e provisiona (idempotente)
 pnpm nx status infra-local     # containers e saúde do Floci
 pnpm nx logs infra-local       # logs
 pnpm nx down infra-local       # derruba, mantendo os dados
-pnpm nx reset infra-local      # apaga os dados e recria
+pnpm nx run infra-local:reset  # apaga os dados e recria
 pnpm nx validate infra-local   # valida a configuração, sem subir containers
 ```
 

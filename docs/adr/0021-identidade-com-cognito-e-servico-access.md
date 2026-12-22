@@ -12,7 +12,7 @@ Restrições já em vigor:
 - O Cognito é fundação de identidade e, pela regra do [ADR 0004](./0004-serverless-e-terraform.md), pertence ao Terraform, na camada L1 platform ([ADR 0009](./0009-camadas-e-ordem-de-implantacao.md)).
 - O token de sessão do painel fica fora do alcance do JavaScript do navegador, num cookie `HttpOnly`, `Secure` e `SameSite` (`apps/frontend/backoffice/AGENTS.md`). Nenhum segredo entra em `NEXT_PUBLIC_*`.
 - O Floci é o único ambiente AWS local ([ADR 0002](./0002-floci-ambiente-aws-local.md)).
-- O painel chama a API **pelo navegador** (`usePanelApi`, com o `fetch` em `src/shared/api`). Com o token num cookie `HttpOnly`, alguma peça precisa trocar o cookie pelo `Bearer` em cada chamada.
+- O painel chama a API pela **própria origem**, em `/panel-api/*` (`usePanelApi`, com o `fetch` em `src/shared/api`; [ADR 0023](./0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md)). Com o token num cookie `HttpOnly`, alguma peça precisa trocar o cookie pelo `Bearer` em cada chamada, e essa peça é o BFF.
 - Uma API não deve ser moldada pelas necessidades de uma tela: o que é específico de um frontend precisa de um intermediário.
 - O provedor de identidade precisa poder ser trocado, do Cognito para o Keycloak, sem reescrever o BFF nem o serviço de autorização.
 
@@ -68,7 +68,7 @@ Alternativas que ficaram de fora:
   - Uma sessão revogada no provedor só cai no BFF na renovação seguinte, em até a validade do ID token.
   - Papel configurável abre espaço para escalada de privilégio por papel mal montado; a regra de só conceder o que se tem e os testes dela são a defesa.
   - O BFF pode acumular regra de negócio se o limite não for cobrado em revisão. Hoje a cobrança é a rule `services-bff`; ainda não há checagem automática.
-  - O painel alcança o BFF pela própria origem (`/auth/*`), sem CORS: no ambiente local, por um rewrite do servidor do Next (`BFF_URL`); fora dele, a borda (L5) precisa rotear esse caminho para o BFF.
+  - O painel alcança o BFF pela própria origem (`/auth/*`, `/access/*` e `/panel-api/*`; [ADR 0023](./0023-api-do-painel-pelo-bff-e-barreira-de-login-no-servidor.md) e [ADR 0045](./0045-tempo-real-do-painel-por-sse-no-bff.md), do tempo real), sem CORS: no ambiente local, por rewrites do servidor do Next (`BFF_URL`); fora dele, a borda (L5) precisa rotear esses caminhos para o BFF.
   - A página de login do Floci não tem criar conta nem recuperar senha: no ambiente local, a pessoa é criada pela administração (`admin-create-user`).
   - O Floci 2.6.0 aceita o domínio do user pool (prefixo do Cognito), mas recusa o tema da página de login (`SetUICustomization` responde `UnsupportedOperation`): no ambiente local o domínio existe e o tema fica desligado (`WORKAROUND(floci-2.6.0)` em `infra/terraform/envs/local/platform/identity.tf`).
   - Os endereços de sair e de revogar do Cognito não vêm da descoberta: chegam ao BFF por configuração (`OIDC_LOGOUT_URL` e `OIDC_REVOCATION_URL`), montada a partir de `platform/cognito-user-pool/oauth-base-url`.
