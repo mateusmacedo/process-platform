@@ -41,6 +41,15 @@ Pacotes da rule `services-java` de `apps/backend`, em `dev.playground.run.worker
 
 O worker roda só no ECS do Floci, e não no host ([ADR 0050](../../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)): o Terraform do `infra-local-services` resolve as chaves do SSM e põe a tag da imagem em `RUN_WORKER_BUILD_ID`. Sem build id (nos testes), o worker não é versionado.
 
+### Etapas fechadas pelo passo
+
+O `closedSteps` do `InterpreterWorkflow` devolve as etapas abertas que o passo resolveu: a ficha que deixou a etapa não volta.
+
+- A etapa da decisão leva as saídas tomadas (ou a exceção acionada).
+- As outras saíram sem a decisão da pessoa, e o `task` é avisado (`task.withdrawn.v1`, [ADR 0040](../../../../docs/adr/0040-topologia-de-mensagens-da-execucao.md)), a não ser no passo que encerra a execução, em que o `run.closed.v1` já fecha as tarefas.
+- A etapa vencida sai sempre como vencida (`expired`), também no passo que encerra a execução, para o `task` fechar a tarefa como vencida ([ADR 0043](../../../../docs/adr/0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)).
+- O temporizador vencido sai como a decisão da própria ativação, sem saídas; a espera por sinal, resolvida pelo sinal ou pelo prazo, sai como a decisão da própria ativação, com a saída tomada.
+
 ### Worker Versioning
 
 O worker do ECS trabalha na versão `run-worker:<tag da imagem>` da deployment `run-worker` do Temporal ([ADR 0029](../../../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)), e cada workflow fica preso à versão em que começou (`PINNED`). Um workflow novo só vai à versão **corrente**, que a implantação marca depois do `apply` com `pnpm nx promote run-worker` (`scripts/promote-version.sh`: espera a versão aparecer na deployment e roda `temporal worker deployment set-current-version` pela CLI do container do Temporal local). Até essa marca, os workflows novos esperam. A troca da imagem tira do ar a versão antiga, e as execuções abertas nela param até essa versão voltar a ter worker ou serem movidas de versão (`temporal workflow update-options`); no Floci, os dados são locais. Os testes rodam sem versão: com uma versão corrente marcada, o worker sem versão não recebe workflow novo da fila `run-worker`.
