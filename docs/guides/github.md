@@ -130,7 +130,7 @@ Pontos de atenção:
 
 #### Gráficos do relatório
 
-Os gráficos são `xychart-beta` do Mermaid (barras e linhas), em blocos `mermaid` do próprio corpo da issue. A sintaxe vem da [documentação do Mermaid](https://mermaid.js.org/syntax/xyChart.html), onde `xychart-beta` é o nome usado nos exemplos. A [documentação do GitHub sobre diagramas](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams) diz que o GitHub renderiza Mermaid em issues, mas não lista os tipos de diagrama: manda conferir a versão em uso com um bloco `mermaid` contendo só a palavra `info`. A confirmação de que o `xychart-beta` renderiza na issue só vem com a primeira publicação; se não renderizar, a tabela "Dados por semana" tem os mesmos números, e o tipo de gráfico muda em `tools/ai/github/metrics-markdown.mjs`, num lugar só.
+Os gráficos são `xychart-beta` do Mermaid (barras e linhas), em blocos `mermaid` do próprio corpo da issue. A sintaxe vem da [documentação do Mermaid](https://mermaid.js.org/syntax/xyChart.html), onde `xychart-beta` é o nome usado nos exemplos. A [documentação do GitHub sobre diagramas](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams) diz que o GitHub renderiza Mermaid em issues, mas não lista os tipos de diagrama: manda conferir a versão em uso com um bloco `mermaid` contendo só a palavra `info`. Conferido em 22/12/2026 na issue #38: os gráficos `xychart-beta` renderizam, com as barras e a linha. Se um dia deixarem de renderizar, a tabela "Dados por semana" tem os mesmos números, e o tipo de gráfico muda em `tools/ai/github/metrics-markdown.mjs`, num lugar só.
 
 ### Campos numéricos do Project
 
