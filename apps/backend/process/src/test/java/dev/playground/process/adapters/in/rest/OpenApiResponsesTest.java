@@ -60,13 +60,9 @@ class OpenApiResponsesTest extends ResourceTestBase {
   }
 
   @BeforeEach
-  void rememberTheCoveredOperation(TestInfo info) {
+  void rememberTheOperationAndManageTheWorkspace(TestInfo info) {
     operation = info.getTestMethod().map(method -> method.getAnnotation(
         Covers.class)).map(Covers::value).orElse(null);
-  }
-
-  @BeforeEach
-  void manageTheWorkspace() {
     List<String> managing = new ArrayList<>(ALL);
     managing.add("workspace:manage");
     grant(managing);
