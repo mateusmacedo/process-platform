@@ -86,7 +86,7 @@ O `validate` confere o meta-esquema e, em cada entrada, o nome do arquivo igual 
 
 [`conformance/expression-cases.json`](./conformance/expression-cases.json) é a fonte única dos casos que dizem o que uma expressão CEL calcula e quais dados ela lê. Cada caso traz o `name`, a `expression` e o `result` esperado, sobre o `scope` do arquivo (os dados das etapas e as entradas):
 
-- `evaluate`: `result.ok` diz se a expressão foi calculada; `value` é o resultado (todo número é decimal, inclusive o tamanho e cada número de uma lista, e a data é texto); os dados do `scope` podem ser listas de números ou de textos, como o campo de lista ([ADR 0041](../../docs/adr/0041-listas-laco-declarado-e-para-cada.md)); `message`, quando existe, é o texto em PT-BR que as duas implementações produzem igual. Sem `message`, só o `ok` vale: o texto de uma operação com tipo errado e a posição de um erro de escrita dependem da biblioteca;
+- `evaluate`: `result.ok` diz se a expressão foi calculada; `value` é o resultado (todo número é decimal, inclusive o tamanho e cada número de uma lista, e a data é texto); os dados do `scope` podem ser listas de números ou de textos, como o campo de lista ([ADR 0041](../../docs/adr/0041-listas-laco-declarado-e-para-cada.md)); `message`, quando existe, é o texto em PT-BR que o `CelExpressionEngine` produz. Sem `message`, só o `ok` vale: o texto de uma operação com tipo errado e a posição de um erro de escrita dependem da biblioteca;
 - `check`: `result.ok` diz se a escrita confere; `references` são os caminhos dos dados lidos, sem repetição e na ordem em que aparecem.
 
 Quem roda os casos:
