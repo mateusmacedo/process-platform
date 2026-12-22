@@ -1,0 +1,9 @@
+# NOTE: override do gate de referências efêmeras do plugin de higiene; só estende
+# a allowlist embutida. Fica em `.agents/rules/` porque `.claude/rules` é um
+# link simbólico para esta pasta, e o hook lê `.claude/rules/ephemeral-refs.yml`.
+# WHY: a rule `decision-report`, os `AGENTS.md` e as fixtures dos specs de
+# `tools/ai` citam a pasta de planos de propósito.
+allowlist_globs:
+  - .agents/rules/**
+  - '**/AGENTS.md'
+  - tools/ai/**/*.spec.mjs
