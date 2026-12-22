@@ -17,9 +17,6 @@ allowBuilds:
   # WHY: o postinstall do serverless só pré-baixa o binário; o run.js baixa na
   # primeira execução. Assim os jobs que não usam o serverless não o baixam.
   serverless: false
-  # WHY: o postinstall do aws-sdk (v2, via serverless-localstack) só avisa que
-  # o SDK está em modo de manutenção.
-  aws-sdk: false
 
 # WORKAROUND(GH-86): o nx 24.1.1 fixa a minimatch 11.0.8 e o @swc/cli 0.8.2
 # pede a 9.x, as duas vulneráveis e sem versão corrigida; o terser transitivo
@@ -72,7 +69,6 @@ catalog:
   react-dom: ^19.0.0
   sass: 1.97.2
   serverless: 4.46.0
-  serverless-localstack: 1.4.0
   tslib: ^2.3.0
   typescript: ~6.0.3
   typescript-eslint: ^8.76.0
