@@ -16,12 +16,12 @@ Cobrir os testes que o Escoteiro apontou como faltantes: o contrato do `process`
 
 ## Escopo
 
-- `process`: teste de contrato das respostas contra o `openapi.yaml` versionado, com os esquemas fechados em memória.
+- `process`: teste de contrato das respostas contra o `openapi.yaml` versionado, com os esquemas fechados em memória, inclusive por `required` (todo campo declarado sem `null` no tipo é obrigatório, menos os que o serviço omite quando nulos).
 - `access`, `process`, `run` e `task`: o `GatewayRoutesParityTest`, copiado do `board`.
-- `backoffice-bff`: o smoke apaga os itens da pessoa descartável.
+- `backoffice-bff`: o smoke apaga os itens da pessoa descartável e o item da outbox do workspace.
 - `board-consumer`: o nome antigo `FlociFollowChildrenTest` e a `run-inbox` trocados, no Javadoc, no README e no comentário do `build.gradle`, pelo que o código faz hoje (só texto).
 - Reconferência dos itens de Floci e de `act`, registrada no relatório.
-- Fora do escopo: o helper compartilhado da paridade (Escoteiro); o teste de contrato dos outros serviços (Escoteiro); o campo que falta na resposta (Escoteiro); os arquivos com dono em outra issue (a #81 cuida do `workspaces-screen.spec.tsx` e a #80 do `FlociCapacityTest`, que ainda cita o nome antigo na linha 111).
+- Fora do escopo: o helper compartilhado da paridade (Escoteiro); o teste de contrato dos outros serviços (Escoteiro); o `required` no `openapi.yaml` gerado (pendência para o mantenedor, abaixo); os arquivos com dono em outra issue (a #81 cuida do `workspaces-screen.spec.tsx` e a #80 do `FlociCapacityTest`, que ainda cita o nome antigo na linha 111).
 
 ## Reconferência pendente no Floci
 
@@ -54,10 +54,10 @@ Os dois testes de `act` do `workspaces-screen.spec.tsx` ("não envia o formulár
 ## Resultado
 
 - `OpenApiResponsesTest`: 34 testes, um por operação com corpo (22), os dois de 204 e a segunda simulação, mais uma amostra por status de erro (400, 403, 404, 409, 412, 422 nas duas formas, 428 e 500). Nenhuma resposta divergiu do contrato: não houve correção de serviço nem mudança de contrato.
-- `OpenApiContractTest`: 10 testes, entre eles o campo a mais, o campo renomeado e o tipo trocado no contrato adulterado em memória, o `oneOf` fechado por ramo, o mapa e o `JsonObject` abertos, o `allOf` que para o teste, e a guarda de que toda operação do contrato tem teste de resposta.
+- `OpenApiContractTest`: 14 testes, entre eles o campo a mais, o campo renomeado e o tipo trocado no contrato adulterado em memória, o campo declarado que a resposta deixa de trazer, o corpo vazio, o campo que o serviço omite quando nulo e a guarda da lista dessas omissões, o `oneOf` fechado por ramo, o mapa e o `JsonObject` abertos, o `allOf` que para o teste, e a guarda de que toda operação do contrato tem teste de resposta.
 - `GatewayRoutesParityTest`: 4 testes no `access` (sem a lista de exceções) e 5 no `process`, no `run` e no `task`.
 - `process`: a `networknt` 2.0.8 em `testImplementation`, os dois locks regenerados e uma entrada nova no `gradle/verification-metadata.xml` (o metadado do `jackson-databind` 2.22.1 que ela pede).
-- `backoffice-bff`: o smoke apaga a pessoa descartável, conferido só com `bash -n`.
+- `backoffice-bff`: o smoke apaga a pessoa descartável e o item da outbox do workspace, conferido só com `bash -n`.
 
 ## Validação
 
@@ -65,6 +65,13 @@ Os dois testes de `act` do `workspaces-screen.spec.tsx` ("não envia o formulár
 - A variante da rule `services-java` com `-Pcoverage test :process:quarkusBuild -Pruntime=container` não rodou: é a suíte inteira do `process`, da esteira de quem orquestra.
 - `biome check` nos arquivos de Markdown alterados e `bash -n` no smoke.
 - A esteira inteira (lint, typecheck, test, build, e2e e Sonar) é de quem orquestra.
+- A contagem de itens da tabela do `access` antes e depois do smoke (acima) e o `pnpm nx smoke backoffice-bff` pedem o Floci e ficam para a esteira do lote.
+- A rodada de correção da revisão rodou, uma vez, o `spotlessApply` dos projetos Java que mudaram, os testes `OpenApiContractTest` e `OpenApiResponsesTest`, e o `bash -n` do smoke (ver o relatório).
+
+## Pendências para o mantenedor
+
+- O `required` no contrato gerado: os 20 esquemas `*Response` do `openapi.yaml` não o declaram, e o teste o compensa em memória com uma lista de campos que o serviço omite quando nulos. A correção durável é anotar os registros (`@Schema(requiredMode = REQUIRED)`) e regenerar o contrato, o que muda o que o painel, o BFF e o e2e leem e pede a esteira inteira; a lista do teste some junto.
+- O helper compartilhado do `GatewayRoutesParityTest` (seis cópias, uma por serviço), e o teste de contrato dos outros serviços.
 
 ## Como voltar atrás
 
