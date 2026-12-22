@@ -38,7 +38,7 @@ O corpo comum dos serviços (`AGENTS.md` de `apps/backend`), `{"error":{"code","
 
 ## Contrato
 
-O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` (o BFF confere a lista das rotas dele contra este arquivo) ([ADR 0031](../../../docs/adr/0031-contratos-entre-linguagens.md)); o `openapi.json` sai junto e fica fora do git. Só o build grava o contrato (`pnpm nx build task`); os testes não gravam, porque o gerariam com o emissor de teste.
+O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` (o BFF confere a lista das rotas dele contra este arquivo) ([ADR 0031](../../../docs/adr/0031-contratos-entre-linguagens.md)); o `openapi.json` sai junto e fica fora do git. Só o build grava o contrato (`pnpm nx build task`); os testes não gravam, porque o gerariam com o emissor de teste. O `GatewayRoutesParityTest` confere que cada operação do contrato tem um evento `httpApi` no `serverless.yml`, e que cada evento tem uma operação.
 
 ## Configuração
 
