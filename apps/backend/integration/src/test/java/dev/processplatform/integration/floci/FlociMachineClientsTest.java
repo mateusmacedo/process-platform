@@ -27,7 +27,6 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.OAuthFlowTy
 @TestProfile(FlociIntegrationProfile.class)
 class FlociMachineClientsTest {
 
-  private static final String USER_POOL = "us-east-1_a69739861";
   private static final String SCOPE = "process-platform-services/integrations.ingest";
 
   @Inject
@@ -52,7 +51,7 @@ class FlociMachineClientsTest {
 
   private void assertClientCredentialsOn(String clientId) {
     var described = cognito.describeUserPoolClient(
-        DescribeUserPoolClientRequest.builder().userPoolId(USER_POOL)
+        DescribeUserPoolClientRequest.builder().userPoolId(FlociUserPool.id())
             .clientId(clientId).build())
         .join().userPoolClient();
     assertTrue(described.allowedOAuthScopes().contains(SCOPE));

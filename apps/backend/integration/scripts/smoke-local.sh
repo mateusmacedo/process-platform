@@ -19,7 +19,8 @@ run_id="$(date +%s).$$"
 readonly run_id
 readonly email="${service}-smoke.${run_id}@example.com"
 readonly password='Smoke-Senha-12345'
-readonly receiver_host="${SMOKE_RECEIVER_HOST:-172.20.0.1}"
+receiver_host="${SMOKE_RECEIVER_HOST:-$(docker network inspect process-platform-floci --format '{{(index .IPAM.Config 0).Gateway}}')}"
+readonly receiver_host
 readonly receiver_port="${SMOKE_RECEIVER_PORT:-18080}"
 readonly secret_prefix="process-platform/local/${service}/webhooks/"
 work_dir="$(mktemp -d)"
