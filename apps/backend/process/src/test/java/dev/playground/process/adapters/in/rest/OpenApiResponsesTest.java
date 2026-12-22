@@ -94,6 +94,14 @@ class OpenApiResponsesTest extends ResourceTestBase {
         .post(process(id) + "/simulations");
   }
 
+  private static void assertSimulationIs(Response response, String status,
+      boolean finished) {
+    assertEquals(status, response.jsonPath().getString("status"),
+        response.asString());
+    assertEquals(finished, response.jsonPath().getBoolean("finished"),
+        response.asString());
+  }
+
   private void succeeds(Response response) throws IOException {
     assertEquals(2, response.statusCode() / 100, response.asString());
     conforms(operation, response.statusCode(), response);
@@ -290,8 +298,10 @@ class OpenApiResponsesTest extends ResourceTestBase {
   void answersTheSimulationStoppedAtAStepAsTheContractDeclares()
       throws IOException {
     String id = createdId("Admissão");
+    Response stopped = simulate(id, List.of());
 
-    succeeds(simulate(id, List.of()));
+    assertSimulationIs(stopped, "running", false);
+    succeeds(stopped);
   }
 
   @Test
@@ -301,8 +311,10 @@ class OpenApiResponsesTest extends ResourceTestBase {
     String id = createdId("Admissão");
     Map<String, Object> complete = Map.of("type", "complete", "step",
         "task-1", "values", Map.of(), "note", "ok");
+    Response finished = simulate(id, List.of(complete));
 
-    succeeds(simulate(id, List.of(complete)));
+    assertSimulationIs(finished, "completed", true);
+    succeeds(finished);
   }
 
   @Test
