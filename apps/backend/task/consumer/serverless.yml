@@ -46,6 +46,7 @@ provider:
     LOG_LEVEL: ${ssm:${self:custom.ssm}/task-consumer/config/log-level, 'info'}
     TASK_TABLE_NAME: ${ssm:${self:custom.ssm}/task/table/name}
     DOMAIN_BUS_ARN: ${ssm:${self:custom.ssm}/events/domain-bus/arn}
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
   iam:
     role:
       statements:
