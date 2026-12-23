@@ -179,3 +179,14 @@ Plano: [GH-123-traces-outras-apis.md](./GH-123-traces-outras-apis.md). As decis�
 
 - **Opções**: 1) implantar já, a partir da ponta enviada, enquanto a esteira roda: ganha: o tempo da esteira; perde: se a árvore da `main` sair diferente, o que mudou é implantado de novo; 2) esperar o merge: sem repetição; perde: a implantação inteira parada.
 - **Escolhida**: 1. A conferência continua sendo uma só: antes dela, a árvore implantada é comparada com a da `main`.
+
+### Quais issues o PR único fecha (23/12/2026, 16:00)
+
+- **Opções**: 1) fechar as quatro no merge: um passo a menos; perde: a #124, a #125 e a #134 fechariam com critérios de aceite ainda sem prova; 2) fechar só a #123, já provada no Floci, e deixar as outras três para o PR que registra a conferência: cada issue fecha com o critério cumprido; perde: um PR a mais, só de documentação, que já existiria para guardar o resultado.
+- **Escolhida**: 2.
+
+### O job que estourou o tempo (23/12/2026, 15:56)
+
+- **Achado**: o `Checks` do commit `58ca94a84` parou no `Verificar sync`: 10 minutos em `Creating project graph nodes with @nx/gradle`, sem erro de código. O mesmo conteúdo tinha passado às 15:11.
+- **Opções**: 1) refazer só o job, como manda a rule `local-ci-first`; 2) aumentar o tempo do passo: mexe no workflow e adia a causa, que é o download do Maven Central.
+- **Escolhida**: 1. O passo depender da rede do Maven Central fica como achado para o fim do tema.

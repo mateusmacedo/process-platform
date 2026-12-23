@@ -194,3 +194,18 @@ A fonte é o desenho e o briefing da entrega; as alternativas que ela não regis
 
 - **Opções**: a) `@QuarkusTest`; b) teste simples do `InboxPoller`, com o SDK registrado no `GlobalOpenTelemetry`.
 - **Escolhida**: b. O salto para o `StartWorkflow` na thread de trabalho do Quarkus já é do `TracingTest`.
+
+### Conferência no Floci (23/12/2026, das 16:15 às 16:46)
+
+Com o código da `main` (`a02ddeb1d`), imagens `sha-c3a6acf`, pelo `smoke:activities`:
+
+- **Trace único**: o `process run.start-requested.v1`, o início do workflow, as atividades Java e as duas do `activity-worker` (`http.request.v1` e `email.send.v1`) estão no mesmo trace, com link para o do cartão movido.
+- **Descarga ao parar**: parei cada worker pelo ECS logo depois do último trabalho dele. O span do e-mail terminou 1,0 s antes de o contêiner do `activity-worker` morrer, e o último do `run-worker`, 4,4 s antes do dele; o lote sai a cada 5 s. Os 22 spans chegaram ao Tempo. A garantia de que a descarga não depende da sorte do lote é dos testes de cada worker.
+- **Reinício com execução aberta**: com o `activity-worker` desligado, a execução ficou à espera e o `run-worker` foi trocado. Os spans já gravados não se repetiram no replay.
+- **`StartActivity:LoadConnection` três vezes, e não uma**: a tarefa de workflow falhou antes de gravar o comando e foi refeita. A atividade rodou uma vez. O limite está no ADR 0056.
+
+### A falha da tarefa de workflow na partida (23/12/2026, 16:46)
+
+- **Achado**: a tarefa falhou com `PotentialDeadlockException`. A thread do workflow passou de 1 s carregando as classes do `CelExpressionEngine` na primeira execução depois da partida, com a máquina carregada. O interceptor de traces não aparece como causa.
+- **Opções**: 1) carregar essas classes na partida do worker, neste PR: some com a falha; perde: muda o `run-worker` fora do escopo dos traces, com a outra frente alterando o mesmo módulo; 2) registrar e levar ao mantenedor: o Temporal refaz a tarefa e a execução termina certa.
+- **Escolhida**: 2.

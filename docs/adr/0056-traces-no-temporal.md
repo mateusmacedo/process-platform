@@ -27,6 +27,6 @@ Alternativas que ficaram de fora:
 
 ## Consequências
 
-- **Ganhos**: a mensagem, o `run-worker`, a atividade Java e a atividade Go aparecem num trace só; o replay não repete span.
-- **Custos e riscos**: o trace não mostra a duração do workflow, que continua no Temporal e nos registros do `run`. Numa execução longa, todas as atividades ficam no trace do início, mesmo as que vêm depois de um sinal. HTTP e sinal nascidos das agendas do Temporal ficam sem trace. A ponte OpenTracing foi depreciada no OpenTelemetry 1.63.0.
+- **Ganhos**: a mensagem, o `run-worker`, a atividade Java e a atividade Go aparecem num trace só; o replay não repete span, conferido no Floci parando o `run-worker` com a execução aberta.
+- **Custos e riscos**: o trace não mostra a duração do workflow, que continua no Temporal e nos registros do `run`. Numa execução longa, todas as atividades ficam no trace do início, mesmo as que vêm depois de um sinal. A tarefa de workflow que falha é refeita pelo Temporal, e o `StartActivity` dela aparece outra vez, embora a atividade rode uma só. HTTP e sinal nascidos das agendas do Temporal ficam sem trace. A ponte OpenTracing foi depreciada no OpenTelemetry 1.63.0.
 - **Gatilho de revisão**: a remoção da ponte OpenTracing, ou o `temporal-opentelemetry` passar a ignorar o replay na entrada do workflow.
