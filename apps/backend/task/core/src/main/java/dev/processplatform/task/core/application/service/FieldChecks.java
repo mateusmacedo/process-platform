@@ -21,11 +21,11 @@ public final class FieldChecks {
   public static final Duration DEADLINE = Duration.ofSeconds(8);
 
   private final FieldChecker checker;
-  private final Duration deadline;
+  private final Duration limit;
 
-  public FieldChecks(FieldChecker checker, Duration deadline) {
+  public FieldChecks(FieldChecker checker, Duration limit) {
     this.checker = Objects.requireNonNull(checker, "checker");
-    this.deadline = Objects.requireNonNull(deadline, "deadline");
+    this.limit = Objects.requireNonNull(limit, "limit");
   }
 
   Uni<FieldVerdict> one(TaskTarget target, PersonId person, PendingCheck field,
@@ -34,7 +34,7 @@ public final class FieldChecks {
         .check(
             new FieldChecker.Request(target.workspace(), target.task(), field,
                 person, purpose))
-        .ifNoItem().after(deadline)
+        .ifNoItem().after(limit)
         .recoverWithItem(FieldVerdict.UNAVAILABLE);
   }
 

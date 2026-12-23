@@ -7,6 +7,7 @@ import dev.processplatform.task.core.application.service.AssignTask;
 import dev.processplatform.task.core.application.service.CheckTaskField;
 import dev.processplatform.task.core.application.service.ClaimTask;
 import dev.processplatform.task.core.application.service.DecideTask;
+import dev.processplatform.task.core.application.service.DecisionFiles;
 import dev.processplatform.task.core.application.service.DownloadTaskFile;
 import dev.processplatform.task.core.application.service.FieldChecks;
 import dev.processplatform.task.core.application.service.ListChanges;
@@ -105,11 +106,17 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
+  DecisionFiles decisionFiles(TaskFiles files, TaskFileContents contents) {
+    return new DecisionFiles(files, contents);
+  }
+
+  @Produces
+  @ApplicationScoped
   DecideTask decideTask(Grants grants, People people, Tasks tasks,
-      TaskFiles files, TaskFileContents contents, Clock clock,
-      ExpressionEngine expressions, FieldChecks checks) {
-    return new DecideTask(grants, people, tasks, files, contents, clock,
-        expressions, checks);
+      DecisionFiles files, Clock clock, ExpressionEngine expressions,
+      FieldChecks checks) {
+    return new DecideTask(grants, people, tasks, files, clock, expressions,
+        checks);
   }
 
   @Produces

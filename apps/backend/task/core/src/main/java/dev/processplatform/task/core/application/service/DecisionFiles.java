@@ -23,12 +23,12 @@ import dev.processplatform.task.core.domain.port.out.TaskFiles;
 import io.smallrye.mutiny.Uni;
 
 /** Os arquivos enviados numa tarefa, no momento de decidi-la. */
-final class DecisionFiles {
+public final class DecisionFiles {
 
   private final TaskFiles files;
   private final TaskFileContents contents;
 
-  DecisionFiles(TaskFiles files, TaskFileContents contents) {
+  public DecisionFiles(TaskFiles files, TaskFileContents contents) {
     this.files = Objects.requireNonNull(files, "files");
     this.contents = Objects.requireNonNull(contents, "contents");
   }

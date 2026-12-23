@@ -50,7 +50,8 @@ class FieldCheckUseCasesTest {
   private final FieldChecks checks = new FieldChecks(checker,
       Duration.ofMillis(200));
   private final DecideTask decide = new DecideTask(grants, people, tasks,
-      new FakeTaskFiles(), new FakeTaskFileContents(), CLOCK, EXPRESSIONS,
+      new DecisionFiles(new FakeTaskFiles(), new FakeTaskFileContents()),
+      CLOCK, EXPRESSIONS,
       checks);
   private final CheckTaskField typing = new CheckTaskField(grants, people,
       tasks, CLOCK, checks);
