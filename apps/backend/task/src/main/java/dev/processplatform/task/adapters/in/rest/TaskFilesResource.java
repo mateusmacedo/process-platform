@@ -82,7 +82,7 @@ public class TaskFilesResource {
       @NotNull @Valid TaskFileRequest request) {
     return sendTaskFile
         .execute(new SendTaskFile.Command(target(workspaceId, taskId),
-            request.fieldId(), request.name(), request.bytes(),
+            request.fieldId(), request.name(), request.decoded(),
             commands.request(idempotencyKey)))
         .map(file -> RestResponse.ResponseBuilder
             .create(RestResponse.Status.CREATED, TaskFileResponse.of(file))
@@ -108,7 +108,7 @@ public class TaskFilesResource {
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String taskId, @RestPath @NotBlank String fileId) {
     return downloadTaskFile.execute(target(workspaceId, taskId), fileId).map(
-        file -> FileDownloads.attachment(file.name(), file.content()));
+        file -> FileDownloads.attachment(file.name(), file.content().bytes()));
   }
 
   private static TaskTarget target(String workspaceId, String taskId) {

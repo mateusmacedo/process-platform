@@ -245,6 +245,18 @@ public record TaskForm(StepKind kind, Resolution resolution,
       this(id, label, type, required, options, Optional.empty());
     }
 
+    private static void requireFileRules(String id, FieldType type,
+        Optional<FileRules> file) {
+      Objects.requireNonNull(file, "file");
+      boolean valid = file.filter(
+          rules -> rules.hasKnownTypes() && rules.hasValidSize()).isPresent();
+      if (type == FieldType.FILE ? !valid : file.isPresent()) {
+        throw new IllegalArgumentException(
+            "só o campo de arquivo, e sempre, tem regras de arquivo válidas: "
+                + id);
+      }
+    }
+
     /** O rótulo como a tela o mostra, pela posição quando está vazio. */
     String shownLabel(int position) {
       if (label.isBlank()) {
@@ -321,18 +333,6 @@ public record TaskForm(StepKind kind, Resolution resolution,
       }
     }
     return true;
-  }
-
-  private static void requireFileRules(String id, FieldType type,
-      Optional<FileRules> file) {
-    Objects.requireNonNull(file, "file");
-    boolean valid = file.filter(
-        rules -> rules.hasKnownTypes() && rules.hasValidSize()).isPresent();
-    if (type == FieldType.FILE ? !valid : file.isPresent()) {
-      throw new IllegalArgumentException(
-          "só o campo de arquivo, e sempre, tem regras de arquivo válidas: "
-              + id);
-    }
   }
 
   /** As regras do campo de arquivo com esse id; vazio para os demais. */

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,7 +21,7 @@ import dev.processplatform.task.config.TaskConfig;
 import dev.processplatform.task.core.domain.model.FileLocation;
 import dev.processplatform.task.core.domain.model.TaskId;
 import dev.processplatform.task.core.domain.model.WorkspaceId;
-import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.groups.UniAwait;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.async.AsyncRequestBody;
 import software.amazon.awssdk.core.async.AsyncResponseTransformer;
@@ -78,10 +79,11 @@ class S3TaskFileContentsTest {
   void keepsAnyOtherRefusalOfThePutAsAFailure() {
     refusePutWith(403);
 
-    Uni<Void> stored = contents.store(LOCATION, new byte[]{1});
+    UniAwait<Void> stored = contents.store(LOCATION, new byte[]{1})
+        .await();
 
     assertThrows(RuntimeException.class,
-        () -> stored.await().atMost(PATIENCE));
+        () -> stored.atMost(PATIENCE));
   }
 
   @Test
@@ -90,10 +92,11 @@ class S3TaskFileContentsTest {
         any(AsyncRequestBody.class))).thenReturn(
             CompletableFuture.failedFuture(new IllegalStateException("fora")));
 
-    Uni<Void> stored = contents.store(LOCATION, new byte[]{1});
+    UniAwait<Void> stored = contents.store(LOCATION, new byte[]{1})
+        .await();
 
     assertThrows(IllegalStateException.class,
-        () -> stored.await().atMost(PATIENCE));
+        () -> stored.atMost(PATIENCE));
   }
 
   @Test
@@ -118,10 +121,11 @@ class S3TaskFileContentsTest {
   void givesUpAfterTwoRepetitionsOfAConflict() {
     answerPuts(refusal(409), refusal(409), refusal(409));
 
-    Uni<Void> stored = contents.store(LOCATION, new byte[]{1});
+    UniAwait<Void> stored = contents.store(LOCATION, new byte[]{1})
+        .await();
 
     S3Exception failure = assertThrows(S3Exception.class,
-        () -> stored.await().atMost(PATIENCE));
+        () -> stored.atMost(PATIENCE));
     assertEquals(409, failure.statusCode());
     verifyPuts(3);
   }
@@ -132,10 +136,10 @@ class S3TaskFileContentsTest {
     when(s3.putObjectTagging(any(Consumer.class))).thenReturn(
         CompletableFuture.failedFuture(new IllegalStateException("fora")));
 
-    Uni<Void> released = contents.release(LOCATION);
+    UniAwait<Void> released = contents.release(LOCATION).await();
 
     assertThrows(IllegalStateException.class,
-        () -> released.await().atMost(PATIENCE));
+        () -> released.atMost(PATIENCE));
   }
 
   private static CompletableFuture<PutObjectResponse> refusal(int status) {
@@ -155,8 +159,8 @@ class S3TaskFileContentsTest {
         any(AsyncRequestBody.class))).thenReturn(first, rest);
   }
 
-  private void verifyPuts(int times) {
-    verify(s3, org.mockito.Mockito.times(times))
+  private void verifyPuts(int expected) {
+    verify(s3, times(expected))
         .putObject(any(PutObjectRequest.class), any(AsyncRequestBody.class));
   }
 
@@ -179,7 +183,7 @@ class S3TaskFileContentsTest {
     contents.keep(LOCATION).await().atMost(PATIENCE);
     contents.release(LOCATION).await().atMost(PATIENCE);
 
-    verify(s3, org.mockito.Mockito.times(2))
+    verify(s3, times(2))
         .putObjectTagging(request.capture());
     assertEquals("kept", statusOf(request.getAllValues().get(0)));
     assertEquals("pending", statusOf(request.getAllValues().get(1)));
