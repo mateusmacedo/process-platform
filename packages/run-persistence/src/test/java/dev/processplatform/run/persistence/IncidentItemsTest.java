@@ -1,5 +1,6 @@
 package dev.processplatform.run.persistence;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import static dev.processplatform.run.persistence.MockedDynamo.CONFIG;
 import static dev.processplatform.run.persistence.MockedDynamo.await;
 import static dev.processplatform.run.persistence.RunSamples.ANA;
@@ -286,5 +287,24 @@ class IncidentItemsTest {
 
     assertEquals(List.of(), page.incidents());
     assertNull(page.nextCursor());
+  }
+
+  @Test
+  void keepsWhatAFileFieldAccepts() {
+    Incident asking = openTask(new TaskForm(TaskForm.StepKind.TASK,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(),
+        List.of(new TaskForm.FormField("contrato", "Contrato",
+            TaskForm.FieldType.FILE, true, List.of(), Optional.empty(),
+            Optional.empty(), Optional.empty(), List.of(),
+            Optional.of(new FileRules(List.of("pdf"), 1000)))),
+        Map.of()));
+    ProcessRun run = withIncidents(Lifecycle.ACTIVE, Optional.empty(),
+        asking);
+
+    assertEquals(List.of(asking),
+        RunItem.toRun(RunItem.of(WORKSPACE, run, STORED)).incidents());
+    assertFalse(RunItem.of(WORKSPACE, withIncidents(Lifecycle.ACTIVE,
+        Optional.empty(), openTask(groupForm())), STORED).toString()
+        .contains("\"file\""));
   }
 }

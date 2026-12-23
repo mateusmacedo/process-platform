@@ -1,5 +1,6 @@
 package dev.processplatform.process.core.domain.model;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -187,6 +188,9 @@ public final class CanonicalGraph {
     if (field.fields() != null) {
       members.put("fields", list(field.fields()));
     }
+    if (field.file() != null) {
+      members.put("file", fileRules(field.file()));
+    }
     members.put("id", string(field.id()));
     putText(members, "initial", field.initial());
     putText(members, "itemType", field.itemType());
@@ -198,6 +202,13 @@ public final class CanonicalGraph {
     members.put("required", String.valueOf(field.required()));
     members.put("type", string(field.type()));
     putText(members, "visibleWhen", field.visibleWhen());
+    return object(members);
+  }
+
+  private static String fileRules(FileRules file) {
+    Map<String, String> members = new TreeMap<>();
+    members.put("maxBytes", String.valueOf(file.maxBytes()));
+    members.put("types", list(file.types()));
     return object(members);
   }
 

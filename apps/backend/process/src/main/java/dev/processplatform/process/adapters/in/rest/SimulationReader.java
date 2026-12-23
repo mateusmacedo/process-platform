@@ -1,5 +1,6 @@
 package dev.processplatform.process.adapters.in.rest;
 
+import dev.processplatform.process.graph.domain.model.FileReference;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -104,7 +105,19 @@ final class SimulationReader {
     if (node.isArray()) {
       return items(node, path);
     }
+    if (node.isObject()) {
+      return file(node, path);
+    }
     return scalar(node, path);
+  }
+
+  /**
+   * NOTE: na simulação nada é enviado; o painel monta a referência com o nome
+   * e o tamanho do arquivo escolhido (ADR 0053).
+   */
+  private static Map<String, Object> file(JsonNode node, String path) {
+    return FileReference.of(row(node, path)).map(FileReference::toValue)
+        .orElseThrow(() -> refusal(path));
   }
 
   /**

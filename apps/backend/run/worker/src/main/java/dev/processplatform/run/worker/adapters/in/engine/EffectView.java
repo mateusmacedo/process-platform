@@ -277,7 +277,8 @@ public sealed interface EffectView {
    * Um campo da etapa; {@code itemType} só existe no campo de lista,
    * {@code visibleWhen}, a regra que o mostra (ADR 0019), só no campo que tem
    * uma, e {@code key}, o nome que as regras citam, só no formulário em que
-   * algum campo tem regra.
+   * algum campo tem regra. {@code file}, os tipos e o tamanho aceitos, só
+   * existe no campo de arquivo (ADR 0053).
    *
    * <p>
    * WHY: o que falta sai do JSON, e a projeção das etapas sem lista e sem
@@ -288,11 +289,15 @@ public sealed interface EffectView {
       @JsonInclude(JsonInclude.Include.NON_NULL) String itemType,
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
       @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
-      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FieldView> fields) {
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FieldView> fields,
+      @JsonInclude(JsonInclude.Include.NON_NULL) FileView file) {
 
     public FieldView {
       options = List.copyOf(options);
       fields = fields == null ? List.of() : List.copyOf(fields);
     }
+  }
+
+  record FileView(List<String> types, int maxBytes) {
   }
 }

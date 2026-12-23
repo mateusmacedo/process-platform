@@ -1,5 +1,7 @@
 package dev.processplatform.run.core.domain.model;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
+import java.util.HashMap;
 import static dev.processplatform.run.core.RunSamples.NOW;
 import static dev.processplatform.run.core.RunSamples.TOKEN_1;
 import static dev.processplatform.run.core.RunSamples.activeRun;
@@ -382,5 +384,43 @@ class ProcessRunIncidentsTest {
   private static void assertInvalid(String message, Runnable action) {
     RunError refused = assertRefused(RunError.Code.INVALID_INPUT, action);
     assertEquals(message, refused.getMessage());
+  }
+
+  @Test
+  void theConfirmationDoesNotTakeAFile() {
+    TaskForm form = new TaskForm(TaskForm.StepKind.TASK,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(),
+        List.of(
+            new TaskForm.FormField("f-file", "Contrato",
+                TaskForm.FieldType.FILE, false, List.of(), Optional.empty(),
+                Optional.empty(), Optional.empty(), List.of(),
+                Optional.of(new FileRules(List.of("pdf"), 1000))),
+            new TaskForm.FormField("f-note", "Nota", TaskForm.FieldType.TEXT,
+                false, List.of())),
+        Map.of());
+    ProcessRun run = activeRun()
+        .project(new StepOpened(TOKEN_1, "n-ok", "Aprovar", form,
+            Optional.empty(), Optional.of(NOW)), bySystem("evt-open"))
+        .state()
+        .project(new IncidentOpened(INCIDENT, TOKEN_1, "n-ok", "Aprovar",
+            Incident.Cause.TASK_EXPIRED, Optional.empty(), Optional.of(form)),
+            bySystem("evt-expired"))
+        .state();
+    Map<String, Object> empty = new HashMap<>();
+    empty.put("f-file", null);
+    empty.put("f-note", "ok");
+
+    assertInvalid("A confirmação não recebe arquivo. Repita a etapa para "
+        + "reabrir a tarefa e enviar o arquivo nela.",
+        () -> run.requestResolution(INCIDENT,
+            confirmation(Map.of("f-file", "f-1")), byAna("k-file")));
+    assertEquals(Incident.State.RESOLVED,
+        run.requestResolution(INCIDENT, confirmation(empty), byAna("k-ok"))
+            .state().incident(INCIDENT).orElseThrow().state());
+  }
+
+  private static ResolutionRequest confirmation(Map<String, Object> values) {
+    return new ResolutionRequest(ResolutionKind.CONFIRM, Optional.empty(),
+        values, Optional.empty(), Optional.empty());
   }
 }

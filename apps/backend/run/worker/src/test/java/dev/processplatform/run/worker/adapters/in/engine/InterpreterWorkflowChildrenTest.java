@@ -232,7 +232,7 @@ class InterpreterWorkflowChildrenTest {
       assertEquals("subprocess", incident.form().kind());
       assertEquals("complete", incident.form().resolution());
       assertEquals(List.of(new EffectView.FieldView("total", "total", "text",
-          false, List.of(), null, null, null, null)),
+          false, List.of(), null, null, null, null, null)),
           incident.form().fields());
     }
   }

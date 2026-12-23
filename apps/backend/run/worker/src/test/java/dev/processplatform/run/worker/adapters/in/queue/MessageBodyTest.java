@@ -87,4 +87,16 @@ class MessageBodyTest {
     assertThrows(MalformedMessage.class, () -> body.optionalText("number"));
     assertThrows(MalformedMessage.class, () -> body.integer("text"));
   }
+
+  @Test
+  void readsTheReferenceOfAFile() throws JsonProcessingException {
+    JsonNode node = JSON.readTree("{\"values\":{\"contrato\":{"
+        + "\"fileId\":\"f-1\",\"taskId\":\"t-1\",\"name\":\"contrato.pdf\","
+        + "\"mediaType\":\"application/pdf\",\"size\":1500}}}");
+
+    assertEquals(Map.of("contrato",
+        Map.of("fileId", "f-1", "taskId", "t-1", "name", "contrato.pdf",
+            "mediaType", "application/pdf", "size", 1500)),
+        new MessageBody(node).values("values"));
+  }
 }

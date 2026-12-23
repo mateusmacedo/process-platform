@@ -273,4 +273,22 @@ class RunItemTest {
     assertFalse(item.containsKey("steps"));
     assertEquals(Optional.empty(), RunItem.toRun(item).steps());
   }
+
+  @Test
+  void readsBackTheReferenceOfAFileThatAStepLeft() {
+    ProcessRun active = RunSamples.activeRun();
+    StepStates steps = active.steps().orElseThrow();
+    StepStates.StepData contract = new StepStates.StepData(
+        Map.of("contrato",
+            Map.of("fileId", "f-1", "taskId", "t-1", "name", "contrato.pdf",
+                "mediaType", "application/pdf", "size", 1500)),
+        Optional.empty(), Optional.empty(), Map.of());
+    StepStates withFile = new StepStates(steps.states(), steps.takenExits(),
+        Map.of("contract", contract));
+
+    Map<String, AttributeValue> item = RunItem.of(WORKSPACE,
+        active.markSteps(withFile), STORED);
+
+    assertEquals(withFile, RunItem.toRun(item).steps().orElseThrow());
+  }
 }

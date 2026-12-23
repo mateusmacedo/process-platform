@@ -1,5 +1,6 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.FileView;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -250,9 +251,15 @@ final class EffectViews {
       views.add(new FieldView(field.id(), field.label(), field.type(),
           field.required(), optionsOf(field), field.itemType(),
           conditional ? field.key() : null, field.visibleWhen(),
-          fieldsOf(field.subfields(), conditional)));
+          fieldsOf(field.subfields(), conditional), fileOf(field)));
     }
     return views;
+  }
+
+  private static FileView fileOf(StepField field) {
+    return field.isFile()
+        ? new FileView(field.file().types(), field.file().maxBytes())
+        : null;
   }
 
   private static List<String> optionsOf(StepField field) {

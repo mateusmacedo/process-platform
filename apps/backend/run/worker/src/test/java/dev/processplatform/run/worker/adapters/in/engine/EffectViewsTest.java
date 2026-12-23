@@ -1,5 +1,6 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -82,11 +83,11 @@ class EffectViewsTest {
 
     assertEquals(List.of(
         new FieldView("a", "A", "text", false, List.of(), null, null, null,
-            null),
+            null, null),
         new FieldView("b", "B", "choice", true, List.of(), null, null, null,
-            null),
+            null, null),
         new FieldView("c", "C", "choice", true, List.of("x", "y"), null, null,
-            null, null)),
+            null, null, null)),
         written);
   }
 
@@ -124,9 +125,9 @@ class EffectViewsTest {
 
     assertEquals(List.of(
         new FieldView("f-1", "Tipo", "choice", true, List.of("PF", "PJ"),
-            null, "tipo", null, null),
+            null, "tipo", null, null, null),
         new FieldView("f-2", "CNPJ", "text", true, List.of(), null, "cnpj",
-            rule, null)),
+            rule, null, null)),
         opened.form().fields());
     assertEquals(List.of(
         new TaskForm.FormField("f-1", "Tipo", TaskForm.FieldType.CHOICE,
@@ -150,7 +151,7 @@ class EffectViewsTest {
         .effectsOf(List.of(opened)).get(0);
 
     assertEquals(new FieldView("l", "Itens", "list", true, List.of(),
-        "number", null, null, null), opened.form().fields().get(0));
+        "number", null, null, null, null), opened.form().fields().get(0));
     assertEquals(Optional.of(TaskForm.ItemType.NUMBER),
         effect.form().fields().get(0).itemType());
     assertEquals(Optional.empty(), effect.form().fields().get(1).itemType());
@@ -439,5 +440,22 @@ class EffectViewsTest {
         "p-card")), started.assignee());
     assertEquals(new InterpreterEffect.CompensationCompleted(
         new ActivationId("compensation-1"), "pay"), effects.get(1));
+  }
+
+  @Test
+  void carriesWhatAFileFieldAcceptsToTheTask() throws JsonProcessingException {
+    FileRules pdf = new FileRules(List.of("pdf"), 2000);
+    StepField contract = new StepField("f", "Contrato", StepField.FILE, true,
+        null, "contrato", null).withFile(pdf);
+    EffectView.StepOpened opened = EffectViews.opened(
+        open("T", List.of(contract)), null, null);
+    String written = JSON.writeValueAsString(opened.form().fields().get(0));
+
+    assertEquals("{\"id\":\"f\",\"label\":\"Contrato\",\"type\":\"file\","
+        + "\"required\":true,\"options\":[],"
+        + "\"file\":{\"types\":[\"pdf\"],\"maxBytes\":2000}}", written);
+    assertEquals(opened.form().fields().get(0),
+        JSON.readValue(written, FieldView.class));
+    assertEquals(Optional.of(pdf), taskFieldOf(opened).file());
   }
 }

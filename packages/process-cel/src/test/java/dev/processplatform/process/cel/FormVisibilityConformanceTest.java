@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.FormOutcome;
 import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
@@ -58,9 +59,17 @@ class FormVisibilityConformanceTest {
           node.get("label").asText(), node.get("type").asText(),
           node.get("required").asBoolean(), options, textOf(node, "key"), null,
           textOf(node, "itemType"), textOf(node, "visibleWhen"),
-          node.has("fields") ? fieldsOf(node.get("fields")) : null));
+          node.has("fields") ? fieldsOf(node.get("fields")) : null,
+          rulesOf(node.get("file"))));
     }
     return fields;
+  }
+
+  private static FileRules rulesOf(JsonNode file) {
+    return file == null
+        ? null
+        : new FileRules(ConformanceCases.textsOf(file.get("types")),
+            file.get("maxBytes").asInt());
   }
 
   private static String textOf(JsonNode node, String name) {

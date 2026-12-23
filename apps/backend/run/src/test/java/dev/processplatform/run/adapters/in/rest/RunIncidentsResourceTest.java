@@ -1,5 +1,6 @@
 package dev.processplatform.run.adapters.in.rest;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
@@ -427,5 +428,25 @@ class RunIncidentsResourceTest extends ResourceTestBase {
 
     post("k-1", "{\"kind\":\"confirm\",\"exit\":\"approved\","
         + "\"values\":{\"itens\":[" + items + "]}}").then().statusCode(400);
+  }
+
+  @Test
+  void theFormOfTheIncidentShowsWhatAFileFieldAcceptsAndRefusesIt() {
+    storeTaskIncident(new TaskForm(TaskForm.StepKind.TASK,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(),
+        List.of(
+            new TaskForm.FormField("contrato", "Contrato",
+                TaskForm.FieldType.FILE, false, List.of(), Optional.empty(),
+                Optional.empty(), Optional.empty(), List.of(),
+                Optional.of(new FileRules(List.of("pdf"), 1000))),
+            new TaskForm.FormField("nota", "Nota", TaskForm.FieldType.TEXT,
+                false, List.of())),
+        Map.of()));
+
+    given().when().get(INCIDENTS).then().statusCode(200)
+        .body("items[0].fields[0].type", is("file"))
+        .body("items[0].fields[0].file.types", contains("pdf"))
+        .body("items[0].fields[0].file.maxBytes", is(1000))
+        .body("items[0].fields[1].file", nullValue());
   }
 }

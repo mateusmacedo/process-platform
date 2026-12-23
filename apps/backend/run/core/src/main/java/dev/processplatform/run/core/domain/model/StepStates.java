@@ -1,5 +1,6 @@
 package dev.processplatform.run.core.domain.model;
 
+import dev.processplatform.process.graph.domain.model.FileReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -55,11 +56,12 @@ public record StepStates(Map<String, State> states, List<String> takenExits,
    * NOTE: cada valor é texto, número ou verdadeiro e falso, ou, no campo de
    * lista, a lista dos itens, textos ou números, ou, no grupo, a lista das
    * linhas, cada uma com texto, número ou verdadeiro e falso pela chave do
-   * subcampo (ADR 0041), como o interpretador o guarda; o campo sem valor
-   * fica fora de {@code values}.
+   * subcampo (ADR 0041), ou, no campo de arquivo, a referência dele
+   * (ADR 0053), como o interpretador o guarda; o campo sem valor fica fora de
+   * {@code values}.
    * No resultado de um "para cada", cada campo é a lista dos valores dos
-   * itens, que pode ter verdadeiro e falso e {@code null} na posição do item
-   * sem valor.
+   * itens, que pode ter verdadeiro e falso, referências de arquivo e
+   * {@code null} na posição do item sem valor.
    */
   public record StepData(Map<String, Object> values, Optional<String> exit,
       Optional<String> note, Map<String, Object> inputs) {
@@ -83,18 +85,25 @@ public record StepStates(Map<String, State> states, List<String> takenExits,
     }
 
     private static Object copyOf(String key, Object value) {
-      if (isScalar(value)) {
-        return value;
+      if (isItem(value)) {
+        return copyOfItem(value);
       }
       if (value instanceof List<?> items && isListValue(items)) {
-        return Collections.unmodifiableList(new ArrayList<>(items));
+        List<Object> copy = new ArrayList<>();
+        items.forEach(item -> copy.add(copyOfItem(item)));
+        return Collections.unmodifiableList(copy);
       }
       if (value instanceof List<?> rows && isGroupValue(rows)) {
         return copyOfRows(rows);
       }
       throw new IllegalArgumentException("o dado não é texto, número,"
-          + " verdadeiro e falso, lista desses valores nem linhas deles: "
-          + key);
+          + " verdadeiro e falso, arquivo, lista desses valores nem linhas"
+          + " deles: " + key);
+    }
+
+    private static Object copyOfItem(Object value) {
+      Optional<FileReference> file = FileReference.of(value);
+      return file.isPresent() ? file.get().toValue() : value;
     }
 
     private static List<Object> copyOfRows(List<?> rows) {
@@ -108,7 +117,7 @@ public record StepStates(Map<String, State> states, List<String> takenExits,
 
     private static boolean isListValue(List<?> items) {
       for (Object item : items) {
-        if (item != null && !isScalar(item)) {
+        if (item != null && !isItem(item)) {
           return false;
         }
       }
@@ -132,6 +141,10 @@ public record StepStates(Map<String, State> states, List<String> takenExits,
         }
       }
       return true;
+    }
+
+    private static boolean isItem(Object value) {
+      return isScalar(value) || FileReference.of(value).isPresent();
     }
 
     private static boolean isScalar(Object value) {

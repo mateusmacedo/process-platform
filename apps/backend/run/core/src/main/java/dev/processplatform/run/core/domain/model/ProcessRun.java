@@ -107,6 +107,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   private static final String NO_EXIT = "Essa resolução não escolhe saída.";
   private static final String UNKNOWN_EXIT = "A etapa não tem essa saída.";
   private static final String NO_VALUES = "Só a confirmação leva valores.";
+  private static final String NO_FILE = "A confirmação não recebe arquivo."
+      + " Repita a etapa para reabrir a tarefa e enviar o arquivo nela.";
   private static final String NO_ASSIGNEE = "Só a reatribuição leva"
       + " responsável.";
   private static final String IS_CHILD = "Esta é uma execução filha: pausar e"
@@ -1006,6 +1008,11 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
    * {@code skip} e o {@code confirm} da etapa que escolhe pedem uma das
    * saídas dela, e as demais resoluções não escolhem saída; só o
    * {@code confirm} leva valores, e só o {@code reassign}, responsável.
+   *
+   * <p>
+   * WHY: o arquivo entra só pela tarefa, onde o {@code task} o guarda e monta
+   * a referência; aceitá-la aqui deixaria apontar um arquivo que não existe
+   * (ADR 0053).
    */
   private static void requireFits(Incident incident,
       ResolutionRequest request) {
@@ -1024,9 +1031,19 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     if (kind != ResolutionKind.CONFIRM && !request.values().isEmpty()) {
       throw RunError.invalidInput(NO_VALUES);
     }
+    if (sendsFile(incident, request)) {
+      throw RunError.invalidInput(NO_FILE);
+    }
     if (kind != ResolutionKind.REASSIGN && request.assignee().isPresent()) {
       throw RunError.invalidInput(NO_ASSIGNEE);
     }
+  }
+
+  private static boolean sendsFile(Incident incident,
+      ResolutionRequest request) {
+    return incident.form().stream().flatMap(form -> form.fields().stream())
+        .filter(field -> field.type() == TaskForm.FieldType.FILE)
+        .anyMatch(field -> request.values().get(field.id()) != null);
   }
 
   /** As saídas da etapa que escolhe; vazio na que conclui e no marco. */

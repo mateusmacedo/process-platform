@@ -196,10 +196,17 @@ public final class RunMigrationData {
     return item;
   }
 
-  /** A coluna de um resultado; as linhas de um grupo não são uma. */
+  /**
+   * A coluna de um resultado, inclusive a de arquivos; as linhas de um grupo
+   * não são uma.
+   */
   private static boolean isColumn(Object value) {
     return value instanceof List<?> items
-        && items.stream().noneMatch(Map.class::isInstance);
+        && items.stream().noneMatch(RunMigrationData::isRow);
+  }
+
+  private static boolean isRow(Object item) {
+    return item instanceof Map && FileReference.of(item).isEmpty();
   }
 
   private static Object valueAt(List<?> column, int index) {

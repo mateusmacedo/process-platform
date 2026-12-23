@@ -11,6 +11,7 @@ import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Duration;
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.Schedule;
 import dev.processplatform.process.graph.domain.model.StepField;
@@ -26,6 +27,7 @@ final class DocumentValues {
   private static final String ITEM_TYPE = "itemType";
   private static final String VISIBLE_WHEN = "visibleWhen";
   private static final String FIELDS = "fields";
+  private static final String FILE = "file";
 
   private DocumentValues() {
   }
@@ -104,7 +106,21 @@ final class DocumentValues {
         path.member("initial").optionalText(field.get("initial")),
         path.member(ITEM_TYPE).optionalText(field.get(ITEM_TYPE)),
         path.member(VISIBLE_WHEN).optionalText(field.get(VISIBLE_WHEN)),
-        subfields(type, field.get(FIELDS), path.member(FIELDS)).orElse(null));
+        subfields(type, field.get(FIELDS), path.member(FIELDS)).orElse(null),
+        fileRules(type, field.get(FILE), path.member(FILE)).orElse(null));
+  }
+
+  /** O que o campo de arquivo aceita; nos demais tipos não é lido. */
+  private static Optional<FileRules> fileRules(String type, JsonNode json,
+      DocumentPath path) {
+    if (!StepField.FILE.equals(type) || DocumentPath.isAbsent(json)) {
+      return Optional.empty();
+    }
+    JsonNode file = path.object(json);
+    DocumentPath types = path.member("types");
+    double maxBytes = path.member("maxBytes").number(file.get("maxBytes"));
+    return Optional.of(new FileRules(
+        options(file.get("types"), types).orElse(null), (int) maxBytes));
   }
 
   /** Os subcampos, que só o grupo tem; nos demais tipos não são lidos. */

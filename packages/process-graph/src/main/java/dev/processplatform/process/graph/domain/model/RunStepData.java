@@ -13,7 +13,8 @@ import java.util.Objects;
  * NOTE: {@code values} são os campos pela chave ou, no subprocesso, as
  * saídas declaradas, com {@link Double}, {@link Boolean} ou {@link String},
  * ou, no campo de lista, uma {@link java.util.List} de {@link Double} ou de
- * {@link String} (ADR 0041); o campo sem valor fica ausente. No "para cada",
+ * {@link String} (ADR 0041), ou, no de arquivo, a referência dele
+ * ({@link FileReference}); o campo sem valor fica ausente. No "para cada",
  * cada campo é a lista dos valores dos itens, com {@code null} na posição do
  * item sem valor. {@code exit} é o nome da saída seguida,
  * {@code note} a observação de quem agiu (os dois podem faltar), e
@@ -33,11 +34,14 @@ public record RunStepData(Map<String, Object> values, String exit,
   }
 
   /**
-   * Os dados que uma expressão lê da etapa: os valores e, por último, a
-   * saída ({@code saida}) e a observação ({@code parecer}).
+   * Os dados que uma expressão lê da etapa: os valores, com o nome no lugar
+   * de cada arquivo, e, por último, a saída ({@code saida}) e a observação
+   * ({@code parecer}).
    */
   Map<String, Object> offered() {
-    Map<String, Object> offered = new LinkedHashMap<>(values);
+    Map<String, Object> offered = new LinkedHashMap<>();
+    values.forEach(
+        (key, value) -> offered.put(key, FileReference.asRead(value)));
     if (exit != null) {
       offered.put(DataKeys.EXIT, exit);
     }
