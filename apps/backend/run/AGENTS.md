@@ -4,4 +4,5 @@ Serviço de execuções de processo: início, estado, intervenções e migraçã
 
 ## O que é só deste serviço
 
-- Nenhuma regra própria ainda. A que valer só para o `run` entra aqui; a que valer para todo serviço Java vai para a rule `services-java`.
+- **Traces no Temporal** ([ADR 0056](../../../docs/adr/0056-traces-no-temporal.md)): no `run-worker`, só o consumo de uma mensagem começa um trace; o workflow não abre span e nada novo nele pode abrir um, para o replay não repetir nem quebrar; o span do Temporal não leva id, atributo nem mensagem de erro. Interceptor novo passa pelo `WorkflowTracingReplayTest`.
+- O que valer para todo serviço Java vai para a rule `services-java`.

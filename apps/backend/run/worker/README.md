@@ -21,25 +21,30 @@ Pacotes da rule `services-java` de `apps/backend`, em `dev.processplatform.run.w
 
 ## Configuração
 
-| Variável                 | Para quê                                                                                       |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| `TEMPORAL_ADDRESS`       | `host:porta` do frontend do Temporal (SSM `temporal/frontend/address`)                         |
-| `TEMPORAL_NAMESPACE`     | Namespace (SSM `temporal/namespace/name`)                                                      |
-| `RUN_INBOX_QUEUE_URL`    | URL da `run-inbox` (SSM `run/inbox-queue/url`), obrigatória com a leitura ligada               |
-| `RUN_INBOX_ENABLED`      | `false` deixa o worker sem ler a fila (padrão `true`)                                          |
-| `RUN_RECONCILER_ENABLED` | `false` deixa o worker sem registrar a agenda do reconciliador (padrão `true`)                 |
-| `RUN_RECONCILER_EVERY`   | Intervalo da agenda do reconciliador (padrão `5m`)                                             |
-| `RUN_WORKER_BUILD_ID`    | Build id do Worker Versioning, a tag da imagem (no ECS, pelo Terraform); sem ele, sem versão   |
-| `RUN_TABLE_NAME`         | Tabela do `run`, da projeção e da outbox (SSM `run/table/name`)                                |
-| `PROCESS_BASE_URL`       | Base da API do `process` (SSM `process/api/base-url`)                                          |
-| `OAUTH_BASE_URL`         | Base do OAuth do pool, com o `/oauth2/token` (SSM `platform/cognito-user-pool/oauth-base-url`) |
-| `RUN_MACHINE_CLIENT_ID`  | Client de máquina do `run` (SSM `run/cognito-client/id`)                                       |
-| `RUN_MACHINE_SECRET_ARN` | ARN do segredo do client no Secrets Manager (SSM `run/cognito-client/secret-arn`)              |
-| `AWS_ENDPOINT_URL`       | Endpoint do Floci no ambiente local; sem valor na AWS                                          |
-| `AWS_REGION`             | Região (padrão `us-east-1`)                                                                    |
-| `LOG_LEVEL`              | Nível do log (padrão `INFO`)                                                                   |
+| Variável                      | Para quê                                                                                       |
+| ----------------------------- | ---------------------------------------------------------------------------------------------- |
+| `TEMPORAL_ADDRESS`            | `host:porta` do frontend do Temporal (SSM `temporal/frontend/address`)                         |
+| `TEMPORAL_NAMESPACE`          | Namespace (SSM `temporal/namespace/name`)                                                      |
+| `RUN_INBOX_QUEUE_URL`         | URL da `run-inbox` (SSM `run/inbox-queue/url`), obrigatória com a leitura ligada               |
+| `RUN_INBOX_ENABLED`           | `false` deixa o worker sem ler a fila (padrão `true`)                                          |
+| `RUN_RECONCILER_ENABLED`      | `false` deixa o worker sem registrar a agenda do reconciliador (padrão `true`)                 |
+| `RUN_RECONCILER_EVERY`        | Intervalo da agenda do reconciliador (padrão `5m`)                                             |
+| `RUN_WORKER_BUILD_ID`         | Build id do Worker Versioning, a tag da imagem (no ECS, pelo Terraform); sem ele, sem versão   |
+| `RUN_TABLE_NAME`              | Tabela do `run`, da projeção e da outbox (SSM `run/table/name`)                                |
+| `PROCESS_BASE_URL`            | Base da API do `process` (SSM `process/api/base-url`)                                          |
+| `OAUTH_BASE_URL`              | Base do OAuth do pool, com o `/oauth2/token` (SSM `platform/cognito-user-pool/oauth-base-url`) |
+| `RUN_MACHINE_CLIENT_ID`       | Client de máquina do `run` (SSM `run/cognito-client/id`)                                       |
+| `RUN_MACHINE_SECRET_ARN`      | ARN do segredo do client no Secrets Manager (SSM `run/cognito-client/secret-arn`)              |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Collector dos traces (SSM `observability/otlp/endpoint`, opcional)                             |
+| `AWS_ENDPOINT_URL`            | Endpoint do Floci no ambiente local; sem valor na AWS                                          |
+| `AWS_REGION`                  | Região (padrão `us-east-1`)                                                                    |
+| `LOG_LEVEL`                   | Nível do log (padrão `INFO`)                                                                   |
 
 O worker roda só no ECS do Floci, e não no host ([ADR 0050](../../../../docs/adr/0050-ambiente-de-desenvolvimento-inteiro-no-floci.md)): o Terraform do `infra-local-services` resolve as chaves do SSM e põe a tag da imagem em `RUN_WORKER_BUILD_ID`. Sem build id (nos testes), o worker não é versionado.
+
+### Traces
+
+Com o endereço do Collector, os interceptors oficiais do Temporal levam o contexto da mensagem até as atividades, sem span do workflow e sem id nos spans ([ADR 0056](../../../../docs/adr/0056-traces-no-temporal.md)). Ligar ou desligar pede novo `apply` do `infra-local-services`.
 
 ### Etapas fechadas pelo passo
 

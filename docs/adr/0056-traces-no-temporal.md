@@ -1,0 +1,32 @@
+# ADR 0056: Traces no Temporal
+
+- **Status**: Aceito
+- **Data**: 2026-12-23
+
+## Contexto
+
+A execução de um processo passa pelo Temporal: o `run-worker` (Java) conduz o workflow e o `activity-worker` (Go) executa as atividades automáticas. Com os traces do [ADR 0052](./0052-traces-http-com-opentelemetry-nos-servicos.md), o trace para na entrada do `run-worker`.
+
+O Temporal repete o histórico de um workflow para refazer o estado (reinício, despejo do cache). No `temporal-opentracing` 1.42.0, usado por baixo do `temporal-opentelemetry`, a guarda contra o replay existe só na saída do workflow: a entrada abre `RunWorkflow`, `HandleSignal` e `HandleUpdate` de novo a cada replay. O módulo também grava o id do workflow, da execução e da atividade em atributos, e a mensagem e a pilha do erro num evento.
+
+## Decisão
+
+- **Java**: os interceptors oficiais do `temporal-opentracing`, com a ponte `opentelemetry-opentracing-shim` do BOM do Quarkus e um provedor de spans do `run-worker`.
+- **Go**: o interceptor oficial do contrib `opentelemetry`, registrado só no worker.
+- **Workflow sem span**: ele só repassa o contexto de quem o iniciou. As atividades são filhas do `StartWorkflow`, antes e depois do replay.
+- **Spans sem dado**: nos dois lados, saem só o nome, o pai e o resultado. Atributo, evento, link e descrição do status são descartados.
+- **Cabeçalho**: o `_tracer-data` do Temporal, com `traceparent` e sem `baggage`.
+- **Raiz**: no `run-worker`, só o consumo de uma mensagem começa um trace; o `activity-worker` nunca começa.
+- **Desligado por padrão**: sem `observability/otlp/endpoint` no SSM, nenhum interceptor é registrado.
+- **Descarga**: os spans pendentes saem no desligamento, depois de o worker drenar: no Java pela descarga do próprio Quarkus (até 2 s) e no Go em até 3 s.
+
+Alternativas que ficaram de fora:
+
+- `temporal-opentelemetry` com `configureTracing`: repete spans no replay e grava ids, sem gancho para mudar o provedor de spans.
+- Interceptor próprio na API do OpenTelemetry: dispensa a ponte, mas exige manter o protocolo do cabeçalho.
+
+## Consequências
+
+- **Ganhos**: a mensagem, o `run-worker`, a atividade Java e a atividade Go aparecem num trace só; o replay não repete span.
+- **Custos e riscos**: o trace não mostra a duração do workflow, que continua no Temporal e nos registros do `run`. Numa execução longa, todas as atividades ficam no trace do início, mesmo as que vêm depois de um sinal. HTTP e sinal nascidos das agendas do Temporal ficam sem trace. A ponte OpenTracing foi depreciada no OpenTelemetry 1.63.0.
+- **Gatilho de revisão**: a remoção da ponte OpenTracing, ou o `temporal-opentelemetry` passar a ignorar o replay na entrada do workflow.
