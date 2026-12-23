@@ -1430,3 +1430,11 @@ A revisão não achou falha alta. A decisão de cada achado:
 - **Opções**: 1) aceitar e documentar; 2) segurar o PR da #116 até corrigir, com cerca de sete arquivos no `run` e na `run-persistence`; 3) enviar a #116 agora e corrigir enquanto a esteira roda, no mesmo PR se houver outra rodada, ou no de fechamento da entrega (#120).
 - **Escolhida**: 3. A 1 deixaria a tela dizer o que não aconteceu. A 2 atrasa a esteira sem necessidade, porque só afeta quem migra uma execução com campo não conferido.
 - **Fonte**: `ret-g116-task.md`, "Lacuna para decidir".
+
+### 12.32 (23/12 17:04): a marca na migração entra já no PR da #116
+
+- **Questão**: a decisão anterior deixava a correção para depois do envio. Pelo que o agente estimou, seriam sete arquivos, com a marca no registro da migração e na entrada do workflow.
+- **Opções**: 1) manter a decisão e corrigir enquanto a esteira roda; 2) levar a marca na própria entrada de retomada (`ResumeEntry`), ao lado dos dados já remapeados, antes do envio.
+- **Escolhida**: 2. A análise já troca o endereço dos dados ali, e o registro da migração já guarda essa entrada. São cinco arquivos de produção, sem mexer no `MigrationRecord` nem no `RunInput`. O agente evitou esse caminho porque a `process-graph` não estava na lista dele. A vaga de envio ainda não tinha começado, e o custo foi nenhum.
+- **Execuções já gravadas**: a entrada sem o campo novo é lida como "tudo conferido".
+- **Fonte**: `RunMigrationAnalyzer`, `MigrationVerdicts` e `UncheckedMarks`.
