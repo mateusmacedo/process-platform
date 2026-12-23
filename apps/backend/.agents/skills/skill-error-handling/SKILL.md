@@ -104,7 +104,7 @@ public class ErrorMapper {
 - `domain`: erro esperado, sem log; o corpo leva `code`, a mensagem do erro e o `requestId`. É o único mapper que o serviço escreve.
 - `CommonErrorMapper.invalid`, da lib: a `ResteasyReactiveViolationException` da Bean Validation vira 400 `invalid_input`, com `fields`, a lista de `{name, message}` dos campos recusados.
 - `CommonErrorMapper.unexpected`, da lib: o resto vira 500 `internal` com `Erro interno`, e o detalhe vai para o log uma vez, com o mesmo `requestId`. `WebApplicationException`, que já traz a resposta do JAX-RS, passa com ela. O mapper do serviço vence este no erro de domínio, porque o Quarkus escolhe o mapper do tipo de exceção mais próximo.
-- O `requestId` é o da invocação da Lambda (`AWSRequestId` no MDC); no container, o `X-Request-Id` ou um id gerado (`ErrorReplies.requestId`). O corpo é o record `ErrorResponse` da lib.
+- O `requestId` é o que a lib deu ao pedido antes da autenticação (`RequestIds`): o `X-Request-Id` recebido, quando o formato é aceito, ou um id gerado. O `ErrorReplies.requestId` o lê, e ele é o mesmo do log (`mdc.requestId`). O corpo é o record `ErrorResponse` da lib.
 
 O recurso não tem `try/catch`: devolve o `Uni` do caso de uso, e a falha chega ao `ErrorMapper`. Trecho do `WorkspaceRolesResource`:
 
@@ -143,7 +143,7 @@ quarkus.log.console.json.key-overrides=timestamp=time
 %test.quarkus.log.console.json.enabled=false
 ```
 
-- O Quarkus só renomeia a chave: o nível sai em maiúsculas e o id da invocação da Lambda fica em `mdc.AWSRequestId` (o formato mínimo comum está no `AGENTS.md` de `apps/backend`). No teste o log volta a ser texto.
+- O Quarkus só renomeia a chave: o nível sai em maiúsculas e o id do pedido fica em `mdc.requestId`; no consumidor, sem pedido HTTP, o da invocação da Lambda fica em `mdc.AWSRequestId` (o formato mínimo comum está no `AGENTS.md` de `apps/backend`). No teste o log volta a ser texto.
 - Use o logger do JBoss (`org.jboss.logging.Logger`), com uma mensagem estável no começo (`request_failed`) e o contexto na linha (`requestId=...`). A exceção vai como primeiro argumento (`LOG.errorf(failure, ...)`), e o JSON a inclui com o stack.
 - Em Java não há lista de chaves seguras: o que vai ao logger sai como está. **Nunca** registre segredo, token, senha, dado pessoal nem o corpo da requisição. Em Go, a chave fora de `safeKeys` sai como `[redacted]` (`references/go.md`).
 - Uma mensagem estável (`request_failed`, `message_failed`) e os dados em campos: facilita filtrar.
