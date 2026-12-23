@@ -117,7 +117,7 @@
           "uniqueItems": true
         },
         "values": {
-          "description": "Valores preenchidos, pelo id do campo da etapa: texto, número ou verdadeiro e falso; no campo de lista, a lista dos itens, cada um texto ou número, até 100; no grupo, a lista das linhas, até 50, cada uma um objeto com os valores pelo id do subcampo (ADR 0041); nulo quando o campo recusa o valor. Objeto fora de uma linha e lista dentro de lista não são valores.",
+          "description": "Valores preenchidos, pelo id do campo da etapa: texto, número ou verdadeiro e falso; no campo de lista, a lista dos itens, cada um texto ou número, até 100; no grupo, a lista das linhas, até 50, cada uma um objeto com os valores pelo id do subcampo (ADR 0041); no campo de arquivo, a referência do arquivo (ADR 0053); nulo quando o campo recusa o valor. Outro objeto e lista dentro de lista não são valores.",
           "type": "object",
           "additionalProperties": {
             "anyOf": [
@@ -146,6 +146,41 @@
                       "type": "number"
                     }
                   ]
+                }
+              },
+              {
+                "description": "Referência de um arquivo que o task guarda: o conteúdo se baixa por ele, e o bucket e a chave não aparecem aqui.",
+                "type": "object",
+                "required": ["fileId", "taskId", "name", "mediaType", "size"],
+                "additionalProperties": false,
+                "properties": {
+                  "fileId": {
+                    "description": "Id do arquivo.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "taskId": {
+                    "description": "Tarefa em que o arquivo foi enviado; pode ser de outra execução, depois de uma migração.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "description": "Nome do arquivo, com a extensão.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 255
+                  },
+                  "mediaType": {
+                    "description": "Tipo do conteúdo, tirado da extensão pelo catálogo.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "size": {
+                    "description": "Tamanho em bytes.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 512000
+                  }
                 }
               },
               {

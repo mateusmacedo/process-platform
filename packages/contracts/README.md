@@ -50,6 +50,7 @@ packages/contracts/
   activities/activity-type.schema.json     o meta-esquema de cada entrada do catálogo de atividades
   activities/<nome>.v<n>.json              uma entrada por atividade e versão, imutável
   conformance/expression-cases.json        os casos de conformidade do dialeto de expressões
+  conformance/file-types.json              o catálogo dos arquivos que um campo do formulário aceita
   src/check-contracts.ts                   a conferência do target validate: o relatório e a entrada
   src/contract-sources.ts                  a leitura dos esquemas, dos exemplos e do catálogo
   src/schema-check.ts                      o nome, a identidade e a compilação de cada esquema
@@ -102,6 +103,10 @@ Só o backend avalia essas expressões (o `process` na simulação e o `run` na 
 [`conformance/form-visibility-cases.json`](./conformance/form-visibility-cases.json) é a fonte única dos casos da regra que mostra ou oculta um campo do formulário (`visibleWhen`, [ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md)). Essa regra tem duas implementações, e as duas precisam chegar ao mesmo resultado em todos os casos: no backend, a `FormVisibility` da lib `process-graph`, com o CEL da `process-cel`, conferida pelo `FormVisibilityConformanceTest` da `process-cel`; no painel, o avaliador que mostra e oculta os campos enquanto a pessoa preenche, conferido pelo Vitest. Cada caso traz os `fields`, na ordem do formulário, os `values` preenchidos, pelo id do campo, e o `result`: os ids dos campos visíveis (`visible`), os valores mantidos (`values`, pela chave), e os rótulos dos cobrados (`missing`) e dos recusados (`invalid`). No grupo, a linha usa o id do subcampo nos `values` preenchidos e a chave dele nos mantidos, e o rótulo diz a linha (`Sócios, linha 2: Documento`).
 
 O `task.dispatched.v1` só leva a `key` e a `visibleWhen` dos campos quando o formulário tem alguma regra. Sem regra, o evento é o mesmo de antes delas. O campo do tipo `group` leva os subcampos em `fields`, só nele.
+
+### Os arquivos que um campo aceita
+
+[`conformance/file-types.json`](./conformance/file-types.json) é a fonte única do catálogo de arquivos do campo de arquivo ([ADR 0053](../../docs/adr/0053-arquivos-do-formulario-no-s3.md)): os tipos, as extensões de cada um, o tipo do conteúdo que cada extensão dá e o tamanho máximo. O catálogo tem duas implementações, o `FileType` da lib `process-graph` e o do painel, e um teste de cada lado confere a sua contra o arquivo.
 
 ## Evolução
 
