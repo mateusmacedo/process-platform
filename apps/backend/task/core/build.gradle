@@ -7,8 +7,16 @@ plugins {
 // WHY: núcleo do serviço sem Quarkus no classpath; o compilador barra qualquer
 // dependência do domínio no runtime (ADR 0008). O Mutiny é uma biblioteca
 // independente do Quarkus e é o tipo reativo das portas (ADR 0022).
+// WHY: a decisão da tarefa passa pela regra de exibição dos campos (ADR 0019),
+// com a FormVisibility e a porta ExpressionEngine da process-graph, as mesmas
+// da execução; a implementação do CEL (process-cel) fica na aplicação e no
+// consumidor, e o núcleo não a conhece.
+// WHY: no teste, o CEL de verdade avalia as regras de exibição. Fica só no
+// escopo de teste, sem entrar no classpath do núcleo.
 dependencies {
   api enforcedPlatform(
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
   api 'io.smallrye.reactive:mutiny'
+  api project(':process-graph')
+  testImplementation project(':process-cel')
 }

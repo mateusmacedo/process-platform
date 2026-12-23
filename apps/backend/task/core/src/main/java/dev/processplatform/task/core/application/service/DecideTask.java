@@ -3,6 +3,7 @@ package dev.processplatform.task.core.application.service;
 import java.time.Clock;
 import java.util.Objects;
 
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.domain.model.Actor;
 import dev.processplatform.task.core.domain.model.Authorship;
 import dev.processplatform.task.core.domain.model.CommandContext;
@@ -44,12 +45,15 @@ public final class DecideTask {
   private final Callers callers;
   private final Tasks tasks;
   private final Clock clock;
+  private final ExpressionEngine expressions;
 
-  public DecideTask(Grants grants, People people, Tasks tasks, Clock clock) {
+  public DecideTask(Grants grants, People people, Tasks tasks, Clock clock,
+      ExpressionEngine expressions) {
     this.grants = Objects.requireNonNull(grants, "grants");
     this.callers = new Callers(people);
     this.tasks = Objects.requireNonNull(tasks, "tasks");
     this.clock = Objects.requireNonNull(clock, "clock");
+    this.expressions = Objects.requireNonNull(expressions, "expressions");
   }
 
   public Uni<HumanTask> execute(Command command) {
@@ -64,7 +68,7 @@ public final class DecideTask {
           .flatMap(task -> callers.actingOn(granted, task)
               .flatMap(caller -> tasks.save(target.workspace(),
                   task.decide(command.decision(), caller,
-                      authorship(target, context)),
+                      authorship(target, context), expressions),
                   context))));
     });
   }

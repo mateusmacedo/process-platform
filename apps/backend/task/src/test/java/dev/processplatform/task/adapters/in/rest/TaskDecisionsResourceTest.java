@@ -3,6 +3,8 @@ package dev.processplatform.task.adapters.in.rest;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -15,6 +17,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.task.core.domain.model.Actor;
 import dev.processplatform.task.core.domain.model.Authorship;
 import dev.processplatform.task.core.domain.model.HumanTask;
@@ -95,6 +98,31 @@ class TaskDecisionsResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void concludesWithTheRequiredFieldHiddenAndDropsTheValueSentForIt() {
+    store("token-1", "b-1", conditionalForm(), 0);
+
+    decide("k-1", "{\"action\":\"complete\",\"values\":{\"f-type\":\"PF\","
+        + "\"f-cnpj\":\"11.111.111/0001-11\"}}").then().statusCode(202)
+        .body("decision.values.'f-type'", equalTo("PF"))
+        .body("decision.values", not(hasKey("f-cnpj")));
+
+    TaskDecided decided = assertInstanceOf(TaskDecided.class,
+        tasks.facts().get(0));
+    assertEquals(Map.of("f-type", "PF"), decided.values());
+  }
+
+  @Test
+  void refusesTheRequiredFieldThatShowsAndHasNoValue() {
+    store("token-1", "b-1", conditionalForm(), 0);
+
+    decide("k-1", "{\"action\":\"complete\",\"values\":{\"f-type\":\"PJ\"}}")
+        .then().statusCode(400)
+        .body("error.code", equalTo("invalid_input"))
+        .body("error.message", equalTo("Preencha o campo CNPJ."));
+    assertEquals(0, tasks.writes());
+  }
+
+  @Test
   void raisesAnExceptionOfTheStep() {
     store("token-1", "b-1", approvalForm(), 0);
 
@@ -111,6 +139,21 @@ class TaskDecisionsResourceTest extends ResourceTestBase {
 
     String second = decide("k-1", CHOOSE).then().statusCode(202)
         .header("Location", "/v1/workspaces/w-1/tasks/r-1.token-1").extract()
+        .asString();
+
+    assertEquals(first, second);
+    assertEquals(1, tasks.writes());
+  }
+
+  @Test
+  void repeatsTheReceiptOfADecisionThatCarriedTheValueOfAHiddenField() {
+    store("token-1", "b-1", conditionalForm(), 0);
+    String body = "{\"action\":\"complete\",\"values\":{\"f-type\":\"PF\","
+        + "\"f-cnpj\":\"11.111.111/0001-11\"}}";
+    String first = decide("k-1", body).then().statusCode(202).extract()
+        .asString();
+
+    String second = decide("k-1", body).then().statusCode(202).extract()
         .asString();
 
     assertEquals(first, second);
@@ -150,8 +193,8 @@ class TaskDecisionsResourceTest extends ResourceTestBase {
     Authorship by = new Authorship(WORKSPACE, Actor.system(),
         new IdempotencyKey("evt-x"), OPENED);
     withState(task.decide(new TaskDecision(TaskDecision.Action.RAISE,
-        List.of(), Map.of(), Optional.empty(), Optional.of("e-late")), by)
-        .state(), TaskState.SUPERSEDED);
+        List.of(), Map.of(), Optional.empty(), Optional.of("e-late")), by,
+        new CelExpressionEngine()).state(), TaskState.SUPERSEDED);
 
     decide("k-1", CHOOSE).then().statusCode(409)
         .body("error.code", equalTo("task_superseded"));

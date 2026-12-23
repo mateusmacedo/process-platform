@@ -6,6 +6,7 @@ import static dev.processplatform.task.core.TaskSamples.BRUNO;
 import static dev.processplatform.task.core.TaskSamples.BUYERS;
 import static dev.processplatform.task.core.TaskSamples.CARD;
 import static dev.processplatform.task.core.TaskSamples.CLOCK;
+import static dev.processplatform.task.core.TaskSamples.EXPRESSIONS;
 import static dev.processplatform.task.core.TaskSamples.LAWYERS;
 import static dev.processplatform.task.core.TaskSamples.NOW;
 import static dev.processplatform.task.core.TaskSamples.PROCESS;
@@ -155,7 +156,7 @@ class SupersedeMigratedTasksTest {
   void supersedesTheDecidedTaskOfTheOldRunAndTheNewTaskKeepsItsResponsible() {
     var due = NOW.plusSeconds(600);
     HumanTask decided = openTask(TaskAssignee.role(BUYERS), Optional.of(due))
-        .decide(choose("x-ok"), bySystem("evt-decide")).state();
+        .decide(choose("x-ok"), bySystem("evt-decide"), EXPRESSIONS).state();
     tasks.put(WORKSPACE, decided);
 
     await(supersede.execute(migrated));
@@ -202,7 +203,7 @@ class SupersedeMigratedTasksTest {
 
     TaskError error = assertThrows(TaskError.class,
         () -> old.decide(complete(Map.of()), caller(ANA),
-            bySystem("evt-decide")));
+            bySystem("evt-decide"), EXPRESSIONS));
 
     assertEquals(TaskError.Code.TASK_SUPERSEDED, error.code());
     assertTrue(error.getMessage().contains("migrada"));

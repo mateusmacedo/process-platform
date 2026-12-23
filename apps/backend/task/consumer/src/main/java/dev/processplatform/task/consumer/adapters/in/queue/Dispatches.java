@@ -151,7 +151,8 @@ final class Dispatches {
           MessageValues.named(FieldType.values(), FieldType::value,
               MessageValues.text(field, "type")),
           field.path("required").asBoolean(false),
-          choicesOf(field.path("options")), itemTypeOf(field)));
+          choicesOf(field.path("options")), itemTypeOf(field),
+          optionalText(field, "key"), optionalText(field, "visibleWhen")));
     }
     return fields;
   }
@@ -165,6 +166,13 @@ final class Dispatches {
     Object read = value.isNumber() ? value.numberValue() : value.asText();
     return Optional.of(new TaskForm.Item(
         Math.toIntExact(MessageValues.whole(item, "index")), read));
+  }
+
+  private static Optional<String> optionalText(JsonNode node, String field) {
+    if (!node.hasNonNull(field)) {
+      return Optional.empty();
+    }
+    return Optional.of(MessageValues.text(node, field));
   }
 
   private static Optional<ItemType> itemTypeOf(JsonNode field) {

@@ -27,6 +27,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.outbox.LogContext;
 import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.task.core.application.service.ApplyDecisionRejection;
 import dev.processplatform.task.core.application.service.BlockRunTasks;
 import dev.processplatform.task.core.application.service.CloseRunTasks;
@@ -62,7 +63,8 @@ class CommandsHandlerOrderTest {
       new ApplyDecisionRejection(tasks, CLOCK),
       new RunEndings(new CloseRunTasks(tasks, CLOCK),
           new SupersedeMigratedTasks(tasks, CLOCK)),
-      new CompleteDelegatedTask(tasks, CLOCK), new WithdrawTask(tasks, CLOCK)) {
+      new CompleteDelegatedTask(tasks, CLOCK, new CelExpressionEngine()),
+      new WithdrawTask(tasks, CLOCK)) {
 
     @Override
     public Uni<Void> apply(InboxMessage message) {

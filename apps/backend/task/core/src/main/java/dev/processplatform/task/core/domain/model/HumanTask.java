@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskAssigned;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskBlocked;
@@ -310,7 +311,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
    * a tarefa.
    */
   public Change<HumanTask> decide(TaskDecision decision, Caller caller,
-      Authorship by) {
+      Authorship by, ExpressionEngine expressions) {
     requireActionable();
     requireNotDue(by.at());
     if (!isEligible(caller)) {
@@ -319,7 +320,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     if (claim.filter(held -> !held.isOf(caller.person())).isPresent()) {
       throw TaskError.notAssignee(CLAIMED_BY_OTHER);
     }
-    return applied(decision, by);
+    return applied(decision, by, expressions);
   }
 
   /**
@@ -330,10 +331,11 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
    * interruptiva acionada deixa a tarefa aberta, porque a etapa continua à
    * espera da decisão. A pessoa que decide fica como quem assumiu a tarefa.
    */
-  public Change<HumanTask> decide(TaskDecision decision, Authorship by) {
+  public Change<HumanTask> decide(TaskDecision decision, Authorship by,
+      ExpressionEngine expressions) {
     requireActionable();
     requireNotDue(by.at());
-    return applied(decision, by);
+    return applied(decision, by, expressions);
   }
 
   /**
@@ -343,7 +345,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
    * fica como está.
    */
   public Change<HumanTask> completeForChild(RunId from, String childTitle,
-      Authorship by) {
+      Authorship by, ExpressionEngine expressions) {
     if (state != TaskState.OPEN || !run.equals(from) || isDue(by.at())) {
       return Change.none(this);
     }
@@ -351,7 +353,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
         List.of(), Map.of(),
         Optional.of("Concluída pelo cartão filho " + childTitle + "."),
         Optional.empty());
-    return decide(completion, by);
+    return decide(completion, by, expressions);
   }
 
   /**
@@ -470,11 +472,16 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     }
   }
 
-  private Change<HumanTask> applied(TaskDecision decision, Authorship by) {
+  /**
+   * NOTE: a decisão que vale é a que o formulário aceita, e não a pedida: o
+   * valor de um campo oculto não fica no registro nem no evento (ADR 0019).
+   */
+  private Change<HumanTask> applied(TaskDecision requested, Authorship by,
+      ExpressionEngine expressions) {
     if (state == TaskState.BLOCKED) {
       throw TaskError.runPaused(PAUSED);
     }
-    form.check(decision);
+    TaskDecision decision = form.accept(requested, expressions);
     Decided made = new Decided(decision, by.actor(), by.at());
     boolean endsStep = form.endsStep(decision);
     Optional<Boolean> interrupting = Optional.empty();

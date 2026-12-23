@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
+import dev.processplatform.process.cel.CelExpressionEngine;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.domain.model.ActivationId;
 import dev.processplatform.task.core.domain.model.Actor;
 import dev.processplatform.task.core.domain.model.Authorship;
@@ -58,6 +60,8 @@ public final class TaskSamples {
   public static final PersonId BRUNO = new PersonId("p-bruno");
   public static final RoleId BUYERS = new RoleId("role-buyers");
   public static final RoleId LAWYERS = new RoleId("role-lawyers");
+  /** O CEL de verdade, que avalia as regras de exibição dos campos. */
+  public static final ExpressionEngine EXPRESSIONS = new CelExpressionEngine();
 
   private TaskSamples() {
   }
@@ -80,6 +84,29 @@ public final class TaskSamples {
         List.of(), List.of(
             new FormField("f-1", "", FieldType.NUMBER, true, List.of())),
         Map.of());
+  }
+
+  /**
+   * O cadastro de fornecedor: o CNPJ, obrigatório, só aparece para a pessoa
+   * jurídica, o porte, só com o CNPJ, e o último campo não tem rótulo.
+   */
+  public static TaskForm supplierForm() {
+    return new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
+        List.of(),
+        List.of(
+            supplierField("f-type", "Tipo", true, "tipo", null),
+            supplierField("f-cnpj", "CNPJ", true, "cnpj",
+                "formulario.tipo == \"PJ\""),
+            supplierField("f-size", "Porte", false, "porte",
+                "formulario.cnpj != \"\""),
+            supplierField("f-name", "", true, "nome", null)),
+        Map.of("f-cnpj", "00.000.000/0001-00"));
+  }
+
+  private static FormField supplierField(String id, String label,
+      boolean required, String key, String visibleWhen) {
+    return new FormField(id, label, FieldType.TEXT, required, List.of(),
+        Optional.empty(), Optional.of(key), Optional.ofNullable(visibleWhen));
   }
 
   /** A decisão inclusiva: aceita mais de uma saída. */

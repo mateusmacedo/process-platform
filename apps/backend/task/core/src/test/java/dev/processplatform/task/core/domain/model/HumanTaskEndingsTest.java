@@ -1,5 +1,6 @@
 package dev.processplatform.task.core.domain.model;
 
+import static dev.processplatform.task.core.TaskSamples.EXPRESSIONS;
 import static dev.processplatform.task.core.TaskSamples.RUN;
 import static dev.processplatform.task.core.TaskSamples.TOKEN_1;
 import static dev.processplatform.task.core.TaskSamples.TOKEN_2;
@@ -40,7 +41,8 @@ class HumanTaskEndingsTest {
   }
 
   private static HumanTask decided() {
-    return openTask(approvalForm()).decide(choose("x-ok"), byAna("k-decide"))
+    return openTask(approvalForm())
+        .decide(choose("x-ok"), byAna("k-decide"), EXPRESSIONS)
         .state();
   }
 
@@ -51,7 +53,7 @@ class HumanTaskEndingsTest {
   @Test
   void raisingAnExceptionThatLeavesTheStepOpenKeepsTheTaskOpen() {
     Change<HumanTask> raised = openTask(withExceptions())
-        .decide(raise("e-ask"), byAna("k-raise"));
+        .decide(raise("e-ask"), byAna("k-raise"), EXPRESSIONS);
 
     assertEquals(TaskState.OPEN, raised.state().state());
     assertEquals("e-ask", raised.state().decided().orElseThrow().decision()
@@ -62,7 +64,7 @@ class HumanTaskEndingsTest {
   @Test
   void raisingAnInterruptingExceptionDecidesTheTask() {
     Change<HumanTask> raised = openTask(withExceptions())
-        .decide(raise("e-cancel"), byAna("k-raise"));
+        .decide(raise("e-cancel"), byAna("k-raise"), EXPRESSIONS);
 
     assertEquals(TaskState.DECIDED, raised.state().state());
     assertEquals(Optional.of(true), factOf(raised).interrupting());
@@ -71,7 +73,7 @@ class HumanTaskEndingsTest {
   @Test
   void completingTheStepSendsNoMarkOfException() {
     Change<HumanTask> completed = openTask(withExceptions())
-        .decide(complete(Map.of()), byAna("k-complete"));
+        .decide(complete(Map.of()), byAna("k-complete"), EXPRESSIONS);
 
     assertEquals(TaskState.DECIDED, completed.state().state());
     assertEquals(Optional.empty(), factOf(completed).interrupting());
@@ -80,10 +82,10 @@ class HumanTaskEndingsTest {
   @Test
   void theTaskStaysOpenForTheDecisionAfterTheExceptionThatLeavesItOpen() {
     HumanTask raised = openTask(withExceptions())
-        .decide(raise("e-ask"), byAna("k-raise")).state();
+        .decide(raise("e-ask"), byAna("k-raise"), EXPRESSIONS).state();
 
     Change<HumanTask> completed = raised.decide(complete(Map.of()),
-        byAna("k-complete"));
+        byAna("k-complete"), EXPRESSIONS);
 
     assertEquals(TaskState.DECIDED, completed.state().state());
   }
@@ -130,7 +132,7 @@ class HumanTaskEndingsTest {
         bySystem("evt-invalid")).state();
 
     HumanTask decidedAgain = rejected.decide(choose("x-no"),
-        byAna("k-again")).state();
+        byAna("k-again"), EXPRESSIONS).state();
 
     assertEquals(Optional.empty(), decidedAgain.rejection());
   }

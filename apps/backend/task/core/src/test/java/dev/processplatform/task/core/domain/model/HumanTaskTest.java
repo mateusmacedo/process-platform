@@ -3,6 +3,7 @@ package dev.processplatform.task.core.domain.model;
 import static dev.processplatform.task.core.TaskSamples.ANA;
 import static dev.processplatform.task.core.TaskSamples.BOARD;
 import static dev.processplatform.task.core.TaskSamples.CARD;
+import static dev.processplatform.task.core.TaskSamples.EXPRESSIONS;
 import static dev.processplatform.task.core.TaskSamples.NOW;
 import static dev.processplatform.task.core.TaskSamples.PROCESS;
 import static dev.processplatform.task.core.TaskSamples.RUN;
@@ -14,9 +15,11 @@ import static dev.processplatform.task.core.TaskSamples.assertRefused;
 import static dev.processplatform.task.core.TaskSamples.byAna;
 import static dev.processplatform.task.core.TaskSamples.bySystem;
 import static dev.processplatform.task.core.TaskSamples.choose;
+import static dev.processplatform.task.core.TaskSamples.complete;
 import static dev.processplatform.task.core.TaskSamples.dispatch;
 import static dev.processplatform.task.core.TaskSamples.occurrence;
 import static dev.processplatform.task.core.TaskSamples.openTask;
+import static dev.processplatform.task.core.TaskSamples.supplierForm;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -39,7 +42,8 @@ import dev.processplatform.task.core.domain.model.TaskFact.TaskSuperseded;
 class HumanTaskTest {
 
   private static HumanTask decided() {
-    return openTask(approvalForm()).decide(choose("x-ok"), byAna("k-decide"))
+    return openTask(approvalForm())
+        .decide(choose("x-ok"), byAna("k-decide"), EXPRESSIONS)
         .state();
   }
 
@@ -80,9 +84,41 @@ class HumanTaskTest {
   }
 
   @Test
+  void theValueOfAHiddenFieldStaysOutOfTheRecordAndOfTheEvent() {
+    Map<String, Object> shown = Map.of("f-type", "PF", "f-name", "Ana");
+
+    Change<HumanTask> decision = openTask(supplierForm()).decide(
+        complete(Map.of("f-type", "PF", "f-name", "Ana", "f-cnpj",
+            "11.111.111/0001-11")),
+        byAna("k-decide"), EXPRESSIONS);
+
+    assertEquals(shown,
+        decision.state().decided().orElseThrow().decision().values());
+    TaskDecided fact = (TaskDecided) decision.facts().get(0);
+    assertEquals(shown, fact.values());
+  }
+
+  @Test
+  void raisingAnExceptionAlsoLeavesTheHiddenValuesOut() {
+    TaskForm form = new TaskForm(TaskForm.StepKind.TASK,
+        TaskForm.Resolution.COMPLETE, List.of(),
+        List.of(new TaskForm.ExceptionOption("e-ask", "Dúvida", false)),
+        supplierForm().fields(), Map.of());
+    TaskDecision raised = new TaskDecision(TaskDecision.Action.RAISE,
+        List.of(), Map.of("f-type", "PF", "f-cnpj", "1"), Optional.empty(),
+        Optional.of("e-ask"));
+
+    Change<HumanTask> decision = openTask(form).decide(raised,
+        byAna("k-raise"), EXPRESSIONS);
+
+    TaskDecided fact = (TaskDecided) decision.facts().get(0);
+    assertEquals(Map.of("f-type", "PF"), fact.values());
+  }
+
+  @Test
   void decidingAnOpenTaskRecordsWhoDecidedAndSendsTheDecision() {
     Change<HumanTask> decision = openTask(approvalForm())
-        .decide(choose("x-ok"), byAna("k-decide"));
+        .decide(choose("x-ok"), byAna("k-decide"), EXPRESSIONS);
 
     HumanTask task = decision.state();
     assertEquals(TaskState.DECIDED, task.state());
@@ -97,7 +133,7 @@ class HumanTaskTest {
   @Test
   void aBlockedTaskRefusesTheDecisionWithRunPaused() {
     assertRefused(Code.RUN_PAUSED,
-        () -> blocked().decide(choose("x-ok"), byAna("k-decide")));
+        () -> blocked().decide(choose("x-ok"), byAna("k-decide"), EXPRESSIONS));
   }
 
   @Test
@@ -107,18 +143,18 @@ class HumanTaskTest {
     HumanTask closed = openTask(approvalForm()).close(bySystem("e")).state();
 
     assertRefused(Code.TASK_CLOSED,
-        () -> decided().decide(choose("x-no"), byAna("k-2")));
+        () -> decided().decide(choose("x-no"), byAna("k-2"), EXPRESSIONS));
     assertRefused(Code.TASK_SUPERSEDED,
-        () -> superseded.decide(choose("x-no"), byAna("k-2")));
+        () -> superseded.decide(choose("x-no"), byAna("k-2"), EXPRESSIONS));
     assertRefused(Code.TASK_CLOSED,
-        () -> closed.decide(choose("x-no"), byAna("k-2")));
+        () -> closed.decide(choose("x-no"), byAna("k-2"), EXPRESSIONS));
   }
 
   @Test
   void aDecisionTheStepDoesNotAcceptIsRefused() {
     assertRefused(Code.INVALID_INPUT,
         () -> openTask(approvalForm()).decide(choose("x-maybe"),
-            byAna("k-decide")));
+            byAna("k-decide"), EXPRESSIONS));
   }
 
   @Test

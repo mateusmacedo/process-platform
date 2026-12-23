@@ -2,6 +2,8 @@ package dev.processplatform.task.config;
 
 import java.time.Clock;
 
+import dev.processplatform.process.cel.CelExpressionEngine;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.application.service.AssignTask;
 import dev.processplatform.task.core.application.service.ClaimTask;
 import dev.processplatform.task.core.application.service.DecideTask;
@@ -75,11 +77,18 @@ public class UseCases {
     return new ListChanges(grants, changes);
   }
 
+  /** NOTE: avalia a regra que mostra cada campo do formulário (ADR 0019). */
+  @Produces
+  @ApplicationScoped
+  ExpressionEngine expressionEngine() {
+    return new CelExpressionEngine();
+  }
+
   @Produces
   @ApplicationScoped
   DecideTask decideTask(Grants grants, People people, Tasks tasks,
-      Clock clock) {
-    return new DecideTask(grants, people, tasks, clock);
+      Clock clock, ExpressionEngine expressions) {
+    return new DecideTask(grants, people, tasks, clock, expressions);
   }
 
   @Produces

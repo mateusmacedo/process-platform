@@ -3,6 +3,7 @@ package dev.processplatform.task.core.domain.model;
 import static dev.processplatform.task.core.TaskSamples.ANA;
 import static dev.processplatform.task.core.TaskSamples.BRUNO;
 import static dev.processplatform.task.core.TaskSamples.BUYERS;
+import static dev.processplatform.task.core.TaskSamples.EXPRESSIONS;
 import static dev.processplatform.task.core.TaskSamples.NOW;
 import static dev.processplatform.task.core.TaskSamples.RUN;
 import static dev.processplatform.task.core.TaskSamples.TOKEN_1;
@@ -48,7 +49,8 @@ class HumanTaskDeadlinesTest {
   @Test
   void decidingAFreeTaskClaimsItForWhoDecides() {
     HumanTask decided = ofBuyers()
-        .decide(choose("x-ok"), caller(ANA, BUYERS), byAna("k")).state();
+        .decide(choose("x-ok"), caller(ANA, BUYERS), byAna("k"), EXPRESSIONS)
+        .state();
 
     assertEquals(TaskState.DECIDED, decided.state());
     assertEquals(Optional.of(new TaskClaim(ANA, NOW)), decided.claim());
@@ -60,7 +62,8 @@ class HumanTaskDeadlinesTest {
         new IdempotencyKey("k"), NOW.plusSeconds(60));
 
     HumanTask decided = claimedBy(ofBuyers(), ANA)
-        .decide(choose("x-ok"), caller(ANA, BUYERS), aMinuteLater).state();
+        .decide(choose("x-ok"), caller(ANA, BUYERS), aMinuteLater, EXPRESSIONS)
+        .state();
 
     assertEquals(Optional.of(new TaskClaim(ANA, NOW)), decided.claim());
   }
@@ -68,7 +71,7 @@ class HumanTaskDeadlinesTest {
   @Test
   void theSystemDecidingLeavesTheClaimAsItIs() {
     HumanTask decided = ofAnyone(Optional.empty())
-        .decide(choose("x-ok"), bySystem("evt")).state();
+        .decide(choose("x-ok"), bySystem("evt"), EXPRESSIONS).state();
 
     assertEquals(Optional.empty(), decided.claim());
   }
@@ -76,7 +79,7 @@ class HumanTaskDeadlinesTest {
   @Test
   void whoDoesNotAnswerForTheTaskCannotDecideIt() {
     assertRefused(Code.NOT_ASSIGNEE, () -> ofBuyers().decide(choose("x-ok"),
-        caller(ANA), byAna("k")));
+        caller(ANA), byAna("k"), EXPRESSIONS));
   }
 
   @Test
@@ -84,7 +87,7 @@ class HumanTaskDeadlinesTest {
     HumanTask taken = claimedBy(ofBuyers(), BRUNO);
 
     assertRefused(Code.NOT_ASSIGNEE, () -> taken.decide(choose("x-ok"),
-        caller(ANA, BUYERS), byAna("k")));
+        caller(ANA, BUYERS), byAna("k"), EXPRESSIONS));
   }
 
   @Test
@@ -92,9 +95,10 @@ class HumanTaskDeadlinesTest {
     HumanTask late = ofAnyone(Optional.of(EARLIER));
 
     assertRefused(Code.TASK_EXPIRED,
-        () -> late.decide(choose("x-ok"), caller(ANA), byAna("k")));
+        () -> late.decide(choose("x-ok"), caller(ANA), byAna("k"),
+            EXPRESSIONS));
     assertRefused(Code.TASK_EXPIRED,
-        () -> late.decide(choose("x-ok"), byAna("k")));
+        () -> late.decide(choose("x-ok"), byAna("k"), EXPRESSIONS));
   }
 
   @Test
@@ -104,11 +108,11 @@ class HumanTaskDeadlinesTest {
     HumanTask blockedOfBuyers = ofBuyers().block(3, bySystem("e")).state();
 
     assertRefused(Code.TASK_EXPIRED, () -> lateOfBuyers
-        .decide(choose("x-ok"), caller(ANA), byAna("k")));
+        .decide(choose("x-ok"), caller(ANA), byAna("k"), EXPRESSIONS));
     assertRefused(Code.NOT_ASSIGNEE, () -> blockedOfBuyers
-        .decide(choose("x-ok"), caller(ANA), byAna("k")));
+        .decide(choose("x-ok"), caller(ANA), byAna("k"), EXPRESSIONS));
     assertRefused(Code.RUN_PAUSED, () -> blockedOfBuyers
-        .decide(choose("x-ok"), caller(ANA, BUYERS), byAna("k")));
+        .decide(choose("x-ok"), caller(ANA, BUYERS), byAna("k"), EXPRESSIONS));
   }
 
   @Test
@@ -118,9 +122,11 @@ class HumanTaskDeadlinesTest {
     HumanTask gone = expired(ofAnyone(Optional.empty()));
 
     assertRefused(Code.TASK_EXPIRED,
-        () -> gone.decide(choose("x-ok"), caller(ANA), byAna("k")));
+        () -> gone.decide(choose("x-ok"), caller(ANA), byAna("k"),
+            EXPRESSIONS));
     assertRefused(Code.TASK_SUPERSEDED,
-        () -> superseded.decide(choose("x-ok"), caller(ANA), byAna("k")));
+        () -> superseded.decide(choose("x-ok"), caller(ANA), byAna("k"),
+            EXPRESSIONS));
   }
 
   @Test
@@ -137,7 +143,7 @@ class HumanTaskDeadlinesTest {
   @Test
   void theDecisionNotAppliedAlsoExpiresWithTheDueDate() {
     HumanTask decided = ofAnyone(Optional.empty())
-        .decide(choose("x-ok"), byAna("k")).state();
+        .decide(choose("x-ok"), byAna("k"), EXPRESSIONS).state();
 
     assertEquals(TaskState.EXPIRED, expired(decided).state());
   }
@@ -145,7 +151,7 @@ class HumanTaskDeadlinesTest {
   @Test
   void aRejectionThatArrivesAfterTheExpiryChangesNothing() {
     HumanTask decided = ofAnyone(Optional.empty())
-        .decide(choose("x-ok"), byAna("k")).state();
+        .decide(choose("x-ok"), byAna("k"), EXPRESSIONS).state();
     HumanTask gone = expired(decided);
 
     assertTrue(gone.rejectDecision(RejectionReason.RUN_PAUSED,
@@ -160,14 +166,14 @@ class HumanTaskDeadlinesTest {
   void theChildCardDoesNotCompleteATaskPastItsDueDate() {
     HumanTask late = ofAnyone(Optional.of(EARLIER));
 
-    assertTrue(late.completeForChild(RUN, "Revisar", byAna("evt"))
+    assertTrue(late.completeForChild(RUN, "Revisar", byAna("evt"), EXPRESSIONS)
         .isEmpty());
   }
 
   @Test
   void aDecisionWithoutTheCheckOfWhoAnswersStillClaimsForThePerson() {
     HumanTask decided = ofAnyone(Optional.empty())
-        .decide(choose("x-ok"), byAna("evt")).state();
+        .decide(choose("x-ok"), byAna("evt"), EXPRESSIONS).state();
 
     assertEquals(ANA, decided.claim().orElseThrow().person());
   }

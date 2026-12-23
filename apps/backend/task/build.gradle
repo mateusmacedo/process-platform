@@ -29,6 +29,7 @@ dependencies {
   implementation project(':task-core')
   implementation project(':task-persistence')
   implementation project(':rest-errors')
+  implementation project(':process-cel')
   implementation 'io.quarkus:quarkus-oidc'
   implementation 'software.amazon.awssdk:netty-nio-client'
   implementation 'io.quarkus:quarkus-arc'

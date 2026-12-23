@@ -33,10 +33,14 @@ final class TaskParts {
 
   /**
    * NOTE: {@code itemType} só existe no campo de lista; nulo nos demais e na
-   * tarefa gravada antes dele.
+   * tarefa gravada antes dele. {@code key} e {@code visibleWhen} só existem no
+   * formulário em que algum campo tem regra de exibição (ADR 0019) e saem do
+   * JSON nos demais.
    */
   record FieldEntry(String id, String label, String type, boolean required,
-      List<String> options, String itemType) {
+      List<String> options, String itemType,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String key,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen) {
   }
 
   /**
@@ -70,7 +74,8 @@ final class TaskParts {
     for (TaskForm.FormField field : form.fields()) {
       fields.add(new FieldEntry(field.id(), field.label(),
           field.type().value(), field.required(), field.options(),
-          field.itemType().map(TaskForm.ItemType::value).orElse(null)));
+          field.itemType().map(TaskForm.ItemType::value).orElse(null),
+          field.key().orElse(null), field.visibleWhen().orElse(null)));
     }
     return JsonText.write(new FormEntry(form.kind().value(),
         form.resolution().value(), optionEntries(form.choices()),
@@ -87,7 +92,9 @@ final class TaskParts {
       TaskForm.FieldType type = TaskTable.stored(TaskForm.FieldType.values(),
           TaskForm.FieldType::value, field.type());
       fields.add(new TaskForm.FormField(field.id(), field.label(), type,
-          field.required(), field.options(), itemTypeOf(field)));
+          field.required(), field.options(), itemTypeOf(field),
+          Optional.ofNullable(field.key()),
+          Optional.ofNullable(field.visibleWhen())));
     }
     TaskForm.StepKind kind = TaskTable.stored(TaskForm.StepKind.values(),
         TaskForm.StepKind::value, entry.kind());

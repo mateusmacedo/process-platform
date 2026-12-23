@@ -33,6 +33,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.process.cel.CelExpressionEngine;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.application.service.ApplyDecisionRejection;
 import dev.processplatform.task.core.application.service.BlockRunTasks;
 import dev.processplatform.task.core.application.service.CloseRunTasks;
@@ -60,6 +62,7 @@ class CommandsHandlerTest {
 
   private static final Instant NOW = Instant.parse("2026-12-10T12:00:00Z");
   private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+  private static final ExpressionEngine EXPRESSIONS = new CelExpressionEngine();
   private static final WorkspaceId WORKSPACE = new WorkspaceId("w-1");
   private static final TaskId TASK = new TaskId(InboxEvents.TASK);
 
@@ -70,7 +73,7 @@ class CommandsHandlerTest {
           new ApplyDecisionRejection(tasks, CLOCK),
           new RunEndings(new CloseRunTasks(tasks, CLOCK),
               new SupersedeMigratedTasks(tasks, CLOCK)),
-          new CompleteDelegatedTask(tasks, CLOCK),
+          new CompleteDelegatedTask(tasks, CLOCK, EXPRESSIONS),
           new WithdrawTask(tasks, CLOCK)));
 
   private List<String> failedIn(byte[] batch, Context context)
@@ -109,7 +112,7 @@ class CommandsHandlerTest {
         new IdempotencyKey("k-decide"), NOW);
     tasks.put(WORKSPACE, open.decide(new TaskDecision(
         TaskDecision.Action.CHOOSE, List.of("x-ok"), Map.of("f-note", "ok"),
-        Optional.empty(), Optional.empty()), by).state());
+        Optional.empty(), Optional.empty()), by, EXPRESSIONS).state());
   }
 
   @Test
@@ -333,6 +336,25 @@ class CommandsHandlerTest {
   }
 
   @Test
+  void readsTheKeyAndTheVisibilityRuleOfTheFieldsThatHaveThem()
+      throws IOException {
+    ObjectNode body = dispatched("token-1");
+    ((ArrayNode) body.get("fields")).addObject().put("id", "f-tax")
+        .put("label", "CNPJ").put("type", "text").put("required", true)
+        .put("key", "cnpj").put("visibleWhen", "formulario.tipo == \"PJ\"");
+
+    failedIn(batch(ofTheRun("task.dispatched.v1", "evt-1", 3, body)));
+
+    List<TaskForm.FormField> fields = tasks.get(WORKSPACE, TASK).form()
+        .fields();
+    assertEquals(Optional.of("cnpj"), fields.get(2).key());
+    assertEquals(Optional.of("formulario.tipo == \"PJ\""),
+        fields.get(2).visibleWhen());
+    assertEquals(Optional.empty(), fields.get(0).key());
+    assertEquals(Optional.empty(), fields.get(0).visibleWhen());
+  }
+
+  @Test
   void readsTheListFieldWithTheTypeOfItsItemsAndItsInitialTexts()
       throws IOException {
     ObjectNode body = dispatched("token-1");
@@ -427,6 +449,25 @@ class CommandsHandlerTest {
   private static String plainDispatch(String eventId) {
     return event("task.dispatched.v1", eventId, 3,
         plainDispatched("token-1")).toString();
+  }
+
+  @Test
+  void completesTheStepWhoseRequiredFieldIsHidden() throws IOException {
+    ObjectNode body = dispatched("token-1");
+    body.put("resolution", "complete").putArray("choices");
+    ArrayNode fields = body.putArray("fields");
+    fields.addObject().put("id", "f-new").put("label", "Novo")
+        .put("type", "checkbox").put("required", false).put("key", "novo");
+    fields.addObject().put("id", "f-name").put("label", "Nome")
+        .put("type", "text").put("required", true).put("key", "nome")
+        .put("visibleWhen", "formulario.novo");
+    body.remove("initialValues");
+
+    assertEquals(List.of(), failedIn(batch(
+        ofTheRun("task.dispatched.v1", "evt-1", 3, body),
+        completionRequested("evt-2", InboxEvents.RUN).toString())));
+
+    assertEquals(TaskState.DECIDED, stateOf(TASK));
   }
 
   @Test

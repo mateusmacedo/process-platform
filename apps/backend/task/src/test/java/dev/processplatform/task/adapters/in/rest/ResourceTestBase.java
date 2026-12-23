@@ -139,6 +139,20 @@ abstract class ResourceTestBase {
         Map.of("f-items", List.of("1500", "2.5")));
   }
 
+  /** O CNPJ, obrigatório, só aparece para a pessoa jurídica. */
+  static TaskForm conditionalForm() {
+    return new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
+        List.of(),
+        List.of(
+            new FormField("f-type", "Tipo", FieldType.CHOICE, true,
+                List.of("PF", "PJ"), Optional.empty(), Optional.of("tipo"),
+                Optional.empty()),
+            new FormField("f-cnpj", "CNPJ", FieldType.TEXT, true, List.of(),
+                Optional.empty(), Optional.of("cnpj"),
+                Optional.of("formulario.tipo == \"PJ\""))),
+        Map.of("f-cnpj", "00.000.000/0001-00"));
+  }
+
   static TaskForm simpleForm() {
     return new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
         List.of(), List.of(new FormField("f-amount", "Valor",

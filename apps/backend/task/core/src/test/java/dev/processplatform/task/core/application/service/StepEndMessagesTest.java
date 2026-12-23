@@ -1,6 +1,7 @@
 package dev.processplatform.task.core.application.service;
 
 import static dev.processplatform.task.core.TaskSamples.CLOCK;
+import static dev.processplatform.task.core.TaskSamples.EXPRESSIONS;
 import static dev.processplatform.task.core.TaskSamples.RUN;
 import static dev.processplatform.task.core.TaskSamples.TASK;
 import static dev.processplatform.task.core.TaskSamples.TOKEN_1;
@@ -70,7 +71,7 @@ class StepEndMessagesTest {
   void theDueDateLeavesTheTaskExpiredAndALateRejectionChangesNothing() {
     HumanTask open = tasks.get(WORKSPACE, TASK);
     tasks.put(WORKSPACE,
-        open.decide(choose("x-ok"), byAna("k-decide")).state());
+        open.decide(choose("x-ok"), byAna("k-decide"), EXPRESSIONS).state());
 
     HumanTask expired = await(withdrawTask.execute(new WithdrawTask.Command(
         WORKSPACE, TASK, RUN, TOKEN_1, WithdrawalReason.EXPIRED,
@@ -94,7 +95,7 @@ class StepEndMessagesTest {
   void returnsTheTaskToThePersonWithTheTextOfTheRefusal() {
     HumanTask open = tasks.get(WORKSPACE, TASK);
     tasks.put(WORKSPACE,
-        open.decide(choose("x-ok"), byAna("k-decide")).state());
+        open.decide(choose("x-ok"), byAna("k-decide"), EXPRESSIONS).state());
 
     HumanTask task = await(applyDecisionRejection
         .execute(new ApplyDecisionRejection.Command(WORKSPACE, TASK,

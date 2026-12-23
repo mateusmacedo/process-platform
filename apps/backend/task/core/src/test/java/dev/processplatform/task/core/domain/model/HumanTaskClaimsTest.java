@@ -3,6 +3,7 @@ package dev.processplatform.task.core.domain.model;
 import static dev.processplatform.task.core.TaskSamples.ANA;
 import static dev.processplatform.task.core.TaskSamples.BRUNO;
 import static dev.processplatform.task.core.TaskSamples.BUYERS;
+import static dev.processplatform.task.core.TaskSamples.EXPRESSIONS;
 import static dev.processplatform.task.core.TaskSamples.LAWYERS;
 import static dev.processplatform.task.core.TaskSamples.NOW;
 import static dev.processplatform.task.core.TaskSamples.RUN;
@@ -164,7 +165,8 @@ class HumanTaskClaimsTest {
     HumanTask superseded = ofAnyone().withdraw(RUN, TOKEN_1,
         WithdrawalReason.INTERRUPTED, bySystem("e")).state();
     HumanTask closed = ofAnyone().close(bySystem("e")).state();
-    HumanTask decided = ofAnyone().decide(choose("x-ok"), byBruno("k"))
+    HumanTask decided = ofAnyone()
+        .decide(choose("x-ok"), byBruno("k"), EXPRESSIONS)
         .state();
 
     assertRefused(Code.TASK_EXPIRED,
@@ -203,7 +205,8 @@ class HumanTaskClaimsTest {
 
   @Test
   void aDecidedTaskIsNotGivenBack() {
-    HumanTask decided = ofAnyone().decide(choose("x-ok"), byAna("k"))
+    HumanTask decided = ofAnyone()
+        .decide(choose("x-ok"), byAna("k"), EXPRESSIONS)
         .state();
 
     assertRefused(Code.TASK_CLOSED, () -> decided.releaseClaim(ANA,
@@ -234,7 +237,8 @@ class HumanTaskClaimsTest {
 
   @Test
   void aDecidedTaskCanStillBeReassigned() {
-    HumanTask decided = ofAnyone().decide(choose("x-ok"), byAna("k"))
+    HumanTask decided = ofAnyone()
+        .decide(choose("x-ok"), byAna("k"), EXPRESSIONS)
         .state();
 
     assertEquals(TaskAssignee.role(LAWYERS), decided

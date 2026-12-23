@@ -5,6 +5,8 @@ import java.time.Clock;
 import dev.processplatform.outbox.OutboxSettings;
 import dev.processplatform.task.consumer.adapters.in.queue.RunEndings;
 import dev.processplatform.task.core.application.service.ApplyDecisionRejection;
+import dev.processplatform.process.cel.CelExpressionEngine;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.application.service.BlockRunTasks;
 import dev.processplatform.task.core.application.service.CloseRunTasks;
 import dev.processplatform.task.core.application.service.CompleteDelegatedTask;
@@ -92,10 +94,18 @@ public class UseCases {
     return new RunEndings(closeRunTasks, supersedeMigratedTasks);
   }
 
+  /** NOTE: avalia a regra que mostra cada campo do formulário (ADR 0019). */
   @Produces
   @ApplicationScoped
-  CompleteDelegatedTask completeDelegatedTask(Tasks tasks, Clock clock) {
-    return new CompleteDelegatedTask(tasks, clock);
+  ExpressionEngine expressionEngine() {
+    return new CelExpressionEngine();
+  }
+
+  @Produces
+  @ApplicationScoped
+  CompleteDelegatedTask completeDelegatedTask(Tasks tasks, Clock clock,
+      ExpressionEngine expressions) {
+    return new CompleteDelegatedTask(tasks, clock, expressions);
   }
 
   @Produces

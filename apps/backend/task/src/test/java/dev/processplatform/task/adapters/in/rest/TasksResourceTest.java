@@ -152,6 +152,26 @@ class TasksResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void showsTheKeyAndTheVisibilityRuleOfTheConditionalForm() {
+    store("token-1", "b-1", conditionalForm(), 1);
+
+    given().when().get(TASKS + "/r-1.token-1").then().statusCode(200)
+        .body("fields.key", contains("tipo", "cnpj"))
+        .body("fields[0]", not(hasKey("visibleWhen")))
+        .body("fields[1].visibleWhen", equalTo("formulario.tipo == \"PJ\""))
+        .body("initialValues.'f-cnpj'", equalTo("00.000.000/0001-00"));
+  }
+
+  @Test
+  void leavesTheKeyAndTheRuleOutOfAFormWithoutRules() {
+    store("token-1", "b-1", simpleForm(), 1);
+
+    given().when().get(TASKS + "/r-1.token-1").then().statusCode(200)
+        .body("fields[0]", not(hasKey("key")))
+        .body("fields[0]", not(hasKey("visibleWhen")));
+  }
+
+  @Test
   void showsTheListFieldWithTheTypeOfItsItemsAndItsInitialTexts() {
     store("token-1", "b-1", listForm(), 1);
 
