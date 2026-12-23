@@ -1,16 +1,18 @@
 package dev.processplatform.run.adapters.in.rest;
 
+import static dev.processplatform.tracing.fixtures.Traces.PARENT_ID;
+import static dev.processplatform.tracing.fixtures.Traces.newTraceId;
+import static dev.processplatform.tracing.fixtures.Traces.traceparent;
 import static io.restassured.RestAssured.given;
-import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.lessThan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.sun.net.httpserver.HttpExchange;
-import com.sun.net.httpserver.HttpServer;
+import dev.processplatform.tracing.fixtures.FakeAccess;
 import dev.processplatform.tracing.fixtures.RecordedSpans;
+import dev.processplatform.tracing.fixtures.RequestLines;
+import dev.processplatform.tracing.fixtures.Traces;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.quarkus.test.junit.QuarkusTest;
@@ -20,28 +22,10 @@ import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
 import jakarta.inject.Inject;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
-import java.time.Duration;
-import java.util.HexFormat;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.logging.Handler;
-import java.util.logging.Logger;
-import java.util.stream.Stream;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.jboss.logmanager.ExtHandler;
-import org.jboss.logmanager.ExtLogRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,9 +43,6 @@ import org.junit.jupiter.api.Test;
 class TracingTest {
 
   private static final String RUNS = "/v1/workspaces/w-1/runs";
-  private static final String PARENT_ID = "b7ad6b7169203331";
-  private static final Logger ACCESS_LOG = Logger
-      .getLogger("io.quarkus.http.access-log");
 
   @Inject
   RecordedSpans recorded;
@@ -69,20 +50,16 @@ class TracingTest {
   @ConfigProperty(name = "quarkus.rest-client.access.url")
   String accessUrl;
 
-  private final BlockingQueue<Line> lines = new LinkedBlockingQueue<>();
-  private final Handler capture = new LineCapture(lines);
-
-  record Line(String requestId, String traceId) {
-  }
+  private RequestLines lines;
 
   @BeforeEach
   void captureTheRequestLines() {
-    ACCESS_LOG.addHandler(capture);
+    lines = RequestLines.capture();
   }
 
   @AfterEach
   void stopCapturing() {
-    ACCESS_LOG.removeHandler(capture);
+    lines.release();
   }
 
   @Test
@@ -97,24 +74,22 @@ class TracingTest {
     SpanData server = recorded.await(traceId, SpanKind.SERVER);
     assertEquals(PARENT_ID, server.getParentSpanId());
     assertTrue(server.getParentSpanContext().getTraceState().isEmpty());
+    assertEquals("GET /v1/workspaces/{workspaceId}/runs", server.getName());
     SpanData client = recorded.await(traceId, SpanKind.CLIENT);
     assertEquals(
         "00-" + traceId + "-" + client.getSpanId() + "-01|null|null",
-        receivedByTheAccess(traceId));
+        FakeAccess.received(accessUrl, traceId));
   }
 
   @Test
-  void writesTheTraceIdAndTheRequestIdInTheRequestLine()
-      throws InterruptedException {
+  void writesTheTraceIdAndTheRequestIdInTheRequestLine() {
     String traceId = newTraceId();
 
     given().header("traceparent", traceparent(traceId, "01"))
         .header("X-Request-Id", "req-trace").when().get(RUNS).then()
         .statusCode(200);
 
-    Line line = lines.poll(5, TimeUnit.SECONDS);
-    assertNotNull(line, "o pedido não deixou linha no log de acesso");
-    assertEquals(new Line("req-trace", traceId), line);
+    assertEquals("req-trace", lines.lineOf(traceId).requestId());
   }
 
   @Test
@@ -124,7 +99,8 @@ class TracingTest {
     given().header("traceparent", traceparent(traceId, "00")).when().get(RUNS)
         .then().statusCode(200);
 
-    assertTrue(receivedByTheAccess(traceId).startsWith("00-" + traceId));
+    assertTrue(FakeAccess.received(accessUrl, traceId)
+        .startsWith("00-" + traceId));
     waitForTheSpanOfALaterRequest();
     assertEquals(List.of(), recorded.ofTrace(traceId));
   }
@@ -162,15 +138,10 @@ class TracingTest {
   @Test
   void answersInTimeWhileTheCollectorHoldsTheExport() {
     given().when().get(RUNS).then().statusCode(200);
-    waitForAnExport();
+    FakeAccess.awaitAnExport(accessUrl);
 
-    given().when().get(RUNS).then().statusCode(200).time(lessThan(3_000L));
-  }
-
-  private void waitForAnExport() {
-    await("o envio ao Collector").atMost(Duration.ofSeconds(5))
-        .until(() -> given().when().get(URI.create(accessUrl + "/exports"))
-            .asString(), exports -> !"0".equals(exports));
+    given().when().get(RUNS).then().statusCode(200)
+        .time(lessThan(3_000L));
   }
 
   /**
@@ -184,108 +155,15 @@ class TracingTest {
     recorded.await(traceId, SpanKind.SERVER);
   }
 
-  private String receivedByTheAccess(String traceId) {
-    return Stream
-        .of(given().when().get(URI.create(accessUrl + "/received")).asString()
-            .split(","))
-        .filter(call -> call.contains(traceId)).findFirst().orElse("");
-  }
-
-  private static String newTraceId() {
-    byte[] bytes = new byte[16];
-    new SecureRandom().nextBytes(bytes);
-    return HexFormat.of().formatHex(bytes);
-  }
-
-  private static String traceparent(String traceId, String flags) {
-    return "00-" + traceId + "-" + PARENT_ID + "-" + flags;
-  }
-
-  private static final class LineCapture extends ExtHandler {
-
-    private final BlockingQueue<Line> lines;
-
-    LineCapture(BlockingQueue<Line> lines) {
-      this.lines = lines;
-    }
-
-    @Override
-    protected void doPublish(ExtLogRecord line) {
-      lines.add(new Line(line.getMdc("requestId"), line.getMdc("traceId")));
-    }
-  }
-
-  /**
-   * Um {@code access} de mentira, por HTTP, que guarda o contexto de cada
-   * chamada. No mesmo endereço, um Collector que conta os envios e não responde.
-   *
-   * <p>
-   * WHY: o perfil e a classe de teste são carregados por class loaders
-   * diferentes; o teste lê as chamadas pela rota {@code /received}.
-   */
-  static final class FakeAccess {
-
-    private final List<String> received = new CopyOnWriteArrayList<>();
-    private final AtomicInteger exports = new AtomicInteger();
-
-    static String serve() {
-      FakeAccess access = new FakeAccess();
-      try {
-        HttpServer server = HttpServer.create(
-            new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-        server.createContext("/me", access::answerTheCaller);
-        server.createContext("/received", access::tellAndForget);
-        server.createContext("/v1/traces", access::holdTheExport);
-        server.createContext("/exports", access::tellTheExports);
-        server.start();
-        return "http://localhost:" + server.getAddress().getPort();
-      } catch (IOException failure) {
-        throw new UncheckedIOException(failure);
-      }
-    }
-
-    private void answerTheCaller(HttpExchange exchange) throws IOException {
-      received.add(exchange.getRequestHeaders().getFirst("traceparent") + "|"
-          + exchange.getRequestHeaders().getFirst("tracestate") + "|"
-          + exchange.getRequestHeaders().getFirst("baggage"));
-      reply(exchange, "application/json",
-          "{\"id\":\"p-ana\",\"workspaces\":[{\"id\":\"w-1\","
-              + "\"permissions\":[\"executions:read\"]}]}");
-    }
-
-    private void tellAndForget(HttpExchange exchange) throws IOException {
-      String calls = String.join(",", received);
-      received.clear();
-      reply(exchange, "text/plain", calls);
-    }
-
-    private void holdTheExport(HttpExchange exchange) {
-      exports.incrementAndGet();
-    }
-
-    private void tellTheExports(HttpExchange exchange) throws IOException {
-      reply(exchange, "text/plain", exports.toString());
-    }
-
-    private static void reply(HttpExchange exchange, String type, String body)
-        throws IOException {
-      byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-      exchange.getResponseHeaders().set("Content-Type", type);
-      exchange.sendResponseHeaders(200, bytes.length);
-      exchange.getResponseBody().write(bytes);
-      exchange.close();
-    }
-  }
-
-  /** Liga o tracing e aponta o envio e o cliente REST para o servidor falso. */
+  /** Liga o tracing e aponta o cliente REST para um {@code access} falso. */
   public static class TracedProfile implements QuarkusTestProfile {
 
     @Override
     public Map<String, String> getConfigOverrides() {
-      String access = FakeAccess.serve();
-      return Map.of("OTEL_EXPORTER_OTLP_ENDPOINT", access,
-          "quarkus.otel.bsp.schedule.delay", "100ms",
-          "quarkus.rest-client.access.url", access);
+      String access = FakeAccess.serve("executions:read");
+      Map<String, String> overrides = new HashMap<>(Traces.sentTo(access));
+      overrides.put("quarkus.rest-client.access.url", access);
+      return overrides;
     }
   }
 }

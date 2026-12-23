@@ -4,7 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import dev.processplatform.run.adapters.in.rest.TracingTest.FakeAccess;
+import dev.processplatform.tracing.fixtures.FakeAccess;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
@@ -47,7 +47,8 @@ class TracingOffTest {
 
     @Override
     public Map<String, String> getConfigOverrides() {
-      return Map.of("quarkus.rest-client.access.url", FakeAccess.serve());
+      return Map.of("quarkus.rest-client.access.url",
+          FakeAccess.serve("executions:read"));
     }
   }
 }
