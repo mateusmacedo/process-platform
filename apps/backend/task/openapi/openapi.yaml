@@ -77,6 +77,20 @@ components:
           type: string
         hasMore:
           type: boolean
+    Check:
+      type: object
+      properties:
+        connectionId:
+          type: string
+        path:
+          type: string
+        message:
+          type: string
+        whenUnavailable:
+          type: string
+          enum:
+          - allow
+          - block
     Claim:
       type: object
       properties:
@@ -112,6 +126,10 @@ components:
           type: string
         decidedAt:
           type: string
+        uncheckedFields:
+          type: array
+          items:
+            type: string
     DecisionReceiptResponse:
       type: object
       properties:
@@ -186,6 +204,30 @@ components:
           type: string
         message:
           type: string
+    FieldCheckRequest:
+      type: object
+      required:
+      - fieldId
+      - value
+      properties:
+        fieldId:
+          type: string
+          pattern: \S
+        value:
+          type: string
+    FieldCheckResponse:
+      type: object
+      properties:
+        result:
+          type: string
+          enum:
+          - accepted
+          - refused
+          - unavailable
+        message:
+          type:
+          - string
+          - "null"
     FieldValue:
       description: "Texto, número, booleano, nulo, lista de até 100 textos e números\
         \ ou, no grupo, lista de até 50 linhas"
@@ -256,6 +298,8 @@ components:
             $ref: "#/components/schemas/StepField"
         file:
           $ref: "#/components/schemas/FileLimits"
+        check:
+          $ref: "#/components/schemas/Check"
     StepOption:
       type: object
       properties:
@@ -1013,8 +1057,21 @@ paths:
           description: "A tarefa já foi decidida ou fechada (task_closed), a etapa\
             \ foi resolvida sem ela (task_superseded), o prazo venceu (task_expired),\
             \ a execução está pausada (run_paused), a chave de idempotência foi usada\
-            \ em outro pedido (idempotency_key_reused) ou outro pedido mudava a tarefa\
-            \ ao mesmo tempo (conflict)"
+            \ em outro pedido (idempotency_key_reused), outro pedido mudava a tarefa\
+            \ ao mesmo tempo (conflict) ou a API de um campo que exige resposta nã\
+            o respondeu (field_check_unavailable)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: A API recusou o valor de um campo (field_check_refused)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Limite de conferências atingido (too_many_checks)
           content:
             application/json:
               schema:
@@ -1022,6 +1079,73 @@ paths:
         "401":
           description: Not Authorized
       summary: Decide
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/tasks/{taskId}/field-checks:
+    post:
+      summary: Confere na API do desenho o valor de um campo da tarefa
+      operationId: checkTaskField
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FieldCheckRequest"
+        required: true
+      responses:
+        "200":
+          description: Veredito da conferência
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FieldCheckResponse"
+        "400":
+          description: "Campo sem conferência, ou valor vazio ou grande demais (invalid_input)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem tasks:complete (forbidden) ou sem responder pela tarefa
+            (not_assignee)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Tarefa não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Tarefa fechada, vencida, superada ou pausada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Limite de conferências atingido (too_many_checks)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      tags:
+      - Task Field Checks Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/tasks/{taskId}/files:

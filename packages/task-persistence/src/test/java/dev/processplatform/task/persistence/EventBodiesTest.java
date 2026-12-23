@@ -84,6 +84,17 @@ class EventBodiesTest {
   }
 
   @Test
+  void publishesTheUncheckedFieldsOfTheDecision()
+      throws JsonProcessingException {
+    TaskDecided decided = new TaskDecided(BY_ANA, "r-1", "token-1", "approve",
+        "complete", List.of(), Map.of(), Optional.empty(), Optional.empty(),
+        Optional.empty(), List.of("f-cnpj"));
+
+    assertTrue(EventBodies.of(decided)
+        .contains("\"uncheckedFields\":[\"f-cnpj\"]"));
+  }
+
+  @Test
   void writesTheDecimalWithoutTheExponent() {
     Map<String, Object> values = Map.of("f-amount",
         new BigDecimal("1E+3"));

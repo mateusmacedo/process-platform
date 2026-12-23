@@ -98,6 +98,10 @@ final class EventBodies {
     if (!decided.values().isEmpty()) {
       body.set("values", JsonText.tree(decided.values()));
     }
+    if (!decided.uncheckedFields().isEmpty()) {
+      ArrayNode unchecked = body.putArray("uncheckedFields");
+      decided.uncheckedFields().forEach(unchecked::add);
+    }
     decided.note().ifPresent(note -> body.put("note", note));
     decided.exception()
         .ifPresent(exception -> body.put("exception", exception));

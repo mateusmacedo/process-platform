@@ -23,6 +23,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.TaskError.Code;
 import dev.processplatform.task.core.domain.model.TaskForm.FieldType;
@@ -384,5 +385,16 @@ class TaskFormTest {
     assertThrows(IllegalArgumentException.class,
         () -> new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
             List.of(), fields, numberNotText));
+  }
+
+  @Test
+  void onlyATextFieldHasACheck() {
+    Optional<FieldCheck> check = Optional
+        .of(new FieldCheck("c-1", "/v1/{valor}", "não", FieldCheck.ALLOW));
+
+    assertThrows(IllegalArgumentException.class,
+        () -> new FormField("f-1", "Campo", FieldType.NUMBER, false, List.of(),
+            Optional.empty(), Optional.empty(), Optional.empty(), List.of(),
+            Optional.empty(), check));
   }
 }

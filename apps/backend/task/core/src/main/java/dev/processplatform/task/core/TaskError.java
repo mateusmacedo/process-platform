@@ -1,5 +1,6 @@
 package dev.processplatform.task.core;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -34,7 +35,10 @@ public final class TaskError extends RuntimeException {
     CHANGES_CURSOR_EXPIRED("changes_cursor_expired"),
     FILE_TYPE_NOT_ACCEPTED("file_type_not_accepted"),
     TOO_MANY_FILES("too_many_files"),
-    FILE_TOO_LARGE("file_too_large");
+    FILE_TOO_LARGE("file_too_large"),
+    FIELD_CHECK_REFUSED("field_check_refused"),
+    FIELD_CHECK_UNAVAILABLE("field_check_unavailable"),
+    TOO_MANY_CHECKS("too_many_checks");
 
     private final String value;
 
@@ -47,11 +51,41 @@ public final class TaskError extends RuntimeException {
     }
   }
 
+  /** Um campo recusado, com o texto que a tela mostra junto dele. */
+  public record Field(String name, String message) {
+  }
+
   private final Code code;
+  private final transient List<Field> fields;
 
   private TaskError(Code code, String message) {
+    this(code, message, List.of());
+  }
+
+  private TaskError(Code code, String message, List<Field> fields) {
     super(message);
     this.code = Objects.requireNonNull(code, "code");
+    this.fields = List.copyOf(fields);
+  }
+
+  /** Os campos recusados, na ordem do formulário; nunca vazia. */
+  public static TaskError fieldCheckRefused(List<Field> fields) {
+    return new TaskError(Code.FIELD_CHECK_REFUSED, fields.get(0).message(),
+        fields);
+  }
+
+  /** Os campos que exigem resposta e não a tiveram; nunca vazia. */
+  public static TaskError fieldCheckUnavailable(List<Field> fields) {
+    return new TaskError(Code.FIELD_CHECK_UNAVAILABLE,
+        fields.get(0).message(), fields);
+  }
+
+  public static TaskError tooManyChecks(String message) {
+    return new TaskError(Code.TOO_MANY_CHECKS, message);
+  }
+
+  public List<Field> fields() {
+    return fields;
   }
 
   public static TaskError invalidInput(String message) {

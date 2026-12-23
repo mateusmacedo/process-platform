@@ -76,8 +76,17 @@ public class TaskDecisionsResource {
           + " etapa foi resolvida sem ela (task_superseded), o prazo venceu"
           + " (task_expired), a execução está pausada (run_paused), a chave"
           + " de idempotência foi usada em outro pedido"
-          + " (idempotency_key_reused) ou outro pedido mudava a tarefa ao"
-          + " mesmo tempo (conflict)",
+          + " (idempotency_key_reused), outro pedido mudava a tarefa ao mesmo"
+          + " tempo (conflict) ou a API de um campo que exige resposta não"
+          + " respondeu (field_check_unavailable)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "422",
+      description = "A API recusou o valor de um campo (field_check_refused)",
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "429",
+      description = "Limite de conferências atingido (too_many_checks)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST

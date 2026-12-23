@@ -35,6 +35,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.task.core.application.service.ApplyDecisionRejection;
 import dev.processplatform.task.core.application.service.BlockRunTasks;
@@ -400,6 +401,34 @@ class CommandsHandlerTest {
 
     assertEquals(Optional.of(new FileRules(List.of("pdf"), 1000)),
         tasks.get(WORKSPACE, TASK).form().fields().get(2).file());
+  }
+
+  @Test
+  void readsTheCheckOfATextField() throws IOException {
+    ObjectNode body = dispatched("token-1");
+    ((ArrayNode) body.get("fields")).addObject().put("id", "f-cnpj")
+        .put("label", "CNPJ").put("type", "text").put("required", true)
+        .putObject("check").put("connectionId", "c-1")
+        .put("path", "/v1/{valor}").put("message", "não");
+
+    assertEquals(List.of(), failedIn(
+        batch(ofTheRun("task.dispatched.v1", "evt-1", 3, body))));
+
+    assertEquals(
+        Optional.of(new FieldCheck("c-1", "/v1/{valor}", "não", "allow")),
+        tasks.get(WORKSPACE, TASK).form().fields().get(2).check());
+  }
+
+  @Test
+  void refusesACheckWithoutItsMessage() throws IOException {
+    ObjectNode body = dispatched("token-1");
+    ((ArrayNode) body.get("fields")).addObject().put("id", "f-cnpj")
+        .put("label", "CNPJ").put("type", "text").put("required", true)
+        .putObject("check").put("connectionId", "c-1")
+        .put("path", "/v1/{valor}");
+
+    assertEquals(List.of("m-1"), failedIn(
+        batch(ofTheRun("task.dispatched.v1", "evt-1", 3, body))));
   }
 
   @Test

@@ -20,6 +20,7 @@ Hoje o serviço tem a tarefa humana mínima de uma etapa de execução ([ADR 004
 | `POST /v1/workspaces/{workspaceId}/tasks/{taskId}/decisions`             | `tasks:complete`, responder pela tarefa e ela livre ou assumida pela pessoa | Decide a tarefa (`complete`, `choose` ou `raise`, com saídas, valores, nota e exceção) e grava o `task.decided.v1` na mesma transação; decidir assume a tarefa; a exceção não interruptiva deixa a tarefa aberta (o recibo diz `open`); `202` com o recibo e o `Location` da tarefa | `400 invalid_input`, `403 forbidden`, `403 not_assignee`, `404`, `409 task_closed`, `409 task_superseded`, `409 task_expired`, `409 run_paused`, `409 idempotency_key_reused`, `409 conflict` |
 | `POST /v1/workspaces/{workspaceId}/tasks/{taskId}/files`                 | `tasks:complete` e as regras de decidir                                     | Guarda o arquivo de um campo (`{"fieldId","name","content"}` em base64, com `Idempotency-Key`); `201` com o `fileId`, que a decisão manda no campo                                                                                                                                  |
 | `GET /v1/workspaces/{workspaceId}/tasks/{taskId}/files/{fileId}/content` | `tasks:read` e ver a tarefa, ou `executions:read`                           | Baixa o arquivo que está na decisão da tarefa; o enviado e não usado responde `404`                                                                                                                                                                                                 |
+| `POST /v1/workspaces/{workspaceId}/tasks/{taskId}/field-checks`          | `tasks:complete` e as regras de decidir                                     | Confere na API o valor digitado (`{"fieldId","value"}`): `200` com `result` e, na recusa, `message`; `429 too_many_checks` no limite. A decisão confere de novo e recusa com `422 field_check_refused` ou `409 field_check_unavailable`                                             |
 
 - O `taskId` é o da ativação, `<runId>.<activationId>`, com ponto, que nunca pede codificação no caminho.
 - Parâmetro da lista vazio é o mesmo que ausente; os estados são `open`, `blocked` (a execução está pausada), `decided` (à espera do processo), `superseded` (o processo recusou a decisão ou a etapa fechou sem ela), `closed` (a execução terminou) e `expired` (o prazo venceu antes da decisão). As listas são eventuais: a tarefa aberta agora pode demorar um instante a aparecer.
@@ -44,19 +45,21 @@ O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` (o BFF conf
 
 ## Configuração
 
-| Variável                      | Para quê                                                                 |
-| ----------------------------- | ------------------------------------------------------------------------ |
-| `TASK_OIDC_URL`               | Endereço pelo qual o serviço alcança o emissor                           |
-| `TASK_JWT_ISSUER`             | Emissor esperado no `iss` do token                                       |
-| `TASK_JWT_CLIENT_ID`          | `client_id` exigido no token                                             |
-| `TASK_TABLE_NAME`             | Tabela do serviço (SSM `task/table/name`)                                |
-| `TASK_FILES_BUCKET`           | Bucket dos arquivos dos formulários (SSM `task/files-bucket/name`)       |
-| `TASK_S3_PATH_STYLE`          | `true` no Floci, que endereça o bucket por caminho                       |
-| `TASK_ACCESS_URL`             | Endereço do `access`, consultado a cada pedido                           |
-| `LOG_LEVEL`                   | Nível do log (padrão `INFO`)                                             |
+| Variável                                                                   | Para quê                                                                                         |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `TASK_OIDC_URL`                                                            | Endereço pelo qual o serviço alcança o emissor                                                   |
+| `TASK_JWT_ISSUER`                                                          | Emissor esperado no `iss` do token                                                               |
+| `TASK_JWT_CLIENT_ID`                                                       | `client_id` exigido no token                                                                     |
+| `TASK_TABLE_NAME`                                                          | Tabela do serviço (SSM `task/table/name`)                                                        |
+| `TASK_FILES_BUCKET`                                                        | Bucket dos arquivos dos formulários (SSM `task/files-bucket/name`)                               |
+| `TASK_ACTIVITY_WORKER_URL`                                                 | API do `activity-worker` que confere os campos (SSM `activity-worker/api/base-url`)              |
+| `TASK_OAUTH_BASE_URL`, `TASK_MACHINE_CLIENT_ID`, `TASK_MACHINE_SECRET_ARN` | Token de máquina da conferência (SSM `task/cognito-client/*`); o segredo fica no Secrets Manager |
+| `TASK_S3_PATH_STYLE`                                                       | `true` no Floci, que endereça o bucket por caminho                                               |
+| `TASK_ACCESS_URL`                                                          | Endereço do `access`, consultado a cada pedido                                                   |
+| `LOG_LEVEL`                                                                | Nível do log (padrão `INFO`)                                                                     |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Opcional: endereço do Collector (OTLP sobre HTTP); vazio desliga o trace |
 
-A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, o repassa ao `access`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span.
+A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, o repassa ao `access` e ao `activity-worker`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span.
 
 As permissões da pessoa vêm do `GET /me` do `access`, com o `Bearer` dela, a cada pedido ([ADR 0033](../../../docs/adr/0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)), e os papéis dela, ou se a pessoa escolhida na reatribuição participa do workspace, do `GET /workspaces/{workspaceId}/members/{personId}` (a porta `People`; `404` é "não participa"), só quando a resposta depende deles e uma vez por pedido. As duas consultas têm o mesmo prazo (1 s para conectar e 5 s para responder) e cabem nos 29 s da função; a falha do `access` vira `500 internal`. A role da função lê a tarefa e os índices `gsi1`, `gsi2` e `gsi4` (`GetItem`, `Query`) e grava numa `TransactWriteItems` só de `Put` com condição (`PutItem`).
 

@@ -1,26 +1,28 @@
 package dev.processplatform.task.config;
 
 import java.time.Clock;
-
 import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
-import dev.processplatform.task.core.domain.port.out.TaskFiles;
-import dev.processplatform.task.core.domain.port.out.TaskFileContents;
-import dev.processplatform.task.core.application.service.SendTaskFile;
-import dev.processplatform.task.core.application.service.DownloadTaskFile;
 import dev.processplatform.task.core.application.service.AssignTask;
+import dev.processplatform.task.core.application.service.CheckTaskField;
 import dev.processplatform.task.core.application.service.ClaimTask;
 import dev.processplatform.task.core.application.service.DecideTask;
+import dev.processplatform.task.core.application.service.DownloadTaskFile;
+import dev.processplatform.task.core.application.service.FieldChecks;
 import dev.processplatform.task.core.application.service.ListChanges;
 import dev.processplatform.task.core.application.service.ListMyTasks;
 import dev.processplatform.task.core.application.service.ListTaskActivity;
 import dev.processplatform.task.core.application.service.ListTasks;
 import dev.processplatform.task.core.application.service.ReleaseTask;
+import dev.processplatform.task.core.application.service.SendTaskFile;
 import dev.processplatform.task.core.application.service.ViewTask;
 import dev.processplatform.task.core.domain.port.out.Changes;
+import dev.processplatform.task.core.domain.port.out.FieldChecker;
 import dev.processplatform.task.core.domain.port.out.Grants;
 import dev.processplatform.task.core.domain.port.out.People;
 import dev.processplatform.task.core.domain.port.out.TaskActivities;
+import dev.processplatform.task.core.domain.port.out.TaskFileContents;
+import dev.processplatform.task.core.domain.port.out.TaskFiles;
 import dev.processplatform.task.core.domain.port.out.Tasks;
 import dev.processplatform.task.persistence.TableName;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -90,11 +92,24 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
+  FieldChecks fieldChecks(FieldChecker checker) {
+    return new FieldChecks(checker, FieldChecks.DEADLINE);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CheckTaskField checkTaskField(Grants grants, People people, Tasks tasks,
+      Clock clock, FieldChecks checks) {
+    return new CheckTaskField(grants, people, tasks, clock, checks);
+  }
+
+  @Produces
+  @ApplicationScoped
   DecideTask decideTask(Grants grants, People people, Tasks tasks,
       TaskFiles files, TaskFileContents contents, Clock clock,
-      ExpressionEngine expressions) {
+      ExpressionEngine expressions, FieldChecks checks) {
     return new DecideTask(grants, people, tasks, files, contents, clock,
-        expressions);
+        expressions, checks);
   }
 
   @Produces

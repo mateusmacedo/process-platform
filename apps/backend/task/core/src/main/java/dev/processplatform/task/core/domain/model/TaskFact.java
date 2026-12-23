@@ -36,9 +36,23 @@ public sealed interface TaskFact {
   record TaskDecided(Occurrence occurrence, String runId, String activationId,
       String step, String action, List<String> exits,
       Map<String, Object> values, Optional<String> note,
-      Optional<String> exception, Optional<Boolean> interrupting)
+      Optional<String> exception, Optional<Boolean> interrupting,
+      List<String> uncheckedFields)
       implements
         TaskFact {
+
+    public TaskDecided {
+      uncheckedFields = List.copyOf(uncheckedFields);
+    }
+
+    /** A decisão sem campo concluído sem conferência. */
+    public TaskDecided(Occurrence occurrence, String runId,
+        String activationId, String step, String action, List<String> exits,
+        Map<String, Object> values, Optional<String> note,
+        Optional<String> exception, Optional<Boolean> interrupting) {
+      this(occurrence, runId, activationId, step, action, exits, values, note,
+          exception, interrupting, List.of());
+    }
 
     /** A decisão sem a marca da exceção: a conclusão e a escolha. */
     public TaskDecided(Occurrence occurrence, String runId,

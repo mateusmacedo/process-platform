@@ -329,8 +329,38 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
    */
   public Change<HumanTask> decide(TaskDecision decision, Caller caller,
       Authorship by, ExpressionEngine expressions) {
+    return decide(decision, caller, by, expressions, Map.of());
+  }
+
+  /**
+   * A decisão com o veredito de cada campo que a etapa confere numa API
+   * (ADR 0054). Recusa com {@code field_check_refused} o campo recusado e com
+   * {@code field_check_unavailable} o que exige resposta e não a teve.
+   */
+  public Change<HumanTask> decide(TaskDecision decision, Caller caller,
+      Authorship by, ExpressionEngine expressions,
+      Map<String, FieldVerdict> verdicts) {
     requireDecidableBy(caller, by.at());
-    return applied(decision, by, expressions);
+    return applied(decision, by, expressions, verdicts);
+  }
+
+  /**
+   * As recusas de quem não pode decidir agora, inclusive a de execução
+   * pausada.
+   */
+  public void requireAnswerableBy(Caller caller, Instant at) {
+    requireDecidableBy(caller, at);
+    requireNotPaused();
+  }
+
+  /**
+   * Os campos a conferir antes de a decisão valer: depois das mesmas recusas
+   * de {@link #decide}, para não chamar API por uma decisão que não passa.
+   */
+  public List<PendingCheck> checksFor(TaskDecision decision, Caller caller,
+      Instant at, ExpressionEngine expressions) {
+    requireAnswerableBy(caller, at);
+    return form.pendingChecks(form.accept(decision, expressions));
   }
 
   /**
@@ -345,7 +375,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
       ExpressionEngine expressions) {
     requireActionable();
     requireNotDue(by.at());
-    return applied(decision, by, expressions);
+    return applied(decision, by, expressions, Map.of());
   }
 
   /**
@@ -493,10 +523,12 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
    * valor de um campo oculto não fica no registro nem no evento (ADR 0019).
    */
   private Change<HumanTask> applied(TaskDecision requested, Authorship by,
-      ExpressionEngine expressions) {
+      ExpressionEngine expressions, Map<String, FieldVerdict> verdicts) {
     requireNotPaused();
     TaskDecision decision = form.accept(requested, expressions);
-    Decided made = new Decided(decision, by.actor(), by.at());
+    List<String> unchecked = FieldVerdicts
+        .unchecked(form.pendingChecks(decision), verdicts);
+    Decided made = new Decided(decision, by.actor(), by.at(), unchecked);
     boolean endsStep = form.endsStep(decision);
     Optional<Boolean> interrupting = Optional.empty();
     if (decision.action() == TaskDecision.Action.RAISE) {
@@ -505,7 +537,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     TaskDecided fact = new TaskDecided(occurrence(by), run.value(),
         activation.value(), step, decision.action().value(), decision.exits(),
         decision.values(), decision.note(), decision.exception(),
-        interrupting);
+        interrupting, unchecked);
     TaskState next = endsStep ? TaskState.DECIDED : TaskState.OPEN;
     return Change.of(with(next, runPause, Optional.of(made), Optional.empty())
         .handledBy(assignee, claimOf(by)), fact);
