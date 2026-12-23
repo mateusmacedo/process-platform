@@ -284,6 +284,10 @@ describe('TaskDecisionDialog com regra de exibição', () => {
     return rendered;
   }
 
+  afterEach(() => {
+    rulesLoad.stall = undefined;
+  });
+
   it('mostra o campo conforme a resposta e devolve o que foi digitado quando ele reaparece', async () => {
     const { dialog } = await renderReady();
     expect(within(dialog).queryByLabelText('CNPJ')).toBeNull();
@@ -317,10 +321,6 @@ describe('TaskDecisionDialog com regra de exibição', () => {
 
     await waitFor(() => expect(onDecided).toHaveBeenCalled());
     expect(tasks.decisions[0].values).toEqual({ 'f-1': 'PF' });
-  });
-
-  afterEach(() => {
-    rulesLoad.stall = undefined;
   });
 
   it('segura a conclusão enquanto as regras carregam', async () => {

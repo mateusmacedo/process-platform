@@ -381,17 +381,26 @@ describe('IncidentResolutionDialog', () => {
 });
 
 describe('IncidentResolutionDialog com regra de exibição', () => {
-  it('confirma o resultado sem cobrar nem enviar o campo oculto, que volta com o valor', async () => {
-    const incident = fakeIncident({
-      stepName: 'Cadastrar',
-      allowedResolutions: ['confirm'],
-      fields: CONDITIONAL_FIELDS,
-    });
-    const { runs, onResolved, dialog } = await renderDialog(incident);
-    const sent = vi.spyOn(runs, 'resolveIncident');
-    const confirm = within(dialog).getByRole('button', {
+  const incident = fakeIncident({
+    stepName: 'Cadastrar',
+    allowedResolutions: ['confirm'],
+    fields: CONDITIONAL_FIELDS,
+  });
+
+  function confirmButton(dialog: HTMLElement): HTMLButtonElement {
+    return within(dialog).getByRole('button', {
       name: 'Confirmar resultado',
     }) as HTMLButtonElement;
+  }
+
+  afterEach(() => {
+    rulesLoad.stall = undefined;
+  });
+
+  it('confirma o resultado sem cobrar nem enviar o campo oculto, que volta com o valor', async () => {
+    const { runs, onResolved, dialog } = await renderDialog(incident);
+    const sent = vi.spyOn(runs, 'resolveIncident');
+    const confirm = confirmButton(dialog);
     await waitFor(() => expect(confirm.disabled).toBe(false));
     const choose = (value: string) =>
       fireEvent.change(within(dialog).getByLabelText('Tipo'), {
@@ -413,22 +422,6 @@ describe('IncidentResolutionDialog com regra de exibição', () => {
 
     await waitFor(() => expect(onResolved).toHaveBeenCalled());
     expect(sent.mock.calls[0][0].values).toEqual({ 'f-1': 'PF' });
-  });
-
-  const incident = fakeIncident({
-    stepName: 'Cadastrar',
-    allowedResolutions: ['confirm'],
-    fields: CONDITIONAL_FIELDS,
-  });
-
-  function confirmButton(dialog: HTMLElement): HTMLButtonElement {
-    return within(dialog).getByRole('button', {
-      name: 'Confirmar resultado',
-    }) as HTMLButtonElement;
-  }
-
-  afterEach(() => {
-    rulesLoad.stall = undefined;
   });
 
   it('segura a confirmação enquanto as regras carregam', async () => {

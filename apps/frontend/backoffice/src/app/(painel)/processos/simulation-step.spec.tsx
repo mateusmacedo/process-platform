@@ -411,6 +411,10 @@ describe('SimulationStep com regra de exibição', () => {
     fireEvent.change(screen.getByLabelText('Tipo'), { target: { value } });
   }
 
+  afterEach(() => {
+    rulesLoad.stall = undefined;
+  });
+
   it('mostra o campo conforme a resposta e não envia o que está oculto', async () => {
     const onAct = renderStep(openStep({ fields: CONDITIONAL_FIELDS }));
     await waitFor(() => expect(button('Concluir').disabled).toBe(false));
@@ -431,10 +435,6 @@ describe('SimulationStep com regra de exibição', () => {
     expect(onAct).toHaveBeenCalledWith(
       expect.objectContaining({ values: { 'f-1': 'PF' } }),
     );
-  });
-
-  afterEach(() => {
-    rulesLoad.stall = undefined;
   });
 
   it('segura a conclusão enquanto as regras carregam', () => {
