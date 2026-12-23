@@ -113,7 +113,7 @@ final class DocumentValues {
   /** O que o campo de arquivo aceita; nos demais tipos não é lido. */
   private static Optional<FileRules> fileRules(String type, JsonNode json,
       DocumentPath path) {
-    if (!StepField.FILE.equals(type) || DocumentPath.isAbsent(json)) {
+    if (!StepField.FILE_TYPE.equals(type) || DocumentPath.isAbsent(json)) {
       return Optional.empty();
     }
     JsonNode file = path.object(json);

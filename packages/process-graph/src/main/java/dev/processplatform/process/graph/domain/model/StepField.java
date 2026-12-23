@@ -34,10 +34,10 @@ public record StepField(String id, String label, String type,
   public static final String CHOICE = "choice";
   public static final String LIST = "list";
   public static final String GROUP = "group";
-  public static final String FILE = "file";
+  public static final String FILE_TYPE = "file";
   private static final String NUMBER = "number";
   public static final Set<String> TYPES = Set.of(TEXT, "long-text",
-      NUMBER, "date", CHOICE, "checkbox", LIST, GROUP, FILE);
+      NUMBER, "date", CHOICE, "checkbox", LIST, GROUP, FILE_TYPE);
   public static final Set<String> SUBFIELD_TYPES = Set.of(TEXT, NUMBER,
       "date", CHOICE, "checkbox");
   public static final Set<String> ITEM_TYPES = Set.of(TEXT, NUMBER,
@@ -62,7 +62,7 @@ public record StepField(String id, String label, String type,
     options = options == null ? null : List.copyOf(options);
     visibleWhen = Names.isBlank(visibleWhen) ? null : visibleWhen;
     fields = GROUP.equals(type) && fields != null ? List.copyOf(fields) : null;
-    file = FILE.equals(type) ? file : null;
+    file = FILE_TYPE.equals(type) ? file : null;
   }
 
   /** O campo que não é de arquivo. */
@@ -146,7 +146,7 @@ public record StepField(String id, String label, String type,
   }
 
   public boolean isFile() {
-    return FILE.equals(type);
+    return FILE_TYPE.equals(type);
   }
 
   /** Campo de arquivo sem tipo conhecido ou com o tamanho fora do limite. */
