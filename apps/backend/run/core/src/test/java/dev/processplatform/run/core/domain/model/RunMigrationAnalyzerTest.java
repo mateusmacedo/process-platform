@@ -405,6 +405,27 @@ class RunMigrationAnalyzerTest {
   }
 
   @Test
+  void theUncheckedFieldsFollowTheDataToTheTargetStep() {
+    StepStates states = new StepStates(Map.of(), List.of(), Map.of(
+        "e", new StepStates.StepData(Map.of("documento", "1"),
+            Optional.empty(), Optional.empty(), Map.of(),
+            List.of("documento")),
+        "t1", new StepStates.StepData(Map.of("x", 1), Optional.empty(),
+            Optional.empty(), Map.of()),
+        "ghost", new StepStates.StepData(Map.of("cep", "2"), Optional.empty(),
+            Optional.empty(), Map.of(), List.of("cep"))),
+        Map.of());
+    ProcessRun run = run(Lifecycle.PAUSED,
+        List.of(waiting("token-1", "t1", Waiting.PERSON)), Optional.of(states),
+        Optional.empty(), List.of(), Optional.empty());
+    RunMigrationVerdict.Migratable migratable = (RunMigrationVerdict.Migratable) analyze(
+        analyzer(ACCEPTS_DATA), run,
+        planFor(Map.of("t1", "t1", "e", "e")), HUMAN_TASK, HUMAN_TASK);
+    assertEquals(Map.of("e", List.of("documento")),
+        migratable.entry().uncheckedFields());
+  }
+
+  @Test
   void anExitWithoutItsStepIsDroppedWithAWarning() {
     StepStates states = new StepStates(Map.of(), List.of("semdoispontos"),
         Map.of(), Map.of());

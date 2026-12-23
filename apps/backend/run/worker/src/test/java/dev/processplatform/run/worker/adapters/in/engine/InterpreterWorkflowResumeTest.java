@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
+import dev.processplatform.process.graph.domain.model.RunStepData;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
@@ -62,6 +63,27 @@ class InterpreterWorkflowResumeTest {
       TimerStarted started = assertInstanceOf(TimerStarted.class,
           rig.activities().nextProjection().effects().get(0));
       assertEquals(DUE.toString(), started.dueAt());
+    }
+  }
+
+  @Test
+  void aResumedExecutionKeepsWhichFieldsWereNotChecked() {
+    try (WorkflowRig rig = WorkflowRig.of(around(task("t")))) {
+      RunStepData order = new RunStepData(
+          Map.of("documento", "1", "cep", "2"), null, null, Map.of());
+      ResumeEntry entry = new ResumeEntry("t", "token-1", 2, List.of(),
+          Map.of("pedido", order), Map.of(), null, null, null,
+          Map.of("pedido", List.of("documento")));
+
+      RunWorkflow workflow = startResumed(rig, "r-5", entry);
+      Projection opened = rig.activities().nextProjection();
+      workflow.decide(InterpreterWorkflowTest.complete("e-2", "token-1", "t"));
+      Projection last = rig.activities().nextProjection();
+
+      assertEquals(List.of("documento"),
+          opened.steps().data().get("pedido").uncheckedFields());
+      assertEquals(List.of("documento"),
+          last.steps().data().get("pedido").uncheckedFields());
     }
   }
 
