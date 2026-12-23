@@ -302,3 +302,123 @@ Escolha errada, corrigida pelo mantenedor. O que vale é a opção 1, na entrada
 - **Escolhida**: 2, só para os PRs desta entrega.
 - **Por quê**: a meta é a instrução mais recente e mais específica do mantenedor.
 - **Fonte**: meta da sessão, 22/12 22:50; `.agents/rules/github-tracking.md`.
+
+## Parte 2: campos condicionais (#113)
+
+Todas as escolhas abaixo são do assistente, pelo caminho recomendado, como pede a linha de 22:50 da tabela do mantenedor.
+
+### 12.10 (22/12 23:15): começar enquanto a #112 espera a fila
+
+- **Questão**: a parte 2 depende da #112, que está na fila da análise do Sonar e do CI.
+- **Opções**: 1) esperar o merge: a branch nasce da `main`; perde o tempo da fila, dividida com outra sessão. 2) abrir a worktree da ponta da branch da #112 e, depois do merge, refazer a base com `git rebase --onto origin/main`: ganha o levantamento e o desenho; a branch ainda não foi enviada, então o rebase não pede force push.
+- **Escolhida**: 2.
+- **Por quê**: levantamento e desenho não dependem do merge, e a branch fica com a `main` como base antes do primeiro push.
+- **Fonte**: `.agents/rules/github-tracking.md`; regra do mantenedor de não ficar parado esperando.
+
+### 12.10 (22/12 23:15): quem levanta
+
+- **Questão**: refazer o levantamento contra o código atual.
+- **Opções**: 1) ler tudo no contexto principal; 2) dois leitores em paralelo, somente leitura, um no backend e um no painel, com `arquivo:linha` em cada afirmação, e os ADRs no contexto principal.
+- **Escolhida**: 2.
+- **Por quê**: os dois lados não se cruzam, e o contexto principal fica para o desenho.
+- **Fonte**: retornos dos dois leitores, 23:22 e 23:25.
+
+### 12.10 (22/12 23:29): como a regra cita as respostas do formulário
+
+- **Questão**: o dialeto só tem as raízes `etapas` e `entrada`, e o campo ainda não tem valor gravado quando a regra roda.
+- **Opções**: 1) `etapas.<bloco>.<dado>`, igual às outras expressões: nenhum nome novo; perde, porque diria que o valor já foi gravado e, no laço, leria a resposta da volta anterior. 2) uma raiz nova, `formulario.<chave>`: diz de onde o valor vem; pede a raiz no `Scope`, no motor, nas mensagens e nos casos de conformidade.
+- **Escolhida**: 2. `formulario` só existe na regra de exibição; nas demais expressões continua a ser um dado desconhecido.
+- **Por quê**: resposta em andamento e dado gravado são coisas diferentes, e o nome separa as duas.
+- **Fonte**: `ExpressionEngine.java`, `Scope`; ADR 0019, "Regras do dialeto".
+
+### 12.10 (22/12 23:29): o que a regra pode ler
+
+- **Questão**: só os campos do próprio formulário, ou também as etapas anteriores? E em que ordem?
+- **Opções**: 1) etapas anteriores também: mais poder; perde, porque a tarefa não recebe esses dados e passaria a levá-los ao navegador de quem talvez não possa vê-los. 2) qualquer campo do mesmo formulário: precisa detectar círculo (A depende de B, que depende de A). 3) só os campos que vêm **antes** no mesmo formulário: não existe círculo, e uma passada na ordem da lista resolve tudo.
+- **Escolhida**: 3. Citar um campo que vem depois, ou o próprio campo, é problema apontado na validação e impede publicar.
+- **Por quê**: é como a pessoa lê o formulário, de cima para baixo, e o mesmo laço simples serve ao Java e ao TypeScript. Quem precisa de um dado de outra etapa pode trazê-lo no valor inicial de um campo anterior.
+- **Fonte**: `task.dispatched.v1.json`, que não leva dados de outras etapas; `RunFieldValues.check`, que já percorre os campos na ordem.
+
+### 12.10 (22/12 23:29): quando a regra não dá para calcular
+
+- **Questão**: o que acontece com o campo quando a regra lê uma resposta ainda vazia, de um campo oculto ou de tipo que não combina.
+- **Opções**: 1) mostrar o campo: nada some por engano; perde, porque todo campo condicional apareceria no formulário em branco. 2) ocultar em qualquer falha ou resultado que não seja verdadeiro. 3) ocultar quando falta a resposta e mostrar nos outros erros: pede que os dois motores classifiquem o erro do mesmo jeito, pela mensagem da biblioteca.
+- **Escolhida**: 2. A resposta de um campo oculto conta como ausente. A caixa não marcada conta como `false`.
+- **Por quê**: é uma regra só, igual nos dois lados, e "ainda não respondeu" é o caso comum. O erro de escrita e o campo que não existe já são barrados antes de publicar.
+- **Fonte**: `field-validation.ts:46-48` e `RunFieldValues.readCheckbox`, que tratam a caixa sem toque de jeitos diferentes hoje.
+
+### 12.10 (22/12 23:29): quem confere no backend
+
+- **Questão**: o `task` hoje só confere se o obrigatório veio; tipo e opções são do interpretador, que devolve a tarefa se recusar.
+- **Opções**: 1) só o interpretador avalia: o `task` não ganha dependência; perde, porque o valor oculto ficaria gravado na tarefa e no evento, e a falta de um obrigatório visível só apareceria depois, com a tarefa devolvida. 2) o `task` avalia ao concluir e o interpretador avalia de novo, com o mesmo código da lib `process-graph`.
+- **Escolhida**: 2, com o limite de iterações e de tamanho que o `board` já usa.
+- **Por quê**: o critério de aceite pede recusar e descartar, e a pessoa recebe a resposta na hora. O `board` já usa a mesma lib do mesmo jeito.
+- **Fonte**: `TaskForm.check`, `RunFieldValues.check`, `board/build.gradle`; issue #113.
+
+### 12.10 (22/12 23:29): como a tarefa liga a regra ao campo
+
+- **Questão**: a regra cita a chave, e o formulário que chega à tarefa só tem o `id`.
+- **Opções**: 1) trocar chave por id dentro da expressão ao despachar: nenhum campo novo no contrato; perde, porque reescrever expressão é frágil. 2) levar `key` em todo campo: simples; perde, porque muda o corpo dos formulários já publicados e o resumo das execuções abertas. 3) levar `key` e `visibleWhen` só nos formulários que têm alguma regra.
+- **Escolhida**: 3.
+- **Por quê**: versão publicada sem regra continua gerando exatamente o mesmo evento, que é o critério "continuam rodando como estão".
+- **Fonte**: `RecordedHistoriesReplayTest`, que compara a projeção das execuções gravadas.
+
+### 12.10 (22/12 23:29): versão da semântica e do catálogo
+
+- **Questão**: a propriedade nova pede subir a semântica (3) ou o catálogo (5)?
+- **Opções**: 1) subir a semântica: separa versões novas e antigas; perde, porque nenhum comportamento antigo muda. 2) não subir nenhuma das duas, e gravar a regra no desenho e no resumo só quando existe.
+- **Escolhida**: 2.
+- **Por quê**: a semântica muda quando o mesmo desenho passa a se comportar de outro jeito, e o catálogo descreve os tipos de bloco. Desenho antigo não tem regra, e o resumo dele não muda.
+- **Fonte**: `Semantics.java`, `NodeTypes.java`, `CanonicalGraph.stepField`; ADR 0043.
+
+### 12.10 (22/12 23:29): obrigatório que depende de outra resposta
+
+- **Questão**: entra nesta parte?
+- **Opções**: 1) entra, com uma segunda expressão por campo; 2) fica fora.
+- **Escolhida**: 2.
+- **Por quê**: não está na issue #113. Um campo com regra de exibição e marcado como obrigatório já cobre "obrigatório só quando aparece".
+- **Fonte**: issue #113.
+
+### 12.10 (22/12 23:37): em que blocos a regra vale
+
+- **Questão**: os blocos com campos são a tarefa humana, a aprovação, a etapa e o "para cada"; a atividade automática tem campos de resultado, preenchidos pelo worker em Go.
+- **Opções**: 1) só na tarefa humana; 2) em todo bloco em que uma pessoa preenche campos (`NodeType.hasStepFields`), inclusive cada item do "para cada"; 3) também no resultado da atividade automática, o que levaria o CEL ao worker em Go.
+- **Escolhida**: 2.
+- **Por quê**: é o mesmo formulário nos quatro blocos, e o item sem valor do "para cada" já vira `null` hoje, como o de um campo opcional vazio. O resultado da atividade não é formulário, e a 3 aciona o gatilho de revisão do ADR 0019.
+- **Fonte**: `NodeType.hasStepFields`, `RunCollections.resultOf`; ADR 0019, "Gatilho de revisão".
+
+### 12.10 (22/12 23:37): todos os lugares que cobram obrigatório
+
+- **Questão**: o campo oculto não pode ser cobrado em nenhum caminho, e não só na conclusão da tarefa.
+- **Escolhida**: a conferência passa por um ponto só, `RunFieldValues.check` com o motor de expressões, usado por concluir, escolher, confirmar incidente, simular e migrar; o `task` usa a mesma função antes do `missingField`, na API e no consumidor (que conclui pela mão do cartão filho). No painel, `validateValues` é o ponto único, e a simulação passa a tirar os ocultos do que envia.
+- **Opções**: a alternativa era cada caminho decidir se filtra, e o que ficasse de fora travaria a migração com `data_missing` ou recusaria a tarefa do cartão filho.
+- **Por quê**: um ponto só não deixa caminho esquecido.
+- **Fonte**: `RunActions:31` e `94`, `RunMigrationData:51`, `Incidents:217`, `HumanTask.completeForChild`; revisão do desenho, 23:31.
+
+### 12.10 (22/12 23:37): como provar que Java e TypeScript concordam
+
+- **Questão**: o risco de divergência está em como cada lado lê o valor cru (número como texto, texto em branco, caixa sem toque, lista vazia), e não só no CEL.
+- **Opções**: 1) casos só da expressão, em `expression-cases.json`; 2) um arquivo novo, `form-visibility-cases.json`, da entrada crua até os campos visíveis e os valores mantidos, rodado pelos dois lados.
+- **Escolhida**: 2.
+- **Por quê**: a pessoa vê o resultado da passada inteira, e é ela que precisa bater.
+- **Fonte**: revisão do desenho, 23:31.
+
+### 12.10 (22/12 23:37): o que a tela faz com a chave, a ordem e o valor de quem reaparece
+
+- **Questão**: três comportamentos da tela que a regra cria.
+- **Escolhida**: montar a regra pelo menu grava a chave do campo citado, no mesmo passo do desfazer; mover um campo citado para baixo deixa a regra inválida, o cartão aponta na hora e a validação do serviço confirma; o que a pessoa digitou, ou o valor inicial, volta quando o campo reaparece, e nunca é enviado enquanto ele está oculto.
+- **Opções**: gravar a chave em dois passos do desfazer, como faz o montador da condição do ramo; impedir o movimento que quebra a regra; limpar o valor ao ocultar.
+- **Por quê**: um clique é um passo; impedir o arraste sem explicar parece defeito; limpar castiga quem marca uma opção por engano e volta atrás.
+- **Fonte**: `block-properties.tsx:71-94`; relatório da parte 1, regra das chaves.
+
+### 12.10 (22/12 23:37): a etapa seguinte que lê um campo que pode ficar oculto
+
+- **Questão**: a expressão de uma etapa seguinte pode ler um campo que não foi preenchido. A validação avisa?
+- **Opções**: 1) aviso novo na validação; 2) nada novo.
+- **Escolhida**: 2.
+- **Por quê**: é o mesmo caso do campo opcional vazio, que hoje não gera aviso, e o ADR 0019 já define o que acontece: sem o dado, a escolha fica com uma pessoa. Avisar só no condicional trataria dois casos iguais de jeitos diferentes.
+- **Fonte**: ADR 0019, "Quando uma regra não decide"; `DataRules`.
+
+### 12.10 (22/12 23:37): nota sobre os horários
+
+As duas primeiras entradas da parte 2 trazem 23:15, a hora da escolha, e foram gravadas às 23:29, depois de criada a worktree que tem este relatório.

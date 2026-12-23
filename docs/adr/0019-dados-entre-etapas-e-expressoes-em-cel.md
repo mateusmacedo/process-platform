@@ -1,6 +1,6 @@
 # ADR 0019: Dados entre etapas e expressões em CEL
 
-- **Status**: Aceito; revisto em 11/12/2026, na entrega 03: as expressões são conferidas e avaliadas só no backend, e o painel deixou de ter o adaptador CEL. Ampliado pelo [ADR 0041](./0041-listas-laco-declarado-e-para-cada.md): campo de lista, listas nas expressões e o resultado do "para cada".
+- **Status**: Aceito; revisto em 11/12/2026, na entrega 03: as expressões são conferidas e avaliadas só no backend, e o painel deixou de ter o adaptador CEL. Ampliado pelo [ADR 0041](./0041-listas-laco-declarado-e-para-cada.md): campo de lista, listas nas expressões e o resultado do "para cada". Revisto em 22/12/2026, na entrega 12: a regra de exibição de um campo, e só ela, é avaliada também no painel.
 - **Data**: 2026-11-28
 
 ## Contexto
@@ -17,11 +17,11 @@ A linguagem das expressões precisa rodar no backend, que no repositório tem se
 
 **Etapas e campos têm uma chave estável.** A expressão lê `etapas.<chave do bloco>.<chave do dado>`. A chave é a escrita no editor ou, sem ela, a sugerida pelo nome (sem acento, em minúsculas, com `_`). O roteiro publicado leva a chave já resolvida. Toda etapa que escolhe um caminho oferece `saida`, e a aprovação oferece também `parecer`; por isso um campo não pode usar essas duas chaves.
 
-**As expressões são escritas em CEL (Common Expression Language).** Quem confere e avalia é o backend: o painel guarda a expressão como texto no desenho e mostra os problemas que a validação do `process` aponta, sem biblioteca de CEL no navegador. A porta `ExpressionEngine` mora na lib `process-graph`, ao lado do interpretador, e o adaptador `CelExpressionEngine` na lib `process-cel` (pacote `dev.processplatform.process.cel`), com `dev.cel:cel` 0.13.1, usados pelo `process` na simulação e pelo `run` na execução, a implementação de referência do CEL em Java. A linguagem não tem laço nem acesso ao ambiente.
+**As expressões são escritas em CEL (Common Expression Language).** Quem confere e avalia é o backend: o painel guarda a expressão como texto no desenho e mostra os problemas que a validação do `process` aponta. A única expressão que o painel avalia é a regra de exibição de um campo, descrita abaixo. A porta `ExpressionEngine` mora na lib `process-graph`, ao lado do interpretador, e o adaptador `CelExpressionEngine` na lib `process-cel` (pacote `dev.processplatform.process.cel`), com `dev.cel:cel` 0.13.1, usados pelo `process` na simulação e pelo `run` na execução, a implementação de referência do CEL em Java. A linguagem não tem laço nem acesso ao ambiente.
 
 Regras do dialeto, que o adaptador aplica:
 
-- Só existem os grupos `etapas` e, dentro de um subprocesso, `entrada`.
+- Só existem os grupos `etapas` e, dentro de um subprocesso, `entrada`. A regra de exibição de um campo lê só o grupo `formulario`, que não existe nas outras expressões.
 - Todo número inteiro escrito na expressão é tratado como decimal. Os números dos campos são decimais, e o CEL não mistura inteiro com decimal numa conta: sem essa regra, `valor * 2` falharia.
 - Data é texto `AAAA-MM-DD` e compara como texto.
 
@@ -31,7 +31,18 @@ Regras do dialeto, que o adaptador aplica:
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | Decisão e decisão inclusiva | Com "Decidir sozinho pelas condições" marcado, o motor segue pelo ramo cuja condição for atendida                      |
 | Campo de uma etapa          | Calcula o valor com que o campo começa; a pessoa pode alterar                                                          |
+| Exibição de um campo        | Diz se o campo aparece, conforme o que a pessoa já respondeu no mesmo formulário                                       |
 | Subprocesso                 | Entradas calculadas com os dados do canvas de fora; saídas calculadas com os de dentro e lidas fora como dado do bloco |
+
+**Um campo pode ter uma regra de exibição (`visibleWhen`).** Ela vale nos blocos em que uma pessoa preenche campos e lê as respostas em andamento como `formulario.<chave do campo>`, que ainda não são dados gravados de uma etapa:
+
+- A regra só lê campos que vêm **antes** dela no mesmo formulário. Não existe círculo, e uma passada na ordem da lista resolve todos os campos. A validação aponta a regra que cita o próprio campo, um campo posterior ou um que não existe, e o processo não publica.
+- O campo aparece só quando a regra resulta em verdadeiro. Resposta que falta, resultado de outro tipo ou erro de cálculo ocultam o campo. A resposta de um campo oculto conta como ausente, e a caixa não marcada conta como falso.
+- Campo oculto não é cobrado, mesmo obrigatório, e o valor dele não é gravado. Valor enviado para um campo oculto é descartado, sem recusa.
+- Quem confere é o backend: o `task` ao concluir a tarefa e o interpretador ao receber a decisão, com o mesmo código da `process-graph`. O interpretador é o mesmo na execução, na simulação, na resolução de um incidente e na migração entre versões.
+- O painel avalia a mesma regra enquanto a pessoa preenche, com `@bufbuild/cel` atrás de uma porta em `src/shared/process`. Uma ida ao servidor a cada tecla deixaria o campo aparecer com atraso, e o resultado do painel nunca substitui a conferência do backend.
+- A regra não lê etapas anteriores: esses dados não vão para a tarefa, e levá-los poria no navegador o que a pessoa talvez não possa ver. Quem precisa de um deles o traz pelo valor inicial de um campo anterior.
+- O formulário leva a chave dos campos e a regra no `task.dispatched.v1` só quando tem alguma regra. O desenho e o resumo da versão também só ganham a propriedade quando ela existe, e o que já foi publicado segue igual, sem mudar a semântica nem o catálogo.
 
 **Quando uma regra não decide, a escolha fica com uma pessoa.** Se nenhuma condição é atendida e não há caminho padrão, ou se uma condição não pode ser calculada, a ficha para na decisão, e o motivo vai para a trilha. Seguir por um caminho qualquer esconderia o erro; travar pararia o processo.
 
@@ -47,11 +58,13 @@ Alternativas que ficaram de fora:
 
 ## Consequências
 
-- **Ganhos**: decisão automática, valor inicial e subprocesso com entradas e saídas, com uma implementação só da linguagem, no backend. Na execução, o valor inicial calculado chega à tarefa no `task.dispatched.v1` (`initialValues`) e preenche a janela de decisão, e os dados das etapas voltam no `GET .../runs/{runId}` (`data`), que a seção do cartão lista. O editor mostra o erro de escrita e o dado que não existe, que a validação do `process` aponta, antes de publicar.
+- **Ganhos**: decisão automática, valor inicial, exibição de campo conforme a resposta e subprocesso com entradas e saídas. Na execução, o valor inicial calculado chega à tarefa no `task.dispatched.v1` (`initialValues`) e preenche a janela de decisão, e os dados das etapas voltam no `GET .../runs/{runId}` (`data`), que a seção do cartão lista. O editor mostra o erro de escrita e o dado que não existe, que a validação do `process` aponta, antes de publicar.
 - **Custos e riscos**:
   - O adaptador não confere tipos antes de calcular: o `check` confere só a escrita e lista os dados lidos, e o tipo que não combina aparece quando a expressão roda.
   - O adaptador do Java usa a `dev.cel:cel` 0.13.1 porque a 0.14 e a 0.15 falham na carga com `ProtobufRuntimeVersionException` contra o protobuf 4.35.0 que o BOM do Quarkus 3.40 impõe; subir o Quarkus pede conferir se a versão nova da biblioteca volta a carregar. A biblioteca traz o protobuf, o Guava, o RE2/J e o runtime do ANTLR como dependências.
   - `has(etapas.x.dado)` devolve falso para valor nulo nessa biblioteca, diferente da especificação. Como campo vazio fica ausente, o caso não ocorre.
   - Os casos de `packages/contracts/conformance/expression-cases.json` (a expressão, os dados e o resultado esperado) são rodados pelo JUnit contra o adaptador do Java. O Go entra na mesma conferência quando um worker avaliar expressões.
+  - A regra de exibição tem duas implementações, em Java e em TypeScript. Os casos de `packages/contracts/conformance/form-visibility-cases.json` vão das respostas cruas aos campos visíveis e aos valores mantidos, e os dois lados rodam todos, porque o risco de divergência está na leitura dos valores, e não só na linguagem.
+  - O painel volta a ter uma biblioteca de CEL, carregada só quando o formulário tem regra.
   - Renomear um bloco ou campo sem chave escrita muda a chave sugerida. O editor aponta a expressão que ficou sem o dado; escolher o dado no construtor ou copiá-lo de "Dados disponíveis" grava a chave e evita isso.
 - **Gatilho de revisão**: o primeiro worker em Go que avaliar expressões (com os casos de conformidade para as duas implementações), ou a necessidade de listas e datas com fuso nas expressões.

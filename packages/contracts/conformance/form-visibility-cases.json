@@ -1,0 +1,1012 @@
+{
+  "description": "Casos de conformidade da regra de exibição de um campo (visibleWhen, ADR 0019). O backend, em Java, e o painel, em TypeScript, rodam todos e precisam chegar ao mesmo resultado. Cada caso traz os campos do formulário, na ordem, e o que a pessoa preencheu, pelo id do campo e como a tela os guarda (número e item de lista como texto). Em result, visible traz os ids dos campos que aparecem, values os valores mantidos, pela chave do campo (ou pelo id, sem chave), e missing e invalid os rótulos dos campos cobrados e dos recusados. Campo oculto não entra em nenhum dos três últimos.",
+  "cases": [
+    {
+      "name": "campo sem regra aparece sempre",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        }
+      ],
+      "values": {},
+      "result": {
+        "visible": ["tipo"],
+        "values": {},
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "regra em branco conta como sem regra",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome",
+          "visibleWhen": "  "
+        }
+      ],
+      "values": {
+        "nome": "Ana"
+      },
+      "result": {
+        "visible": ["nome"],
+        "values": {
+          "nome": "Ana"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a resposta que atende à regra mostra o campo",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "cnpj",
+          "label": "CNPJ",
+          "type": "text",
+          "required": false,
+          "key": "cnpj",
+          "visibleWhen": "formulario.tipo == \"PJ\""
+        }
+      ],
+      "values": {
+        "tipo": "PJ",
+        "cnpj": "11222333000181"
+      },
+      "result": {
+        "visible": ["tipo", "cnpj"],
+        "values": {
+          "tipo": "PJ",
+          "cnpj": "11222333000181"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a resposta que não atende oculta o campo e descarta o valor dele",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "cnpj",
+          "label": "CNPJ",
+          "type": "text",
+          "required": false,
+          "key": "cnpj",
+          "visibleWhen": "formulario.tipo == \"PJ\""
+        }
+      ],
+      "values": {
+        "tipo": "PF",
+        "cnpj": "11222333000181"
+      },
+      "result": {
+        "visible": ["tipo"],
+        "values": {
+          "tipo": "PF"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "sem a resposta, o campo fica oculto",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "cnpj",
+          "label": "CNPJ",
+          "type": "text",
+          "required": false,
+          "key": "cnpj",
+          "visibleWhen": "formulario.tipo == \"PJ\""
+        }
+      ],
+      "values": {
+        "cnpj": "11222333000181"
+      },
+      "result": {
+        "visible": ["tipo"],
+        "values": {},
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "sem a resposta, a regra de diferença também oculta",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "cpf",
+          "label": "CPF",
+          "type": "text",
+          "required": false,
+          "key": "cpf",
+          "visibleWhen": "formulario.tipo != \"PJ\""
+        }
+      ],
+      "values": {},
+      "result": {
+        "visible": ["tipo"],
+        "values": {},
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "obrigatório oculto não é cobrado",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "cnpj",
+          "label": "CNPJ",
+          "type": "text",
+          "required": true,
+          "key": "cnpj",
+          "visibleWhen": "formulario.tipo == \"PJ\""
+        }
+      ],
+      "values": {
+        "tipo": "PF"
+      },
+      "result": {
+        "visible": ["tipo"],
+        "values": {
+          "tipo": "PF"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "obrigatório visível sem valor é cobrado",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "cnpj",
+          "label": "CNPJ",
+          "type": "text",
+          "required": true,
+          "key": "cnpj",
+          "visibleWhen": "formulario.tipo == \"PJ\""
+        }
+      ],
+      "values": {
+        "tipo": "PJ"
+      },
+      "result": {
+        "visible": ["tipo", "cnpj"],
+        "values": {
+          "tipo": "PJ"
+        },
+        "missing": ["CNPJ"],
+        "invalid": []
+      }
+    },
+    {
+      "name": "o texto é lido sem os espaços das pontas",
+      "fields": [
+        {
+          "id": "setor",
+          "label": "Setor",
+          "type": "text",
+          "required": false,
+          "key": "setor"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.setor == \"Compras\""
+        }
+      ],
+      "values": {
+        "setor": "  Compras "
+      },
+      "result": {
+        "visible": ["setor", "motivo"],
+        "values": {
+          "setor": "Compras"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "texto só com espaços conta como sem resposta",
+      "fields": [
+        {
+          "id": "setor",
+          "label": "Setor",
+          "type": "text",
+          "required": false,
+          "key": "setor"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.setor != \"Compras\""
+        }
+      ],
+      "values": {
+        "setor": "   "
+      },
+      "result": {
+        "visible": ["setor"],
+        "values": {},
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "o número escrito como texto compara como número",
+      "fields": [
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.valor > 1000"
+        }
+      ],
+      "values": {
+        "valor": "1500",
+        "motivo": "Urgente"
+      },
+      "result": {
+        "visible": ["valor", "motivo"],
+        "values": {
+          "valor": 1500,
+          "motivo": "Urgente"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "o número compara com um inteiro escrito na regra",
+      "fields": [
+        {
+          "id": "quantidade",
+          "label": "Quantidade",
+          "type": "number",
+          "required": false,
+          "key": "quantidade"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.quantidade == 3"
+        }
+      ],
+      "values": {
+        "quantidade": "3"
+      },
+      "result": {
+        "visible": ["quantidade", "motivo"],
+        "values": {
+          "quantidade": 3
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "número que não se lê conta como sem resposta",
+      "fields": [
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.valor != 10"
+        }
+      ],
+      "values": {
+        "valor": "dez"
+      },
+      "result": {
+        "visible": ["valor"],
+        "values": {},
+        "missing": [],
+        "invalid": ["Valor"]
+      }
+    },
+    {
+      "name": "opção que não existe conta como sem resposta",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "cpf",
+          "label": "CPF",
+          "type": "text",
+          "required": false,
+          "key": "cpf",
+          "visibleWhen": "formulario.tipo != \"PJ\""
+        }
+      ],
+      "values": {
+        "tipo": "Outro"
+      },
+      "result": {
+        "visible": ["tipo"],
+        "values": {},
+        "missing": [],
+        "invalid": ["Tipo"]
+      }
+    },
+    {
+      "name": "a data compara como texto",
+      "fields": [
+        {
+          "id": "prazo",
+          "label": "Prazo",
+          "type": "date",
+          "required": false,
+          "key": "prazo"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.prazo > \"2026-12-20\""
+        }
+      ],
+      "values": {
+        "prazo": "2026-12-24"
+      },
+      "result": {
+        "visible": ["prazo", "motivo"],
+        "values": {
+          "prazo": "2026-12-24"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a caixa marcada vale verdadeiro",
+      "fields": [
+        {
+          "id": "urgente",
+          "label": "Urgente",
+          "type": "checkbox",
+          "required": false,
+          "key": "urgente"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.urgente"
+        }
+      ],
+      "values": {
+        "urgente": true
+      },
+      "result": {
+        "visible": ["urgente", "motivo"],
+        "values": {
+          "urgente": true
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a caixa sem toque vale falso para a regra",
+      "fields": [
+        {
+          "id": "urgente",
+          "label": "Urgente",
+          "type": "checkbox",
+          "required": false,
+          "key": "urgente"
+        },
+        {
+          "id": "prazo",
+          "label": "Prazo",
+          "type": "date",
+          "required": false,
+          "key": "prazo",
+          "visibleWhen": "formulario.urgente == false"
+        }
+      ],
+      "values": {},
+      "result": {
+        "visible": ["urgente", "prazo"],
+        "values": {},
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a caixa obrigatória desmarcada vale falso para a regra e segue cobrada",
+      "fields": [
+        {
+          "id": "aceite",
+          "label": "Aceite",
+          "type": "checkbox",
+          "required": true,
+          "key": "aceite"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "!formulario.aceite"
+        }
+      ],
+      "values": {
+        "aceite": false
+      },
+      "result": {
+        "visible": ["aceite", "motivo"],
+        "values": {},
+        "missing": ["Aceite"],
+        "invalid": []
+      }
+    },
+    {
+      "name": "caixa oculta conta como sem resposta, e não como falso",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "isento",
+          "label": "Isento",
+          "type": "checkbox",
+          "required": false,
+          "key": "isento",
+          "visibleWhen": "formulario.tipo == \"PJ\""
+        },
+        {
+          "id": "inscricao",
+          "label": "Inscricao",
+          "type": "text",
+          "required": false,
+          "key": "inscricao",
+          "visibleWhen": "formulario.isento == false"
+        }
+      ],
+      "values": {
+        "tipo": "PF"
+      },
+      "result": {
+        "visible": ["tipo"],
+        "values": {
+          "tipo": "PF"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a lista responde pelo tamanho",
+      "fields": [
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "size(formulario.itens) > 1"
+        }
+      ],
+      "values": {
+        "itens": ["10", "20"]
+      },
+      "result": {
+        "visible": ["itens", "motivo"],
+        "values": {
+          "itens": [10, 20]
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a lista vazia conta como sem resposta",
+      "fields": [
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "text"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "size(formulario.itens) == 0"
+        }
+      ],
+      "values": {
+        "itens": []
+      },
+      "result": {
+        "visible": ["itens"],
+        "values": {},
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a resposta de um campo oculto conta como ausente para os seguintes",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "porte",
+          "label": "Porte",
+          "type": "choice",
+          "required": false,
+          "key": "porte",
+          "options": ["ME", "EPP"],
+          "visibleWhen": "formulario.tipo == \"PJ\""
+        },
+        {
+          "id": "regime",
+          "label": "Regime",
+          "type": "text",
+          "required": false,
+          "key": "regime",
+          "visibleWhen": "formulario.porte == \"ME\""
+        }
+      ],
+      "values": {
+        "tipo": "PF",
+        "porte": "ME",
+        "regime": "Simples"
+      },
+      "result": {
+        "visible": ["tipo"],
+        "values": {
+          "tipo": "PF"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra pode combinar respostas",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "aval",
+          "label": "Aval",
+          "type": "text",
+          "required": false,
+          "key": "aval",
+          "visibleWhen": "formulario.tipo == \"PJ\" && formulario.valor >= 5000"
+        }
+      ],
+      "values": {
+        "tipo": "PJ",
+        "valor": "5000"
+      },
+      "result": {
+        "visible": ["tipo", "valor", "aval"],
+        "values": {
+          "tipo": "PJ",
+          "valor": 5000
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "no \"ou\", a resposta que falta não atrapalha a que atende",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "aval",
+          "label": "Aval",
+          "type": "text",
+          "required": false,
+          "key": "aval",
+          "visibleWhen": "formulario.valor > 5000 || formulario.tipo == \"PJ\""
+        }
+      ],
+      "values": {
+        "tipo": "PJ"
+      },
+      "result": {
+        "visible": ["tipo", "valor", "aval"],
+        "values": {
+          "tipo": "PJ"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra pode perguntar se a resposta existe",
+      "fields": [
+        {
+          "id": "apelido",
+          "label": "Apelido",
+          "type": "text",
+          "required": false,
+          "key": "apelido"
+        },
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome",
+          "visibleWhen": "!has(formulario.apelido)"
+        }
+      ],
+      "values": {},
+      "result": {
+        "visible": ["apelido", "nome"],
+        "values": {},
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra que cita um campo posterior oculta o campo",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome",
+          "visibleWhen": "formulario.tipo == \"PJ\""
+        },
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        }
+      ],
+      "values": {
+        "tipo": "PJ",
+        "nome": "Ana"
+      },
+      "result": {
+        "visible": ["tipo"],
+        "values": {
+          "tipo": "PJ"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "resultado que não é verdadeiro nem falso oculta o campo",
+      "fields": [
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.valor"
+        }
+      ],
+      "values": {
+        "valor": "1"
+      },
+      "result": {
+        "visible": ["valor"],
+        "values": {
+          "valor": 1
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "tipos que não combinam ocultam o campo",
+      "fields": [
+        {
+          "id": "setor",
+          "label": "Setor",
+          "type": "text",
+          "required": false,
+          "key": "setor"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.setor > 10"
+        }
+      ],
+      "values": {
+        "setor": "Compras"
+      },
+      "result": {
+        "visible": ["setor"],
+        "values": {
+          "setor": "Compras"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "regra mal escrita oculta o campo",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.tipo =="
+        }
+      ],
+      "values": {
+        "tipo": "PJ"
+      },
+      "result": {
+        "visible": ["tipo"],
+        "values": {
+          "tipo": "PJ"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra não enxerga os dados das etapas",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "choice",
+          "required": false,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "etapas.pedido.valor > 10"
+        }
+      ],
+      "values": {
+        "tipo": "PJ"
+      },
+      "result": {
+        "visible": ["tipo"],
+        "values": {
+          "tipo": "PJ"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "sem chave escrita, a regra cita o id do campo",
+      "fields": [
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "text",
+          "required": false
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "visibleWhen": "formulario.tipo == \"x\""
+        }
+      ],
+      "values": {
+        "tipo": "x"
+      },
+      "result": {
+        "visible": ["tipo", "motivo"],
+        "values": {
+          "tipo": "x"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "os valores ficam guardados pela chave, e não pelo id",
+      "fields": [
+        {
+          "id": "campo-1",
+          "label": "Tipo",
+          "type": "text",
+          "required": false,
+          "key": "tipo"
+        },
+        {
+          "id": "campo-2",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.tipo == \"x\""
+        }
+      ],
+      "values": {
+        "campo-1": "x",
+        "campo-2": "ok"
+      },
+      "result": {
+        "visible": ["campo-1", "campo-2"],
+        "values": {
+          "tipo": "x",
+          "motivo": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    }
+  ]
+}
