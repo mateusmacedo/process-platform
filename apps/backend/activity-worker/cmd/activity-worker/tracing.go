@@ -1,0 +1,144 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net/url"
+	"time"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/sdk/resource"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/trace"
+	"go.opentelemetry.io/otel/trace/noop"
+	"go.temporal.io/sdk/contrib/opentelemetry"
+	"go.temporal.io/sdk/interceptor"
+)
+
+const (
+	serviceName       = "activity-worker"
+	otlpTracesPath    = "v1/traces"
+	traceFlushTimeout = 3 * time.Second
+)
+
+// tracing instrumenta as atividades; nil é o tracing desligado.
+type tracing struct {
+	provider *sdktrace.TracerProvider
+}
+
+// WHY: o envio em lote não atrasa a atividade nem depende do Collector; o que
+// está na fila sai no desligamento do container.
+func startTracing(ctx context.Context, endpoint string, logger *slog.Logger) (*tracing, error) {
+	if endpoint == "" {
+		return nil, nil
+	}
+	tracesURL, err := url.JoinPath(endpoint, otlpTracesPath)
+	if err != nil {
+		return nil, fmt.Errorf("montar o endereço dos traces: %w", err)
+	}
+	exporter, err := otlptracehttp.New(ctx, otlptracehttp.WithEndpointURL(tracesURL))
+	if err != nil {
+		return nil, fmt.Errorf("criar o exportador de traces: %w", err)
+	}
+	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
+		logger.Warn("trace_export_failed", "error", err)
+	}))
+	return newTracing(sdktrace.WithBatcher(exporter)), nil
+}
+
+// WHY: o worker nunca abre um trace. A atividade só é amostrada quando o
+// workflow que a agendou já vinha num trace amostrado.
+func newTracing(processor sdktrace.TracerProviderOption) *tracing {
+	identity := resource.NewSchemaless(attribute.String("service.name", serviceName))
+	return &tracing{provider: sdktrace.NewTracerProvider(
+		processor,
+		sdktrace.WithResource(identity),
+		sdktrace.WithSampler(sdktrace.ParentBased(sdktrace.NeverSample())),
+	)}
+}
+
+// WHY: o interceptor vai só no worker: o SDK já o aplica às chamadas do
+// cliente dele, e registrá-lo nos dois duplica os spans.
+func (t *tracing) interceptors() ([]interceptor.WorkerInterceptor, error) {
+	if t == nil {
+		return nil, nil
+	}
+	tracingInterceptor, err := opentelemetry.NewTracingInterceptor(opentelemetry.TracerOptions{
+		Tracer:            t.provider.Tracer(serviceName),
+		TextMapPropagator: propagation.TraceContext{},
+		DisableBaggage:    true,
+		SpanStarter:       startAnonymousSpan,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("criar o interceptor de traces: %w", err)
+	}
+	return []interceptor.WorkerInterceptor{tracingInterceptor}, nil
+}
+
+func startAnonymousSpan(ctx context.Context, tracer trace.Tracer, name string, options ...trace.SpanStartOption) trace.Span {
+	_, span := tracer.Start(ctx, name, options...)
+	return anonymousSpan{Span: span, discarded: noop.Span{}}
+}
+
+// WHY: o interceptor grava ids de workflow e de atividade nos atributos e a
+// mensagem do erro no status e num evento. Nada disso pode sair do processo.
+type anonymousSpan struct {
+	trace.Span
+	discarded noop.Span
+}
+
+func (s anonymousSpan) SetAttributes(attributes ...attribute.KeyValue) {
+	s.discarded.SetAttributes(attributes...)
+}
+
+func (s anonymousSpan) RecordError(err error, options ...trace.EventOption) {
+	s.discarded.RecordError(err, options...)
+}
+
+func (s anonymousSpan) SetStatus(code codes.Code, _ string) {
+	s.Span.SetStatus(code, "")
+}
+
+// flush envia o que está na fila, dentro do prazo.
+//
+// WHY: a falha na descarga perde traces, e não trabalho, por isso só avisa.
+func (t *tracing) flush(ctx context.Context, logger *slog.Logger) {
+	if t == nil {
+		return
+	}
+	flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), traceFlushTimeout)
+	defer cancel()
+	if err := t.provider.Shutdown(flushCtx); err != nil {
+		logger.Warn("trace_export_failed", "error", err)
+	}
+}
+
+// traceHandler acrescenta a cada registro o traceId e o spanId do span ativo no
+// context.
+//
+// WHY: o span não amostrado também tem contexto válido, com um id que não chega
+// ao Tempo.
+type traceHandler struct{ slog.Handler }
+
+func (h traceHandler) Handle(ctx context.Context, record slog.Record) error {
+	if span := trace.SpanContextFromContext(ctx); span.IsSampled() {
+		record.AddAttrs(
+			slog.String("traceId", span.TraceID().String()),
+			slog.String("spanId", span.SpanID().String()),
+		)
+	}
+	return h.Handler.Handle(ctx, record)
+}
+
+func (h traceHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return traceHandler{h.Handler.WithAttrs(attrs)}
+}
+
+func (h traceHandler) WithGroup(name string) slog.Handler {
+	return traceHandler{h.Handler.WithGroup(name)}
+}

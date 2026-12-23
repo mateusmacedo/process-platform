@@ -132,3 +132,16 @@ func TestAllowlistFromAceitaOFlociEmLoopbackOuNaRedeLocal(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadConfigLeOEnderecoOpcionalDoCollector(t *testing.T) {
+	lookup := func(key string) (string, bool) {
+		if key == "OTEL_EXPORTER_OTLP_ENDPOINT" {
+			return "http://collector:4318", true
+		}
+		return "", false
+	}
+
+	if got := otlpEndpointFrom(lookup); got != "http://collector:4318" {
+		t.Fatalf("endereço %q", got)
+	}
+}

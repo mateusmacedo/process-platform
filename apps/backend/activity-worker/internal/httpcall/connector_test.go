@@ -14,6 +14,11 @@ import (
 	"testing"
 	"time"
 
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/baggage"
+	"go.opentelemetry.io/otel/propagation"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+
 	"apps/backend/activity-worker/internal/core"
 )
 
@@ -397,5 +402,45 @@ func TestExecuteRecusaEntradaEConexaoInvalidas(t *testing.T) {
 
 			requireCallError(t, err, core.CallRefused, tc.code)
 		})
+	}
+}
+
+// WHY: o destino é de terceiro; o trace da atividade não pode sair nele.
+func TestExecuteNaoEnviaContextoDeTraceAoDestino(t *testing.T) {
+	provider := sdktrace.NewTracerProvider()
+	previousProvider, previousPropagator := otel.GetTracerProvider(), otel.GetTextMapPropagator()
+	otel.SetTracerProvider(provider)
+	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
+	t.Cleanup(func() {
+		otel.SetTracerProvider(previousProvider)
+		otel.SetTextMapPropagator(previousPropagator)
+		_ = provider.Shutdown(context.Background())
+	})
+	member, err := baggage.NewMember("pessoa", "ana")
+	if err != nil {
+		t.Fatalf("montar o baggage: %v", err)
+	}
+	bag, err := baggage.New(member)
+	if err != nil {
+		t.Fatalf("montar o baggage: %v", err)
+	}
+	ctx, span := provider.Tracer("test").Start(baggage.ContextWithBaggage(context.Background(), bag), "RunActivity:http.request.v1")
+	defer span.End()
+	received := make(chan http.Header, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		received <- r.Header.Clone()
+	}))
+	t.Cleanup(server.Close)
+
+	_, err = allowed(server, &fakeSecrets{}).Execute(ctx, requestTo(server.URL, map[string]any{"method": "GET", "path": "/pedidos"}))
+
+	if err != nil {
+		t.Fatalf("Execute: %v", err)
+	}
+	headers := <-received
+	for _, name := range []string{"Traceparent", "Tracestate", "Baggage"} {
+		if value := headers.Get(name); value != "" {
+			t.Fatalf("o destino recebeu %s: %q", name, value)
+		}
 	}
 }
