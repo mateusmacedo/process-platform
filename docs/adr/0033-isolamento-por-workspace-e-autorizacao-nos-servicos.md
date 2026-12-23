@@ -36,3 +36,11 @@ Este adendo acrescenta uma exceção e não altera as decisões acima.
 - A rota de entrada externa do `integration` (`POST /v1/workspaces/{workspaceId}/inbound-integrations/{integrationId}/events`, [ADR 0048](./0048-servico-de-integracoes-webhooks-e-entrada-externa.md)) aceita credencial de máquina (`client_credentials`) de um app client ligado a UMA integração e a UM workspace. A ligação é a linha da tabela de integrações que guarda o `client_id`, e é conferida a cada pedido, não só na validação do token. Client sem linha ativa, ou ligado a outra integração ou a outro workspace, é recusado sem efeito.
 - Essa credencial é de quem chama de fora, e não de um serviço: não vale para as rotas dos serviços e não substitui a permissão da pessoa. O escopo é `process-platform-services/integrations.ingest`, criado em L1.
 - Para a regra de credencial de máquina, a exceção não muda a leitura entre serviços: ela continua restrita às rotas de leitura que o escopo libera. A entrada externa é a única rota de escrita que aceita credencial de máquina, e a checagem própria dela é o vínculo entre client, integração e workspace a cada pedido. Outra rota de escrita com credencial de máquina exige novo adendo.
+
+## Adendo (23/12/2026): clientes de máquina da conferência de campo
+
+Este adendo acrescenta dois clientes de máquina e não altera as decisões acima ([ADR 0054](./0054-conferencia-de-campo-por-api-externa.md)).
+
+- O `activity-worker` ganha o próprio cliente de máquina, para ler a conexão no `process`. O `process` passa a aceitar dois clientes de máquina, o do `run` e o do `activity-worker`, cada um só nas rotas de leitura que o escopo dele libera.
+- O `task` ganha um cliente de máquina com um escopo só, `process-platform-services/connections.check`, que libera a rota `POST /v1/workspaces/{workspaceId}/field-checks` do `activity-worker`. A rota recusa qualquer outro cliente e o token de pessoa.
+- Essa rota usa `POST`, mas é de consulta: a permissão da pessoa já foi conferida pelo `task`, e a rota não muda o estado de nenhum serviço. A entrada externa continua a única rota de escrita que aceita credencial de máquina.

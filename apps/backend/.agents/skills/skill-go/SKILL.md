@@ -13,7 +13,7 @@ description: >-
 
 Convenções gerais do repositório estão em [`AGENTS.md`](../../../../../AGENTS.md); aqui fica só o que é específico de Go.
 
-> **Status.** Existem `apps/backend/backoffice-bff` e o generator `service-go` do plugin `tools/serverless`. O deploy é só no Floci. **Roadmap, ainda não existe:** `@nx-go/nx-go`, o destino em container (ECS, EKS, EC2) e o adapter `main-http` do [ADR 0008](../../../../../docs/adr/0008-adapters-de-runtime.md). O `cmd/<svc>` dos tipos `http`, `sqs` e `scheduled` já traz a decisão Lambda ou servidor HTTP, mas o container deles não foi implantado nem testado; o tipo `worker` (`apps/backend/activity-worker`) é só de container e tem imagem própria (seção "Worker em container").
+> **Status.** Existem `apps/backend/backoffice-bff` e o generator `service-go` do plugin `tools/serverless`. O deploy é só no Floci. **Roadmap, ainda não existe:** `@nx-go/nx-go`, o destino em container (ECS, EKS, EC2) e o adapter `main-http` do [ADR 0008](../../../../../docs/adr/0008-adapters-de-runtime.md). O `cmd/<svc>` dos tipos `http`, `sqs` e `scheduled` já traz a decisão Lambda ou servidor HTTP, mas o container deles não foi implantado nem testado; o tipo `worker` nasce só de container e tem imagem própria (seção "Worker em container"); o `apps/backend/activity-worker` nasceu dele e ganhou depois uma Lambda, com o mesmo binário ([ADR 0054](../../../../../docs/adr/0054-conferencia-de-campo-por-api-externa.md)).
 
 ## Como o Go entra no Nx
 
@@ -95,7 +95,7 @@ func runningOnLambda() bool {
 
 ### Worker em container (sem Lambda)
 
-O tipo `worker` (`--type=worker`) gera um serviço só de container, sem `serverless.yml`, sem `aws-lambda-go` e sem router: o `go.mod` nasce sem dependência, e o `cmd/<svc>` tem `main.go` (só `os.Exit(run(...))`), `config.go`, `runtime.go` e `worker.go`, o laço do molde que o serviço troca pelo consumidor real (no `activity-worker`, o motor do Temporal em `engine.go` e `activities.go`). Referência: `apps/backend/activity-worker`.
+O tipo `worker` (`--type=worker`) gera um serviço só de container, sem `serverless.yml`, sem `aws-lambda-go` e sem router: o `go.mod` nasce sem dependência, e o `cmd/<svc>` tem `main.go` (só `os.Exit(run(...))`), `config.go`, `runtime.go` e `worker.go`, o laço do molde que o serviço troca pelo consumidor real (no `activity-worker`, o motor do Temporal em `engine.go` e `activities.go`). Referência: `apps/backend/activity-worker`, que além do container tem `serverless.yml` e uma rota HTTP em Lambda.
 
 - `config.go` lê o ambiente num ponto só, valida na partida e junta os problemas com `errors.Join`; `LOG_LEVEL` inválido falha a partida, em vez de cair em `info`.
 - `runtime.go` monta o logger JSON, serve `GET /health` na `PORT` (`204` sem corpo) e, no `SIGTERM`, drena o trabalho primeiro e fecha o servidor do health por último, em até 25 s, abaixo dos 30 s do `stopTimeout` do ECS.

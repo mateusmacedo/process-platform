@@ -32,7 +32,7 @@ A visão completa, com diagramas, está em [`docs/architecture/overview.md`](./d
 - **Backend serverless por preferência**, com **adapters de runtime**: o mesmo código-fonte vai para Lambda, ECS, EKS ou EC2 por opção de deploy ([ADR 0008](./docs/adr/0008-adapters-de-runtime.md)). O modelo é incremental: começa com poucos backends em EC2 e Lambdas, passa para ECS e depois para EKS.
 - **Infraestrutura compartilhada** entre os manifestos Serverless (funções e eventos) e o Terraform (plataforma, dados e backends em container), com **um dono por recurso** e referência cruzada só pelo SSM ([ADR 0004](./docs/adr/0004-serverless-e-terraform.md) e [ADR 0009](./docs/adr/0009-camadas-e-ordem-de-implantacao.md)).
 
-Hoje existem o Floci, o plugin Nx de Serverless, cujos templates já separam o núcleo do entrypoint (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), os serviços `backoffice-bff`, `access`, `board`, `integration`, `process`, `run` e `task`, o worker de atividades `activity-worker` (Go, só container) e o Terraform do ambiente local, provado no Floci com `pnpm nx run infra-local:local:provision`. As imagens de container e os três estágios de L4 foram provados com os serviços de exemplo do template, já removidos: hoje nenhum serviço tem imagem. As demais camadas e o deploy na AWS estão **a implementar**.
+Hoje existem o Floci, o plugin Nx de Serverless, cujos templates já separam o núcleo do entrypoint (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), os serviços `backoffice-bff`, `access`, `board`, `integration`, `process`, `run` e `task`, o `activity-worker` (Go: o worker de atividades, em container, e a conferência de campo por API, em Lambda) e o Terraform do ambiente local, provado no Floci com `pnpm nx run infra-local:local:provision`. As imagens de container e os três estágios de L4 foram provados com os serviços de exemplo do template, já removidos: hoje nenhum serviço tem imagem. As demais camadas e o deploy na AWS estão **a implementar**.
 
 ## Stack
 
@@ -44,7 +44,7 @@ Hoje existem o Floci, o plugin Nx de Serverless, cujos templates já separam o n
 | Web                 | Next.js 16.4.6, React 19, CoreUI Free 5.x, Sass                                                                                                                                                                    |
 | Testes              | Vitest 5 com jsdom e Testing Library; Playwright (e2e)                                                                                                                                                             |
 | Qualidade           | Biome 2.6 (formata JS, TS, JSON, CSS, SCSS, YAML e Markdown, e linta JS, TS, JSON e CSS), Spotless (formata Java), gofmt (formata Go), ESLint mínimo (só as fronteiras do Nx), Lefthook (hooks do Git), commitlint |
-| AWS local           | Floci 2.6.0 via Docker Compose, compatível com a API do LocalStack                                                                                                                                                 |
+| AWS local           | Floci 2.7.0 via Docker Compose, compatível com a API do LocalStack                                                                                                                                                 |
 | API do painel       | O OpenAPI 3.1 de cada serviço de domínio (`board`, `process`), servido ao painel pelo BFF; o e2e o simula no navegador                                                                                             |
 | Serverless          | Serverless Framework v4                                                                                                                                                                                            |
 | Java                | Java 21, Quarkus 3.40.1.2, Gradle 9.7.0 (wrapper, multi-projeto na raiz) e Spotless 8.11.0; build nativo com Mandrel em container                                                                                  |
@@ -93,6 +93,7 @@ O painel só funciona com a API: o quadro e as definições de processo vivem no
 │   ├── board-persistence/   adaptadores da tabela do board, da API e do consumidor do stream
 │   ├── contracts/           esquemas JSON Schema das mensagens entre serviços (board, run e task) e da carga pública do webhook do integration, que não é mensagem do barramento
 │   ├── integration-persistence/  adaptadores da tabela do integration e do Secrets Manager, usados pela API e pelo consumidor
+│   ├── machine-client/      segredo do cliente de máquina dos serviços Java, lido do Secrets Manager
 │   ├── outbox/              forma do item da outbox, publicador e varredura (board, run e task)
 │   ├── process-cel/         adaptador da CEL das expressões de processo (`dev.cel`)
 │   ├── process-document/    leitura e escrita do documento das versões de processo (process e run)

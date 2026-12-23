@@ -16,7 +16,7 @@ Uma entrega e uma milestone. Cada parte é uma sub-issue da issue da entrega, co
 | 2     | Campos condicionais    | [#113](https://github.com/mateusmacedo/process-platform/issues/113) | #112          | em andamento |
 | 3     | Campos repetíveis      | [#114](https://github.com/mateusmacedo/process-platform/issues/114) | #113          | não iniciada |
 | 4     | Arquivos no formulário | [#115](https://github.com/mateusmacedo/process-platform/issues/115) | #114          | não iniciada |
-| 5     | Validação por API      | [#116](https://github.com/mateusmacedo/process-platform/issues/116) | #115          | não iniciada |
+| 5     | Validação por API      | [#116](https://github.com/mateusmacedo/process-platform/issues/116) | #115          | em andamento |
 
 O formulário mora na etapa do processo e é versionado com ele, em todas as partes.
 
@@ -172,10 +172,10 @@ Envio e download pelo BFF, até 500 KB por arquivo, como no ADR 0036, num bucket
 
 - [x] 12.22 Levantamento refeito em 23/12/2026, com o desenho no ADR 0053.
 - [x] 12.23 ADR 0053: dono do arquivo, ciclo de vida, permissões, leitura pelas expressões e limpeza.
-- [ ] 12.24 Infra: bucket do `task` com a regra que expira o que continua pendente, e o SSM no Floci.
-- [ ] 12.25 Contratos, núcleo, `task` e `run`: tipo `file`, envio idempotente, conferência na decisão, etiqueta, download pela tarefa e pela execução, recusa na resolução de incidente. Lib `rest-files`, com o que o `board` e o `task` têm em comum no download e na leitura do base64.
-- [ ] 12.26 BFF: rotas de envio e de leitura em `task_routes.go`.
-- [ ] 12.27 Painel: tipo no construtor, envio na tarefa, download no histórico do cartão e na tela da execução, que passa a mostrar os dados das etapas.
+- [x] 12.24 Infra: bucket do `task` com a regra que expira o que continua pendente, e o SSM no Floci.
+- [x] 12.25 Contratos, núcleo, `task` e `run`: tipo `file`, envio idempotente, conferência na decisão, etiqueta, download pela tarefa e pela execução, recusa na resolução de incidente. Lib `rest-files`, com o que o `board` e o `task` têm em comum no download e na leitura do base64.
+- [x] 12.26 BFF: rotas de envio e de leitura em `task_routes.go`.
+- [x] 12.27 Painel: tipo no construtor, envio na tarefa, download no histórico do cartão e na tela da execução, que passa a mostrar os dados das etapas.
 - [ ] 12.28 E2E, documentação, conferência no navegador e esteira completa.
 
 ### Perguntas do 12.22, respondidas
@@ -185,7 +185,7 @@ Envio e download pelo BFF, até 500 KB por arquivo, como no ADR 0036, num bucket
 
 ## Parte 5: validação por API ([#116](https://github.com/mateusmacedo/process-platform/issues/116))
 
-Estado: não iniciada | Depende de: #115
+Estado: em andamento | Depende de: #115
 
 Conferir o valor de um campo numa API externa enquanto a pessoa preenche, e de novo ao concluir a tarefa.
 
@@ -202,16 +202,16 @@ O campo aponta para uma conexão já cadastrada no workspace, e o `activity-work
 
 ### Passos da parte 5
 
-- [ ] 12.29 Refazer o levantamento contra a `main`, medir o tempo de ida e volta no Floci e escrever aqui os passos definitivos.
-- [ ] 12.30 ADR: caminho da chamada, prazo, cache, repetição, limite por pessoa e o que acontece com a API fora do ar.
+- [x] 12.29 Refazer o levantamento contra a `main` e medir o tempo de ida e volta no Floci: quente, p95 de 244 ms pela Lambda e de 204 ms por um workflow vazio; a frio, de 0,7 s a 11,7 s.
+- [x] 12.30 [ADR 0054](../../docs/adr/0054-conferencia-de-campo-por-api-externa.md): caminho da chamada, prazo, cache, repetição, limite por pessoa e o que acontece com a API fora do ar.
 - [ ] 12.31 Contratos e serviços: configuração da conferência no campo, pedido, resultado e nova conferência ao concluir.
 - [ ] 12.32 Painel: configuração no construtor e estados "conferindo", aceito, recusado e indisponível.
 - [ ] 12.33 E2E, documentação, conferência no navegador e esteira completa.
 
-### Perguntas em aberto para o 12.29
+### Perguntas do 12.29, respondidas
 
-- Com a API fora do ar, a tarefa conclui com aviso ou fica retida?
-- Que parte da resposta da API decide se o valor vale: o status HTTP ou uma expressão sobre o corpo?
+- Com a API fora do ar, quem desenha o campo escolhe: concluir e registrar que não foi conferido (padrão) ou não deixar concluir.
+- O que decide é o status HTTP; o corpo da resposta não é lido.
 
 ## Validação
 
