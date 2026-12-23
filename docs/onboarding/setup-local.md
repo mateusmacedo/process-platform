@@ -106,7 +106,7 @@ O Lefthook (`lefthook.yml`) roda automaticamente:
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `pre-commit` | Roda o Biome (`biome check --write --staged`) nos arquivos do commit e `gofmt -w` nos `*.go` do commit, e re-adiciona o que eles corrigiram. Java não entra: o Spotless leva 22 a 26 s com a JVM fria. |
 | `commit-msg` | Valida a mensagem com o commitlint (Conventional Commits, em inglês).                                                                                                                                  |
-| `pre-push`   | Roda `nx affected -t lint typecheck test` contra `origin/main`, com 2 tarefas em paralelo. O `test` de Go e Java entra.                                                                                |
+| `pre-push`   | Roda `nx affected -t lint typecheck` contra `origin/main`, com 2 tarefas em paralelo. Os testes rodam no PR.                                                                                           |
 
 Se um hook falhar, corrija a causa. Não use `--no-verify`.
 
@@ -115,8 +115,8 @@ Se um hook falhar, corrija a causa. Não use `--no-verify`.
 1. Atualize a `main` e crie a branch: `git switch -c feat/customers-page`. O padrão é `tipo/descricao-curta` (`feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`).
 2. Faça as mudanças em commits pequenos, no formato `tipo(scope): descrição`, **em inglês**, no imperativo e em minúsculas. Exemplo: `feat(backoffice): add customers page`.
    - O `scope` é o nome de um projeto Nx (`backoffice`, `backoffice-e2e`, `infra-local`) ou um de `workspace`, `ci`, `deps`, `release`, `docs`, `tooling`, `infra`.
-3. Valide: `pnpm nx affected -t lint test typecheck build` e `pnpm format:check`. O atalho `pnpm check` roda o mesmo que o `pre-push`. Se mexeu em Java, rode também `pnpm nx run-many -t spotlessCheck -p access access-core` (ou corrija com `./gradlew spotlessApply`): o Spotless só roda sozinho no nível completo.
-4. Abra o PR **para a `main`**.
+3. Valide: `pnpm format:check`, `pnpm nx affected -t lint`, `-t typecheck` e os testes do que mudou. A suíte dos afetados, o build, o e2e e o Sonar rodam no PR, desde o rascunho. Se mexeu em Java, rode antes `./gradlew spotlessApply`: nenhum hook formata Java, e o `Checks` do PR reprova o que estiver fora do formato.
+4. Abra o PR **para a `main`**, em rascunho: a esteira já roda nele. Com todos os checks verdes, marque como pronto.
 
 ## Problemas comuns
 

@@ -96,7 +96,7 @@ O `^` em `^build` significa "o target `build` dos projetos de que este depende".
 
 **Por que o filtro do Gradle é pelo executor, e não pelo plugin.** Quando um plugin redefine um target com outro executor, o Nx (24.0 e 24.1) apaga do mapa de origem todo target cujo nome **começa** com o dele. O plugin serverless redefine o `build` dos apps Quarkus, e com isso o `buildNative`, o `buildNeeded`, o `buildDependents`, o `buildEnvironment` e o `buildAotEnhancedImage` desses apps perdem a origem `@nx/gradle`: um `filter.plugin` não os alcança, e eles ficavam sem as `inputs` do Gradle e sem o `ultracache`. O `filter.executor: "@nx/gradle:gradle"` não depende da origem. A entrada `*` cobre todo target desse executor que não tenha chave própria no `targetDefaults`, inclusive os que o `@nx/gradle` passar a inferir. Um target do Gradle com chave própria (hoje `build`, `quarkusGenerateCode` e `quarkusGenerateCodeTests`) precisa da entrada na chave dele, porque o Nx usa só a primeira chave com entrada que casa: a do executor, depois a do nome, depois o `*`. Uma chave pelo próprio executor (`"@nx/gradle:gradle"`) passaria na frente do `build` e do `quarkusGenerateCode` e descartaria o `dependsOn` e as `options` deles, por isso o filtro fica dentro das chaves.
 
-**O que o `targetDefaults` não faz.** Ele ajusta targets que já existem, mas **não cria** target. É por isso que o `spotlessCheck` (que só existe nos projetos Java) não pode ser mapeado para o `lint` por aqui: ele é pedido pelo nome (`nx run-many -t lint typecheck test build spotlessCheck`, no nível completo), e o Nx o pula nos projetos que não o têm. No PR, o `build` do `access-core` já roda o `check` do Gradle, que inclui o Spotless.
+**O que o `targetDefaults` não faz.** Ele ajusta targets que já existem, mas **não cria** target. É por isso que o `spotlessCheck` (que só existe nos projetos Java) não pode ser mapeado para o `lint` por aqui: ele é pedido pelo nome (`nx affected` no `Checks` do PR e `nx run-many` no nível completo), e o Nx o pula nos projetos que não o têm.
 
 Para mudar o comportamento de **um** projeto, configure o target no `package.json` (campo `nx`) ou no `project.json` dele. Para mudar o de todos os projetos de um plugin, use `targetDefaults` com `filter.plugin`.
 
@@ -167,11 +167,11 @@ O hook `pre-commit` roda `biome check --write --staged` (e `gofmt -w` nos `*.go`
 
 Definidos em `package.json`:
 
-| Script            | O que roda                                                                                      | Quando usar                          |
-| ----------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `pnpm check`      | `nx affected -t lint typecheck test --base=origin/main --parallel=2`                            | Nível rápido, o mesmo do `pre-push`. |
-| `pnpm check:full` | `biome ci .` e `nx run-many -t lint typecheck test build spotlessCheck` com `VITEST_COVERAGE=1` | Nível completo, o do release.        |
-| `pnpm e2e:full`   | `nx run-many -t e2e` com `E2E_ALL_BROWSERS=1`                                                   | E2E em Chromium, Firefox e WebKit.   |
+| Script            | O que roda                                                                                      | Quando usar                                                             |
+| ----------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `pnpm check`      | `nx affected -t lint typecheck test --base=origin/main --parallel=2`                            | Nível rápido, com os testes. O `pre-push` roda só `lint` e `typecheck`. |
+| `pnpm check:full` | `biome ci .` e `nx run-many -t lint typecheck test build spotlessCheck` com `VITEST_COVERAGE=1` | Nível completo, o do release.                                           |
+| `pnpm e2e:full`   | `nx run-many -t e2e` com `E2E_ALL_BROWSERS=1`                                                   | E2E em Chromium, Firefox e WebKit.                                      |
 
 ## Inspecionar e depurar
 
@@ -203,7 +203,7 @@ O `.github/workflows/ci.yml` (PR e push na `main`) tem três jobs:
 | Job      | O que roda                                                                                                                                                 |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Format` | `biome ci`: só nos arquivos alterados no PR; no repositório inteiro no push para a `main`.                                                                 |
-| `Checks` | `nx sync:check`, depois `nx affected -t lint typecheck test build --parallel=3` e `nx fix-ci`.                                                             |
+| `Checks` | `nx sync:check`, depois `nx affected -t lint typecheck test build fmt validate spotlessCheck --parallel=3` e `nx fix-ci`.                                  |
 | `E2E`    | Só se algum projeto de e2e foi afetado: roda `nx affected -t e2e` no Chromium, com o BFF e os serviços simulados no navegador, sem Floci e sem mock no ar. |
 
 O `.github/workflows/release.yml` (só disparo manual, com a opção `dry-run`) roda o nível completo, com `biome ci .`, `nx run-many -t lint typecheck test build spotlessCheck` com coverage e `nx run-many -t e2e` em todos os browsers, e **depois** o `nx release` (veja o [guia de release](./release.md)).

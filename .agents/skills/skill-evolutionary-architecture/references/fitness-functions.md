@@ -2,7 +2,7 @@
 
 Complemento de `SKILL.md`. Cada seção diz o status: **Existe** (está no repositório), **Padrão a seguir** (não existe; trecho verificado ou esboço) ou **Roadmap** (ADR aceito, sem implementação).
 
-Toda fitness function roda no gate que já existe: `pnpm nx affected -t lint typecheck test` no `pre-push` e no PR, e tudo no release (`pnpm check:full`). Veja `AGENTS.md`, seção "Comandos de validação".
+Toda fitness function roda no gate que já existe: `lint` e `typecheck` dos afetados no `pre-push`, os testes também no PR, e tudo no release (`pnpm check:full`). Veja `AGENTS.md`, seção "Comandos de validação".
 
 ## 1. Núcleo puro em Java (Existe)
 

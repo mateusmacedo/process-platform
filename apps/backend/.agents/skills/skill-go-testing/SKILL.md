@@ -18,7 +18,7 @@ O target `test` é inferido pelo plugin `tools/serverless` e roda `go test -race
 ```bash
 pnpm nx test backoffice-bff                  # o gate: com -race e -cover
 pnpm nx test backoffice-bff --skip-nx-cache  # força rodar de novo
-pnpm nx affected -t test                     # o que o pre-push e o CI usam
+pnpm nx affected -t test                     # o que o CI usa
 pnpm nx show project backoffice-bff --json   # confira os targets antes de supor outros
 ```
 

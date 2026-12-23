@@ -63,7 +63,7 @@ O que já protege e o que falta. Os trechos de configuração e os scripts estã
 
 Regras de uso:
 
-- Rode no nível rápido por padrão (`pnpm nx affected -t lint typecheck test`, o mesmo do `pre-push` e do PR) e completo no release. Uma fitness function lenta demais é desligada, e aí não protege.
+- Rode no nível rápido por padrão (`pnpm nx affected -t lint typecheck test`, o que o PR roda) e completo no release. Uma fitness function lenta demais é desligada, e aí não protege.
 - Comece uma regra nova como aviso quando o código atual a viola, corrija as ocorrências e só então promova a erro (Biome aceita `warn` e `error` por regra).
 - Teste a própria regra: escreva um arquivo que a viola e confirme que ela falha.
 

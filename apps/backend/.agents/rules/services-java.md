@@ -79,7 +79,7 @@ access  (dev.processplatform.access, a aplicação Quarkus: a infraestrutura)
 ## Formatação (Spotless)
 
 - **O Java é formatado pelo Spotless, e não pelo Biome**: Eclipse 4.41 com o perfil `tools/java/eclipse-formatter.xml` (2 espaços, 80 colunas). Use `pnpm nx spotlessApply <projeto>` para corrigir e `pnpm nx spotlessCheck <projeto>` para verificar.
-- O `spotlessCheck` roda só no nível completo (`release.yml` e `pnpm check:full`); no PR, o `build` do `<serviço>-core` já roda o `check` do Gradle. O `pre-commit` não roda Java: corrija à mão com `./gradlew spotlessApply`.
+- O `spotlessCheck` dos projetos afetados roda no `Checks` do PR e, em todos, no `release.yml` e no `pnpm check:full`. O `pre-commit` e o `pre-push` não o rodam: corrija à mão com `./gradlew spotlessApply` antes do push.
 
 ## Testes
 

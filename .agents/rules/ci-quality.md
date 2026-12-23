@@ -36,10 +36,10 @@ Os arquivos executáveis (`package.json`, `nx.json`, `lefthook.yml`, `commitlint
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `pre-commit`         | `biome check --write --staged` nos arquivos do commit                                                                         |
 | `commit-msg`         | `commitlint` (Conventional Commits em inglês)                                                                                 |
-| `pre-push`           | `nx affected -t lint typecheck test` (sem build nem e2e)                                                                      |
-| `ci.yml` (PR e main) | `biome ci` (no PR, só nos alterados), `nx sync:check`, `nx affected -t lint typecheck test build`, e2e no Chromium se afetado |
+| `pre-push`           | `nx affected -t lint typecheck` (os testes rodam na esteira do PR, desde o rascunho)                                          |
+| `ci.yml` (PR, inclusive em rascunho, e main) | `biome ci` (no PR, só nos alterados), `nx sync:check`, `nx affected -t lint typecheck test build fmt validate spotlessCheck`, e2e no Chromium se afetado |
 | `release.yml`        | tudo, com coverage e e2e em todos os browsers                                                                                 |
-| `sonar.yml`          | SonarQube Cloud com cobertura e gate obrigatório (no PR, só os afetados; na main, tudo e as metas gerais) (ADR 0015)           |
+| `sonar.yml` | SonarQube Cloud com cobertura e gate obrigatório; no PR, só os afetados e nenhum achado aberto; na main, tudo e as metas gerais (ADR 0015) |
 
 - **OBRIGATÓRIO**: achado do Sonar é corrigido na causa. Nunca marque falso positivo ou "aceito", nunca desligue, suprima (`NOSONAR`) nem exclua regra ou arquivo para esconder um achado ([ADR 0015](../../docs/adr/0015-metas-de-qualidade-e-gate-obrigatorio.md)). A única exceção, decidida pelo mantenedor e registrada no ADR, é a `docker:S8431`, que contradiz o `tag@digest` da rule `security`: como o plano gratuito não aplica perfil de qualidade próprio, os achados dessa regra, e só dela, são marcados como aceitos, com um comentário que cita o ADR.
 
