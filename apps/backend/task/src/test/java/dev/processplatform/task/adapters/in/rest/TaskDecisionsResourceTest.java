@@ -291,6 +291,76 @@ class TaskDecisionsResourceTest extends ResourceTestBase {
         .body("error.message", equalTo("Preencha o campo Itens."));
   }
 
+  private static Response completeWithPartners(String key, String rows) {
+    return decide(key, "{\"action\":\"complete\",\"values\":"
+        + "{\"f-partners\":" + rows + "}}");
+  }
+
+  @Test
+  void completesWithTheRowsOfTheGroupAsTheyCame() {
+    store("token-1", "b-1", partnersForm(), 0);
+
+    completeWithPartners("k-1",
+        "[{\"s-name\":\"Ana\",\"s-share\":60.5},{\"s-name\":\"Bruno\"}]")
+        .then().statusCode(202)
+        .body("decision.values.'f-partners'.'s-name'",
+            contains("Ana", "Bruno"));
+
+    TaskDecided decided = assertInstanceOf(TaskDecided.class,
+        tasks.facts().get(0));
+    assertEquals(
+        Map.of("f-partners",
+            List.of(
+                Map.of("s-name", "Ana", "s-share",
+                    new BigDecimal("60.5")),
+                Map.of("s-name", "Bruno"))),
+        decided.values());
+  }
+
+  @Test
+  void repeatsTheReceiptOfADecisionWithRows() {
+    store("token-1", "b-1", partnersForm(), 0);
+    String rows = "[{\"s-name\":\"Ana\",\"s-share\":60}]";
+
+    completeWithPartners("k-1", rows).then().statusCode(202);
+    completeWithPartners("k-1", rows).then().statusCode(202);
+
+    assertEquals(1, tasks.writes());
+  }
+
+  @Test
+  void saysWhichRowOfTheGroupNeedsCorrection() {
+    store("token-1", "b-1", partnersForm(), 0);
+
+    completeWithPartners("k-1",
+        "[{\"s-name\":\"Ana\"},{\"s-share\":40}]").then().statusCode(400)
+        .body("error.code", equalTo("invalid_input"))
+        .body("error.message",
+            equalTo("Preencha o campo Sócios, linha 2: Nome."));
+    assertEquals(0, tasks.writes());
+  }
+
+  @Test
+  void refusesRowsOutsideTheContract() {
+    store("token-1", "b-1", partnersForm(), 0);
+    String tooManyRows = "[" + "{\"s-name\":\"Ana\"},".repeat(50)
+        + "{\"s-name\":\"Ana\"}]";
+    StringBuilder cells = new StringBuilder("\"s-name\":\"Ana\"");
+    for (int cell = 1; cell <= 10; cell++) {
+      cells.append(",\"s-").append(cell).append("\":1");
+    }
+
+    for (String rows : List.of("[{}]", "[{\"s-name\":null}]",
+        "[{\"s-name\":[\"Ana\"]}]", "[{\"s-name\":{\"a\":1}}]",
+        "[{\"s-name\":\"Ana\"},\"Bruno\"]",
+        "[\"Bruno\",{\"s-name\":\"Ana\"}]", "[{" + cells + "}]",
+        tooManyRows)) {
+      completeWithPartners("k-1", rows).then().statusCode(400)
+          .body("error.code", equalTo("invalid_input"));
+    }
+    assertEquals(0, tasks.writes());
+  }
+
   @Test
   void refusesAnUnknownAction() {
     store("token-1", "b-1", approvalForm(), 0);

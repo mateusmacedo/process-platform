@@ -183,6 +183,20 @@ class TasksResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void showsTheSubfieldsOnlyInTheGroup() {
+    store("token-1", "b-1", partnersForm(), 1);
+
+    given().when().get(TASKS + "/r-1.token-1").then().statusCode(200)
+        .body("fields[0].type", equalTo("group"))
+        .body("fields[0].fields.id",
+            contains("s-name", "s-share", "s-role"))
+        .body("fields[0].fields[0].required", equalTo(true))
+        .body("fields[0].fields[0]", not(hasKey("fields")))
+        .body("fields[0].fields[2].options",
+            contains("Administrador", "Cotista"));
+  }
+
+  @Test
   void readsTheTaskByTheIdWithTheDotWithoutTheEngineData() {
     store("token-1", "b-1", approvalForm(), 1);
 
@@ -198,6 +212,7 @@ class TasksResourceTest extends ResourceTestBase {
         .body("exceptions.name", contains("Atrasou"))
         .body("fields[0]", not(hasKey("options")))
         .body("fields[0]", not(hasKey("itemType")))
+        .body("fields[0]", not(hasKey("fields")))
         .body("fields[1].options", contains("Compra", "Serviço"))
         .body("initialValues.'f-kind'", equalTo("Compra"))
         .body("decision", nullValue())

@@ -109,6 +109,25 @@ public final class TaskSamples {
         Optional.empty(), Optional.of(key), Optional.ofNullable(visibleWhen));
   }
 
+  /** Os sócios de um cadastro: uma linha com nome, cota e assinatura. */
+  public static TaskForm partnersForm() {
+    return new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
+        List.of(), List.of(partnersField(true, Optional.empty())),
+        Map.of());
+  }
+
+  public static FormField partnersField(boolean required,
+      Optional<String> visibleWhen) {
+    return new FormField("f-partners", "Sócios", FieldType.GROUP, required,
+        List.of(), Optional.empty(), Optional.of("socios"), visibleWhen,
+        List.of(
+            new FormField("s-name", "", FieldType.TEXT, true, List.of()),
+            new FormField("s-share", "Cota", FieldType.NUMBER, false,
+                List.of()),
+            new FormField("s-signs", "Assina", FieldType.CHECKBOX, false,
+                List.of())));
+  }
+
   /** A decisão inclusiva: aceita mais de uma saída. */
   public static TaskForm splitForm() {
     return new TaskForm(StepKind.INCLUSIVE_SPLIT, Resolution.CHOOSE,

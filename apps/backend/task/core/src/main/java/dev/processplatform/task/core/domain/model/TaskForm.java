@@ -101,7 +101,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
     DATE("date"),
     CHOICE("choice"),
     CHECKBOX("checkbox"),
-    LIST("list");
+    LIST("list"),
+    GROUP("group");
 
     private final String value;
 
@@ -174,8 +175,10 @@ public record TaskForm(StepKind kind, Resolution resolution,
 
   /**
    * Um campo da etapa. O rótulo pode ser vazio (a tela mostra "Campo N"), só
-   * a lista de opções ({@code choice}) tem opções, e só a lista
-   * ({@code list}), e sempre, tem o tipo dos itens.
+   * a lista de opções ({@code choice}) tem opções, só a lista
+   * ({@code list}), e sempre, tem o tipo dos itens, e só o grupo
+   * ({@code group}), e sempre, tem os subcampos que cada linha repete
+   * (ADR 0041).
    *
    * <p>
    * NOTE: {@code visibleWhen} é a regra que mostra o campo (ADR 0019), e
@@ -184,7 +187,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
    */
   public record FormField(String id, String label, FieldType type,
       boolean required, List<String> options, Optional<ItemType> itemType,
-      Optional<String> key, Optional<String> visibleWhen) {
+      Optional<String> key, Optional<String> visibleWhen,
+      List<FormField> fields) {
 
     public FormField {
       Texts.require(id, "o id do campo");
@@ -202,6 +206,19 @@ public record TaskForm(StepKind kind, Resolution resolution,
       }
       key = Texts.optional(key);
       visibleWhen = Texts.optional(visibleWhen);
+      fields = List.copyOf(fields);
+      if ((type == FieldType.GROUP) == fields.isEmpty()) {
+        throw new IllegalArgumentException(
+            "só o grupo, e sempre, tem subcampos: " + id);
+      }
+    }
+
+    /** O campo que não é grupo, sem subcampos. */
+    public FormField(String id, String label, FieldType type, boolean required,
+        List<String> options, Optional<ItemType> itemType,
+        Optional<String> key, Optional<String> visibleWhen) {
+      this(id, label, type, required, options, itemType, key, visibleWhen,
+          List.of());
     }
 
     /** O campo do formulário sem regra de exibição. */
@@ -318,8 +335,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
    * a etapa não aceita.
    */
   TaskDecision accept(TaskDecision decision, ExpressionEngine expressions) {
-    Set<String> hidden = HiddenFields.of(fields, decision.values(),
-        expressions);
+    Set<String> hidden = HiddenFields.of(StepFields.of(fields),
+        decision.values(), expressions);
     TaskDecision accepted = decision.without(hidden);
     check(accepted, hidden);
     return accepted;
@@ -341,7 +358,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
     if (resolution != Resolution.COMPLETE) {
       return Optional.of(CHOICE_EXPECTED);
     }
-    return missingField(decision.values(), hidden);
+    return AnswerCheck.refusal(StepFields.of(fields), decision.values(),
+        hidden);
   }
 
   private Optional<String> choosing(TaskDecision decision,
@@ -358,7 +376,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
         return Optional.of(INVALID_EXIT);
       }
     }
-    return missingField(decision.values(), hidden);
+    return AnswerCheck.refusal(StepFields.of(fields), decision.values(),
+        hidden);
   }
 
   private Optional<String> raising(TaskDecision decision) {
@@ -369,27 +388,6 @@ public record TaskForm(StepKind kind, Resolution resolution,
       }
     }
     return Optional.of(UNKNOWN_EXCEPTION);
-  }
-
-  /**
-   * NOTE: a lista vazia conta como sem valor, como no interpretador, e o campo
-   * oculto conta na posição que dá nome ao campo sem rótulo, como na tela.
-   */
-  private Optional<String> missingField(Map<String, Object> values,
-      Set<String> hidden) {
-    for (int position = 0; position < fields.size(); position++) {
-      FormField field = fields.get(position);
-      if (field.required() && !hidden.contains(field.id())
-          && isEmpty(values.get(field.id()))) {
-        return Optional
-            .of("Preencha o campo " + field.shownLabel(position) + ".");
-      }
-    }
-    return Optional.empty();
-  }
-
-  private static boolean isEmpty(Object value) {
-    return value == null || value instanceof List<?> items && items.isEmpty();
   }
 
   private static boolean has(List<Option> options, String id) {

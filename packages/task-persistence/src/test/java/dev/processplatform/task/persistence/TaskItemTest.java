@@ -228,6 +228,38 @@ class TaskItemTest {
   }
 
   @Test
+  void readsBackAGroupWithItsSubfieldsAndItsRows() {
+    HumanTask open = TaskSamples.openTask();
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(new TaskForm.FormField("f-partners", "Sócios",
+            TaskForm.FieldType.GROUP, true, List.of(), Optional.empty(),
+            Optional.empty(), Optional.empty(),
+            List.of(
+                new TaskForm.FormField("s-name", "Nome",
+                    TaskForm.FieldType.TEXT, true, List.of()),
+                new TaskForm.FormField("s-role", "Papel",
+                    TaskForm.FieldType.CHOICE, false,
+                    List.of("Administrador", "Cotista"))))),
+        Map.of());
+    TaskDecision decision = new TaskDecision(TaskDecision.Action.COMPLETE,
+        List.of(),
+        Map.of("f-partners",
+            List.of(Map.of("s-name", "Ana", "s-role", "Cotista"),
+                Map.of("s-name", "Bruno"))),
+        Optional.empty(), Optional.empty());
+    HumanTask task = new HumanTask(open.id(), open.workspace(), open.run(),
+        open.activation(), open.card(), open.board(), open.process(),
+        open.step(), open.stepName(), form, TaskState.DECIDED,
+        open.runPause(), Optional.of(new Decided(decision, TaskSamples.ANA,
+            Instant.parse("2026-12-10T11:00:00Z"))),
+        open.openedAt(), open.revision(), Optional.empty());
+
+    assertEquals(TaskSamples.revised(task, STORED), readBack(task));
+    assertFalse(TaskParts.form(form).contains("\"fields\":[]"));
+  }
+
+  @Test
   void readsBackTheItemOfTheTaskOfAForEach() {
     HumanTask open = TaskSamples.openTask();
     TaskForm form = new TaskForm(StepKind.FOR_EACH, Resolution.COMPLETE,
