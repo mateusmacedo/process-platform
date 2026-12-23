@@ -1,0 +1,18 @@
+// NOTE: lib Java compartilhada (ADR 0034). O build.gradle da raiz já aplica o
+// java-library, o Spotless, o JaCoCo e o lock; aqui entram só as dependências
+// da lib, com a versão vinda do BOM do Quarkus quando ele a cobrir.
+plugins {
+  id 'java-test-fixtures'
+}
+
+// WHY: a extensão é o que a lib entrega à API que a usa, por isso entra como
+// api; o exportador em memória dos testes usa o SDK que vem com ela.
+dependencies {
+  api enforcedPlatform(
+      "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
+  api 'io.quarkus:quarkus-opentelemetry'
+}
+
+tasks.named('test') {
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+}
