@@ -235,7 +235,8 @@
                   "date",
                   "choice",
                   "checkbox",
-                  "list"
+                  "list",
+                  "group"
                 ]
               },
               "required": {
@@ -253,6 +254,48 @@
                 "description": "Tipo dos itens do campo de lista (ADR 0041); obrigatório no tipo list.",
                 "enum": ["text", "number", "date"]
               },
+              "fields": {
+                "description": "Subcampos do grupo, que se repetem em cada linha, na ordem da tela (ADR 0041); obrigatório no tipo group. É um nível só: o subcampo não é lista, texto longo nem outro grupo.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 10,
+                "items": {
+                  "description": "Um subcampo do grupo.",
+                  "type": "object",
+                  "required": ["id", "label", "type", "required"],
+                  "properties": {
+                    "id": {
+                      "description": "Id do subcampo, que cada linha da decisão usa como chave do valor.",
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "label": {
+                      "description": "Rótulo do subcampo; pode ser vazio, e a tela mostra \"Campo N\" pela posição no grupo.",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "Tipo do subcampo.",
+                      "enum": ["text", "number", "date", "choice", "checkbox"]
+                    },
+                    "required": {
+                      "description": "O subcampo precisa de valor em cada linha.",
+                      "type": "boolean"
+                    },
+                    "options": {
+                      "description": "Opções da lista de opções; só existe no tipo choice.",
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "key": {
+                      "description": "Nome do subcampo em cada linha, nas regras de exibição do formulário. Só vem no formulário em que algum campo tem regra; sem ele, a regra cita o subcampo pelo id.",
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              },
               "key": {
                 "description": "Nome do campo nas regras de exibição do formulário, como formulario.<key> (ADR 0019). Só vem no formulário em que algum campo tem regra; sem ele, a regra cita o campo pelo id.",
                 "type": "string",
@@ -264,20 +307,40 @@
                 "minLength": 1
               }
             },
-            "if": {
-              "properties": {
-                "type": {
-                  "const": "list"
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "type": {
+                      "const": "list"
+                    }
+                  },
+                  "required": ["type"]
+                },
+                "then": {
+                  "required": ["itemType"],
+                  "properties": {
+                    "itemType": {}
+                  }
                 }
               },
-              "required": ["type"]
-            },
-            "then": {
-              "required": ["itemType"],
-              "properties": {
-                "itemType": {}
+              {
+                "if": {
+                  "properties": {
+                    "type": {
+                      "const": "group"
+                    }
+                  },
+                  "required": ["type"]
+                },
+                "then": {
+                  "required": ["fields"],
+                  "properties": {
+                    "fields": {}
+                  }
+                }
               }
-            }
+            ]
           }
         },
         "initialValues": {
