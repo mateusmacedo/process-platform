@@ -174,6 +174,15 @@ resource "aws_vpc_security_group_ingress_rule" "observability_loki" {
   referenced_security_group_id = "000000000000/${aws_security_group.observability.id}"
 }
 
+resource "aws_vpc_security_group_ingress_rule" "observability_prometheus" {
+  security_group_id            = aws_security_group.observability.id
+  description                  = "Prometheus traffic inside the observability stack"
+  ip_protocol                  = "tcp"
+  from_port                    = 9090
+  to_port                      = 9090
+  referenced_security_group_id = "000000000000/${aws_security_group.observability.id}"
+}
+
 resource "aws_vpc_security_group_ingress_rule" "observability_grafana_from_alb" {
   security_group_id            = aws_security_group.observability.id
   description                  = "Grafana traffic and health checks from the ALB"
