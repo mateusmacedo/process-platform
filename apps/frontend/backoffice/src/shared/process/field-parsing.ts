@@ -45,6 +45,7 @@ function toField(value: unknown): StepField | null {
     required: value.required === true,
     key: isDataKey(value.key) ? value.key : undefined,
     initial: optionalText(value.initial)?.trim(),
+    visibleWhen: optionalText(value.visibleWhen)?.trim(),
   };
   if (type === 'list') {
     const itemType = knownOption({

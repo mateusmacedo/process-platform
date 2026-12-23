@@ -213,3 +213,33 @@ describe('duplicateSelection', () => {
     );
   });
 });
+
+describe('regra de exibição ao colar', () => {
+  it('leva a regra dos campos para a cópia do bloco', () => {
+    const fields = [
+      {
+        id: 'b',
+        label: 'CNPJ',
+        type: 'text' as const,
+        required: false,
+        visibleWhen: 'formulario.tipo == "PJ"',
+      },
+    ];
+    const source = {
+      nodes: [
+        {
+          ...block({ id: 'form', type: 'task', data: { fields } }),
+          selected: true,
+        },
+      ],
+      edges: [],
+    };
+
+    const result = duplicateSelection({
+      graph: source,
+      createId: sequentialIds(),
+    });
+
+    expect(result.nodes.at(-1)?.data.fields).toEqual(fields);
+  });
+});

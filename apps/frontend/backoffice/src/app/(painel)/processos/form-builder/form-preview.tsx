@@ -1,7 +1,12 @@
+import { CButton } from '@coreui/react';
 import { useId, useState } from 'react';
 
 import type { FieldValues, StepField } from '@/shared/process/fields';
 import { TaskFieldInput } from '@/shared/process/task-field-input';
+import {
+  type FormRulesStatus,
+  useFormRules,
+} from '@/shared/process/use-form-rules';
 
 import type { BlockKind } from '../model/blocks';
 import { previewFields } from './preview-fields';
@@ -11,11 +16,46 @@ export interface FormPreviewProps {
   readonly fields: readonly StepField[];
 }
 
+interface FormRulesNoticeProps {
+  readonly status: FormRulesStatus;
+  readonly onRetry: () => void;
+}
+
+/** O que dizer enquanto as regras de exibição não podem ser calculadas. */
+function FormRulesNotice({ status, onRetry }: Readonly<FormRulesNoticeProps>) {
+  if (status === 'ready') {
+    return null;
+  }
+  if (status === 'loading') {
+    return (
+      <output className="small text-body-secondary">
+        Carregando os campos condicionais...
+      </output>
+    );
+  }
+  return (
+    <div className="alert alert-danger small py-2 mb-0" role="alert">
+      Não foi possível mostrar os campos condicionais.
+      <CButton
+        type="button"
+        color="link"
+        size="sm"
+        className="py-0"
+        onClick={onRetry}
+      >
+        Tentar de novo
+      </CButton>
+    </div>
+  );
+}
+
 /** O formulário com os mesmos controles da tarefa. O que se preenche aqui fica só na tela. */
 export function FormPreview({ kind, fields }: Readonly<FormPreviewProps>) {
   const headingId = useId();
   const [values, setValues] = useState<FieldValues>({});
   const { shown, omitted, calculated } = previewFields({ fields, kind });
+  const rules = useFormRules(shown);
+  const visible = rules.visible(values);
   return (
     <section
       className="form-builder__preview d-grid gap-3"
@@ -40,11 +80,12 @@ export function FormPreview({ kind, fields }: Readonly<FormPreviewProps>) {
           {`Com valor calculado na tarefa: ${calculated.join(', ')}.`}
         </p>
       ) : null}
+      <FormRulesNotice status={rules.status} onRetry={rules.retry} />
       {shown.length === 0 ? (
         <p className="mb-0">Nenhum campo para mostrar.</p>
       ) : (
         <div className="d-grid gap-2">
-          {shown.map((field) => (
+          {visible.map((field) => (
             <TaskFieldInput
               key={field.id}
               field={field}

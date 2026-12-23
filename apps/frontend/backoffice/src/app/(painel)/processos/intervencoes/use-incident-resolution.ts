@@ -8,10 +8,19 @@ import type {
   IncidentResolutionKind,
   ResolutionReceipt,
 } from '@/shared/api/run-incident-contract';
-import { ANYONE, type TaskAssignee } from '@/shared/api/task-contract';
+import {
+  ANYONE,
+  type TaskAssignee,
+  type TaskField,
+} from '@/shared/api/task-contract';
 import { chosenAssignee } from '@/shared/process/assignee-fields';
 import { validateValues } from '@/shared/process/field-validation';
-import type { FieldValues, RefusedValues } from '@/shared/process/fields';
+import {
+  type FieldValues,
+  fieldId,
+  type RefusedValues,
+} from '@/shared/process/fields';
+import { type FormRules, useFormRules } from '@/shared/process/use-form-rules';
 import type { FieldChange } from '@/shared/process/use-task-decision';
 
 export interface IncidentResolutionForm {
@@ -20,6 +29,9 @@ export interface IncidentResolutionForm {
   /** O caminho do `skip` e do `confirm`; vazio enquanto não foi escolhido. */
   readonly exit: string;
   readonly values: FieldValues;
+  /** Os campos que aparecem com o que está preenchido. */
+  readonly fields: readonly TaskField[];
+  readonly rules: FormRules<TaskField>;
   readonly assignee: TaskAssignee;
   readonly note: string;
   /** Por que a resolução não seguiu, em PT-BR; `undefined` sem problema. */
@@ -54,6 +66,8 @@ type Drafted =
 
 interface DraftParams {
   readonly incident: IncidentData;
+  /** Os campos que aparecem: o oculto não é conferido nem enviado. */
+  readonly fields: readonly TaskField[];
   readonly kind: IncidentResolutionKind;
   readonly exit: string;
   readonly values: FieldValues;
@@ -123,8 +137,9 @@ function skipDraft(params: DraftParams): Drafted {
 
 function confirmDraft(params: DraftParams): Drafted {
   const check = validateValues({
-    fields: params.incident.fields,
+    fields: params.fields,
     values: params.values,
+    keyOf: fieldId,
   });
   if (!check.ok) {
     return { ok: false, problem: valuesProblem(check) };
@@ -193,6 +208,8 @@ export function useIncidentResolution(
   const [busy, setBusy] = useState(false);
   const [repeatAcknowledged, setRepeatAcknowledged] = useState(false);
   const needsRepeatAck = repeatsUncertainEffect(incident, kind);
+  const rules = useFormRules(incident.fields);
+  const fields = rules.visible(values);
 
   function changed<T>(set: (value: T) => void): (value: T) => void {
     return (value) => {
@@ -218,6 +235,7 @@ export function useIncidentResolution(
     }
     const drafted = draftResolution({
       incident,
+      fields,
       kind,
       exit,
       values,
@@ -250,6 +268,8 @@ export function useIncidentResolution(
     kind,
     exit,
     values,
+    fields,
+    rules,
     assignee,
     note,
     problem,

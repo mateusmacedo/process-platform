@@ -16,10 +16,19 @@ import {
 } from '@/shared/api/run-api-fake';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
 import { fakeIncident } from '@/shared/api/run-incident-fake';
+import {
+  CONDITIONAL_FIELDS,
+  rulesLoad,
+} from '@/shared/process/form-rule-test-kit';
 import { WorkspaceDirectoryProvider } from '@/shared/process/workspace-directory';
 
 import { IncidentResolutionDialog } from './incident-resolution-dialog';
 import { DIRECTORY } from './incident-test-kit';
+
+vi.mock('@/shared/process/cel-form-rules', async (importOriginal) => {
+  const kit = await import('@/shared/process/form-rule-test-kit');
+  return kit.stallableCelRules(await importOriginal());
+});
 
 const WITH_CHOICES = fakeIncident({
   stepName: 'Aprovar contrato',
@@ -368,5 +377,80 @@ describe('IncidentResolutionDialog', () => {
     const button = within(dialog).getByRole('button', { name: 'Resolver' });
 
     expect((button as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe('IncidentResolutionDialog com regra de exibição', () => {
+  it('confirma o resultado sem cobrar nem enviar o campo oculto, que volta com o valor', async () => {
+    const incident = fakeIncident({
+      stepName: 'Cadastrar',
+      allowedResolutions: ['confirm'],
+      fields: CONDITIONAL_FIELDS,
+    });
+    const { runs, onResolved, dialog } = await renderDialog(incident);
+    const sent = vi.spyOn(runs, 'resolveIncident');
+    const confirm = within(dialog).getByRole('button', {
+      name: 'Confirmar resultado',
+    }) as HTMLButtonElement;
+    await waitFor(() => expect(confirm.disabled).toBe(false));
+    const choose = (value: string) =>
+      fireEvent.change(within(dialog).getByLabelText('Tipo'), {
+        target: { value },
+      });
+
+    choose('PJ');
+    fireEvent.change(within(dialog).getByLabelText('CNPJ'), {
+      target: { value: '11' },
+    });
+    choose('PF');
+    expect(within(dialog).queryByLabelText('CNPJ')).toBeNull();
+    choose('PJ');
+    expect(
+      (within(dialog).getByLabelText('CNPJ') as HTMLInputElement).value,
+    ).toBe('11');
+    choose('PF');
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(onResolved).toHaveBeenCalled());
+    expect(sent.mock.calls[0][0].values).toEqual({ 'f-1': 'PF' });
+  });
+
+  const incident = fakeIncident({
+    stepName: 'Cadastrar',
+    allowedResolutions: ['confirm'],
+    fields: CONDITIONAL_FIELDS,
+  });
+
+  function confirmButton(dialog: HTMLElement): HTMLButtonElement {
+    return within(dialog).getByRole('button', {
+      name: 'Confirmar resultado',
+    }) as HTMLButtonElement;
+  }
+
+  afterEach(() => {
+    rulesLoad.stall = undefined;
+  });
+
+  it('segura a confirmação enquanto as regras carregam', async () => {
+    rulesLoad.stall = 'pending';
+    const { dialog } = await renderDialog(incident);
+
+    expect(confirmButton(dialog).disabled).toBe(true);
+    expect(within(dialog).getByText(/Carregando as regras/)).toBeDefined();
+  });
+
+  it('avisa a falha do carregamento e libera depois de tentar de novo', async () => {
+    rulesLoad.stall = 'failed';
+    const { dialog } = await renderDialog(incident);
+    const retry = await within(dialog).findByRole('button', {
+      name: 'Tentar de novo',
+    });
+    expect(within(dialog).getByRole('alert')).toBeDefined();
+    expect(confirmButton(dialog).disabled).toBe(true);
+
+    rulesLoad.stall = undefined;
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(confirmButton(dialog).disabled).toBe(false));
   });
 });

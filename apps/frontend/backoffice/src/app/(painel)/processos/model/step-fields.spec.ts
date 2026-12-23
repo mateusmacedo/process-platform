@@ -359,3 +359,45 @@ describe('chave e valor inicial do campo', () => {
     ]);
   });
 });
+
+describe('regra de exibição no rascunho', () => {
+  const cited = { id: 'a', label: 'Tipo', type: 'text', required: false };
+  const ruled = {
+    id: 'b',
+    label: 'CNPJ',
+    type: 'text',
+    required: false,
+    visibleWhen: 'formulario.tipo == "PJ"',
+  };
+
+  it('lê a regra gravada e descarta a em branco', () => {
+    const [blank, kept] = readStepFields([
+      { ...cited, visibleWhen: '  ' },
+      ruled,
+    ]);
+
+    expect(blank).not.toHaveProperty('visibleWhen');
+    expect(kept.visibleWhen).toBe(ruled.visibleWhen);
+  });
+
+  it('grava a chave do campo citado na mesma mudança', () => {
+    const fields = readStepFields([cited, { ...ruled, visibleWhen: '' }]);
+    const graph = {
+      nodes: [block({ id: 'step', type: 'task', data: { fields } })],
+      edges: [],
+    };
+
+    const changed = updateStepField({
+      graph,
+      nodeId: 'step',
+      fieldId: 'b',
+      patch: { visibleWhen: ruled.visibleWhen },
+      pinned: { fieldId: 'a', key: 'tipo' },
+    });
+
+    expect(changed.nodes[0].data.fields).toMatchObject([
+      { key: 'tipo' },
+      { visibleWhen: ruled.visibleWhen },
+    ]);
+  });
+});

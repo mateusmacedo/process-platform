@@ -55,11 +55,18 @@ export interface StepField {
   readonly key?: string;
   /** Expressão que calcula o valor com que o campo começa; a pessoa pode alterar. */
   readonly initial?: string;
+  /** Regra em CEL que diz se o campo aparece, pelas respostas dos anteriores (ADR 0019). */
+  readonly visibleWhen?: string;
 }
 
 /** Nome do campo nas expressões e nos dados da execução. */
 export function fieldKey(field: StepField): string {
   return field.key ?? field.id;
+}
+
+// WHY: o `task` e o `run` leem os valores de uma decisão pelo id do campo, e não pela chave.
+export function fieldId(field: StepField): string {
+  return field.id;
 }
 
 /** O que a pessoa preencheu num campo: o texto digitado, a marca da caixa ou as linhas da lista. */
@@ -77,13 +84,15 @@ export interface FieldEntry {
 export interface ValidateValuesParams {
   readonly fields?: readonly StepField[];
   readonly values?: FieldValues;
+  /** Nome de cada valor em `data`; o padrão é a chave do campo (`key`). */
+  readonly keyOf?: (field: StepField) => string;
 }
 
 export interface AcceptedValues {
   readonly ok: true;
   /** Só os campos preenchidos, na ordem dos campos da etapa. */
   readonly entries: readonly FieldEntry[];
-  /** Os mesmos valores com o tipo do campo, pela chave dele: é o que as etapas seguintes leem. */
+  /** Os mesmos valores com o tipo do campo, pelo nome que `keyOf` dá. */
   readonly data: DataValues;
 }
 

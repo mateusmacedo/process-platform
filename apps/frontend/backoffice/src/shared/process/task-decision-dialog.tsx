@@ -12,6 +12,7 @@ import { CheckField } from '@/shared/ui/check-field';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
 import { collectionItemText } from './collection-item';
+import { FormRuleStatus } from './form-rule-status';
 import { TaskFieldInput } from './task-field-input';
 import { taskKindText } from './task-kind-text';
 import {
@@ -147,7 +148,7 @@ function ExceptionChoice({ task, form }: Readonly<DecisionPartProps>) {
 function ResolveFields({ task, form }: Readonly<DecisionPartProps>) {
   return (
     <>
-      {task.fields.map((field) => (
+      {form.fields.map((field) => (
         <TaskFieldInput
           key={field.id}
           field={field}
@@ -159,6 +160,12 @@ function ResolveFields({ task, form }: Readonly<DecisionPartProps>) {
           onChange={(value) => form.setValue({ fieldId: field.id, value })}
         />
       ))}
+      <FormRuleStatus
+        status={form.rules.status}
+        fields={task.fields}
+        visible={form.fields}
+        onRetry={form.rules.retry}
+      />
       <ExitChoice task={task} form={form} />
     </>
   );
@@ -199,6 +206,7 @@ function DecisionModal({
       title={titleOf(task)}
       confirmLabel={confirmLabelOf({ task, form })}
       busy={form.busy}
+      confirmDisabled={form.mode === 'resolve' && form.rules.status !== 'ready'}
       onConfirm={confirm}
       onCancel={onClose}
     >

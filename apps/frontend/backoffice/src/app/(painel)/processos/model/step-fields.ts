@@ -16,6 +16,7 @@ import {
 
 import type { BlockKind, Graph, GraphEdge, GraphNode } from './blocks';
 import { updateBlockData } from './editing';
+import { withFollowedRules } from './field-visibility';
 import type { Option } from './fields';
 import { withRenamedField } from './step-field-keys';
 
@@ -70,16 +71,19 @@ export const ITEM_TYPE_OPTIONS: readonly Option<ListItemType>[] = [
 /** O tipo dos itens com que a lista de valores nasce. */
 const DEFAULT_ITEM_TYPE: ListItemType = 'text';
 
-/** Chave e valor inicial como estão no rascunho, mesmo ainda errados: é a validação que os aponta. */
+/** Chave, valor inicial e regra de exibição como estão no rascunho, mesmo ainda errados: é a validação que os aponta. */
 function optionalData(
   value: UnknownRecord,
-): Pick<StepField, 'key' | 'initial'> {
-  const data: { key?: string; initial?: string } = {};
+): Pick<StepField, 'key' | 'initial' | 'visibleWhen'> {
+  const data: { key?: string; initial?: string; visibleWhen?: string } = {};
   if (typeof value.key === 'string' && value.key !== '') {
     data.key = value.key;
   }
   if (typeof value.initial === 'string' && value.initial !== '') {
     data.initial = value.initial;
+  }
+  if (typeof value.visibleWhen === 'string' && value.visibleWhen.trim()) {
+    data.visibleWhen = value.visibleWhen;
   }
   return data;
 }
@@ -169,7 +173,10 @@ export function withStepFields<N extends GraphNode, E extends GraphEdge>(
     return graph;
   }
   const current = node.data.fields ?? [];
-  const fields = change(current);
+  const fields = withFollowedRules({
+    before: current,
+    after: change(current),
+  });
   const unchanged =
     fields.length === current.length &&
     fields.every((field, index) => field === current[index]);
@@ -190,7 +197,7 @@ interface PatchedFieldParams {
  * Só a lista de opções tem opções, e só a lista de valores tem o tipo dos itens: trocar o tipo cria a lista vazia ou o
  * tipo dos itens padrão (texto), ou tira o que sobrou do tipo anterior.
  *
- * NOTE: a chave e o valor inicial apagados saem do campo, em vez de ficarem como texto vazio.
+ * NOTE: a chave, o valor inicial e a regra apagados saem do campo, em vez de ficarem como texto vazio.
  */
 function patchedField({ field, patch }: PatchedFieldParams): StepField {
   const changed = { ...field, ...patch };
@@ -205,6 +212,9 @@ function patchedField({ field, patch }: PatchedFieldParams): StepField {
   }
   if (changed.initial) {
     base = { ...base, initial: changed.initial };
+  }
+  if (changed.visibleWhen?.trim()) {
+    base = { ...base, visibleWhen: changed.visibleWhen };
   }
   if (changed.type === 'list') {
     return { ...base, itemType: changed.itemType ?? DEFAULT_ITEM_TYPE };
@@ -234,16 +244,35 @@ export interface UpdateStepFieldParams<N extends GraphNode, E extends GraphEdge>
   extends BlockParams<N, E> {
   readonly fieldId: string;
   readonly patch: StepFieldPatch;
+  /** Chave a gravar no campo que a regra nova passa a citar, na mesma mudança. */
+  readonly pinned?: PinnedKey;
+}
+
+export interface PinnedKey {
+  readonly fieldId: string;
+  readonly key: string;
+}
+
+function withPinnedKey(
+  fields: readonly StepField[],
+  pinned: PinnedKey | undefined,
+): readonly StepField[] {
+  return pinned === undefined
+    ? fields
+    : fields.map((field) =>
+        field.id === pinned.fieldId ? { ...field, key: pinned.key } : field,
+      );
 }
 
 /** O campo alterado; o nome novo não muda a chave dos outros campos do bloco. */
 export function updateStepField<N extends GraphNode, E extends GraphEdge>(
   params: UpdateStepFieldParams<N, E>,
 ): Graph<N, E> {
-  const { fieldId, patch } = params;
+  const { fieldId, patch, pinned } = params;
   return withStepFields({
     ...params,
-    change: (before) => {
+    change: (current) => {
+      const before = withPinnedKey(current, pinned);
       const after = before.map((field) =>
         field.id === fieldId ? patchedField({ field, patch }) : field,
       );

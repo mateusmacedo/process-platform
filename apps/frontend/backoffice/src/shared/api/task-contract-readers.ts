@@ -1,3 +1,4 @@
+import { isDataKey } from '@/shared/process/data-keys';
 import { type DataItem, LIST_ITEM_TYPES } from '@/shared/process/item-values';
 import {
   isFilledText,
@@ -94,6 +95,17 @@ function itemTypeOf({
   return itemType === undefined ? null : { itemType };
 }
 
+/** O nome do campo na regra e a regra dele; ausentes no formulário sem regra. */
+function ruleOf(
+  value: Record<string, unknown>,
+): Pick<TaskField, 'key' | 'visibleWhen'> {
+  const { key, visibleWhen } = value;
+  return {
+    ...(isDataKey(key) ? { key } : {}),
+    ...(isFilledText(visibleWhen) ? { visibleWhen } : {}),
+  };
+}
+
 /** Lê um campo da tarefa; `null` quando sai do formato. */
 export function toField(value: unknown): TaskField | null {
   if (!isRecord(value) || !isFilledText(value.id)) {
@@ -115,6 +127,7 @@ export function toField(value: unknown): TaskField | null {
     required: value.required === true,
     ...(type === 'choice' ? { options: options ?? [] } : {}),
     ...items,
+    ...ruleOf(value),
   };
 }
 

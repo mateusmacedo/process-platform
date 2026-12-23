@@ -57,12 +57,16 @@ export function createStepFieldCommands({
     nodeId,
     fieldId,
     patch,
+    pinned,
+    discrete,
   }: Readonly<UpdateStepFieldChange>) {
     const properties = Object.keys(patch).join(',');
     change({
       update: (current) =>
-        updateStepField({ graph: current, nodeId, fieldId, patch }),
-      key: `step-field:${nodeId}:${fieldId}:${properties}`,
+        updateStepField({ graph: current, nodeId, fieldId, patch, pinned }),
+      key: discrete
+        ? undefined
+        : `step-field:${nodeId}:${fieldId}:${properties}`,
     });
   }
 

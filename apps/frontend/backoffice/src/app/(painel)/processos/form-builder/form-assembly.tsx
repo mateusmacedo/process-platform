@@ -79,6 +79,16 @@ export function FormAssembly({
             onChange={(patch) =>
               onChangeField({ nodeId, fieldId: selected.field.id, patch })
             }
+            fields={fields}
+            onRuleChange={({ visibleWhen, pinned, discrete }) =>
+              onChangeField({
+                nodeId,
+                fieldId: selected.field.id,
+                patch: { visibleWhen },
+                pinned,
+                discrete,
+              })
+            }
           />
         )}
       </section>

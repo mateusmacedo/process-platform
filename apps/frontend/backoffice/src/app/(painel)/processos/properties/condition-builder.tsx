@@ -1,4 +1,4 @@
-import { CFormInput, CFormSelect } from '@coreui/react';
+import { CFormSelect } from '@coreui/react';
 import { useState } from 'react';
 
 import {
@@ -10,6 +10,7 @@ import {
   writeCondition,
 } from '../model/condition-builder';
 import type { OfferedData, OfferedStep } from '../model/data-catalog';
+import { ConditionValueControl } from './condition-value';
 
 /** Um dado escolhido no construtor, com o bloco e o campo de onde ele vem. */
 export interface DataPick {
@@ -68,71 +69,6 @@ function choicesOf(steps: readonly OfferedStep[]): Choice[] {
     }
   }
   return choices;
-}
-
-interface ValueControlProps {
-  readonly name: string;
-  readonly choice: Choice;
-  readonly options: readonly string[];
-  readonly text: string;
-  readonly onChange: (text: string) => void;
-}
-
-function ValueControl({
-  name,
-  choice,
-  options,
-  text,
-  onChange,
-}: Readonly<ValueControlProps>) {
-  const label = `Valor da condição do ramo ${name}`;
-  const { type } = choice.data;
-  if (type === 'checkbox') {
-    return (
-      <CFormSelect
-        size="sm"
-        aria-label={label}
-        value={text === 'false' ? 'false' : 'true'}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="true">marcado</option>
-        <option value="false">desmarcado</option>
-      </CFormSelect>
-    );
-  }
-  if (type === 'choice' && options.length > 0) {
-    return (
-      <CFormSelect
-        size="sm"
-        aria-label={label}
-        value={text}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        <option value="">Escolha o valor</option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </CFormSelect>
-    );
-  }
-  let inputType = 'text';
-  if (type === 'number') {
-    inputType = 'number';
-  } else if (type === 'date') {
-    inputType = 'date';
-  }
-  return (
-    <CFormInput
-      size="sm"
-      type={inputType}
-      aria-label={label}
-      placeholder="Valor"
-      value={text}
-      onChange={(event) => onChange(event.target.value)}
-    />
-  );
 }
 
 export interface ConditionBuilderProps {
@@ -252,9 +188,9 @@ export function ConditionBuilder({
               </option>
             ))}
           </CFormSelect>
-          <ValueControl
-            name={name}
-            choice={choice}
+          <ConditionValueControl
+            label={`Valor da condição do ramo ${name}`}
+            type={choice.data.type}
             options={optionsOf(choice.data.fieldId)}
             text={draft.text}
             onChange={(text) => apply({ ...draft, text }, choice)}

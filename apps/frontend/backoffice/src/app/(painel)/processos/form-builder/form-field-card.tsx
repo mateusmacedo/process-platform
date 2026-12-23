@@ -4,10 +4,11 @@ import { CButton } from '@coreui/react';
 import { useId } from 'react';
 
 import { stepFieldName } from '@/shared/process/field-keys';
-
+import { ruleState } from '../model/field-visibility';
 import type { StepFieldReview } from '../model/step-field-review';
 import { fieldDetails } from '../model/step-fields';
 import { FieldReviewNote } from '../properties/field-review-note';
+import { FieldRuleBadge } from './field-rule-badge';
 import type { FormBuilder } from './use-form-builder';
 import { FORM_FIELD_ROW, type FormDrag } from './use-form-drag';
 
@@ -140,6 +141,9 @@ export function FormFieldCard({
         <span id={detailsId} className="d-block small text-body-secondary">
           {fieldDetails(field)}
           {needsReview ? <FieldReviewNote /> : null}
+          <FieldRuleBadge
+            state={ruleState({ fields: builder.fields, fieldId })}
+          />
         </span>
       </button>
       {readOnly ? null : (

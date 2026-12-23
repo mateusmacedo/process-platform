@@ -1,7 +1,16 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { OpenStep } from '@/shared/api/process-simulation-contract';
+import {
+  CONDITIONAL_FIELDS,
+  rulesLoad,
+} from '@/shared/process/form-rule-test-kit';
 import { SimulationStep } from './simulation-step';
 import { openStep } from './simulation-test-kit';
+
+vi.mock('@/shared/process/cel-form-rules', async (importOriginal) => {
+  const kit = await import('@/shared/process/form-rule-test-kit');
+  return kit.stallableCelRules(await importOriginal());
+});
 
 function renderStep(open: OpenStep, busy = false, expiresByExit?: boolean) {
   const onAct = vi.fn();
@@ -394,5 +403,58 @@ describe('SimulationStep', () => {
       screen.getByText('Esperando os outros caminhos chegarem.'),
     ).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+  });
+});
+
+describe('SimulationStep com regra de exibição', () => {
+  function choose(value: string): void {
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value } });
+  }
+
+  it('mostra o campo conforme a resposta e não envia o que está oculto', async () => {
+    const onAct = renderStep(openStep({ fields: CONDITIONAL_FIELDS }));
+    await waitFor(() => expect(button('Concluir').disabled).toBe(false));
+
+    choose('PJ');
+    fireEvent.change(screen.getByLabelText('CNPJ (obrigatório)'), {
+      target: { value: '11' },
+    });
+    choose('PF');
+    expect(screen.queryByLabelText('CNPJ (obrigatório)')).toBeNull();
+    choose('PJ');
+    expect(
+      (screen.getByLabelText('CNPJ (obrigatório)') as HTMLInputElement).value,
+    ).toBe('11');
+    choose('PF');
+    fireEvent.click(button('Concluir'));
+
+    expect(onAct).toHaveBeenCalledWith(
+      expect.objectContaining({ values: { 'f-1': 'PF' } }),
+    );
+  });
+
+  afterEach(() => {
+    rulesLoad.stall = undefined;
+  });
+
+  it('segura a conclusão enquanto as regras carregam', () => {
+    rulesLoad.stall = 'pending';
+    renderStep(openStep({ fields: CONDITIONAL_FIELDS }));
+
+    expect(button('Concluir').disabled).toBe(true);
+    expect(screen.getByText(/Carregando as regras/)).toBeDefined();
+  });
+
+  it('avisa a falha do carregamento e libera depois de tentar de novo', async () => {
+    rulesLoad.stall = 'failed';
+    renderStep(openStep({ fields: CONDITIONAL_FIELDS }));
+    const retry = await screen.findByRole('button', { name: 'Tentar de novo' });
+    expect(screen.getByRole('alert')).toBeDefined();
+    expect(button('Concluir').disabled).toBe(true);
+
+    rulesLoad.stall = undefined;
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(button('Concluir').disabled).toBe(false));
   });
 });

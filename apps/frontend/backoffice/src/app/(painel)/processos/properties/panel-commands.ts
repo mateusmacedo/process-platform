@@ -3,7 +3,7 @@ import type { FieldType } from '@/shared/process/fields';
 import type { BlockData, Branch } from '../model/blocks';
 import type { MappingList, MappingPatch } from '../model/data-mappings';
 import type { ProcessIssue } from '../model/issues';
-import type { StepFieldPatch } from '../model/step-fields';
+import type { PinnedKey, StepFieldPatch } from '../model/step-fields';
 import type {
   ConvertChange,
   MoveLaneChange,
@@ -57,6 +57,10 @@ export interface UpdateStepFieldChange {
   readonly nodeId: string;
   readonly fieldId: string;
   readonly patch: StepFieldPatch;
+  /** Chave a gravar no campo que a regra nova passa a citar. */
+  readonly pinned?: PinnedKey;
+  /** Escolha feita num menu: um passo do desfazer só dela, sem se juntar à anterior. */
+  readonly discrete?: boolean;
 }
 
 export interface RemoveStepFieldChange {

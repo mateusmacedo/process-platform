@@ -1,0 +1,181 @@
+import type { FieldType } from '@/shared/process/fields';
+
+import {
+  type ConditionOperator,
+  type ConditionValue,
+  operatorsFor,
+  readLiteral,
+  toOperator,
+  typedValue,
+  writeLiteral,
+} from './condition-builder';
+import { FORM_ROOT } from './expression-roots';
+import type { Option } from './fields';
+
+export type ValuelessComparison = 'checked' | 'unchecked' | 'filled' | 'empty';
+
+export type RuleComparison = ConditionOperator | ValuelessComparison;
+
+/** A regra que o menu monta: uma comparação com um valor, ou se há resposta. */
+export type FieldRule =
+  | {
+      readonly kind: 'compare';
+      readonly name: string;
+      readonly operator: ConditionOperator;
+      readonly value: ConditionValue;
+    }
+  | {
+      readonly kind: 'presence';
+      readonly name: string;
+      readonly filled: boolean;
+    };
+
+const COMPARISON = new RegExp(
+  String.raw`^${FORM_ROOT}\.([^=!<>]+)(==|!=|>=|<=|>|<)(.+)$`,
+);
+
+const PRESENCE = new RegExp(String.raw`^(!?)has\(${FORM_ROOT}\.([^()]+)\)$`);
+
+/** Lê a regra no formato que o menu monta; `undefined` para outra expressão. */
+export function readFieldRule(expression: string): FieldRule | undefined {
+  const text = expression.trim();
+  const presence = PRESENCE.exec(text);
+  if (presence !== null) {
+    const [, negation = '', name = ''] = presence;
+    return { kind: 'presence', name, filled: negation === '' };
+  }
+  const match = COMPARISON.exec(text);
+  if (match === null) {
+    return undefined;
+  }
+  const [, written = '', symbol = '', literal = ''] = match;
+  const name = written.trim();
+  const operator = toOperator(symbol);
+  const value = readLiteral(literal.trim());
+  if (operator === undefined || value === undefined) {
+    return undefined;
+  }
+  return { kind: 'compare', name, operator, value };
+}
+
+export function writeFieldRule(rule: FieldRule): string {
+  const reference = `${FORM_ROOT}.${rule.name}`;
+  if (rule.kind === 'presence') {
+    return `${rule.filled ? '' : '!'}has(${reference})`;
+  }
+  return `${reference} ${rule.operator} ${writeLiteral(rule.value)}`;
+}
+
+const CHECKBOX_COMPARISONS: readonly Option<RuleComparison>[] = [
+  { value: 'checked', label: 'está marcada' },
+  { value: 'unchecked', label: 'não está marcada' },
+];
+
+const LIST_COMPARISONS: readonly Option<RuleComparison>[] = [
+  { value: 'filled', label: 'tem algum item' },
+  { value: 'empty', label: 'não tem nenhum item' },
+];
+
+const LONG_TEXT_COMPARISONS: readonly Option<RuleComparison>[] = [
+  { value: 'filled', label: 'foi preenchido' },
+  { value: 'empty', label: 'não foi preenchido' },
+];
+
+/**
+ * WHY: texto longo e lista de valores não se comparam com um valor só, e a lista vazia conta como sem resposta, então
+ * a pergunta que o menu faz a eles é se há resposta.
+ */
+export function comparisonsFor(
+  type: FieldType,
+): readonly Option<RuleComparison>[] {
+  if (type === 'checkbox') {
+    return CHECKBOX_COMPARISONS;
+  }
+  if (type === 'list') {
+    return LIST_COMPARISONS;
+  }
+  return type === 'long-text' ? LONG_TEXT_COMPARISONS : operatorsFor(type);
+}
+
+export function needsValue(
+  comparison: RuleComparison,
+): comparison is ConditionOperator {
+  return toOperator(comparison) !== undefined;
+}
+
+export interface RuleForParams {
+  readonly name: string;
+  readonly type: FieldType;
+  readonly comparison: RuleComparison;
+  readonly text: string;
+}
+
+/** A regra da escolha feita no menu; `undefined` enquanto falta um valor que sirva. */
+export function ruleFor(params: RuleForParams): FieldRule | undefined {
+  const { name, type, comparison, text } = params;
+  if (comparison === 'filled' || comparison === 'empty') {
+    return { kind: 'presence', name, filled: comparison === 'filled' };
+  }
+  if (comparison === 'checked' || comparison === 'unchecked') {
+    const value = comparison === 'checked';
+    return { kind: 'compare', name, operator: '==', value };
+  }
+  const value = typedValue({ type, text });
+  return value === undefined
+    ? undefined
+    : { kind: 'compare', name, operator: comparison, value };
+}
+
+const VALUE_TYPES: Readonly<Partial<Record<FieldType, string>>> = {
+  text: 'string',
+  choice: 'string',
+  date: 'string',
+  number: 'number',
+  checkbox: 'boolean',
+};
+
+export interface ComparisonOfParams {
+  readonly rule: FieldRule;
+  /** Tipo do campo citado. */
+  readonly type: FieldType;
+}
+
+type CompareRule = Extract<FieldRule, { readonly kind: 'compare' }>;
+
+export interface ValueSuitsParams {
+  readonly rule: CompareRule;
+  /** Tipo do campo citado. */
+  readonly type: FieldType;
+}
+
+/** Se o valor da regra é do tipo que o campo citado responde; o texto longo e a lista não se comparam pelo menu. */
+export function valueSuits({ rule, type }: ValueSuitsParams): boolean {
+  const expected = VALUE_TYPES[type];
+  return expected === undefined || typeof rule.value === expected;
+}
+
+function candidateOf(rule: FieldRule): RuleComparison | undefined {
+  if (rule.kind === 'presence') {
+    return rule.filled ? 'filled' : 'empty';
+  }
+  if (typeof rule.value !== 'boolean') {
+    return rule.operator;
+  }
+  if (rule.operator !== '==') {
+    return undefined;
+  }
+  return rule.value ? 'checked' : 'unchecked';
+}
+
+/** A comparação do menu que representa a regra; `undefined` quando ela não combina com o tipo do campo citado. */
+export function comparisonOf({
+  rule,
+  type,
+}: ComparisonOfParams): RuleComparison | undefined {
+  if (rule.kind === 'compare' && typeof rule.value !== VALUE_TYPES[type]) {
+    return undefined;
+  }
+  const candidate = candidateOf(rule);
+  return comparisonsFor(type).find((option) => option.value === candidate)
+    ?.value;
+}

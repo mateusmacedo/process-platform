@@ -77,6 +77,10 @@ export interface TaskField {
   readonly options?: readonly string[];
   /** Tipo dos itens; só o tipo `list` tem. */
   readonly itemType?: ListItemType;
+  /** Nome do campo na regra de exibição; só vem no formulário com regra. */
+  readonly key?: string;
+  /** Regra em CEL que diz se o campo aparece (ADR 0019); só vem quando o campo tem uma. */
+  readonly visibleWhen?: string;
 }
 
 /** Valor de um campo na decisão: texto, número, caixa marcada, nada ou os itens da lista de valores. */
