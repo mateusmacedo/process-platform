@@ -762,3 +762,84 @@ O agente `review-libs-builder` leu as libs, o `process` e o construtor e apontou
 - **Opções**: 1) enviar a #113 agora: a #122, já enviada, é que teria de se atualizar; 2) esperar a #122 entrar e só então rebasear e rodar a esteira: uma hora parada; 3) rebasear agora, só no local, sobre a ponta da #122, rodar a esteira nessa árvore e trocar a base pela `main` quando ela entrar.
 - **Escolhida**: 3. A árvore final é a mesma, e a esteira anda enquanto o PR da #122 termina. Se a #122 mudar, só o que ela mudar roda de novo.
 - **Fonte**: regra da `main` (`strict_required_status_checks_policy: true`) e o `git merge-tree` das duas branches, sem conflito.
+
+### 12.15 (23/12 10:54): o roteiro da #113 parou pela terceira vez no editor
+
+- **O que os logs mostram**: 1) o aquecimento "em paralelo" saiu em série, porque o Chrome põe em fila os GETs iguais, e o editor abriu 5 pedidos no `process` com uma instância acordada: os 5 passaram dos 10 s do BFF; 2) depois de "Tentar de novo", nenhum pedido chegou ao BFF, e a tela mostrou "Não foi possível falar com o servidor".
+- **Hipótese para o 2**: o Floci sobe um contêiner por instância, e a interface de rede nova faz o Chrome derrubar os pedidos em curso (`ERR_NETWORK_CHANGED`). Não está provada.
+- **Opções**: 1) aceitar a prova sem o roteiro: o fluxo inteiro contra os serviços de verdade ficaria sem conferência; 2) acordar as instâncias com URLs diferentes, repetir o clique enquanto o aviso estiver na tela e registrar o motivo de cada pedido que cai.
+- **Escolhida**: 2. O painel fez o certo nas duas vezes: avisou e ofereceu a repetição.
+- **Fonte**: log do BFF (13:50 a 13:53 UTC), `p113-real3.log` e o `http-client.ts`.
+
+### 12.15 (23/12 11:01): esperar o PR que encurta as validações antes de abrir o da #113
+
+- **Contexto**: a outra frente relata que o mantenedor aprovou, na sessão dela, rodar a esteira no GitHub já com o PR em rascunho e deixar no local só o que mudou. A mudança vai num PR próprio, pequeno, de workflows e rules.
+- **Opções**: 1) abrir a #113 já, com a esteira local inteira (cerca de 55 minutos) e a análise local do Sonar (cerca de 20), mais a fila; 2) deixar o PR dos workflows entrar antes e rebasear a #113, que ainda não tem push.
+- **Escolhida**: 2, até 12:15. Sem o PR na `main` até lá, a esteira completa da #113 roda pela regra atual.
+- **Por quê**: poupa a mesma repetição na #113, na #114 e na #115. A regra atual vale até a nova estar na `main`, e force push segue sem autorização nesta sessão.
+- **Enquanto isso**: rodam o roteiro real no Floci e a parte curta da esteira (formatação, `sync:check`, checagens, lint e typecheck).
+- **Fonte**: mensagens da outra frente às 10:52, 10:59 e 11:01; tempos em `l113.status`.
+
+### 12.15 (23/12 11:12): a causa da queda dos pedidos no roteiro real
+
+- **Resultado**: a quarta rodada montou o formulário, publicou e respondeu a tarefa sem o campo condicional. Parou na consulta do próprio roteiro que espera o fim da execução.
+- **Causa provada**: o log mostra `net::ERR_NETWORK_CHANGED`. O Floci sobe um contêiner, a rede da máquina muda, e o Chrome derruba os pedidos em curso. É do ambiente local, e não do painel.
+- **Opções**: 1) repetir a rodada como está: volta a cair quando um contêiner subir no meio; 2) o roteiro repetir o pedido derrubado, como já faz com o `502`.
+- **Escolhida**: 2. O comando repetido leva a mesma `Idempotency-Key`, então não cria nada em dobro.
+- **Fonte**: `p113-real4.log`, linha `pedido caiu`.
+
+### 12.15 (23/12 11:25): a página que não monta no roteiro real
+
+- **O que aconteceu**: na quinta rodada, o quadro ficou no esqueleto de carregamento, e nenhum pedido dele chegou ao BFF. O JavaScript da página não subiu. A leitura é que a mesma troca de rede derrubou um arquivo dela; o log do roteiro só registra os pedidos da API, então isso não está provado.
+- **Opções**: 1) rodar no Firefox, que não derruba os pedidos em curso: não está instalado, e baixar um navegador pede autorização; 2) uma opção do Chromium para ignorar a troca de rede: não achei nenhuma no binário; 3) recarregar a tela que não montou, como a pessoa faria.
+- **Escolhida**: 3, só no roteiro local, que fica fora do repositório. O tempo total dele subiu de 7 para 15 minutos, porque o aquecimento com a máquina carregada gastou 2.
+- **Fonte**: `p113-real5.log`, a captura da falha e o log do BFF entre 14:20 e 14:24 UTC.
+
+### 12.15 (23/12 11:29): a #113 segue a rule nova da esteira
+
+- **Contexto**: a issue #133 entrou na `main` às 11:28 (PR #135, `f43b489ed`) e mudou a rule `local-ci-first`: a esteira completa roda no GitHub com o PR em rascunho, e no local ficam a checagem do que mudou e o que depende do Floci.
+- **Opções**: 1) manter a esteira local completa já planejada; 2) seguir a rule nova a partir do rebase.
+- **Escolhida**: 2. A #113 e a #114 foram rebaseadas só no local, sem conflito e com o mesmo código. A suíte inteira, o build e o `spotlessCheck` da #113 já tinham passado de manhã, com este mesmo código sobre a base anterior.
+- **Ordem**: o roteiro real passa primeiro; depois as checagens, o push e o PR em rascunho. O `gh pr ready` só sai com todos os checks verdes.
+- **Force push**: a rule nova o autoriza na branch do próprio PR. Fica como último recurso: a ordem de merge combinada (#113, #127 e #123) evita a necessidade na #113.
+- **Fonte**: `.agents/rules/local-ci-first.md` em `f43b489ed` e `l113.status`.
+
+### 12.15 (23/12 11:43): o roteiro real esgotou a memória da máquina
+
+- **O que aconteceu**: entre 11:38 e 11:39 a máquina ficou sem memória, e o kernel encerrou o navegador do roteiro, o Serena e, duas vezes, o `mcp-hub`. Os dois serviços voltaram sozinhos.
+- **Causa**: havia 61 processos Java, quase 7 GB, em boa parte Lambdas do Floci. O aquecimento em paralelo, escolhido pelo assistente às 10:53, repetia cada pedido que caía depois de 10 segundos, e cada repetição criava mais uma instância. Na mesma hora rodava outra validação, fora da trava.
+- **Opções**: 1) desistir do roteiro e ficar só com o e2e simulado: o fluxo contra os serviços de verdade ficaria sem prova; 2) repetir o roteiro com limites.
+- **Escolhida**: 2. Uma instância por serviço, uma de cada vez, com 25 segundos antes de repetir. O roteiro só começa com 5 GB livres e se interrompe abaixo de 1,5 GB.
+- **O que a rodada já tinha mostrado**: a pessoa física respondeu sem o CNPJ, e a execução terminou sem gravar o campo oculto.
+- **Fonte**: `journalctl -k` de 11:38 a 11:40 e `p113-real6.log`.
+
+### 12.15 (23/12 12:00): o piso de memória do roteiro real
+
+- **O que aconteceu**: a sétima rodada esperou 10 minutos por 5 GB livres e não começou. Em repouso, com o Floci e as duas sessões abertas, a máquina oferece cerca de 4,3 GB.
+- **Opções**: 1) parar serviços para liberar memória: são da outra frente ou do mantenedor; 2) piso de 4 GB, acima dos 3,5 GB que o `heavy-run` exige, com a interrupção em 1,5 GB mantida.
+- **Escolhida**: 2. Sem as repetições em paralelo, o roteiro não multiplica as Lambdas.
+- **Fonte**: `p113-real7.log` e `free -m` às 12:00.
+
+### 12.15 (23/12 12:11): acordar as Lambdas por fora do navegador
+
+- **O que aconteceu**: a oitava rodada parou às 12:05, pelo limite de memória do próprio roteiro, sem derrubar nada. Cada "Tentar de novo" da tela abria mais cinco pedidos antes de as Lambdas anteriores subirem, e o Floci criava uma instância para cada um.
+- **Opções**: 1) aquecer pelo painel, como antes: o BFF desiste em 10 segundos e a repetição cria instâncias; 2) chamar cada API direto, sem login, com o número de pedidos simultâneos que as telas fazem: a função acorda e responde `401`, sem o limite do BFF e sem repetição.
+- **Escolhida**: 2, só no roteiro local, que o git ignora. A espera antes de "Tentar de novo" subiu para 30 segundos, e o piso de interrupção desceu de 1,5 GB para 1 GB.
+- **Conferido**: a chamada direta ao `process` respondeu `401` em 10,6 segundos na partida fria.
+- **Fonte**: `p113-real8.log` e `warm-lambdas.sh`.
+
+### 12.15 (23/12 12:27): a etapa que não carrega na partida fria do `task`
+
+- **O que aconteceu**: a nona rodada passou pelo construtor, pela prévia, pela publicação e pelo início da execução. Ela parou ao abrir a decisão, porque a etapa mostrava "O servidor encontrou um problema".
+- **Causa**: o BFF desistiu do `task` aos 10,0 segundos, e a Lambda, que acabara de subir, respondeu `200` 20 milissegundos depois. Na mesma rodada, o `process` devolveu um `500` por esperar 5 segundos pelo `access`, também em partida fria. Nenhum dos dois casos passa pelo código da #113.
+- **Opções**: 1) subir os limites do BFF e do `process`: muda o comportamento da plataforma, fora do escopo da #113; 2) o roteiro reabrir o cartão quando a etapa não carrega, como o aviso da tela pede.
+- **Escolhida**: 2. A espera da partida fria fica como achado para o relato final.
+- **Fonte**: log do `backoffice-bff` e do `task-local-handler` às 12:24:34, e do `process-local-handler` às 12:22:21.
+
+### 12.15 (23/12 12:38): aceitar a prova da décima rodada
+
+- **O que passou, contra os serviços no Floci**: o construtor, a prévia, a publicação e as duas respostas. A pessoa física concluiu sem ver o CNPJ, e a execução gravou só o tipo. A empresa foi cobrada pelo CNPJ, e a execução gravou os dois valores.
+- **O que falhou**: a última conferência. O cartão da empresa continuou em "Aguardando sua decisão" por 60 segundos, porque a troca de rede da máquina derrubou a releitura (`net::ERR_NETWORK_CHANGED`). A execução já estava encerrada no `run`, e no cartão da pessoa física a mesma tela mostrou "O processo terminou".
+- **Opções**: 1) uma décima primeira rodada, de cerca de 10 minutos, com a mesma chance de queda; 2) aceitar a prova e dizer no PR o que ficou de fora.
+- **Escolhida**: 2. A linha que falhou confere o cartão, que a #113 não muda, e o e2e simulado cobre esse trecho.
+- **Fonte**: `p113-real10.log` e as capturas `113-1` a `113-5`.
