@@ -1,5 +1,6 @@
 package dev.processplatform.board.adapters.out.rest;
 
+import org.eclipse.microprofile.rest.client.annotation.RegisterClientHeaders;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -19,6 +20,7 @@ import jakarta.ws.rs.core.MediaType;
  * board usa; o resto da resposta é ignorado.
  */
 @RegisterRestClient(configKey = "process")
+@RegisterClientHeaders
 public interface ProcessClient {
 
   @GET
