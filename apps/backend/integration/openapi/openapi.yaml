@@ -578,7 +578,8 @@ paths:
           description: "Evento aceito, ou repetição idêntica da mesma chave"
           headers:
             X-Request-Id:
-              description: "Id da requisição, o mesmo do log"
+              description: "Id da requisição, o mesmo do log: o recebido, quando tem\
+                \ até 64 letras, números, pontos, hífens ou sublinhados, ou um gerado"
           content:
             application/json:
               schema:
