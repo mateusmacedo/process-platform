@@ -12,6 +12,7 @@ import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Duration;
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Schedule;
@@ -26,6 +27,7 @@ final class DocumentValueWriter {
 
   private static final String LAST_DAY_OF_MONTH = "last";
   private static final String SUBFIELDS = "fields";
+  private static final String CHECK_KEY = "check";
 
   private DocumentValueWriter() {
   }
@@ -141,6 +143,11 @@ final class DocumentValueWriter {
     } else {
       written.set("file", fileRules(field.file(), written.get("file")));
     }
+    if (field.check() == null) {
+      written.remove(CHECK_KEY);
+    } else {
+      written.set(CHECK_KEY, fieldCheck(field.check(), written.get(CHECK_KEY)));
+    }
     return written;
   }
 
@@ -148,6 +155,15 @@ final class DocumentValueWriter {
     ObjectNode written = DocumentWriter.copyOf(source);
     written.set("types", list(file.types(), null));
     written.put("maxBytes", file.maxBytes());
+    return written;
+  }
+
+  private static ObjectNode fieldCheck(FieldCheck check, JsonNode source) {
+    ObjectNode written = DocumentWriter.copyOf(source);
+    DocumentWriter.putOrRemove(written, "connectionId", check.connectionId());
+    DocumentWriter.putOrRemove(written, "path", check.path());
+    DocumentWriter.putOrRemove(written, "message", check.message());
+    written.put("whenUnavailable", check.whenUnavailable());
     return written;
   }
 

@@ -11,6 +11,7 @@ import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Duration;
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.Schedule;
@@ -27,6 +28,7 @@ final class DocumentValues {
   private static final String ITEM_TYPE = "itemType";
   private static final String VISIBLE_WHEN = "visibleWhen";
   private static final String FIELDS = "fields";
+  private static final String CHECK_KEY = "check";
   private static final String FILE = "file";
 
   private DocumentValues() {
@@ -107,7 +109,26 @@ final class DocumentValues {
         path.member(ITEM_TYPE).optionalText(field.get(ITEM_TYPE)),
         path.member(VISIBLE_WHEN).optionalText(field.get(VISIBLE_WHEN)),
         subfields(type, field.get(FIELDS), path.member(FIELDS)).orElse(null),
-        fileRules(type, field.get(FILE), path.member(FILE)).orElse(null));
+        fileRules(type, field.get(FILE), path.member(FILE)).orElse(null),
+        fieldCheck(field.get(CHECK_KEY), path.member(CHECK_KEY)).orElse(null));
+  }
+
+  /**
+   * NOTE: a conferência é lida em qualquer tipo de campo, para a validação
+   * recusar a que está fora do campo de texto.
+   */
+  private static Optional<FieldCheck> fieldCheck(JsonNode json,
+      DocumentPath path) {
+    if (DocumentPath.isAbsent(json)) {
+      return Optional.empty();
+    }
+    JsonNode check = path.object(json);
+    return Optional.of(new FieldCheck(
+        path.member("connectionId").optionalText(check.get("connectionId")),
+        path.member("path").optionalText(check.get("path")),
+        path.member("message").optionalText(check.get("message")),
+        path.member("whenUnavailable")
+            .optionalText(check.get("whenUnavailable"))));
   }
 
   /** O que o campo de arquivo aceita; nos demais tipos não é lido. */

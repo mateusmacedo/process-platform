@@ -12,7 +12,8 @@ import java.util.Set;
  * {@code date}, {@code choice}, {@code checkbox}, {@code list} ou
  * {@code group}; {@code fields} são os subcampos que o grupo repete em linhas
  * (ADR 0041) e é {@code null} nos demais; {@code file} é o que o campo de
- * arquivo ({@code file}, ADR 0053) aceita. {@code options} só existe na
+ * arquivo ({@code file}, ADR 0053) aceita; {@code check} é a conferência por
+ * API do campo de texto (ADR 0054) e pode faltar. {@code options} só existe na
  * escolha ({@code choice}) e é {@code null} nos demais. {@code itemType} é o
  * tipo dos itens da lista ({@code text}, {@code number} ou {@code date},
  * ADR 0041) e é {@code null} nos demais.
@@ -28,7 +29,7 @@ import java.util.Set;
 public record StepField(String id, String label, String type,
     boolean required, List<String> options, String key, String initial,
     String itemType, String visibleWhen, List<StepField> fields,
-    FileRules file) {
+    FileRules file, FieldCheck check) {
 
   public static final String TEXT = "text";
   public static final String CHOICE = "choice";
@@ -65,6 +66,14 @@ public record StepField(String id, String label, String type,
     file = FILE_TYPE.equals(type) ? file : null;
   }
 
+  /** O campo sem conferência por API. */
+  public StepField(String id, String label, String type, boolean required,
+      List<String> options, String key, String initial, String itemType,
+      String visibleWhen, List<StepField> fields, FileRules file) {
+    this(id, label, type, required, options, key, initial, itemType,
+        visibleWhen, fields, file, null);
+  }
+
   /** O campo que não é de arquivo. */
   public StepField(String id, String label, String type, boolean required,
       List<String> options, String key, String initial, String itemType,
@@ -99,37 +108,50 @@ public record StepField(String id, String label, String type,
 
   public StepField withOptions(List<String> newOptions) {
     return new StepField(id, label, type, required, newOptions, key, initial,
-        itemType, visibleWhen, fields, file);
+        itemType, visibleWhen, fields, file, check);
   }
 
   public StepField withKey(String newKey) {
     return new StepField(id, label, type, required, options, newKey,
-        initial, itemType, visibleWhen, fields, file);
+        initial, itemType, visibleWhen, fields, file, check);
   }
 
   public StepField withInitial(String newInitial) {
     return new StepField(id, label, type, required, options, key,
-        newInitial, itemType, visibleWhen, fields, file);
+        newInitial, itemType, visibleWhen, fields, file, check);
   }
 
   public StepField withItemType(String newItemType) {
     return new StepField(id, label, type, required, options, key, initial,
-        newItemType, visibleWhen, fields, file);
+        newItemType, visibleWhen, fields, file, check);
   }
 
   public StepField withVisibleWhen(String newVisibleWhen) {
     return new StepField(id, label, type, required, options, key, initial,
-        itemType, newVisibleWhen, fields, file);
+        itemType, newVisibleWhen, fields, file, check);
   }
 
   public StepField withFields(List<StepField> newFields) {
     return new StepField(id, label, type, required, options, key, initial,
-        itemType, visibleWhen, newFields, file);
+        itemType, visibleWhen, newFields, file, check);
   }
 
   public StepField withFile(FileRules newFile) {
     return new StepField(id, label, type, required, options, key, initial,
-        itemType, visibleWhen, fields, newFile);
+        itemType, visibleWhen, fields, newFile, check);
+  }
+
+  public StepField withCheck(FieldCheck newCheck) {
+    return new StepField(id, label, type, required, options, key, initial,
+        itemType, visibleWhen, fields, file, newCheck);
+  }
+
+  public boolean hasCheck() {
+    return check != null;
+  }
+
+  public boolean isText() {
+    return TEXT.equals(type);
   }
 
   /** O campo só aparece quando a regra dele é atendida. */
