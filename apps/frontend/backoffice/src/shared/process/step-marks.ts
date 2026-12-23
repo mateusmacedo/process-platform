@@ -102,4 +102,6 @@ export interface DataEntry {
   readonly value: string;
   /** Os arquivos do valor, para baixar. */
   readonly files?: readonly FileReference[];
+  /** O aviso ao lado do valor, como o do campo que ficou sem a conferência na API. */
+  readonly mark?: string;
 }

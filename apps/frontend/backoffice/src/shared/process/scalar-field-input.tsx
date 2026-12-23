@@ -14,11 +14,13 @@ export interface ScalarFieldInputProps {
   readonly onChange: (value: FieldInputValue) => void;
   /** Por que o valor foi recusado, mostrado abaixo do controle. */
   readonly error?: string;
+  /** Id de um texto de fora que explica a recusa do valor, quando ela não é mostrada aqui. */
+  readonly errorId?: string;
+  readonly onBlur?: () => void;
 }
 
 interface ControlProps extends ScalarFieldInputProps {
   readonly id: string;
-  readonly errorId: string | undefined;
 }
 
 function CheckboxControl({
@@ -62,6 +64,7 @@ function Control(props: Readonly<ControlProps>) {
     'aria-required': field.required,
     'aria-invalid': errorId === undefined ? undefined : true,
     'aria-describedby': errorId,
+    onBlur: props.onBlur,
   };
   if (field.type === 'checkbox') {
     return <CheckboxControl {...props} />;
@@ -109,12 +112,12 @@ function Control(props: Readonly<ControlProps>) {
  */
 export function ScalarFieldInput(props: Readonly<ScalarFieldInputProps>) {
   const id = useId();
-  const errorId = props.error === undefined ? undefined : `${id}-error`;
+  const ownErrorId = props.error === undefined ? undefined : `${id}-error`;
   return (
     <div>
-      <Control {...props} id={id} errorId={errorId} />
-      {errorId === undefined ? null : (
-        <div id={errorId} className="invalid-feedback d-block">
+      <Control {...props} id={id} errorId={ownErrorId ?? props.errorId} />
+      {ownErrorId === undefined ? null : (
+        <div id={ownErrorId} className="invalid-feedback d-block">
           {props.error}
         </div>
       )}

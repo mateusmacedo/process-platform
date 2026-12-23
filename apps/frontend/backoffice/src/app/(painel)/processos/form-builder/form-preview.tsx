@@ -2,6 +2,7 @@ import { CButton } from '@coreui/react';
 import { useId, useState } from 'react';
 
 import type { FieldValues, StepField } from '@/shared/process/fields';
+import { NotCheckedNotice } from '@/shared/process/not-checked-notice';
 import { TaskFieldInput } from '@/shared/process/task-field-input';
 import {
   type FormRulesStatus,
@@ -86,16 +87,18 @@ export function FormPreview({ kind, fields }: Readonly<FormPreviewProps>) {
       ) : (
         <div className="d-grid gap-2">
           {visible.map((field) => (
-            <TaskFieldInput
-              key={field.id}
-              field={field}
-              value={
-                Object.hasOwn(values, field.id) ? values[field.id] : undefined
-              }
-              onChange={(value) =>
-                setValues((current) => ({ ...current, [field.id]: value }))
-              }
-            />
+            <div key={field.id}>
+              <TaskFieldInput
+                field={field}
+                value={
+                  Object.hasOwn(values, field.id) ? values[field.id] : undefined
+                }
+                onChange={(value) =>
+                  setValues((current) => ({ ...current, [field.id]: value }))
+                }
+              />
+              <NotCheckedNotice field={field} />
+            </div>
           ))}
         </div>
       )}

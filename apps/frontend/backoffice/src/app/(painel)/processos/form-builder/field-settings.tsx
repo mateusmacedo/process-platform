@@ -8,9 +8,14 @@ import type { BlockKind } from '../model/blocks';
 import { addSubfield } from '../model/group-fields';
 import type { ProcessIssue } from '../model/issues';
 import type { StepFieldReview } from '../model/step-field-review';
-import { fieldTypeOptions, type StepFieldPatch } from '../model/step-fields';
+import {
+  fieldTypeOptions,
+  hasPerson,
+  type StepFieldPatch,
+} from '../model/step-fields';
 import { ExpressionInput, itemIssue } from '../properties/expression-input';
 import { fieldRuleIssue, ItemTypeSelect } from '../properties/item-type-select';
+import { CheckSettings } from './check-settings';
 import { KeySetting, NameSetting } from './field-identity-settings';
 import { OptionsSetting, TypeSetting } from './field-type-settings';
 import { FileSettings } from './file-settings';
@@ -114,6 +119,15 @@ export function FieldSettings({
           createId={createId}
         />
       )}
+      {field.type === 'text' && (hasPerson(kind) || field.check) ? (
+        <CheckSettings
+          {...setting}
+          problems={review.check}
+          others={
+            fields.filter(({ id, check }) => check && id !== field.id).length
+          }
+        />
+      ) : null}
       <CheckField
         id={requiredId}
         label={isGroup ? 'Pelo menos uma linha' : 'Obrigatório'}

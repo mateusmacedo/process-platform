@@ -19,6 +19,11 @@ import {
 import { isFileReference } from './file-reference';
 import type { FileSender } from './file-sender';
 import { taskFileSender } from './task-file-sender';
+import {
+  checkableValue,
+  type FieldChecks,
+  useFieldChecks,
+} from './use-field-checks';
 import { type FormRules, useFormRules } from './use-form-rules';
 
 /** Resolver a etapa (concluir ou escolher o caminho) ou acionar uma exceção dela. */
@@ -56,6 +61,10 @@ export interface TaskDecisionForm {
   /** Há arquivo em envio: concluir espera. */
   readonly sending: boolean;
   readonly sendFile: FileSender;
+  /** A conferência por API dos campos que a pedem. */
+  readonly checks: FieldChecks;
+  /** A decisão em envio tem valor a conferir na API. */
+  readonly checking: boolean;
   readonly setPending: (change: PendingChange) => void;
   readonly setMode: (mode: DecisionMode) => void;
   readonly setValue: (change: FieldChange) => void;
@@ -160,6 +169,7 @@ export function useTaskDecision(
   const many = task.nodeKind === 'inclusive-split';
   const rules = useFormRules(task.fields);
   const fields = rules.visible(values);
+  const checks = useFieldChecks({ workspaceId, taskId: task.taskId });
 
   function changed() {
     intentKey.current = null;
@@ -229,6 +239,7 @@ export function useTaskDecision(
     setBusy(false);
     if (!result.ok) {
       setProblem(taskErrorMessage(result.error));
+      checks.refuse({ error: result.error, fields, values });
       return null;
     }
     return result.value;
@@ -247,6 +258,11 @@ export function useTaskDecision(
     checked,
     sending: uploading.length > 0,
     sendFile: taskFileSender({ tasks, workspaceId, taskId: task.taskId }),
+    checks,
+    checking:
+      busy &&
+      mode === 'resolve' &&
+      fields.some((field) => checkableValue({ field, values }) !== null),
     setPending,
     setMode: changeMode,
     setValue: ({ fieldId, value }) => {

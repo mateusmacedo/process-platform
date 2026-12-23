@@ -21,6 +21,8 @@ export interface RunStepData {
   readonly exit: string | null;
   readonly note: string | null;
   readonly inputs: StepValues;
+  /** As chaves dos campos que a etapa guardou sem a conferência na API; ausente quando não há nenhum. */
+  readonly uncheckedFields?: readonly string[];
 }
 
 /** Os dados do processo, pelo endereço da etapa, na ordem em que as etapas os deixaram. */
@@ -62,15 +64,21 @@ function textOrNull(value: unknown): string | null {
   return isFilledText(value) ? value : null;
 }
 
+function filledTexts(value: unknown): readonly string[] {
+  return Array.isArray(value) ? value.filter(isFilledText) : [];
+}
+
 function toStepData(value: unknown): RunStepData | null {
   if (!isRecord(value)) {
     return null;
   }
+  const uncheckedFields = filledTexts(value.uncheckedFields);
   return {
     values: valuesOf(value.values),
     exit: textOrNull(value.exit),
     note: textOrNull(value.note),
     inputs: valuesOf(value.inputs),
+    ...(uncheckedFields.length > 0 ? { uncheckedFields } : {}),
   };
 }
 

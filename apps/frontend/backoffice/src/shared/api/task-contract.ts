@@ -1,4 +1,5 @@
 import type { CollectionItem } from '@/shared/process/collection-item';
+import type { FieldCheck } from '@/shared/process/field-check';
 import type { DataRow, FieldValues } from '@/shared/process/fields';
 import type { FileReference, FileRules } from '@/shared/process/file-reference';
 import type { DataItem, ListItemType } from '@/shared/process/item-values';
@@ -83,6 +84,8 @@ export interface TaskField {
   /** Subcampos que se repetem em cada linha; só o tipo `group` tem (ADR 0041). */
   readonly fields?: readonly TaskField[];
   readonly file?: FileRules;
+  /** Conferência do valor numa API; só o campo `text` de primeiro nível tem (ADR 0054). */
+  readonly check?: FieldCheck;
   /** Nome do campo na regra de exibição; só vem no formulário com regra. */
   readonly key?: string;
   /** Regra em CEL que diz se o campo aparece (ADR 0019); só vem quando o campo tem uma. */
@@ -107,6 +110,8 @@ export interface TaskDecisionData {
   readonly exception: string | null;
   readonly decidedBy: string;
   readonly decidedAt: string;
+  /** Ids dos campos concluídos sem a conferência por API; ausente quando todos foram conferidos. */
+  readonly uncheckedFields?: readonly string[];
 }
 
 /**

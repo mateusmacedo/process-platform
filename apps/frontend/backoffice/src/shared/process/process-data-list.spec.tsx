@@ -39,4 +39,29 @@ describe('ProcessDataList', () => {
       screen.queryByRole('list', { name: 'Dados do processo' }),
     ).toBeNull();
   });
+
+  it('mostra o aviso junto do valor que ficou sem a conferência', () => {
+    render(
+      <ProcessDataList
+        workspaceId="w-1"
+        steps={[
+          {
+            stepRef: 'pedido',
+            name: 'Pedido',
+            entries: [
+              { label: 'CNPJ', value: '111', mark: 'Não conferido na API' },
+              { label: 'Nome', value: 'Ana' },
+            ],
+          },
+        ]}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Dados do processo/ }));
+
+    const values = screen.getAllByRole('definition');
+    expect(values.map((value) => value.textContent)).toEqual([
+      '111Não conferido na API',
+      'Ana',
+    ]);
+  });
 });

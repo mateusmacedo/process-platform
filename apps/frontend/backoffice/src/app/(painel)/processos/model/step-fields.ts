@@ -45,6 +45,11 @@ export function fieldDetails(field: StepField): string {
   return details.join(', ');
 }
 
+/** Os campos de um bloco sem pessoa não são preenchidos por ninguém. */
+export function hasPerson(kind: BlockKind): boolean {
+  return !WITHOUT_A_PERSON.has(kind);
+}
+
 export interface FieldTypeOptionsParams {
   readonly kind: BlockKind;
   /** O tipo que o campo já tem, que continua na lista para aparecer. */
@@ -141,8 +146,8 @@ interface PatchedFieldParams {
 }
 
 /**
- * Só a lista de opções tem opções, só o grupo tem subcampos e só a lista de valores tem o tipo dos itens: trocar o tipo
- * cria o que o tipo novo pede ou tira o que sobrou do anterior.
+ * Só a lista de opções tem opções, só o grupo tem subcampos, só a lista de valores tem o tipo dos itens e só o texto tem
+ * a conferência por API: trocar o tipo cria o que o tipo novo pede ou tira o que sobrou do anterior.
  *
  * NOTE: a chave, o valor inicial e a regra apagados saem do campo, em vez de ficarem como texto vazio.
  */
@@ -174,6 +179,9 @@ function patchedField({ field, patch }: PatchedFieldParams): StepField {
       ...withoutInitial(base),
       file: changed.file ?? DEFAULT_FILE_RULES,
     };
+  }
+  if (changed.type === 'text' && changed.check) {
+    return { ...base, check: changed.check };
   }
   return changed.type === 'choice'
     ? { ...base, options: changed.options ?? [] }

@@ -3,12 +3,14 @@ import { FILE_TYPES, mediaTypeOf } from '@/shared/process/file-types';
 import { type ApiFailure, type ApiResult, succeeded } from './api-result';
 import type { Page } from './board-contract';
 import type { ActivityEntryData } from './card-extras-contract';
+import type { FieldCheckVerdict } from './field-check-contract';
 import type {
   MyTasksListing,
   TaskApi,
   TaskAssignment,
   TaskCommand,
   TaskDecision,
+  TaskFieldCheck,
   TaskFileRequest,
   TaskFileUpload,
   TasksListing,
@@ -62,6 +64,10 @@ export interface FakeTaskApi extends TaskApi {
   readonly releases: readonly TaskCommand[];
   readonly assignments: readonly TaskAssignment[];
   readonly uploads: readonly TaskFileUpload[];
+  /** As conferências pedidas, como chegaram, na ordem. */
+  readonly checks: readonly TaskFieldCheck[];
+  /** O veredito das próximas conferências; o padrão é aceito. */
+  readonly setVerdict: (verdict: FieldCheckVerdict) => void;
   readonly downloads: readonly TaskFileRequest[];
   /** A próxima chamada da operação falha com `failure`; as seguintes voltam ao normal. */
   readonly failNext: (operation: TaskOperation, failure: ApiFailure) => void;
@@ -130,6 +136,8 @@ export function fakeTaskApi(
   const assignments: TaskAssignment[] = [];
   const uploads: TaskFileUpload[] = [];
   const downloads: TaskFileRequest[] = [];
+  const checks: TaskFieldCheck[] = [];
+  let verdict: FieldCheckVerdict = { result: 'accepted', message: null };
   const activities = new Map<string, readonly ActivityEntryData[]>();
   let pageSize = DEFAULT_PAGE_SIZE;
 
@@ -189,6 +197,10 @@ export function fakeTaskApi(
     assignments,
     uploads,
     downloads,
+    checks,
+    setVerdict: (next) => {
+      verdict = next;
+    },
     failNext: (operation, refusal) => failures.set(operation, refusal),
     setPageSize: (size) => {
       pageSize = size;
@@ -250,6 +262,10 @@ export function fakeTaskApi(
     assignTask: async (assignment) => {
       assignments.push(assignment);
       return failure('assignTask') ?? assign(assignment);
+    },
+    checkField: async (check) => {
+      checks.push(check);
+      return failure('checkField') ?? succeeded(verdict);
     },
     uploadFile: async (upload) => {
       uploads.push(upload);

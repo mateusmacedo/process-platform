@@ -98,6 +98,32 @@ function confirm(dialog: HTMLElement, name: string): void {
 }
 
 describe('IncidentResolutionDialog', () => {
+  it('diz que a confirmação não confere o valor na API', async () => {
+    const { dialog } = await renderDialog(
+      fakeIncident({
+        allowedResolutions: ['confirm'],
+        fields: [
+          {
+            id: 'f-1',
+            label: 'CNPJ',
+            type: 'text',
+            required: false,
+            check: {
+              connectionId: 'conn-1',
+              path: '/cnpj/{valor}',
+              message: 'CNPJ não encontrado.',
+              whenUnavailable: 'block',
+            },
+          },
+        ],
+      }),
+    );
+
+    expect(
+      await within(dialog).findByText('Aqui o valor não é conferido na API.'),
+    ).toBeTruthy();
+  });
+
   it('oferece só as resoluções que o serviço permite e começa pela primeira', async () => {
     const { dialog } = await renderDialog(
       fakeIncident({ allowedResolutions: ['skip', 'reassign'] }),

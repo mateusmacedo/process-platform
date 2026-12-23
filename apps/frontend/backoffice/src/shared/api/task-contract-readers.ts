@@ -1,4 +1,5 @@
 import { isDataKey } from '@/shared/process/data-keys';
+import { toFieldCheck } from '@/shared/process/field-check';
 import { toFileRules } from '@/shared/process/field-parsing';
 import { SUBFIELD_TYPES } from '@/shared/process/fields';
 import { isFileReference } from '@/shared/process/file-reference';
@@ -113,6 +114,11 @@ function ruleOf(
 }
 
 /** Lê um subcampo; `null` quando sai do formato ou é de um tipo que a linha não aceita. */
+/** O subcampo não tem conferência por API. */
+function withoutCheck({ check, ...field }: TaskField): TaskField {
+  return field;
+}
+
 function toSubfield(value: unknown): TaskField | null {
   if (
     !isRecord(value) ||
@@ -120,7 +126,8 @@ function toSubfield(value: unknown): TaskField | null {
   ) {
     return null;
   }
-  return toField(value);
+  const field = toField(value);
+  return field === null ? null : withoutCheck(field);
 }
 
 /** Os subcampos do grupo; o campo de outro tipo não tem, e o grupo sem eles fica fora do contrato. */
@@ -145,6 +152,11 @@ function fileRulesOf({
   }
   const file = toFileRules(value);
   return file === undefined ? null : { file };
+}
+
+function checkOf({ type, value }: TypedValueParams): Pick<TaskField, 'check'> {
+  const check = type === 'text' ? toFieldCheck(value) : undefined;
+  return check === undefined ? {} : { check };
 }
 
 /** Lê um campo da tarefa; `null` quando sai do formato. */
@@ -172,6 +184,7 @@ export function toField(value: unknown): TaskField | null {
     ...items,
     ...subfields,
     ...rules,
+    ...checkOf({ type, value: value.check }),
     ...ruleOf(value),
   };
 }
@@ -232,6 +245,13 @@ function toClaim(value: unknown): TaskClaim | null {
   };
 }
 
+function uncheckedOf(
+  value: unknown,
+): Pick<TaskDecisionData, 'uncheckedFields'> {
+  const ids = listOf(value ?? [], toOptionText) ?? [];
+  return ids.length === 0 ? {} : { uncheckedFields: ids };
+}
+
 function toDecision(value: unknown): TaskDecisionData | null {
   if (!isRecord(value)) {
     return null;
@@ -251,6 +271,7 @@ function toDecision(value: unknown): TaskDecisionData | null {
     exception: textOrNull(value.exception),
     decidedBy: isFilledText(value.decidedBy) ? value.decidedBy : '',
     decidedAt: isFilledText(value.decidedAt) ? value.decidedAt : '',
+    ...uncheckedOf(value.uncheckedFields),
   };
 }
 

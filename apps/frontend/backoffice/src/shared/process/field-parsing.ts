@@ -1,4 +1,5 @@
 import { isDataKey } from './data-keys';
+import { toFieldCheck } from './field-check';
 import {
   FIELD_TYPES,
   type FieldEntry,
@@ -85,6 +86,10 @@ function toField(value: unknown): StepField | null {
     });
     return itemType === undefined ? null : { ...field, itemType };
   }
+  if (type === 'text') {
+    const check = toFieldCheck(value.check);
+    return check ? { ...field, check } : field;
+  }
   if (type !== 'choice') {
     return field;
   }
@@ -92,7 +97,7 @@ function toField(value: unknown): StepField | null {
   return options ? { ...field, options } : null;
 }
 
-// NOTE: o subcampo não tem valor inicial nem regra de exibição, e o grupo tem um nível só (ADR 0041).
+// NOTE: o subcampo não tem valor inicial, regra de exibição nem conferência, e o grupo tem um nível só (ADR 0041).
 function toSubfield(value: unknown): StepField | null {
   if (
     !isRecord(value) ||
@@ -101,7 +106,14 @@ function toSubfield(value: unknown): StepField | null {
     return null;
   }
   const field = toField(value);
-  return field && { ...field, initial: undefined, visibleWhen: undefined };
+  return (
+    field && {
+      ...field,
+      initial: undefined,
+      visibleWhen: undefined,
+      check: undefined,
+    }
+  );
 }
 
 function toSubfields(value: unknown): StepField[] | undefined {

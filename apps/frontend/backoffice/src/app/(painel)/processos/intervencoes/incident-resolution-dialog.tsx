@@ -17,6 +17,7 @@ import {
   RESOLUTION_LABEL,
   resolutionHelp,
 } from '@/shared/process/incident-text';
+import { NotCheckedNotice } from '@/shared/process/not-checked-notice';
 import { TaskFieldInput } from '@/shared/process/task-field-input';
 import { CheckField } from '@/shared/ui/check-field';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
@@ -146,17 +147,19 @@ function ConfirmFields({ incident, form }: Readonly<ResolutionPartProps>) {
       {form.fields
         .filter((field) => field.type !== 'file')
         .map((field) => (
-          <TaskFieldInput
-            key={field.id}
-            field={field}
-            checked={form.checked}
-            value={
-              Object.hasOwn(form.values, field.id)
-                ? form.values[field.id]
-                : undefined
-            }
-            onChange={(value) => form.setValue({ fieldId: field.id, value })}
-          />
+          <div key={field.id}>
+            <TaskFieldInput
+              field={field}
+              checked={form.checked}
+              value={
+                Object.hasOwn(form.values, field.id)
+                  ? form.values[field.id]
+                  : undefined
+              }
+              onChange={(value) => form.setValue({ fieldId: field.id, value })}
+            />
+            <NotCheckedNotice field={field} />
+          </div>
         ))}
       <FormRuleStatus
         status={form.rules.status}

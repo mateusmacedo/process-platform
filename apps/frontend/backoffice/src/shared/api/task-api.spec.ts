@@ -50,6 +50,92 @@ const LIST_FIELDS = [
 ];
 
 describe('createTaskApi', () => {
+  it('lê o campo recusado no corpo de erro do serviço', async () => {
+    const { client } = clientAnswering(() =>
+      apiResponse({
+        status: 422,
+        body: {
+          error: {
+            code: 'field_check_refused',
+            message: 'CNPJ não encontrado.',
+            fields: [{ name: 'f-1', message: 'CNPJ não encontrado.' }],
+          },
+        },
+      }),
+    );
+
+    const result = await createTaskApi(client).decideTask({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+      idempotencyKey: 'k-1',
+      action: 'complete',
+    });
+
+    expect(result.ok ? null : result.error.problem).toMatchObject({
+      type: 'field_check_refused',
+      title: 'CNPJ não encontrado.',
+      fields: [{ name: 'f-1' }],
+    });
+  });
+
+  it('pede a conferência de um campo, sem chave de intenção', async () => {
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({ body: { result: 'refused', message: 'Não encontrado.' } }),
+    );
+
+    const result = await createTaskApi(client).checkField({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+      fieldId: 'f-1',
+      value: '123',
+    });
+
+    expect(result).toEqual({
+      ok: true,
+      value: { result: 'refused', message: 'Não encontrado.' },
+    });
+    expect(lastSent().url).toContain('/tasks/run-1.a-1/field-checks');
+  });
+
+  it('lê a conferência do campo de texto e os campos não conferidos', async () => {
+    const check = {
+      connectionId: 'conn-1',
+      path: '/cnpj/{valor}',
+      message: 'CNPJ não encontrado.',
+      whenUnavailable: 'allow',
+    };
+    const { client } = clientAnswering(() =>
+      apiResponse({
+        body: {
+          ...TASK_BODY,
+          fields: [
+            { id: 'f-1', label: 'CNPJ', type: 'text', check },
+            { id: 'f-2', label: 'Valor', type: 'number', check },
+          ],
+          decision: {
+            action: 'complete',
+            values: {},
+            uncheckedFields: ['f-1'],
+          },
+        },
+      }),
+    );
+
+    const result = await createTaskApi(client).viewTask({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+    });
+
+    if (!result.ok) {
+      throw new Error('leitura recusada');
+    }
+    expect(result.value.fields.map((field) => field.check)).toEqual([
+      check,
+      undefined,
+    ]);
+    expect(result.value.decision?.uncheckedFields).toEqual(['f-1']);
+  });
+
   it('lê uma página das tarefas abertas de um quadro, com o cursor', async () => {
     const { client, lastSent } = clientAnswering(() =>
       apiResponse({ body: { items: [TASK_BODY], nextCursor: 'abc' } }),

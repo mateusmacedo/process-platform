@@ -1,4 +1,5 @@
 import { CFormInput, CFormSelect, CFormTextarea } from '@coreui/react';
+import { NOT_CHECKED_HERE } from '@/shared/process/field-check';
 import type { FieldInputValue, StepField } from '@/shared/process/fields';
 import { FileFieldInput } from '@/shared/process/file-field-input';
 import { sampleFile } from '@/shared/process/file-sender';
@@ -94,6 +95,7 @@ export function FieldInput({
           id={id}
           label={label}
           type={field.type === 'text' ? 'text' : field.type}
+          text={field.check ? NOT_CHECKED_HERE : undefined}
           value={text}
           onChange={(event) => onChange(event.target.value)}
         />

@@ -15,6 +15,17 @@ function entryOf(type: string): ActivityEntryData {
 }
 
 describe('taskActivityText', () => {
+  it('marca a decisão que passou sem conferir um campo na API', () => {
+    const decided = entryOf('task.decided.v1');
+
+    expect(
+      taskActivityText({ ...decided, body: { uncheckedFields: ['f-1'] } }),
+    ).toBe('Tarefa decidida. Não conferido na API');
+    expect(
+      taskActivityText({ ...decided, body: { uncheckedFields: [] } }),
+    ).toBe('Tarefa decidida');
+  });
+
   it.each([
     ['task.opened.v1', 'Tarefa aberta'],
     ['task.assigned.v1', 'Responsável definido'],

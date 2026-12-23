@@ -17,6 +17,9 @@ export interface TaskFieldInputProps {
   /** Envio do campo de arquivo; sem ele, nada é enviado (simulação e prévia). */
   readonly sendFile?: FileSender;
   readonly onPendingChange?: (pending: boolean) => void;
+  /** Só o campo simples: avisa a saída do controle e aponta o texto que explica a recusa. */
+  readonly onBlur?: () => void;
+  readonly errorId?: string;
 }
 
 /** O controle de um campo da tarefa, conforme o tipo dele: grupo em linhas, lista de valores, arquivo ou campo
@@ -57,5 +60,13 @@ export function TaskFieldInput(props: Readonly<TaskFieldInputProps>) {
       />
     );
   }
-  return <ScalarFieldInput field={field} value={value} onChange={onChange} />;
+  return (
+    <ScalarFieldInput
+      field={field}
+      value={value}
+      onChange={onChange}
+      onBlur={props.onBlur}
+      errorId={props.errorId}
+    />
+  );
 }

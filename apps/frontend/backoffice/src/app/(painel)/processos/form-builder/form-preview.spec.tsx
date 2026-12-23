@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
+import { NOT_CHECKED_HERE } from '@/shared/process/field-check';
 import type { StepField } from '@/shared/process/fields';
 
 import { amount, note, origin } from './form-builder-test-kit';
@@ -90,6 +91,25 @@ describe('FormPreview', () => {
     expect(screen.queryByText(/Fora da tarefa/)).toBeNull();
     expect(screen.queryByText(/valor calculado/)).toBeNull();
     expect(screen.queryByText('Nenhum campo para mostrar.')).toBeNull();
+  });
+
+  it('diz que a prévia não confere o valor na API', () => {
+    renderPreview([
+      {
+        id: 'cnpj',
+        label: 'CNPJ',
+        type: 'text',
+        required: false,
+        check: {
+          connectionId: 'conn-1',
+          path: '/cnpj/{valor}',
+          message: 'CNPJ não encontrado.',
+          whenUnavailable: 'allow',
+        },
+      },
+    ]);
+
+    expect(screen.getByText(NOT_CHECKED_HERE)).toBeTruthy();
   });
 
   it('diz que não há campo para mostrar quando o bloco não tem nenhum', () => {
