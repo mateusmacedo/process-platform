@@ -12,7 +12,9 @@
 # administração (`admin-create-user`).
 #
 # NOTE: o client de máquina do run lê as versões publicadas no process, para o
-# worker do Temporal carregar o grafo (ADR 0030 e ADR 0033).
+# worker do Temporal carregar o grafo (ADR 0030 e ADR 0033). Os da conferência
+# de campo por API (ADR 0054): o do task chama o activity-worker, e o do
+# activity-worker lê a conexão no process.
 module "identity" {
   source = "../../../modules/cognito"
 
@@ -38,12 +40,15 @@ module "identity" {
       scopes = {
         "processes.read"      = "Ler versões publicadas de processos"
         "integrations.ingest" = "Enviar eventos de entrada de uma integração"
+        "connections.check"   = "Conferir o valor de um campo numa conexão"
       }
     }
   }
 
   machine_clients = {
-    run = { scopes = ["process-platform-services/processes.read"] }
+    run             = { scopes = ["process-platform-services/processes.read"] }
+    task            = { scopes = ["process-platform-services/connections.check"] }
+    activity-worker = { scopes = ["process-platform-services/processes.read"] }
   }
 
   groups = {
@@ -81,5 +86,33 @@ resource "aws_secretsmanager_secret_version" "run_cognito_client" {
   secret_string = jsonencode({
     client_id     = module.identity.machine_client_ids["run"]
     client_secret = module.identity.machine_client_secrets["run"]
+  })
+}
+
+resource "aws_secretsmanager_secret" "task_cognito_client" {
+  name                    = "process-platform/local/task/cognito-client"
+  description             = "Cognito machine client credentials used by the task API"
+  recovery_window_in_days = 0
+}
+
+resource "aws_secretsmanager_secret_version" "task_cognito_client" {
+  secret_id = aws_secretsmanager_secret.task_cognito_client.id
+  secret_string = jsonencode({
+    client_id     = module.identity.machine_client_ids["task"]
+    client_secret = module.identity.machine_client_secrets["task"]
+  })
+}
+
+resource "aws_secretsmanager_secret" "activity_worker_cognito_client" {
+  name                    = "process-platform/local/activity-worker/cognito-client"
+  description             = "Cognito machine client credentials used by the field check function"
+  recovery_window_in_days = 0
+}
+
+resource "aws_secretsmanager_secret_version" "activity_worker_cognito_client" {
+  secret_id = aws_secretsmanager_secret.activity_worker_cognito_client.id
+  secret_string = jsonencode({
+    client_id     = module.identity.machine_client_ids["activity-worker"]
+    client_secret = module.identity.machine_client_secrets["activity-worker"]
   })
 }

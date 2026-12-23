@@ -268,6 +268,10 @@ module "contract" {
       "backoffice/cognito-client/secret-arn"      = aws_secretsmanager_secret.backoffice_cognito_client.arn
       "run/cognito-client/id"                     = module.identity.machine_client_ids["run"]
       "run/cognito-client/secret-arn"             = aws_secretsmanager_secret.run_cognito_client.arn
+      "task/cognito-client/id"                    = module.identity.machine_client_ids["task"]
+      "task/cognito-client/secret-arn"            = aws_secretsmanager_secret.task_cognito_client.arn
+      "activity-worker/cognito-client/id"         = module.identity.machine_client_ids["activity-worker"]
+      "activity-worker/cognito-client/secret-arn" = aws_secretsmanager_secret.activity_worker_cognito_client.arn
       "platform/ses-identities/arn"               = local.ses_identities_arn
       "platform/ses/sender-address"               = var.ses_sender_address
     },
