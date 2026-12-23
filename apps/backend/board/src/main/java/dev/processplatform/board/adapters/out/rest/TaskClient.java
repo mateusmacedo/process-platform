@@ -38,7 +38,11 @@ public interface TaskClient {
       String resolution, List<Field> fields) {
   }
 
-  /** Um campo da etapa, só com o que diz se ele é obrigatório. */
-  record Field(boolean required) {
+  /**
+   * Um campo da etapa, só com o que diz se ele é cobrado: se é obrigatório e a
+   * regra que o mostra, com o que ela lê dos outros campos.
+   */
+  record Field(String id, String type, boolean required, String key,
+      String visibleWhen) {
   }
 }

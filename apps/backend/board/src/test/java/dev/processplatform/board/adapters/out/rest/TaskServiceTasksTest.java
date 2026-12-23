@@ -1,6 +1,7 @@
 package dev.processplatform.board.adapters.out.rest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -25,6 +26,7 @@ import dev.processplatform.board.core.domain.model.TaskId;
 import dev.processplatform.board.core.domain.model.TaskResolution;
 import dev.processplatform.board.core.domain.model.TaskState;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.process.cel.CelExpressionEngine;
 import io.smallrye.mutiny.Uni;
 import jakarta.ws.rs.ProcessingException;
 import jakarta.ws.rs.WebApplicationException;
@@ -37,7 +39,8 @@ class TaskServiceTasksTest {
 
   private final TaskClient client = mock(TaskClient.class);
   private final JsonWebToken token = mock(JsonWebToken.class);
-  private final TaskServiceTasks tasks = new TaskServiceTasks(client, token);
+  private final TaskServiceTasks tasks = new TaskServiceTasks(client, token,
+      new CelExpressionEngine());
 
   @BeforeEach
   void signIn() {
@@ -54,6 +57,18 @@ class TaskServiceTasksTest {
         List.of());
   }
 
+  private static TaskClient.Field field(boolean required) {
+    return new TaskClient.Field("f1", "text", required, null, null);
+  }
+
+  private static TaskClient.Field checkbox() {
+    return new TaskClient.Field("f1", "checkbox", false, "empresa", null);
+  }
+
+  private static TaskClient.Field taxNumberWhen(String rule) {
+    return new TaskClient.Field("f2", "text", true, "cnpj", rule);
+  }
+
   private ProcessTask find() {
     return tasks.find(LEGAL, TASK).await().atMost(PATIENCE);
   }
@@ -66,7 +81,7 @@ class TaskServiceTasksTest {
   void describesTheTaskWithTheCredentialOfThePerson() {
     answer(Uni.createFrom().item(new TaskClient.Task("run-1", "card-7",
         "Revisar cláusulas", "open", "complete",
-        List.of(new TaskClient.Field(false)))));
+        List.of(field(false)))));
 
     ProcessTask found = find();
 
@@ -90,10 +105,27 @@ class TaskServiceTasksTest {
   void tellsThatTheStepHasARequiredField() {
     answer(Uni.createFrom().item(new TaskClient.Task("run-1", "card-7",
         "Revisar", "open", "complete",
-        Arrays.asList(null, new TaskClient.Field(false),
-            new TaskClient.Field(true)))));
+        Arrays.asList(null, field(false), field(true)))));
 
     assertTrue(find().requiredFields());
+  }
+
+  @Test
+  void doesNotChargeARequiredFieldThatItsRuleHides() {
+    answer(Uni.createFrom().item(new TaskClient.Task("run-1", "card-7",
+        "Revisar", "open", "complete",
+        List.of(checkbox(), taxNumberWhen("formulario.empresa")))));
+
+    assertFalse(find().needsInput());
+  }
+
+  @Test
+  void chargesARequiredFieldThatItsRuleShowsWithoutAnyAnswer() {
+    answer(Uni.createFrom().item(new TaskClient.Task("run-1", "card-7",
+        "Revisar", "open", "complete",
+        List.of(checkbox(), taxNumberWhen("!formulario.empresa")))));
+
+    assertTrue(find().needsInput());
   }
 
   @Test

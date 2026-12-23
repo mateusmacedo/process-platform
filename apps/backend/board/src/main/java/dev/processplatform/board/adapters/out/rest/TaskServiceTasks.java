@@ -1,6 +1,8 @@
 package dev.processplatform.board.adapters.out.rest;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.eclipse.microprofile.jwt.JsonWebToken;
@@ -16,6 +18,9 @@ import dev.processplatform.board.core.domain.model.TaskResolution;
 import dev.processplatform.board.core.domain.model.TaskState;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.board.core.domain.port.out.Tasks;
+import dev.processplatform.process.graph.domain.model.FormVisibility;
+import dev.processplatform.process.graph.domain.model.StepField;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.ws.rs.WebApplicationException;
@@ -35,10 +40,13 @@ public class TaskServiceTasks implements Tasks {
 
   private final TaskClient task;
   private final JsonWebToken token;
+  private final ExpressionEngine expressions;
 
-  TaskServiceTasks(@RestClient TaskClient task, JsonWebToken token) {
+  TaskServiceTasks(@RestClient TaskClient task, JsonWebToken token,
+      ExpressionEngine expressions) {
     this.task = task;
     this.token = token;
+    this.expressions = expressions;
   }
 
   @Override
@@ -53,7 +61,7 @@ public class TaskServiceTasks implements Tasks {
         .transform(failure -> unavailable(id, failure));
   }
 
-  private static ProcessTask toTask(TaskId id, TaskClient.Task found) {
+  private ProcessTask toTask(TaskId id, TaskClient.Task found) {
     Optional<TaskState> state = TaskState.of(found.state());
     Optional<TaskResolution> resolution = TaskResolution
         .of(found.resolution());
@@ -66,19 +74,27 @@ public class TaskServiceTasks implements Tasks {
     }
     return new ProcessTask(id, new RunId(found.runId()),
         new CardId(found.cardId()), found.stepName(), state.get(),
-        resolution.get(), hasRequiredField(found.fields()));
+        resolution.get(), asksForAField(found.fields()));
   }
 
-  private static boolean hasRequiredField(List<TaskClient.Field> fields) {
+  /**
+   * Diz se algum campo obrigatório aparece sem nenhuma resposta, como o
+   * {@code task} confere quando o cartão filho conclui a etapa (ADR 0019).
+   */
+  private boolean asksForAField(List<TaskClient.Field> fields) {
     if (fields == null) {
       return false;
     }
+    List<StepField> form = new ArrayList<>();
     for (TaskClient.Field field : fields) {
-      if (field != null && field.required()) {
-        return true;
+      if (field != null) {
+        form.add(new StepField(field.id(), "", field.type(),
+            field.required(), List.of(), field.key(), null, null,
+            field.visibleWhen()));
       }
     }
-    return false;
+    return FormVisibility.shown(form, Map.of(), expressions).stream()
+        .anyMatch(StepField::required);
   }
 
   private static boolean hasStatus(Throwable failure, int status) {
