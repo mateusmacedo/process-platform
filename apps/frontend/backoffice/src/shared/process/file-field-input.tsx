@@ -39,7 +39,10 @@ export function FileFieldInput(props: Readonly<FileFieldInputProps>) {
     upload.refusal ?? (status.kind === 'failed' ? status.message : undefined);
   const failed = problem !== undefined;
   const accepted = rules.types.map((type) => FILE_TYPE_LABELS[type]).join(', ');
-  const help = `${field.required ? `${REQUIRED_HELP} ` : ''}Aceita ${accepted}, até ${formatBytes(rules.maxBytes)}.`;
+  const acceptedHelp = `Aceita ${accepted}, até ${formatBytes(rules.maxBytes)}.`;
+  const help = field.required
+    ? `${REQUIRED_HELP} ${acceptedHelp}`
+    : acceptedHelp;
 
   function pick(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
