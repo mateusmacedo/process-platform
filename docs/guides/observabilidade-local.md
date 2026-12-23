@@ -100,7 +100,7 @@ AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test aws --endpoint-url http://loca
 
 ### Quando os logs param
 
-O Loki para de gravar quando o disco da máquina, e não o volume dele, passa de 95% de uso (`disk_full_threshold` em `config/loki.yaml` do módulo). Os traces e as medidas continuam. O sinal é o aviso no log do próprio Loki:
+O Loki para de gravar quando o disco da máquina, e não o volume dele, passa de 93% de uso (`disk_full_threshold` em `config/loki.yaml` do módulo). Os traces e as medidas continuam. O sinal é o aviso no log do próprio Loki:
 
 ```bash
 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test aws --endpoint-url http://localhost:4566 --region us-east-1 \

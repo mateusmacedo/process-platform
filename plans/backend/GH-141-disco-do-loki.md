@@ -12,7 +12,7 @@ O Loki 3.7.7 para de gravar quando o disco onde está o WAL passa de 90% de uso 
 
 ## Passos
 
-1. `disk_full_threshold: 0.95` no `loki.yaml` do módulo, com teste.
+1. `disk_full_threshold: 0.93` no `loki.yaml` do módulo, com teste.
 2. Seção "Quando os logs param" no guia de observabilidade local.
 3. Resultado da conferência das issues #124, #125 e #134 nos relatórios delas.
 
