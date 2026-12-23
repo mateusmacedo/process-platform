@@ -2,6 +2,7 @@ import { finishDelegatedChild } from '../board-service/run-reactions';
 import { ServiceRefusal } from '../service-refusal';
 import { completeCompensation, keepCompensable } from './cancellation';
 import { keepItemResult } from './collections';
+import { checkDecidedFields } from './field-checks';
 import { shownFieldsOf, shownValuesOf } from './field-visibility';
 import type {
   DecisionAction,
@@ -227,6 +228,10 @@ export function decideTask({
   const asked = resolvedValues({ world, task, asked: requested });
   requireDecidable({ task, asked }, by);
   requireRunDecides({ run: world.run(task.runId), task });
+  const uncheckedFields =
+    asked.action === 'raise'
+      ? []
+      : checkDecidedFields({ world, task, values: asked.values });
   const decidedBy = by?.personId ?? world.actor;
   const decidedAt = new Date().toISOString();
   const decision: DecisionRecord = {
@@ -237,6 +242,7 @@ export function decideTask({
     exception: asked.exception,
     decidedBy,
     decidedAt,
+    ...(uncheckedFields.length === 0 ? {} : { uncheckedFields }),
   };
   const claim = claimOf({ task, decidedBy, decidedAt });
   if (keepsStepOpen({ task, asked })) {
@@ -262,7 +268,7 @@ export function decideTask({
   }
   const withData =
     decided.item === undefined
-      ? keepDecidedData({ world, run, task: decided, asked })
+      ? keepDecidedData({ world, run, task: decided, asked, uncheckedFields })
       : keepItemResult({ world, run, task: decided, values: asked.values });
   const concluded =
     asked.action === 'raise'

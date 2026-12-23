@@ -148,6 +148,8 @@ export interface StepDataRecord {
   readonly exit: string | null;
   readonly note: string | null;
   readonly inputs: Readonly<Record<string, DataValue>>;
+  /** As chaves dos campos guardados sem a conferência na API; ausente quando não há nenhum. */
+  readonly uncheckedFields?: readonly string[];
 }
 
 /**
@@ -256,6 +258,14 @@ export interface FileRulesRecord {
   readonly maxBytes: number;
 }
 
+/** A conferência do valor numa API, pela conexão HTTP do workspace (ADR 0054). */
+export interface FieldCheckRecord {
+  readonly connectionId: string;
+  readonly path: string;
+  readonly message: string;
+  readonly whenUnavailable: 'allow' | 'block';
+}
+
 export interface FieldRecord {
   readonly id: string;
   readonly label: string;
@@ -268,6 +278,8 @@ export interface FieldRecord {
   readonly fields?: readonly SubfieldRecord[];
   /** Só no campo de arquivo. */
   readonly file?: FileRulesRecord;
+  /** Só no campo de texto que confere o valor numa API. */
+  readonly check?: FieldCheckRecord;
   /** A chave do campo, só no formulário em que algum campo tem regra de exibição. */
   readonly key?: string;
   /** A regra de exibição do campo, só no campo que tem uma. */
@@ -284,6 +296,8 @@ export interface DecisionRecord {
   readonly exception: string | null;
   readonly decidedBy: string;
   readonly decidedAt: string;
+  /** Os campos concluídos sem a conferência por API; ausente quando todos foram conferidos. */
+  readonly uncheckedFields?: readonly string[];
 }
 
 /** O formulário da etapa, tirado do bloco do desenho da versão: como a pessoa a resolve. */

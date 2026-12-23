@@ -1,5 +1,6 @@
 import type {
   ExceptionRecord,
+  FieldCheckRecord,
   FieldRecord,
   FieldType,
   FileRulesRecord,
@@ -101,6 +102,13 @@ function fileRulesOf(field: JsonObject): Pick<FieldRecord, 'file'> {
   return field.type === 'file' ? { file: field.file as FileRulesRecord } : {};
 }
 
+/** A conferência por API, só no campo de texto que a tem. */
+function checkOf(field: JsonObject): Pick<FieldRecord, 'check'> {
+  return field.type === 'text' && field.check !== undefined
+    ? { check: field.check as FieldCheckRecord }
+    : {};
+}
+
 function ruleOf(field: JsonObject): string {
   return textOf(field.visibleWhen).trim();
 }
@@ -166,6 +174,7 @@ function fieldsOf(node: GraphNode): FieldRecord[] {
       options: optionsOf(field),
       ...itemTypeOf(field),
       ...fileRulesOf(field),
+      ...checkOf(field),
       ...subfieldsOf({ field, conditional }),
       ...(conditional ? visibilityOf(field) : {}),
     });

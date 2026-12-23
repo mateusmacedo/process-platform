@@ -39,6 +39,9 @@ function dataView(run: RunRecord): JsonObject {
       exit: stepData.exit,
       note: stepData.note,
       inputs: { ...stepData.inputs },
+      ...(stepData.uncheckedFields === undefined
+        ? {}
+        : { uncheckedFields: [...stepData.uncheckedFields] }),
     };
   }
   return data;
