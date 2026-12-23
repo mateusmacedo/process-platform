@@ -30,6 +30,7 @@ dependencies {
   implementation project(':run-persistence')
   implementation project(':process-document')
   implementation project(':rest-errors')
+  implementation project(':tracing')
   implementation 'software.amazon.awssdk:netty-nio-client'
   implementation 'io.quarkus:quarkus-oidc'
   implementation 'io.quarkus:quarkus-arc'
@@ -48,6 +49,7 @@ dependencies {
   testImplementation 'io.quarkus:quarkus-test-security-oidc'
   testImplementation 'io.rest-assured:rest-assured'
   testImplementation testFixtures(project(':run-core'))
+  testImplementation testFixtures(project(':tracing'))
 }
 
 tasks.named('test') {
