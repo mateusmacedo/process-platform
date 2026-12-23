@@ -1,10 +1,13 @@
 import type {
   DataItem,
+  DataRow,
   DataValue,
   DecisionAction,
+  FieldRecord,
   JsonObject,
   RunRecord,
   StepDataRecord,
+  SubfieldRecord,
   TaskRecord,
 } from './records';
 import type { ScriptStep, ScriptStepData } from './run-scripts';
@@ -35,15 +38,14 @@ function suggestedKey(name: string): string {
   return /^[a-z]/.test(joined) ? joined : `dado_${joined}`;
 }
 
-/**
- * A chave de cada campo, pelo id, como o `run` guarda os dados: a escrita, que só vem no formulário com regra de
- * exibição, ou a sugerida pelo nome do campo ("Campo N" sem nome), única no bloco e sem as chaves do motor.
- */
-export function fieldDataKeys(
-  fields: TaskRecord['fields'],
-): Map<string, string> {
+interface KeyedFields {
+  readonly fields: readonly (FieldRecord | SubfieldRecord)[];
+  readonly reserved: readonly string[];
+}
+
+function dataKeysOf({ fields, reserved }: KeyedFields): Map<string, string> {
   const keys = new Map<string, string>();
-  const taken = new Set(STEP_DATA_KEYS);
+  const taken = new Set(reserved);
   let position = 0;
   for (const field of fields) {
     position += 1;
@@ -61,6 +63,16 @@ export function fieldDataKeys(
   return keys;
 }
 
+/**
+ * A chave de cada campo, pelo id, como o `run` guarda os dados: a escrita, que só vem no formulário com regra de
+ * exibição, ou a sugerida pelo nome do campo ("Campo N" sem nome), única no bloco e sem as chaves do motor.
+ */
+export function fieldDataKeys(
+  fields: TaskRecord['fields'],
+): Map<string, string> {
+  return dataKeysOf({ fields, reserved: STEP_DATA_KEYS });
+}
+
 export interface DecidedValues {
   readonly task: TaskRecord;
   readonly values: JsonObject;
@@ -76,6 +88,42 @@ export function dataValuesOf({
   for (const [fieldId, value] of Object.entries(values)) {
     if (isDataValue(value)) {
       kept[keys.get(fieldId) ?? fieldId] = value;
+    }
+  }
+  return kept;
+}
+
+interface FilledGroup {
+  readonly subfields: readonly SubfieldRecord[];
+  readonly rows: readonly JsonObject[];
+}
+
+/** As linhas pela chave do subcampo; a caixa sem toque entra como `false`, e o subcampo sem valor falta (ADR 0041). */
+function dataRowsOf({ subfields, rows }: FilledGroup): DataRow[] {
+  const keys = dataKeysOf({ fields: subfields, reserved: [] });
+  return rows.map((row) => {
+    const kept: Record<string, DataItem | boolean> = {};
+    for (const { id, type } of subfields) {
+      const value = type === 'checkbox' ? row[id] === true : row[id];
+      if (isDataItem(value) || typeof value === 'boolean') {
+        kept[keys.get(id) ?? id] = value;
+      }
+    }
+    return kept;
+  });
+}
+
+/** As linhas de cada grupo da decisão, pela chave do campo; o grupo sem linhas falta. */
+function groupRowsOf({
+  task,
+  values,
+}: DecidedValues): Record<string, readonly DataRow[]> {
+  const keys = fieldDataKeys(task.fields);
+  const kept: Record<string, readonly DataRow[]> = {};
+  for (const { id, fields: subfields } of task.fields) {
+    const rows = values[id];
+    if (subfields !== undefined && Array.isArray(rows) && rows.length > 0) {
+      kept[keys.get(id) ?? id] = dataRowsOf({ subfields, rows });
     }
   }
   return kept;
@@ -137,7 +185,10 @@ export function keepDecidedData(params: DecidedDataParams): RunRecord {
     run,
     step: task.step,
     stepData: {
-      values: dataValuesOf({ task, values: asked.values }),
+      values: {
+        ...dataValuesOf({ task, values: asked.values }),
+        ...groupRowsOf({ task, values: asked.values }),
+      },
       exit: chosenExitName({ task, asked }),
       note: asked.note,
       inputs: {},

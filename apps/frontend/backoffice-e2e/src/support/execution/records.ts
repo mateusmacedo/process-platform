@@ -104,8 +104,14 @@ export type DataValue = string | number | boolean | readonly DataItem[];
 /** Uma posição do resultado do "para cada": o valor do campo naquele item, ou `null` no item que ficou sem ele. */
 export type ResultItem = DataItem | boolean | null;
 
-/** O que uma etapa deixou num dado: o valor de um campo ou, no "para cada", a lista dos valores do campo em cada item. */
-export type StepValue = DataValue | readonly ResultItem[];
+/** Uma linha de um grupo nos dados, pela chave de cada subcampo. */
+export type DataRow = Readonly<Record<string, DataItem | boolean>>;
+
+/**
+ * O que uma etapa deixou num dado: o valor de um campo, as linhas de um grupo ou, no "para cada", a lista dos valores
+ * do campo em cada item.
+ */
+export type StepValue = DataValue | readonly DataRow[] | readonly ResultItem[];
 
 /** O valor com que um campo começa, como o `task` o devolve: o texto, a marca ou as linhas da lista de valores. */
 export type InitialValue = string | boolean | readonly string[];
@@ -203,10 +209,23 @@ export type FieldType =
   | 'date'
   | 'choice'
   | 'checkbox'
-  | 'list';
+  | 'list'
+  | 'group';
 
 /** O tipo dos itens de uma lista de valores. */
 export type ListItemType = 'text' | 'number' | 'date';
+
+/** Um subcampo de um grupo. */
+export interface SubfieldRecord {
+  readonly id: string;
+  readonly label: string;
+  readonly type: FieldType;
+  readonly required: boolean;
+  /** Só na lista de opções. */
+  readonly options?: readonly string[];
+  /** Como a chave do campo: só no formulário em que algum campo tem regra. */
+  readonly key?: string;
+}
 
 export interface FieldRecord {
   readonly id: string;
@@ -216,6 +235,8 @@ export interface FieldRecord {
   readonly options: readonly string[];
   /** Só na lista de valores; os outros tipos não têm a chave. */
   readonly itemType?: ListItemType;
+  /** Só no grupo: os subcampos que cada linha repete. */
+  readonly fields?: readonly SubfieldRecord[];
   /** A chave do campo, só no formulário em que algum campo tem regra de exibição. */
   readonly key?: string;
   /** A regra de exibição do campo, só no campo que tem uma. */

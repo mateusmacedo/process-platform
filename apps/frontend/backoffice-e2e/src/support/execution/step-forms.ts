@@ -6,6 +6,7 @@ import type {
   ListItemType,
   OptionRecord,
   StepFormRecord,
+  SubfieldRecord,
 } from './records';
 import {
   type GraphNode,
@@ -50,6 +51,7 @@ const FIELD_TYPES: readonly FieldType[] = [
   'choice',
   'checkbox',
   'list',
+  'group',
 ];
 
 const ITEM_TYPES: readonly ListItemType[] = ['text', 'number', 'date'];
@@ -108,21 +110,55 @@ function visibilityOf(
   };
 }
 
+function drawnFieldsOf(owner: JsonObject): readonly JsonObject[] {
+  return Array.isArray(owner.fields) ? owner.fields : [];
+}
+
+function optionsOf(field: JsonObject): string[] {
+  return Array.isArray(field.options) ? field.options.map(String) : [];
+}
+
+interface DrawnField {
+  readonly field: JsonObject;
+  /** Algum campo do formulário tem regra de exibição. */
+  readonly conditional: boolean;
+}
+
+function subfieldsOf({
+  field,
+  conditional,
+}: DrawnField): Pick<FieldRecord, 'fields'> {
+  if (field.type !== 'group') {
+    return {};
+  }
+  const fields: SubfieldRecord[] = [];
+  for (const drawn of drawnFieldsOf(field)) {
+    const type = fieldTypeOf(drawn.type);
+    fields.push({
+      id: textOf(drawn.id),
+      label: textOf(drawn.label),
+      type,
+      required: drawn.required === true,
+      ...(type === 'choice' ? { options: optionsOf(drawn) } : {}),
+      ...(conditional ? visibilityOf(drawn) : {}),
+    });
+  }
+  return { fields };
+}
+
 function fieldsOf(node: GraphNode): FieldRecord[] {
-  const raw = (
-    Array.isArray(node.data.fields) ? node.data.fields : []
-  ) as readonly JsonObject[];
+  const raw = drawnFieldsOf(node.data);
   const conditional = raw.some((field) => ruleOf(field) !== '');
   const fields: FieldRecord[] = [];
   for (const field of raw) {
-    const options = Array.isArray(field.options) ? field.options : [];
     fields.push({
       id: textOf(field.id),
       label: textOf(field.label),
       type: fieldTypeOf(field.type),
       required: field.required === true,
-      options: options.map(String),
+      options: optionsOf(field),
       ...itemTypeOf(field),
+      ...subfieldsOf({ field, conditional }),
       ...(conditional ? visibilityOf(field) : {}),
     });
   }
