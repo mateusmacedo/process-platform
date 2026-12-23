@@ -198,16 +198,16 @@ Dono por estágio: o Terraform cuida dos módulos `service-ec2`, `service-ecs` e
 
 Decisões conhecidas e **deliberadamente não construídas**. Cada uma entra quando o gatilho acontecer, e não antes: até lá, deploy pequeno e `git revert` bastam.
 
-| Decisão                                                                                        | Gatilho para adotar                                                                                                                  |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Feature flag em runtime (AWS AppConfig) e deploy canário de Lambda (alias ponderado)           | Primeira funcionalidade real em produção                                                                                             |
-| Store de idempotência para consumidores SQS (DynamoDB com escrita condicional, em L2)          | Primeiro consumidor com efeito colateral                                                                                             |
-| Target `rollback` do Serverless (`serverless rollback --timestamp`) e o runbook correspondente | Primeiro deploy em `dev`                                                                                                             |
-| `enabled` por configuração nos eventos de fila e de agendamento                                | Primeiro deploy em `dev`, junto do rollback                                                                                          |
-| OpenTelemetry e propagação de `traceparent`                                                    | Quando o primeiro serviço chamar outro, ou quando o primeiro deploy em `dev` precisar de rastreamento                                |
-| Sampling e rate limit de log                                                                   | Quando o custo de ingestão passar de um teto definido, ou quando uma tempestade de mensagens envenenadas atrapalhar uma investigação |
-| Schema de wide events                                                                          | Quando uma investigação precisar cruzar mais de duas linhas                                                                          |
-| Log de erro do painel no servidor (`onRequestError` do Next)                                   | No primeiro deploy com usuários reais                                                                                                |
+| Decisão                                                                                                            | Gatilho para adotar                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Feature flag em runtime (AWS AppConfig) e deploy canário de Lambda (alias ponderado)                               | Primeira funcionalidade real em produção                                                                                             |
+| Store de idempotência para consumidores SQS (DynamoDB com escrita condicional, em L2)                              | Primeiro consumidor com efeito colateral                                                                                             |
+| Target `rollback` do Serverless (`serverless rollback --timestamp`) e o runbook correspondente                     | Primeiro deploy em `dev`                                                                                                             |
+| `enabled` por configuração nos eventos de fila e de agendamento                                                    | Primeiro deploy em `dev`, junto do rollback                                                                                          |
+| Descarga dos spans por invocação na Lambda ([ADR 0052](../adr/0052-traces-http-com-opentelemetry-nos-servicos.md)) | No primeiro deploy em `dev`, junto do rastreamento na AWS real                                                                       |
+| Sampling e rate limit de log                                                                                       | Quando o custo de ingestão passar de um teto definido, ou quando uma tempestade de mensagens envenenadas atrapalhar uma investigação |
+| Schema de wide events                                                                                              | Quando uma investigação precisar cruzar mais de duas linhas                                                                          |
+| Log de erro do painel no servidor (`onRequestError` do Next)                                                       | No primeiro deploy com usuários reais                                                                                                |
 
 No Floci há uma pilha opcional de traces (Collector, Tempo e Grafana, [ADR 0051](../adr/0051-pilha-local-de-observabilidade.md)). A instrumentação dos serviços ainda não existe.
 

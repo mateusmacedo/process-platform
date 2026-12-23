@@ -1,0 +1,38 @@
+# ADR 0052: Traces HTTP com OpenTelemetry nos serviços
+
+- **Status**: Aceito
+- **Data**: 2026-12-23
+
+## Contexto
+
+A pilha local de observabilidade ([ADR 0051](./0051-pilha-local-de-observabilidade.md)) recebe traces por OTLP, mas nenhum serviço os gera. O caminho mais usado do painel passa pelo `backoffice-bff` (Go) e pelo `run` (Java), que juntos cobrem as duas linguagens e a chamada entre elas (issue #122). As provas da issue #117 mostraram que o envio em lote não atrasa o pedido nem depende do Collector.
+
+A `opentelemetry-api` 1.62.0, fixada pelo Quarkus 3.40, tem a falha GHSA-ccrj-gw8r-854m no parse do `tracestate`.
+
+## Decisão
+
+- **Bibliotecas**: o SDK oficial de Go no BFF e a extensão `quarkus-opentelemetry`, na versão do BOM, nas APIs Java. Só entrypoints e adaptadores a conhecem; os núcleos não a importam.
+- **Java em lib**: `packages/tracing` guarda a configuração comum. Uma API entra no tracing quando a acrescenta ao `build.gradle`.
+- **Só `tracecontext`**, sem `baggage`. O `tracestate` é descartado.
+- **Borda**: o BFF não aceita contexto do navegador. As APIs continuam o trace de quem as chama.
+- **Envio em lote** por OTLP sobre HTTP, com a fila descarregada no desligamento do container.
+- **Desligado por padrão**: o endereço vem de `observability/otlp/endpoint` no SSM, opcional. Sem ele, o BFF não monta nada e o SDK do Quarkus nasce desligado.
+- **Amostragem**: no BFF, só o pedido atendido começa um trace; a chamada fora dele sai não amostrada, e o serviço chamado segue a decisão.
+- **Sem span**: `/health`, `/auth/callback` (a query leva o código do OAuth), o canal de tempo real e a chamada ao provedor de identidade feita pelo BFF.
+- **Log**: a linha leva o id do trace e o do span junto do `requestId` (`traceId` e `spanId` no Go; `mdc.traceId` e `mdc.spanId` no Quarkus).
+- **Privacidade**: a lista de atributos permitidos fica no Collector. No serviço, token, cookie, cabeçalho próprio e corpo não entram no span; o caminho, a query, o IP de quem chama e o `User-Agent` saem crus do processo e são limpos antes do armazenamento. Outro destino só pode receber os traces com a mesma lista.
+
+## Consequências
+
+- Ligar ou desligar pede novo deploy das funções e `apply` do `backoffice`, porque o endereço é resolvido no deploy.
+- Na Lambda, o envio em lote depende de o processo continuar rodando depois da resposta. No Floci isso entrega; numa conta real a função congela, e a descarga por invocação precisa ser decidida antes do primeiro deploy.
+- A extensão fica no pacote das APIs que usam a lib mesmo desligada, e aumenta o pacote e a partida a frio.
+- O cliente OIDC do Quarkus passa pela instrumentação HTTP e pode levar ids de trace ao provedor de identidade.
+- A lista de `serverless.yml` e do Terraform repete o mesmo parâmetro opcional em cada serviço instrumentado.
+
+## Alternativas descartadas
+
+- **Envio por pedido** (`WithSyncer`, `quarkus.otel.simple`): com o Collector fora do ar, o pedido passa a esperar a retentativa.
+- **Extensão na `rest-errors`**: ligaria o tracing em todas as APIs de uma vez.
+- **Aceitar o `traceparent` do navegador**: quem chama de fora escolheria o trace e o pai.
+- **Limpar atributos também nos serviços**: a mesma lista mantida em Java, em Go e no Collector.
