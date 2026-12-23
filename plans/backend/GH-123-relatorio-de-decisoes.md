@@ -148,3 +148,10 @@ Plano: [GH-123-traces-outras-apis.md](./GH-123-traces-outras-apis.md). As decis�
 - **Escolhida**: 1, reaproveitando o PR #137. **Por quê**: cumpre a verificação única sem mexer na proteção.
 - **Consequência**: as rodadas da #124, da #125 e da #134 que estavam na fila foram canceladas. Os commits do meio podem não compilar sozinhos, porque os locks são regenerados uma vez, no fim.
 - **Fonte**: ruleset da `main`, lido em 23/12/2026; ADR 0015.
+
+### Sobre qual base montar a entrega única (23/12/2026, 14:01)
+
+- **Questão**: o PR #139 (#114 e #115) entra na `main` antes deste, e os dois mexem no `board` e no `task`.
+- **Opções**: 1) montar já sobre a ponta do #139: ganha: conflitos resolvidos e locks regenerados uma vez só; perde: se o #139 mudar, a pilha é movida de novo; 2) esperar o merge do #139: ganha: base definitiva; perde: o tempo da esteira dele parado; 3) ficar sobre a `main` atual: repete os conflitos e os locks depois do merge.
+- **Escolhida**: 1. O PR só é enviado depois que o #139 estiver na `main`, para não levar os commits dele.
+- **Conflitos resolvidos**: `build.gradle` do `board` e índice dos ADRs com os dois lados; `README.md` do `task` com as variáveis das duas entregas; locks do `task` com os da base, para regenerar; e o total de exemplos dos contratos, 257 mais 21, que dá 278.

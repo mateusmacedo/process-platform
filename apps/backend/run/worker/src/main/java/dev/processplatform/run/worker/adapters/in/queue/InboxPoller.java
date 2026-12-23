@@ -16,10 +16,14 @@ import org.eclipse.microprofile.health.Readiness;
 import org.jboss.logging.Logger;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.MissingNode;
 
 import dev.processplatform.outbox.LogContext;
+import dev.processplatform.outbox.MessageSpan;
 import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.outbox.TraceParent;
 import dev.processplatform.run.worker.config.LifecycleOrder;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
@@ -205,7 +209,15 @@ public class InboxPoller implements HealthCheck {
         .collect().asList().invoke(this::summarize).replaceWithVoid();
   }
 
+  // WHY: processo longo e concorrente; o que não é entrega roda sem o contexto
+  // de trace que outra mensagem possa ter deixado na thread (ADR 0055).
   private Uni<Delivery> handle(String queueUrl, Message message) {
+    try (MessageSpan untraced = MessageSpan.none()) {
+      return dispatch(queueUrl, message);
+    }
+  }
+
+  private Uni<Delivery> dispatch(String queueUrl, Message message) {
     InboxMessage parsed;
     try {
       parsed = InboxMessage.parse(mapper, message.body());
@@ -225,15 +237,38 @@ public class InboxPoller implements HealthCheck {
             parsed.eventId(), receiveCount(message));
         return Uni.createFrom().item(Delivery.UNROUTED);
       }
+      Optional<String> origin = TraceParent.of(detailOf(message));
       return Uni.createFrom()
           .deferred(() -> LogContext.within(logFields,
-              () -> route.get().deliver(parsed)))
+              () -> traced(route.get(), parsed, origin)))
           .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
           .ifNoItem().after(settings.messageDeadline()).fail()
           .call(() -> delete(queueUrl, message))
           .replaceWith(Delivery.DELIVERED).onFailure()
           .recoverWithItem(failure -> failed(logFields, parsed, message,
               failure));
+    }
+  }
+
+  // WHY: a espera segura a thread de trabalho para o span cobrir a entrega
+  // inteira, como nos consumidores em lote; o prazo cancela a entrega e fecha
+  // o span.
+  private Uni<Void> traced(InboxRoute route, InboxMessage parsed,
+      Optional<String> origin) {
+    try (MessageSpan span = MessageSpan.process(parsed.type(), origin)) {
+      return awaited(route, parsed, span);
+    }
+  }
+
+  private Uni<Void> awaited(InboxRoute route, InboxMessage parsed,
+      MessageSpan span) {
+    try {
+      route.deliver(parsed).ifNoItem().after(settings.messageDeadline()).fail()
+          .await().indefinitely();
+      return Uni.createFrom().voidItem();
+    } catch (RuntimeException failure) {
+      span.failed(failure);
+      return Uni.createFrom().failure(failure);
     }
   }
 
@@ -246,10 +281,18 @@ public class InboxPoller implements HealthCheck {
 
   private Optional<Instant> occurredAtOf(Message message) {
     try {
-      return Optional.of(Instant.parse(mapper.readTree(message.body())
-          .path("detail").path("occurredAt").asText("")));
-    } catch (JsonProcessingException | DateTimeParseException unreadable) {
+      return Optional.of(
+          Instant.parse(detailOf(message).path("occurredAt").asText("")));
+    } catch (DateTimeParseException unreadable) {
       return Optional.empty();
+    }
+  }
+
+  private JsonNode detailOf(Message message) {
+    try {
+      return mapper.readTree(message.body()).path("detail");
+    } catch (JsonProcessingException unreadable) {
+      return MissingNode.getInstance();
     }
   }
 
