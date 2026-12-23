@@ -16,15 +16,18 @@ import dev.processplatform.run.core.domain.model.PublishedVersion;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.groups.UniAwait;
+import io.vertx.core.Vertx;
 import jakarta.ws.rs.WebApplicationException;
 
 class ProcessApiTest {
 
   private static final Duration WAIT = Duration.ofSeconds(5);
   private static final WorkspaceId WORKSPACE = new WorkspaceId("ws-1");
+  // NOTE: sem trace em andamento, o cliente não chega a usar o Vert.x.
+  private static final Vertx UNTRACED = null;
 
   private final FakeProcess process = new FakeProcess();
-  private final ProcessApi api = new ProcessApi(process);
+  private final ProcessApi api = new ProcessApi(process, UNTRACED);
 
   @Test
   void answersThePublishedVersionWithTheNameAndWhetherItStillStarts() {
@@ -47,7 +50,8 @@ class ProcessApiTest {
   @Test
   void letsAnotherFailureOfTheProcessThrough() {
     process.goDown();
-    ProcessApi unreachable = new ProcessApi(new UnreachableProcess());
+    ProcessApi unreachable = new ProcessApi(new UnreachableProcess(),
+        UNTRACED);
     UniAwait<VersionDocument> fromTheDownProcess = api
         .document("ws-1", "p-buy", 1).await();
     UniAwait<VersionDocument> fromNowhere = unreachable
@@ -75,7 +79,7 @@ class ProcessApiTest {
     UniAwait<ConnectionDocument> fromTheDownProcess = api
         .connection("ws-1", "c-erp").await();
     UniAwait<ConnectionDocument> fromNowhere = new ProcessApi(
-        new UnreachableProcess()).connection("ws-1", "c-erp").await();
+        new UnreachableProcess(), UNTRACED).connection("ws-1", "c-erp").await();
 
     assertThrows(WebApplicationException.class,
         () -> fromTheDownProcess.atMost(WAIT));

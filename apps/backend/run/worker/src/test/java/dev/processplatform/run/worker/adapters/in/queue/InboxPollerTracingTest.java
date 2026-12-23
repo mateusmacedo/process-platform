@@ -66,7 +66,7 @@ class InboxPollerTracingTest {
   };
 
   @BeforeEach
-  void record() {
+  void startRecording() {
     GlobalOpenTelemetry.resetForTest();
     telemetry = OpenTelemetrySdk.builder().setTracerProvider(
         SdkTracerProvider.builder().addSpanProcessor(recorded).build())

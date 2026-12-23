@@ -61,10 +61,13 @@ import dev.processplatform.run.worker.adapters.in.engine.EffectView.OptionView;
 import dev.processplatform.run.worker.adapters.out.rest.ConnectionDocument;
 import dev.processplatform.run.worker.adapters.out.rest.FakeProcess;
 import dev.processplatform.run.worker.adapters.out.rest.ProcessApi;
+import io.vertx.core.Vertx;
 
 class EngineActivitiesTest {
 
   private static final WorkspaceId WORKSPACE = new WorkspaceId("w-1");
+  // NOTE: sem trace em andamento, o cliente não chega a usar o Vert.x.
+  private static final Vertx UNTRACED = null;
   private static final RunId RUN = new RunId("r-1");
   private static final ProcessRef PROCESS = new ProcessRef("p-buy", 2);
   private static final Clock CLOCK = Clock.fixed(
@@ -73,10 +76,10 @@ class EngineActivitiesTest {
   private final FakeProcess process = new FakeProcess();
   private final InMemoryRuns runs = new InMemoryRuns();
   private final EngineActivities activities = new EngineActivities(
-      new ProcessApi(process), new ProjectRunEffects(runs, CLOCK),
+      new ProcessApi(process, UNTRACED), new ProjectRunEffects(runs, CLOCK),
       new ApplyEngineResult(runs, CLOCK), new RejectDecision(runs, CLOCK),
       new RejectSignal(runs, CLOCK), new RejectResolution(runs, CLOCK),
-      new RecordChildRun(runs, new ProcessApi(process), CLOCK));
+      new RecordChildRun(runs, new ProcessApi(process, UNTRACED), CLOCK));
 
   private void publish(String processId, int number, Graph graph) {
     process.publish("w-1", processId, FakeProcess.version(number, true,

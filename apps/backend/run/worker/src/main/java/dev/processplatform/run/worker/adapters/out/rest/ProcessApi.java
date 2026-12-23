@@ -9,7 +9,6 @@ import dev.processplatform.run.core.domain.port.out.ProcessVersions;
 import io.smallrye.mutiny.Uni;
 import io.vertx.core.Vertx;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 
 /**
@@ -29,12 +28,11 @@ public class ProcessApi implements ProcessVersions {
   private static final int NOT_FOUND = 404;
 
   private final ProcessClient client;
+  private final Vertx vertx;
 
-  @Inject
-  Vertx vertx;
-
-  public ProcessApi(@RestClient ProcessClient client) {
+  public ProcessApi(@RestClient ProcessClient client, Vertx vertx) {
     this.client = client;
+    this.vertx = vertx;
   }
 
   @Override

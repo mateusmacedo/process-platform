@@ -137,9 +137,9 @@ class MessageTracingTest {
     int before = recorded.all().size();
 
     JsonNode response = handle(handler,
-        record("m-1", event("e-1", ORIGIN)),
-        record("m-2", event("e-fails", "lixo")),
-        record("m-3", event("e-1", ORIGIN)), record("m-4", "não é JSON"));
+        delivery("m-1", event("e-1", ORIGIN)),
+        delivery("m-2", event("e-fails", "lixo")),
+        delivery("m-3", event("e-1", ORIGIN)), delivery("m-4", "não é JSON"));
 
     assertEquals(List.of("m-2", "m-4"), response.path("batchItemFailures")
         .findValuesAsText("itemIdentifier"));
@@ -235,11 +235,11 @@ class MessageTracingTest {
     return event;
   }
 
-  private static ObjectNode record(String messageId, ObjectNode body) {
-    return record(messageId, body.toString());
+  private static ObjectNode delivery(String messageId, ObjectNode body) {
+    return delivery(messageId, body.toString());
   }
 
-  private static ObjectNode record(String messageId, String body) {
+  private static ObjectNode delivery(String messageId, String body) {
     return JSON.createObjectNode().put("messageId", messageId).put("body",
         body);
   }

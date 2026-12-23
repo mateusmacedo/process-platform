@@ -2,6 +2,7 @@ package dev.processplatform.outbox;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -28,7 +29,7 @@ class MessageSpanTest {
   private InMemoryTraces traces;
 
   @BeforeEach
-  void record() {
+  void startRecording() {
     traces = new InMemoryTraces();
   }
 
@@ -49,7 +50,7 @@ class MessageSpanTest {
     assertEquals("process card.moved.v1", span.getName());
     assertEquals(SpanKind.CONSUMER, span.getKind());
     assertFalse(span.getParentSpanContext().isValid());
-    assertFalse(InMemoryTraces.TRACE_ID.equals(span.getTraceId()));
+    assertNotEquals(InMemoryTraces.TRACE_ID, span.getTraceId());
     LinkData link = span.getLinks().get(0);
     assertEquals(InMemoryTraces.TRACE_ID, link.getSpanContext().getTraceId());
     assertEquals(InMemoryTraces.SPAN_ID, link.getSpanContext().getSpanId());
