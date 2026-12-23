@@ -140,9 +140,9 @@ Grupo com subcampos, um nível só, com teto de linhas. Grupo dentro de grupo fi
 
 - [x] 12.16 Levantamento refeito sobre a branch da #113, com os tetos: 50 linhas e 10 subcampos.
 - [x] 12.17 Revisão do ADR 0041, com notas no 0019 e no 0035: formato do valor, tetos, conferência por linha, leitura pelas expressões e os lugares em que o grupo não entra.
-- [ ] 12.18 Contratos e núcleo: `group` e `fields` no `task.dispatched.v1`, linhas no `task.decided.v1`, exemplos e casos de conformidade; `StepField`, a leitura das linhas, o compilador e o documento na `process-graph` e na `process-document`; validação e resumo da versão no `process`. O desenho sem grupo mantém o mesmo resumo, e os históricos gravados continuam passando.
-- [ ] 12.19 `task` e `run`: a API e o consumidor leem os subcampos e conferem cada linha; o interpretador grava as linhas pela chave; projeção, resposta da API e intervenção.
-- [ ] 12.20 Painel: grupo e subcampos no construtor; linhas na tarefa, na intervenção, na simulação e na prévia, com o erro na linha e no subcampo; histórico em linhas.
+- [x] 12.18 Contratos e núcleo: `group` e `fields` no `task.dispatched.v1`, linhas no `task.decided.v1`, exemplos e casos de conformidade; `StepField`, a leitura das linhas, o compilador e o documento na `process-graph` e na `process-document`; validação e resumo da versão no `process`. O desenho sem grupo mantém o mesmo resumo, e os históricos gravados continuam passando.
+- [x] 12.19 `task` e `run`: a API e o consumidor leem os subcampos e conferem cada linha; o interpretador grava as linhas pela chave; projeção, resposta da API e intervenção.
+- [x] 12.20 Painel: grupo e subcampos no construtor; linhas na tarefa, na intervenção, na simulação e na prévia, com o erro na linha e no subcampo; histórico em linhas.
 - [ ] 12.21 E2E, documentação, conferência no navegador e esteira completa.
 
 ### Perguntas do 12.16, respondidas
