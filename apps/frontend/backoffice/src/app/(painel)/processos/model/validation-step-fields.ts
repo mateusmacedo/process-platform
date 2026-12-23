@@ -1,4 +1,9 @@
 import {
+  isCheckPath,
+  MAX_CHECK_MESSAGE,
+  MAX_CHECKED_FIELDS,
+} from '@/shared/process/field-check';
+import {
   MAX_GROUP_FIELDS,
   type StepField,
   SUBFIELD_TYPES,
@@ -23,6 +28,15 @@ export interface GroupProblems {
   readonly subfields: readonly SubfieldProblems[];
 }
 
+/** O que falta na conferência por API de um campo. */
+export interface CheckProblems {
+  readonly connection: boolean;
+  readonly path: boolean;
+  readonly message: boolean;
+  /** A etapa já tem o máximo de campos com conferência antes deste. */
+  readonly excess: boolean;
+}
+
 export interface StepFieldProblems {
   readonly field: StepField;
   /** Posição do campo no bloco, a partir de 1. */
@@ -34,6 +48,8 @@ export interface StepFieldProblems {
   readonly lacksFileTypes: boolean;
   /** O tamanho máximo do campo de arquivo não está entre 1 byte e 500 KB. */
   readonly badFileSize: boolean;
+  /** Só o campo com conferência por API tem. */
+  readonly check?: CheckProblems;
   /** Só o campo do tipo grupo tem. */
   readonly group?: GroupProblems;
 }
@@ -57,6 +73,33 @@ function badFileSize(field: StepField): boolean {
   }
   const size = field.file?.maxBytes ?? 0;
   return size < 1 || size > MAX_FILE_BYTES;
+}
+
+interface CheckedFieldParams {
+  readonly field: StepField;
+  /** Quantos campos com conferência vêm antes deste. */
+  readonly before: number;
+}
+
+function checkProblems({
+  field,
+  before,
+}: CheckedFieldParams): CheckProblems | undefined {
+  const { check } = field;
+  if (check === undefined) {
+    return undefined;
+  }
+  const message = check.message.trim();
+  return {
+    connection: check.connectionId === '',
+    path: !isCheckPath(check.path),
+    message: message === '' || message.length > MAX_CHECK_MESSAGE,
+    excess: before >= MAX_CHECKED_FIELDS,
+  };
+}
+
+function isBrokenCheck(check: CheckProblems | undefined): boolean {
+  return check !== undefined && Object.values(check).includes(true);
 }
 
 function groupSize(count: number): GroupSizeProblem | null {
@@ -90,7 +133,8 @@ export function isIncomplete(problems: StepFieldProblems): boolean {
     name !== null ||
     withoutOptions ||
     problems.lacksFileTypes ||
-    problems.badFileSize
+    problems.badFileSize ||
+    isBrokenCheck(problems.check)
   ) {
     return true;
   }
@@ -107,6 +151,7 @@ export function stepFieldProblems(
   fields: readonly StepField[],
 ): StepFieldProblems[] {
   const seen = new Set<string>();
+  let checked = 0;
   const problems: StepFieldProblems[] = [];
   for (const [index, field] of fields.entries()) {
     const key = nameKey(field.label);
@@ -117,6 +162,10 @@ export function stepFieldProblems(
       name = 'repeated';
     }
     seen.add(key);
+    const check = checkProblems({ field, before: checked });
+    if (check !== undefined) {
+      checked += 1;
+    }
     problems.push({
       field,
       position: index + 1,
@@ -124,6 +173,7 @@ export function stepFieldProblems(
       lacksOptions: lacksOptions(field),
       lacksFileTypes: lacksFileTypes(field),
       badFileSize: badFileSize(field),
+      check,
       group: groupProblems(field),
     });
   }

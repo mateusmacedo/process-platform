@@ -72,6 +72,19 @@ describe('toRunProcessData', () => {
     });
   });
 
+  it('lê as chaves dos campos sem conferência e não traz a lista vazia nem fora do formato', () => {
+    const step = { values: { cnpj: '111' } };
+    const data = toRunProcessData({
+      a: { ...step, uncheckedFields: ['cnpj', '', 3] },
+      b: { ...step, uncheckedFields: [] },
+      c: { ...step, uncheckedFields: 'cnpj' },
+    });
+
+    expect(data?.get('a')?.uncheckedFields).toEqual(['cnpj']);
+    expect(data?.get('b')).not.toHaveProperty('uncheckedFields');
+    expect(data?.get('c')).not.toHaveProperty('uncheckedFields');
+  });
+
   it('é nulo sem o campo', () => {
     expect(toRunProcessData(undefined)).toBeNull();
     expect(toRunProcessData(null)).toBeNull();

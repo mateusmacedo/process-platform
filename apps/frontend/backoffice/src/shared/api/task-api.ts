@@ -12,6 +12,10 @@ import {
   type ActivityEntryData,
   toActivityEntry,
 } from './card-extras-contract';
+import {
+  type FieldCheckVerdict,
+  toFieldCheckVerdict,
+} from './field-check-contract';
 import type { FileDownload, HttpClient } from './http-client';
 import type {
   DecisionAction,
@@ -80,6 +84,12 @@ export interface TaskFileUpload extends OnTask {
   readonly content: string;
 }
 
+/** A conferência do valor de um campo, sem chave de intenção: é uma consulta. */
+export interface TaskFieldCheck extends OnTask {
+  readonly fieldId: string;
+  readonly value: string;
+}
+
 /** Um arquivo de uma tarefa decidida. */
 export interface TaskFileRequest extends OnTask {
   readonly fileId: string;
@@ -102,6 +112,9 @@ export interface TaskApi {
   readonly decideTask: (
     decision: TaskDecision,
   ) => Promise<ApiResult<DecisionReceipt>>;
+  readonly checkField: (
+    check: TaskFieldCheck,
+  ) => Promise<ApiResult<FieldCheckVerdict>>;
   readonly uploadFile: (
     upload: TaskFileUpload,
   ) => Promise<ApiResult<UploadedFile>>;
@@ -213,6 +226,16 @@ export function createTaskApi(client: HttpClient): TaskApi {
           idempotencyKey: decision.idempotencyKey,
         },
         read: toDecisionReceipt,
+      }),
+    checkField: (check) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: `${taskPath(check)}/field-checks`,
+          body: { fieldId: check.fieldId, value: check.value },
+        },
+        read: toFieldCheckVerdict,
       }),
     uploadFile: (upload) =>
       call({

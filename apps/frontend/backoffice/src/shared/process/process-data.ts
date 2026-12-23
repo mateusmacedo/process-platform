@@ -2,6 +2,7 @@ import type {
   RunProcessData,
   RunStepData,
 } from '@/shared/api/run-data-contract';
+import { UNCHECKED_MARK } from './field-check';
 import { fieldKeys, subfieldKeys } from './field-keys';
 import type {
   DataRow,
@@ -138,6 +139,8 @@ function valueText({ value, field }: ValueTextParams): string {
 interface ValuesParams {
   readonly values: StepValues;
   readonly fields: readonly StepField[];
+  /** As chaves dos campos guardados sem a conferência na API. */
+  readonly uncheckedFields?: readonly string[];
   /** Texto antes do nome do dado, como "Entrada: ". */
   readonly prefix?: string;
 }
@@ -176,6 +179,7 @@ function filesOf(value: StepValue): FileReference[] {
 function valueEntries({
   values,
   fields,
+  uncheckedFields = [],
   prefix = '',
 }: ValuesParams): DataEntry[] {
   const byKey = fieldsByKey(fields);
@@ -187,6 +191,7 @@ function valueEntries({
       label: `${prefix}${field?.label || key}`,
       value: valueText({ value, field }),
       ...(files.length > 0 ? { files } : {}),
+      ...(uncheckedFields.includes(key) ? { mark: UNCHECKED_MARK } : {}),
     });
   }
   return entries;
@@ -205,7 +210,11 @@ function stepEntries({ stepData, step }: StepEntriesParams): DataEntry[] {
     prefix: 'Entrada: ',
   });
   entries.push(
-    ...valueEntries({ values: stepData.values, fields: step?.fields ?? [] }),
+    ...valueEntries({
+      values: stepData.values,
+      fields: step?.fields ?? [],
+      uncheckedFields: stepData.uncheckedFields,
+    }),
   );
   if (stepData.exit !== null) {
     entries.push({ label: 'Caminho seguido', value: stepData.exit });

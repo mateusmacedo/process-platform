@@ -1,3 +1,4 @@
+import type { FieldCheck } from './field-check';
 import type { FileReference, FileRules } from './file-reference';
 import type { DataItem, ListItemType } from './item-values';
 
@@ -89,6 +90,8 @@ export interface StepField {
   readonly fields?: readonly StepField[];
   /** O que o campo aceita; só o tipo `file` tem (ADR 0053). */
   readonly file?: FileRules;
+  /** Conferência do valor numa API; só o campo `text` de primeiro nível tem (ADR 0054). */
+  readonly check?: FieldCheck;
   /** Nome do campo nas expressões (`etapas.<etapa>.<chave>`); sem ele, vale o id. */
   readonly key?: string;
   /** Expressão que calcula o valor com que o campo começa; a pessoa pode alterar. */

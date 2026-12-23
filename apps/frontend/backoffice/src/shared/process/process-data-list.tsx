@@ -69,6 +69,11 @@ export function ProcessDataList({
                           file={file}
                         />
                       ))}
+                      {entry.mark === undefined ? null : (
+                        <span className="d-block text-body-secondary">
+                          {entry.mark}
+                        </span>
+                      )}
                     </dd>
                   </div>
                 ))}

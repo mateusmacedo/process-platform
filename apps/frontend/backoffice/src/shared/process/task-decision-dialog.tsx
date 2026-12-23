@@ -7,11 +7,14 @@ import type {
   DecisionReceipt,
   TaskData,
   TaskException,
+  TaskField,
 } from '@/shared/api/task-contract';
 import { CheckField } from '@/shared/ui/check-field';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
+import { CheckedFieldInput } from './checked-field-input';
 import { collectionItemText } from './collection-item';
+import type { FieldInputValue } from './fields';
 import { FormRuleStatus } from './form-rule-status';
 import { TaskFieldInput } from './task-field-input';
 import { taskKindText } from './task-kind-text';
@@ -44,6 +47,9 @@ function resolveText(task: TaskData): string {
 }
 
 function confirmLabelOf({ task, form }: DecisionPartProps): string {
+  if (form.checking) {
+    return 'Conferindo na API…';
+  }
   if (form.mode === 'raise') {
     return 'Acionar exceção';
   }
@@ -145,25 +151,53 @@ function ExceptionChoice({ task, form }: Readonly<DecisionPartProps>) {
   );
 }
 
+interface FieldPartProps {
+  readonly field: TaskField;
+  readonly form: TaskDecisionForm;
+}
+
+/** Um campo da etapa; o conferido por API confere ao sair e leva o foco na recusa. */
+function DecisionField({ field, form }: Readonly<FieldPartProps>) {
+  const value = Object.hasOwn(form.values, field.id)
+    ? form.values[field.id]
+    : undefined;
+  const change = (next: FieldInputValue) =>
+    form.setValue({ fieldId: field.id, value: next });
+  const { checks, values } = form;
+  if (field.check) {
+    return (
+      <CheckedFieldInput
+        field={field}
+        value={value}
+        state={checks.stateOf(field, values)}
+        focusSignal={
+          checks.focus?.fieldId === field.id ? checks.focus.signal : 0
+        }
+        onChange={change}
+        onLeave={() => checks.verify({ field, values })}
+        onRetry={() => checks.verify({ field, values, again: true })}
+      />
+    );
+  }
+  return (
+    <TaskFieldInput
+      field={field}
+      checked={form.checked}
+      value={value}
+      onChange={change}
+      sendFile={form.sendFile}
+      onPendingChange={(pending) =>
+        form.setPending({ fieldId: field.id, pending })
+      }
+    />
+  );
+}
+
 function ResolveFields({ task, form }: Readonly<DecisionPartProps>) {
   return (
     <>
       {form.fields.map((field) => (
-        <TaskFieldInput
-          key={field.id}
-          field={field}
-          checked={form.checked}
-          value={
-            Object.hasOwn(form.values, field.id)
-              ? form.values[field.id]
-              : undefined
-          }
-          onChange={(value) => form.setValue({ fieldId: field.id, value })}
-          sendFile={form.sendFile}
-          onPendingChange={(pending) =>
-            form.setPending({ fieldId: field.id, pending })
-          }
-        />
+        <DecisionField key={field.id} field={field} form={form} />
       ))}
       {form.sending ? (
         <p className="small text-body-secondary mb-0">

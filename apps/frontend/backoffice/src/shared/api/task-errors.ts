@@ -16,6 +16,9 @@ export type TaskErrorCode =
   | 'task_expired'
   | 'task_already_claimed'
   | 'run_paused'
+  | 'field_check_refused'
+  | 'field_check_unavailable'
+  | 'too_many_checks'
   | 'idempotency_key_reused'
   | 'assignee_not_member'
   | 'unauthenticated';
@@ -47,6 +50,11 @@ export const TASK_ERROR_MESSAGES: Readonly<Record<TaskErrorCode, string>> = {
     'Outra pessoa assumiu esta tarefa antes. Atualize a lista para ver quem está com ela.',
   run_paused:
     'A execução do processo está pausada: a tarefa só aceita decisão depois da retomada.',
+  field_check_refused: 'A API recusou um dos valores.',
+  field_check_unavailable:
+    'A API que confere um dos valores não respondeu. Tente de novo daqui a pouco.',
+  too_many_checks:
+    'Muitas conferências seguidas. Espere um minuto e tente de novo.',
   idempotency_key_reused:
     'Esta ação já foi enviada com outros dados. Faça a decisão de novo.',
   assignee_not_member:

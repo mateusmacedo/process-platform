@@ -1,5 +1,7 @@
 import type { ActivityEntryData } from '@/shared/api/card-extras-contract';
 
+import { UNCHECKED_MARK } from './field-check';
+
 const SYSTEM_ACTOR = 'system';
 const UNKNOWN_TYPE_TEXT = 'Registro da tarefa';
 
@@ -17,9 +19,16 @@ const TEXT_BY_TYPE: Readonly<Record<string, string>> = {
   'task.closed.v1': 'Tarefa encerrada',
 };
 
+/** A decisão que passou sem conferir algum campo na API leva a marca. */
+function hasUncheckedFields({ body }: ActivityEntryData): boolean {
+  const ids = body.uncheckedFields;
+  return Array.isArray(ids) && ids.length > 0;
+}
+
 /** O texto do registro do histórico da tarefa; o tipo que o painel não conhece vira o texto genérico. */
 export function taskActivityText(entry: ActivityEntryData): string {
-  return TEXT_BY_TYPE[entry.type] ?? UNKNOWN_TYPE_TEXT;
+  const text = TEXT_BY_TYPE[entry.type] ?? UNKNOWN_TYPE_TEXT;
+  return hasUncheckedFields(entry) ? `${text}. ${UNCHECKED_MARK}` : text;
 }
 
 export function isSystemActor(actor: string): boolean {

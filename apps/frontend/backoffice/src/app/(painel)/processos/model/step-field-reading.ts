@@ -1,3 +1,4 @@
+import { toDraftCheck } from '@/shared/process/field-check';
 import {
   FIELD_TYPES,
   type FieldType,
@@ -70,6 +71,10 @@ function typeData({ type, value }: TypeDataParams): Partial<StepField> {
   }
   if (type === 'file') {
     return { file: readFileRules(value.file) };
+  }
+  if (type === 'text') {
+    const check = toDraftCheck(value.check);
+    return check ? { check } : {};
   }
   if (type !== 'list') {
     return {};

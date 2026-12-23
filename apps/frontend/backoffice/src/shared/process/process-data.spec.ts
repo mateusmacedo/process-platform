@@ -319,4 +319,26 @@ describe('processDataViews: arquivo', () => {
       { label: 'notas', value: 'nota.pdf, —', files: [file] },
     ]);
   });
+
+  it('marca só o campo que ficou sem a conferência na API', () => {
+    const data: RunProcessData = new Map<string, RunStepData>([
+      [
+        'order',
+        {
+          values: { valor: 500, urgente: true },
+          exit: null,
+          note: null,
+          inputs: {},
+          uncheckedFields: ['valor'],
+        },
+      ],
+    ]);
+
+    const [order] = processDataViews({ data, steps: STEPS });
+
+    expect(order.entries).toEqual([
+      { label: 'Valor', value: '500', mark: 'Não conferido na API' },
+      { label: 'Urgente', value: 'Sim' },
+    ]);
+  });
 });
