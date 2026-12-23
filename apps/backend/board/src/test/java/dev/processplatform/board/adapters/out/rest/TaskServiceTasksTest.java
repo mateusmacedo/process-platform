@@ -129,6 +129,16 @@ class TaskServiceTasksTest {
   }
 
   @Test
+  void chargesARequiredGroupWhoseSubfieldsItDoesNotRead() {
+    answer(Uni.createFrom().item(new TaskClient.Task("run-1", "card-7",
+        "Informar os sócios", "open", "complete",
+        List.of(new TaskClient.Field("f1", "group", true, "socios", null),
+            taxNumberWhen("size(formulario.socios) > 1")))));
+
+    assertTrue(find().needsInput());
+  }
+
+  @Test
   void answersNothingWhenTheTaskDoesNotExist() {
     answer(Uni.createFrom().failure(new WebApplicationException(404)));
 
