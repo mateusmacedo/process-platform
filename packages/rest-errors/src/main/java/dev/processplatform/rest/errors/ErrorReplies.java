@@ -1,24 +1,17 @@
 package dev.processplatform.rest.errors;
 
 import java.util.List;
-import java.util.UUID;
-
-import org.jboss.logging.MDC;
 
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 /**
- * Monta a resposta de erro com o corpo comum. O {@code requestId} é o da
- * invocação da Lambda; em container, o do cabeçalho {@code X-Request-Id} ou um
- * gerado aqui. O mapper de cada serviço usa {@link #reply} para traduzir o erro
- * de domínio dele.
+ * Monta a resposta de erro com o corpo comum. O {@code requestId} é o que o
+ * {@link RequestIds} deu ao pedido, o mesmo do log. O mapper de cada serviço usa
+ * {@link #reply} para traduzir o erro de domínio dele.
  */
 public final class ErrorReplies {
-
-  private static final String LAMBDA_REQUEST_ID = "AWSRequestId";
-  private static final String REQUEST_ID_HEADER = "X-Request-Id";
 
   private ErrorReplies() {
   }
@@ -35,16 +28,9 @@ public final class ErrorReplies {
         ErrorResponse.of(code, message, requestId(headers), fields));
   }
 
+  /** O id do pedido, lido do cabeçalho que o {@link RequestIds} gravou. */
   public static String requestId(HttpHeaders headers) {
-    Object fromLambda = MDC.get(LAMBDA_REQUEST_ID);
-    if (fromLambda != null) {
-      return fromLambda.toString();
-    }
-    String fromHeader = headers.getHeaderString(REQUEST_ID_HEADER);
-    if (fromHeader != null && !fromHeader.isBlank()) {
-      return fromHeader;
-    }
-    return UUID.randomUUID().toString();
+    return RequestIds.accepted(headers.getHeaderString(RequestIds.HEADER));
   }
 
   static Response json(int status, ErrorResponse body) {

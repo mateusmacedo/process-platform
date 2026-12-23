@@ -7,8 +7,6 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 
-import org.jboss.logging.MDC;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import jakarta.ws.rs.core.HttpHeaders;
@@ -18,11 +16,6 @@ import jakarta.ws.rs.core.Response;
 class ErrorRepliesTest {
 
   private final HttpHeaders headers = mock(HttpHeaders.class);
-
-  @AfterEach
-  void forgetTheInvocation() {
-    MDC.remove("AWSRequestId");
-  }
 
   @Test
   void repliesWithTheCommonBodyAsJson() {
@@ -54,15 +47,7 @@ class ErrorRepliesTest {
   }
 
   @Test
-  void usesTheLambdaInvocationIdAsTheRequestId() {
-    MDC.put("AWSRequestId", "lambda-1");
-    when(headers.getHeaderString("X-Request-Id")).thenReturn("req-1");
-
-    assertEquals("lambda-1", ErrorReplies.requestId(headers));
-  }
-
-  @Test
-  void usesTheRequestIdHeaderOutsideTheLambda() {
+  void usesTheIdOfTheRequestHeader() {
     when(headers.getHeaderString("X-Request-Id")).thenReturn("req-1");
 
     assertEquals("req-1", ErrorReplies.requestId(headers));
