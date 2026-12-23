@@ -85,6 +85,22 @@ class SimulationReaderTest {
   }
 
   @Test
+  void readsTheRowsOfAGroupAsObjects() {
+    List<RunEvent> answers = SimulationReader.answers(json("""
+        [{"type":"complete","step":"a",
+          "values":{"g":[{"s1":"Ana","s2":2,"s3":true,"s4":null},{}]}}]
+        """));
+
+    Map<String, Object> first = new LinkedHashMap<>();
+    first.put("s1", "Ana");
+    first.put("s2", 2);
+    first.put("s3", true);
+    first.put("s4", null);
+    assertEquals(List.of(first, Map.of()),
+        ((RunEvent.Complete) answers.get(0)).values().get("g"));
+  }
+
+  @Test
   void treatsAMissingOrNullPartAsEmpty() {
     assertTrue(SimulationReader.input(null).isEmpty());
     assertTrue(SimulationReader.input(json("null")).isEmpty());
@@ -123,7 +139,9 @@ class SimulationReaderTest {
 
   @ParameterizedTest
   @CsvSource(delimiter = '|', value = {"[]|input", "{\"a\":1}|input.a",
-      "{\"a\":null}|input.a", "{\"a\":{\"f\":[{}]}}|input.a.f[0]"})
+      "{\"a\":null}|input.a",
+      "{\"a\":{\"f\":[{\"x\":{}}]}}|input.a.f[0].x",
+      "{\"a\":{\"f\":[{\"x\":[1]}]}}|input.a.f[0].x"})
   void refusesSamplesThatAreNotShapedAsExpected(String input, String path) {
     ProcessError refusal = assertThrows(ProcessError.class,
         () -> SimulationReader.input(json(input)));

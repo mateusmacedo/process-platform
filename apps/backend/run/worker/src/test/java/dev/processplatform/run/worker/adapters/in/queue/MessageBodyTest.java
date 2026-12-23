@@ -9,6 +9,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -35,6 +37,31 @@ class MessageBodyTest {
 
     assertEquals(Map.of("itens", List.of("a", 2.0)),
         new MessageBody(node).values("values"));
+  }
+
+  @Test
+  void readsTheRowsOfAGroupByTheIdOfTheSubfield()
+      throws JsonProcessingException {
+    JsonNode node = JSON.readTree("{\"values\":{\"socios\":["
+        + "{\"nome\":\"Ana\",\"cota\":60.5,\"assina\":true},"
+        + "{\"nome\":\"Beto\"}]}}");
+
+    assertEquals(Map.of("socios",
+        List.of(Map.of("nome", "Ana", "cota", 60.5, "assina", true),
+            Map.of("nome", "Beto"))),
+        new MessageBody(node).values("values"));
+  }
+
+  @Test
+  void refusesARowWithAnotherShape() throws JsonProcessingException {
+    for (String rows : List.of("[{\"nome\":\"Ana\"},\"Beto\"]",
+        "[\"Beto\",{\"nome\":\"Ana\"}]", "[{\"nomes\":[\"Ana\"]}]",
+        "[{\"nome\":null}]", "{\"nome\":\"Ana\"}")) {
+      MessageBody body = new MessageBody(
+          JSON.readTree("{\"values\":{\"socios\":" + rows + "}}"));
+
+      assertThrows(MalformedMessage.class, () -> body.values("values"));
+    }
   }
 
   @Test

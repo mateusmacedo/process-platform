@@ -129,6 +129,11 @@ final class DocumentValueWriter {
     DocumentWriter.putOrRemove(written, "initial", field.initial());
     DocumentWriter.putOrRemove(written, "itemType", field.itemType());
     DocumentWriter.putOrRemove(written, "visibleWhen", field.visibleWhen());
+    if (field.fields() == null) {
+      written.remove("fields");
+    } else {
+      written.set("fields", list(field.fields(), written.get("fields")));
+    }
     return written;
   }
 

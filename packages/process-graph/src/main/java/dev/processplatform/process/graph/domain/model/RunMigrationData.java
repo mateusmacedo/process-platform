@@ -129,13 +129,40 @@ public final class RunMigrationData {
    *
    * <p>
    * WHY: a execução guarda os valores pela chave do campo, e a leitura do
-   * formulário os procura pelo id.
+   * formulário os procura pelo id, também dentro das linhas de um grupo.
    */
   private static Map<String, Object> answersOf(RunStep step,
       Map<String, Object> values) {
     Map<String, Object> answers = new LinkedHashMap<>();
     for (StepField field : step.fields()) {
       Object value = values.get(RunFieldValues.keyOf(field));
+      if (value != null) {
+        answers.put(field.id(),
+            field.isGroup() ? rowsById(field, value) : value);
+      }
+    }
+    return answers;
+  }
+
+  /** O que não tem a forma de linhas segue como está, para ser recusado. */
+  private static Object rowsById(StepField group, Object value) {
+    if (!(value instanceof List<?> rows)) {
+      return value;
+    }
+    List<Object> translated = new ArrayList<>();
+    for (Object row : rows) {
+      translated.add(row instanceof Map<?, ?> data
+          ? rowById(group.subfields(), data)
+          : row);
+    }
+    return translated;
+  }
+
+  private static Map<String, Object> rowById(List<StepField> subfields,
+      Map<?, ?> data) {
+    Map<String, Object> answers = new LinkedHashMap<>();
+    for (StepField field : subfields) {
+      Object value = data.get(RunFieldValues.keyOf(field));
       if (value != null) {
         answers.put(field.id(), value);
       }
@@ -155,7 +182,7 @@ public final class RunMigrationData {
     int count = 0;
     for (Object value : values.values()) {
       count = Math.max(count,
-          value instanceof List<?> column ? column.size() : 1);
+          isColumn(value) ? ((List<?>) value).size() : 1);
     }
     return count;
   }
@@ -165,8 +192,14 @@ public final class RunMigrationData {
       int index) {
     Map<String, Object> item = new LinkedHashMap<>();
     values.forEach((key, value) -> item.put(key,
-        value instanceof List<?> column ? valueAt(column, index) : value));
+        isColumn(value) ? valueAt((List<?>) value, index) : value));
     return item;
+  }
+
+  /** A coluna de um resultado; as linhas de um grupo não são uma. */
+  private static boolean isColumn(Object value) {
+    return value instanceof List<?> items
+        && items.stream().noneMatch(Map.class::isInstance);
   }
 
   private static Object valueAt(List<?> column, int index) {

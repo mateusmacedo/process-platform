@@ -51,6 +51,9 @@ final class ConformanceCases {
     if (value.isNumber()) {
       return value.doubleValue();
     }
+    if (value.isObject()) {
+      return valuesOf(value);
+    }
     if (value.isBoolean()) {
       return value.booleanValue();
     }

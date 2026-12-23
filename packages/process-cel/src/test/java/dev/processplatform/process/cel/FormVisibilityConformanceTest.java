@@ -57,7 +57,8 @@ class FormVisibilityConformanceTest {
       fields.add(new StepField(node.get("id").asText(),
           node.get("label").asText(), node.get("type").asText(),
           node.get("required").asBoolean(), options, textOf(node, "key"), null,
-          textOf(node, "itemType"), textOf(node, "visibleWhen")));
+          textOf(node, "itemType"), textOf(node, "visibleWhen"),
+          node.has("fields") ? fieldsOf(node.get("fields")) : null));
     }
     return fields;
   }

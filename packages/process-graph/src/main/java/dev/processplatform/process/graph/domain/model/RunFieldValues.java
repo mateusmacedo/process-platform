@@ -18,9 +18,10 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
  * ({@link FormVisibility}), é ignorado.
  *
  * <p>
- * NOTE: o valor da lista é uma lista de até {@link StepField#MAX_ITEMS}
- * itens, cada um pela regra do tipo do item; a lista vazia conta como sem
- * valor, e um item fora do tipo recusa a lista inteira (ADR 0041).
+ * NOTE: o grupo é lido pelo {@link GroupRows}. O valor da lista é uma lista
+ * de até {@link StepField#MAX_ITEMS} itens, cada um pela regra do tipo do
+ * item; a lista vazia conta como sem valor, e um item fora do tipo recusa a
+ * lista inteira (ADR 0041).
  */
 final class RunFieldValues {
 
@@ -68,7 +69,7 @@ final class RunFieldValues {
   }
 
   /** A leitura de um valor: vazio, recusado pelo tipo ou aceito. */
-  private record Reading(State state, String text, Object data) {
+  record Reading(State state, String text, Object data) {
 
     enum State {
       EMPTY,
@@ -98,18 +99,41 @@ final class RunFieldValues {
     Map<String, Object> data = new LinkedHashMap<>();
     List<String> missing = new ArrayList<>();
     List<String> invalid = new ArrayList<>();
+    Check check = new Check(entries, data, missing, invalid);
     for (StepField field : fields) {
-      Reading reading = read(field, values);
-      if (reading.state() == Reading.State.FILLED) {
-        entries.add(new RunEffect.Entry(field.label(), reading.text()));
-        data.put(keyOf(field), reading.data());
-      } else if (reading.state() == Reading.State.INVALID) {
-        invalid.add(field.label());
-      } else if (field.required()) {
-        missing.add(field.label());
+      if (field.isGroup()) {
+        checkGroup(check, field, values.get(field.id()));
+      } else {
+        checkValue(check, field, read(field, values));
       }
     }
-    return new Check(entries, data, missing, invalid);
+    return check;
+  }
+
+  private static void checkValue(Check check, StepField field,
+      Reading reading) {
+    if (reading.state() == Reading.State.FILLED) {
+      accept(check, field, reading.text(), reading.data());
+    } else if (reading.state() == Reading.State.INVALID) {
+      check.invalid().add(field.label());
+    } else if (field.required()) {
+      check.missing().add(field.label());
+    }
+  }
+
+  private static void checkGroup(Check check, StepField field, Object value) {
+    GroupRows group = GroupRows.read(field, value);
+    check.missing().addAll(group.missing());
+    check.invalid().addAll(group.invalid());
+    if (group.ok() && !group.rows().isEmpty()) {
+      accept(check, field, group.text(), group.rows());
+    }
+  }
+
+  private static void accept(Check check, StepField field, String text,
+      Object data) {
+    check.entries().add(new RunEffect.Entry(field.label(), text));
+    check.data().put(keyOf(field), data);
   }
 
   /**
@@ -122,6 +146,10 @@ final class RunFieldValues {
    */
   static Optional<Object> answerOf(StepField field,
       Map<String, Object> values) {
+    if (field.isGroup()) {
+      return Optional.of(GroupRows.read(field, values.get(field.id())).rows())
+          .filter(rows -> !rows.isEmpty()).map(Object.class::cast);
+    }
     Reading reading = read(field, values);
     boolean unchecked = CHECKBOX.equals(field.type())
         && reading.state() == Reading.State.EMPTY;
@@ -143,7 +171,7 @@ final class RunFieldValues {
     return DATE_ONLY.matcher(text).matches();
   }
 
-  private static Reading read(StepField field, Map<String, Object> values) {
+  static Reading read(StepField field, Map<String, Object> values) {
     boolean present = values.containsKey(field.id());
     Object value = values.get(field.id());
     if (CHECKBOX.equals(field.type())) {

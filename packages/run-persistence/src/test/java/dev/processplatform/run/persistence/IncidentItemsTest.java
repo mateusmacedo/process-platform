@@ -89,6 +89,22 @@ class IncidentItemsTest {
         Map.of());
   }
 
+  /** O formulário com o grupo dos sócios. */
+  private static TaskForm groupForm() {
+    return new TaskForm(TaskForm.StepKind.TASK, TaskForm.Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(new TaskForm.FormField("socios", "Sócios",
+            TaskForm.FieldType.GROUP, true, List.of(), Optional.empty(),
+            Optional.empty(), Optional.empty(),
+            List.of(
+                new TaskForm.FormField("nome", "Nome",
+                    TaskForm.FieldType.TEXT, true, List.of()),
+                new TaskForm.FormField("papel", "Papel",
+                    TaskForm.FieldType.CHOICE, false,
+                    List.of("Administrador", "Cotista"))))),
+        Map.of());
+  }
+
   private static Incident openTask() {
     return openTask(form());
   }
@@ -181,6 +197,19 @@ class IncidentItemsTest {
         Optional.empty(), openTask()), STORED).toString();
     assertFalse(plain.contains("visibleWhen"));
     assertFalse(plain.contains("\"key\""));
+  }
+
+  @Test
+  void keepsTheSubfieldsOnlyInTheGroup() {
+    Incident grouped = openTask(groupForm());
+    ProcessRun run = withIncidents(Lifecycle.ACTIVE, Optional.empty(),
+        grouped);
+
+    assertEquals(List.of(grouped),
+        RunItem.toRun(RunItem.of(WORKSPACE, run, STORED)).incidents());
+    String plain = RunItem.of(WORKSPACE, withIncidents(Lifecycle.ACTIVE,
+        Optional.empty(), openTask(conditionalForm())), STORED).toString();
+    assertEquals(1, plain.split("\"fields\"", -1).length - 1);
   }
 
   @Test

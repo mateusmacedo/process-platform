@@ -240,11 +240,17 @@ final class EffectViews {
   private static List<FieldView> fieldsOf(List<StepField> fields) {
     boolean conditional = fields.stream()
         .anyMatch(StepField::hasVisibilityRule);
+    return fieldsOf(fields, conditional);
+  }
+
+  private static List<FieldView> fieldsOf(List<StepField> fields,
+      boolean conditional) {
     List<FieldView> views = new ArrayList<>();
     for (StepField field : fields) {
       views.add(new FieldView(field.id(), field.label(), field.type(),
           field.required(), optionsOf(field), field.itemType(),
-          conditional ? field.key() : null, field.visibleWhen()));
+          conditional ? field.key() : null, field.visibleWhen(),
+          fieldsOf(field.subfields(), conditional)));
     }
     return views;
   }

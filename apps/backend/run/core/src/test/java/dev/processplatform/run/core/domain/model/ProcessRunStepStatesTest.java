@@ -5,6 +5,7 @@ import static dev.processplatform.run.core.RunSamples.bySystem;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -142,8 +143,6 @@ class ProcessRunStepStatesTest {
         Map.of("nome", "Ana", "valor", 500.0, "ok", true, "itens",
             List.of("a", 2.0), "conferidos", Arrays.asList(true, null)),
         Optional.of("Sim"), Optional.empty(), Map.of("pedido", 1));
-    Map<String, Object> listOfGroups = Map.of("lista",
-        List.of(Map.of("a", 1)));
     Map<String, Object> nestedList = Map.of("lista", List.of(List.of("a")));
     Map<String, Object> group = Map.of("grupo", Map.of("a", 1));
     Map<String, Object> blankInput = Map.of(" ", "a");
@@ -154,13 +153,53 @@ class ProcessRunStepStatesTest {
         List.of("a", 2.0), "conferidos", Arrays.asList(true, null)),
         data.values());
     assertThrows(IllegalArgumentException.class,
-        () -> new StepStates.StepData(listOfGroups, absent, absent, none));
-    assertThrows(IllegalArgumentException.class,
         () -> new StepStates.StepData(nestedList, absent, absent, none));
     assertThrows(IllegalArgumentException.class,
         () -> new StepStates.StepData(group, absent, absent, none));
     assertThrows(IllegalArgumentException.class,
         () -> new StepStates.StepData(none, absent, absent, blankInput));
+  }
+
+  @Test
+  void theDataOfAGroupIsTheListOfItsRows() {
+    Map<String, Object> ana = new LinkedHashMap<>();
+    ana.put("nome", "Ana");
+    ana.put("cota", 60.5);
+    ana.put("assina", true);
+    List<Object> rows = new ArrayList<>(
+        List.of(ana, Map.of("nome", "Beto", "assina", false)));
+
+    Map<String, Object> values = new StepStates.StepData(
+        Map.of("socios", rows), Optional.empty(), Optional.empty(), Map.of())
+        .values();
+    ana.put("nome", "Outra");
+    rows.clear();
+
+    assertEquals(Map.of("socios",
+        List.of(Map.of("nome", "Ana", "cota", 60.5, "assina", true),
+            Map.of("nome", "Beto", "assina", false))),
+        values);
+  }
+
+  @Test
+  void refusesTheRowThatIsNotOfNamedPlainValues() {
+    Map<Object, Object> unnamed = Map.of(1, "Ana");
+    Map<String, Object> withoutValue = new LinkedHashMap<>();
+    withoutValue.put("nome", null);
+    Optional<String> absent = Optional.empty();
+    Map<String, Object> none = Map.of();
+
+    for (List<Object> refused : List.<List<Object>>of(
+        List.of(Map.of("nome", "Ana"), "Beto"),
+        List.of("Beto", Map.of("nome", "Ana")),
+        List.of(Map.of("nomes", List.of("Ana"))),
+        List.of(Map.of("socio", Map.of("nome", "Ana"))),
+        List.of(Map.of(" ", "Ana")), List.of(unnamed),
+        List.of(withoutValue))) {
+      Map<String, Object> values = Map.of("socios", refused);
+      assertThrows(IllegalArgumentException.class,
+          () -> new StepStates.StepData(values, absent, absent, none));
+    }
   }
 
   @Test

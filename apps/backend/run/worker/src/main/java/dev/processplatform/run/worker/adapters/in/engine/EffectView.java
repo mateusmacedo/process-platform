@@ -287,10 +287,12 @@ public sealed interface EffectView {
       List<String> options,
       @JsonInclude(JsonInclude.Include.NON_NULL) String itemType,
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FieldView> fields) {
 
     public FieldView {
       options = List.copyOf(options);
+      fields = fields == null ? List.of() : List.copyOf(fields);
     }
   }
 }

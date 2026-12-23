@@ -9,10 +9,12 @@ import java.util.Set;
  *
  * <p>
  * NOTE: {@code type} é {@code text}, {@code long-text}, {@code number},
- * {@code date}, {@code choice}, {@code checkbox} ou {@code list};
- * {@code options} só existe na escolha ({@code choice}) e é {@code null} nos
- * demais. {@code itemType} é o tipo dos itens da lista ({@code text},
- * {@code number} ou {@code date}, ADR 0041) e é {@code null} nos demais.
+ * {@code date}, {@code choice}, {@code checkbox}, {@code list} ou
+ * {@code group}; {@code fields} são os subcampos que o grupo repete em linhas
+ * (ADR 0041) e é {@code null} nos demais. {@code options} só existe na
+ * escolha ({@code choice}) e é {@code null} nos demais. {@code itemType} é o
+ * tipo dos itens da lista ({@code text}, {@code number} ou {@code date},
+ * ADR 0041) e é {@code null} nos demais.
  * {@code key} (nome nas expressões), {@code initial} (expressão do valor
  * inicial) e {@code visibleWhen} (regra que diz quando o campo aparece,
  * ADR 0019) podem faltar.
@@ -24,17 +26,30 @@ import java.util.Set;
  */
 public record StepField(String id, String label, String type,
     boolean required, List<String> options, String key, String initial,
-    String itemType, String visibleWhen) {
+    String itemType, String visibleWhen, List<StepField> fields) {
 
+  public static final String TEXT = "text";
   public static final String CHOICE = "choice";
   public static final String LIST = "list";
-  public static final Set<String> TYPES = Set.of("text", "long-text",
-      "number", "date", CHOICE, "checkbox", LIST);
-  public static final Set<String> ITEM_TYPES = Set.of("text", "number",
+  public static final String GROUP = "group";
+  public static final Set<String> TYPES = Set.of(TEXT, "long-text",
+      "number", "date", CHOICE, "checkbox", LIST, GROUP);
+  public static final Set<String> SUBFIELD_TYPES = Set.of(TEXT, "number",
+      "date", CHOICE, "checkbox");
+  public static final Set<String> ITEM_TYPES = Set.of(TEXT, "number",
       "date");
 
   /** Quantos itens uma lista aceita (ADR 0041). */
   public static final int MAX_ITEMS = 100;
+
+  /** Quantas linhas um grupo aceita (ADR 0041). */
+  public static final int MAX_ROWS = 50;
+
+  /** Quantos caracteres um texto da linha de um grupo aceita (ADR 0041). */
+  public static final int MAX_ROW_TEXT = 200;
+
+  /** Quantos subcampos um grupo declara. */
+  public static final int MAX_GROUP_FIELDS = 10;
 
   public StepField {
     Objects.requireNonNull(id, "id");
@@ -42,6 +57,15 @@ public record StepField(String id, String label, String type,
     Objects.requireNonNull(type, "type");
     options = options == null ? null : List.copyOf(options);
     visibleWhen = Names.isBlank(visibleWhen) ? null : visibleWhen;
+    fields = GROUP.equals(type) && fields != null ? List.copyOf(fields) : null;
+  }
+
+  /** O campo que não é grupo, sem subcampos. */
+  public StepField(String id, String label, String type, boolean required,
+      List<String> options, String key, String initial, String itemType,
+      String visibleWhen) {
+    this(id, label, type, required, options, key, initial, itemType,
+        visibleWhen, null);
   }
 
   /** O campo sem regra, que aparece sempre. */
@@ -62,27 +86,32 @@ public record StepField(String id, String label, String type,
 
   public StepField withOptions(List<String> newOptions) {
     return new StepField(id, label, type, required, newOptions, key, initial,
-        itemType, visibleWhen);
+        itemType, visibleWhen, fields);
   }
 
   public StepField withKey(String newKey) {
     return new StepField(id, label, type, required, options, newKey,
-        initial, itemType, visibleWhen);
+        initial, itemType, visibleWhen, fields);
   }
 
   public StepField withInitial(String newInitial) {
     return new StepField(id, label, type, required, options, key,
-        newInitial, itemType, visibleWhen);
+        newInitial, itemType, visibleWhen, fields);
   }
 
   public StepField withItemType(String newItemType) {
     return new StepField(id, label, type, required, options, key, initial,
-        newItemType, visibleWhen);
+        newItemType, visibleWhen, fields);
   }
 
   public StepField withVisibleWhen(String newVisibleWhen) {
     return new StepField(id, label, type, required, options, key, initial,
-        itemType, newVisibleWhen);
+        itemType, newVisibleWhen, fields);
+  }
+
+  public StepField withFields(List<StepField> newFields) {
+    return new StepField(id, label, type, required, options, key, initial,
+        itemType, visibleWhen, newFields);
   }
 
   /** O campo só aparece quando a regra dele é atendida. */
@@ -92,6 +121,15 @@ public record StepField(String id, String label, String type,
 
   public boolean isList() {
     return LIST.equals(type);
+  }
+
+  public boolean isGroup() {
+    return GROUP.equals(type);
+  }
+
+  /** Os subcampos do grupo; nenhum quando ele não os declara. */
+  public List<StepField> subfields() {
+    return fields == null ? List.of() : fields;
   }
 
   /** Lista sem um tipo de item conhecido: o valor dela não tem como ser lido. */

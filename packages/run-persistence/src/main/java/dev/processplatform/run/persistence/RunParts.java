@@ -94,13 +94,15 @@ final class RunParts {
 
   /**
    * NOTE: {@code key} e {@code visibleWhen} só existem no formulário em que
-   * algum campo tem regra de exibição (ADR 0019).
+   * algum campo tem regra de exibição (ADR 0019), e {@code fields}, os
+   * subcampos, só no grupo (ADR 0041).
    */
   record FieldEntry(String id, String label, String type, boolean required,
       List<String> options,
       @JsonInclude(JsonInclude.Include.NON_NULL) String itemType,
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FieldEntry> fields) {
   }
 
   /** NOTE: sem {@code assignee}, a reatribuição é para qualquer membro. */
@@ -248,18 +250,25 @@ final class RunParts {
       exceptions.add(new ExceptionEntry(exception.id(), exception.name(),
           exception.interrupting()));
     }
-    List<FieldEntry> fields = new ArrayList<>();
-    for (TaskForm.FormField field : form.fields()) {
-      fields.add(new FieldEntry(field.id(), field.label(),
-          field.type().value(), field.required(), field.options(),
-          field.itemType().map(TaskForm.ItemType::value).orElse(null),
-          field.key().orElse(null), field.visibleWhen().orElse(null)));
-    }
     return new FormEntry(form.kind().value(), form.resolution().value(),
-        choices, exceptions, fields, form.initialValues(),
+        choices, exceptions, fieldEntries(form.fields()),
+        form.initialValues(),
         form.item().map(item -> new ItemEntry(item.index(), item.value()))
             .orElse(null),
         form.description().orElse(null));
+  }
+
+  private static List<FieldEntry> fieldEntries(
+      List<TaskForm.FormField> fields) {
+    List<FieldEntry> entries = new ArrayList<>();
+    for (TaskForm.FormField field : fields) {
+      entries.add(new FieldEntry(field.id(), field.label(),
+          field.type().value(), field.required(), field.options(),
+          field.itemType().map(TaskForm.ItemType::value).orElse(null),
+          field.key().orElse(null), field.visibleWhen().orElse(null),
+          fieldEntries(field.fields())));
+    }
+    return entries;
   }
 
   private static TaskForm formOf(FormEntry entry) {
@@ -272,8 +281,24 @@ final class RunParts {
       exceptions.add(new TaskForm.ExceptionOption(exception.id(),
           exception.name(), exception.interrupting()));
     }
+    return new TaskForm(
+        RunTable.stored(TaskForm.StepKind.values(), TaskForm.StepKind::value,
+            entry.kind()),
+        RunTable.stored(TaskForm.Resolution.values(),
+            TaskForm.Resolution::value, entry.resolution()),
+        choices, exceptions, fieldsOf(entry.fields()), entry.initialValues(),
+        Optional.ofNullable(entry.item())
+            .map(item -> new TaskForm.Item(item.index(), item.value())),
+        Optional.ofNullable(entry.description()));
+  }
+
+  /** NOTE: sem {@code entries}, o campo não é um grupo e não tem subcampos. */
+  private static List<TaskForm.FormField> fieldsOf(List<FieldEntry> entries) {
+    if (entries == null) {
+      return List.of();
+    }
     List<TaskForm.FormField> fields = new ArrayList<>();
-    for (FieldEntry field : entry.fields()) {
+    for (FieldEntry field : entries) {
       fields.add(new TaskForm.FormField(field.id(), field.label(),
           RunTable.stored(TaskForm.FieldType.values(),
               TaskForm.FieldType::value, field.type()),
@@ -282,17 +307,10 @@ final class RunParts {
               .map(itemType -> RunTable.stored(TaskForm.ItemType.values(),
                   TaskForm.ItemType::value, itemType)),
           Optional.ofNullable(field.key()),
-          Optional.ofNullable(field.visibleWhen())));
+          Optional.ofNullable(field.visibleWhen()),
+          fieldsOf(field.fields())));
     }
-    return new TaskForm(
-        RunTable.stored(TaskForm.StepKind.values(), TaskForm.StepKind::value,
-            entry.kind()),
-        RunTable.stored(TaskForm.Resolution.values(),
-            TaskForm.Resolution::value, entry.resolution()),
-        choices, exceptions, fields, entry.initialValues(),
-        Optional.ofNullable(entry.item())
-            .map(item -> new TaskForm.Item(item.index(), item.value())),
-        Optional.ofNullable(entry.description()));
+    return fields;
   }
 
   private static ResolutionEntry resolutionEntry(

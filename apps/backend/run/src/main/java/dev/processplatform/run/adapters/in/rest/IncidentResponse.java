@@ -65,20 +65,22 @@ public record IncidentResponse(String incidentId, String runId,
   /**
    * Um campo da etapa, como o {@code task} o mostra: {@code options} só
    * aparece no campo de lista de opções, {@code itemType}, só no campo de
-   * lista, {@code visibleWhen}, a regra que mostra o campo, só no campo que
-   * tem uma, e {@code key}, o nome que as regras citam, só no formulário com
-   * alguma regra (ADR 0019).
+   * lista, {@code fields}, os subcampos que cada linha repete, só no grupo
+   * (ADR 0041), {@code visibleWhen}, a regra que mostra o campo, só no campo
+   * que tem uma, e {@code key}, o nome que as regras citam, só no formulário
+   * com alguma regra (ADR 0019).
    */
   public record StepField(String id, String label,
       @Schema(enumeration = {
           "text", "long-text", "number", "date", "choice",
-          "checkbox", "list"}) String type,
+          "checkbox", "list", "group"}) String type,
       boolean required,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> options,
       @JsonInclude(JsonInclude.Include.NON_NULL) @Schema(enumeration = {
           "text", "number", "date"}) String itemType,
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<StepField> fields) {
   }
 
   static IncidentResponse of(ListedIncident listed) {
@@ -93,7 +95,7 @@ public record IncidentResponse(String incidentId, String runId,
         incident.milestone().orElse(null),
         form.map(found -> found.resolution().value()).orElse(null),
         form.map(IncidentResponse::choicesOf).orElse(List.of()),
-        form.map(IncidentResponse::fieldsOf).orElse(List.of()),
+        form.map(found -> fieldsOf(found.fields())).orElse(List.of()),
         form.map(TaskForm::initialValues).orElse(Map.of()),
         listed.card().value(), listed.board().value(),
         listed.process().processId(), listed.process().version(),
@@ -110,13 +112,14 @@ public record IncidentResponse(String incidentId, String runId,
     return choices;
   }
 
-  private static List<StepField> fieldsOf(TaskForm form) {
+  private static List<StepField> fieldsOf(List<TaskForm.FormField> form) {
     List<StepField> fields = new ArrayList<>();
-    for (TaskForm.FormField field : form.fields()) {
+    for (TaskForm.FormField field : form) {
       fields.add(new StepField(field.id(), field.label(),
           field.type().value(), field.required(), field.options(),
           field.itemType().map(TaskForm.ItemType::value).orElse(null),
-          field.key().orElse(null), field.visibleWhen().orElse(null)));
+          field.key().orElse(null), field.visibleWhen().orElse(null),
+          fieldsOf(field.fields())));
     }
     return fields;
   }

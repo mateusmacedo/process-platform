@@ -9,7 +9,7 @@ import java.util.Map;
 /**
  * A forma dos valores no JSON da simulação: os enums em minúsculas com hífen
  * e os números sem a parte decimal quando são inteiros, também dentro de uma
- * lista.
+ * lista e das linhas de um grupo.
  *
  * <p>
  * NOTE: o núcleo guarda cada número como {@code double}; sem o ajuste,
@@ -45,6 +45,11 @@ final class SimulationValues {
       for (Object item : items) {
         shown.add(value(item));
       }
+      return shown;
+    }
+    if (value instanceof Map<?, ?> row) {
+      Map<Object, Object> shown = new LinkedHashMap<>();
+      row.forEach((key, cell) -> shown.put(key, value(cell)));
       return shown;
     }
     return value;

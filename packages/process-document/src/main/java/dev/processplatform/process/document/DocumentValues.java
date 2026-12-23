@@ -25,6 +25,7 @@ final class DocumentValues {
   private static final String LABEL = "label";
   private static final String ITEM_TYPE = "itemType";
   private static final String VISIBLE_WHEN = "visibleWhen";
+  private static final String FIELDS = "fields";
 
   private DocumentValues() {
   }
@@ -95,14 +96,24 @@ final class DocumentValues {
     JsonNode required = field.get("required");
     boolean isRequired = !DocumentPath.isAbsent(required)
         && path.member("required").bool(required);
+    String type = path.member("type").text(field.get("type"));
     return new StepField(path.member("id").text(field.get("id")),
-        path.member(LABEL).text(field.get(LABEL)),
-        path.member("type").text(field.get("type")), isRequired,
+        path.member(LABEL).text(field.get(LABEL)), type, isRequired,
         options(field.get("options"), path.member("options")).orElse(null),
         path.member("key").optionalText(field.get("key")),
         path.member("initial").optionalText(field.get("initial")),
         path.member(ITEM_TYPE).optionalText(field.get(ITEM_TYPE)),
-        path.member(VISIBLE_WHEN).optionalText(field.get(VISIBLE_WHEN)));
+        path.member(VISIBLE_WHEN).optionalText(field.get(VISIBLE_WHEN)),
+        subfields(type, field.get(FIELDS), path.member(FIELDS)).orElse(null));
+  }
+
+  /** Os subcampos, que só o grupo tem; nos demais tipos não são lidos. */
+  private static Optional<List<StepField>> subfields(String type,
+      JsonNode json, DocumentPath path) {
+    if (!StepField.GROUP.equals(type) || DocumentPath.isAbsent(json)) {
+      return Optional.empty();
+    }
+    return Optional.of(stepFields(json, path));
   }
 
   /**

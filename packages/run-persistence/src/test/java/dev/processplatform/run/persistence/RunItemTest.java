@@ -238,6 +238,24 @@ class RunItemTest {
   }
 
   @Test
+  void readsBackTheRowsOfAGroupThatAStepLeft() {
+    ProcessRun active = RunSamples.activeRun();
+    StepStates steps = active.steps().orElseThrow();
+    StepStates.StepData partners = new StepStates.StepData(
+        Map.of("socios",
+            List.of(Map.of("nome", "Ana", "cota", 60.5, "assina", true),
+                Map.of("nome", "Beto", "assina", false))),
+        Optional.empty(), Optional.empty(), Map.of());
+    StepStates grouped = new StepStates(steps.states(), steps.takenExits(),
+        Map.of("partners", partners));
+
+    Map<String, AttributeValue> item = RunItem.of(WORKSPACE,
+        active.markSteps(grouped), STORED);
+
+    assertEquals(grouped, RunItem.toRun(item).steps().orElseThrow());
+  }
+
+  @Test
   void readsTheStateOfEachStepStoredBeforeTheDataWithoutData() {
     Map<String, AttributeValue> item = new HashMap<>(
         RunItem.of(WORKSPACE, RunSamples.activeRun(), STORED));

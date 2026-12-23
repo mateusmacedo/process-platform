@@ -10,6 +10,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.domain.model.ResolutionKind;
 import dev.processplatform.run.core.domain.model.ResolutionRequest;
@@ -28,10 +29,12 @@ import jakarta.validation.constraints.Size;
  * da reatribuição e a observação.
  *
  * <p>
- * NOTE: cada valor é texto, número, booleano, nulo ou uma lista de até
- * {@link TaskForm#MAX_LIST_ITEMS} textos e números, como na decisão do
- * {@code task}; o que depende da etapa (o campo obrigatório, o tipo de cada
- * valor) é do interpretador, no worker.
+ * NOTE: cada valor é texto, número, booleano, nulo, uma lista de até
+ * {@link TaskForm#MAX_LIST_ITEMS} textos e números ou, no grupo, até
+ * {@link StepField#MAX_ROWS} linhas, cada uma um objeto com texto, número ou
+ * booleano pelo id do subcampo (ADR 0041), como na decisão do {@code task};
+ * o que depende da etapa (o campo obrigatório, o tipo de cada valor) é do
+ * interpretador, no worker.
  */
 public record ResolutionBody(
     @NotNull @Pattern(regexp = "retry|skip|confirm|reassign") @Schema(
@@ -73,7 +76,9 @@ public record ResolutionBody(
       return value.booleanValue();
     }
     if (value.isArray()) {
-      return itemsOf(field, value);
+      return value.path(0).isObject()
+          ? rowsOf(field, value)
+          : itemsOf(field, value);
     }
     Object item = itemOf(value);
     if (item == null) {
@@ -96,6 +101,39 @@ public record ResolutionBody(
             + " precisa ser texto ou número.");
       }
       read.add(text);
+    }
+    return read;
+  }
+
+  private static List<Object> rowsOf(String field, JsonNode rows) {
+    if (rows.size() > StepField.MAX_ROWS) {
+      throw RunError.invalidInput("O grupo do campo " + field
+          + " aceita até " + StepField.MAX_ROWS + " linhas.");
+    }
+    List<Object> read = new ArrayList<>();
+    for (JsonNode row : rows) {
+      if (!row.isObject() || row.isEmpty()
+          || row.size() > StepField.MAX_GROUP_FIELDS) {
+        throw RunError.invalidInput("Cada linha do campo " + field
+            + " precisa ser um objeto de 1 a " + StepField.MAX_GROUP_FIELDS
+            + " valores.");
+      }
+      read.add(rowOf(field, row));
+    }
+    return read;
+  }
+
+  private static Map<String, Object> rowOf(String field, JsonNode row) {
+    Map<String, Object> read = new LinkedHashMap<>();
+    for (Map.Entry<String, JsonNode> cell : row.properties()) {
+      Object value = cell.getValue().isBoolean()
+          ? cell.getValue().booleanValue()
+          : itemOf(cell.getValue());
+      if (value == null) {
+        throw RunError.invalidInput("Cada valor das linhas do campo " + field
+            + " precisa ser texto, número ou booleano.");
+      }
+      read.put(cell.getKey(), value);
     }
     return read;
   }

@@ -5,8 +5,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 /**
  * Um valor da resolução de um incidente como chegou no JSON, que o
- * {@link ResolutionBody} confere: texto, número, booleano, nulo ou lista de
- * textos e números.
+ * {@link ResolutionBody} confere: texto, número, booleano, nulo, lista de
+ * textos e números ou, no grupo, lista de linhas.
  *
  * <p>
  * WHY: tipo próprio para o contrato declarar o valor pelo esquema
