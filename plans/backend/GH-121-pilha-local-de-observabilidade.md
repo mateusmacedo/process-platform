@@ -20,14 +20,14 @@ Ter onde guardar e ver traces no Floci, antes da instrumentação dos serviços:
 
 ## Prova no Floci (23/12/2026)
 
-| O que                          | Resultado                                                                                              |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `plan` e `apply` do `platform` | 22 recursos novos, nenhum alterado ou removido                                                         |
-| `apply` da pilha               | três serviços no ar; o Grafana leva cerca de um minuto para partir, e até lá o ALB devolve 502         |
-| `smoke`                        | o trace aceito pelo Collector, lido no Tempo e pelo Grafana, sem marca falsa; anônimo recusado com 401 |
-| Segundo `plan` dos dois envs   | sem diferença                                                                                          |
-| `destroy`                      | 26 recursos removidos, nenhum container restante                                                       |
-| Memória em uso                 | Grafana 224 MiB, Tempo 55 MiB, Collector 41 MiB                                                        |
+| O que                          | Resultado                                                                                            |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `plan` e `apply` do `platform` | 22 recursos novos, nenhum alterado ou removido                                                       |
+| `apply` da pilha               | três serviços no ar; o Grafana leva cerca de um minuto para partir, e até lá o ALB devolve 502       |
+| `smoke`                        | o trace aceito pelo Collector, lido no Tempo pelo Grafana, sem marca falsa; anônimo recusado com 401 |
+| Segundo `plan` dos dois envs   | sem diferença                                                                                        |
+| `destroy`                      | 26 recursos removidos, nenhum container restante                                                     |
+| Memória em uso                 | Grafana 224 MiB, Tempo 55 MiB, Collector 41 MiB                                                      |
 
 O primeiro `apply` falhou no tamanho da tarefa do Collector, corrigido com teste (relatório de decisões).
 
