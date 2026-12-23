@@ -272,6 +272,10 @@ func TestTaskRoutesRepassamOErroDoTaskComoVeio(t *testing.T) {
 			`{"error":{"code":"assignee_not_member","message":"A pessoa escolhida não participa deste espaço de trabalho.","requestId":"r-9"}}`},
 		{"prazo vencido", http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/decisions", http.StatusConflict,
 			`{"error":{"code":"task_expired","message":"O prazo desta tarefa venceu.","requestId":"r-10"}}`},
+		{"valor recusado pela API", http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/decisions", http.StatusUnprocessableEntity,
+			`{"error":{"code":"field_check_refused","message":"CNPJ não encontrado","requestId":"r-11","fields":[{"name":"f-1","message":"CNPJ não encontrado"}]}}`},
+		{"limite de conferências", http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/field-checks", http.StatusTooManyRequests,
+			`{"error":{"code":"too_many_checks","message":"Muitas conferências em pouco tempo.","requestId":"r-12"}}`},
 	}
 	for _, test := range cases {
 		t.Run(test.label, func(t *testing.T) {
@@ -288,7 +292,7 @@ func TestTaskRoutesRepassamOErroDoTaskComoVeio(t *testing.T) {
 }
 
 func TestTaskRoutesRecusamCorpoAcimaDoTeto(t *testing.T) {
-	for _, operation := range []string{"decisions", "files"} {
+	for _, operation := range []string{"decisions", "files", "field-checks"} {
 		t.Run(operation, func(t *testing.T) {
 			service := &stubRelay{}
 			body := strings.Repeat("a", taskMaxRequestBytes+1)
