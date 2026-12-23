@@ -6,6 +6,10 @@ Plano: [GH-123-traces-outras-apis.md](./GH-123-traces-outras-apis.md). As decis�
 
 - Seguir pelos caminhos recomendados até todas as issues do tema entrarem na `main`, com cada escolha registrada (22/12/2026, 20:13).
 
+### Todo o código primeiro, e uma verificação só no fim (23/12/2026, 13:38)
+
+"processo esta muito lento ainda, colocar todo o codigo na main e fazer as verificações apenas no final corrigindo de uma unica vez". Vale para o que resta do tema: #123, #134, #124 e #125.
+
 ## O que foi escolhido pelo caminho recomendado
 
 ### Como a rota de fora abre trace novo (23/12/2026)
@@ -136,3 +140,11 @@ Plano: [GH-123-traces-outras-apis.md](./GH-123-traces-outras-apis.md). As decis�
 - **Escolhida**: 2. **Por quê**: prova o mesmo código sem tocar no que é de outra frente.
 - **Resultado**: um `PUT` de vínculo gerou um trace com o BFF, o `board`, o `process` e o `access` (11 spans, só método, rota, status e esquema como atributos), sem id de negócio nem e-mail. A entrada externa com `traceparent` de fora abriu trace próprio, e o de fora não existe no Tempo; na rota interna do mesmo serviço, o contexto recebido continuou.
 - **Fonte**: roteiro de prova no Floci, consulta ao Tempo pelo Grafana.
+
+### Como juntar o que resta numa entrega só (23/12/2026, 13:40)
+
+- **Questão**: o mantenedor pediu todo o código na `main` e uma verificação só, no fim. O ruleset da `main` recusa qualquer PR sem os seis checks verdes e em dia com ela, e nenhuma pessoa tem exceção.
+- **Opções**: 1) um PR único com #123, #134, #124 e #125: ganha: uma esteira, uma rodada de correções e uma prova no Floci; perde: PR maior, e uma falha segura as quatro issues; 2) desligar a proteção da `main`, mesclar sem os checks e corrigir depois: ganha: o código entra antes; perde: a `main` pode ficar quebrada para as duas frentes, e a mudança da proteção não foi pedida; 3) um PR por issue: repete a esteira a cada merge.
+- **Escolhida**: 1, reaproveitando o PR #137. **Por quê**: cumpre a verificação única sem mexer na proteção.
+- **Consequência**: as rodadas da #124, da #125 e da #134 que estavam na fila foram canceladas. Os commits do meio podem não compilar sozinhos, porque os locks são regenerados uma vez, no fim.
+- **Fonte**: ruleset da `main`, lido em 23/12/2026; ADR 0015.
