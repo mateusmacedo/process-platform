@@ -32,6 +32,7 @@ dependencies {
   implementation project(':rest-files')
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-s3'
   implementation project(':process-cel')
+  implementation project(':tracing')
   implementation 'io.quarkus:quarkus-oidc'
   implementation 'software.amazon.awssdk:netty-nio-client'
   implementation 'io.quarkus:quarkus-arc'
@@ -49,6 +50,7 @@ dependencies {
   testImplementation 'io.quarkus:quarkus-junit'
   testImplementation 'io.quarkus:quarkus-junit-mockito'
   testImplementation 'io.quarkus:quarkus-test-security-oidc'
+  testImplementation testFixtures(project(':tracing'))
   testImplementation 'io.rest-assured:rest-assured'
 }
 

@@ -45,6 +45,8 @@ custom:
 # valor padrão: o deploy falha se eles ainda não estiverem no SSM. A tabela é do
 # Terraform (ADR 0004); a role lê a tarefa e os índices da lista e grava a
 # decisão numa TransactWriteItems só de Put com condição, que pede o PutItem.
+# NOTE: o endereço do Collector é opcional (ADR 0052): sem o parâmetro, a
+# variável fica vazia e o SDK do OpenTelemetry nasce desligado.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
@@ -63,6 +65,7 @@ provider:
     TASK_FILES_BUCKET: ${ssm:${self:custom.ssm}/task/files-bucket/name}
     TASK_S3_PATH_STYLE: ${param:s3PathStyle}
     TASK_ACCESS_URL: ${param:accessUrl}
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
   iam:
     role:
       statements:
