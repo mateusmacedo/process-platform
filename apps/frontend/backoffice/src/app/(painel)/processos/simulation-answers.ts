@@ -1,4 +1,8 @@
-import type { FieldInputValue, FieldValues } from '@/shared/process/fields';
+import type {
+  FieldInputValue,
+  FieldValues,
+  StepField,
+} from '@/shared/process/fields';
 import { filledLines } from '@/shared/process/item-values';
 
 /** O valor que vai na resposta; `undefined` quando ele fica de fora (o texto apagado ou a lista sem linha preenchida). */
@@ -26,6 +30,24 @@ export function filledValues(values: FieldValues): FieldValues {
     }
   }
   return filled;
+}
+
+interface WithoutHiddenParams {
+  readonly values: FieldValues;
+  readonly fields: readonly StepField[];
+  readonly visible: readonly StepField[];
+}
+
+/** Os valores sem os dos campos que a regra de exibição oculta. */
+export function withoutHidden(params: WithoutHiddenParams): FieldValues {
+  const { values, fields, visible } = params;
+  const shown = new Set(visible.map((field) => field.id));
+  const hidden = new Set(
+    fields.filter((field) => !shown.has(field.id)).map((field) => field.id),
+  );
+  return Object.fromEntries(
+    Object.entries(values).filter(([id]) => !hidden.has(id)),
+  );
 }
 
 /** A observação digitada; vazia ou só com espaços, não vai na resposta. */

@@ -114,4 +114,22 @@ describe('StepFieldsSummary', () => {
 
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
+
+  it('mostra a regra de exibição do campo e a que deixou de valer', () => {
+    renderSummary({
+      fields: [
+        { ...origin, key: 'origem' },
+        { ...amount, visibleWhen: 'formulario.origem == "Loja"' },
+        {
+          ...amount,
+          id: 'f-nota',
+          label: 'Nota',
+          visibleWhen: 'formulario.sumiu == 1',
+        },
+      ],
+    });
+
+    expect(items()[1]).toContain('Aparece quando Origem for igual a Loja.');
+    expect(items()[2]).toContain('Regra sem efeito.');
+  });
 });

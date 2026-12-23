@@ -2,10 +2,20 @@ import { useRef, useState } from 'react';
 
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import type { TaskDecision } from '@/shared/api/task-api';
-import type { DecisionReceipt, TaskData } from '@/shared/api/task-contract';
+import type {
+  DecisionReceipt,
+  TaskData,
+  TaskField,
+} from '@/shared/api/task-contract';
 import { taskErrorMessage } from '@/shared/api/task-errors';
 import { validateValues } from './field-validation';
-import type { FieldInputValue, FieldValues, RefusedValues } from './fields';
+import {
+  type FieldInputValue,
+  type FieldValues,
+  fieldId,
+  type RefusedValues,
+} from './fields';
+import { type FormRules, useFormRules } from './use-form-rules';
 
 /** Resolver a etapa (concluir ou escolher o caminho) ou acionar uma exceção dela. */
 export type DecisionMode = 'resolve' | 'raise';
@@ -23,6 +33,9 @@ export interface ExitChange {
 export interface TaskDecisionForm {
   readonly mode: DecisionMode;
   readonly values: FieldValues;
+  /** Os campos que aparecem com o que está preenchido. */
+  readonly fields: readonly TaskField[];
+  readonly rules: FormRules<TaskField>;
   readonly exits: readonly string[];
   readonly exception: string;
   readonly note: string;
@@ -55,6 +68,8 @@ type Drafted =
 
 interface DraftParams {
   readonly task: TaskData;
+  /** Os campos que aparecem: o oculto não é conferido nem enviado. */
+  readonly fields: readonly TaskField[];
   readonly mode: DecisionMode;
   readonly values: FieldValues;
   readonly exits: readonly string[];
@@ -76,14 +91,14 @@ function valuesProblem(refused: RefusedValues): string {
 
 /** A decisão que o formulário descreve, ou o que falta nela, antes de ir ao serviço. */
 function draftDecision(params: DraftParams): Drafted {
-  const { task, mode, values, exits, exception } = params;
+  const { task, fields, mode, values, exits, exception } = params;
   const note = noteOf(params.note);
   if (mode === 'raise') {
     return exception === ''
       ? { ok: false, problem: 'Escolha a exceção a acionar.' }
       : { ok: true, body: { action: 'raise', exception, note } };
   }
-  const check = validateValues({ fields: task.fields, values });
+  const check = validateValues({ fields, values, keyOf: fieldId });
   if (!check.ok) {
     return { ok: false, problem: valuesProblem(check) };
   }
@@ -121,6 +136,8 @@ export function useTaskDecision(
   const [problem, setProblem] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const many = task.nodeKind === 'inclusive-split';
+  const rules = useFormRules(task.fields);
+  const fields = rules.visible(values);
 
   function changed() {
     intentKey.current = null;
@@ -156,6 +173,7 @@ export function useTaskDecision(
   async function submit(): Promise<DecisionReceipt | null> {
     const drafted = draftDecision({
       task,
+      fields,
       mode,
       values,
       exits,
@@ -186,6 +204,8 @@ export function useTaskDecision(
   return {
     mode,
     values,
+    fields,
+    rules,
     exits,
     exception,
     note,

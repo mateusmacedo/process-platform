@@ -145,6 +145,8 @@ export function renderSettings({
       issues={issues}
       readOnly={readOnly}
       onChange={onChange}
+      fields={fields}
+      onRuleChange={vi.fn()}
     />,
   );
   return onChange;

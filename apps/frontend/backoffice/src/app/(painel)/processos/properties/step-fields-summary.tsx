@@ -6,11 +6,13 @@ import { stepFieldName } from '@/shared/process/field-keys';
 
 import { kindOf } from '../model/block-specs';
 import { fieldLabel } from '../model/conversion';
+import { ruleState } from '../model/field-visibility';
 import type { ProcessIssue } from '../model/issues';
 import { reviewStepFields } from '../model/step-field-review';
 import { fieldDetails } from '../model/step-fields';
 import type { ProcessNode } from '../process-graph';
 import { FieldReviewNote } from './field-review-note';
+import { FieldRuleNote } from './field-rule-note';
 
 export interface StepFieldsSummaryProps {
   readonly node: ProcessNode;
@@ -25,8 +27,9 @@ export function StepFieldsSummary({
   issues,
   onOpen,
 }: Readonly<StepFieldsSummaryProps>) {
+  const fields = node.data.fields ?? [];
   const reviews = reviewStepFields({
-    fields: node.data.fields ?? [],
+    fields,
     issues,
     nodeId: node.id,
   });
@@ -49,6 +52,11 @@ export function StepFieldsSummary({
                 {` (${fieldDetails(field)})`}
               </span>
               {needsReview ? <FieldReviewNote /> : null}
+              <span className="d-block text-body-secondary">
+                <FieldRuleNote
+                  state={ruleState({ fields, fieldId: field.id })}
+                />
+              </span>
             </li>
           ))}
         </ol>

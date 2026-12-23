@@ -10,6 +10,7 @@ import {
   type ResolutionReceipt,
 } from '@/shared/api/run-incident-contract';
 import { AssigneeFields } from '@/shared/process/assignee-fields';
+import { FormRuleStatus } from '@/shared/process/form-rule-status';
 import {
   incidentCauseText,
   RESOLUTION_LABEL,
@@ -110,7 +111,7 @@ function ConfirmFields({ incident, form }: Readonly<ResolutionPartProps>) {
   }
   return (
     <>
-      {incident.fields.map((field) => (
+      {form.fields.map((field) => (
         <TaskFieldInput
           key={field.id}
           field={field}
@@ -122,6 +123,12 @@ function ConfirmFields({ incident, form }: Readonly<ResolutionPartProps>) {
           onChange={(value) => form.setValue({ fieldId: field.id, value })}
         />
       ))}
+      <FormRuleStatus
+        status={form.rules.status}
+        fields={incident.fields}
+        visible={form.fields}
+        onRetry={form.rules.retry}
+      />
       <ExitChoice incident={incident} form={form} />
     </>
   );
@@ -193,7 +200,9 @@ function ResolutionModal({
       confirmLabel={form.kind === null ? 'Resolver' : CONFIRM_LABEL[form.kind]}
       busy={form.busy}
       confirmDisabled={
-        form.kind === null || (form.needsRepeatAck && !form.repeatAcknowledged)
+        form.kind === null ||
+        (form.needsRepeatAck && !form.repeatAcknowledged) ||
+        (form.kind === 'confirm' && form.rules.status !== 'ready')
       }
       onConfirm={confirm}
       onCancel={onClose}

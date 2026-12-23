@@ -44,6 +44,16 @@ export function operatorsFor(
   return ORDERED_TYPES.has(type) ? [...EQUALITY, ...ORDER] : EQUALITY;
 }
 
+/** O valor como a linguagem de expressão o escreve. */
+export function writeLiteral(value: ConditionValue): string {
+  return typeof value === 'string' ? JSON.stringify(value) : String(value);
+}
+
+/** O símbolo como comparação; `undefined` para o que não é uma. */
+export function toOperator(symbol: string): ConditionOperator | undefined {
+  return OPERATORS.find((candidate) => candidate === symbol);
+}
+
 /**
  * A condição escrita na linguagem de expressão: `etapas.pedido.valor > 1000`.
  *
@@ -51,8 +61,7 @@ export function operatorsFor(
  */
 export function writeCondition(condition: SimpleCondition): string {
   const { stepKey, dataKey, operator, value } = condition;
-  const literal = typeof value === 'string' ? JSON.stringify(value) : value;
-  return `${STEPS_ROOT}.${stepKey}.${dataKey} ${operator} ${literal}`;
+  return `${STEPS_ROOT}.${stepKey}.${dataKey} ${operator} ${writeLiteral(value)}`;
 }
 
 const SIMPLE = new RegExp(
@@ -71,7 +80,7 @@ const OPERATORS: readonly ConditionOperator[] = [
 ];
 
 // WHY: texto que não fecha as aspas ou tem escape inválido não é condição simples; fica para o modo de texto.
-function readLiteral(text: string): ConditionValue | undefined {
+export function readLiteral(text: string): ConditionValue | undefined {
   if (text === 'true') {
     return true;
   }
@@ -103,7 +112,7 @@ export function readCondition(expression: string): SimpleCondition | undefined {
   }
   const [, stepKey = '', dataKey = '', operator = '', literal = ''] = match;
   const value = readLiteral(literal.trim());
-  const known = OPERATORS.find((candidate) => candidate === operator);
+  const known = toOperator(operator);
   if (value === undefined || known === undefined) {
     return undefined;
   }

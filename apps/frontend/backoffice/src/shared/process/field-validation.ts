@@ -35,7 +35,7 @@ function filled(params: FilledParams): Reading {
   return { state: 'filled', text: params.text, data: params.data };
 }
 
-interface FieldValue {
+export interface FieldValue {
   readonly field: StepField;
   readonly value: FieldInputValue | undefined;
 }
@@ -119,6 +119,20 @@ function readValue(params: FieldValue): Reading {
 }
 
 /**
+ * A resposta de um campo visível como a regra de exibição a lê: `undefined` sem valor ou com valor que o tipo não
+ * aceita. A caixa sem toque ou desmarcada responde `false`, mesmo obrigatória.
+ */
+export function readAnswer(params: FieldValue): DataValue | undefined {
+  const { field, value } = params;
+  if (field.type === 'checkbox') {
+    return value === undefined || value === false
+      ? false
+      : readValue(params).data;
+  }
+  return readValue(params).data;
+}
+
+/**
  * Confere os valores preenchidos contra os campos da etapa. Aceita quando todo obrigatório tem valor e nenhum valor
  * foge do tipo: número finito, data `AAAA-MM-DD` do calendário, opção da lista, caixa marcada quando obrigatória e,
  * na lista de valores, até 100 itens do tipo dela (a linha em branco não vai). Valor de campo que a etapa não tem é
@@ -127,7 +141,7 @@ function readValue(params: FieldValue): Reading {
  * WHY: `hasOwn` evita ler `constructor` e afins do protótipo quando o id do campo coincide com eles.
  */
 export function validateValues(params: ValidateValuesParams): ValuesCheck {
-  const { fields = [], values = {} } = params;
+  const { fields = [], values = {}, keyOf = fieldKey } = params;
   const entries: FieldEntry[] = [];
   const data: Record<string, DataValue> = {};
   const missing: string[] = [];
@@ -140,7 +154,7 @@ export function validateValues(params: ValidateValuesParams): ValuesCheck {
     if (reading.state === 'filled') {
       entries.push({ label: field.label, value: reading.text });
       if (reading.data !== undefined) {
-        data[fieldKey(field)] = reading.data;
+        data[keyOf(field)] = reading.data;
       }
     } else if (reading.state === 'invalid') {
       invalid.push(field.label);

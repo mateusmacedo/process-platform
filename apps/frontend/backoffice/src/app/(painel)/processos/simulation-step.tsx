@@ -6,8 +6,10 @@ import type {
 } from '@/shared/api/process-simulation-contract';
 import { collectionItemText } from '@/shared/process/collection-item';
 import type { FieldValues } from '@/shared/process/fields';
+import { FormRuleStatus } from '@/shared/process/form-rule-status';
+import { useFormRules } from '@/shared/process/use-form-rules';
 import { CheckField } from '@/shared/ui/check-field';
-import { filledValues, noteOf } from './simulation-answers';
+import { filledValues, noteOf, withoutHidden } from './simulation-answers';
 import { FieldInput } from './simulation-field-input';
 
 export interface SimulationStepProps {
@@ -24,6 +26,8 @@ export interface SimulationStepProps {
 
 interface StepActionsProps extends SimulationStepProps {
   readonly values: FieldValues;
+  /** As regras de exibição ainda não foram calculadas: as ações que levam valores esperam. */
+  readonly blocked: boolean;
   readonly note: string;
 }
 
@@ -31,6 +35,7 @@ interface StepActionsProps extends SimulationStepProps {
 function PersonActions({
   open,
   busy,
+  blocked,
   onAct,
   values,
   note,
@@ -42,7 +47,7 @@ function PersonActions({
         size="sm"
         color="primary"
         type="button"
-        disabled={busy}
+        disabled={busy || blocked}
         onClick={() =>
           onAct({
             type: 'complete',
@@ -64,7 +69,7 @@ function PersonActions({
         color="primary"
         variant="outline"
         type="button"
-        disabled={busy}
+        disabled={busy || blocked}
         onClick={() =>
           onAct({
             type: 'choose',
@@ -125,6 +130,7 @@ function DeadlineAction(props: Readonly<SimulationStepProps>) {
 function SignalActions({
   open,
   busy,
+  blocked,
   onAct,
   values,
 }: Readonly<StepActionsProps>) {
@@ -136,7 +142,7 @@ function SignalActions({
           size="sm"
           color="primary"
           type="button"
-          disabled={busy}
+          disabled={busy || blocked}
           onClick={() =>
             onAct({
               type: 'activity-result',
@@ -204,6 +210,7 @@ function StepActions(props: Readonly<StepActionsProps>) {
 function ManyChoices({
   open,
   busy,
+  blocked,
   onAct,
   values,
   note,
@@ -236,7 +243,7 @@ function ManyChoices({
         color="primary"
         type="button"
         className="mt-1"
-        disabled={busy || marked.length === 0}
+        disabled={busy || blocked || marked.length === 0}
         onClick={() =>
           onAct({
             type: 'choose',
@@ -264,6 +271,8 @@ export function SimulationStep({
   const id = useId();
   const [values, setValues] = useState<FieldValues>(open.initialValues);
   const [note, setNote] = useState('');
+  const rules = useFormRules(open.fields);
+  const fields = rules.visible(values);
   const titleId = `${id}-title`;
   const itemId = `${id}-item`;
   const labelledBy = open.item === undefined ? titleId : `${titleId} ${itemId}`;
@@ -279,7 +288,15 @@ export function SimulationStep({
     );
   }
 
-  const actions = { open, busy, onAct, expiresByExit, values, note };
+  const actions = {
+    open,
+    busy,
+    onAct,
+    expiresByExit,
+    values: withoutHidden({ values, fields: open.fields, visible: fields }),
+    blocked: rules.status !== 'ready',
+    note,
+  };
   return (
     <li>
       <section
@@ -294,7 +311,7 @@ export function SimulationStep({
             {collectionItemText(open.item)}
           </p>
         )}
-        {open.fields.map((field) => (
+        {fields.map((field) => (
           <FieldInput
             key={field.id}
             field={field}
@@ -305,6 +322,12 @@ export function SimulationStep({
             }
           />
         ))}
+        <FormRuleStatus
+          status={rules.status}
+          fields={open.fields}
+          visible={fields}
+          onRetry={rules.retry}
+        />
         <CFormInput
           id={`${id}-note`}
           size="sm"

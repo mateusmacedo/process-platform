@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 
 import type { PanelApi } from '@/shared/api/panel-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
@@ -9,7 +15,13 @@ import {
 } from '@/shared/api/task-api-fake';
 import type { TaskData } from '@/shared/api/task-contract';
 
+import { CONDITIONAL_FIELDS, rulesLoad } from './form-rule-test-kit';
 import { TaskDecisionDialog } from './task-decision-dialog';
+
+vi.mock('@/shared/process/cel-form-rules', async (importOriginal) => {
+  const kit = await import('@/shared/process/form-rule-test-kit');
+  return kit.stallableCelRules(await importOriginal());
+});
 
 const INCLUSIVE = fakeTask({
   taskId: 'run-1.a-1',
@@ -244,5 +256,93 @@ describe('TaskDecisionDialog: compensação', () => {
     expect(
       within(dialog).getByRole('button', { name: 'Concluir etapa' }),
     ).toBeTruthy();
+  });
+});
+
+describe('TaskDecisionDialog com regra de exibição', () => {
+  const task = fakeTask({
+    taskId: 'run-1.a-9',
+    stepName: 'Cadastrar',
+    fields: CONDITIONAL_FIELDS,
+  });
+
+  function choose(dialog: HTMLElement, value: string): void {
+    fireEvent.change(within(dialog).getByLabelText('Tipo'), {
+      target: { value },
+    });
+  }
+
+  function conclude(dialog: HTMLElement): HTMLButtonElement {
+    return within(dialog).getByRole('button', {
+      name: 'Concluir etapa',
+    }) as HTMLButtonElement;
+  }
+
+  async function renderReady() {
+    const rendered = await renderDialog(task);
+    await waitFor(() => expect(conclude(rendered.dialog).disabled).toBe(false));
+    return rendered;
+  }
+
+  it('mostra o campo conforme a resposta e devolve o que foi digitado quando ele reaparece', async () => {
+    const { dialog } = await renderReady();
+    expect(within(dialog).queryByLabelText('CNPJ')).toBeNull();
+
+    choose(dialog, 'PJ');
+    fireEvent.change(within(dialog).getByLabelText('CNPJ'), {
+      target: { value: '11222333000181' },
+    });
+    expect(
+      within(dialog).getByText('Campo CNPJ incluído no formulário.'),
+    ).toBeDefined();
+
+    choose(dialog, 'PF');
+    expect(within(dialog).queryByLabelText('CNPJ')).toBeNull();
+
+    choose(dialog, 'PJ');
+    expect(
+      (within(dialog).getByLabelText('CNPJ') as HTMLInputElement).value,
+    ).toBe('11222333000181');
+  });
+
+  it('não cobra nem envia o campo oculto, e envia os outros pelo id', async () => {
+    const { tasks, onDecided, dialog } = await renderReady();
+    choose(dialog, 'PJ');
+    fireEvent.change(within(dialog).getByLabelText('CNPJ'), {
+      target: { value: '1' },
+    });
+    choose(dialog, 'PF');
+
+    fireEvent.click(conclude(dialog));
+
+    await waitFor(() => expect(onDecided).toHaveBeenCalled());
+    expect(tasks.decisions[0].values).toEqual({ 'f-1': 'PF' });
+  });
+
+  afterEach(() => {
+    rulesLoad.stall = undefined;
+  });
+
+  it('segura a conclusão enquanto as regras carregam', async () => {
+    rulesLoad.stall = 'pending';
+    const { dialog } = await renderDialog(task);
+
+    expect(conclude(dialog).disabled).toBe(true);
+    expect(within(dialog).getByText(/Carregando as regras/)).toBeDefined();
+  });
+
+  it('avisa a falha do carregamento e libera depois de tentar de novo', async () => {
+    rulesLoad.stall = 'failed';
+    const { dialog } = await renderDialog(task);
+    const retry = await within(dialog).findByRole('button', {
+      name: 'Tentar de novo',
+    });
+    expect(within(dialog).getByRole('alert')).toBeDefined();
+    expect(conclude(dialog).disabled).toBe(true);
+
+    rulesLoad.stall = undefined;
+    fireEvent.click(retry);
+
+    await waitFor(() => expect(conclude(dialog).disabled).toBe(false));
   });
 });

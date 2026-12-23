@@ -424,3 +424,19 @@ describe('parseEntries', () => {
     expect(parseEntries(undefined)).toBeUndefined();
   });
 });
+
+describe('parseFields com regra de exibição', () => {
+  const field = { id: 'a', label: 'A', type: 'text', required: false };
+
+  it('lê a regra aparada e ignora a em branco', () => {
+    const fields = parseFields([
+      { ...field, visibleWhen: ' formulario.x ' },
+      { ...field, id: 'b', visibleWhen: '  ' },
+    ]);
+
+    expect(fields?.map((item) => item.visibleWhen)).toEqual([
+      'formulario.x',
+      undefined,
+    ]);
+  });
+});
