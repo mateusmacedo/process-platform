@@ -37,7 +37,7 @@ public interface ExpressionEngine {
    * O teto da regra que mostra um campo, em caracteres e em iterações.
    *
    * <p>
-   * INVARIANT: todo adaptador aplica os dois a toda avaliação de
+   * INVARIANT: cada adaptador aplica os dois a toda avaliação de
    * {@link Scope#ofForm}, qualquer que seja o limite dele nas outras
    * expressões: com tetos diferentes, um serviço mostraria o campo que o
    * outro oculta.
