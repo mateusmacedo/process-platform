@@ -100,18 +100,18 @@ As regras estão no [ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expresso
 
 - [x] 12.10 Levantamento refeito e passos escritos. Pronto quando cada passo tem arquivo, teste e critério.
 - [x] 12.11 Revisão do ADR 0019 e das instruções que diziam que o painel não avalia CEL (`AGENTS.md` do painel, README de `contracts` e de `process-cel`), e os casos comuns em `packages/contracts/conformance/form-visibility-cases.json`.
-- [ ] 12.12 Libs e `process`:
+- [x] 12.12 Libs e `process`:
   - `process-graph`: `StepField.visibleWhen`; `ExpressionEngine.FORM_ROOT` e o grupo `form` no `Scope`; `FormVisibility`, que devolve os campos visíveis numa passada; `RunFieldValues.check` só com os visíveis, com o motor vindo de `RunActions` e de `RunMigrationData`; a regra no `RunCompiler`.
   - `process-cel`: a raiz `formulario` e o mesmo teto (500 caracteres e 10.000 iterações) para essa regra em todo serviço.
   - `process-document` e o resumo da versão: a propriedade só existe quando preenchida.
   - `process`: validação em `DataRules` (escrita, tamanho, raiz errada, campo que não existe, o próprio campo ou um posterior), comparação de revisões, simulação e OpenAPI.
   - Pronto quando os casos comuns passam em Java, um processo sem regra gera o mesmo resumo de antes e os testes dos projetos tocados passam.
-- [ ] 12.13 `run` e `task`:
+- [x] 12.13 `run` e `task`:
   - contrato `task.dispatched.v1`, a visão do efeito, o incidente e os OpenAPI com `key` e `visibleWhen`, só quando o formulário tem regra;
   - o interpretador e a resolução de incidente com o motor;
   - no `task`, a decisão perde os valores dos campos ocultos antes de ser conferida e gravada, na API e no consumidor.
   - Pronto quando a tarefa com obrigatório oculto conclui, a com obrigatório visível é recusada, o valor de um oculto não sai no evento, e as histórias gravadas repetem sem divergência.
-- [ ] 12.14 Painel:
+- [x] 12.14 Painel:
   - `shared/process`: a porta da regra, o adaptador com `@bufbuild/cel` carregado sob demanda, os campos visíveis e `validateValues` só com eles, com os casos comuns em TypeScript;
   - tarefa, intervenção e simulação: o campo aparece e some enquanto a pessoa preenche, e o que está oculto não é enviado;
   - construtor: "Quando mostrar" nas propriedades do campo, o resumo da regra no cartão, o aviso da regra que deixou de valer e a prévia com a regra funcionando.
