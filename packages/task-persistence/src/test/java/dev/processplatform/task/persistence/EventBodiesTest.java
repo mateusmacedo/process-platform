@@ -69,6 +69,21 @@ class EventBodiesTest {
   }
 
   @Test
+  void writesTheRowsOfAGroupById() throws JsonProcessingException {
+    Map<String, Object> values = Map.of("f-partners",
+        List.of(
+            Map.of("s-name", "Ana", "s-share", new BigDecimal("60.5")),
+            Map.of("s-name", "Bruno", "s-signs", false)));
+
+    assertBody("{'taskId':'r-1.token-1','runId':'r-1',"
+        + "'activationId':'token-1','step':'approve','action':'complete',"
+        + "'values':{'f-partners':[{'s-name':'Ana','s-share':60.5},"
+        + "{'s-name':'Bruno','s-signs':false}]}}",
+        new TaskDecided(BY_ANA, "r-1", "token-1", "approve", "complete",
+            List.of(), values, Optional.empty(), Optional.empty()));
+  }
+
+  @Test
   void writesTheDecimalWithoutTheExponent() {
     Map<String, Object> values = Map.of("f-amount",
         new BigDecimal("1E+3"));

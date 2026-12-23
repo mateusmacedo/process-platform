@@ -355,6 +355,33 @@ class CommandsHandlerTest {
   }
 
   @Test
+  void readsTheSubfieldsOfAGroup() throws IOException {
+    ObjectNode body = dispatched("token-1");
+    ArrayNode subfields = ((ArrayNode) body.get("fields")).addObject()
+        .put("id", "f-partners").put("label", "Sócios").put("type", "group")
+        .put("required", true).putArray("fields");
+    subfields.addObject().put("id", "s-name").put("label", "Nome")
+        .put("type", "text").put("required", true).put("key", "nome");
+    subfields.addObject().put("id", "s-role").put("label", "")
+        .put("type", "choice").put("required", false).putArray("options")
+        .add("Administrador").add("Cotista");
+
+    failedIn(batch(ofTheRun("task.dispatched.v1", "evt-1", 3, body)));
+
+    List<TaskForm.FormField> fields = tasks.get(WORKSPACE, TASK).form()
+        .fields();
+    assertEquals(List.of(), fields.get(0).fields());
+    assertEquals(
+        List.of(
+            new TaskForm.FormField("s-name", "Nome", TaskForm.FieldType.TEXT,
+                true, List.of(), Optional.empty(), Optional.of("nome"),
+                Optional.empty()),
+            new TaskForm.FormField("s-role", "", TaskForm.FieldType.CHOICE,
+                false, List.of("Administrador", "Cotista"))),
+        fields.get(2).fields());
+  }
+
+  @Test
   void readsTheListFieldWithTheTypeOfItsItemsAndItsInitialTexts()
       throws IOException {
     ObjectNode body = dispatched("token-1");

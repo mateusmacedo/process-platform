@@ -34,13 +34,15 @@ final class TaskParts {
   /**
    * NOTE: {@code itemType} só existe no campo de lista; nulo nos demais e na
    * tarefa gravada antes dele. {@code key} e {@code visibleWhen} só existem no
-   * formulário em que algum campo tem regra de exibição (ADR 0019) e saem do
-   * JSON nos demais.
+   * formulário em que algum campo tem regra de exibição (ADR 0019), e
+   * {@code fields}, os subcampos, só no grupo (ADR 0041); os três saem do JSON
+   * nos demais.
    */
   record FieldEntry(String id, String label, String type, boolean required,
       List<String> options, String itemType,
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FieldEntry> fields) {
   }
 
   /**
@@ -70,16 +72,10 @@ final class TaskParts {
   }
 
   static String form(TaskForm form) {
-    List<FieldEntry> fields = new ArrayList<>();
-    for (TaskForm.FormField field : form.fields()) {
-      fields.add(new FieldEntry(field.id(), field.label(),
-          field.type().value(), field.required(), field.options(),
-          field.itemType().map(TaskForm.ItemType::value).orElse(null),
-          field.key().orElse(null), field.visibleWhen().orElse(null)));
-    }
     return JsonText.write(new FormEntry(form.kind().value(),
         form.resolution().value(), optionEntries(form.choices()),
-        exceptionEntries(form.exceptions()), fields, form.initialValues(),
+        exceptionEntries(form.exceptions()), fieldEntries(form.fields()),
+        form.initialValues(),
         form.item().map(item -> new ItemEntry(item.index(), item.value()))
             .orElse(null),
         form.description().orElse(null)));
@@ -87,15 +83,6 @@ final class TaskParts {
 
   static TaskForm form(String json) {
     FormEntry entry = JsonText.read(json, FormEntry.class);
-    List<TaskForm.FormField> fields = new ArrayList<>();
-    for (FieldEntry field : entry.fields()) {
-      TaskForm.FieldType type = TaskTable.stored(TaskForm.FieldType.values(),
-          TaskForm.FieldType::value, field.type());
-      fields.add(new TaskForm.FormField(field.id(), field.label(), type,
-          field.required(), field.options(), itemTypeOf(field),
-          Optional.ofNullable(field.key()),
-          Optional.ofNullable(field.visibleWhen())));
-    }
     TaskForm.StepKind kind = TaskTable.stored(TaskForm.StepKind.values(),
         TaskForm.StepKind::value, entry.kind());
     TaskForm.Resolution resolution = TaskTable.stored(
@@ -107,8 +94,39 @@ final class TaskParts {
     Optional<TaskForm.Item> item = Optional.ofNullable(entry.item())
         .map(stored -> new TaskForm.Item(stored.index(), stored.value()));
     return new TaskForm(kind, resolution, options(entry.choices()),
-        exceptions(entry.exceptions()), fields, initials, item,
+        exceptions(entry.exceptions()), fields(entry.fields()), initials, item,
         Optional.ofNullable(entry.description()));
+  }
+
+  private static List<FieldEntry> fieldEntries(
+      List<TaskForm.FormField> fields) {
+    List<FieldEntry> entries = new ArrayList<>();
+    for (TaskForm.FormField field : fields) {
+      entries.add(new FieldEntry(field.id(), field.label(),
+          field.type().value(), field.required(), field.options(),
+          field.itemType().map(TaskForm.ItemType::value).orElse(null),
+          field.key().orElse(null), field.visibleWhen().orElse(null),
+          fieldEntries(field.fields())));
+    }
+    return entries;
+  }
+
+  /** NOTE: sem {@code entries}, o campo não é um grupo e não tem subcampos. */
+  private static List<TaskForm.FormField> fields(List<FieldEntry> entries) {
+    if (entries == null) {
+      return List.of();
+    }
+    List<TaskForm.FormField> fields = new ArrayList<>();
+    for (FieldEntry field : entries) {
+      TaskForm.FieldType type = TaskTable.stored(TaskForm.FieldType.values(),
+          TaskForm.FieldType::value, field.type());
+      fields.add(new TaskForm.FormField(field.id(), field.label(), type,
+          field.required(), field.options(), itemTypeOf(field),
+          Optional.ofNullable(field.key()),
+          Optional.ofNullable(field.visibleWhen()),
+          fields(field.fields())));
+    }
+    return fields;
   }
 
   private static Optional<TaskForm.ItemType> itemTypeOf(FieldEntry field) {

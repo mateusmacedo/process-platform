@@ -143,6 +143,7 @@ final class Dispatches {
     return options;
   }
 
+  /** Os campos da etapa ou, no grupo, os subcampos dele. */
   private static List<FormField> fields(JsonNode listed) {
     List<FormField> fields = new ArrayList<>();
     for (JsonNode field : listed) {
@@ -152,7 +153,8 @@ final class Dispatches {
               MessageValues.text(field, "type")),
           field.path("required").asBoolean(false),
           choicesOf(field.path("options")), itemTypeOf(field),
-          optionalText(field, "key"), optionalText(field, "visibleWhen")));
+          optionalText(field, "key"), optionalText(field, "visibleWhen"),
+          fields(field.path("fields"))));
     }
     return fields;
   }

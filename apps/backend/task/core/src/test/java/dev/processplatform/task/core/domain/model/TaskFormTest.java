@@ -5,6 +5,8 @@ import static dev.processplatform.task.core.TaskSamples.approvalForm;
 import static dev.processplatform.task.core.TaskSamples.assertRefused;
 import static dev.processplatform.task.core.TaskSamples.choose;
 import static dev.processplatform.task.core.TaskSamples.complete;
+import static dev.processplatform.task.core.TaskSamples.partnersField;
+import static dev.processplatform.task.core.TaskSamples.partnersForm;
 import static dev.processplatform.task.core.TaskSamples.raise;
 import static dev.processplatform.task.core.TaskSamples.simpleForm;
 import static dev.processplatform.task.core.TaskSamples.splitForm;
@@ -195,6 +197,105 @@ class TaskFormTest {
     assertEquals("Preencha o campo Itens.",
         refusal(form, complete(Map.of("f-items", List.of()))));
     form.accept(complete(Map.of("f-items", List.of("a", 2))), EXPRESSIONS);
+  }
+
+  private static TaskDecision partners(Object... rows) {
+    return complete(Map.of("f-partners", List.of(rows)));
+  }
+
+  @Test
+  void aGroupKeepsItsRowsAsTheyCame() {
+    TaskDecision decision = partners(
+        Map.of("s-name", "Ana", "s-share", new BigDecimal("60.5"),
+            "s-signs", true),
+        Map.of("s-name", "Bruno"));
+
+    assertEquals(decision, partnersForm().accept(decision, EXPRESSIONS));
+  }
+
+  @Test
+  void aRequiredGroupNeedsAtLeastOneRow() {
+    assertEquals("Preencha o campo Sócios.",
+        refusal(partnersForm(), complete(Map.of())));
+    assertEquals("Preencha o campo Sócios.",
+        refusal(partnersForm(), partners()));
+  }
+
+  @Test
+  void theRefusalOfARowSaysWhichRowAndWhichField() {
+    Map<String, Object> ana = Map.of("s-name", "Ana");
+
+    assertEquals("Preencha o campo Sócios, linha 2: Campo 1.",
+        refusal(partnersForm(), partners(ana, Map.of("s-share", 40))));
+    assertEquals("Corrija o valor do campo Sócios, linha 2: Cota.",
+        refusal(partnersForm(), partners(ana,
+            Map.of("s-name", "Bruno", "s-share", "metade"))));
+    assertEquals("Corrija o valor do campo Sócios, linha 2.",
+        refusal(partnersForm(), partners(ana, Map.of("s-signs", false))));
+  }
+
+  @Test
+  void aGroupTakesOnlyRows() {
+    assertEquals("Corrija o valor do campo Sócios.",
+        refusal(partnersForm(), partners("Ana")));
+    assertEquals("Corrija o valor do campo Sócios.",
+        refusal(partnersForm(), complete(Map.of("f-partners", "Ana"))));
+  }
+
+  @Test
+  void anOptionalGroupMayStayEmptyButItsRowsAreStillChecked() {
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(), List.of(partnersField(false,
+            Optional.empty())),
+        Map.of());
+
+    form.accept(complete(Map.of()), EXPRESSIONS);
+    assertEquals("Preencha o campo Sócios, linha 1: Campo 1.",
+        refusal(form, partners(Map.of("s-share", 40))));
+  }
+
+  @Test
+  void aHiddenGroupLeavesTheDecisionWithoutBeingChecked() {
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(
+            new FormField("f-type", "Tipo", FieldType.TEXT, true, List.of(),
+                Optional.empty(), Optional.of("tipo"), Optional.empty()),
+            partnersField(true, Optional.of("formulario.tipo == \"PJ\""))),
+        Map.of());
+    TaskDecision decision = complete(Map.of("f-type", "PF", "f-partners",
+        List.of(Map.of("s-share", 40))));
+
+    assertEquals(complete(Map.of("f-type", "PF")),
+        form.accept(decision, EXPRESSIONS));
+  }
+
+  @Test
+  void aRuleReadsTheRowsOfAGroup() {
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(partnersField(true, Optional.empty()),
+            ruled("ata", "size(formulario.socios) > 1")),
+        Map.of());
+    Map<String, Object> ana = Map.of("s-name", "Ana");
+
+    assertEquals(partners(ana), form.accept(partners(ana), EXPRESSIONS));
+    assertEquals("Preencha o campo ata.",
+        refusal(form, partners(ana, Map.of("s-name", "Bruno"))));
+  }
+
+  @Test
+  void onlyAGroupAndAlwaysHasSubfields() {
+    List<FormField> subfields = partnersForm().fields().get(0).fields();
+
+    assertEquals(3, subfields.size());
+    assertThrows(IllegalArgumentException.class,
+        () -> new FormField("f-1", "Sócios", FieldType.GROUP, false,
+            List.of()));
+    assertThrows(IllegalArgumentException.class,
+        () -> new FormField("f-1", "Nome", FieldType.TEXT, false, List.of(),
+            Optional.empty(), Optional.empty(), Optional.empty(),
+            subfields));
   }
 
   @Test

@@ -10,6 +10,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.domain.model.TaskDecision;
 import dev.processplatform.task.core.domain.model.TaskDecision.Action;
@@ -25,9 +26,11 @@ import jakarta.validation.constraints.Pattern;
  *
  * <p>
  * NOTE: cada valor é texto, número, booleano, nulo (o nulo é um valor
- * recusado pelo campo, e não a falta dele) ou, no campo de lista, uma lista de
- * até {@link TaskForm#MAX_LIST_ITEMS} textos e números, como o
- * {@code task.decided.v1} aceita; o número vira {@code BigDecimal}, como no
+ * recusado pelo campo, e não a falta dele), no campo de lista, uma lista de
+ * até {@link TaskForm#MAX_LIST_ITEMS} textos e números ou, no grupo, até
+ * {@link StepField#MAX_ROWS} linhas, cada uma um objeto com texto, número ou
+ * booleano pelo id do subcampo (ADR 0041), como o {@code task.decided.v1}
+ * aceita; o número vira {@code BigDecimal}, como no
  * {@code FieldsBody} do {@code board}. As regras que dependem da etapa (a
  * saída que existe, o campo obrigatório, o tipo de cada item) são do núcleo e
  * do interpretador.
@@ -81,7 +84,9 @@ public record DecisionRequest(
       return value.booleanValue();
     }
     if (value.isArray()) {
-      return itemsOf(field, value);
+      return value.path(0).isObject()
+          ? rowsOf(field, value)
+          : itemsOf(field, value);
     }
     Object item = itemOf(value);
     if (item == null) {
@@ -104,6 +109,39 @@ public record DecisionRequest(
             + " precisa ser texto ou número.");
       }
       read.add(text);
+    }
+    return read;
+  }
+
+  private static List<Object> rowsOf(String field, JsonNode rows) {
+    if (rows.size() > StepField.MAX_ROWS) {
+      throw TaskError.invalidInput("O grupo do campo " + field
+          + " aceita até " + StepField.MAX_ROWS + " linhas.");
+    }
+    List<Object> read = new ArrayList<>();
+    for (JsonNode row : rows) {
+      if (!row.isObject() || row.isEmpty()
+          || row.size() > StepField.MAX_GROUP_FIELDS) {
+        throw TaskError.invalidInput("Cada linha do campo " + field
+            + " precisa ser um objeto de 1 a " + StepField.MAX_GROUP_FIELDS
+            + " valores.");
+      }
+      read.add(rowOf(field, row));
+    }
+    return read;
+  }
+
+  private static Map<String, Object> rowOf(String field, JsonNode row) {
+    Map<String, Object> read = new LinkedHashMap<>();
+    for (Map.Entry<String, JsonNode> cell : row.properties()) {
+      Object value = cell.getValue().isBoolean()
+          ? cell.getValue().booleanValue()
+          : itemOf(cell.getValue());
+      if (value == null) {
+        throw TaskError.invalidInput("Cada valor das linhas do campo " + field
+            + " precisa ser texto, número ou booleano.");
+      }
+      read.put(cell.getKey(), value);
     }
     return read;
   }
