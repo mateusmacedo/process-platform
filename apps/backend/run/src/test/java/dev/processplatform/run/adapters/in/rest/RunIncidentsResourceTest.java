@@ -17,6 +17,7 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.run.core.domain.model.ActivationId;
@@ -448,5 +449,21 @@ class RunIncidentsResourceTest extends ResourceTestBase {
         .body("items[0].fields[0].file.types", contains("pdf"))
         .body("items[0].fields[0].file.maxBytes", is(1000))
         .body("items[0].fields[1].file", nullValue());
+  }
+
+  @Test
+  void theFormOfTheIncidentShowsTheCheckOfAField() {
+    storeTaskIncident(new TaskForm(TaskForm.StepKind.TASK,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(),
+        List.of(new TaskForm.FormField("cnpj", "CNPJ", TaskForm.FieldType.TEXT,
+            false, List.of(), Optional.empty(), Optional.empty(),
+            Optional.empty(), List.of(), Optional.empty(),
+            Optional.of(new FieldCheck("c-1", "/v1/{valor}", "não",
+                FieldCheck.ALLOW)))),
+        Map.of()));
+
+    given().when().get(INCIDENTS).then().statusCode(200)
+        .body("items[0].fields[0].check.connectionId", is("c-1"))
+        .body("items[0].fields[0].check.message", is("não"));
   }
 }

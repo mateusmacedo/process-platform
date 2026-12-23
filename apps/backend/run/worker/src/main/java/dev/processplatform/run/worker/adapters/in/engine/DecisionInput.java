@@ -14,9 +14,25 @@ import java.util.Map;
  */
 public record DecisionInput(String eventId, String taskId,
     String activationId, String step, String action, List<String> exits,
-    Map<String, Object> values, String note, String exception) {
+    Map<String, Object> values, String note, String exception,
+    List<String> uncheckedFields) {
 
   public static final String COMPLETE = "complete";
   public static final String CHOOSE = "choose";
   public static final String RAISE = "raise";
+
+  /** A decisão sem campo que passou sem conferência. */
+  public DecisionInput(String eventId, String taskId, String activationId,
+      String step, String action, List<String> exits,
+      Map<String, Object> values, String note, String exception) {
+    this(eventId, taskId, activationId, step, action, exits, values, note,
+        exception, List.of());
+  }
+
+  /** O histórico anterior à conferência não traz os campos. */
+  public DecisionInput {
+    uncheckedFields = uncheckedFields == null
+        ? List.of()
+        : List.copyOf(uncheckedFields);
+  }
 }

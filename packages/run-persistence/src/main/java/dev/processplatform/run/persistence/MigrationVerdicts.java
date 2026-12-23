@@ -77,7 +77,7 @@ final class MigrationVerdicts {
     Map<String, RunParts.StepDataEntry> data = new HashMap<>();
     entry.data().forEach((step, stepData) -> data.put(step,
         new RunParts.StepDataEntry(stepData.values(), stepData.exit(),
-            stepData.note(), stepData.inputs())));
+            stepData.note(), stepData.inputs(), List.of())));
     StepAssignee assignee = entry.assignee();
     return new ResumeEntryEntry(entry.step(), entry.activationId(),
         entry.nextToken(), entry.takenExits(), data, entry.passes(),

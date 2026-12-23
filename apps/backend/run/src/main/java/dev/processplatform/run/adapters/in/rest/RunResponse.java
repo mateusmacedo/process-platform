@@ -17,6 +17,7 @@ import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.TaskId;
+import com.fasterxml.jackson.annotation.JsonInclude;
 
 /**
  * NOTE: a execução como a API a mostra: o cartão, a versão do processo e do
@@ -70,11 +71,13 @@ public record RunResponse(String runId, String cardId, String boardId,
    * O que uma etapa deixou, pelo endereço dela: os valores pela chave do dado
    * (texto, número, verdadeiro e falso ou, no campo de lista, a lista de
    * textos ou números), o nome da saída seguida, a observação de quem agiu e
-   * as entradas que o subprocesso recebeu.
+   * as entradas que o subprocesso recebeu; {@code uncheckedFields}, as chaves
+   * dos campos que passaram sem a conferência da API (ADR 0054).
    */
   public record RunStepData(Map<String, Object> values,
       @Schema(nullable = true) String exit,
-      @Schema(nullable = true) String note, Map<String, Object> inputs) {
+      @Schema(nullable = true) String note, Map<String, Object> inputs,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> uncheckedFields) {
   }
 
   /**
@@ -196,7 +199,7 @@ public record RunResponse(String runId, String cardId, String boardId,
       StepStates.StepData stepData = entry.getValue();
       data.put(entry.getKey(), new RunStepData(stepData.values(),
           stepData.exit().orElse(null), stepData.note().orElse(null),
-          stepData.inputs()));
+          stepData.inputs(), stepData.uncheckedFields()));
     }
     return data;
   }

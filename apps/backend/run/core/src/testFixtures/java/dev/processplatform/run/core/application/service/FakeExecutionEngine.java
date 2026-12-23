@@ -86,11 +86,16 @@ public class FakeExecutionEngine implements ExecutionEngine {
     return called("resume " + run.id().value());
   }
 
+  private static String marked(List<String> uncheckedFields) {
+    return uncheckedFields.isEmpty() ? "" : " " + uncheckedFields;
+  }
+
   @Override
   public Uni<DecisionVerdict> deliver(ProcessRun run, Decision decision,
       IdempotencyKey delivery) {
     return called("deliver " + run.id().value() + " "
-        + decision.task().value() + " " + delivery.value())
+        + decision.task().value() + " " + delivery.value()
+        + marked(decision.uncheckedFields()))
         .replaceWith(verdict);
   }
 

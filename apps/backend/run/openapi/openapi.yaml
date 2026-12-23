@@ -105,6 +105,20 @@ components:
           type: string
         hasMore:
           type: boolean
+    Check:
+      type: object
+      properties:
+        connectionId:
+          type: string
+        path:
+          type: string
+        message:
+          type: string
+        whenUnavailable:
+          type: string
+          enum:
+          - allow
+          - block
     Detail:
       type: object
       properties:
@@ -626,6 +640,10 @@ components:
         inputs:
           type: object
           additionalProperties: {}
+        uncheckedFields:
+          type: array
+          items:
+            type: string
     RunStepStates:
       type: object
       properties:
@@ -728,6 +746,8 @@ components:
             $ref: "#/components/schemas/StepField"
         file:
           $ref: "#/components/schemas/FileLimits"
+        check:
+          $ref: "#/components/schemas/Check"
     StepOption:
       type: object
       properties:

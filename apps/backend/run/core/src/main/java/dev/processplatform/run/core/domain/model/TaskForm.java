@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 
 /**
@@ -180,7 +181,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
   public record FormField(String id, String label, FieldType type,
       boolean required, List<String> options, Optional<ItemType> itemType,
       Optional<String> key, Optional<String> visibleWhen,
-      List<FormField> fields, Optional<FileRules> file) {
+      List<FormField> fields, Optional<FileRules> file,
+      Optional<FieldCheck> check) {
 
     public FormField {
       Texts.require(id, "o id do campo");
@@ -203,11 +205,25 @@ public record TaskForm(StepKind kind, Resolution resolution,
         throw new IllegalArgumentException(
             "só o grupo, e sempre, tem subcampos: " + id);
       }
+      Objects.requireNonNull(check, "check");
+      if (check.isPresent() && type != FieldType.TEXT) {
+        throw new IllegalArgumentException(
+            "só o campo de texto tem conferência por API: " + id);
+      }
       Objects.requireNonNull(file, "file");
       if ((type == FieldType.FILE) != file.isPresent()) {
         throw new IllegalArgumentException(
             "só o campo de arquivo, e sempre, diz o que aceita: " + id);
       }
+    }
+
+    /** O campo sem conferência por API. */
+    public FormField(String id, String label, FieldType type, boolean required,
+        List<String> options, Optional<ItemType> itemType,
+        Optional<String> key, Optional<String> visibleWhen,
+        List<FormField> fields, Optional<FileRules> file) {
+      this(id, label, type, required, options, itemType, key, visibleWhen,
+          fields, file, Optional.empty());
     }
 
     /** O campo que não é de arquivo. */

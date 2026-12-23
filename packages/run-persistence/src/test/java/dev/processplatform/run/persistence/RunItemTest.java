@@ -291,4 +291,19 @@ class RunItemTest {
 
     assertEquals(withFile, RunItem.toRun(item).steps().orElseThrow());
   }
+
+  @Test
+  void readsBackTheFieldsThatAStepLeftUnchecked() {
+    ProcessRun active = RunSamples.activeRun();
+    StepStates steps = active.steps().orElseThrow();
+    StepStates marked = new StepStates(steps.states(), steps.takenExits(),
+        Map.of("register",
+            new StepStates.StepData(Map.of("documento", "1"), Optional.empty(),
+                Optional.empty(), Map.of(), List.of("documento"))));
+
+    Map<String, AttributeValue> item = RunItem.of(WORKSPACE,
+        active.markSteps(marked), STORED);
+
+    assertEquals(marked, RunItem.toRun(item).steps().orElseThrow());
+  }
 }

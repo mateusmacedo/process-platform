@@ -269,6 +269,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   private final List<MilestoneAnswer> answers = new ArrayList<>();
   private final Set<String> answered = new HashSet<>();
   private final Map<String, Dispatched> dispatched = new LinkedHashMap<>();
+  private final UncheckedMarks unchecked = new UncheckedMarks();
   private final List<Parked> parked = new ArrayList<>();
   private final Set<String> signalled = new HashSet<>();
   private final List<SignalInput> held = new ArrayList<>();
@@ -1212,8 +1213,16 @@ public class InterpreterWorkflow implements RunWorkflow {
     if (!DecisionInput.RAISE.equals(decision.action())) {
       remember(decision.step());
     }
+    markUnchecked(decision, ((InterpreterResult.Accepted) result).state());
     advance((InterpreterResult.Accepted) result, decision.eventId(),
         decision);
+  }
+
+  private void markUnchecked(DecisionInput decision, RunState decided) {
+    Dispatched sent = dispatched.get(decision.activationId());
+    if (sent != null) {
+      unchecked.decided(decision, sent.step(), decided);
+    }
   }
 
   /**
@@ -2088,7 +2097,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    * só muda no laço principal, então o valor é o mesmo durante o passo.
    */
   private void project(List<EffectView> effects, String cause) {
-    calls.project(effects, cause, StepStatesView.of(plan, state));
+    calls.project(effects, cause, StepStatesView.of(plan, state, unchecked));
   }
 
   private boolean isRunning() {

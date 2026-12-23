@@ -69,7 +69,8 @@ public record IncidentResponse(String incidentId, String runId,
    * (ADR 0041), {@code file}, os tipos e o tamanho aceitos, só no campo de
    * arquivo (ADR 0053), {@code visibleWhen}, a regra que mostra o campo, só no campo
    * que tem uma, e {@code key}, o nome que as regras citam, só no formulário
-   * com alguma regra (ADR 0019).
+   * com alguma regra (ADR 0019); {@code check}, a conferência por API, só no
+   * campo de texto que a tem (ADR 0054).
    */
   public record StepField(String id, String label,
       @Schema(enumeration = {
@@ -82,7 +83,14 @@ public record IncidentResponse(String incidentId, String runId,
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
       @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<StepField> fields,
-      @JsonInclude(JsonInclude.Include.NON_NULL) FileLimits file) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) FileLimits file,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Check check) {
+  }
+
+  /** A conferência do valor numa API, que a resolução não faz (ADR 0054). */
+  public record Check(String connectionId, String path, String message,
+      @Schema(enumeration = {
+          "allow", "block"}) String whenUnavailable) {
   }
 
   /** Os tipos do catálogo e o tamanho máximo, em bytes (ADR 0053). */
@@ -128,6 +136,10 @@ public record IncidentResponse(String incidentId, String runId,
           fieldsOf(field.fields()),
           field.file()
               .map(file -> new FileLimits(file.types(), file.maxBytes()))
+              .orElse(null),
+          field.check()
+              .map(check -> new Check(check.connectionId(), check.path(),
+                  check.message(), check.whenUnavailable()))
               .orElse(null)));
     }
     return fields;

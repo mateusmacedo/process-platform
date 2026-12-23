@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.run.core.domain.model.Activation;
 import dev.processplatform.run.core.domain.model.ActivationId;
@@ -105,7 +106,12 @@ final class RunParts {
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
       @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FieldEntry> fields,
-      @JsonInclude(JsonInclude.Include.NON_NULL) FileEntry file) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) FileEntry file,
+      @JsonInclude(JsonInclude.Include.NON_NULL) CheckEntry check) {
+  }
+
+  record CheckEntry(String connectionId, String path, String message,
+      String whenUnavailable) {
   }
 
   record FileEntry(List<String> types, int maxBytes) {
@@ -136,7 +142,8 @@ final class RunParts {
   }
 
   record StepDataEntry(Map<String, Object> values, String exit, String note,
-      Map<String, Object> inputs) {
+      Map<String, Object> inputs,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> uncheckedFields) {
   }
 
   record InterventionEntry(String kind, String by, String reason,
@@ -275,6 +282,10 @@ final class RunParts {
           fieldEntries(field.fields()),
           field.file()
               .map(file -> new FileEntry(file.types(), file.maxBytes()))
+              .orElse(null),
+          field.check()
+              .map(check -> new CheckEntry(check.connectionId(), check.path(),
+                  check.message(), check.whenUnavailable()))
               .orElse(null)));
     }
     return entries;
@@ -318,7 +329,10 @@ final class RunParts {
           Optional.ofNullable(field.key()),
           Optional.ofNullable(field.visibleWhen()), fieldsOf(field.fields()),
           Optional.ofNullable(field.file())
-              .map(file -> new FileRules(file.types(), file.maxBytes()))));
+              .map(file -> new FileRules(file.types(), file.maxBytes())),
+          Optional.ofNullable(field.check())
+              .map(check -> new FieldCheck(check.connectionId(), check.path(),
+                  check.message(), check.whenUnavailable()))));
     }
     return fields;
   }
@@ -361,7 +375,7 @@ final class RunParts {
       StepStates.StepData stepData = entry.getValue();
       data.put(entry.getKey(), new StepDataEntry(stepData.values(),
           stepData.exit().orElse(null), stepData.note().orElse(null),
-          stepData.inputs()));
+          stepData.inputs(), stepData.uncheckedFields()));
     }
     Map<String, ProgressEntry> progress = new LinkedHashMap<>();
     steps.progress().forEach((step, counted) -> progress.put(step,
@@ -402,7 +416,8 @@ final class RunParts {
       StepDataEntry stepData = entry.getValue();
       data.put(entry.getKey(), new StepStates.StepData(stepData.values(),
           Optional.ofNullable(stepData.exit()),
-          Optional.ofNullable(stepData.note()), stepData.inputs()));
+          Optional.ofNullable(stepData.note()), stepData.inputs(),
+          Optional.ofNullable(stepData.uncheckedFields()).orElse(List.of())));
     }
     return data;
   }

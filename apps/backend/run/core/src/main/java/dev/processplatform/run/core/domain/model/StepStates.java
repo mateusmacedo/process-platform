@@ -63,11 +63,21 @@ public record StepStates(Map<String, State> states, List<String> takenExits,
    * No resultado de um "para cada", cada campo é a lista dos valores dos
    * itens, que pode ter verdadeiro e falso, referências de arquivo e
    * {@code null} na posição do item sem valor.
+   * {@code uncheckedFields} são as chaves dos campos que passaram sem a
+   * conferência da API (ADR 0054).
    */
   public record StepData(Map<String, Object> values, Optional<String> exit,
-      Optional<String> note, Map<String, Object> inputs) {
+      Optional<String> note, Map<String, Object> inputs,
+      List<String> uncheckedFields) {
+
+    /** O dado sem campo que passou sem conferência. */
+    public StepData(Map<String, Object> values, Optional<String> exit,
+        Optional<String> note, Map<String, Object> inputs) {
+      this(values, exit, note, inputs, List.of());
+    }
 
     public StepData {
+      uncheckedFields = List.copyOf(uncheckedFields);
       values = checked(values, "values");
       Objects.requireNonNull(exit, "exit");
       Objects.requireNonNull(note, "note");

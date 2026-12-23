@@ -377,4 +377,20 @@ class RunsResourceTest extends ResourceTestBase {
     given().when().get("/v1/workspaces/w-1/cards/c-1/runs").then()
         .statusCode(403);
   }
+
+  @Test
+  void showsTheFieldsThatPassedWithoutCheckOnlyInTheirStep() {
+    Map<String, StepStates.StepData> data = new LinkedHashMap<>();
+    data.put("n-order", new StepStates.StepData(Map.of("documento", "1"),
+        Optional.empty(), Optional.empty(), Map.of(), List.of("documento")));
+    data.put("sub", new StepStates.StepData(Map.of(), Optional.empty(),
+        Optional.empty(), Map.of()));
+    runs.put(WORKSPACE, waitingForAna(store("r-1", "c-1", 0)).markSteps(
+        new StepStates(Map.of("n-order", StepStates.State.DONE), List.of(),
+            data)));
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("data.'n-order'.uncheckedFields", contains("documento"))
+        .body("data.sub.uncheckedFields", nullValue());
+  }
 }
