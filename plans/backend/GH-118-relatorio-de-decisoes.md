@@ -127,3 +127,4 @@ Decisões da [correlação dos logs](./GH-118-correlacao-dos-logs.md), na ordem 
 - **Questão**: o GitHub fechou a conexão durante o `pre-push`, que levou mais de 8 minutos, e nada chegou ao remoto.
 - **Opções**: 1) pular o hook: proibido no repositório; 2) deixar o hook terminar e repetir o push, que então usa o cache das tarefas; 3) aumentar o tempo da conexão: perde: o limite é do servidor.
 - **Escolhida**: 2. **Por quê**: mantém a barreira do hook e encurta a segunda rodada para segundos. **Fonte**: `Connection to github.com closed by remote host` no log do push, com o hook ainda rodando.
+- **Revisto às 01:07**: a segunda tentativa também caiu. O cache cobriu só parte dos testes, e o hook levou 386 s. Por SSH, o git abre a conexão antes do hook e a deixa parada; por HTTPS, a de envio só abre depois dele. O push passa a ir por HTTPS, com a credencial do `gh` e o hook ativo. **Fonte**: os dois logs do push e `git ls-remote` pelo endereço HTTPS.
