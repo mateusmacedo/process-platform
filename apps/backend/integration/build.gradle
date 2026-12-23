@@ -29,6 +29,7 @@ dependencies {
   implementation project(':integration-core')
   implementation project(':integration-persistence')
   implementation project(':rest-errors')
+  implementation project(':tracing')
   implementation 'io.quarkus:quarkus-arc'
   implementation 'io.quarkus:quarkus-oidc'
   implementation 'io.quarkus:quarkus-rest-jackson'
@@ -49,6 +50,7 @@ dependencies {
   testImplementation 'io.quarkus:quarkus-junit'
   testImplementation 'io.quarkus:quarkus-junit-mockito'
   testImplementation 'io.quarkus:quarkus-test-security-oidc'
+  testImplementation testFixtures(project(':tracing'))
   testImplementation 'io.rest-assured:rest-assured'
   testImplementation 'org.awaitility:awaitility'
 }

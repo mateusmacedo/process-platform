@@ -41,6 +41,8 @@ params:
 # WHY: em provider.architecture, o native-image não faz cross-compile; o
 # executável tem a arquitetura da máquina do build, x86_64 nos runners e nas
 # máquinas de hoje.
+# NOTE: o endereço do Collector é opcional (ADR 0052): sem o parâmetro, a
+# variável fica vazia e o SDK do OpenTelemetry nasce desligado.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
@@ -62,6 +64,7 @@ provider:
     INTEGRATION_COGNITO_USER_POOL_ID: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
     INTEGRATION_COGNITO_OAUTH_BASE_URL: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}
     INTEGRATION_INGEST_SCOPE: process-platform-services/integrations.ingest
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
   # NOTE: a transação do DynamoDB pede a permissão de cada ação que ela grava
   # (PutItem, UpdateItem, DeleteItem e ConditionCheckItem), e o serviço só lê
   # a tabela que a camada de dados publica. Nos segredos, o prefixo dos webhooks

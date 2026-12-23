@@ -14,6 +14,8 @@ Os adaptadores de saída da API ficam em `adapters/out`: a consulta de permissõ
 
 Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`.
 
+A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou e o repassa ao `access`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span. A rota de eventos, chamada de fora, abre um trace novo, e o webhook de saída não leva o contexto de trace.
+
 ## Rotas e autenticação
 
 Toda rota é do workspace e exige um token `Bearer` do Cognito. A permissão é `workspace:manage`, conferida a cada pedido pela consulta ao `access` com o token de quem chama. Inscrição de outro workspace responde `404`.
