@@ -99,6 +99,9 @@ locals {
           ? local.contract[parameter]
           : replace(local.contract[parameter], svc.parameter_host.from, svc.parameter_host.to)
         )
+        }, {
+        for variable, parameter in svc.optional_environment_parameters : variable => local.contract[parameter]
+        if contains(keys(local.contract), parameter)
         }, svc.image_tag_variable == null ? {} : {
         (svc.image_tag_variable) = coalesce(svc.image_tag, local.image_tag)
       })
