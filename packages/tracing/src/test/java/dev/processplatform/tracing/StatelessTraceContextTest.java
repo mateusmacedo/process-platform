@@ -1,6 +1,7 @@
 package dev.processplatform.tracing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.opentelemetry.api.trace.Span;
@@ -17,8 +18,13 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
+import io.vertx.core.MultiMap;
+import io.vertx.core.http.HttpMethod;
+import io.vertx.core.net.SocketAddress;
+import io.vertx.core.spi.observability.HttpRequest;
 
 class StatelessTraceContextTest {
 
@@ -41,19 +47,87 @@ class StatelessTraceContextTest {
   private final TextMapPropagator propagator = customized(
       W3CTraceContextPropagator.getInstance());
 
-  private static TextMapPropagator customized(TextMapPropagator received) {
-    return new StatelessTraceContext()
-        .customize(new TextMapPropagatorCustomizer.Context() {
-          @Override
-          public TextMapPropagator propagator() {
-            return received;
-          }
+  private static TextMapPropagator customized(TextMapPropagator received,
+      String... untrustedPaths) {
+    return new StatelessTraceContext(Optional.of(List.of(untrustedPaths)))
+        .customize(context(received));
+  }
 
-          @Override
-          public ConfigProperties otelConfigProperties() {
-            return null;
-          }
-        });
+  private static TextMapPropagatorCustomizer.Context context(
+      TextMapPropagator received) {
+    return new TextMapPropagatorCustomizer.Context() {
+      @Override
+      public TextMapPropagator propagator() {
+        return received;
+      }
+
+      @Override
+      public ConfigProperties otelConfigProperties() {
+        return null;
+      }
+    };
+  }
+
+  private record Request(String uri) implements HttpRequest {
+    @Override
+    public int id() {
+      return 0;
+    }
+
+    @Override
+    public String absoluteURI() {
+      return uri;
+    }
+
+    @Override
+    public HttpMethod method() {
+      return HttpMethod.POST;
+    }
+
+    @Override
+    public MultiMap headers() {
+      return MultiMap.caseInsensitiveMultiMap().add("traceparent", TRACEPARENT);
+    }
+
+    @Override
+    public SocketAddress remoteAddress() {
+      return null;
+    }
+  }
+
+  private static final TextMapGetter<HttpRequest> REQUEST_HEADERS = new TextMapGetter<>() {
+    @Override
+    public Iterable<String> keys(HttpRequest carrier) {
+      return carrier.headers().names();
+    }
+
+    @Override
+    public String get(HttpRequest carrier, String key) {
+      return carrier.headers().get(key);
+    }
+  };
+
+  @Test
+  void ignoresTheReceivedTraceOnAnUntrustedPath() {
+    TextMapPropagator outside = customized(
+        W3CTraceContextPropagator.getInstance(), "/in/*/events");
+
+    assertFalse(extractFrom(outside, "/in/a/events").isValid());
+    assertEquals(TRACE_ID, extractFrom(outside, "/in/a").getTraceId());
+  }
+
+  @Test
+  void trustsEveryPathWhenNoneIsConfigured() {
+    TextMapPropagator open = new StatelessTraceContext(Optional.empty())
+        .customize(context(W3CTraceContextPropagator.getInstance()));
+
+    assertEquals(TRACE_ID, extractFrom(open, "/in/a/events").getTraceId());
+  }
+
+  private static SpanContext extractFrom(TextMapPropagator used, String uri) {
+    return Span.fromContext(
+        used.extract(Context.root(), new Request(uri), REQUEST_HEADERS))
+        .getSpanContext();
   }
 
   @Test

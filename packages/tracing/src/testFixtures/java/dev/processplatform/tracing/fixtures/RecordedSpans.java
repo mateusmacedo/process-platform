@@ -55,6 +55,17 @@ public class RecordedSpans implements SpanProcessor {
         .orElseThrow();
   }
 
+  /** Espera até 5 s o span encerrado com o nome pedido. */
+  public SpanData awaitNamed(String name) {
+    return Awaitility.await("o span " + name).atMost(ARRIVAL_LIMIT)
+        .until(() -> findNamed(name), Optional::isPresent).orElseThrow();
+  }
+
+  private Optional<SpanData> findNamed(String name) {
+    return spans.stream().filter(span -> span.getName().equals(name))
+        .findFirst();
+  }
+
   private Optional<SpanData> find(String traceId, SpanKind kind) {
     return ofTrace(traceId).stream().filter(span -> span.getKind() == kind)
         .findFirst();
