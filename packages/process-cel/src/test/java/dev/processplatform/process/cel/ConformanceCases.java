@@ -13,7 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 /**
  * Os arquivos de {@code packages/contracts/conformance}, copiados para o
  * classpath de teste pelo {@code build.gradle}. Uma lista do arquivo vira
- * {@link List}, e todo número, {@link Double}.
+ * {@link List}, e cada número, {@link Double}.
  */
 final class ConformanceCases {
 
