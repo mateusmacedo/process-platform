@@ -25,7 +25,7 @@ class FileFieldRulesTest {
       FileRules.MAX_BYTES);
 
   private static StepField file(FileRules rules) {
-    return StepField.of("f", "Contrato", StepField.FILE).withFile(rules);
+    return StepField.of("f", "Contrato", StepField.FILE_TYPE).withFile(rules);
   }
 
   private static Node with(NodeKind kind, StepField field) {

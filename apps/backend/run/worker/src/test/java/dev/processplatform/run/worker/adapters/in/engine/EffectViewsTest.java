@@ -445,7 +445,8 @@ class EffectViewsTest {
   @Test
   void carriesWhatAFileFieldAcceptsToTheTask() throws JsonProcessingException {
     FileRules pdf = new FileRules(List.of("pdf"), 2000);
-    StepField contract = new StepField("f", "Contrato", StepField.FILE, true,
+    StepField contract = new StepField("f", "Contrato", StepField.FILE_TYPE,
+        true,
         null, "contrato", null).withFile(pdf);
     EffectView.StepOpened opened = EffectViews.opened(
         open("T", List.of(contract)), null, null);

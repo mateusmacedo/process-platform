@@ -20,13 +20,14 @@ import java.util.Set;
 public record FileReference(String fileId, String taskId, String name,
     String mediaType, int size) {
 
-  private static final String FILE_ID = "fileId";
-  private static final String TASK_ID = "taskId";
-  private static final String NAME = "name";
-  private static final String MEDIA_TYPE = "mediaType";
-  private static final String SIZE = "size";
-  private static final Set<String> MEMBERS = Set.of(FILE_ID, TASK_ID, NAME,
-      MEDIA_TYPE, SIZE);
+  private static final String FILE_ID_KEY = "fileId";
+  private static final String TASK_ID_KEY = "taskId";
+  private static final String NAME_KEY = "name";
+  private static final String MEDIA_TYPE_KEY = "mediaType";
+  private static final String SIZE_KEY = "size";
+  private static final Set<String> MEMBERS = Set.of(FILE_ID_KEY, TASK_ID_KEY,
+      NAME_KEY,
+      MEDIA_TYPE_KEY, SIZE_KEY);
 
   /** A referência que o valor descreve; vazia quando ele não é uma. */
   public static Optional<FileReference> of(Object value) {
@@ -34,26 +35,26 @@ public record FileReference(String fileId, String taskId, String name,
         || !members.keySet().equals(MEMBERS)) {
       return Optional.empty();
     }
-    boolean named = isText(members.get(FILE_ID))
-        && isText(members.get(TASK_ID)) && isText(members.get(NAME))
-        && isText(members.get(MEDIA_TYPE));
-    if (!named || !(members.get(SIZE) instanceof Number size)
+    boolean named = isText(members.get(FILE_ID_KEY))
+        && isText(members.get(TASK_ID_KEY)) && isText(members.get(NAME_KEY))
+        && isText(members.get(MEDIA_TYPE_KEY));
+    if (!named || !(members.get(SIZE_KEY) instanceof Number size)
         || !isSize(size.doubleValue())) {
       return Optional.empty();
     }
-    return Optional.of(new FileReference((String) members.get(FILE_ID),
-        (String) members.get(TASK_ID), (String) members.get(NAME),
-        (String) members.get(MEDIA_TYPE), size.intValue()));
+    return Optional.of(new FileReference((String) members.get(FILE_ID_KEY),
+        (String) members.get(TASK_ID_KEY), (String) members.get(NAME_KEY),
+        (String) members.get(MEDIA_TYPE_KEY), size.intValue()));
   }
 
   /** O valor como fica nos dados da execução e nos eventos. */
   public Map<String, Object> toValue() {
     Map<String, Object> members = new LinkedHashMap<>();
-    members.put(FILE_ID, fileId);
-    members.put(TASK_ID, taskId);
-    members.put(NAME, name);
-    members.put(MEDIA_TYPE, mediaType);
-    members.put(SIZE, size);
+    members.put(FILE_ID_KEY, fileId);
+    members.put(TASK_ID_KEY, taskId);
+    members.put(NAME_KEY, name);
+    members.put(MEDIA_TYPE_KEY, mediaType);
+    members.put(SIZE_KEY, size);
     return Collections.unmodifiableMap(members);
   }
 

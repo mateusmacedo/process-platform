@@ -24,7 +24,7 @@ class FileFieldRunTest {
   private static final FileRules PDF = new FileRules(List.of("pdf"), 2000);
 
   private static StepField contract() {
-    return new StepField("f", "Contrato", StepField.FILE, true, null,
+    return new StepField("f", "Contrato", StepField.FILE_TYPE, true, null,
         "contrato", null).withFile(PDF);
   }
 
@@ -102,7 +102,7 @@ class FileFieldRunTest {
   @Test
   void theFormCompilesOnlyTheFileFieldWithValidRules() {
     StepField drawn = contract().withInitial("entrada.x");
-    StepField broken = StepField.of("b", "Outro", StepField.FILE);
+    StepField broken = StepField.of("b", "Outro", StepField.FILE_TYPE);
 
     List<StepField> compiled = plan(
         around(withFields(task("t"), drawn, broken))).step("t").orElseThrow()
