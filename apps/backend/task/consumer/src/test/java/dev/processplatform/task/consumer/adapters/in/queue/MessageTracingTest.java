@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.task.core.application.service.ApplyDecisionRejection;
 import dev.processplatform.task.core.application.service.BlockRunTasks;
 import dev.processplatform.task.core.application.service.CloseRunTasks;
@@ -53,7 +54,7 @@ class MessageTracingTest {
           new ApplyDecisionRejection(tasks, clock),
           new RunEndings(new CloseRunTasks(tasks, clock),
               new SupersedeMigratedTasks(tasks, clock)),
-          new CompleteDelegatedTask(tasks, clock),
+          new CompleteDelegatedTask(tasks, clock, new CelExpressionEngine()),
           new WithdrawTask(tasks, clock)));
 
   @Test

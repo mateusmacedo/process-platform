@@ -28,7 +28,7 @@ final class CallerTrace {
           .createNewDuplicatedContext(vertx.getOrCreateContext());
       VertxContextSafetyToggle.setContextSafe(traced, true);
       QuarkusContextStorage.INSTANCE.attach(traced, caller);
-      return Uni.createFrom().deferred(call).runSubscriptionOn(
+      return Uni.createFrom().<T>deferred(call::get).runSubscriptionOn(
           task -> traced.runOnContext(ignored -> task.run()));
     });
   }
