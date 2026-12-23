@@ -26,6 +26,7 @@ chmod 644 "${work_dir}/logs.json"
 docker run --rm --name "${container}" --network none \
   -e TEMPO_OTLP_ENDPOINT=http://127.0.0.1:1 \
   -e LOKI_OTLP_ENDPOINT=http://127.0.0.1:1 \
+  -e PROMETHEUS_OTLP_ENDPOINT=http://127.0.0.1:1 \
   -v "${module_dir}/config/collector.yaml:/etc/collector.yaml:ro" \
   -v "${module_dir}/tests/fixtures/collector-log-test-overlay.yaml:/etc/overlay.yaml:ro" \
   -v "${work_dir}:/fixtures:ro" \

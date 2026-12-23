@@ -86,6 +86,35 @@ processors:
 
   batch: {}
 
+  # NOTE: a rota conta só o pedido que entrou; a chamada de saída repetiria a
+  # contagem.
+  filter/server_only:
+    trace_conditions:
+      - span.kind != SPAN_KIND_SERVER
+
+  # WHY: o que vira rótulo sai daqui: serviço, rota como modelo, método de uma
+  # lista fechada e classe de status. Um erro recusa o lote em vez de criar série
+  # com valor livre.
+  transform/metric_labels:
+    error_mode: propagate
+    trace_statements:
+      - statements:
+          - keep_keys(resource.attributes, ["service.name"])
+      - statements:
+          - set(span.attributes["http.request.method"], span.attributes["http.method"]) where span.attributes["http.request.method"] == nil and span.attributes["http.method"] != nil
+          - set(span.attributes["http.request.method"], "_OTHER") where span.attributes["http.request.method"] != nil and not IsMatch(span.attributes["http.request.method"], "^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$")
+          - replace_pattern(span.attributes["http.route"], "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "{id}")
+          - replace_pattern(span.attributes["http.route"], "/[0-9]+(/|$$)", "/{id}$$1")
+          - set(span.attributes["http.response.status_class"], "2xx") where span.attributes["http.response.status_code"] != nil and span.attributes["http.response.status_code"] >= 200 and span.attributes["http.response.status_code"] < 300
+          - set(span.attributes["http.response.status_class"], "3xx") where span.attributes["http.response.status_code"] != nil and span.attributes["http.response.status_code"] >= 300 and span.attributes["http.response.status_code"] < 400
+          - set(span.attributes["http.response.status_class"], "4xx") where span.attributes["http.response.status_code"] != nil and span.attributes["http.response.status_code"] >= 400 and span.attributes["http.response.status_code"] < 500
+          - set(span.attributes["http.response.status_class"], "5xx") where span.attributes["http.response.status_code"] != nil and span.attributes["http.response.status_code"] >= 500 and span.attributes["http.response.status_code"] < 600
+          - set(span.attributes["http.response.status_class"], "2xx") where span.attributes["http.status_code"] != nil and span.attributes["http.status_code"] >= 200 and span.attributes["http.status_code"] < 300
+          - set(span.attributes["http.response.status_class"], "3xx") where span.attributes["http.status_code"] != nil and span.attributes["http.status_code"] >= 300 and span.attributes["http.status_code"] < 400
+          - set(span.attributes["http.response.status_class"], "4xx") where span.attributes["http.status_code"] != nil and span.attributes["http.status_code"] >= 400 and span.attributes["http.status_code"] < 500
+          - set(span.attributes["http.response.status_class"], "5xx") where span.attributes["http.status_code"] != nil and span.attributes["http.status_code"] >= 500 and span.attributes["http.status_code"] < 600
+          - keep_keys(span.attributes, ["http.request.method", "http.route", "http.response.status_class"])
+
   # NOTE: o nome do serviço sai do grupo, `/aws/lambda/<serviço>-<stage>-<função>`
   # ou `/ecs/<serviço>`.
   transform/log_service:
@@ -127,7 +156,32 @@ processors:
   groupbyattrs/level:
     keys: [level]
 
+# NOTE: o `forward` divide o trace já limpo em dois ramos: o do Tempo, com a
+# amostragem, e o das medidas, que conta todos os pedidos.
+connectors:
+  forward/tempo: {}
+  forward/metrics: {}
+  span_metrics:
+    histogram:
+      unit: s
+      explicit:
+        buckets: [5ms, 10ms, 25ms, 50ms, 100ms, 250ms, 500ms, 1s, 2.5s, 5s, 10s]
+    dimensions:
+      - name: http.request.method
+      - name: http.route
+      - name: http.response.status_class
+    exclude_dimensions:
+      [span.name, span.kind, status.code, collector.instance.id]
+    # NOTE: sem isto, cada instância nova de uma Lambda criaria outra série.
+    resource_metrics_key_attributes: [service.name]
+    aggregation_cardinality_limit: 2000
+    exemplars:
+      enabled: true
+    metrics_flush_interval: 15s
+
 exporters:
+  otlp_http/prometheus:
+    endpoint: ${env:PROMETHEUS_OTLP_ENDPOINT}
   otlp_http:
     endpoint: ${env:TEMPO_OTLP_ENDPOINT}
   otlp_http/loki:
@@ -137,6 +191,19 @@ service:
   telemetry:
     logs:
       level: info
+    # WHY: o id de instância padrão é um UUID a cada partida e viraria rótulo.
+    resource:
+      service.name: otel-collector
+      service.instance.id: otel-collector
+    # NOTE: as medidas do próprio Collector vão por OTLP, sem porta nova.
+    metrics:
+      readers:
+        - periodic:
+            interval: 15000
+            exporter:
+              otlp:
+                protocol: http/protobuf
+                endpoint: ${env:PROMETHEUS_OTLP_ENDPOINT}/v1/metrics
   extensions: [health_check]
   pipelines:
     traces:
@@ -144,11 +211,21 @@ service:
       processors:
         - memory_limiter
         - filter/noise
-        - probabilistic_sampler
         - transform/scrub
         - redaction
-        - batch
+      exporters: [forward/tempo, forward/metrics]
+    traces/tempo:
+      receivers: [forward/tempo]
+      processors: [probabilistic_sampler, batch]
       exporters: [otlp_http]
+    traces/metrics:
+      receivers: [forward/metrics]
+      processors: [filter/server_only, transform/metric_labels]
+      exporters: [span_metrics]
+    metrics:
+      receivers: [span_metrics]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/prometheus]
     # NOTE: os receivers de log chegam num segundo arquivo, gerado de
     # log-sources.yaml.tftpl, que troca a lista abaixo.
     logs:

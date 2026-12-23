@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Confere a pilha aplicada: envia o trace de teste ao Collector, de dentro da
-# rede do Floci e pelo endereço publicado no SSM, lê o trace no Tempo pelo
-# Grafana, grava uma linha de log de teste no CloudWatch do Floci e a busca no
-# Loki pelo requestId, e falha se alguma marca falsa aparecer. Confere também a
-# recusa ao acesso anônimo.
+# rede do Floci e pelo endereço publicado no SSM, lê o trace no Tempo e a rota no
+# Prometheus pelo Grafana, grava uma linha de log de teste no CloudWatch do Floci
+# e a busca no Loki pelo requestId, e falha se alguma marca falsa aparecer.
+# Confere também a recusa ao acesso anônimo.
 set -euo pipefail
 
 env_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -46,6 +46,25 @@ if grep -oE 'MARCA-[A-Z-]+' <<<"${trace}" | sort -u >&2; then
   fail "marca falsa gravada no Tempo"
 fi
 echo "ok     trace no Tempo, lido pelo Grafana, sem marca falsa"
+
+# NOTE: o Collector envia as medidas a cada 15 s.
+readonly selector='{__name__="traces_span_metrics_calls_total",service_name="smoke-observabilidade"}'
+read_series() {
+  prometheus_get "series?match[]=$(jq -rn --arg q "${selector}" '$q | @uri')" 2>/dev/null
+}
+started="${SECONDS}"
+until series="$(read_series)" && jq -e 'any(.data[];
+  .http_route == "/v1/workspaces/{workspaceId}/boards" and .http_response_status_class == "5xx")' <<<"${series}" >/dev/null; do
+  ((SECONDS - started <= deadline_seconds)) || fail "a rota com erro não chegou ao Prometheus em ${deadline_seconds} s"
+  sleep 3
+done
+extra="$(jq -r '.data[] | keys[]' <<<"${series}" | sort -u |
+  grep -vxE '__name__|job|service_name|http_request_method|http_route|http_response_status_class|otel_scope_name|otel_scope_schema_url|otel_scope_version' || true)"
+[[ -z "${extra}" ]] || fail "rótulo fora da lista nas medidas: ${extra}"
+if grep -oE 'MARCA-[A-Z-]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' <<<"${series}" | sort -u >&2; then
+  fail "id ou marca falsa numa série"
+fi
+echo "ok     rota com 5xx no Prometheus, sem id"
 
 anonymous="$(anonymous_status "${grafana_url}/api/datasources")"
 readonly anonymous

@@ -35,10 +35,11 @@ variables {
   ecr_repository_arns = ["arn:aws:ecr:us-east-1:111122223333:repository/process-platform-tempo"]
 
   images = {
-    collector = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-otel-collector:0.160.0"
-    tempo     = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-tempo:3.0.0"
-    loki      = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-loki:3.7.7"
-    grafana   = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-grafana:13.2.1"
+    collector  = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-otel-collector:0.160.0"
+    tempo      = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-tempo:3.0.0"
+    loki       = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-loki:3.7.7"
+    prometheus = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-prometheus:v3.14.0"
+    grafana    = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-grafana:13.2.1"
   }
 
   service_discovery_namespace = {
@@ -51,12 +52,12 @@ run "one_service_per_component" {
   command = plan
 
   assert {
-    condition     = toset(keys(aws_ecs_service.this)) == toset(["otel-collector", "tempo", "loki", "grafana"])
+    condition     = toset(keys(aws_ecs_service.this)) == toset(["otel-collector", "tempo", "loki", "prometheus", "grafana"])
     error_message = "Um serviço ECS por componente."
   }
 
   assert {
-    condition     = toset([for name, discovery in aws_service_discovery_service.this : discovery.name]) == toset(["otel-collector", "tempo", "loki", "grafana"])
+    condition     = toset([for name, discovery in aws_service_discovery_service.this : discovery.name]) == toset(["otel-collector", "tempo", "loki", "prometheus", "grafana"])
     error_message = "Cada componente tem nome no Cloud Map."
   }
 
@@ -242,4 +243,26 @@ run "rejects_a_prefix_that_reaches_the_stack_itself" {
   }
 
   expect_failures = [var.log_group_prefixes]
+}
+
+run "prometheus_receives_otlp_and_keeps_exemplars" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for flag in ["--web.enable-otlp-receiver", "--enable-feature=exemplar-storage,created-timestamp-zero-ingestion", "--storage.tsdb.retention.time=24h"] :
+      strcontains(jsondecode(aws_ecs_task_definition.this["prometheus"].container_definitions)[0].command[0], flag)
+    ])
+    error_message = "Falta uma opção de partida do Prometheus."
+  }
+
+  assert {
+    condition     = strcontains({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["DATASOURCES"], "exemplarTraceIdDestinations")
+    error_message = "O datasource do Prometheus precisa ligar o exemplo ao trace."
+  }
+
+  assert {
+    condition     = length(jsonencode(jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions))) < 65536
+    error_message = "A definição da tarefa do Grafana passou do limite do ECS."
+  }
 }

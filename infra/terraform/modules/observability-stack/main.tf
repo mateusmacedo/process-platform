@@ -1,5 +1,6 @@
-# Pilha local de observabilidade (ADR 0051): Collector, Tempo, Loki e Grafana, um
-# serviço ECS por componente, com as imagens oficiais sem modificação.
+# Pilha local de observabilidade (ADR 0051): Collector, Tempo, Loki, Prometheus
+# e Grafana, um serviço ECS por componente, com as imagens oficiais sem
+# modificação.
 
 data "aws_region" "current" {}
 
@@ -8,7 +9,7 @@ data "aws_caller_identity" "current" {}
 data "aws_partition" "current" {}
 
 locals {
-  components = toset(["otel-collector", "tempo", "loki", "grafana"])
+  components = toset(["otel-collector", "tempo", "loki", "prometheus", "grafana"])
 
   hosts = { for name in local.components : name => "${name}.${var.service_discovery_namespace.name}" }
 
@@ -19,6 +20,7 @@ locals {
     "otel-collector" = [4318, 13133]
     "tempo"          = [3200, 4318]
     "loki"           = [3100]
+    "prometheus"     = [9090]
     "grafana"        = [3000]
   }
 
@@ -65,6 +67,7 @@ locals {
       { name = "OTEL_CONFIG", value = file("${path.module}/config/collector.yaml") },
       { name = "LOG_SOURCES_CONFIG", value = local.log_sources_config },
       { name = "LOKI_OTLP_ENDPOINT", value = "http://${local.hosts["loki"]}:3100/otlp" },
+      { name = "PROMETHEUS_OTLP_ENDPOINT", value = "http://${local.hosts["prometheus"]}:9090/api/v1/otlp" },
       { name = "TEMPO_OTLP_ENDPOINT", value = "http://${local.hosts["tempo"]}:4318" },
       { name = "TRACE_SAMPLING_PERCENTAGE", value = tostring(var.trace_sampling_percentage) },
       { name = "MEMORY_LIMIT_MIB", value = tostring(var.collector_memory.limit) },
@@ -131,6 +134,38 @@ locals {
     },
   ]
 
+  prometheus_config = templatefile("${path.module}/config/prometheus.yaml.tftpl", {
+    scrape_targets = {
+      tempo = "${local.hosts["tempo"]}:3200"
+      loki  = "${local.hosts["loki"]}:3100"
+    }
+  })
+
+  # NOTE: a imagem tem shell, e o próprio container grava a configuração antes de
+  # partir o processo. Os dados ficam fora de `/prometheus`, que a imagem declara
+  # como volume e sobreviveria ao container. A amostra zero no começo de cada
+  # série faz o `rate()` contar o primeiro pedido.
+  prometheus_start = join(" ", [
+    "printf '%s' \"$PROMETHEUS_CONFIG\" > /tmp/prometheus.yml && exec /bin/prometheus",
+    "--config.file=/tmp/prometheus.yml",
+    "--storage.tsdb.path=/tmp/tsdb",
+    "--storage.tsdb.retention.time=24h",
+    "--web.enable-otlp-receiver",
+    "--enable-feature=exemplar-storage,created-timestamp-zero-ingestion",
+  ])
+
+  prometheus_containers = [{
+    name             = "prometheus"
+    image            = var.images.prometheus
+    essential        = true
+    memory           = var.prometheus_memory
+    entryPoint       = ["/bin/sh", "-c"]
+    command          = [local.prometheus_start]
+    environment      = [{ name = "PROMETHEUS_CONFIG", value = local.prometheus_config }]
+    portMappings     = local.port_mappings["prometheus"]
+    logConfiguration = local.log_configuration["prometheus"]
+  }]
+
   # NOTE: no provisionamento, o Grafana lê `$$` como `$` literal.
   grafana_dollar = "$$"
 
@@ -165,6 +200,16 @@ locals {
           url           = "${local.grafana_dollar}{__value.raw}"
         }]
       }
+      }, {
+      name   = "Prometheus"
+      uid    = "prometheus"
+      type   = "prometheus"
+      access = "proxy"
+      url    = "http://${local.hosts["prometheus"]}:9090"
+      jsonData = {
+        timeInterval                = "15s"
+        exemplarTraceIdDestinations = [{ name = "trace_id", datasourceUid = "tempo" }]
+      }
     }]
   })
 
@@ -172,6 +217,9 @@ locals {
     DATASOURCES                           = local.grafana_datasources
     DASHBOARD_PROVIDERS                   = file("${path.module}/config/grafana-dashboards.yaml")
     LOGS_DASHBOARD                        = file("${path.module}/config/grafana-dashboard-logs.json")
+    SERVICES_DASHBOARD                    = file("${path.module}/config/grafana-dashboard-services.json")
+    SERVICE_DASHBOARD                     = file("${path.module}/config/grafana-dashboard-service.json")
+    STACK_DASHBOARD                       = file("${path.module}/config/grafana-dashboard-stack.json")
     GF_PATHS_PROVISIONING                 = "/tmp/provisioning"
     GF_SERVER_ROOT_URL                    = var.grafana_root_url
     GF_SERVER_SERVE_FROM_SUB_PATH         = "true"
@@ -190,6 +238,9 @@ locals {
     "printf '%s' \"$DATASOURCES\" > /tmp/provisioning/datasources/datasources.yaml",
     "printf '%s' \"$DASHBOARD_PROVIDERS\" > /tmp/provisioning/dashboards/providers.yaml",
     "printf '%s' \"$LOGS_DASHBOARD\" > /tmp/provisioning/dashboards-json/logs.json",
+    "printf '%s' \"$SERVICES_DASHBOARD\" > /tmp/provisioning/dashboards-json/services.json",
+    "printf '%s' \"$SERVICE_DASHBOARD\" > /tmp/provisioning/dashboards-json/service.json",
+    "printf '%s' \"$STACK_DASHBOARD\" > /tmp/provisioning/dashboards-json/stack.json",
     "exec /run.sh",
   ])
 
@@ -233,6 +284,12 @@ locals {
       memory      = var.loki_memory + 128
       launch_type = "EC2"
       volumes     = ["config"]
+    }
+    "prometheus" = {
+      containers  = local.prometheus_containers
+      memory      = max(local.fargate_min_memory, var.prometheus_memory)
+      launch_type = "FARGATE"
+      volumes     = []
     }
     "grafana" = {
       containers  = local.grafana_containers
@@ -383,7 +440,7 @@ resource "aws_cloudwatch_log_group" "this" {
 
 # NOTE: nenhum `user` na definição: as três imagens oficiais já partem sem root
 # (10001 no Collector, no Tempo e no
-# Loki, 472 no Grafana).
+# Loki, 65534 no Prometheus, 472 no Grafana).
 resource "aws_ecs_task_definition" "this" {
   for_each = local.tasks
 

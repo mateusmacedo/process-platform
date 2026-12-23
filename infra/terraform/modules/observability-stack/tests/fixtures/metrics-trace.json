@@ -1,0 +1,355 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "board"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "MARCA-INSTANCIA-1"
+            }
+          },
+          {
+            "key": "faas.instance",
+            "value": {
+              "stringValue": "MARCA-INSTANCIA-1"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "test"
+          },
+          "spans": [
+            {
+              "traceId": "__TRACE_ID__",
+              "spanId": "0000000000000001",
+              "name": "GET /v1/workspaces/0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b?code=MARCA-CODE",
+              "kind": 2,
+              "startTimeUnixNano": "__START_NANOS__",
+              "endTimeUnixNano": "__END_NANOS__",
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/v1/workspaces/0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b/boards"
+                  }
+                },
+                {
+                  "key": "url.query",
+                  "value": {
+                    "stringValue": "code=MARCA-CODE&state=MARCA-STATE"
+                  }
+                },
+                {
+                  "key": "user.id",
+                  "value": {
+                    "stringValue": "0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/v1/workspaces/{workspaceId}/boards"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "__TRACE_ID__",
+              "spanId": "0000000000000002",
+              "name": "GET /v1/workspaces/0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b?code=MARCA-CODE",
+              "kind": 2,
+              "startTimeUnixNano": "__START_NANOS__",
+              "endTimeUnixNano": "__SLOW_END_NANOS__",
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/v1/workspaces/0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b/boards"
+                  }
+                },
+                {
+                  "key": "url.query",
+                  "value": {
+                    "stringValue": "code=MARCA-CODE&state=MARCA-STATE"
+                  }
+                },
+                {
+                  "key": "user.id",
+                  "value": {
+                    "stringValue": "0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/v1/workspaces/{workspaceId}/boards"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "500"
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "__TRACE_ID__",
+              "spanId": "0000000000000003",
+              "name": "GET /v1/workspaces/0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b?code=MARCA-CODE",
+              "kind": 3,
+              "startTimeUnixNano": "__START_NANOS__",
+              "endTimeUnixNano": "__END_NANOS__",
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/v1/workspaces/0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b/boards"
+                  }
+                },
+                {
+                  "key": "url.query",
+                  "value": {
+                    "stringValue": "code=MARCA-CODE&state=MARCA-STATE"
+                  }
+                },
+                {
+                  "key": "user.id",
+                  "value": {
+                    "stringValue": "0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/dependencia"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "board"
+            }
+          },
+          {
+            "key": "service.instance.id",
+            "value": {
+              "stringValue": "MARCA-INSTANCIA-2"
+            }
+          },
+          {
+            "key": "faas.instance",
+            "value": {
+              "stringValue": "MARCA-INSTANCIA-2"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "test"
+          },
+          "spans": [
+            {
+              "traceId": "__TRACE_ID__",
+              "spanId": "0000000000000004",
+              "name": "GET /v1/workspaces/0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b?code=MARCA-CODE",
+              "kind": 2,
+              "startTimeUnixNano": "__START_NANOS__",
+              "endTimeUnixNano": "__END_NANOS__",
+              "attributes": [
+                {
+                  "key": "http.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/v1/workspaces/0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b/boards"
+                  }
+                },
+                {
+                  "key": "url.query",
+                  "value": {
+                    "stringValue": "code=MARCA-CODE&state=MARCA-STATE"
+                  }
+                },
+                {
+                  "key": "user.id",
+                  "value": {
+                    "stringValue": "0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/v1/workspaces/{workspaceId}/boards"
+                  }
+                },
+                {
+                  "key": "http.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "__TRACE_ID__",
+              "spanId": "0000000000000005",
+              "name": "MARCA-METODO /v1/workspaces/0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b?code=MARCA-CODE",
+              "kind": 2,
+              "startTimeUnixNano": "__START_NANOS__",
+              "endTimeUnixNano": "__END_NANOS__",
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "MARCA-METODO"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/v1/workspaces/0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b/boards"
+                  }
+                },
+                {
+                  "key": "url.query",
+                  "value": {
+                    "stringValue": "code=MARCA-CODE&state=MARCA-STATE"
+                  }
+                },
+                {
+                  "key": "user.id",
+                  "value": {
+                    "stringValue": "0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/v1/boards/0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b/cards/42"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "404"
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "__TRACE_ID__",
+              "spanId": "0000000000000006",
+              "name": "GET /v1/workspaces/0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b?code=MARCA-CODE",
+              "kind": 2,
+              "startTimeUnixNano": "__START_NANOS__",
+              "endTimeUnixNano": "__END_NANOS__",
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/v1/workspaces/0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b/boards"
+                  }
+                },
+                {
+                  "key": "url.query",
+                  "value": {
+                    "stringValue": "code=MARCA-CODE&state=MARCA-STATE"
+                  }
+                },
+                {
+                  "key": "user.id",
+                  "value": {
+                    "stringValue": "0b9f2a1c-3d4e-4f56-8a9b-0c1d2e3f4a5b"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/health"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "__TRACE_ID__",
+              "spanId": "0000000000000007",
+              "name": "consulta interna",
+              "kind": 2,
+              "startTimeUnixNano": "__START_NANOS__",
+              "endTimeUnixNano": "__END_NANOS__",
+              "attributes": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
