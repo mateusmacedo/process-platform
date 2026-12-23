@@ -1,5 +1,6 @@
 package dev.processplatform.run.adapters.out.rest;
 
+import org.eclipse.microprofile.rest.client.annotation.RegisterClientHeaders;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -21,6 +22,7 @@ import jakarta.ws.rs.core.MediaType;
  * {@code process} recusa com 403 quando não tem.
  */
 @RegisterRestClient(configKey = "process")
+@RegisterClientHeaders
 @Path("/v1/workspaces/{workspaceId}")
 public interface ProcessClient {
 
