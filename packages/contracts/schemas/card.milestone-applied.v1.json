@@ -77,6 +77,10 @@
       "type": "string",
       "minLength": 1
     },
+    "traceparent": {
+      "description": "Contexto W3C do trace que gravou o fato, para o consumidor apontar para ele por link. Ausente quando não há trace amostrado; um valor inválido é ignorado.",
+      "type": "string"
+    },
     "body": {
       "description": "O resultado do pedido de marco: o cartão foi para a coluna do marco ou o board recusou o movimento, com o motivo.",
       "type": "object",

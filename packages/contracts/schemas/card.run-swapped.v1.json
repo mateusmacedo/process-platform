@@ -77,6 +77,10 @@
       "type": "string",
       "minLength": 1
     },
+    "traceparent": {
+      "description": "Contexto W3C do trace que gravou o fato, para o consumidor apontar para ele por link. Ausente quando não há trace amostrado; um valor inválido é ignorado.",
+      "type": "string"
+    },
     "body": {
       "description": "O resultado da troca: a reserva foi para a execução nova (swapped) ou o board recusou a troca, com o motivo (refused).",
       "type": "object",

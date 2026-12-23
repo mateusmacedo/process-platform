@@ -77,6 +77,10 @@
       "type": "string",
       "minLength": 1
     },
+    "traceparent": {
+      "description": "Contexto W3C do trace que gravou o fato, para o consumidor apontar para ele por link. Ausente quando não há trace amostrado; um valor inválido é ignorado.",
+      "type": "string"
+    },
     "body": {
       "description": "O pedido de início: a execução reservada, o cartão e o quadro, o vínculo e a versão do processo que ele fixou e os marcos que o vínculo liga a uma coluna.",
       "type": "object",

@@ -77,6 +77,10 @@
       "type": "string",
       "minLength": 1
     },
+    "traceparent": {
+      "description": "Contexto W3C do trace que gravou o fato, para o consumidor apontar para ele por link. Ausente quando não há trace amostrado; um valor inválido é ignorado.",
+      "type": "string"
+    },
     "body": {
       "description": "A tarefa de uma etapa que pede uma pessoa: a execução, a ativação e a etapa, o cartão e o quadro, a versão do processo e o que a pessoa pode fazer ali.",
       "type": "object",

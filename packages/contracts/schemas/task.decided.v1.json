@@ -77,6 +77,10 @@
       "type": "string",
       "minLength": 1
     },
+    "traceparent": {
+      "description": "Contexto W3C do trace que gravou o fato, para o consumidor apontar para ele por link. Ausente quando não há trace amostrado; um valor inválido é ignorado.",
+      "type": "string"
+    },
     "body": {
       "description": "A decisão de uma pessoa sobre a etapa de uma tarefa: concluir, escolher as saídas ou acionar uma exceção, com os valores dos campos e a nota.",
       "type": "object",

@@ -67,6 +67,10 @@
       "format": "date-time",
       "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
     },
+    "traceparent": {
+      "description": "Contexto W3C do trace que gravou o fato, para o consumidor apontar para ele por link. Ausente quando não há trace amostrado; um valor inválido é ignorado.",
+      "type": "string"
+    },
     "body": {
       "description": "O sinal: a integração que o recebeu, o remetente dentro dela, a execução e o evento aguardado. A chave de idempotência do sinal é integrationId:senderKey, com no máximo 128 caracteres.",
       "type": "object",
