@@ -43,6 +43,7 @@ public class PublisherHandler implements RequestStreamHandler {
 
   static final Duration RECORD_TIMEOUT = Duration.ofSeconds(20);
   private static final String INSERT = "INSERT";
+  private static final String REJECTED_EVENT = "rejected_event";
   private static final Logger LOG = Logger.getLogger(PublisherHandler.class);
 
   /** O que o lote fez, para a linha de resumo. */
@@ -79,15 +80,19 @@ public class PublisherHandler implements RequestStreamHandler {
       }
       String sequence = streamRecord.path("dynamodb").path("SequenceNumber")
           .asText();
-      try (LogContext scope = LogContext
-          .open(OutboxItem.logFieldsOf(item, json))) {
-        Optional<Publication> outcome = publication(item, sequence);
+      try (
+          MessageSpan span = MessageSpan.publish(OutboxItem.typeOf(item),
+              OutboxItem.traceparentOf(item));
+          LogContext scope = LogContext
+              .open(OutboxItem.logFieldsOf(item, json))) {
+        Optional<Publication> outcome = publication(item, sequence, span);
         if (outcome.isEmpty()) {
           return new Batch(published, rejected, sequence);
         }
         if (outcome.get() == Publication.PUBLISHED) {
           published++;
         } else {
+          span.failed(REJECTED_EVENT);
           rejected++;
         }
       }
@@ -96,11 +101,12 @@ public class PublisherHandler implements RequestStreamHandler {
   }
 
   private Optional<Publication> publication(Map<String, AttributeValue> item,
-      String sequence) {
+      String sequence, MessageSpan span) {
     try {
       return Optional
           .of(publisher.publish(item).await().atMost(RECORD_TIMEOUT));
     } catch (RuntimeException failure) {
+      span.failed(failure);
       LOG.warnf(failure, "Outbox record failed; the batch resumes from it"
           + " sequenceNumber=%s", sequence);
       return Optional.empty();

@@ -1,5 +1,7 @@
 package dev.processplatform.outbox;
 
+import java.util.Optional;
+
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -10,4 +12,12 @@ import io.smallrye.mutiny.Uni;
 public interface StreamChanges {
 
   Uni<Void> apply(StreamRecord change);
+
+  /**
+   * O tipo do fato que o consumidor trata neste registro, para o trace dele
+   * (ADR 0055); vazio, o registro não abre span. Não pode lançar.
+   */
+  default Optional<String> tracedType(StreamRecord change) {
+    return Optional.empty();
+  }
 }
