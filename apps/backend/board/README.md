@@ -129,19 +129,22 @@ Os fatos `card.created.v1` e `card.moved.v1` têm o esquema em [`packages/contra
 
 ## Configuração
 
-| Variável                   | Para quê                                                                        |
-| -------------------------- | ------------------------------------------------------------------------------- |
-| `BOARD_OIDC_URL`           | Endereço pelo qual o serviço alcança o emissor                                  |
-| `BOARD_JWT_ISSUER`         | Emissor esperado no `iss` do token                                              |
-| `BOARD_JWT_CLIENT_ID`      | `client_id` exigido no token                                                    |
-| `BOARD_TABLE_NAME`         | Tabela do serviço (SSM `board/table/name`)                                      |
-| `BOARD_ATTACHMENTS_BUCKET` | Bucket dos anexos (SSM `board/attachments-bucket/name`)                         |
-| `BOARD_S3_PATH_STYLE`      | `true` endereça o bucket por caminho, como o Floci usa (padrão `false`)         |
-| `BOARD_ACCESS_URL`         | Endereço do `access` (SSM `access/api/base-url`), para a permissão e os membros |
-| `BOARD_PROCESS_URL`        | Endereço do `process` (SSM `process/api/base-url`), para a ativação do vínculo  |
-| `AWS_ENDPOINT_URL`         | Endpoint do Floci; sem valor na AWS                                             |
-| `LOG_LEVEL`                | Nível do log (padrão `INFO`)                                                    |
-| `CAPACITY_WAIT_TIMEOUT`    | Prazo da espera por vaga, em ISO-8601 (padrão `PT24H`), sem SSM                 |
+| Variável                      | Para quê                                                                        |
+| ----------------------------- | ------------------------------------------------------------------------------- |
+| `BOARD_OIDC_URL`              | Endereço pelo qual o serviço alcança o emissor                                  |
+| `BOARD_JWT_ISSUER`            | Emissor esperado no `iss` do token                                              |
+| `BOARD_JWT_CLIENT_ID`         | `client_id` exigido no token                                                    |
+| `BOARD_TABLE_NAME`            | Tabela do serviço (SSM `board/table/name`)                                      |
+| `BOARD_ATTACHMENTS_BUCKET`    | Bucket dos anexos (SSM `board/attachments-bucket/name`)                         |
+| `BOARD_S3_PATH_STYLE`         | `true` endereça o bucket por caminho, como o Floci usa (padrão `false`)         |
+| `BOARD_ACCESS_URL`            | Endereço do `access` (SSM `access/api/base-url`), para a permissão e os membros |
+| `BOARD_PROCESS_URL`           | Endereço do `process` (SSM `process/api/base-url`), para a ativação do vínculo  |
+| `AWS_ENDPOINT_URL`            | Endpoint do Floci; sem valor na AWS                                             |
+| `LOG_LEVEL`                   | Nível do log (padrão `INFO`)                                                    |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Opcional: endereço do Collector (OTLP sobre HTTP); vazio desliga o trace        |
+| `CAPACITY_WAIT_TIMEOUT`       | Prazo da espera por vaga, em ISO-8601 (padrão `PT24H`), sem SSM                 |
+
+A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, o repassa ao `access`, ao `process` e ao `task`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span.
 
 O `serverless.yml` lê os valores do SSM; no Floci, os endereços do `access` e do `process` são montados com o id da API de cada um e o nome que o DNS do Floci resolve, e por isso os dois são implantados antes do `board`. A role da função tem `GetItem`, `PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem` (a conferência dos bloqueadores no movimento) e `Query` na tabela e nos índices e só `PutObject`, `GetObject` e `DeleteObject` nos objetos do bucket dos anexos, com o ARN do SSM (`board/attachments-bucket/arn`), sem listar o bucket. O stage `local` liga o `BOARD_S3_PATH_STYLE`.
 
