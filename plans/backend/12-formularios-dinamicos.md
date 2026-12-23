@@ -10,13 +10,13 @@ Quem administra um processo monta o formulário de uma etapa pela tela, sem depl
 
 Uma entrega e uma milestone. Cada parte é uma sub-issue da issue da entrega, com branch, worktree e PR próprios, para o trabalho entrar na `main` aos poucos e cada sessão caber numa parte. O plano e o relatório são um só, este e o [12-relatorio-de-decisoes.md](./12-relatorio-de-decisoes.md).
 
-| Parte | O quê                  | Issue                                                               | Bloqueada por | Estado       |
-| ----- | ---------------------- | ------------------------------------------------------------------- | ------------- | ------------ |
-| 1     | Construtor visual      | [#112](https://github.com/mateusmacedo/process-platform/issues/112) | -             | concluída    |
-| 2     | Campos condicionais    | [#113](https://github.com/mateusmacedo/process-platform/issues/113) | #112          | em andamento |
-| 3     | Campos repetíveis      | [#114](https://github.com/mateusmacedo/process-platform/issues/114) | #113          | não iniciada |
-| 4     | Arquivos no formulário | [#115](https://github.com/mateusmacedo/process-platform/issues/115) | #114          | não iniciada |
-| 5     | Validação por API      | [#116](https://github.com/mateusmacedo/process-platform/issues/116) | #115          | em andamento |
+| Parte | O quê                  | Issue                                                               | Bloqueada por | Estado                             |
+| ----- | ---------------------- | ------------------------------------------------------------------- | ------------- | ---------------------------------- |
+| 1     | Construtor visual      | [#112](https://github.com/mateusmacedo/process-platform/issues/112) | -             | concluída                          |
+| 2     | Campos condicionais    | [#113](https://github.com/mateusmacedo/process-platform/issues/113) | #112          | concluída                          |
+| 3     | Campos repetíveis      | [#114](https://github.com/mateusmacedo/process-platform/issues/114) | #113          | na `main`, falta conferir no Floci |
+| 4     | Arquivos no formulário | [#115](https://github.com/mateusmacedo/process-platform/issues/115) | #114          | na `main`, falta conferir no Floci |
+| 5     | Validação por API      | [#116](https://github.com/mateusmacedo/process-platform/issues/116) | #115          | em andamento                       |
 
 O formulário mora na etapa do processo e é versionado com ele, em todas as partes.
 
@@ -204,8 +204,8 @@ O campo aponta para uma conexão já cadastrada no workspace, e o `activity-work
 
 - [x] 12.29 Refazer o levantamento contra a `main` e medir o tempo de ida e volta no Floci: quente, p95 de 244 ms pela Lambda e de 204 ms por um workflow vazio; a frio, de 0,7 s a 11,7 s.
 - [x] 12.30 [ADR 0054](../../docs/adr/0054-conferencia-de-campo-por-api-externa.md): caminho da chamada, prazo, cache, repetição, limite por pessoa e o que acontece com a API fora do ar.
-- [ ] 12.31 Contratos e serviços: configuração da conferência no campo, pedido, resultado e nova conferência ao concluir.
-- [ ] 12.32 Painel: configuração no construtor e estados "conferindo", aceito, recusado e indisponível.
+- [x] 12.31 Contratos e serviços: configuração da conferência no campo, pedido, resultado e nova conferência ao concluir.
+- [x] 12.32 Painel: configuração no construtor e estados "conferindo", aceito, recusado e indisponível.
 - [ ] 12.33 E2E, documentação, conferência no navegador e esteira completa.
 
 ### Perguntas do 12.29, respondidas
@@ -230,3 +230,5 @@ Os da issue de cada parte. A entrega termina quando as cinco partes estão na `m
 - 22/12/2026, 23:12: o mantenedor apontou que uma milestone por issue estava errado. A divisão em cinco entregas (12 a 16) foi desfeita: ficou uma entrega só, com a milestone `12 Formulários dinâmicos`, a issue da entrega #120 e as cinco partes como sub-issues. As milestones 18 a 21 foram apagadas, e os planos 13 a 16 entraram neste arquivo, com os passos renumerados.
 - 22/12/2026, 23:13: 12.9 concluído. PR [#119](https://github.com/mateusmacedo/process-platform/pull/119) aberto em rascunho e análise do Sonar em A: 99,6% de cobertura e 0% de duplicação no código novo, sem achado e sem hotspot. A parte 1 entra na `main` por esse PR.
 - 22/12/2026, 23:55: parte 1 na `main` pelo PR [#119](https://github.com/mateusmacedo/process-platform/pull/119) (merge por rebase, `8201132a9`), com a esteira verde na primeira passada. #112 fechada. Parte 2 em andamento: 12.10 e 12.11 concluídos, e o código dividido entre três agentes.
+- 23/12/2026: partes 2, 3 e 4 na `main` pelo PR [#139](https://github.com/mateusmacedo/process-platform/pull/139), com um `Closes` por issue, no modo de trabalho novo (rule `local-ci-first`): o código entra primeiro, e a conferência no Floci fica para uma vez só, no fim da entrega.
+- 23/12/2026: código da parte 5 completo no PR [#142](https://github.com/mateusmacedo/process-platform/pull/142), que leva também a troca do Floci para a 2.7.0 ([#140](https://github.com/mateusmacedo/process-platform/issues/140)). Faltam a conferência no Floci (12.21, 12.28 e 12.33) e o fechamento.

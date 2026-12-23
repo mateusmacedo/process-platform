@@ -1438,3 +1438,33 @@ A revisão não achou falha alta. A decisão de cada achado:
 - **Escolhida**: 2. A análise já troca o endereço dos dados ali, e o registro da migração já guarda essa entrada. São cinco arquivos de produção, sem mexer no `MigrationRecord` nem no `RunInput`. O agente evitou esse caminho porque a `process-graph` não estava na lista dele. A vaga de envio ainda não tinha começado, e o custo foi nenhum.
 - **Execuções já gravadas**: a entrada sem o campo novo é lida como "tudo conferido".
 - **Fonte**: `RunMigrationAnalyzer`, `MigrationVerdicts` e `UncheckedMarks`.
+
+### 12.33 (23/12 17:01): conflitos do rebase sobre a `main` com os traces
+
+- **Questão**: a branch da #116 e o PR #137 mudaram os mesmos trechos do `task` e do `activity-worker`.
+- **Opções**: 1) resolver ficando com um dos lados; 2) juntar os dois, com cada acréscimo no lugar novo.
+- **Escolhida**: 2. No `task/serverless.yml` ficam as variáveis dos traces e as da conferência; no `TaskForm`, a regra dos arquivos (`requireFileRules`) passa a morar no `FormField`, onde a conferência também está; os locks do `task` foram gerados de novo; no `activity-worker`, vale a versão desta branch, que já importava a lib de traces. O índice dos ADRs ficou em ordem, com o 0054 entre os da observabilidade.
+- **Fonte**: `git rebase` das 17:01, sobre `a02ddeb1d`, e a compilação dos 16 projetos Java depois dele.
+
+### 12.33 (17:29): a primeira esteira do PR [#142](https://github.com/mateusmacedo/process-platform/pull/142) reprovou um teste de 370
+
+- **Questão**: "o campo que exige a conferência segura a conclusão até a API voltar" esperava a frase "A API não respondeu.", com ponto final, e não a achou nas três tentativas.
+- **Opções**: 1) mudar a tela para a frase do teste; 2) corrigir o teste; 3) rodar de novo.
+- **Escolhida**: 2. A tela está certa: o campo que não pode concluir sem a conferência diz "A API não respondeu, e a etapa não conclui sem essa conferência", e o teste repetia a frase do outro caso, em que a etapa pode concluir. A expectativa nova confere a frase própria desse caso. Não foi falha de tempo, então rodar de novo não mudaria nada.
+- **Conferência antes do push**: o teste parava ali, e o resto dele nunca tinha rodado. O painel desta worktree foi aplicado no Floci às 17:29 e o arquivo rodou na máquina: cinco dos seis testes passaram, entre eles o corrigido. O do construtor estourou os 30 s com outra prova ocupando a máquina; ele passou no CI nesta mesma ponta e não foi repetido.
+- **Fonte**: log do job `E2E` e `checked-field-input.tsx`.
+
+### 12.33 (17:29): ordem dos merges com o PR #143
+
+- **Questão**: o combinado era o PR final da observabilidade (#143) esperar a #116. Ele ficou verde às 17:26, e a #116 reprovou.
+- **Opções**: 1) manter a ordem, e o #143 repete a esteira depois; 2) o #143 entra primeiro, e a correção da #116 já sai sobre a `main` nova.
+- **Escolhida**: 2, proposta pela sessão friday. A #116 precisa de outro push de qualquer jeito, e assim nenhuma esteira se repete por causa da ordem.
+- **Fonte**: mensagens das duas sessões e os checks dos dois PRs.
+
+### 12.33 (17:47): a contagem dos contratos e um push antes do rebase
+
+- **Questão**: `Checks` e `Análise` do PR #142 reprovaram pelo mesmo teste: `check-contracts.spec.ts` fixa 278 exemplos, e a branch traz 284. A `Análise` parou aí, e o Sonar não chegou a rodar.
+- **A contagem**: os seis a mais são os exemplos da conferência (dois válidos e quatro inválidos), conferidos pelo `git diff`. O número foi atualizado, como nas mudanças de contrato das outras partes. A alternativa, tirar a contagem do teste, deixaria passar um exemplo que o validador não lê.
+- **Opções para o envio**: 1) esperar o #143 entrar e enviar tudo junto, descobrindo os achados do Sonar só depois; 2) enviar já as duas correções, para a análise rodar no GitHub enquanto o #143 não entra, e levar o que ela apontar no push do rebase.
+- **Escolhida**: 2. O número de pushes é o mesmo se o Sonar apontar algo, e ele apontou na primeira passada do PR #139.
+- **Fonte**: logs dos três jobs, `git diff --name-status` dos contratos.
