@@ -90,6 +90,7 @@ interface StartedParams {
   readonly page: Page;
   readonly board: BoardWorld;
   readonly processes: ProcessWorld;
+  readonly runs: ProcessRuns;
 }
 
 interface StartedStep {
@@ -102,6 +103,7 @@ async function openAttachment({
   page,
   board,
   processes,
+  runs,
 }: StartedParams): Promise<StartedStep> {
   const document = contractDocument();
   processes.seed({
@@ -114,6 +116,7 @@ async function openAttachment({
     board,
     binding: { triggerColumnId: 'done', processId: PROCESS_ID },
   });
+  runs.script({ processId: PROCESS_ID, stops: [['attach']] });
   await openBoard(page);
   const section = await openCardProcess({ page, cardTitle: 'Item 1' });
   await startLinkedProcess({ section, binding: `${PROCESS_NAME}, versão 1` });
@@ -252,6 +255,7 @@ test.describe('campo de arquivo: tarefa', () => {
       page,
       board,
       processes,
+      runs,
     });
 
     await fileInput(dialog).setInputFiles(pdf('contrato.pdf'));
@@ -277,7 +281,12 @@ test.describe('campo de arquivo: tarefa', () => {
     processes,
     runs,
   }) => {
-    const { dialog } = await openAttachment({ page, board, processes });
+    const { dialog } = await openAttachment({
+      page,
+      board,
+      processes,
+      runs,
+    });
     await fileInput(dialog).setInputFiles(pdf('contrato.pdf'));
     await expect(sentNotice(dialog, 'contrato.pdf')).toBeVisible();
     await conclude(dialog).click();
@@ -296,7 +305,12 @@ test.describe('campo de arquivo: tarefa', () => {
     processes,
     runs,
   }) => {
-    const { dialog } = await openAttachment({ page, board, processes });
+    const { dialog } = await openAttachment({
+      page,
+      board,
+      processes,
+      runs,
+    });
     await fileInput(dialog).setInputFiles(pdf('primeiro.pdf'));
     await expect(sentNotice(dialog, 'primeiro.pdf')).toBeVisible();
 
@@ -329,8 +343,14 @@ test.describe('campo de arquivo: tarefa', () => {
     page,
     board,
     processes,
+    runs,
   }) => {
-    const { dialog } = await openAttachment({ page, board, processes });
+    const { dialog } = await openAttachment({
+      page,
+      board,
+      processes,
+      runs,
+    });
     const uploads = countUploads(page);
 
     await fileInput(dialog).setInputFiles({
@@ -358,7 +378,12 @@ test.describe('campo de arquivo: tarefa', () => {
     runs,
     mockScenario,
   }) => {
-    const { dialog } = await openAttachment({ page, board, processes });
+    const { dialog } = await openAttachment({
+      page,
+      board,
+      processes,
+      runs,
+    });
 
     await mockScenario.start('unavailable');
     await fileInput(dialog).setInputFiles(pdf('contrato.pdf'));
