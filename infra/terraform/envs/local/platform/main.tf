@@ -136,6 +136,58 @@ resource "aws_vpc_security_group_egress_rule" "backoffice_bff_all" {
   cidr_ipv4         = "0.0.0.0/0"
 }
 
+# NOTE: um security group para a pilha local de observabilidade (ADR 0051): o
+# OTLP vem dos serviços de container e do BFF, o Grafana só do ALB, e os
+# componentes falam entre si.
+resource "aws_security_group" "observability" {
+  name        = "${local.name}-observability"
+  description = "Local observability stack: OTLP from the services, Grafana from the ALB"
+  vpc_id      = module.network.vpc_id
+
+  tags = { Name = "${local.name}-observability" }
+}
+
+# WORKAROUND(floci-2.6.0): a mesma referência "<conta>/sg-..." da regra do
+# Temporal acima.
+resource "aws_vpc_security_group_ingress_rule" "observability_otlp" {
+  for_each = {
+    services       = module.network.services_security_group_id
+    backoffice_bff = aws_security_group.backoffice_bff.id
+  }
+
+  security_group_id            = aws_security_group.observability.id
+  description                  = "OTLP over HTTP from ${each.key}"
+  ip_protocol                  = "tcp"
+  from_port                    = 4318
+  to_port                      = 4318
+  referenced_security_group_id = "000000000000/${each.value}"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "observability_grafana_from_alb" {
+  security_group_id            = aws_security_group.observability.id
+  description                  = "Grafana traffic and health checks from the ALB"
+  ip_protocol                  = "tcp"
+  from_port                    = 3000
+  to_port                      = 3000
+  referenced_security_group_id = "000000000000/${module.network.alb_security_group_id}"
+}
+
+resource "aws_vpc_security_group_ingress_rule" "observability_internal" {
+  security_group_id            = aws_security_group.observability.id
+  description                  = "Collector, Tempo and Grafana among themselves"
+  ip_protocol                  = "tcp"
+  from_port                    = 3200
+  to_port                      = 4318
+  referenced_security_group_id = "000000000000/${aws_security_group.observability.id}"
+}
+
+resource "aws_vpc_security_group_egress_rule" "observability_all" {
+  security_group_id = aws_security_group.observability.id
+  description       = "Image pulls and AWS APIs"
+  ip_protocol       = "-1"
+  cidr_ipv4         = "0.0.0.0/0"
+}
+
 resource "aws_service_discovery_private_dns_namespace" "this" {
   name        = var.service_discovery_namespace
   description = "Nomes dos serviços de container na VPC ${local.name}."
@@ -180,6 +232,7 @@ module "contract" {
       "platform/services-security-group/id"       = module.network.services_security_group_id
       "platform/temporal-security-group/id"       = aws_security_group.temporal.id
       "platform/backoffice-bff-security-group/id" = aws_security_group.backoffice_bff.id
+      "platform/observability-security-group/id"  = aws_security_group.observability.id
       "platform/ecs-cluster/name"                 = aws_ecs_cluster.this.name
       "platform/ecs-cluster/arn"                  = aws_ecs_cluster.this.arn
       "platform/service-discovery-namespace/id"   = aws_service_discovery_private_dns_namespace.this.id
