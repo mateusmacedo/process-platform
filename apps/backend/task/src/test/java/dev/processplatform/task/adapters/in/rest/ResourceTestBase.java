@@ -12,6 +12,7 @@ import java.util.Optional;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.junit.jupiter.api.BeforeEach;
 
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.task.adapters.out.persistence.InMemoryReceipts;
 import dev.processplatform.task.adapters.out.persistence.InMemoryTasks;
 import dev.processplatform.task.adapters.out.rest.AccessClient;
@@ -54,6 +55,7 @@ abstract class ResourceTestBase {
   static final RunId RUN = new RunId("r-1");
   static final List<String> ALL = List.of("tasks:read", "tasks:complete");
   static final Instant OPENED = Instant.parse("2026-12-10T12:00:00Z");
+  static final String CHECK_MESSAGE = "CNPJ não encontrado";
 
   @InjectMock
   @RestClient
@@ -166,6 +168,22 @@ abstract class ResourceTestBase {
                 Optional.empty(), Optional.of("cnpj"),
                 Optional.of("formulario.tipo == \"PJ\""))),
         Map.of("f-cnpj", "00.000.000/0001-00"));
+  }
+
+  /** O CNPJ conclui sem resposta da API; o código, não. */
+  static TaskForm checkedForm() {
+    return new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
+        List.of(),
+        List.of(new FormField("f-cnpj", "CNPJ", FieldType.TEXT, true,
+            List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
+            List.of(), Optional.empty(),
+            Optional.of(new FieldCheck("c-1", "/v1/{valor}", CHECK_MESSAGE,
+                FieldCheck.ALLOW))),
+            new FormField("f-code", "Código", FieldType.TEXT, false, List.of(),
+                Optional.empty(), Optional.empty(), Optional.empty(),
+                List.of(), Optional.empty(), Optional.of(new FieldCheck("c-1",
+                    "/v1/{valor}", "Código inexistente", FieldCheck.BLOCK)))),
+        Map.of());
   }
 
   static TaskForm simpleForm() {
