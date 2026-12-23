@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -218,6 +219,43 @@ class InterpreterWorkflowIncidentsTest {
           confirmed.effects().get(1)).step());
       assertEquals(Map.of("campo_nota", "confirmada"),
           workflow.view().data().get("h"));
+    }
+  }
+
+  /** A tarefa "h" com o motivo, obrigatório, que só aparece no valor alto. */
+  private static Graph conditionalFlow() {
+    Node human = expiring(RunGraphs.withFields(node("h", NodeKind.HUMAN_TASK),
+        RunGraphs.required("valor", "number"),
+        RunGraphs.required("motivo", "text")
+            .withVisibleWhen("formulario.campo_valor > 1000")),
+        "open-incident");
+    return graph(List.of(node("s", NodeKind.START), human, task("after"),
+        end("e")),
+        List.of(link("s", "h"), link("h", "after"), link("after", "e")));
+  }
+
+  @Test
+  void theConfirmationDropsTheHiddenFieldAndAsksTheShownOne() {
+    try (WorkflowRig rig = WorkflowRig.of(conditionalFlow())) {
+      RunWorkflow workflow = rig.start("r-1", List.of());
+      StepOpened h = assertInstanceOf(StepOpened.class,
+          rig.activities().nextProjection().effects().get(0));
+      rig.environment().sleep(PAST_THE_DUE_IN);
+      IncidentOpened incident = incidentOf(rig.activities().nextProjection());
+
+      String refused = refusalOf(() -> workflow.resolveIncident(resolution(
+          "evt-high", incident.incident(), h.activation(),
+          ResolutionInput.CONFIRM, null, Map.of("valor", 5000))));
+      workflow.resolveIncident(resolution("evt-low", incident.incident(),
+          h.activation(), ResolutionInput.CONFIRM, null,
+          Map.of("valor", 10, "motivo", "não vale")));
+      rig.activities().nextProjection();
+
+      assertEquals(ResolutionInput.INVALID_RESOLUTION, refused);
+      assertEquals(Set.of("campo_valor"),
+          workflow.view().data().get("h").keySet());
+      assertEquals(List.of("campo_valor", "campo_motivo"),
+          h.form().fields().stream().map(EffectView.FieldView::key).toList());
     }
   }
 

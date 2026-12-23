@@ -13,12 +13,18 @@ import java.util.Set;
  * {@code options} só existe na escolha ({@code choice}) e é {@code null} nos
  * demais. {@code itemType} é o tipo dos itens da lista ({@code text},
  * {@code number} ou {@code date}, ADR 0041) e é {@code null} nos demais.
- * {@code key} (nome nas expressões) e {@code initial} (expressão do valor
- * inicial) podem faltar.
+ * {@code key} (nome nas expressões), {@code initial} (expressão do valor
+ * inicial) e {@code visibleWhen} (regra que diz quando o campo aparece,
+ * ADR 0019) podem faltar.
+ *
+ * <p>
+ * INVARIANT: a regra em branco é a mesma coisa que nenhuma, e fica
+ * {@code null}: assim o desenho sem regra tem um só resumo de versão e uma só
+ * forma gravada.
  */
 public record StepField(String id, String label, String type,
     boolean required, List<String> options, String key, String initial,
-    String itemType) {
+    String itemType, String visibleWhen) {
 
   public static final String CHOICE = "choice";
   public static final String LIST = "list";
@@ -35,6 +41,13 @@ public record StepField(String id, String label, String type,
     Objects.requireNonNull(label, "label");
     Objects.requireNonNull(type, "type");
     options = options == null ? null : List.copyOf(options);
+    visibleWhen = Names.isBlank(visibleWhen) ? null : visibleWhen;
+  }
+
+  /** O campo sem regra, que aparece sempre. */
+  public StepField(String id, String label, String type, boolean required,
+      List<String> options, String key, String initial, String itemType) {
+    this(id, label, type, required, options, key, initial, itemType, null);
   }
 
   /** O campo que não é lista, sem tipo de item. */
@@ -49,22 +62,32 @@ public record StepField(String id, String label, String type,
 
   public StepField withOptions(List<String> newOptions) {
     return new StepField(id, label, type, required, newOptions, key, initial,
-        itemType);
+        itemType, visibleWhen);
   }
 
   public StepField withKey(String newKey) {
     return new StepField(id, label, type, required, options, newKey,
-        initial, itemType);
+        initial, itemType, visibleWhen);
   }
 
   public StepField withInitial(String newInitial) {
     return new StepField(id, label, type, required, options, key,
-        newInitial, itemType);
+        newInitial, itemType, visibleWhen);
   }
 
   public StepField withItemType(String newItemType) {
     return new StepField(id, label, type, required, options, key, initial,
-        newItemType);
+        newItemType, visibleWhen);
+  }
+
+  public StepField withVisibleWhen(String newVisibleWhen) {
+    return new StepField(id, label, type, required, options, key, initial,
+        itemType, newVisibleWhen);
+  }
+
+  /** O campo só aparece quando a regra dele é atendida. */
+  public boolean hasVisibilityRule() {
+    return visibleWhen != null;
   }
 
   public boolean isList() {

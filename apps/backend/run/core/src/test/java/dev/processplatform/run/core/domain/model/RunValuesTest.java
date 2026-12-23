@@ -179,6 +179,17 @@ class RunValuesTest {
   }
 
   @Test
+  void aFieldWithoutAKeyOrARuleIsTheOneThatAlwaysShows() {
+    FormField plain = new FormField("f-1", "Nome", FieldType.TEXT, true,
+        List.of());
+
+    assertEquals(Optional.empty(), plain.key());
+    assertEquals(Optional.empty(), plain.visibleWhen());
+    assertEquals(plain, new FormField("f-1", "Nome", FieldType.TEXT, true,
+        List.of(), Optional.empty(), Optional.of(" "), Optional.of("")));
+  }
+
+  @Test
   void onlyAListFieldHasTheTypeOfItsItems() {
     Optional<ItemType> numbers = Optional.of(ItemType.NUMBER);
 

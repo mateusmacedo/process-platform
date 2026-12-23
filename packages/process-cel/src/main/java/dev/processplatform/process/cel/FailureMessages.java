@@ -22,7 +22,7 @@ final class FailureMessages {
 
   private static final String BADLY_WRITTEN = "A expressão tem um erro de escrita";
   private static final String DIVIDES_BY_ZERO = "A expressão divide por zero.";
-  private static final String ITERATION_LIMIT = "A expressão excedeu o limite de cálculo.";
+  static final String ITERATION_LIMIT = "A expressão excedeu o limite de cálculo.";
   private static final Pattern MISSING_DATA = Pattern
       .compile("(?:key|Error resolving field) '([^']+)'");
   private static final Pattern NO_OVERLOAD = Pattern.compile(
@@ -41,6 +41,11 @@ final class FailureMessages {
 
   static String tooLong(int maxLength) {
     return "A expressão passa de " + maxLength + " caracteres.";
+  }
+
+  static String outsideFormRule(String name) {
+    return "A expressão usa \"" + name
+        + "\", que a regra de exibição não aceita.";
   }
 
   static String badlyWritten(int column) {

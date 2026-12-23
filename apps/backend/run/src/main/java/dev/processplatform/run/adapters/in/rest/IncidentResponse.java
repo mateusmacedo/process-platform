@@ -64,8 +64,10 @@ public record IncidentResponse(String incidentId, String runId,
 
   /**
    * Um campo da etapa, como o {@code task} o mostra: {@code options} só
-   * aparece no campo de lista de opções, e {@code itemType}, só no campo de
-   * lista.
+   * aparece no campo de lista de opções, {@code itemType}, só no campo de
+   * lista, {@code visibleWhen}, a regra que mostra o campo, só no campo que
+   * tem uma, e {@code key}, o nome que as regras citam, só no formulário com
+   * alguma regra (ADR 0019).
    */
   public record StepField(String id, String label,
       @Schema(enumeration = {
@@ -74,7 +76,9 @@ public record IncidentResponse(String incidentId, String runId,
       boolean required,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> options,
       @JsonInclude(JsonInclude.Include.NON_NULL) @Schema(enumeration = {
-          "text", "number", "date"}) String itemType) {
+          "text", "number", "date"}) String itemType,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String key,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen) {
   }
 
   static IncidentResponse of(ListedIncident listed) {
@@ -111,7 +115,8 @@ public record IncidentResponse(String incidentId, String runId,
     for (TaskForm.FormField field : form.fields()) {
       fields.add(new StepField(field.id(), field.label(),
           field.type().value(), field.required(), field.options(),
-          field.itemType().map(TaskForm.ItemType::value).orElse(null)));
+          field.itemType().map(TaskForm.ItemType::value).orElse(null),
+          field.key().orElse(null), field.visibleWhen().orElse(null)));
     }
     return fields;
   }

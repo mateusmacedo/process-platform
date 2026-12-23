@@ -4,14 +4,18 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * Os valores que uma pessoa preenche ao resolver a etapa, conferidos contra
  * os campos dela como o {@code validateValues} do painel
  * ({@code fields.ts}): cada campo obrigatório com valor e nenhum valor fora
- * do tipo. Valor de campo que a etapa não tem é ignorado.
+ * do tipo. Valor de campo que a etapa não tem, ou que está oculto
+ * ({@link FormVisibility}), é ignorado.
  *
  * <p>
  * NOTE: o valor da lista é uma lista de até {@link StepField#MAX_ITEMS}
@@ -80,14 +84,22 @@ final class RunFieldValues {
     }
   }
 
-  static Check check(List<StepField> fields, Map<String, Object> values) {
+  /** Os valores contra os campos que aparecem com essas respostas. */
+  static Check check(List<StepField> fields, Map<String, Object> values,
+      ExpressionEngine expressions) {
+    return checkShown(FormVisibility.shown(fields, values, expressions),
+        values);
+  }
+
+  /** Os valores contra campos que já se sabe que aparecem. */
+  static Check checkShown(List<StepField> fields,
+      Map<String, Object> values) {
     List<RunEffect.Entry> entries = new ArrayList<>();
     Map<String, Object> data = new LinkedHashMap<>();
     List<String> missing = new ArrayList<>();
     List<String> invalid = new ArrayList<>();
     for (StepField field : fields) {
-      Reading reading = read(field, values.containsKey(field.id()),
-          values.get(field.id()));
+      Reading reading = read(field, values);
       if (reading.state() == Reading.State.FILLED) {
         entries.add(new RunEffect.Entry(field.label(), reading.text()));
         data.put(keyOf(field), reading.data());
@@ -98,6 +110,22 @@ final class RunFieldValues {
       }
     }
     return new Check(entries, data, missing, invalid);
+  }
+
+  /**
+   * A resposta como a regra que mostra um campo a lê, pela mesma leitura da
+   * conferência; vazia sem resposta ou com valor fora do tipo.
+   *
+   * <p>
+   * NOTE: a caixa sem toque, ou desmarcada, responde {@code false}, mesmo
+   * quando a conferência a cobra por ser obrigatória.
+   */
+  static Optional<Object> answerOf(StepField field,
+      Map<String, Object> values) {
+    Reading reading = read(field, values);
+    boolean unchecked = CHECKBOX.equals(field.type())
+        && reading.state() == Reading.State.EMPTY;
+    return unchecked ? Optional.of(false) : Optional.ofNullable(reading.data());
   }
 
   /** Nome do campo nos dados da execução: a chave ou, sem ela, o id. */
@@ -115,8 +143,9 @@ final class RunFieldValues {
     return DATE_ONLY.matcher(text).matches();
   }
 
-  private static Reading read(StepField field, boolean present,
-      Object value) {
+  private static Reading read(StepField field, Map<String, Object> values) {
+    boolean present = values.containsKey(field.id());
+    Object value = values.get(field.id());
     if (CHECKBOX.equals(field.type())) {
       return readCheckbox(field, present, value);
     }

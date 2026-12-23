@@ -11,12 +11,13 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 /**
  * Falso da linguagem de expressão para a execução: cada expressão tem o
  * resultado combinado no teste; a que não tem e é só um caminho
- * ({@code etapas.pedido.valor}, {@code entrada.valor}) lê o dado do escopo.
+ * ({@code etapas.pedido.valor}, {@code entrada.valor},
+ * {@code formulario.tipo}) lê o dado do escopo.
  */
 public final class ScriptedExpressions implements ExpressionEngine {
 
   private static final Pattern PATH = Pattern
-      .compile("^(etapas\\.[a-z0-9_]+|entrada)\\.[a-z0-9_]+$");
+      .compile("^(etapas\\.[a-z0-9_]+|entrada|formulario)\\.[a-z0-9_]+$");
 
   private final Map<String, Function<Scope, Evaluation>> rules = new HashMap<>();
 
@@ -56,9 +57,11 @@ public final class ScriptedExpressions implements ExpressionEngine {
   /** O valor do caminho no escopo, ou o dado ausente. */
   public static Evaluation read(String path, Scope scope) {
     String[] parts = path.split("\\.");
-    Object value = parts[0].equals(INPUT_ROOT)
-        ? scope.input().get(parts[1])
-        : stepValue(scope, parts[1], parts[2]);
+    Object value = switch (parts[0]) {
+      case INPUT_ROOT -> scope.input().get(parts[1]);
+      case FORM_ROOT -> scope.readsForm() ? scope.form().get(parts[1]) : null;
+      default -> stepValue(scope, parts[1], parts[2]);
+    };
     if (value == null) {
       return new NotEvaluated("O dado " + path + " não existe.");
     }

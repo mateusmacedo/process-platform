@@ -51,7 +51,7 @@ final class OpenApiContract {
       Set.of("nodeId", "edgeId", "laneId", "itemId", "field"),
       "RevisionResponse", Set.of("hash"),
       "LaneEntry", Set.of("previousName"),
-      "Field2", Set.of("key", "options", "itemType"),
+      "Field2", Set.of("key", "options", "itemType", "visibleWhen"),
       "Detail", Set.of("fields"));
 
   private final ObjectNode document;

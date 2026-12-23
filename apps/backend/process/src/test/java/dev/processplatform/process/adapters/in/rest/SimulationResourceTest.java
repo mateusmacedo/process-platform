@@ -48,6 +48,23 @@ class SimulationResourceTest extends ResourceTestBase {
       {"id":"task-1-end","source":"task-1","target":"end",\
       "sourceHandle":"out","targetHandle":"in"}]}}""";
 
+  private static final String WITH_RULE = """
+      {"version":2,"lanes":[],"graph":{"nodes":[\
+      {"id":"start","type":"start","position":{"x":0,"y":0},\
+      "data":{"label":"Início","trigger":"manual"}},\
+      {"id":"task-1","type":"task","position":{"x":0,"y":120},\
+      "data":{"label":"Cadastro","fields":[\
+      {"id":"f-tipo","label":"Tipo","type":"choice","required":true,\
+      "options":["PF","PJ"]},\
+      {"id":"f-cnpj","label":"CNPJ","type":"text","required":true,\
+      "visibleWhen":"formulario.tipo == \\"PJ\\""}]}},\
+      {"id":"end","type":"end","position":{"x":0,"y":280},\
+      "data":{"label":"Fim","outcome":"completed"}}],"edges":[\
+      {"id":"start-task-1","source":"start","target":"task-1",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"task-1-end","source":"task-1","target":"end",\
+      "sourceHandle":"out","targetHandle":"in"}]}}""";
+
   private static final String WITH_LIST = """
       {"version":2,"lanes":[],"graph":{"nodes":[\
       {"id":"start","type":"start","position":{"x":0,"y":0},\
@@ -242,6 +259,25 @@ class SimulationResourceTest extends ResourceTestBase {
         .body("open[0].fields[0]", not(hasKey("options")))
         .body("open[0].fields[1].options", contains("A", "B"))
         .body("open[0].initialValues", equalTo(Map.of()));
+  }
+
+  @Test
+  void offersTheRuleOfAFieldAndChargesItOnlyWhenItIsShown() {
+    String id = createdId("Cadastro");
+    Map<String, Object> person = Map.of("f-tipo", "PF", "f-cnpj", "sobra");
+
+    simulate(id, request(WITH_RULE, Map.of(), List.of())).statusCode(200)
+        .body("open[0].fields[0]", not(hasKey("visibleWhen")))
+        .body("open[0].fields[1].visibleWhen",
+            equalTo("formulario.tipo == \"PJ\""));
+    simulate(id, request(WITH_RULE, Map.of(),
+        List.of(complete("task-1", person)))).statusCode(200)
+        .body("applied", equalTo(1)).body("issues", empty())
+        .body("data.'task-1'.values", equalTo(Map.of("tipo", "PF")));
+    simulate(id, request(WITH_RULE, Map.of(),
+        List.of(complete("task-1", Map.of("f-tipo", "PJ"))))).statusCode(200)
+        .body("applied", equalTo(0))
+        .body("issues[0].code", equalTo("missing-fields"));
   }
 
   @Test

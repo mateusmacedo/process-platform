@@ -706,6 +706,10 @@ components:
           - text
           - number
           - date
+        key:
+          type: string
+        visibleWhen:
+          type: string
     StepOption:
       type: object
       properties:

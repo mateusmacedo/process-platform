@@ -114,7 +114,8 @@ class SimulationResponseTest {
             new StepField("f-motivo", "Motivo", "text", false, null,
                 "motivo", null),
             new StepField("f-tipo", "Tipo", "choice", true,
-                List.of("A", "B"), "tipo", null)),
+                List.of("A", "B"), "tipo", null)
+                .withVisibleWhen("has(formulario.motivo)")),
         Map.of("f-motivo", "Compra acima de 1000"), "Diretoria",
         new RunOpenStep.Times(new Duration(8, "hours"), null, null, null));
 
@@ -133,6 +134,9 @@ class SimulationResponseTest {
     assertEquals("B", shown.get("fields").get(1).get("options").get(1)
         .asText());
     assertEquals("motivo", shown.get("fields").get(0).get("key").asText());
+    assertFalse(shown.get("fields").get(0).has("visibleWhen"));
+    assertEquals("has(formulario.motivo)",
+        shown.get("fields").get(1).get("visibleWhen").asText());
     assertEquals("Compra acima de 1000",
         shown.get("initialValues").get("f-motivo").asText());
     assertEquals(8, shown.get("times").get("dueIn").get("amount").asLong());

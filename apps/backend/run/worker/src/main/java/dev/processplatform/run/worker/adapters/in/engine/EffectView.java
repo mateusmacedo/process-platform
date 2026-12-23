@@ -274,15 +274,20 @@ public sealed interface EffectView {
   }
 
   /**
-   * Um campo da etapa; {@code itemType} só existe no campo de lista.
+   * Um campo da etapa; {@code itemType} só existe no campo de lista,
+   * {@code visibleWhen}, a regra que o mostra (ADR 0019), só no campo que tem
+   * uma, e {@code key}, o nome que as regras citam, só no formulário em que
+   * algum campo tem regra.
    *
    * <p>
-   * WHY: sem o tipo dos itens, o campo sai sem a chave, e a projeção das
-   * etapas sem lista fica igual à dos históricos já gravados.
+   * WHY: o que falta sai do JSON, e a projeção das etapas sem lista e sem
+   * regra fica igual à dos históricos já gravados.
    */
   record FieldView(String id, String label, String type, boolean required,
       List<String> options,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String itemType) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String itemType,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String key,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen) {
 
     public FieldView {
       options = List.copyOf(options);

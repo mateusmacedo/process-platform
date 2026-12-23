@@ -16,7 +16,11 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
+
 class RunFieldValuesTest {
+
+  private static final String IS_COMPANY = "formulario.tipo == \"PJ\"";
 
   @Test
   void acceptsEachTypeAndShowsItAsTheTrailDoes() {
@@ -28,7 +32,7 @@ class RunFieldValuesTest {
         "n", "-1.5e2", "d", "2024-02-29", "c", "Não", "b", true, "u", false,
         "extra", "ignorado"));
 
-    RunFieldValues.Check check = RunFieldValues.check(fields, values);
+    RunFieldValues.Check check = check(fields, values);
 
     assertTrue(check.ok());
     assertEquals(List.of(entry("t", "a"), entry("l", "b"),
@@ -54,7 +58,7 @@ class RunFieldValuesTest {
     values.put("t", 3);
     values.put("x", null);
 
-    RunFieldValues.Check check = RunFieldValues.check(fields, values);
+    RunFieldValues.Check check = check(fields, values);
 
     assertEquals(List.of("Campo n1", "Campo n2", "Campo d1", "Campo d2",
         "Campo c", "Campo b", "Campo t", "Campo x"), check.invalid());
@@ -62,8 +66,8 @@ class RunFieldValuesTest {
 
   @Test
   void acceptsANumberGivenAsNumber() {
-    RunFieldValues.Check check = RunFieldValues
-        .check(List.of(field("n", "number")), Map.of("n", 1500));
+    RunFieldValues.Check check = check(List.of(field("n", "number")),
+        Map.of("n", 1500));
 
     assertEquals(List.of(entry("n", "1500")), check.entries());
     assertEquals(Map.of("n", 1500.0), check.data());
@@ -75,7 +79,7 @@ class RunFieldValuesTest {
         required("b", "checkbox"), required("a", "number"),
         field("o", "text"));
 
-    RunFieldValues.Check check = RunFieldValues.check(fields,
+    RunFieldValues.Check check = check(fields,
         Map.of("t", "   ", "b", false));
 
     assertEquals(List.of("Campo t", "Campo b", "Campo a"), check.missing());
@@ -87,7 +91,7 @@ class RunFieldValuesTest {
     StepField listWithoutOptions = new StepField("c", "Lista",
         StepField.CHOICE, false, null, null, null);
 
-    RunFieldValues.Check check = RunFieldValues.check(
+    RunFieldValues.Check check = check(
         List.of(field("b", "checkbox"), listWithoutOptions),
         Map.of("c", "A"));
 
@@ -102,7 +106,7 @@ class RunFieldValuesTest {
     Map<String, Object> values = Map.of("t", List.of(" a ", "b"), "n",
         List.of(1500, "2.5"), "d", List.of("2024-02-29", "2026-12-12"));
 
-    RunFieldValues.Check check = RunFieldValues.check(fields, values);
+    RunFieldValues.Check check = check(fields, values);
 
     assertTrue(check.ok());
     assertEquals(List.of(entry("t", "a, b"), entry("n", "1500, 2.5"),
@@ -117,7 +121,7 @@ class RunFieldValuesTest {
         null, null, null, "text");
     List<StepField> fields = List.of(required, list("o", "number"));
 
-    RunFieldValues.Check check = RunFieldValues.check(fields,
+    RunFieldValues.Check check = check(fields,
         Map.of("r", List.of(), "o", List.of()));
 
     assertEquals(List.of("Campo r"), check.missing());
@@ -138,7 +142,7 @@ class RunFieldValuesTest {
     values.put("s", "a");
     values.put("z", Collections.singletonList(null));
 
-    RunFieldValues.Check check = RunFieldValues.check(fields, values);
+    RunFieldValues.Check check = check(fields, values);
 
     assertEquals(List.of("Campo t", "Campo n", "Campo d", "Campo x",
         "Campo s", "Campo z"), check.invalid());
@@ -153,9 +157,9 @@ class RunFieldValuesTest {
     Map<String, Object> over = Map.of("t", items);
     List<StepField> fields = List.of(list("t", "text"));
 
-    assertTrue(RunFieldValues.check(fields, full).ok());
+    assertTrue(check(fields, full).ok());
     assertEquals(List.of("Campo t"),
-        RunFieldValues.check(fields, over).invalid());
+        check(fields, over).invalid());
   }
 
   @Test
@@ -163,7 +167,7 @@ class RunFieldValuesTest {
     List<StepField> fields = List.of(field("a", StepField.LIST),
         list("b", "color"));
 
-    RunFieldValues.Check check = RunFieldValues.check(fields,
+    RunFieldValues.Check check = check(fields,
         Map.of("a", List.of("x"), "b", List.of("x")));
 
     assertEquals(List.of("Campo a", "Campo b"), check.invalid());
@@ -177,6 +181,43 @@ class RunFieldValuesTest {
     assertTrue(RunFieldValues.isNumber("+1E3"));
     assertFalse(RunFieldValues.isNumber("1e400"));
     assertFalse(RunFieldValues.isNumber("1_000"));
+  }
+
+  @Test
+  void aHiddenFieldIsNeitherChargedNorKeptNorRefused() {
+    StepField hidden = required("cnpj", "text").withVisibleWhen(IS_COMPANY);
+    StepField hiddenNumber = field("valor", "number")
+        .withVisibleWhen(IS_COMPANY);
+    List<StepField> fields = List.of(choice("tipo", "PF", "PJ"), hidden,
+        hiddenNumber);
+
+    RunFieldValues.Check check = check(fields,
+        Map.of("tipo", "PF", "valor", "dez"));
+
+    assertTrue(check.ok());
+    assertEquals(List.of(entry("tipo", "PF")), check.entries());
+    assertEquals(Map.of("tipo", "PF"), check.data());
+  }
+
+  @Test
+  void aFieldThatTheRuleShowsIsCheckedAsAnyOther() {
+    List<StepField> fields = List.of(choice("tipo", "PF", "PJ"),
+        required("cnpj", "text").withVisibleWhen(IS_COMPANY),
+        field("valor", "number").withVisibleWhen(IS_COMPANY));
+
+    RunFieldValues.Check check = check(fields,
+        Map.of("tipo", "PJ", "valor", "dez"));
+
+    assertEquals(List.of("Campo cnpj"), check.missing());
+    assertEquals(List.of("Campo valor"), check.invalid());
+  }
+
+  private static RunFieldValues.Check check(List<StepField> fields,
+      Map<String, Object> values) {
+    ScriptedExpressions engine = new ScriptedExpressions().computing(
+        IS_COMPANY, scope -> new ExpressionEngine.Evaluated(
+            "PJ".equals(scope.form().get("tipo"))));
+    return RunFieldValues.check(fields, values, engine);
   }
 
   private static RunEffect.Entry entry(String id, String text) {

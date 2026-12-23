@@ -22,6 +22,7 @@ import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeData;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.StepField;
 
 class RevisionDiffTest {
 
@@ -72,6 +73,20 @@ class RevisionDiffTest {
     assertEquals("Revisar", change.name());
     assertEquals(List.of("tipo", "etapa a que está presa", "título", "raia",
         "papel", "prazo"), change.fields());
+  }
+
+  @Test
+  void seesTheChangeOfTheRuleThatShowsAField() {
+    StepField field = StepField.of("f", "CNPJ", "text");
+    Graph before = around(node("t", NodeKind.TASK)
+        .with(NodeField.FIELDS, List.of(field)));
+    Graph after = around(node("t", NodeKind.TASK).with(NodeField.FIELDS,
+        List.of(field.withVisibleWhen("has(formulario.tipo)"))));
+
+    RevisionDiff diff = RevisionDiff.between(before, after);
+
+    assertEquals(List.of("campos"), diff.nodes().get(0).fields());
+    assertTrue(RevisionDiff.between(after, after).isEmpty());
   }
 
   @Test

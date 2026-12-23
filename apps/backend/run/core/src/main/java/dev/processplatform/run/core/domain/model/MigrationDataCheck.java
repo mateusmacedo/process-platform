@@ -1,9 +1,10 @@
 package dev.processplatform.run.core.domain.model;
 
+import java.util.Map;
 import java.util.Optional;
 
-import dev.processplatform.process.graph.domain.model.ResumeEntry;
 import dev.processplatform.process.graph.domain.model.RunLevel;
+import dev.processplatform.process.graph.domain.model.RunMigrationData;
 
 /**
  * Confere os dados levados contra a versão de destino (P47). A recusa volta
@@ -17,5 +18,7 @@ import dev.processplatform.process.graph.domain.model.RunLevel;
  */
 public interface MigrationDataCheck {
 
-  Optional<MigrationBlock> refusal(RunLevel target, ResumeEntry entry);
+  /** A recusa dos dados levados, pelo endereço de cada etapa no destino. */
+  Optional<MigrationBlock> refusal(RunLevel target,
+      Map<String, RunMigrationData.Carried> carried);
 }

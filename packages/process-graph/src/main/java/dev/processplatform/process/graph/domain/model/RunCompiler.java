@@ -237,7 +237,8 @@ final class RunCompiler {
     }
     String itemType = field.isList() ? field.itemType() : null;
     return new StepField(field.id(), label, field.type(), field.required(),
-        options, key, RunStep.filled(field.initial()), itemType);
+        options, key, RunStep.filled(field.initial()), itemType,
+        RunStep.filled(field.visibleWhen()));
   }
 
   private static List<String> optionsOf(List<String> written) {

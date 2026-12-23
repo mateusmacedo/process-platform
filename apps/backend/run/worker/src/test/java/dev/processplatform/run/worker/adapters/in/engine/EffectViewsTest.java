@@ -11,6 +11,9 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.RunEvent;
@@ -35,6 +38,7 @@ import dev.processplatform.run.worker.adapters.in.engine.EffectView.FieldView;
 class EffectViewsTest {
 
   private static final Instant OPENED = Instant.parse("2026-12-10T12:00:00Z");
+  private static final ObjectMapper JSON = new ObjectMapper();
 
   private static RunOpenStep open(String name, List<StepField> fields) {
     return new RunOpenStep("token-2", "sp/t", NodeKind.TASK, name, List.of(),
@@ -76,10 +80,60 @@ class EffectViewsTest {
     List<FieldView> written = EffectViews.opened(open("T", fields), null, null)
         .form().fields();
 
-    assertEquals(List.of(new FieldView("a", "A", "text", false, List.of(),
-        null), new FieldView("b", "B", "choice", true, List.of(), null),
-        new FieldView("c", "C", "choice", true, List.of("x", "y"), null)),
+    assertEquals(List.of(
+        new FieldView("a", "A", "text", false, List.of(), null, null, null),
+        new FieldView("b", "B", "choice", true, List.of(), null, null, null),
+        new FieldView("c", "C", "choice", true, List.of("x", "y"), null, null,
+            null)),
         written);
+  }
+
+  @Test
+  void aFormWithoutARuleKeepsTheProjectionAndTheTaskItAlwaysHad()
+      throws JsonProcessingException {
+    StepField compiled = new StepField("n", "Nome", "text", true, null,
+        "nome", null);
+    EffectView.StepOpened opened = EffectViews
+        .opened(open("T", List.of(compiled)), null, null);
+
+    InterpreterEffect.StepOpened effect = (InterpreterEffect.StepOpened) EffectTranslation
+        .effectsOf(List.of(opened)).get(0);
+
+    assertEquals("{\"id\":\"n\",\"label\":\"Nome\",\"type\":\"text\","
+        + "\"required\":true,\"options\":[]}",
+        JSON.writeValueAsString(opened.form().fields().get(0)));
+    assertEquals(List.of(new TaskForm.FormField("n", "Nome",
+        TaskForm.FieldType.TEXT, true, List.of())), effect.form().fields());
+  }
+
+  @Test
+  void aFormWithARuleTakesTheKeyOfEveryFieldAndTheRuleToTheTask() {
+    String rule = "formulario.tipo == \"PJ\"";
+    List<StepField> fields = List.of(
+        new StepField("f-1", "Tipo", StepField.CHOICE, true,
+            List.of("PF", "PJ"), "tipo", null),
+        new StepField("f-2", "CNPJ", "text", true, null, "cnpj", null)
+            .withVisibleWhen(rule));
+    EffectView.StepOpened opened = EffectViews.opened(open("T", fields), null,
+        null);
+
+    InterpreterEffect.StepOpened effect = (InterpreterEffect.StepOpened) EffectTranslation
+        .effectsOf(List.of(opened)).get(0);
+
+    assertEquals(List.of(
+        new FieldView("f-1", "Tipo", "choice", true, List.of("PF", "PJ"),
+            null, "tipo", null),
+        new FieldView("f-2", "CNPJ", "text", true, List.of(), null, "cnpj",
+            rule)),
+        opened.form().fields());
+    assertEquals(List.of(
+        new TaskForm.FormField("f-1", "Tipo", TaskForm.FieldType.CHOICE,
+            true, List.of("PF", "PJ"), Optional.empty(), Optional.of("tipo"),
+            Optional.empty()),
+        new TaskForm.FormField("f-2", "CNPJ", TaskForm.FieldType.TEXT, true,
+            List.of(), Optional.empty(), Optional.of("cnpj"),
+            Optional.of(rule))),
+        effect.form().fields());
   }
 
   @Test
@@ -94,7 +148,7 @@ class EffectViewsTest {
         .effectsOf(List.of(opened)).get(0);
 
     assertEquals(new FieldView("l", "Itens", "list", true, List.of(),
-        "number"), opened.form().fields().get(0));
+        "number", null, null), opened.form().fields().get(0));
     assertEquals(Optional.of(TaskForm.ItemType.NUMBER),
         effect.form().fields().get(0).itemType());
     assertEquals(Optional.empty(), effect.form().fields().get(1).itemType());

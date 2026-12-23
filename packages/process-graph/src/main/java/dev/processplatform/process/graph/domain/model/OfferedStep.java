@@ -108,7 +108,7 @@ public record OfferedStep(String nodeId, String key, String name,
   }
 
   /** A chave de cada campo, pelo id do campo, com as do motor reservadas. */
-  static Map<String, String> fieldKeys(List<StepField> fields) {
+  public static Map<String, String> fieldKeys(List<StepField> fields) {
     Map<String, String> keys = new LinkedHashMap<>();
     Set<String> taken = new HashSet<>(DataKeys.STEP_DATA);
     int position = 0;

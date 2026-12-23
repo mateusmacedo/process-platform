@@ -8,13 +8,15 @@
 // isso a process-graph entra como api; o dev.cel:cel não aparece em nenhuma
 // assinatura pública, então fica como implementation. A versão é a 0.13.1
 // porque a 0.14 e a 0.15 falham na carga contra o protobuf 4.35.0 da
-// plataforma do Quarkus 3.40.
+// plataforma do Quarkus 3.40. Os test fixtures da process-graph trazem o
+// resultado inteiro de um formulário, que os casos comuns conferem.
 dependencies {
   api enforcedPlatform(
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
   api project(':process-graph')
   implementation 'dev.cel:cel:0.13.1'
 
+  testImplementation testFixtures(project(':process-graph'))
   testImplementation 'com.fasterxml.jackson.core:jackson-databind'
 }
 

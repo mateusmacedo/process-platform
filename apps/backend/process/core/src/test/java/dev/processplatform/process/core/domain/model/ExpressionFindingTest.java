@@ -33,6 +33,16 @@ class ExpressionFindingTest {
         ExpressionFinding.of(new FakeExpressions(), "1.0 + 2.0", EMPTY));
   }
 
+  @Test
+  void theFormExistsOnlyInTheRuleThatShowsAField() {
+    assertEquals(
+        Optional.of(new ExpressionFinding(Severity.ERROR,
+            "\"formulario\" só existe na regra de exibição de um campo; use "
+                + "etapas.<bloco>.<dado>")),
+        ExpressionFinding.of(new FakeExpressions(), "formulario.tipo",
+            EMPTY));
+  }
+
   private static ExpressionEngine broken(String message) {
     return new ExpressionEngine() {
 

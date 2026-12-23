@@ -180,7 +180,9 @@ final class EffectTranslation {
       fields.add(new TaskForm.FormField(field.id(), field.label(),
           byValue(TaskForm.FieldType.values(), TaskForm.FieldType::value,
               field.type()),
-          field.required(), field.options(), itemTypeOf(field)));
+          field.required(), field.options(), itemTypeOf(field),
+          Optional.ofNullable(field.key()),
+          Optional.ofNullable(field.visibleWhen())));
     }
     return new TaskForm(
         byValue(TaskForm.StepKind.values(), TaskForm.StepKind::value,

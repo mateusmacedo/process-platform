@@ -367,6 +367,8 @@ components:
           - text
           - number
           - date
+        visibleWhen:
+          type: string
     GroupEdgeEntry:
       type: object
       properties:
