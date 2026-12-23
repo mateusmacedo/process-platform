@@ -1,0 +1,262 @@
+# Entrega 12: relatório de decisões
+
+Relatório da entrega 12, aberto em 22/12/2026, às 19:13, no formato do [relatório da entrega 01](./01-relatorio-de-decisoes.md) (opções, escolhida e porquê), como manda a rule `decision-report`. Cada escolha fica registrada aqui no momento em que é feita. O progresso de cada passo fica no [plano da entrega](./12-construtor-visual-de-formularios.md).
+
+## Decididas pelo mantenedor nesta sessão
+
+O pedido partiu de uma conversa do Modo IA do Google sobre formulários dinâmicos, com as escolhas do mantenedor: React, construtor de arrastar e soltar para administradores, campos condicionais, arquivos, campos repetíveis e validação por API. O assistente apresentou sete decisões, cada uma com a recomendação e a alternativa, e o mantenedor respondeu "pode começar, em worktree propria como vem sendo feito em outras entregas; tambem deve seguir os ritos do projeto com issues e milestones para dividir e progredir sem acumular tudo em uma entrega causando perda de contexto na sessão" (22/12 19:09). As seis primeiras valem para as entregas 12 a 16.
+
+| Quando      | Questão                   | Escolha                                                                                                                                                                                                                  |
+| ----------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 22/12 19:09 | Onde o formulário mora    | Na etapa do processo, versionado e publicado com ele. Ficaram de fora o catálogo de formulários reutilizáveis e o formulário avulso, respondido fora de um processo                                                      |
+| 22/12 19:09 | Regra de exibição (13)    | CEL, montada por menus e avaliada no painel e no backend, com revisão do ADR 0019 e a adoção de `@bufbuild/cel`. Ficou de fora o `json-logic-js`, que seria uma segunda linguagem                                        |
+| 22/12 19:09 | Campo repetível (14)      | Grupo com subcampos, um nível só, com teto de linhas e revisão do ADR 0041. Ficou de fora manter só a lista simples                                                                                                      |
+| 22/12 19:09 | Arquivos (15)             | Pelo BFF, até 500 KB, como no ADR 0036, num bucket do `task`. Ficou de fora a URL pré-assinada, que pede um ADR novo                                                                                                     |
+| 22/12 19:09 | Validação por API (16)    | O campo aponta para uma conexão do workspace, e o `activity-worker` faz a chamada, com medição antes do ADR. Ficou de fora o endereço livre no formulário (SSRF)                                                         |
+| 22/12 19:09 | Bibliotecas do construtor | O arraste que o painel já tem, com botões de mover para o teclado, sem React Hook Form nem Zod. Ficou de fora o `@dnd-kit/react` 0.5.4                                                                                   |
+| 22/12 19:09 | Como dividir              | Muda a recomendação (uma entrega com cinco fatias): o trabalho é dividido em issues e milestones, sem acumular tudo numa entrega só. A leitura disso está na primeira entrada abaixo                                     |
+| 22/12 22:43 | Até onde levar a entrega  | Commits, push, PR em rascunho, análise do Sonar com as correções e PR marcado como pronto. O merge fica com o mantenedor. As três falhas do e2e sem causa identificada foram informadas na pergunta e aceitas como estão |
+
+## Escolhidas pelo assistente
+
+### Início (22/12 19:10): uma entrega por fatia
+
+- **Questão**: como aplicar "issues e milestones para dividir e progredir sem acumular tudo em uma entrega".
+- **Opções**: 1) uma milestone "12 Formulários dinâmicos" com cinco sub-issues: ganha um lugar só para acompanhar; perde, porque a entrega fica aberta por semanas, com um plano e um relatório só, e é o acúmulo que o pedido recusa. 2) cinco entregas, 12 a 16, cada uma com milestone, issue, plano, relatório, worktree, branch e PR próprios, ligadas por "bloqueada por": ganha sessões curtas e retomada pelo arquivo; perde um pouco de tempo com o rito repetido.
+- **Escolhida**: 2. Milestones 17 a 21 e issues [#112](https://github.com/mateusmacedo/process-platform/issues/112) a [#116](https://github.com/mateusmacedo/process-platform/issues/116).
+- **Por quê**: o pedido fala em "milestones", no plural, e a rule `github-tracking` define a milestone como a entrega do roadmap.
+- **Fonte**: mensagem do mantenedor de 22/12 19:09; `.agents/rules/github-tracking.md`.
+
+### Início (22/12 19:10): prazos, prioridades e estimativas
+
+- **Questão**: os campos que a issue exige e que o mantenedor não informou.
+- **Opções**: 1) deixar sem prazo: não promete nada; a rule pede o prazo planejado na milestone aberta. 2) prazos pelo ritmo das entregas anteriores.
+- **Escolhida**: 2. Prazos em 24/12, 27/12, 30/12, 02/01 e 05/01; estimativa 8 para a 12 e 13 para as demais; prioridade P1 para a 12, que libera as outras, e P2 para as demais.
+- **Por quê**: as entregas 04 a 11 levaram de um a três dias cada e usaram estimativas de 8 e 13. A 12 mexe só no painel; as outras cruzam contratos, três serviços e o painel. Os prazos são revistos quando cada entrega fechar.
+- **Fonte**: Project 6 (campos `Start date`, `Target date` e `Estimate` das issues #3 a #14), lido às 19:09.
+
+### Início (22/12 19:11): as entregas 13 a 16 já nascem com plano
+
+- **Questão**: quando escrever os planos das entregas seguintes.
+- **Opções**: 1) só na sessão de cada uma: menos texto agora; perde o levantamento já feito (ADRs a rever, lugares que repetem o tipo de campo, versões das bibliotecas). 2) escrever agora o plano curto de cada uma, com o que foi decidido, o que foi levantado e o levantamento a refazer no primeiro passo.
+- **Escolhida**: 2.
+- **Por quê**: o motivo do pedido é não perder contexto entre sessões, e o índice do programa manda retomar pelos planos.
+- **Fonte**: `plans/backend/README.md`, seção "Como retomar numa sessão nova".
+
+### 12.1 (22/12 19:12): como levantar o código antes do desenho
+
+- **Questão**: quem mapeia o editor, o preenchimento da tarefa e os testes.
+- **Opções**: 1) ler tudo no contexto principal: ganha detalhe; perde contexto, porque são dezenas de arquivos. 2) três leitores em paralelo, somente leitura, com um crítico que confere as afirmações no código.
+- **Escolhida**: 2.
+- **Por quê**: respeita o teto de três agentes da rule `agent-orchestration` e guarda o contexto principal para o desenho e a integração.
+- **Fonte**: `.agents/rules/agent-orchestration.md`.
+
+### 12.1 (22/12 19:29): trabalho em paralelo com a sessão da observabilidade
+
+- **Questão**: outra sessão do mantenedor vai trabalhar neste repositório ao mesmo tempo (traces e logs com OpenTelemetry) e propôs cinco pontos para não colidir: o índice dos planos, a numeração dos ADRs, o Floci, a trava de validação e os lockfiles.
+- **Opções**: 1) cada sessão com a própria trava, no scratchpad dela, como diz a rule `agent-orchestration`: segue a letra da rule; perde, porque uma sessão não vê a validação da outra e as duas podem rodar ao mesmo tempo. 2) uma trava comum em `/tmp/claude-1000/process-platform-validation.lock`, sempre com o `heavy-run` no limite padrão.
+- **Escolhida**: 2, com os outros quatro pontos aceitos. A 12 não prevê ADR, então o 0051 fica para a outra sessão; quem for usar o Floci avisa antes e depois; quem integrar por último refaz o rebase e os lockfiles.
+- **Por quê**: a rule quer uma validação pesada por vez na máquina, e só a trava comum garante isso entre sessões. É uma divergência da letra da rule, aceita só enquanto as duas sessões correm juntas.
+- **Fonte**: mensagem da outra sessão, 22/12 19:27; `.agents/rules/agent-orchestration.md`.
+
+### 12.2 (22/12 19:33): onde a edição dos campos acontece
+
+- **Questão**: o que acontece com a lista de campos que o painel de propriedades tem hoje.
+- **Opções**: 1) manter a lista editável e acrescentar o construtor: nenhum teste muda; perde, porque sobram dois lugares para a mesma edição, com código repetido, e a lista continuaria editável para quem só lê. 2) a lista vira um resumo (nome, tipo, obrigatório e problema de cada campo) com o botão "Abrir o construtor".
+- **Escolhida**: 2.
+- **Por quê**: um lugar só para editar, e o critério de somente leitura da issue passa a valer. Os testes que usam a lista (14 declarações positivas em 4 specs e 5 testes de e2e em 4 specs) mudam porque o controle mudou de lugar, e não para passar; as 2 declarações negativas de `block-properties-tasks.spec.tsx` são ajustadas, porque procuram o botão "Adicionar campo" e passariam sem testar nada.
+- **Fonte**: retorno do crítico do levantamento; issue #112.
+
+### 12.2 (22/12 19:33): onde a janela do construtor mora
+
+- **Questão**: que componente guarda o estado de aberto do construtor.
+- **Opções**: 1) o próprio painel de propriedades: menos ligação; perde, porque o painel desmonta quando a seleção muda, e desfazer além da edição dos campos muda a seleção. 2) os diálogos do editor (`EditorDialogs`), pelo id do bloco: o construtor continua aberto ao desfazer e fecha sozinho se o bloco sair do desenho.
+- **Escolhida**: 2, numa janela que ocupa a tela inteira.
+- **Por quê**: o `EditorLayout`, que usa esses diálogos, também é quem liga os atalhos do teclado, que precisam saber se o construtor está aberto.
+- **Fonte**: `properties-panel.tsx:87-98`, `editor-dialogs.tsx`, `process-editor.tsx:145-155`; retorno do crítico.
+
+### 12.2 (22/12 19:34): atalhos do editor com o construtor aberto
+
+- **Questão**: os atalhos ouvem o documento inteiro e atravessam a janela. Com o foco perdido, Delete apagaria o bloco.
+- **Opções**: 1) suspender todos: simples; perde o Ctrl+Z para desfazer uma remoção no construtor. 2) deixar só desfazer e refazer, com os botões na janela, e suspender apagar, copiar, colar e duplicar. 3) olhar a classe `modal-open` do `body`: cobre também a simulação; depende de um detalhe do CoreUI e muda o que não foi pedido.
+- **Escolhida**: 2. O foco é devolvido a um controle do construtor depois de mover ou remover um campo.
+- **Por quê**: o critério de aceite pede o desfazer, e a barra do editor fica coberta pela janela. A travessia dos atalhos na simulação já existia e fica como achado para o mantenedor.
+- **Fonte**: `use-editor-shortcuts.ts:28-39,73-95`; retorno do crítico.
+
+### 12.2 (22/12 19:34): mover pelo teclado
+
+- **Questão**: como reordenar sem mouse.
+- **Opções**: 1) pegar e soltar com setas e Esc, como no quadro: um padrão já conhecido; perde, porque a janela do CoreUI fecha com Esc e cancelar o movimento fecharia o construtor. 2) botões "Subir o campo X" e "Descer o campo X", como nos campos do tipo de cartão.
+- **Escolhida**: 2, com o foco mantido no campo movido e o resultado anunciado ao leitor de tela.
+- **Por quê**: é o que o mantenedor aprovou ("botões de mover para o teclado"), e o precedente já existe no painel.
+- **Fonte**: `quadro/dialogs/card-type-field-row.tsx:43-61`; `CModal` do CoreUI 5.13.1 (o Esc é ouvido no documento).
+
+### 12.2 (22/12 19:35): a chave do campo quando a ordem muda
+
+- **Questão**: a ordem decide a chave pela qual as expressões leem o campo: com nomes que sugerem a mesma chave, o segundo ganha `_2`. Mover, inserir no meio ou remover pode trocar, sem aviso, o campo que uma expressão lê.
+- **Opções**: 1) aceitar: nada a fazer; perde, porque a expressão passa a ler outro campo sem erro nenhum. 2) só avisar: a pessoa decide; perde, porque ela teria de achar e corrigir cada expressão. 3) gravar a chave anterior nos campos em que ela mudaria, numa passada só: resolve o caso comum; o crítico achou um contraexemplo com quatro nomes em que duas chaves ainda se trocam. 4) o mesmo, em sequência, recalculando a cada campo: nenhuma chave de campo com nome muda.
+- **Escolhida**: 4, em mover, inserir e remover. O campo sem nome fica de fora.
+- **Por quê**: a chave é o contrato das expressões, e só a opção 4 a garante. O campo sem nome não pode ser publicado e tem a chave pela posição ("campo_3"): gravá-la deixaria essa chave no campo depois que ele ganhasse nome.
+- **Fonte**: `shared/process/field-keys.ts:29-45`; contraexemplo do crítico ("Ação", "Acao", "Acao?", "Ação 2").
+
+### 12.2 (22/12 19:35): comando para criar o campo
+
+- **Questão**: a paleta cria um campo de um tipo, numa posição, e o seleciona; o `addStepField` só cria texto no fim e não devolve o id.
+- **Opções**: 1) comando novo ao lado do antigo: não mexe no que existe; o antigo ficaria sem uso. 2) `insertStepField({ nodeId, type, index })`, que devolve o id, no lugar do `addStepField`.
+- **Escolhida**: 2. O id é gerado antes da mudança de estado.
+- **Por quê**: em desenvolvimento, o React roda duas vezes a função que muda o estado; um id gerado dentro dela não bateria com o do campo inserido.
+- **Fonte**: `model/step-fields.ts:177-195`, `step-field-commands.ts`; retorno do crítico.
+
+### 12.2 (22/12 19:36): o que a prévia mostra
+
+- **Questão**: o que fazer com campo incompleto (sem nome, lista de opções vazia, lista de valores sem tipo dos itens).
+- **Opções**: 1) mostrar com um nome de reserva: a pessoa vê todos os campos; perde, porque a tarefa de verdade não os mostra. 2) usar `parseFields`, que tira os mesmos campos que o compilador do processo tira, e listar à parte os que ficam de fora.
+- **Escolhida**: 2, com o `TaskFieldInput` que a tarefa usa. O valor inicial é uma expressão e o painel não a calcula: a prévia começa vazia e diz quais campos começam com valor calculado.
+- **Por quê**: a prévia vale pelo que a pessoa vai ver na tarefa.
+- **Fonte**: `shared/process/field-parsing.ts:68`; `RunCompiler.readable` em `packages/process-graph`; `AGENTS.md` do backoffice (o painel não avalia expressão).
+
+### 12.2 (22/12 19:36): montagem e prévia na mesma janela
+
+- **Questão**: como dividir a tela.
+- **Opções**: 1) prévia sempre ao lado: vê-se o resultado na hora; perde espaço, com quatro colunas, e repete o nome de cada campo na tela. 2) as abas "Montagem" (três colunas: tipos, formulário e propriedades do campo) e "Prévia" (só o formulário, como na tarefa) no topo da janela.
+- **Escolhida**: 2. Abaixo de `lg`, as colunas ficam uma sob a outra, como no editor.
+- **Por quê**: cada modo tem uma tarefa, e a tela continua legível num notebook.
+- **Fonte**: `scss/_custom.scss` (`.process-editor__body`); `CTabs` já usado em `administracao/integracoes`.
+
+### 12.2 (22/12 19:37): somente leitura
+
+- **Questão**: sem `processes:update`, o editor de hoje deixa mexer em tudo e só não grava. O construtor segue isso?
+- **Opções**: 1) seguir: coerente com o resto do editor; contraria o critério de aceite da issue. 2) o construtor abre só para leitura: sem paleta, sem arraste e sem botões de mover e remover, com os controles desligados e um aviso.
+- **Escolhida**: 2, só no construtor.
+- **Por quê**: a issue #112, aprovada com o plano, diz que quem só tem `processes:read` vê o formulário e não consegue alterá-lo. O resto do editor fica como está, fora do escopo.
+- **Fonte**: issue #112, critérios de aceite; `README.md:224` do backoffice.
+
+### 12.3 (22/12 19:36): o que mora em cada arquivo do modelo
+
+- **Questão**: `model/step-fields.ts` tem 265 linhas, perto do teto de 300 da rule `file-size-limits`, e ganharia mover e inserir.
+- **Opções**: 1) crescer o mesmo arquivo: passa do teto. 2) `model/step-field-order.ts`, com inserir, mover e remover (o que muda a lista e precisa preservar as chaves), e `step-fields.ts` com a leitura e a edição de um campo.
+- **Escolhida**: 2. Inserir é acrescentar no fim e mover para a posição, então a regra das chaves fica escrita uma vez só.
+- **Por quê**: um conceito por arquivo (rule `file-organization`).
+- **Fonte**: `.agents/rules/file-size-limits.md`, `.agents/rules/file-organization.md`.
+
+### 12.4 (22/12 19:37): foco e seleção ao incluir um campo
+
+- **Questão**: para onde vai o foco quando a pessoa inclui um campo pelo botão da paleta.
+- **Opções**: 1) para o nome do campo novo: dá para nomear na hora; perde, porque quem inclui vários campos pelo teclado teria de voltar à paleta a cada um. 2) fica no botão, o campo novo fica selecionado (as propriedades já aparecem) e o leitor de tela anuncia a posição.
+- **Escolhida**: 2. O próximo campo entra depois do selecionado; sem seleção, no fim.
+- **Por quê**: o foco não muda sem a pessoa pedir, e incluir em sequência monta o formulário na ordem.
+- **Fonte**: critério de aceite do teclado na issue #112.
+
+### 12.5 (22/12 19:41): quem escreve os testes
+
+- **Questão**: os testes unitários (modelo, editor e construtor) e o e2e cobrem três partes que não dividem arquivo.
+- **Opções**: 1) tudo no contexto principal: um só estilo; gasta o contexto que a revisão e a conferência no navegador pedem. 2) três agentes com listas exclusivas (modelo e editor; construtor; e2e), cada um rodando só os próprios testes uma vez, pela trava comum.
+- **Escolhida**: 2. O README e a conferência no Floci ficam no contexto principal enquanto eles trabalham.
+- **Por quê**: respeita o teto de três agentes e a validação única da rule `agent-orchestration`.
+- **Fonte**: `.agents/rules/agent-orchestration.md`.
+
+### 12.8 (22/12 19:41): o painel do Floci com o código da worktree
+
+- **Questão**: a conferência no navegador e o e2e usam o painel do Floci, que hoje monta o checkout principal; o state do env `backoffice` está lá, fora do git, e a worktree não tem nenhum.
+- **Opções**: 1) aplicar da worktree sem state: tentaria criar de novo o que já existe. 2) como nas GH-39, GH-53 e GH-100: copiar o state do env `backoffice` para a worktree, com cópia de segurança em `/tmp/claude-backups/`, aplicar daqui e devolver o state ao checkout principal no fim.
+- **Escolhida**: 2, só com o env `backoffice`, depois de conferir o `plan` e de avisar a outra sessão.
+- **Por quê**: é o procedimento já provado no repositório e não mexe nos outros envs.
+- **Fonte**: `GH-53-relatorio-de-decisoes.md`, "State do Terraform na worktree"; `GH-100-relatorio-de-decisoes.md:51`.
+
+### 12.8 (22/12 20:01): como conferir a tela e o que ela mostrou
+
+- **Questão 1, o navegador**: opções: 1) um contexto próprio do Playwright, com login real no Cognito do Floci e uma pessoa descartável (`gh112-form@example.test`), como na GH-53: o roteiro se repete e o arraste é o do Chromium; perde a janela visível. 2) o Chrome do mantenedor, que ele liberou às 19:47: janela real; perde, porque troca a sessão dele por uma pessoa de teste. **Escolhida**: 1. A liberação fica para o que o roteiro não alcançar.
+- **Resultado**: montar pelos botões, soltar um tipo entre dois campos, arrastar um campo, mover pelo teclado com o foco mantido, desfazer com Ctrl+Z, salvar, recarregar e reabrir na mesma ordem, tudo contra os serviços reais. "Valor (R$)" e "Valor R$" mantiveram as chaves ao mover e ao remover. O Delete com o construtor aberto não apagou bloco.
+- **Questão 2, o espaço entre rótulo e campo**: o CoreUI devolve o rótulo e o controle como irmãos, e o espaço da grade entrava entre os dois. Opções: 1) um `div` por propriedade; 2) margens no lugar da grade. **Escolhida**: 1, no construtor; a prévia usa a mesma grade da janela de decisão da tarefa (`gap-2`), para mostrar o que a pessoa vê.
+- **Questão 3, "Confira este campo" no tema escuro**: a cor `danger-emphasis` do CoreUI quase some no fundo escuro. Opções: 1) `text-danger`: no tema claro, o contraste do texto pequeno fica abaixo de 4,5:1; 2) ícone vermelho e texto na cor normal; 3) mudar a cor do tema: mexe em telas fora da entrega. **Escolhida**: 2. O problema segue em outras telas e vai ao mantenedor como achado.
+- **Questão 4, o nome provisório**: um campo sem nome aparece pela posição ("Campo 6"), e o campo novo podia nascer com o mesmo nome. Opções: 1) deixar, porque o campo sem nome já é apontado; 2) contar também o nome mostrado. **Escolhida**: 2, no `insertStepField`: dois campos com o mesmo nome acessível confundem quem usa leitor de tela.
+- **Questão 5, telas estreitas**: a lista de tipos ocupava a primeira tela inteira do celular, e os cartões passavam da borda. **Escolhida**: tipos em duas ou mais colunas quando a tela é estreita, e largura mínima zerada no cartão. Alternativa: pôr o formulário antes dos tipos; perde, porque a ordem do teclado deixaria de seguir a da tela larga.
+- **Fonte**: capturas em `/tmp/claude-1000/s/623182053098/scratchpad/visual/` e a saída dos roteiros.
+- **Do ambiente, sem relação com a entrega**: o BFF devolveu 502 algumas vezes, com o `process` passando de 10 s para responder na máquina carregada; recarregar resolveu.
+
+### 12.3 (22/12 20:04): a chave do vizinho de um campo sem nome
+
+- **Questão**: o agente dos testes do modelo achou um defeito em `model/step-field-order.ts`: com "Campo 1" e um campo sem nome, subir o sem nome fazia ele tomar a chave `campo_1` (a posição dele) e, na mudança seguinte, a chave `campo_1_2` ficava escrita no "Campo 1" para sempre.
+- **Opções**: 1) dar preferência aos campos com nome em `fieldKeys`: resolve também enquanto o campo está sem nome; perde, porque a regra é espelhada no `OfferedStep` da lib `process-graph`, e a entrega não muda o backend. 2) gravar chave no campo sem nome: ela ficaria nele depois de ganhar nome. 3) comparar só os campos que têm nome ou chave escrita: a posição sai da conta, e nada é gravado por causa dela.
+- **Escolhida**: 3. Enquanto existe campo sem nome, a chave mostrada no vizinho ainda pode mudar, e o processo não pode ser publicado nesse estado; quando o campo ganha nome ou sai, a chave volta.
+- **Por quê**: acaba com a troca gravada sem mexer na regra compartilhada.
+- **Teste revisto**: "mantém a chave do campo com nome quando um sem nome passa à frente dele" pedia o que só a opção 1 daria; virou "não grava chave no campo com nome quando um sem nome passa à frente dele". O teste que cobre a troca gravada ficou como estava, e entrou um para o campo sem nome com chave escrita.
+- **Fonte**: retorno do agente `testes:modelo-e-editor` (workflow `wf_f096f3c0-1f8`): 202 testes, 200 passando e 2 falhando por este defeito.
+
+### 12.5 e 12.6 (22/12 20:04): decisões dos agentes dos testes
+
+- **Atalhos com o construtor aberto**: testados no `ProcessEditor` montado, num arquivo próprio (`process-editor-form-builder.spec.tsx`), com um teste de controle que mostra as mesmas teclas agindo no canvas. Alternativa: testar o hook isolado; perde a ligação com o botão.
+- **Testes negativos do painel** (blocos sem campos): procuram "Abrir o construtor", porque o botão antigo não existe mais e a busca por ele passaria sem testar nada.
+- **E2E**: o preparo comum e o caminho publicar, vincular e abrir a decisão ficam em `support/form-builder-screen.ts`; reordenar, prévia e somente leitura partem de um rascunho semeado; a ordem na prévia e na decisão é conferida por `toMatchAriaSnapshot`. Alternativa para o preparo: criar os campos pela tela em cada teste; perde tempo, e quem só lê não conseguiria.
+- **Fonte**: retornos dos agentes `testes:modelo-e-editor` e `testes:e2e`.
+
+### 12.5 (22/12 20:18): decisões do agente dos testes do construtor
+
+- **Estado de verdade ou simulado**: o arraste é testado sobre a montagem com comandos simulados, porque o que importa é o índice pedido; ordem, foco, anúncio e desfazer, sobre o `useProcessEditor` real com a janela.
+- **Posições no jsdom**, que não tem `DragEvent` nem layout: evento criado à mão e `getBoundingClientRect` simulado pelo índice da linha, como em `process-editor.spec.tsx`.
+- **Arquivos**: as propriedades ficam em dois specs (`field-settings.spec.tsx` e `field-settings-data.spec.tsx`); o `use-form-drag.spec.tsx`, com 328 linhas, fica inteiro, por ser um assunto só.
+- **Sem cobertura**: dois ramos que só existem para o tipo (`?? ''` na chave e `?? type` no anúncio). A pasta fica com 100% das linhas e 98,3% dos ramos.
+- **Ajustes meus sobre o retorno**: a prévia dizia "falta algo neles" também para a lista de valores do "para cada", em que nada falta, e passou a dizer "A tarefa não mostra estes campos, confira cada um"; o kit de testes ganhou o tipo de retorno, porque o `next build` o inclui e recusava o tipo inferido.
+- **Fonte**: retorno do agente `testes:construtor`; `pnpm nx test backoffice` em `processos/`: 158 arquivos e 1453 testes verdes; e2e dos cinco specs: 25 verdes.
+
+### 12.9 (22/12 20:36): como revisar a entrega
+
+- **Opções**: 1) um revisor geral. 2) três lentes (correção; acessibilidade e aceite; convenções e Sonar), cada uma seguida de um cético que tenta refutar os achados.
+- **Escolhida**: 2, com no máximo três agentes por vez, só leitura.
+- **Por quê**: a lente única tende a parar no primeiro tipo de problema, e o cético evita correção de achado que não se sustenta.
+- **Fonte**: workflow `wf_b65d0ac0-0ab`.
+
+### 12.9 (22/12 20:36): o nome novo que toma a chave de outro campo
+
+- **Questão**: com "Valor R$" no bloco (chave `valor_r`), incluir um campo acima dele e dar ao novo o nome "Valor (R$)" faz o novo ficar com `valor_r` e o antigo virar `valor_r_2`. A expressão continua válida e passa a ler o campo errado. Antes desta entrega o campo nascia sempre no fim, e isso só acontecia ao renomear um campo mais antigo.
+- **Opções**:
+  1. Só avisar na tela: a troca acontece do mesmo jeito.
+  2. Gravar a chave ao sair do campo de nome: depende da saída, que a janela fechada com Esc pode não disparar, e a gravação precisa entrar no mesmo passo do desfazer.
+  3. Resolver no modelo a cada mudança de nome e reconhecer pela aparência a chave dada pelo painel, para recalculá-la na tecla seguinte.
+  4. Resolver no modelo a cada mudança de nome, com a tela mandando junto a chave que o campo tinha quando a pessoa entrou no nome: cada tecla recomeça dela, e "Valor" a caminho de "Valor total" não deixa `valor_2` gravada.
+- **Escolhida**: 4, em `model/step-field-keys.ts` e em `field-settings.tsx`. O campo renomeado recebe uma chave livre, os outros ficam com a que tinham, e a regra de `fieldKeys` e o backend não mudam.
+- **Por quê**: a 3 foi a primeira escolha e caiu antes de ser escrita. Escolher um dado numa expressão grava a chave do campo de propósito (`pinKeys`, em `block-properties.tsx`), e essa chave pode ser igual à que o painel daria (`valor_r_2`); recalculá-la ao renomear quebraria a expressão.
+- **Fonte**: revisão de correção, confirmada pelo cético, que propôs a opção 2.
+
+### 12.9 (22/12 20:44): os demais achados da revisão
+
+- **Foco no corpo da página depois de desfazer ou refazer**: opções: devolver o foco só nos botões (o Ctrl+Z ficaria de fora) ou um efeito no construtor, que age quando os campos ou o histórico mudam e o foco se perdeu. Escolhida: o efeito, com o foco na lista de campos ou, na prévia, no corpo da janela.
+- **Anúncio mudo quando o texto se repete**: opções: limpar o texto entre as ações ou trocar o nó a cada anúncio. Escolhida: trocar o nó. Os botões Desfazer e Refazer também passam a anunciar; o atalho Ctrl+Z não anuncia, porque é tratado no editor, fora do construtor.
+- **Mensagem de erro longe do controle para o leitor de tela**: os cinco controles das propriedades ganham `aria-describedby` e `aria-invalid` por um auxiliar comum, como a expressão já fazia. Os outros painéis do editor ficam como estão.
+- **Nome acessível da chave**: passa a "Chave nas expressões do campo X", com o rótulo visível dentro dele.
+- **Concordância**: os textos deixam de depender do gênero e do número: "Campo incluído na posição 1: Data.", "Campo removido: Observação.", "Fora da tarefa, confira: X." e "Com valor calculado na tarefa: X.".
+- **Repetições e casts**: `InsertAt` e `MoveTo` no arraste, `fieldTypeLabel` num lugar só e dois casts a menos no kit de testes.
+- **E2E de teclado**: ganha o movimento com "Descer", em que o próprio cartão com o foco troca de lugar.
+- **Refutado, sem mudança**: extrair a leitura do valor da prévia para um componente comum. A prévia já usa o `TaskFieldInput`, e a extração mexeria em duas janelas fora da entrega.
+- **Fonte**: retornos das três lentes e dos três céticos, workflow `wf_b65d0ac0-0ab`.
+
+### 12.9 (22/12 20:50): resultado das correções da revisão
+
+- **Validação**: 459 testes dos arquivos alterados e dos vizinhos verdes, com 100% das linhas dos componentes do construtor; tipos do painel sem erro.
+- **Teste alterado sem mudança de comportamento**: a montagem do `use-form-drag.spec.tsx` passou a dar ao hook o `editor` inteiro, porque o parâmetro mudou de nome e ganhou o histórico.
+- **Arquivos de teste acima da referência de 300 linhas**: `use-form-builder.spec.tsx` (341), `use-form-drag.spec.tsx` (336), `step-field-order.spec.ts` (323), `step-fields.spec.ts` (361) e `use-process-editor.spec.ts` (883, que já tinha 807). Opções: dividir agora ou manter e propor. Escolhida: manter, porque cada um tem um assunto só e a rule `file-size-limits` pede proposta antes da divisão; a do `use-process-editor.spec.ts` vai para o fechamento.
+
+### 12.9 (22/12 21:55): três falhas no e2e inteiro, sem causa identificada
+
+- **Fato**: `pnpm nx e2e backoffice-e2e` contra o painel do Floci passou em 331 de 334 testes (21,5 min). Falharam `access-people.spec.ts:100`, `board.spec.ts:120` e `process-form-builder.spec.ts:109`, todos ao abrir a página e antes do primeiro passo: o servidor respondeu 200 e a tela ficou em "Carregando suas permissões…". Na primeira falha, a espera foi de quase 30 segundos.
+- **Opções**: 1) repetir só os três arquivos, uma vez, e investigar a causa no log; ganha: segue a regra de carga e não esconde a falha; perde: não prova a rodada inteira verde de uma vez. 2) repetir a suíte inteira; perde: 21 minutos sem informação nova, e a regra proíbe. 3) ligar novas tentativas no Playwright local; perde: esconde a falha em vez de explicá-la.
+- **Escolhida**: 1. Os três arquivos passaram (28 testes em 3,2 min).
+- **Por quê**: as falhas estão em três áreas, duas delas sem código desta entrega, e na abertura da página, que é a mesma nos 334 testes.
+- **O que foi descartado**: a carga (a repetição passou com carga entre 13 e 15, contra 6 a 8 na rodada inteira); a mudança da rede do host quando um contêiner sobe, que coincidia com os três horários (98 contêineres durante 40 aberturas não cancelaram nenhum pedido); e as exceções do proxy do Floci (21 na rodada, nenhuma nos três horários).
+- **Limite**: a causa segue desconhecida. O Playwright só grava o rastro na primeira nova tentativa, e a execução local não tem nova tentativa, então a falha não deixou os pedidos de rede. Gravar o rastro das falhas também na máquina vai para o fechamento, como proposta.
+- **Fonte**: saída da rodada inteira e da repetição, `error-context.md` dos três testes, log do painel e do Floci e `journalctl` do host entre 21:07 e 21:52.
+
+### 12.9 (22/12 22:20): como provar o foco depois de desfazer
+
+- **Questão**: o foco que volta ao formulário e a chave durante a digitação só tinham teste no jsdom, que não move o foco como o navegador.
+- **Opções**: 1) conferir uma vez no navegador, com login e serviços reais; ganha: a tela inteira de verdade; perde: não fica registrado, e o serviço de processos respondia fora do prazo, com outra sessão usando a máquina (duas tentativas pararam aí). 2) escrever os casos no e2e, com Chromium e teclado reais e os serviços simulados; ganha: fica como teste permanente e não depende da carga dos serviços; perde: cerca de 20 segundos a mais no e2e.
+- **Escolhida**: 2, com quatro casos novos em `process-form-builder.spec.ts`: botão "Desfazer" que se desliga, atalho que tira o campo com o foco, prévia aberta e nome digitado que passaria pela chave de outro campo.
+- **Por quê**: o que está em dúvida é o comportamento da tela no navegador, e não o dos serviços.
+- **Resultado**: 16 testes do arquivo verdes em 1,7 min. Cobertura dos 29 arquivos de produção alterados, só com os testes de `processos`: 98,8% das linhas e 96,4% dos ramos.
+- **Fonte**: saída do e2e e do lcov da rodada; parecer da revisão final do plano.
+
+### 12.9 (22/12 22:43): como dividir os commits
+
+- **Opções**: 1) quatro commits: modelo, telas, e2e e documentos, como proposto na pergunta ao mantenedor; ganha: o modelo revisado à parte; perde: o commit do modelo não compila sozinho, porque tira `addStepField` e `removeStepField` do arquivo que os comandos do editor ainda importam. 2) três commits: painel, e2e e documentos; ganha: cada commit compila, o que importa no merge por rebase, que leva todos para a `main`; perde: um commit maior.
+- **Escolhida**: 2.
+- **Fonte**: `git diff` de `model/step-fields.ts` e `step-field-commands.ts`.
