@@ -29,6 +29,7 @@ dependencies {
   implementation project(':board-core')
   implementation project(':board-persistence')
   implementation project(':rest-errors')
+  implementation project(':rest-files')
   implementation project(':process-cel')
   implementation 'io.quarkus:quarkus-oidc'
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb-enhanced'

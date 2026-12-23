@@ -1,9 +1,8 @@
 package dev.processplatform.board.adapters.in.rest;
 
-import java.util.Base64;
-
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
+import dev.processplatform.rest.files.Base64Content;
 import dev.processplatform.board.core.BoardError;
 import dev.processplatform.board.core.domain.model.Attachment;
 import jakarta.validation.constraints.NotBlank;
@@ -22,11 +21,7 @@ public record AttachmentFileRequest(
         description = "O conteúdo do arquivo em base64") String content) {
 
   byte[] bytes() {
-    try {
-      return Base64.getDecoder().decode(content);
-    } catch (IllegalArgumentException notBase64) {
-      throw BoardError
-          .invalidInput("O conteúdo do anexo precisa estar em base64");
-    }
+    return Base64Content.decode(content).orElseThrow(() -> BoardError
+        .invalidInput("O conteúdo do anexo precisa estar em base64"));
   }
 }

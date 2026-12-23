@@ -8,6 +8,7 @@ import org.jboss.resteasy.reactive.RestHeader;
 import org.jboss.resteasy.reactive.RestPath;
 import org.jboss.resteasy.reactive.RestResponse;
 
+import dev.processplatform.rest.files.FileDownloads;
 import dev.processplatform.board.core.application.service.AttachFile;
 import dev.processplatform.board.core.application.service.AttachLink;
 import dev.processplatform.board.core.application.service.CardTarget;
@@ -59,9 +60,6 @@ import jakarta.ws.rs.core.MediaType;
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class CardAttachmentsResource {
-
-  static final String NO_SNIFFING = "X-Content-Type-Options";
-  static final String NO_STORE = "no-store";
 
   private final ListAttachments listAttachments;
   private final AttachFile attachFile;
@@ -233,11 +231,7 @@ public class CardAttachmentsResource {
 
   private static RestResponse<byte[]> file(
       DownloadAttachment.Download download) {
-    return RestResponse.ResponseBuilder.ok(download.content().bytes())
-        .type(MediaType.APPLICATION_OCTET_STREAM_TYPE)
-        .header(HttpHeaders.CONTENT_DISPOSITION,
-            ContentDisposition.attachment(download.attachment().name()))
-        .header(NO_SNIFFING, "nosniff")
-        .header(HttpHeaders.CACHE_CONTROL, NO_STORE).build();
+    return FileDownloads.attachment(download.attachment().name(),
+        download.content().bytes());
   }
 }

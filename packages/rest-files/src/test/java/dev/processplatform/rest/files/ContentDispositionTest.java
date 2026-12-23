@@ -1,4 +1,4 @@
-package dev.processplatform.board.adapters.in.rest;
+package dev.processplatform.rest.files;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

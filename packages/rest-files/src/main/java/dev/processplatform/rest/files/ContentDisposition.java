@@ -1,4 +1,4 @@
-package dev.processplatform.board.adapters.in.rest;
+package dev.processplatform.rest.files;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
