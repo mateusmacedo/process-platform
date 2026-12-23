@@ -17,6 +17,7 @@ import dev.processplatform.board.core.application.service.RunAutomations;
 import dev.processplatform.board.core.domain.model.CardId;
 import dev.processplatform.board.core.domain.model.IdempotencyKey;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.outbox.LogContext;
 import dev.processplatform.outbox.StreamChanges;
 import dev.processplatform.outbox.StreamRecord;
 import io.smallrye.mutiny.Uni;
@@ -155,12 +156,14 @@ public class OutboxFacts implements StreamChanges {
     }
     String column = command.get().column().value();
     return admitCapacityWaits.execute(command.get())
-        .invoke(handling -> admissionLogged(fact, column, handling))
+        .invoke(handling -> loggedWithKeysOf(fact,
+            () -> admissionLogged(fact, column, handling)))
         .onFailure(OutboxFacts::isDispute).recoverWithItem(dispute -> {
-          LOG.warnf("Capacity admission disputed; the reconciler retries"
-              + " sequenceNumber=%s eventId=%s columnId=%s code=%s",
+          loggedWithKeysOf(fact, () -> LOG.warnf(
+              "Capacity admission disputed; the reconciler retries"
+                  + " sequenceNumber=%s eventId=%s columnId=%s code=%s",
               change.sequenceNumber(), fact.eventId(), column,
-              ((BoardError) dispute).code().value());
+              ((BoardError) dispute).code().value()));
           return null;
         }).replaceWithVoid();
   }
@@ -180,8 +183,10 @@ public class OutboxFacts implements StreamChanges {
         Optional.of(new CardId(fact.aggregateId())));
     return runAutomations.execute(new RunAutomations.Command(
         new WorkspaceId(fact.workspaceId()), Optional.empty(), trigger))
-        .invoke(runs -> LOG.infof("Automations ran eventId=%s type=%s"
-            + " executions=%d", fact.eventId(), fact.type(), runs.size()))
+        .invoke(runs -> loggedWithKeysOf(fact,
+            () -> LOG.infof("Automations ran eventId=%s type=%s"
+                + " executions=%d", fact.eventId(), fact.type(),
+                runs.size())))
         .replaceWithVoid();
   }
 
@@ -211,6 +216,17 @@ public class OutboxFacts implements StreamChanges {
   private static boolean isDispute(Throwable failure) {
     return failure instanceof BoardError error
         && DISPUTES.contains(error.code());
+  }
+
+  /**
+   * WHY: a linha do resultado sai na continuação do cliente assíncrono, em outra
+   * thread, onde as chaves que o lote pôs no MDC não chegam.
+   */
+  private static void loggedWithKeysOf(OutboxFact fact, Runnable line) {
+    try (LogContext scope = LogContext.open(LogContext.ofMessage(
+        fact.workspaceId(), fact.correlationId(), fact.body()))) {
+      line.run();
+    }
   }
 
   private static void admissionLogged(OutboxFact fact, String column,
