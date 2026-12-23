@@ -11,7 +11,7 @@
       "{projectRoot}/*.tfvars",
       "{projectRoot}/.terraform.lock.hcl",
       "{workspaceRoot}/infra/terraform/modules/observability-stack/*.tf",
-      "{workspaceRoot}/infra/terraform/modules/observability-stack/config/*.yaml",
+      "{workspaceRoot}/infra/terraform/modules/observability-stack/config/*",
       "{workspaceRoot}/infra/terraform/modules/service-route/*.tf",
       "{workspaceRoot}/infra/terraform/modules/ssm-contract/*.tf",
       {

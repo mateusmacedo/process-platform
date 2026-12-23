@@ -37,6 +37,7 @@ variable "images" {
   type = object({
     collector = string
     tempo     = string
+    loki      = string
     grafana   = string
   })
 }
@@ -106,6 +107,44 @@ variable "tempo_memory" {
 }
 
 # NOTE: o Grafana chega a 444 MiB nos primeiros minutos (prova da #117).
+variable "loki_memory" {
+  description = "Teto do container do Loki, em MiB."
+  type        = number
+  default     = 256
+}
+
+variable "log_group_prefixes" {
+  description = "Grupos de log que o Collector lê, um prefixo por nome curto. Cada entrada vira um receiver."
+  type        = map(string)
+  default = {
+    lambda          = "/aws/lambda/"
+    backoffice_bff  = "/ecs/backoffice-bff"
+    run_worker      = "/ecs/run-worker"
+    activity_worker = "/ecs/activity-worker"
+  }
+
+  validation {
+    condition     = length(var.log_group_prefixes) > 0 && alltrue([for name in keys(var.log_group_prefixes) : can(regex("^[a-z0-9_]+$", name))])
+    error_message = "Informe ao menos um prefixo, com nome em minúsculas, dígitos e sublinhado."
+  }
+
+  validation {
+    condition = alltrue([
+      for prefix in values(var.log_group_prefixes) : !anytrue([
+        for component in ["otel-collector", "tempo", "loki", "grafana"] :
+        startswith("/ecs/${component}", prefix) || startswith(prefix, "/ecs/${component}")
+      ])
+    ])
+    error_message = "Um prefixo não pode alcançar os grupos da própria pilha: o Collector leria o que ele mesmo gera."
+  }
+}
+
+variable "aws_endpoint_url" {
+  description = "Endereço da API da AWS para o Collector, com credenciais fictícias; só para o emulador local. Nulo usa a AWS."
+  type        = string
+  default     = null
+}
+
 variable "grafana_memory" {
   description = "Teto do container do Grafana, em MiB."
   type        = number

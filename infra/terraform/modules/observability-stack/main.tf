@@ -1,4 +1,4 @@
-# Pilha local de observabilidade (ADR 0051): Collector, Tempo e Grafana, um
+# Pilha local de observabilidade (ADR 0051): Collector, Tempo, Loki e Grafana, um
 # serviço ECS por componente, com as imagens oficiais sem modificação.
 
 data "aws_region" "current" {}
@@ -8,7 +8,7 @@ data "aws_caller_identity" "current" {}
 data "aws_partition" "current" {}
 
 locals {
-  components = toset(["otel-collector", "tempo", "grafana"])
+  components = toset(["otel-collector", "tempo", "loki", "grafana"])
 
   hosts = { for name in local.components : name => "${name}.${var.service_discovery_namespace.name}" }
 
@@ -18,6 +18,7 @@ locals {
   ports = {
     "otel-collector" = [4318, 13133]
     "tempo"          = [3200, 4318]
+    "loki"           = [3100]
     "grafana"        = [3000]
   }
 
@@ -38,20 +39,37 @@ locals {
     ]
   }
 
+  log_sources_config = templatefile("${path.module}/config/log-sources.yaml.tftpl", {
+    sources = var.log_group_prefixes
+    region  = data.aws_region.current.region
+  })
+
+  # WORKAROUND(floci-2.6.0): o receiver fala com o Floci por endereço e
+  # credenciais fictícias; com `aws_endpoint_url` nulo, usa a AWS e a role.
+  collector_endpoint_environment = var.aws_endpoint_url == null ? [] : [
+    { name = "AWS_ENDPOINT_URL", value = var.aws_endpoint_url },
+    { name = "AWS_ACCESS_KEY_ID", value = "test" },
+    { name = "AWS_SECRET_ACCESS_KEY", value = "test" },
+  ]
+
+  log_group_arn_prefix = "arn:${data.aws_partition.current.partition}:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:"
+
   collector_containers = [{
     name         = "otel-collector"
     image        = var.images.collector
     essential    = true
     memory       = var.collector_memory.container
-    command      = ["--config=env:OTEL_CONFIG"]
+    command      = ["--config=env:OTEL_CONFIG", "--config=env:LOG_SOURCES_CONFIG"]
     portMappings = local.port_mappings["otel-collector"]
-    environment = [
+    environment = concat([
       { name = "OTEL_CONFIG", value = file("${path.module}/config/collector.yaml") },
+      { name = "LOG_SOURCES_CONFIG", value = local.log_sources_config },
+      { name = "LOKI_OTLP_ENDPOINT", value = "http://${local.hosts["loki"]}:3100/otlp" },
       { name = "TEMPO_OTLP_ENDPOINT", value = "http://${local.hosts["tempo"]}:4318" },
       { name = "TRACE_SAMPLING_PERCENTAGE", value = tostring(var.trace_sampling_percentage) },
       { name = "MEMORY_LIMIT_MIB", value = tostring(var.collector_memory.limit) },
       { name = "MEMORY_SPIKE_LIMIT_MIB", value = tostring(var.collector_memory.spike) },
-    ]
+    ], local.collector_endpoint_environment)
     logConfiguration = local.log_configuration["otel-collector"]
   }]
 
@@ -85,6 +103,37 @@ locals {
     },
   ]
 
+  # WHY: a imagem do Loki também não tem shell; o mesmo gravador do Tempo.
+  loki_containers = [
+    {
+      name        = "config"
+      image       = var.images.grafana
+      essential   = false
+      memory      = 128
+      entryPoint  = ["/bin/sh", "-c"]
+      command     = ["printf '%s' \"$LOKI_CONFIG\" > /var/lib/grafana/loki.yaml"]
+      environment = [{ name = "LOKI_CONFIG", value = file("${path.module}/config/loki.yaml") }]
+      mountPoints = [{ sourceVolume = "config", containerPath = "/var/lib/grafana" }]
+
+      logConfiguration = local.log_configuration["loki"]
+    },
+    {
+      name         = "loki"
+      image        = var.images.loki
+      essential    = true
+      memory       = var.loki_memory
+      command      = ["-config.file=/config/loki.yaml"]
+      dependsOn    = [{ containerName = "config", condition = "SUCCESS" }]
+      portMappings = local.port_mappings["loki"]
+      mountPoints  = [{ sourceVolume = "config", containerPath = "/config", readOnly = true }]
+
+      logConfiguration = local.log_configuration["loki"]
+    },
+  ]
+
+  # NOTE: no provisionamento, o Grafana lê `$$` como `$` literal.
+  grafana_dollar = "$$"
+
   grafana_datasources = yamlencode({
     apiVersion = 1
     datasources = [{
@@ -93,11 +142,36 @@ locals {
       type   = "tempo"
       access = "proxy"
       url    = "http://${local.hosts["tempo"]}:3200"
+      jsonData = {
+        tracesToLogsV2 = {
+          datasourceUid      = "loki"
+          spanStartTimeShift = "-5m"
+          spanEndTimeShift   = "5m"
+          customQuery        = true
+          query              = "{service_name=~\".+\"} |= \"${local.grafana_dollar}{__trace.traceId}\""
+        }
+      }
+      }, {
+      name   = "Loki"
+      uid    = "loki"
+      type   = "loki"
+      access = "proxy"
+      url    = "http://${local.hosts["loki"]}:3100"
+      jsonData = {
+        derivedFields = [{
+          name          = "traceId"
+          matcherRegex  = "\"traceId\"\\s*:\\s*\"(\\w+)\""
+          datasourceUid = "tempo"
+          url           = "${local.grafana_dollar}{__value.raw}"
+        }]
+      }
     }]
   })
 
   grafana_environment = {
     DATASOURCES                           = local.grafana_datasources
+    DASHBOARD_PROVIDERS                   = file("${path.module}/config/grafana-dashboards.yaml")
+    LOGS_DASHBOARD                        = file("${path.module}/config/grafana-dashboard-logs.json")
     GF_PATHS_PROVISIONING                 = "/tmp/provisioning"
     GF_SERVER_ROOT_URL                    = var.grafana_root_url
     GF_SERVER_SERVE_FROM_SUB_PATH         = "true"
@@ -111,13 +185,21 @@ locals {
     GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES = "false"
   }
 
+  grafana_start = join(" && ", [
+    "mkdir -p /tmp/provisioning/datasources /tmp/provisioning/dashboards /tmp/provisioning/dashboards-json",
+    "printf '%s' \"$DATASOURCES\" > /tmp/provisioning/datasources/datasources.yaml",
+    "printf '%s' \"$DASHBOARD_PROVIDERS\" > /tmp/provisioning/dashboards/providers.yaml",
+    "printf '%s' \"$LOGS_DASHBOARD\" > /tmp/provisioning/dashboards-json/logs.json",
+    "exec /run.sh",
+  ])
+
   grafana_containers = [{
     name         = local.grafana_target
     image        = var.images.grafana
     essential    = true
     memory       = var.grafana_memory
     entryPoint   = ["/bin/sh", "-c"]
-    command      = ["mkdir -p /tmp/provisioning/datasources && printf '%s' \"$DATASOURCES\" > /tmp/provisioning/datasources/datasources.yaml && exec /run.sh"]
+    command      = [local.grafana_start]
     portMappings = local.port_mappings["grafana"]
     environment  = [for name, value in local.grafana_environment : { name = name, value = value }]
     secrets = [{
@@ -143,6 +225,12 @@ locals {
     "tempo" = {
       containers  = local.tempo_containers
       memory      = var.tempo_memory + 128
+      launch_type = "EC2"
+      volumes     = ["config"]
+    }
+    "loki" = {
+      containers  = local.loki_containers
+      memory      = var.loki_memory + 128
       launch_type = "EC2"
       volumes     = ["config"]
     }
@@ -253,7 +341,8 @@ resource "aws_iam_role_policy" "execution" {
   policy = data.aws_iam_policy_document.execution[each.key].json
 }
 
-# NOTE: nenhum componente chama API da AWS; a role da tarefa não tem política.
+# NOTE: só o Collector chama a API da AWS, para ler os grupos de log dos
+# serviços; os demais componentes têm a role da tarefa sem política.
 resource "aws_iam_role" "task" {
   for_each = local.components
 
@@ -261,6 +350,26 @@ resource "aws_iam_role" "task" {
   assume_role_policy = data.aws_iam_policy_document.assume_ecs_tasks.json
 
   tags = var.tags
+}
+
+data "aws_iam_policy_document" "collector_logs" {
+  statement {
+    sid       = "DiscoverLogGroups"
+    actions   = ["logs:DescribeLogGroups"]
+    resources = ["${local.log_group_arn_prefix}*"]
+  }
+
+  statement {
+    sid       = "ReadServiceLogs"
+    actions   = ["logs:FilterLogEvents"]
+    resources = [for prefix in values(var.log_group_prefixes) : "${local.log_group_arn_prefix}${prefix}*"]
+  }
+}
+
+resource "aws_iam_role_policy" "collector_logs" {
+  name   = "read-service-logs"
+  role   = aws_iam_role.task["otel-collector"].id
+  policy = data.aws_iam_policy_document.collector_logs.json
 }
 
 resource "aws_cloudwatch_log_group" "this" {
@@ -273,7 +382,8 @@ resource "aws_cloudwatch_log_group" "this" {
 }
 
 # NOTE: nenhum `user` na definição: as três imagens oficiais já partem sem root
-# (10001 no Collector e no Tempo, 472 no Grafana).
+# (10001 no Collector, no Tempo e no
+# Loki, 472 no Grafana).
 resource "aws_ecs_task_definition" "this" {
   for_each = local.tasks
 

@@ -20,6 +20,8 @@ locals {
     "otel-collector/ecr-repository/arn",
     "tempo/ecr-repository/url",
     "tempo/ecr-repository/arn",
+    "loki/ecr-repository/url",
+    "loki/ecr-repository/arn",
     "grafana/ecr-repository/url",
     "grafana/ecr-repository/arn",
   ])
@@ -61,6 +63,7 @@ locals {
   images = {
     "otel-collector" = var.collector_image
     "tempo"          = var.tempo_image
+    "loki"           = var.loki_image
     "grafana"        = var.grafana_image
   }
 
@@ -88,6 +91,7 @@ module "observability" {
   images = {
     collector = local.mirrored["otel-collector"]
     tempo     = local.mirrored["tempo"]
+    loki      = local.mirrored["loki"]
     grafana   = local.mirrored["grafana"]
   }
   ecr_repository_arns = [for name in keys(local.images) : local.contract["${name}/ecr-repository/arn"]]
@@ -99,6 +103,7 @@ module "observability" {
 
   grafana_root_url          = var.grafana_root_url
   trace_sampling_percentage = var.trace_sampling_percentage
+  aws_endpoint_url          = var.collector_aws_endpoint_url
 }
 
 # NOTE: nenhum serviço pode depender deste endereço para subir: a pilha é

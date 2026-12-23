@@ -10,7 +10,7 @@ public_subnets = {
 # o espelho da imagem do Node que roda o painel em desenvolvimento, que o env
 # backoffice usa com o backoffice-bff (ADR 0050); otel-collector, tempo e
 # grafana, o espelho das imagens da pilha do env observability (ADR 0051).
-container_services = ["run-worker", "activity-worker", "temporal-server", "temporal-admin-tools", "backoffice-bff", "backoffice-dev", "otel-collector", "tempo", "grafana"]
+container_services = ["run-worker", "activity-worker", "temporal-server", "temporal-admin-tools", "backoffice-bff", "backoffice-dev", "otel-collector", "tempo", "loki", "grafana"]
 
 # Estágio 3 (EKS): TF_VAR_enable_eks=true no apply da plataforma.
 enable_eks = false

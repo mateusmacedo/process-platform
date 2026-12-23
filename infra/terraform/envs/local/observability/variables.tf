@@ -47,6 +47,16 @@ variable "tempo_image" {
   }
 }
 
+variable "loki_image" {
+  description = "Imagem oficial do Loki, fixada por <imagem>:<tag>@sha256:<digest>; a tarefa usa o espelho dela no ECR do Floci, com a mesma tag."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z0-9./_-]+:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}$", var.loki_image))
+    error_message = "Use <imagem>:<tag>@sha256:<digest>."
+  }
+}
+
 variable "grafana_image" {
   description = "Imagem oficial do Grafana, fixada por <imagem>:<tag>@sha256:<digest>; a tarefa usa o espelho dela no ECR do Floci, com a mesma tag."
   type        = string
@@ -55,4 +65,12 @@ variable "grafana_image" {
     condition     = can(regex("^[a-z0-9./_-]+:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}$", var.grafana_image))
     error_message = "Use <imagem>:<tag>@sha256:<digest>."
   }
+}
+
+# WORKAROUND(floci-2.6.0): o Collector lê o CloudWatch do Floci pelo nome dele na
+# rede dos containers; nulo desliga o contorno.
+variable "collector_aws_endpoint_url" {
+  description = "Endereço da API da AWS visto pelo Collector; nulo usa a AWS e a role da tarefa."
+  type        = string
+  default     = "http://floci:4566"
 }

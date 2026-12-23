@@ -1,0 +1,106 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "cloudwatch.log.group.name",
+            "value": {
+              "stringValue": "/aws/lambda/smoke-observabilidade-local-handler"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "logRecords": [
+            {
+              "timeUnixNano": "__START_NANOS__",
+              "body": {
+                "stringValue": "{\"time\":\"2026-01-01T00:00:00Z\",\"level\":\"WARN\",\"loggerName\":\"io.quarkus.oidc.runtime.OidcProvider\",\"message\":\"Verification of the token issued to client painel has failed: Unable to process JOSE object (cause: UnresolvableKeyException): JsonWebSignature{\\\"alg\\\":\\\"RS256\\\",\\\"kid\\\":\\\"k1\\\"}->eyJhbGciOiJSUzI1NiIsImtpZCI6ImsxIn0.eyJMARCA-JWT-CARGA.MARCA-JWT-ASSINATURA.\",\"mdc\":{\"requestId\":\"req-intacto-1\",\"traceId\":\"trace-intacto-1\"}}"
+              }
+            },
+            {
+              "timeUnixNano": "__START_NANOS__",
+              "body": {
+                "stringValue": "{\"level\":\"warn\",\"message\":\"Token verification has failed: JWT (claims->{\\\"sub\\\":\\\"MARCA-CLAIM\\\",\\\"address\\\":{\\\"street\\\":\\\"MARCA-CLAIM-RUA\\\"}}) rejected due to invalid claims.\"}"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "cloudwatch.log.group.name",
+            "value": {
+              "stringValue": "/ecs/backoffice-bff"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "logRecords": [
+            {
+              "timeUnixNano": "__START_NANOS__",
+              "body": {
+                "stringValue": "{\"level\":\"ERROR\",\"msg\":\"falha\",\"requestId\":\"req-intacto-2\",\"traceId\":\"trace-intacto-2\",\"statusCode\":502,\"errorCode\":\"UPSTREAM_INTACTO\",\"headers\":{\"Authorization\":[\"Bearer MARCA-BEARER\"],\"Cookie\":[\"sid=MARCA-COOKIE; outro=MARCA-COOKIE-DOIS\"],\"Set-Cookie\":\"sessao=MARCA-SET-COOKIE; HttpOnly\"}}"
+              }
+            },
+            {
+              "timeUnixNano": "__START_NANOS__",
+              "body": {
+                "stringValue": "{\"level\":\"INFO\",\"msg\":\"troca\",\"access_token\":\"MARCA-ACCESS\",\"refreshToken\":\"MARCA-REFRESH\",\"client_secret\":\"MARCA-SECRET\",\"password\":\"MARCA-SENHA\",\"code\":\"MARCA-CODE\",\"state\":\"abcMARCA-STATE\",\"error\":{\"code\":\"inbound_integration_removal_pending\"}}"
+              }
+            },
+            {
+              "timeUnixNano": "__START_NANOS__",
+              "body": {
+                "stringValue": "{\"level\":\"info\",\"msg\":\"corpo interno\",\"body\":\"{\\\"token\\\":\\\"MARCA-TOKEN-ESCAPADO\\\",\\\"password\\\":\\\"MARCA-SENHA-ESCAPADA\\\",\\\"code\\\":\\\"MARCA-CODE-ESCAPADO\\\"}\"}"
+              }
+            },
+            {
+              "timeUnixNano": "__START_NANOS__",
+              "body": {
+                "stringValue": "GET /callback?code=abc_MARCA-CODE-URL&state=MARCA-STATE-URL HTTP/1.1 code=automation_rule_failed"
+              }
+            },
+            {
+              "timeUnixNano": "__START_NANOS__",
+              "body": {
+                "stringValue": "form grant_type=authorization_code&code=MARCA-CODE-FORM&client_secret=MARCA-SECRET-FORM"
+              }
+            },
+            {
+              "timeUnixNano": "__START_NANOS__",
+              "body": {
+                "stringValue": "password: MARCA-SENHA-TEXTO authorization=MARCA-AUTH-TEXTO token=MARCA-TOKEN-TEXTO"
+              }
+            },
+            {
+              "timeUnixNano": "__START_NANOS__",
+              "body": {
+                "stringValue": "x-amz-security-token: MARCA-AMZ"
+              }
+            },
+            {
+              "timeUnixNano": "__START_NANOS__",
+              "body": {
+                "stringValue": "token solto eyJhbGciOiJSUzI1NiIsImtpZCI6ImsxIn0.eyJMARCA-JWT-CARGA.MARCA-JWT-ASSINATURA"
+              }
+            },
+            {
+              "timeUnixNano": "__START_NANOS__",
+              "body": {
+                "stringValue": "START RequestId: linha-intacta-da-lambda Version: $LATEST"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

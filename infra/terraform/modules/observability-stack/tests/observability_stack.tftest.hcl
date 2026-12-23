@@ -37,6 +37,7 @@ variables {
   images = {
     collector = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-otel-collector:0.160.0"
     tempo     = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-tempo:3.0.0"
+    loki      = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-loki:3.7.7"
     grafana   = "111122223333.dkr.ecr.us-east-1.amazonaws.com/process-platform-grafana:13.2.1"
   }
 
@@ -50,12 +51,12 @@ run "one_service_per_component" {
   command = plan
 
   assert {
-    condition     = toset(keys(aws_ecs_service.this)) == toset(["otel-collector", "tempo", "grafana"])
+    condition     = toset(keys(aws_ecs_service.this)) == toset(["otel-collector", "tempo", "loki", "grafana"])
     error_message = "Um serviço ECS por componente."
   }
 
   assert {
-    condition     = toset([for name, discovery in aws_service_discovery_service.this : discovery.name]) == toset(["otel-collector", "tempo", "grafana"])
+    condition     = toset([for name, discovery in aws_service_discovery_service.this : discovery.name]) == toset(["otel-collector", "tempo", "loki", "grafana"])
     error_message = "Cada componente tem nome no Cloud Map."
   }
 
@@ -69,7 +70,7 @@ run "collector_runs_the_versioned_config_at_info_level" {
   command = plan
 
   assert {
-    condition     = jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[0].command == ["--config=env:OTEL_CONFIG"]
+    condition     = jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[0].command == ["--config=env:OTEL_CONFIG", "--config=env:LOG_SOURCES_CONFIG"]
     error_message = "A configuração chega por variável de ambiente."
   }
 
@@ -174,4 +175,71 @@ run "rejects_small_grafana" {
   }
 
   expect_failures = [var.grafana_memory]
+}
+
+run "collector_reads_only_the_service_log_groups" {
+  command = plan
+
+  assert {
+    condition     = toset(flatten([for statement in data.aws_iam_policy_document.collector_logs.statement : statement.actions])) == toset(["logs:DescribeLogGroups", "logs:FilterLogEvents"])
+    error_message = "A role do Collector só lista e lê log."
+  }
+
+  assert {
+    condition = toset(data.aws_iam_policy_document.collector_logs.statement[1].resources) == toset([
+      "arn:aws:logs:us-east-1:111122223333:log-group:/aws/lambda/*",
+      "arn:aws:logs:us-east-1:111122223333:log-group:/ecs/backoffice-bff*",
+      "arn:aws:logs:us-east-1:111122223333:log-group:/ecs/run-worker*",
+      "arn:aws:logs:us-east-1:111122223333:log-group:/ecs/activity-worker*",
+    ])
+    error_message = "A leitura vale só para os grupos dos serviços."
+  }
+
+  assert {
+    condition     = !contains([for variable in jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[0].environment : variable.name], "AWS_ENDPOINT_URL")
+    error_message = "Sem a variável, o Collector não recebe endereço nem credencial fixa."
+  }
+
+  assert {
+    condition = alltrue([
+      for prefix in ["/aws/lambda/", "/ecs/backoffice-bff", "/ecs/run-worker", "/ecs/activity-worker"] :
+      strcontains({ for variable in jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[0].environment : variable.name => variable.value }["LOG_SOURCES_CONFIG"], "prefix: ${prefix}")
+    ])
+    error_message = "Falta um receiver para um dos prefixos."
+  }
+}
+
+run "floci_endpoint_is_opt_in" {
+  command = plan
+
+  variables {
+    aws_endpoint_url = "http://floci:4566"
+  }
+
+  assert {
+    condition     = { for variable in jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[0].environment : variable.name => variable.value }["AWS_ENDPOINT_URL"] == "http://floci:4566"
+    error_message = "O endereço do emulador não chegou ao Collector."
+  }
+}
+
+run "grafana_links_logs_and_traces" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for text in ["{__value.raw}", "{__trace.traceId}"] :
+      strcontains({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["DATASOURCES"], format("%s%s", "$$", text))
+    ])
+    error_message = "A variável do link precisa chegar ao provisionamento com o cifrão dobrado."
+  }
+}
+
+run "rejects_a_prefix_that_reaches_the_stack_itself" {
+  command = plan
+
+  variables {
+    log_group_prefixes = { all_ecs = "/ecs/" }
+  }
+
+  expect_failures = [var.log_group_prefixes]
 }

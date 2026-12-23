@@ -86,9 +86,52 @@ processors:
 
   batch: {}
 
+  # NOTE: o nome do serviço sai do grupo, `/aws/lambda/<serviço>-<stage>-<função>`
+  # ou `/ecs/<serviço>`.
+  transform/log_service:
+    error_mode: ignore
+    log_statements:
+      - statements:
+          - set(resource.attributes["service.name"], resource.attributes["cloudwatch.log.group.name"]) where resource.attributes["cloudwatch.log.group.name"] != nil
+          - replace_pattern(resource.attributes["service.name"], "^/aws/lambda/(.+?)-(?:local|dev|homolog|prod)-.*$", "$$1")
+          - replace_pattern(resource.attributes["service.name"], "^/ecs/", "")
+
+  # WHY: o corpo é texto livre e pode trazer credencial (o OidcProvider imprime o
+  # detalhe do token recusado); um erro aqui recusa o lote em vez de deixar o
+  # dado passar.
+  # NOTE: `code` também é o código de erro estável dos serviços, só com minúsculas
+  # e sublinhado; esse passa, e o que tem qualquer outro caractere é cortado.
+  transform/log_scrub:
+    error_mode: propagate
+    log_statements:
+      - statements:
+          - 'replace_pattern(log.body.string, "(?i)\\bbearer\\s+[A-Za-z0-9._~+/=-]+", "Bearer [redacted]")'
+          - 'replace_pattern(log.body.string, "eyJ[A-Za-z0-9_-]{8,}(?:\\.[A-Za-z0-9_-]*)*", "[redacted]")'
+          - 'replace_pattern(log.body.string, "claims->\\{[^{}]*(?:\\{[^{}]*\\}[^{}]*)*\\}", "claims->{[redacted]}")'
+          - 'replace_pattern(log.body.string, "(?i)(\\b(?:set-)?cookie(?:\\\\*\")?\\s*[:=]\\s*\\[?\\s*(?:\\\\*\")?)[^\"\\\\\\r\\n\\[\\]]+", "$$1[redacted]")'
+          - 'replace_pattern(log.body.string, "(?i)([A-Za-z0-9_-]*(?:token|password|passwd|secret|authorization|cookie)[A-Za-z0-9_-]*(?:\\\\*\")?\\s*[:=]\\s*\\[?\\s*(?:\\\\*\"))[^\"\\\\]+", "$$1[redacted]")'
+          - 'replace_pattern(log.body.string, "(?i)([A-Za-z0-9_-]*(?:token|password|passwd|secret|authorization|cookie)[A-Za-z0-9_-]*(?:\\s*=\\s*|:\\s+))[^\\s,;&}\\]\\[\"\\\\]+", "$$1[redacted]")'
+          - 'replace_pattern(log.body.string, "((?i:\\b(?:code|state)\\s*=\\s*))[a-z_]*[^a-z_\\s,;&}\"\\\\#][^\\s,;&}\"\\\\#]*", "$$1[redacted]")'
+          - 'replace_pattern(log.body.string, "((?i:(?:\\\\*\")(?:code|state)(?:\\\\*\")\\s*:\\s*(?:\\\\*\")))[a-z_]*[^a-z_\"\\\\][^\"\\\\]*", "$$1[redacted]")'
+
+  # NOTE: roda depois da limpeza e ignora erro: linha que não é JSON segue sem
+  # nível, porque um lote recusado seria relido a cada ciclo.
+  transform/log_level:
+    error_mode: ignore
+    log_statements:
+      - statements:
+          - 'set(log.cache, ParseJSON(log.body.string)) where IsMatch(log.body.string, "^\\s*[{]")'
+          - 'set(log.attributes["level"], ConvertCase(log.cache["level"], "upper")) where IsMatch(log.cache["level"], "(?i)^(trace|debug|info|warn|error|fatal)$")'
+
+  # NOTE: o Loki só faz rótulo de atributo de recurso.
+  groupbyattrs/level:
+    keys: [level]
+
 exporters:
   otlp_http:
     endpoint: ${env:TEMPO_OTLP_ENDPOINT}
+  otlp_http/loki:
+    endpoint: ${env:LOKI_OTLP_ENDPOINT}
 
 service:
   telemetry:
@@ -106,3 +149,15 @@ service:
         - redaction
         - batch
       exporters: [otlp_http]
+    # NOTE: os receivers de log chegam num segundo arquivo, gerado de
+    # log-sources.yaml.tftpl, que troca a lista abaixo.
+    logs:
+      receivers: [otlp]
+      processors:
+        - memory_limiter
+        - transform/log_service
+        - transform/log_scrub
+        - transform/log_level
+        - groupbyattrs/level
+        - batch
+      exporters: [otlp_http/loki]

@@ -21,8 +21,10 @@ pinned_image() {
 
 collector_image="$(pinned_image collector_image)"
 tempo_image="$(pinned_image tempo_image)"
+loki_image="$(pinned_image loki_image)"
 grafana_image="$(pinned_image grafana_image)"
 
 bash "${repo_root}/tools/container/image.sh" mirror-floci otel-collector "${collector_image}"
 bash "${repo_root}/tools/container/image.sh" mirror-floci tempo "${tempo_image}"
+bash "${repo_root}/tools/container/image.sh" mirror-floci loki "${loki_image}"
 bash "${repo_root}/tools/container/image.sh" mirror-floci grafana "${grafana_image}"
