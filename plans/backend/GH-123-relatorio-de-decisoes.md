@@ -155,3 +155,10 @@ Plano: [GH-123-traces-outras-apis.md](./GH-123-traces-outras-apis.md). As decis�
 - **Opções**: 1) montar já sobre a ponta do #139: ganha: conflitos resolvidos e locks regenerados uma vez só; perde: se o #139 mudar, a pilha é movida de novo; 2) esperar o merge do #139: ganha: base definitiva; perde: o tempo da esteira dele parado; 3) ficar sobre a `main` atual: repete os conflitos e os locks depois do merge.
 - **Escolhida**: 1. O PR só é enviado depois que o #139 estiver na `main`, para não levar os commits dele.
 - **Conflitos resolvidos**: `build.gradle` do `board` e índice dos ADRs com os dois lados; `README.md` do `task` com as variáveis das duas entregas; locks do `task` com os da base, para regenerar; e o total de exemplos dos contratos, 257 mais 21, que dá 278.
+
+### Quando enviar a entrega única (23/12/2026, 14:30)
+
+- **Questão**: o #139 reprovou em `E2E` e em `Análise` e vai repetir a esteira. A decisão anterior mandava esperar o merge dele para enviar.
+- **Opções**: 1) enviar já, em rascunho, sobre a ponta do #139: ganha: as falhas desta entrega aparecem enquanto o #139 é corrigido; perde: a esteira roda de novo depois do rebase, e as falhas do #139 aparecem aqui também; 2) esperar o merge: ganha: uma esteira só; perde: de 15 a 20 minutos parados, ou mais.
+- **Escolhida**: 1, no lugar da anterior. O rebase para a `main` continua obrigatório antes do merge, e os commits do #139 somem do PR quando ele entrar.
+- **Checagem local única**: formatação, instruções, `sync:check`, `lint` e `typecheck` passaram de primeira. A compilação achou dois erros, corrigidos juntos: o `CallerTrace` do `run-worker` e o teste de mensagens do `task-consumer`, que não conhecia o motor de expressões da #113.
