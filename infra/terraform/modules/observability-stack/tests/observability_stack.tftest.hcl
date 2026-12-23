@@ -249,8 +249,8 @@ run "loki_keeps_writing_while_the_disk_has_room" {
   command = plan
 
   assert {
-    condition     = yamldecode({ for variable in jsondecode(aws_ecs_task_definition.this["loki"].container_definitions)[0].environment : variable.name => variable.value }["LOKI_CONFIG"]).ingester.wal.disk_full_threshold == 0.95
-    error_message = "O Loki precisa gravar até o disco da máquina ficar sem espaço para o usuário."
+    condition     = yamldecode({ for variable in jsondecode(aws_ecs_task_definition.this["loki"].container_definitions)[0].environment : variable.name => variable.value }["LOKI_CONFIG"]).ingester.wal.disk_full_threshold == 0.93
+    error_message = "O Loki precisa gravar com o disco acima de 90% e parar antes de ele acabar para o usuário, em 95%."
   }
 }
 
