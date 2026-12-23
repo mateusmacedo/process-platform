@@ -10,6 +10,12 @@ import {
   startLinkedProcess,
 } from './support/card-process-screen';
 import {
+  closeFormBuilder,
+  includeButton,
+  includeField,
+  openFormBuilder,
+} from './support/form-builder-screen';
+import {
   connect,
   type DraftNode,
   draftDocument,
@@ -144,12 +150,15 @@ test.describe('processos: para cada', () => {
     const ceiling = panel.getByLabel('Itens ao mesmo tempo');
     await expect(ceiling).toHaveValue('1');
     await ceiling.fill('2');
-    await panel.getByRole('button', { name: 'Adicionar campo' }).click();
-    const fieldType = panel.getByLabel('Tipo do campo Campo 1');
+    const builder = await openFormBuilder(page, 'Para cada');
+    await expect(includeButton(builder, 'Lista de valores')).toHaveCount(0);
+    await includeField(builder, 'Texto curto');
+    const fieldType = builder.getByLabel('Tipo do campo Campo 1');
     await expect(
       fieldType.getByRole('option', { name: 'Lista de valores' }),
     ).toHaveCount(0);
     await fieldType.selectOption({ label: 'Número' });
+    await closeFormBuilder(builder);
     await saveDraft(page);
 
     const draft = processes.draftText(PROCESS_ID);

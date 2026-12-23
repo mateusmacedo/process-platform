@@ -1,14 +1,16 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { dragToArea } from './flow-drag';
-import { openBoard } from './support/board-screen';
-import { seedBinding } from './support/board-setup';
 import {
-  openCardProcess,
-  openStepDecision,
-  startLinkedProcess,
-} from './support/card-process-screen';
-import { EXAMPLE_PROCESS, MAIN_PROCESS_ID } from './support/process-documents';
+  closeFormBuilder,
+  defineField,
+  fieldsSummary,
+  includeField,
+  includeNamedField,
+  openFormBuilder,
+  openPublishedStepDecision,
+  summaryLines,
+} from './support/form-builder-screen';
 import {
   canvas,
   edge,
@@ -17,52 +19,12 @@ import {
   properties,
   selectNode,
 } from './support/process-editor-screen';
-import { publish } from './support/process-workspace-screen';
 import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
 
 /** Distância do canto de cima à esquerda do canvas até o ponto vazio onde a saída é solta. */
 const EMPTY_CORNER = 40;
-
-/** Os campos a preencher no painel do bloco selecionado. */
-function stepFields(page: Page): Locator {
-  return properties(page).getByRole('group', { name: 'Campos a preencher' });
-}
-
-async function addField(page: Page) {
-  await stepFields(page)
-    .getByRole('button', { name: 'Adicionar campo' })
-    .click();
-}
-
-interface FieldParams {
-  readonly page: Page;
-  readonly position: number;
-  readonly name: string;
-  readonly type?: string;
-  readonly required?: boolean;
-}
-
-/** Dá nome, tipo e obrigatoriedade ao campo da posição indicada. */
-async function defineField({
-  page,
-  position,
-  name,
-  type,
-  required = false,
-}: FieldParams) {
-  const fields = stepFields(page);
-  await fields.getByLabel(`Nome do campo ${position}`).fill(name);
-  if (type !== undefined) {
-    await fields.getByLabel(`Tipo do campo ${name}`).selectOption({
-      label: type,
-    });
-  }
-  if (required) {
-    await fields.getByLabel(`Campo ${name} obrigatório`).check();
-  }
-}
 
 /** NOTE: o inserido na conexão segue pela saída favorável, e o nome da conexão traz o parecer. */
 async function expectInsertedFollowsApprovedExit(page: Page) {
@@ -129,46 +91,40 @@ test.describe('editor de processos: campos a preencher', () => {
   }) => {
     await openEditor(page);
     await selectNode(page, 'Primeira etapa');
-    await expect(stepFields(page)).toContainText('Nenhum campo');
+    await expect(fieldsSummary(page)).toContainText('Nenhum campo');
+    const builder = await openFormBuilder(page, 'Primeira etapa');
 
-    await addField(page);
-    await expect(stepFields(page).getByLabel('Nome do campo 1')).toHaveValue(
-      'Campo 1',
-    );
+    await includeField(builder, 'Texto curto');
+    await expect(builder.getByLabel('Nome do campo 1')).toHaveValue('Campo 1');
     await defineField({
-      page,
+      builder,
       position: 1,
       name: 'Valor',
       type: 'Número',
       required: true,
     });
 
-    await addField(page);
-    await defineField({ page, position: 2, name: 'valor' });
-    await expect(stepFields(page)).toContainText(
-      'Já existe um campo com este nome.',
-    );
+    await includeField(builder, 'Texto curto');
+    await defineField({ builder, position: 2, name: 'valor' });
+    await expect(builder).toContainText('Já existe um campo com este nome.');
 
-    await stepFields(page).getByLabel('Nome do campo 2').fill('');
-    await expect(stepFields(page)).toContainText('Dê um nome ao campo.');
+    await builder.getByLabel('Nome do campo 2').fill('');
+    await expect(builder).toContainText('Dê um nome ao campo.');
 
     await defineField({
-      page,
+      builder,
       position: 2,
       name: 'Motivo',
       type: 'Lista de opções',
     });
-    await expect(stepFields(page)).toContainText('Escreva ao menos uma opção.');
+    await expect(builder).toContainText('Escreva ao menos uma opção.');
 
-    await stepFields(page)
-      .getByLabel('Opções do campo Motivo')
-      .fill('Compra\nVenda');
-    await expect(
-      stepFields(page).getByLabel('Campo Valor obrigatório'),
-    ).toBeChecked();
-    await expect(
-      stepFields(page).getByLabel('Campo Motivo obrigatório'),
-    ).not.toBeChecked();
+    await builder.getByLabel('Opções do campo Motivo').fill('Compra\nVenda');
+    await closeFormBuilder(builder);
+    await expect(summaryLines(page)).toHaveText([
+      'Valor (Número, obrigatório)',
+      'Motivo (Lista de opções)',
+    ]);
   });
 
   test('pede na decisão da etapa os campos obrigatórios da versão publicada', async ({
@@ -178,48 +134,22 @@ test.describe('editor de processos: campos a preencher', () => {
   }) => {
     await openEditor(page);
     await selectNode(page, 'Primeira etapa');
-    await addField(page);
-    await defineField({
-      page,
-      position: 1,
-      name: 'Valor',
-      type: 'Número',
-      required: true,
-    });
-    await addField(page);
-    await defineField({
-      page,
-      position: 2,
-      name: 'Motivo',
+    const builder = await openFormBuilder(page, 'Primeira etapa');
+    await includeNamedField({ builder, type: 'Número', name: 'Valor' });
+    await builder.getByLabel('Campo Valor obrigatório').check();
+    await includeNamedField({
+      builder,
       type: 'Lista de opções',
-      required: true,
+      name: 'Motivo',
     });
-    await stepFields(page)
-      .getByLabel('Opções do campo Motivo')
-      .fill('Compra\nVenda');
-    await publish(page, 2);
-    await expect
-      .poll(() => processes.versionNumbers(MAIN_PROCESS_ID))
-      .toEqual([1, 2]);
-    seedBinding({
-      board,
-      binding: {
-        triggerColumnId: 'done',
-        processId: MAIN_PROCESS_ID,
-        processVersion: 2,
-      },
-    });
+    await builder.getByLabel('Campo Motivo obrigatório').check();
+    await builder.getByLabel('Opções do campo Motivo').fill('Compra\nVenda');
+    await closeFormBuilder(builder);
 
-    await openBoard(page);
-    const section = await openCardProcess({ page, cardTitle: 'Item 1' });
-    await startLinkedProcess({
-      section,
-      binding: `${EXAMPLE_PROCESS}, versão 2`,
-    });
-    const dialog = await openStepDecision({
+    const { section, dialog } = await openPublishedStepDecision({
       page,
-      section,
-      stepName: 'Primeira etapa',
+      board,
+      processes,
     });
     await expect(dialog).toContainText('Etapa, na versão 2 do processo.');
     await dialog.getByRole('button', { name: 'Concluir etapa' }).click();
