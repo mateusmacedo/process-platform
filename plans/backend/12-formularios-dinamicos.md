@@ -116,7 +116,7 @@ As regras estão no [ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expresso
   - tarefa, intervenção e simulação: o campo aparece e some enquanto a pessoa preenche, e o que está oculto não é enviado;
   - construtor: "Quando mostrar" nas propriedades do campo, o resumo da regra no cartão, o aviso da regra que deixou de valer e a prévia com a regra funcionando.
   - Pronto quando os quatro formulários têm teste com campo que aparece, some e reaparece com o valor.
-- [ ] 12.15 E2E da regra montada, publicada e respondida, documentação, conferência no navegador contra o Floci e esteira completa.
+- [x] 12.15 E2E da regra montada, publicada e respondida, documentação, conferência no navegador contra o Floci e esteira completa.
 
 ## Parte 3: campos repetíveis ([#114](https://github.com/mateusmacedo/process-platform/issues/114))
 
