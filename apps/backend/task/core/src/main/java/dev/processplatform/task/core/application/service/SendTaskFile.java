@@ -11,6 +11,7 @@ import java.util.UUID;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.domain.model.CommandRequest;
+import dev.processplatform.task.core.domain.model.FileContent;
 import dev.processplatform.task.core.domain.model.FileLocation;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.PersonId;
@@ -40,7 +41,7 @@ public final class SendTaskFile {
       + " usada em outro pedido.";
 
   public record Command(TaskTarget target, String fieldId, String name,
-      byte[] content, CommandRequest request) {
+      FileContent content, CommandRequest request) {
 
     public Command {
       Objects.requireNonNull(target, "target");
@@ -89,7 +90,7 @@ public final class SendTaskFile {
     String mediaType = rules.mediaTypeOf(name)
         .orElseThrow(() -> TaskError.fileTypeNotAccepted(
             "Este campo não aceita este tipo de arquivo."));
-    int size = command.content().length;
+    int size = command.content().size();
     if (size == 0) {
       throw TaskError.invalidInput("O arquivo está vazio.");
     }
@@ -127,9 +128,9 @@ public final class SendTaskFile {
    * WHY: o registro vem antes do conteúdo, e só o pedido dono do registro
    * grava o conteúdo: a mesma chave com outro arquivo não o sobrescreve.
    */
-  private Uni<TaskFile> keep(TaskFile sent, byte[] content) {
-    return recorded(sent).flatMap(record -> contents
-        .store(record.location(), content).replaceWith(record));
+  private Uni<TaskFile> keep(TaskFile sent, FileContent content) {
+    return recorded(sent).flatMap(known -> contents
+        .store(known.location(), content.bytes()).replaceWith(known));
   }
 
   private Uni<TaskFile> recorded(TaskFile sent) {
@@ -137,8 +138,8 @@ public final class SendTaskFile {
         .flatMap(added -> Boolean.TRUE.equals(added)
             ? Uni.createFrom().item(sent)
             : find(sent)))
-        .invoke(record -> {
-          if (!record.requestHash().equals(sent.requestHash())) {
+        .invoke(known -> {
+          if (!known.requestHash().equals(sent.requestHash())) {
             throw TaskError.idempotencyKeyReused(KEY_REUSED);
           }
         });

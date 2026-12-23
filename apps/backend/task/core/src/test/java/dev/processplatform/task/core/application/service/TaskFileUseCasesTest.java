@@ -12,7 +12,6 @@ import static dev.processplatform.task.core.TaskSamples.bySystem;
 import static dev.processplatform.task.core.TaskSamples.complete;
 import static dev.processplatform.task.core.TaskSamples.contractForm;
 import static dev.processplatform.task.core.TaskSamples.openTask;
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -31,6 +30,7 @@ import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.TaskError.Code;
 import dev.processplatform.task.core.domain.model.CommandRequest;
+import dev.processplatform.task.core.domain.model.FileContent;
 import dev.processplatform.task.core.domain.model.FileLocation;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.IdempotencyKey;
@@ -69,7 +69,8 @@ class TaskFileUseCasesTest {
   private static SendTaskFile.Command sending(String field, String name,
       byte[] content, String key) {
     return new SendTaskFile.Command(new TaskTarget(WORKSPACE, TASK), field,
-        name, content, request(key, field + name + content.length));
+        name, new FileContent(content),
+        request(key, field + name + content.length));
   }
 
   private TaskFile sent(String field, String name, String key) {
@@ -244,8 +245,9 @@ class TaskFileUseCasesTest {
       throw new IllegalStateException("fora do ar");
     });
 
+    Map<String, Object> chosen = values(used.id(), null);
     assertThrows(IllegalStateException.class,
-        () -> decided(values(used.id(), null), "k-decide"));
+        () -> decided(chosen, "k-decide"));
     assertEquals(Boolean.TRUE, contents.isKept(used.id()));
   }
 
@@ -260,8 +262,9 @@ class TaskFileUseCasesTest {
       throw new IllegalStateException("fora do ar");
     });
 
+    Map<String, Object> chosen = values(mine.id(), null);
     assertThrows(IllegalStateException.class,
-        () -> decided(values(mine.id(), null), "k-second"));
+        () -> decided(chosen, "k-second"));
 
     assertEquals(Boolean.TRUE, contents.isKept(theirs.id()));
   }
@@ -289,7 +292,7 @@ class TaskFileUseCasesTest {
         download.execute(target, used.id()));
 
     assertEquals("a.pdf", file.name());
-    assertArrayEquals(CONTENT, file.content());
+    assertEquals(new FileContent(CONTENT), file.content());
     assertFails(Code.NOT_FOUND, download.execute(target, pending.id()));
   }
 
@@ -304,7 +307,7 @@ class TaskFileUseCasesTest {
     assertFails(Code.FORBIDDEN, download.execute(target, used.id()));
 
     grants.allow(WORKSPACE, TaskPermission.EXECUTIONS_READ);
-    assertTrue(await(download.execute(target, used.id())).content().length > 0);
+    assertTrue(await(download.execute(target, used.id())).content().size() > 0);
   }
 
   @Test
@@ -325,11 +328,14 @@ class TaskFileUseCasesTest {
   void onlyAFileFieldDeclaresFileRulesAndTheyHaveToBeValid() {
     for (FileRules rules : new FileRules[]{null,
         new FileRules(List.of(), 1), new FileRules(List.of("pdf"), 0)}) {
+      Optional<FileRules> refused = Optional.ofNullable(rules);
       assertThrows(IllegalArgumentException.class,
-          () -> field(FieldType.FILE, Optional.ofNullable(rules)));
+          () -> field(FieldType.FILE, refused));
     }
-    assertThrows(IllegalArgumentException.class, () -> field(FieldType.TEXT,
-        Optional.of(new FileRules(List.of("pdf"), 1))));
+    Optional<FileRules> valid = Optional
+        .of(new FileRules(List.of("pdf"), 1));
+    assertThrows(IllegalArgumentException.class,
+        () -> field(FieldType.TEXT, valid));
   }
 
   private static FormField field(FieldType type, Optional<FileRules> rules) {

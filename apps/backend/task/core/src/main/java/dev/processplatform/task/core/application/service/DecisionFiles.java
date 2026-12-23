@@ -74,7 +74,7 @@ final class DecisionFiles {
       Supplier<Uni<HumanTask>> write) {
     Set<String> used = referencedIds(decided);
     return keep(locationsOf(sent, file -> used.contains(file.id())))
-        .chain(() -> write.get()).call(() -> release(
+        .chain(write::get).call(() -> release(
             locationsOf(sent, file -> !used.contains(file.id()))));
   }
 

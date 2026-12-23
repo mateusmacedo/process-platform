@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import dev.processplatform.process.graph.domain.model.FileReference;
 import dev.processplatform.task.core.TaskError;
+import dev.processplatform.task.core.domain.model.FileContent;
 import dev.processplatform.task.core.domain.model.FileLocation;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.TaskPermission;
@@ -23,7 +24,7 @@ import io.smallrye.mutiny.Uni;
  */
 public final class DownloadTaskFile {
 
-  public record Download(String name, byte[] content) {
+  public record Download(String name, FileContent content) {
   }
 
   private final Grants grants;
@@ -72,6 +73,6 @@ public final class DownloadTaskFile {
         .filter(reference -> reference.fileId().equals(fileId)).findFirst()
         .orElseThrow(() -> TaskError.notFound("Arquivo não encontrado"));
     return contents.read(FileLocation.of(task.workspace(), file))
-        .map(content -> new Download(file.name(), content));
+        .map(bytes -> new Download(file.name(), new FileContent(bytes)));
   }
 }

@@ -69,13 +69,13 @@ public class DynamoTaskFiles implements TaskFiles {
   @Override
   public Uni<Boolean> add(TaskFile file) {
     TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
-        .transactItems(record(file), count(file)).build();
+        .transactItems(insert(file), count(file)).build();
     return Uni.createFrom()
         .completionStage(() -> dynamo.transactWriteItems(request))
         .replaceWith(true).onFailure(DynamoTaskFiles::isConcurrent).retry()
         .atMost(RETRIES)
-        .onFailure(TransactionCanceledException.class).recoverWithUni(
-            failure -> refused((TransactionCanceledException) failure));
+        .onFailure(TransactionCanceledException.class)
+        .recoverWithUni(DynamoTaskFiles::refused);
   }
 
   private static Uni<Boolean> refused(TransactionCanceledException canceled) {
@@ -98,7 +98,7 @@ public class DynamoTaskFiles implements TaskFiles {
             .anyMatch(reason -> CONCURRENT.equals(reason.code()));
   }
 
-  private TransactWriteItem record(TaskFile file) {
+  private TransactWriteItem insert(TaskFile file) {
     FileLocation location = file.location();
     Map<String, AttributeValue> item = Map.of(TaskTable.PARTITION_KEY,
         TaskTable.text(
