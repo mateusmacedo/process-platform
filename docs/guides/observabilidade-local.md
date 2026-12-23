@@ -25,7 +25,7 @@ O endereço para os serviços enviarem (OTLP sobre HTTP) está no SSM em `/proce
 
 ## Conferir
 
-O smoke envia um trace com marcas falsas, lê o trace no Tempo e pelo Grafana e confere a recusa ao anônimo. A consulta autenticada roda dentro do container do Grafana, com a senha que ele já tem:
+O smoke envia um trace com marcas falsas ao endereço publicado no SSM, lê o trace no Tempo pelo Grafana e confere a recusa ao anônimo. A consulta autenticada roda dentro do container do Grafana, com a senha que ele já tem:
 
 ```bash
 pnpm nx run infra-local-observability:smoke

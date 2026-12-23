@@ -22,6 +22,7 @@ O repositório não tinha onde guardar nem ver um trace: o [ADR 0011](./0011-est
 - A pilha consome memória só quando alguém a sobe: tetos de 256 MiB (Collector), 512 MiB (Tempo) e 512 MiB (Grafana).
 - Atributo novo num span só chega ao Tempo depois de entrar na lista do Collector.
 - **Os atributos de link de span passam sem filtro**: o `redaction` não os trata e o OTTL não alcança links. A instrumentação não pode criar link com atributo.
+- Entre os containers, o OTLP e as consultas do Grafana vão em HTTP, sem TLS, na rede interna do Floci; quem entra de fora passa pelo ALB em HTTPS. TLS interno se decide com o ambiente AWS.
 - O nome de um span que não é HTTP só perde a query, os UUIDs e os segmentos numéricos; outro formato de id no nome passaria.
 - O endereço pelo Cloud Map foi provado no Floci; numa conta real uma Lambda precisaria de `VpcConfig` para resolver o nome (não testado).
 

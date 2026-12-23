@@ -152,3 +152,14 @@ Já escolhido pelo caminho recomendado na [#117](https://github.com/mateusmacedo
 - **Questão**: a variável `GRAFANA_ADMIN_PASSWORD` deixava o alvo `smoke` dependente de alguém ler o segredo à mão.
 - **Opções**: 1) manter a variável; 2) o script ler o segredo no Secrets Manager; 3) a consulta autenticada rodar dentro do container do Grafana, com a senha que o ECS já injetou nele.
 - **Escolhida**: 3 (troca de abordagem; substitui a escolha de "Senha do admin no smoke"). **Por quê**: o alvo roda sozinho, o valor não sai do container e a consulta continua passando pelo listener HTTPS do ALB, pelo nome do Floci na rede. Perde: o smoke depende do nome que o Floci dá ao container.
+
+### Achados do Sonar no smoke (23/12/2026, 04:58)
+
+- **Questão**: a análise do PR #130 apontou quatro chamadas em texto claro (`shell:S5332`) e dois parâmetros sem nome (`shell:S7679`) no `smoke.sh`, e a nota de segurança caiu para B.
+- **Opções**: 1) guardar os endereços em variável, o que cala a regra e não muda nada; 2) TLS no Collector e no Tempo: certificado e configuração nos dois lados numa pilha local; 3) ler o endereço OTLP no SSM e o Tempo só pelo Grafana, em HTTPS.
+- **Escolhida**: 3. **Por quê**: o smoke passa a provar o contrato que os serviços vão usar, e a consulta ao Tempo segue o caminho de quem usa a pilha. Entre os containers o OTLP continua em HTTP, na rede interna do Floci, como registrado no ADR 0051. Fonte: análise do PR #130 e o smoke repetido no Floci, com saída 0.
+
+### Prova do `apply` do zero (23/12/2026, 04:49)
+
+- **Questão**: o primeiro `apply` tinha parado no meio, e o segundo completou o que faltava; faltava ver a pilha nascer de uma vez.
+- **Resultado**: 26 recursos criados num só `apply` e smoke com saída 0 em 1 min 54 s ao todo. Os processos rodam sem root: Grafana com o uid 472, Collector e Tempo com o 10001 (`docker top`).
