@@ -2623,6 +2623,167 @@
         "missing": [],
         "invalid": []
       }
+    },
+    {
+      "name": "o arquivo enviado mostra o campo que depende dele",
+      "fields": [
+        {
+          "id": "a1",
+          "label": "Contrato",
+          "type": "file",
+          "required": true,
+          "key": "contrato",
+          "file": {
+            "types": ["pdf", "image"],
+            "maxBytes": 512000
+          }
+        },
+        {
+          "id": "c1",
+          "label": "Observação",
+          "type": "text",
+          "required": false,
+          "key": "observacao",
+          "visibleWhen": "has(formulario.contrato)"
+        }
+      ],
+      "values": {
+        "a1": {
+          "fileId": "5b1d7c3e-2a4f-4e6b-9c8d-0f1e2d3c4b5a",
+          "taskId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+          "name": "contrato.pdf",
+          "mediaType": "application/pdf",
+          "size": 183204
+        },
+        "c1": "assinado"
+      },
+      "result": {
+        "visible": ["a1", "c1"],
+        "values": {
+          "contrato": {
+            "fileId": "5b1d7c3e-2a4f-4e6b-9c8d-0f1e2d3c4b5a",
+            "taskId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+            "name": "contrato.pdf",
+            "mediaType": "application/pdf",
+            "size": 183204
+          },
+          "observacao": "assinado"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra lê o nome do arquivo",
+      "fields": [
+        {
+          "id": "a1",
+          "label": "Contrato",
+          "type": "file",
+          "required": true,
+          "key": "contrato",
+          "file": {
+            "types": ["pdf", "image"],
+            "maxBytes": 512000
+          }
+        },
+        {
+          "id": "c1",
+          "label": "Observação",
+          "type": "text",
+          "required": false,
+          "key": "observacao",
+          "visibleWhen": "has(formulario.contrato) && formulario.contrato.endsWith('.pdf')"
+        }
+      ],
+      "values": {
+        "a1": {
+          "fileId": "5b1d7c3e-2a4f-4e6b-9c8d-0f1e2d3c4b5a",
+          "taskId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+          "name": "contrato.png",
+          "mediaType": "image/png",
+          "size": 183204
+        },
+        "c1": "assinado"
+      },
+      "result": {
+        "visible": ["a1"],
+        "values": {
+          "contrato": {
+            "fileId": "5b1d7c3e-2a4f-4e6b-9c8d-0f1e2d3c4b5a",
+            "taskId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+            "name": "contrato.png",
+            "mediaType": "image/png",
+            "size": 183204
+          }
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "sem arquivo, o campo que depende dele fica oculto",
+      "fields": [
+        {
+          "id": "a1",
+          "label": "Contrato",
+          "type": "file",
+          "required": false,
+          "key": "contrato",
+          "file": {
+            "types": ["pdf", "image"],
+            "maxBytes": 512000
+          }
+        },
+        {
+          "id": "c1",
+          "label": "Observação",
+          "type": "text",
+          "required": false,
+          "key": "observacao",
+          "visibleWhen": "has(formulario.contrato)"
+        }
+      ],
+      "values": {
+        "c1": "assinado"
+      },
+      "result": {
+        "visible": ["a1"],
+        "values": {},
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "o arquivo obrigatório é cobrado",
+      "fields": [
+        {
+          "id": "a1",
+          "label": "Contrato",
+          "type": "file",
+          "required": true,
+          "key": "contrato",
+          "file": {
+            "types": ["pdf", "image"],
+            "maxBytes": 512000
+          }
+        },
+        {
+          "id": "c1",
+          "label": "Observação",
+          "type": "text",
+          "required": false,
+          "key": "observacao",
+          "visibleWhen": "has(formulario.contrato)"
+        }
+      ],
+      "values": {},
+      "result": {
+        "visible": ["a1"],
+        "values": {},
+        "missing": ["Contrato"],
+        "invalid": []
+      }
     }
   ]
 }

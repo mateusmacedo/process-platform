@@ -236,7 +236,8 @@
                   "choice",
                   "checkbox",
                   "list",
-                  "group"
+                  "group",
+                  "file"
                 ]
               },
               "required": {
@@ -301,6 +302,34 @@
                 "type": "string",
                 "minLength": 1
               },
+              "file": {
+                "description": "O que o campo de arquivo aceita (ADR 0053); obrigatório no tipo file.",
+                "type": "object",
+                "required": ["types", "maxBytes"],
+                "properties": {
+                  "types": {
+                    "description": "Tipos de arquivo aceitos, do catálogo fechado por extensão.",
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": [
+                        "pdf",
+                        "image",
+                        "document",
+                        "spreadsheet",
+                        "text"
+                      ]
+                    }
+                  },
+                  "maxBytes": {
+                    "description": "Tamanho máximo do arquivo, em bytes, até 500 KB.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 512000
+                  }
+                }
+              },
               "visibleWhen": {
                 "description": "Regra de exibição do campo, uma expressão CEL sobre as respostas dos campos anteriores do mesmo formulário (ADR 0019): o campo aparece só quando ela resulta em verdadeiro. O campo oculto não é cobrado, e o valor dele é descartado. Sem ela, o campo aparece sempre.",
                 "type": "string",
@@ -337,6 +366,22 @@
                   "required": ["fields"],
                   "properties": {
                     "fields": {}
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "type": {
+                      "const": "file"
+                    }
+                  },
+                  "required": ["type"]
+                },
+                "then": {
+                  "required": ["file"],
+                  "properties": {
+                    "file": {}
                   }
                 }
               }

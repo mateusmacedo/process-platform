@@ -1,0 +1,44 @@
+{
+  "description": "Catálogo fechado dos arquivos que um campo aceita (ADR 0053): o tipo do conteúdo sai da extensão, e não do que o navegador declara. SVG e HTML ficam fora, porque o navegador os executa.",
+  "maxBytes": 512000,
+  "types": [
+    {
+      "type": "pdf",
+      "extensions": {
+        "pdf": "application/pdf"
+      }
+    },
+    {
+      "type": "image",
+      "extensions": {
+        "jpg": "image/jpeg",
+        "jpeg": "image/jpeg",
+        "png": "image/png",
+        "webp": "image/webp"
+      }
+    },
+    {
+      "type": "document",
+      "extensions": {
+        "doc": "application/msword",
+        "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "odt": "application/vnd.oasis.opendocument.text"
+      }
+    },
+    {
+      "type": "spreadsheet",
+      "extensions": {
+        "xls": "application/vnd.ms-excel",
+        "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "ods": "application/vnd.oasis.opendocument.spreadsheet",
+        "csv": "text/csv"
+      }
+    },
+    {
+      "type": "text",
+      "extensions": {
+        "txt": "text/plain"
+      }
+    }
+  ]
+}
