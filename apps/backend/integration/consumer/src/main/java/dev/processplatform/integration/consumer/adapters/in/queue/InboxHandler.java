@@ -19,6 +19,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.integration.core.application.service.FanOutEvent;
 import dev.processplatform.outbox.LogContext;
+import dev.processplatform.outbox.MessageSpan;
+import dev.processplatform.outbox.TraceParent;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
@@ -40,6 +42,7 @@ public class InboxHandler implements RequestStreamHandler {
   static final Duration MESSAGE_TIMEOUT = Duration.ofSeconds(10);
 
   private static final Logger LOG = Logger.getLogger(InboxHandler.class);
+  private static final String MALFORMED_MESSAGE = "malformed_message";
 
   private final ObjectMapper json;
   private final FanOutEvent fanOut;
@@ -68,8 +71,12 @@ public class InboxHandler implements RequestStreamHandler {
 
   private boolean handled(String messageId, String body) {
     JsonNode message = messageOf(body);
-    try (LogContext scope = LogContext.open(BusEvent.logFieldsOf(message))) {
-      return fannedOut(messageId, message);
+    try (
+        MessageSpan span = MessageSpan.process(
+            message.path("detail-type").asText(""),
+            TraceParent.of(message.path("detail")));
+        LogContext scope = LogContext.open(BusEvent.logFieldsOf(message))) {
+      return fannedOut(messageId, message, span);
     }
   }
 
@@ -82,10 +89,12 @@ public class InboxHandler implements RequestStreamHandler {
     }
   }
 
-  private boolean fannedOut(String messageId, JsonNode message) {
+  private boolean fannedOut(String messageId, JsonNode message,
+      MessageSpan span) {
     try {
       Optional<FanOutEvent.InboundEvent> event = BusEvent.of(message);
       if (event.isEmpty()) {
+        span.failed(MALFORMED_MESSAGE);
         LOG.warnf("Inbox message without the bus event; it goes back to the"
             + " queue and then to the DLQ messageId=%s", messageId);
         return false;
@@ -97,6 +106,7 @@ public class InboxHandler implements RequestStreamHandler {
           event.get().type(), receivers);
       return true;
     } catch (RuntimeException failure) {
+      span.failed(failure);
       LOG.warnf(failure, "Inbox message failed; SQS delivers it again"
           + " messageId=%s", messageId);
       return false;

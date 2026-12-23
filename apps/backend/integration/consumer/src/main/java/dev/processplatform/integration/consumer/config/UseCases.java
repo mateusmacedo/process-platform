@@ -24,7 +24,6 @@ import dev.processplatform.integration.persistence.WebhookSecretPrefix;
 import dev.processplatform.outbox.OutboxSettings;
 import io.vertx.core.Vertx;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Produces;
 
 /**
@@ -68,16 +67,6 @@ public class UseCases {
       @ConfigProperty(
           name = "integration.domain-bus-arn") String domainBusArn) {
     return new OutboxSettings(tableName, domainBusArn);
-  }
-
-  @Produces
-  @ApplicationScoped
-  public Vertx vertx() {
-    return Vertx.vertx();
-  }
-
-  public void closeVertx(@Disposes Vertx vertx) {
-    vertx.close();
   }
 
   @Produces

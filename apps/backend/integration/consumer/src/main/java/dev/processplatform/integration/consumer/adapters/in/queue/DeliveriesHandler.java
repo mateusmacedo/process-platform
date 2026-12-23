@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.processplatform.integration.consumer.adapters.out.queue.DeliveryMessages;
 import dev.processplatform.integration.core.application.service.AttemptDelivery;
 import dev.processplatform.integration.core.domain.model.DeliveryAttempt;
+import dev.processplatform.outbox.MessageSpan;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
@@ -67,6 +68,13 @@ public class DeliveriesHandler implements RequestStreamHandler {
   }
 
   private boolean handled(String messageId, String body) {
+    try (MessageSpan span = MessageSpan
+        .processWebhookDelivery(DeliveryMessages.traceparentOf(body))) {
+      return attempted(messageId, body, span);
+    }
+  }
+
+  private boolean attempted(String messageId, String body, MessageSpan span) {
     try {
       DeliveryAttempt message = DeliveryMessages.decode(body);
       AttemptDelivery.Outcome outcome = attempt.execute(message)
@@ -75,6 +83,7 @@ public class DeliveriesHandler implements RequestStreamHandler {
           + " outcome=%s", messageId, message.delivery().value(), outcome);
       return true;
     } catch (IOException | RuntimeException failure) {
+      span.failed(failure);
       LOG.warnf(failure, "Delivery attempt failed; SQS delivers it again"
           + " messageId=%s", messageId);
       return false;
