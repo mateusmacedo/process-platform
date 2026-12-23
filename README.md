@@ -139,7 +139,7 @@ Atalhos da raiz (`package.json`), com o Biome cuidando da formatação:
 pnpm format         # corrige a formatação (biome check --write .)
 pnpm format:check   # só verifica (biome ci .)
 pnpm lint           # Biome em tudo e as fronteiras do Nx (ESLint) em todos os projetos
-pnpm check          # nível rápido: nx affected -t lint typecheck test (o mesmo do pre-push)
+pnpm check          # nível rápido: nx affected -t lint typecheck test (o pre-push roda só lint e typecheck)
 pnpm check:full     # nível completo: Biome e todos os projetos (inclui o spotlessCheck do Java), com coverage
 pnpm e2e:full       # e2e em todos os browsers
 ```
@@ -187,7 +187,7 @@ O e2e não usa o BFF nem os serviços do Floci: o navegador simula o BFF, o `boa
 - **Commits**: [Conventional Commits](https://www.conventionalcommits.org/) **em inglês**, no imperativo e em minúsculas: `feat(backoffice): add customers page`. O `scope` é o nome de um projeto Nx ou um de `workspace`, `ci`, `deps`, `release`, `docs`, `tooling`, `infra`. O hook `commit-msg` (commitlint) valida.
 - **Pull requests**: sempre para a **`main`**.
 - **Idioma**: documentação em PT-BR; código, identificadores e commits em inglês.
-- **Hooks do Git** (Lefthook, instalados no `pnpm install`): `pre-commit` formata e corrige com o Biome os arquivos do commit e roda `gofmt -w` nos `*.go` do commit (Java não entra: o Spotless leva 22 a 26 s com a JVM fria), `commit-msg` roda o commitlint e `pre-push` roda `nx affected -t lint typecheck test`. Não use `--no-verify`.
+- **Hooks do Git** (Lefthook, instalados no `pnpm install`): `pre-commit` formata e corrige com o Biome os arquivos do commit e roda `gofmt -w` nos `*.go` do commit (Java não entra: o Spotless leva 22 a 26 s com a JVM fria), `commit-msg` roda o commitlint e `pre-push` roda `nx affected -t lint typecheck`. Não use `--no-verify`.
 - **Segredos**: nunca em `NEXT_PUBLIC_*` (vão para o navegador) nem em arquivos versionados. `.env` é ignorado pelo git.
 
 O detalhe completo, inclusive as regras para agentes de IA, está em [`AGENTS.md`](./AGENTS.md). As instruções de IA são organizadas por escopo: cada projeto tem o seu `AGENTS.md` (com um `CLAUDE.md` que o importa) e o seu `.agents/` com rules e skills, que o Claude Code lê por symlinks em `.claude/`. A estrutura e o índice estão em [`.agents/README.md`](./.agents/README.md).
@@ -196,15 +196,15 @@ O detalhe completo, inclusive as regras para agentes de IA, está em [`AGENTS.md
 
 A política é **rápida por padrão, completa só no release**.
 
-O `.github/workflows/ci.yml` roda em pull requests e em push na `main`, cancela execuções antigas da mesma branch e tem três jobs:
+O `.github/workflows/ci.yml` roda em pull requests, inclusive em rascunho, e em push na `main`, cancela execuções antigas da mesma branch e tem três jobs:
 
 1. **Format**: `biome ci` (no PR só nos arquivos alterados em relação à `origin/main`; no push para a `main`, no repositório inteiro) e `gofmt -l` nos `*.go`, que falha se listar algum arquivo.
-2. **Checks**: `nx sync:check` e `nx affected -t lint typecheck test build`, com as SHAs de base e head do `nx-set-shas`, e o self-healing do Nx Cloud (`nx fix-ci`).
+2. **Checks**: `nx sync:check` e `nx affected -t lint typecheck test build fmt validate spotlessCheck`, com as SHAs de base e head do `nx-set-shas`, e o self-healing do Nx Cloud (`nx fix-ci`).
 3. **E2E**: só roda se algum projeto de e2e foi afetado, e então executa `nx affected -t e2e` no Chromium.
 
 O `.github/workflows/release.yml` é o nível completo e o único que versiona e publica. Dispara **só manualmente** (`workflow_dispatch`, com a opção `dry-run`), valida **todos** os projetos (coverage nos testes e e2e em Chromium, Firefox e WebKit) e, se tudo passar, roda o `nx release`: versão pelos Conventional Commits, changelog por projeto, tag `{projeto}@{versão}`, GitHub Release por projeto e, quando houver libs npm (GitHub Packages) ou imagens (GHCR), a publicação. Hoje só os serviços serverless entram no release e nenhum grupo publica em registry. O release de verdade só roda a partir da `main`; o `dry-run` vale em qualquer branch e não altera nada. Detalhes no [guia de release](./docs/guides/release.md) e no [ADR 0010](./docs/adr/0010-versionamento-e-publicacao-no-github.md).
 
-Todos usam a action local `.github/actions/setup` (pnpm, Node 24 e `pnpm install --frozen-lockfile`). Os jobs que chamam o `nx` pedem também o JDK 21 (`java-version`, Temurin com cache do Gradle), porque o `@nx/gradle` roda o `./gradlew` para montar o grafo; os jobs `format` e `actionlint` não instalam Java. O `format` e o `checks` também instalam o Go da versão do `apps/backend/backoffice-bff/go.mod` (`go-version-file`, `actions/setup-go` com cache de `**/go.sum`). O `spotlessCheck` do Java fica **só no nível completo** (`release.yml` e `pnpm check:full`); no PR, o `build` do `access-core` já roda o `check` do Gradle, que inclui o Spotless e os testes. O Renovate agrupa `nx`, `github-actions`, `quarkus`, `gradle-wrapper` e `aws-lambda-go`, e roda `go mod tidy` depois de atualizar um módulo Go.
+Todos usam a action local `.github/actions/setup` (pnpm, Node 24 e `pnpm install --frozen-lockfile`). Os jobs que chamam o `nx` pedem também o JDK 21 (`java-version`, Temurin com cache do Gradle), porque o `@nx/gradle` roda o `./gradlew` para montar o grafo; os jobs `format` e `actionlint` não instalam Java. O `format` e o `checks` também instalam o Go da versão do `apps/backend/backoffice-bff/go.mod` (`go-version-file`, `actions/setup-go` com cache de `**/go.sum`). O `spotlessCheck` do Java roda no `checks` do PR, nos projetos afetados, e no nível completo (`release.yml` e `pnpm check:full`). O Renovate agrupa `nx`, `github-actions`, `quarkus`, `gradle-wrapper` e `aws-lambda-go`, e roda `go mod tidy` depois de atualizar um módulo Go.
 
 As actions são **fixadas por SHA**, e o workflow `actionlint` (em PRs que mudam `.github/**`, `renovate.json` ou `tools/lint-actions.sh`) verifica a sintaxe, a política de pinning e o `renovate.json`. O Renovate mantém as dependências e as SHAs em dia; as atualizações do Nx saem agrupadas e sem automerge, porque exigem `pnpm nx migrate`.
 

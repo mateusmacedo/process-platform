@@ -52,6 +52,6 @@ Adotar um modelo **híbrido**, com o Biome como ferramenta principal e o ESLint 
 
 - **Ganhos**: lint e formatação em milissegundos no hook e no CI; um arquivo de configuração; `noImportCycles` impede ciclos de import.
 - **Custos**: dois linters convivem, e o `pnpm lint` roda os dois. A formatação de Markdown e SCSS não é idêntica à do Prettier (compatibilidade de cerca de 92% e acima de 90%), então a migração pode gerar diffs de estilo em arquivos antigos.
-- **Go e Java ficam de fora do Biome**: o Go usa o `gofmt` (`pre-commit` e job `format` do CI) e o Java usa o Spotless (só no nível completo, `release.yml` e `pnpm check:full`).
+- **Go e Java ficam de fora do Biome**: o Go usa o `gofmt` (`pre-commit` e job `format` do CI) e o Java usa o Spotless (job `Checks` do PR, `release.yml` e `pnpm check:full`).
 - **Regra de trabalho**: nenhum `nx format`; use `pnpm format` e `pnpm format:check`. Regra de lint de TypeScript, React, Next ou Playwright é do Biome (`biome.json`), e não do ESLint.
 - **Gatilho de revisão**: o Angular entrar no repositório (acrescenta o `angular-eslint`), o Biome ganhar uma regra de fronteiras por projeto, ou o `nx format` passar a reconhecer o Biome.
