@@ -55,6 +55,11 @@
       "groupName": "aws-lambda-go"
     },
     {
+      "description": "O SDK de Go do OpenTelemetry e as instrumentações dele saem juntos e dependem um do outro: um único PR.",
+      "matchPackageNames": ["go.opentelemetry.io/**"],
+      "groupName": "opentelemetry-go"
+    },
+    {
       "description": "O servidor do Temporal e as ferramentas dele (schema e CLI) andam na mesma versão: um único PR para as duas imagens.",
       "matchPackageNames": ["temporalio/server", "temporalio/admin-tools"],
       "groupName": "temporal-server"

@@ -94,3 +94,6 @@ project(':integration-consumer').projectDir =
 include ':integration-persistence'
 project(':integration-persistence').projectDir =
     file('packages/integration-persistence')
+include ':tracing'
+project(':tracing').projectDir =
+    file('packages/tracing')
