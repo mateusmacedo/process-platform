@@ -422,3 +422,264 @@ Todas as escolhas abaixo são do assistente, pelo caminho recomendado, como pede
 ### 12.10 (22/12 23:37): nota sobre os horários
 
 As duas primeiras entradas da parte 2 trazem 23:15, a hora da escolha, e foram gravadas às 23:29, depois de criada a worktree que tem este relatório.
+
+### 12.12 (22/12 23:46): o teto da regra de exibição
+
+- **Questão**: o motor do `task` teria teto de tamanho e de iterações, como o do `board`, e o do interpretador não tem teto. A mesma regra poderia mostrar o campo num e ocultar no outro.
+- **Opções**: 1) teto só no `task`; 2) teto em toda expressão do interpretador, que mudaria o resultado de versões já publicadas; 3) teto sempre igual, aplicado dentro do `CelExpressionEngine` a toda avaliação com o grupo `formulario`, com a validação recusando a regra com mais de 500 caracteres.
+- **Escolhida**: 3.
+- **Por quê**: o resultado é o mesmo em todo serviço, e as expressões que já existem não mudam.
+- **Fonte**: `CelExpressionEngine`, construtor com `maxIterations`; `AutomationUseCases` do `board`.
+
+### 12.14 (22/12 23:46): como o painel carrega o CEL
+
+- **Questão**: a biblioteca só serve ao formulário que tem regra.
+- **Opções**: 1) import direto, que pesa em toda tela com tarefa; 2) carregar sob demanda, que cria dois estados a mais: carregando e falha ao carregar.
+- **Escolhida**: 2. Enquanto carrega, os campos com regra não aparecem e o botão de concluir espera; se falhar, a tela diz o que houve e oferece tentar de novo.
+- **Por quê**: a maior parte dos formulários não tem regra. Mostrar todos os campos na falha pediria à pessoa o que não se aplica a ela.
+- **Fonte**: ADR 0019, revisão de 22/12/2026.
+
+### 12.12 (22/12 23:46): quem escreve o código
+
+- **Questão**: a parte 2 cruza três libs, três serviços e quatro formulários.
+- **Opções**: 1) o assistente escreve tudo em sequência; 2) agentes com listas de arquivos que não se cruzam.
+- **Escolhida**: 2, com três ao mesmo tempo: libs e `process`; formulários do painel (`shared/process`, tarefa, intervenção e simulação); construtor. O `run` e o `task` começam quando as libs terminam. As validações completas ficam com o assistente, uma por vez.
+- **Por quê**: as assinaturas entre as partes já estão escritas, e o teto da rule `agent-orchestration` é de três agentes.
+- **Fonte**: `.agents/rules/agent-orchestration.md`.
+
+### 12.12 (22/12 23:46): o código Java não espera mais a #118
+
+- **Questão**: estava combinado começar o Java depois da #118, que entraria antes.
+- **Opções**: esperar a #118 ou começar já.
+- **Escolhida**: começar já.
+- **Por quê**: a ordem do merge mudou (a #119 entra primeiro), e os arquivos das duas não se cruzam. A branch é refeita sobre a `main` antes do primeiro push.
+- **Fonte**: mensagem da sessão que cuida da #118, 22/12 23:34.
+
+### 12.9 (22/12 23:58): a worktree da parte 1 sai só no fim da entrega
+
+- **Questão**: a rule `github-tracking` manda remover a worktree assim que o PR entra na `main`. O PR [#119](https://github.com/mateusmacedo/process-platform/pull/119) entrou às 23:55, a árvore está limpa e os cinco commits estão na `main`, mas a sessão que cuida da entrega e os servidores auxiliares dela rodam a partir dessa pasta.
+- **Opções**: 1) remover já, e perder as ferramentas da sessão no meio da parte 2; 2) remover no fechamento da entrega.
+- **Escolhida**: 2.
+- **Por quê**: remover agora pararia a entrega, que é o que a meta proíbe. Nada mais usa a pasta, e o painel do Floci já monta a de outra branch.
+- **Fonte**: `git cherry`, `docker inspect` e a pasta de trabalho dos processos, 22/12 23:57.
+
+### 12.14 (23/12 01:28): decisões do agente dos formulários do painel
+
+Origem: retorno final do agente `panel-forms`, lido às 01:28 de 23/12.
+
+- **Questão**: por qual nome o painel envia os valores, agora que a tarefa traz também a chave do campo.
+- **Opções**: 1) a chave do campo; 2) o id, como hoje.
+- **Escolhida**: 2.
+- **Por quê**: o `task` e o `run` leem a decisão pelo id; com a chave, a decisão quebraria.
+- **Fonte**: `TaskForm.java:348`, `RunFieldValues.java:148`.
+
+- **Questão**: onde tirar o campo oculto da conferência.
+- **Opções**: 1) dentro de `validateValues`; 2) em quem chama, que passa só os campos visíveis.
+- **Escolhida**: 2.
+- **Por quê**: cada formulário tem um ponto só que decide o que está visível, e a conferência continua sem saber de regra.
+- **Fonte**: desenho combinado no briefing da parte 2.
+
+- **Questão**: como o tamanho de texto e de lista vira decimal no painel, igual ao backend.
+- **Opções**: 1) reescrever a expressão, como o `DecimalSizes` do Java; 2) sobrepor a função `size` da biblioteca.
+- **Escolhida**: 2.
+- **Por quê**: o resultado é o mesmo nos 32 casos comuns, sem montar nós da expressão à mão.
+- **Fonte**: `packages/contracts/conformance/form-visibility-cases.json`; `cel-form-rules.ts`.
+
+- **Questão**: o que fica bloqueado enquanto as regras carregam ou falham.
+- **Opções**: 1) deixar enviar mesmo assim; 2) bloquear só o que leva valores.
+- **Escolhida**: 2. Acionar uma exceção e mudar o prazo continuam liberados.
+- **Por quê**: só a decisão com valores depende das regras.
+- **Fonte**: briefing da parte 2, passo 8.
+
+- **Questão**: como testar o carregamento sob demanda.
+- **Opções**: 1) simular o módulo inteiro; 2) um carregador opcional em `useFormRules`.
+- **Escolhida**: 2.
+- **Por quê**: o teste exercita o próprio hook, com carga lenta e com falha.
+- **Fonte**: `use-form-rules.ts`.
+
+- **Questão**: como conferir os tipos dos testes, já que o painel não tem alvo de typecheck.
+- **Opções**: 1) `next build`, que não lê os testes; 2) `tsc` direto com o `tsconfig.spec.json`.
+- **Escolhida**: 2.
+- **Por quê**: só ele lê os testes. Dos 21 erros, 20 já existiam e um é do construtor, que o corrige.
+- **Fonte**: saída do `tsc`, 23/12 01:10.
+
+### 12.14 (23/12 01:28): o painel aplica o mesmo teto do backend
+
+- **Questão**: o agente avisou que o painel não aplica o teto da regra (500 caracteres e 10.000 iterações). Uma regra com laços aninhados sobre uma lista para no backend, que oculta o campo, mas travaria a aba de quem preenche a tarefa.
+- **Opções**: 1) deixar só no backend, com a validação recusando a regra longa, que não pega a curta com laços aninhados; 2) proibir laço aninhado na validação, que tira do autor algo que o ADR permite; 3) aplicar no adaptador do painel os mesmos dois tetos, contando as voltas.
+- **Escolhida**: 3, com o agente que escreveu o adaptador.
+- **Por quê**: o ADR 0019 pede o mesmo resultado no painel e no backend, e a aba da pessoa não pode travar por causa de uma regra.
+- **Fonte**: `cel-form-rules.ts`; entrada 12.12 (22/12 23:46), "o teto da regra de exibição".
+
+### 12.12 (23/12 01:30): decisões do agente das libs e do `process`
+
+Origem: retorno final do agente `libs-process`, lido às 01:30 de 23/12.
+
+- **Questão**: como o escopo da expressão diz que é uma regra de formulário.
+- **Opções**: 1) o mapa de respostas sempre presente; 2) nulo fora da regra.
+- **Escolhida**: 2.
+- **Por quê**: a regra também roda sem nenhuma resposta, e um mapa vazio não diria qual teto aplicar.
+- **Fonte**: `ExpressionEngine.Scope`.
+
+- **Questão**: onde moram os números do teto.
+- **Opções**: 1) no adaptador do CEL; 2) na porta `ExpressionEngine`.
+- **Escolhida**: 2.
+- **Por quê**: o núcleo do `process` recusa a regra longa sem depender da biblioteca do CEL.
+- **Fonte**: `FieldVisibilityRules.java:31`.
+
+- **Questão**: como o motor enxerga o grupo `formulario`.
+- **Opções**: 1) declarar o grupo no dialeto que já existe; 2) um dialeto próprio, que só enxerga `formulario`.
+- **Escolhida**: 2.
+- **Por quê**: as expressões que já existem não mudam, e os dois grupos de dados nunca se misturam.
+- **Fonte**: `CelExpressionEngine`.
+
+- **Questão**: onde a regra em branco vira nenhuma regra.
+- **Opções**: 1) em cada leitor; 2) no construtor de `StepField`.
+- **Escolhida**: 2.
+- **Por quê**: cobre de uma vez a leitura do desenho, o resumo da versão e a comparação.
+- **Fonte**: `StepField`; `GraphHashTest`, com os valores antigos intactos.
+
+- **Questão**: como conferir os casos comuns, já que `RunFieldValues` é interna.
+- **Opções**: 1) torná-la pública; 2) uma ponte só para testes.
+- **Escolhida**: 2 (`FormOutcome`, nos test fixtures).
+- **Por quê**: a API da lib não cresce por causa de teste.
+- **Fonte**: `FormVisibilityConformanceTest`.
+
+- **Questão**: onde fica a validação da regra.
+- **Opções**: 1) dentro de `DataRules`, que já tinha 397 linhas; 2) classe própria.
+- **Escolhida**: 2 (`FieldVisibilityRules`), com um problema por campo e o código `field-visibility`.
+- **Por quê**: o arquivo passou do tamanho de referência, e a regra é um assunto à parte.
+- **Fonte**: rule `file-size-limits`.
+
+- **Questão**: o que fazer com a conferência antiga da migração enquanto o `run` não passa o motor de expressões.
+- **Opções**: 1) remover já, e o `run` deixa de compilar; 2) manter marcada para remoção.
+- **Escolhida**: 2, e ela sai nesta mesma parte, quando o `run` trocar a chamada.
+- **Por quê**: as libs puderam ser validadas sozinhas.
+- **Fonte**: `RunMigrationData`.
+
+### 12.14 (23/12 01:30): decisões do agente do construtor
+
+Origem: retorno final do agente `panel-builder`, lido às 01:30 de 23/12.
+
+- **Questão**: que nome a regra cita quando o campo não tem chave gravada.
+- **Opções**: 1) a chave sugerida pelo nome; 2) a chave gravada ou, sem ela, o id.
+- **Escolhida**: 2, e o menu grava a chave ao montar a regra.
+- **Por quê**: é o que o motor lê.
+- **Fonte**: `shared/process/fields.ts:63`; caso "sem chave escrita" dos casos comuns.
+
+- **Questão**: que comparação o menu oferece para lista e texto longo.
+- **Opções**: 1) o tamanho igual a zero; 2) "tem algum item" e "foi preenchido".
+- **Escolhida**: 2.
+- **Por quê**: lista vazia conta como resposta que falta, então a comparação com zero nunca mostraria o campo.
+- **Fonte**: casos comuns.
+
+- **Questão**: quantos passos do desfazer uma escolha no menu gera, já que ela também grava a chave do campo citado.
+- **Opções**: 1) dois comandos; 2) um comando com as duas mudanças.
+- **Escolhida**: 2. A escolha no menu não se junta à anterior; a digitação do valor se junta.
+- **Por quê**: um clique da pessoa é um passo.
+- **Fonte**: `step-field-commands.ts`.
+
+- **Questão**: o que acontece com a regra quando a chave do campo citado muda.
+- **Opções**: 1) não reescrever, e a regra passa a apontar para nada; 2) reescrever a regra simples.
+- **Escolhida**: 2. Se durante a digitação a chave passar pela de outro campo anterior, a regra não é mexida, porque o nome fica ambíguo; se quem passar por uma chave repetida for o próprio campo citado, a regra para de acompanhar e o cartão aponta o problema.
+- **Por quê**: a pessoa não precisa refazer a regra a cada renomeação, e a regra nunca troca de campo sozinha.
+- **Fonte**: `withStepFields`.
+
+- **Questão**: a chave escrita que a tarefa não aceita, como "Tipo".
+- **Opções**: 1) tratar a regra como válida; 2) avisar que o campo está sem chave válida.
+- **Escolhida**: 2.
+- **Por quê**: a leitura do desenho descarta essa chave, e a regra não acharia a resposta.
+- **Fonte**: `parseFields`.
+
+- **Questão**: como mostrar a expressão escrita à mão.
+- **Opções**: 1) sempre visível; 2) recolhida em "Escrever a expressão", aberta quando a regra foi escrita à mão ou tem problema.
+- **Escolhida**: 2.
+- **Por quê**: a maior parte das regras sai do menu, e a tela fica mais curta.
+- **Fonte**: `visibility-settings.tsx`.
+
+- **Questão**: o primeiro campo, que não tem campo anterior para citar.
+- **Opções**: 1) os controles desligados; 2) uma frase explicando.
+- **Escolhida**: 2. Se o campo já tinha regra e subiu para o começo, os controles ficam, para o foco do teclado não se perder.
+- **Por quê**: controle desligado sem motivo não diz o que fazer.
+- **Fonte**: briefing da parte 2.
+
+### 12.12 (23/12 01:30): a conferência da migração lê os valores pela chave
+
+- **Questão**: a execução guarda os valores da etapa pela chave do campo, e a conferência da migração os procurava pelo id. Como todo campo ganha chave quando o processo é compilado, a migração de uma execução com um obrigatório já preenchido era recusada como se o dado faltasse, e um valor de tipo errado passava. O defeito é anterior a esta entrega e foi confirmado por teste.
+- **Opções**: 1) deixar como está e só relatar, com a regra de exibição lendo pela chave e a cobrança pelo id, no mesmo método; 2) corrigir aqui, num commit próprio, com a conferência item a item no "para cada", em que cada campo guarda uma lista.
+- **Escolhida**: 2.
+- **Por quê**: a parte 2 reescreve esse método, e a cobrança do obrigatório condicional na migração só funciona com a leitura certa. Os testes que passavam os valores pelo id descreviam o formato errado e mudam com a correção.
+- **Fonte**: `OfferedStep.fieldKeys` em `RunCompiler.java:209`; `RunCollections.resultOf`; `TmpMigrationKeyDefectTest`, na primeira rodada das libs.
+
+### 12.14 (23/12 01:32): botões de rádio nativos em "Quando mostrar"
+
+- **Questão**: o agente do construtor usou o `CFormCheck` do CoreUI em "Sempre" e "Só quando...". O componente recria o `<input>` a cada renderização, e quem troca a opção pelas setas perde o foco.
+- **Opções**: 1) manter; 2) um componente em `shared/ui`, como o `CheckField`; 3) o elemento nativo com as classes do tema, junto da única tela que o usa.
+- **Escolhida**: 3.
+- **Por quê**: o `AGENTS.md` do painel já proíbe o `CFormCheck` pelo mesmo motivo, e com um só consumidor o componente fica perto de quem usa.
+- **Fonte**: `CFormCheck.js:19` do `@coreui/react`; rule `file-organization`.
+
+### 12.14 (23/12 01:56): como o painel para no teto e como os formulários esperam a regra
+
+- **Questão**: como encerrar a regra que passa de 10.000 voltas sem o `||` absorver o erro; como contar as voltas; como testar a espera e a falha nos três formulários.
+- **Opções**: para o teto, 1) lançar erro ou 2) a condição do laço responder `false` e o resultado ser descartado pelo contador; para contar, 1) montar o nó da árvore à mão ou 2) reaproveitar o nó de um `parse`; para o teste, 1) um mock por spec ou 2) um substituto comum no kit.
+- **Escolhida**: 2 nos três casos.
+- **Por quê**: o erro seria absorvido pelo `||`; o nó pronto dispensa outra dependência, e o nome `@count_iteration` não pode ser escrito numa regra; o substituto comum evita o mesmo mock em três specs.
+- **Limite**: não foi conferido se o painel e o Java contam igual quando o laço para antes do fim, perto do teto.
+- **Fonte**: retorno do agente `panel-forms` de 23/12 01:55 (6 arquivos, 115 testes; `eval.js` e `planner.js` do `@bufbuild/cel`).
+
+### 12.15 (23/12 01:58): o que fazer com os achados da revisão das libs e do construtor
+
+O agente `review-libs-builder` leu as libs, o `process` e o construtor e apontou 9 achados: 5 médios e 4 baixos. Todos são corrigidos antes do PR, como manda a rule `github-tracking`.
+
+- **Nome do campo na regra (1 e 2)**. O construtor citava o campo pela chave escrita ou pelo id, e o backend, pela chave escrita ou pela **sugerida pelo nome** (`RunCompiler.java:209-213`). A entrada 12.14 de 01:30, que escolheu "a chave gravada ou, sem ela, o id", partiu de uma leitura errada e deixa de valer. Opções: 1) manter o id e obrigar a chave escrita; 2) usar a mesma `fieldKeys` que o resto do painel já usa. **Escolhida**: 2, porque é a regra do backend e já existe no painel.
+- **Opção renomeada ou tipo trocado (3)**. A regra seguia publicável e o campo nunca mais aparecia. Opções: 1) avisar só no construtor; 2) avisar também na validação do `process`; 3) reescrever a regra junto com a opção. **Escolhida**: 1. O construtor é onde a opção muda, e a validação do backend precisaria interpretar a comparação dentro de uma expressão livre. A 3 adivinharia a intenção quando a opção é trocada por outra.
+- **Teto de voltas (4)**. No Java, o `||` absorve o erro do teto e o campo aparece; no painel, ele fica oculto. Opções: 1) o painel passa a tratar o teto como erro absorvível; 2) o Java recusa a regra inteira quando o teto passa. **Escolhida**: 2, porque um teto que o próprio texto da regra contorna não é teto. O caso entra no arquivo comum de conformidade.
+- **Contagem de itens na migração do "para cada" (5)**. **Escolhida**: contar pelos valores levados, e não só pelos campos que o destino ainda tem. Opções não registradas na fonte.
+- **Escolha incompleta no menu (6)**. Opções: 1) apagar a regra enquanto falta o valor; 2) manter a regra e dizer isso junto do controle. **Escolhida**: 2, porque apagar faria o campo aparecer sempre no meio de uma troca.
+- **Opção com espaço na ponta (7)**. **Escolhida**: aparar as opções no menu, como o compilador do desenho faz. Opções não registradas na fonte.
+- **Etapa que terminou sem formulário (8) e saída de execução filha (9)**, os dois antigos, no método da migração. Opções: 1) abrir issue; 2) corrigir no commit da migração. **Escolhida**: 2. O método foi reescrito nesta parte, e com a leitura pela chave a migração passa a chegar nesses casos.
+- **Fonte**: retorno do agente `review-libs-builder` de 23/12 01:46.
+
+### 12.12 (23/12 02:18): como a migração sabe que a etapa terminou sem formulário
+
+- **Questão**: a etapa que terminou pelo prazo, ou por uma intervenção que seguiu sem os valores, guarda os dados vazios, igual à que foi enviada em branco. Cobrar o obrigatório prende a execução até numa versão idêntica; não cobrar deixa passar o obrigatório novo.
+- **Opções**: 1) não conferir etapa sem nenhum valor; 2) gravar no estado da execução como a etapa terminou; 3) levar a etapa de origem para a conferência, e não cobrar quando falta também o que a própria origem exigia.
+- **Escolhida**: 3. A análise passa ao `MigrationDataCheck` cada etapa levada com a de origem (`RunMigrationData.Carried`).
+- **Por quê**: a 1 perderia o caso comum do campo obrigatório novo em etapa já concluída, que o ADR 0049 manda recusar; a 2 muda o estado gravado e não vale para as execuções em curso.
+- **Limite**: numa etapa cuja origem não exigia nada, o término sem formulário continua igual ao envio em branco, e o obrigatório novo é cobrado.
+- **Fonte**: `RunActions.java:118` e `:175`; ADR 0049, limite (f); `RunMigrationAnalyzer.java`.
+
+### 12.15 (23/12 02:51): o `board` cobra campo oculto ao concluir a etapa pelo cartão filho
+
+- **Questão**: o `board` olha só `required` para dizer que a etapa "ainda pede dados". Um obrigatório que a regra oculta prende o cartão filho, embora o `task` aceite concluir a etapa.
+- **Opções**: 1) o `task` devolver no contrato se a etapa pede dados; 2) o `board` ler `key`, `visibleWhen` e o tipo, que o contrato já traz, e usar a mesma `FormVisibility`; 3) deixar como está, porque a pessoa ainda conclui pela tarefa.
+- **Escolhida**: 2.
+- **Por quê**: não muda o contrato do `task`, e o `board` já depende da `process-graph` e do CEL por causa das automações. A 3 contraria a decisão de que o obrigatório oculto não é cobrado.
+- **Fonte**: revisão `review-run-forms`, achado 1; `TaskServiceTasks.java:70`; `board/build.gradle:32`.
+
+### 12.15 (23/12 02:51): construções do CEL que dão resultado diferente no painel e no Java
+
+- **Questão**: `string(numero)`, `double(texto)` e o acesso por posição (`itens[0]`) calculam diferente nas duas bibliotecas. O backend pode cobrar um campo que a tela não mostra.
+- **Opções**: 1) sobrepor no painel cada função divergente; 2) aceitar na regra só uma lista fechada de operadores e funções, igual nos dois lados, com os casos comuns provando cada um; 3) recusar só as três construções achadas.
+- **Escolhida**: 2. Ficam os operadores de comparação, lógica, soma, subtração, multiplicação e divisão, o `in`, a condicional, `size`, `contains`, `startsWith`, `endsWith`, `matches`, `has` e as macros de lista. O resto é erro na validação e oculta o campo nos dois lados.
+- **Por quê**: a 1 e a 3 corrigem só o que a revisão achou; a lista fechada protege também contra a divergência que ninguém viu e contra a troca de versão de uma das bibliotecas.
+- **Perde**: a regra escrita à mão não converte tipo nem lê item por posição. O construtor não gera nenhuma das duas.
+- **Fonte**: revisão `review-run-forms`, achado 2; `expression-cases.json:328` e `:333`.
+
+### 12.15 (23/12 02:51): demais achados da segunda revisão
+
+- **Memória do build nativo do `task-consumer`**. Opções: 1) manter 2 GB; 2) usar 3 GB de heap e 4 GB de container, como os outros serviços com CEL. **Escolhida**: 2, porque 2 GB já não bastaram no `process` e no `board-consumer`. O build nativo do `task-consumer` não foi medido nesta entrega.
+- **Versão antiga lendo o que a nova gravou**. Opções: 1) tornar os leitores tolerantes; 2) documentar a ordem de implantação. **Escolhida**: 2. Não existe ambiente implantado fora do Floci, e o leitor tolerante trocaria uma falha visível por uma regra ignorada em silêncio.
+- **Foco perdido em "Tentar de novo"**. Opções: 1) manter o botão desabilitado; 2) levar o foco à área do aviso, que continua na tela. **Escolhida**: 2, porque o botão também some quando as regras carregam.
+- **Valor oculto no pedido de resolução de um incidente**. Opções: 1) levar o CEL para a API do `run` e filtrar; 2) dizer no ADR que o pedido registra o que foi enviado e que os dados da etapa não recebem o valor. **Escolhida**: 2. O painel não envia o valor, o interpretador o descarta, e a 1 acrescenta uma dependência à API para um caso de cliente direto.
+- **Teto por regra, e não por formulário**. Opções: 1) somar um teto por formulário; 2) manter. **Escolhida**: 2, porque as outras expressões do processo, escritas pelas mesmas pessoas, não têm teto nenhum no worker.
+- **Valor já gravado de um campo que o destino da migração oculta**. Opções: 1) apagar ao migrar; 2) manter. **Escolhida**: 2, porque ele foi respondido quando o campo aparecia, e migrar não apaga dado.
+- **Fonte**: revisão `review-run-forms`, achados 3 a 6 e suspeitas.
+
+### 12.15 (23/12 03:11): validação, e2e da intervenção e divisão dos commits
+
+- **Validação dos achados da segunda revisão**. Os testes de `process-cel`, `process-graph`, `run-core` e `process-core`, os da migração e das histórias gravadas do `run-worker` e os de tarefa e delegação do `board` passaram. Os 48 casos comuns dão o mesmo resultado no painel e no Java. A segunda rodada do agente `run-task` desistiu depois de 3000 s na fila. Opções: 1) relançar; 2) deixar para a esteira completa, que roda os mesmos testes depois do rebase. **Escolhida**: 2, para não ocupar a trava duas vezes com a mesma coisa.
+- **E2E da intervenção**. A revisão apontou que só a tarefa tinha e2e de campo condicional. Opções: 1) aceitar a lacuna, coberta por teste de componente; 2) um caso em `process-incidents.spec.ts`, com o formulário do estorno trocado. **Escolhida**: 2, porque a intervenção é o outro lugar em que o valor sai para o backend. A simulação e o cartão filho ficam com os testes de unidade.
+- **Correção da migração no commit das libs**. A entrada de 01:58 previa um commit próprio. Opções: 1) commit separado; 2) junto da mudança da `process-graph`. **Escolhida**: 2, porque a assinatura de `RunFieldValues.check` mudou, e o commit separado deixaria um ponto do histórico sem compilar. O corpo do commit cita a correção.
+- **Fonte**: `val-review.log` de 23/12 03:10; retorno do agente `review-run-forms`.

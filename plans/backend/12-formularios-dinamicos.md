@@ -13,7 +13,7 @@ Uma entrega e uma milestone. Cada parte é uma sub-issue da issue da entrega, co
 | Parte | O quê                  | Issue                                                               | Bloqueada por | Estado       |
 | ----- | ---------------------- | ------------------------------------------------------------------- | ------------- | ------------ |
 | 1     | Construtor visual      | [#112](https://github.com/mateusmacedo/process-platform/issues/112) | -             | concluída    |
-| 2     | Campos condicionais    | [#113](https://github.com/mateusmacedo/process-platform/issues/113) | #112          | não iniciada |
+| 2     | Campos condicionais    | [#113](https://github.com/mateusmacedo/process-platform/issues/113) | #112          | em andamento |
 | 3     | Campos repetíveis      | [#114](https://github.com/mateusmacedo/process-platform/issues/114) | #113          | não iniciada |
 | 4     | Arquivos no formulário | [#115](https://github.com/mateusmacedo/process-platform/issues/115) | #114          | não iniciada |
 | 5     | Validação por API      | [#116](https://github.com/mateusmacedo/process-platform/issues/116) | #115          | não iniciada |
@@ -74,7 +74,7 @@ Só o painel (`apps/frontend/backoffice`) e o e2e. O formato gravado, os contrat
 
 ## Parte 2: campos condicionais ([#113](https://github.com/mateusmacedo/process-platform/issues/113))
 
-Estado: não iniciada | Depende de: #112
+Estado: em andamento | Depende de: #112
 
 O administrador diz quando um campo aparece, conforme o que a pessoa já respondeu no mesmo formulário. Exemplo: o CNPJ só aparece quando o tipo é pessoa jurídica.
 
@@ -96,18 +96,27 @@ O administrador diz quando um campo aparece, conforme o que a pessoa já respond
 
 ### Passos da parte 2
 
-- [ ] 12.10 Refazer o levantamento contra a `main` e escrever aqui os passos definitivos. Pronto quando cada passo tem arquivo, teste e critério.
-- [ ] 12.11 Revisão do ADR 0019: CEL no painel só para a exibição de campos, o nome pelo qual a regra lê os campos do formulário e o que acontece quando a regra falha. Pronto quando o ADR está aceito e o índice, atualizado.
-- [ ] 12.12 Contratos e núcleo: `visibleWhen` no campo, validação do rascunho e casos de conformidade.
-- [ ] 12.13 `task` e `run`: conferência na decisão, com o campo oculto fora dos valores.
-- [ ] 12.14 Painel: regra no construtor, tarefa e simulação.
-- [ ] 12.15 E2E, documentação, conferência no navegador e esteira completa.
+As regras estão no [ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md) e no relatório. O campo ganha `visibleWhen`, uma expressão opcional que lê `formulario.<chave>`.
 
-### Perguntas em aberto para o 12.10
-
-- A regra pode ler dados de etapas anteriores além dos campos do formulário?
-- Regra que lê um campo oculto: o valor conta como ausente?
-- O obrigatório que depende de outra resposta entra aqui ou fica fora?
+- [x] 12.10 Levantamento refeito e passos escritos. Pronto quando cada passo tem arquivo, teste e critério.
+- [x] 12.11 Revisão do ADR 0019 e das instruções que diziam que o painel não avalia CEL (`AGENTS.md` do painel, README de `contracts` e de `process-cel`), e os casos comuns em `packages/contracts/conformance/form-visibility-cases.json`.
+- [ ] 12.12 Libs e `process`:
+  - `process-graph`: `StepField.visibleWhen`; `ExpressionEngine.FORM_ROOT` e o grupo `form` no `Scope`; `FormVisibility`, que devolve os campos visíveis numa passada; `RunFieldValues.check` só com os visíveis, com o motor vindo de `RunActions` e de `RunMigrationData`; a regra no `RunCompiler`.
+  - `process-cel`: a raiz `formulario` e o mesmo teto (500 caracteres e 10.000 iterações) para essa regra em todo serviço.
+  - `process-document` e o resumo da versão: a propriedade só existe quando preenchida.
+  - `process`: validação em `DataRules` (escrita, tamanho, raiz errada, campo que não existe, o próprio campo ou um posterior), comparação de revisões, simulação e OpenAPI.
+  - Pronto quando os casos comuns passam em Java, um processo sem regra gera o mesmo resumo de antes e os testes dos projetos tocados passam.
+- [ ] 12.13 `run` e `task`:
+  - contrato `task.dispatched.v1`, a visão do efeito, o incidente e os OpenAPI com `key` e `visibleWhen`, só quando o formulário tem regra;
+  - o interpretador e a resolução de incidente com o motor;
+  - no `task`, a decisão perde os valores dos campos ocultos antes de ser conferida e gravada, na API e no consumidor.
+  - Pronto quando a tarefa com obrigatório oculto conclui, a com obrigatório visível é recusada, o valor de um oculto não sai no evento, e as histórias gravadas repetem sem divergência.
+- [ ] 12.14 Painel:
+  - `shared/process`: a porta da regra, o adaptador com `@bufbuild/cel` carregado sob demanda, os campos visíveis e `validateValues` só com eles, com os casos comuns em TypeScript;
+  - tarefa, intervenção e simulação: o campo aparece e some enquanto a pessoa preenche, e o que está oculto não é enviado;
+  - construtor: "Quando mostrar" nas propriedades do campo, o resumo da regra no cartão, o aviso da regra que deixou de valer e a prévia com a regra funcionando.
+  - Pronto quando os quatro formulários têm teste com campo que aparece, some e reaparece com o valor.
+- [ ] 12.15 E2E da regra montada, publicada e respondida, documentação, conferência no navegador contra o Floci e esteira completa.
 
 ## Parte 3: campos repetíveis ([#114](https://github.com/mateusmacedo/process-platform/issues/114))
 
@@ -220,3 +229,4 @@ Os da issue de cada parte. A entrega termina quando as cinco partes estão na `m
 - 22/12/2026: 12.9, revisão adversarial feita (dez achados confirmados e corrigidos, um refutado) e esteira local verde: formatação, `sync:check`, lint, typecheck, 4590 testes do painel, build e as checagens de instruções, Floci e nome. O e2e inteiro teve três falhas ao abrir a página, em 334, que passaram na repetição dos três arquivos e ficaram sem causa identificada (relatório, 12.9). O e2e do construtor ganhou quatro casos de foco e de chave, também verdes.
 - 22/12/2026, 23:12: o mantenedor apontou que uma milestone por issue estava errado. A divisão em cinco entregas (12 a 16) foi desfeita: ficou uma entrega só, com a milestone `12 Formulários dinâmicos`, a issue da entrega #120 e as cinco partes como sub-issues. As milestones 18 a 21 foram apagadas, e os planos 13 a 16 entraram neste arquivo, com os passos renumerados.
 - 22/12/2026, 23:13: 12.9 concluído. PR [#119](https://github.com/mateusmacedo/process-platform/pull/119) aberto em rascunho e análise do Sonar em A: 99,6% de cobertura e 0% de duplicação no código novo, sem achado e sem hotspot. A parte 1 entra na `main` por esse PR.
+- 22/12/2026, 23:55: parte 1 na `main` pelo PR [#119](https://github.com/mateusmacedo/process-platform/pull/119) (merge por rebase, `8201132a9`), com a esteira verde na primeira passada. #112 fechada. Parte 2 em andamento: 12.10 e 12.11 concluídos, e o código dividido entre três agentes.
