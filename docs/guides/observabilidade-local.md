@@ -49,6 +49,8 @@ O Collector consulta o CloudWatch a cada 10 s, em janelas que não se sobrepõem
 bash infra/terraform/envs/local/observability/scripts/measure-late-events.sh 20 20
 ```
 
+Medido no Floci em 23/12/2026, duas vezes: chegaram 20 dos 20 em dia e nenhum dos 20 atrasados.
+
 ## Conferir
 
 O smoke envia um trace com marcas falsas ao endereço publicado no SSM, lê o trace no Tempo pelo Grafana, grava uma linha de log com credencial falsa num grupo de teste, busca no Loki pelo `requestId` e confere a recusa ao anônimo. A consulta autenticada roda dentro do container do Grafana, com a senha que ele já tem:
