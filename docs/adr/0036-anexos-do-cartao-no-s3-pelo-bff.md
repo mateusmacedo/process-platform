@@ -24,4 +24,5 @@ Alternativas que ficaram de fora: URL pré-assinada, em que o `board` confere a 
 
 - **Ganhos**: uma só origem para o painel, permissão conferida a cada leitura e nenhuma exceção às regras de acesso; o documento do quadro deixa de carregar arquivos.
 - **Custos e riscos**: o arquivo passa por duas Lambdas, a do BFF e a do `board`, o que pesa em memória, tempo e custo por anexo; o teto de 500 KB limita o uso; o objeto sem item, raro, ocupa o bucket até uma limpeza.
+- O arquivo de um campo do formulário segue estas mesmas regras de bucket, envio e download, com dono e ciclo de vida próprios ([ADR 0053](./0053-arquivos-do-formulario-no-s3.md)).
 - **Gatilho de revisão**: necessidade real de anexos acima de alguns MiB, que reabre a URL pré-assinada por um ADR novo; objetos sem item que apareçam de fato, que pedem a varredura do bucket contra a tabela ou a remoção do objeto pelo consumidor do stream do `board`, a partir do fato do anexo que saiu.

@@ -152,7 +152,7 @@ Grupo com subcampos, um nível só, com teto de linhas. Grupo dentro de grupo fi
 
 ## Parte 4: arquivos no formulário ([#115](https://github.com/mateusmacedo/process-platform/issues/115))
 
-Estado: não iniciada | Depende de: #114
+Estado: em andamento desde 23/12/2026 | Depende de: #114
 
 A pessoa anexa um arquivo num campo da tarefa, e quem tem permissão o baixa depois pela execução.
 
@@ -170,18 +170,18 @@ Envio e download pelo BFF, até 500 KB por arquivo, como no ADR 0036, num bucket
 
 ### Passos da parte 4
 
-- [ ] 12.22 Refazer o levantamento contra a `main` e escrever aqui os passos definitivos.
-- [ ] 12.23 ADR: dono do arquivo, ciclo de vida (enviado, usado, sem dono), permissão de leitura pela execução e limpeza.
-- [ ] 12.24 Infra: bucket do `task` e SSM no Floci.
-- [ ] 12.25 Contratos, `task` e `run`: tipo novo, envio, leitura, conferência e limpeza.
-- [ ] 12.26 BFF: rotas de envio e de leitura.
-- [ ] 12.27 Painel: tipo no construtor, envio na tarefa, download no histórico.
+- [x] 12.22 Levantamento refeito em 23/12/2026, com o desenho no ADR 0053.
+- [x] 12.23 ADR 0053: dono do arquivo, ciclo de vida, permissões, leitura pelas expressões e limpeza.
+- [ ] 12.24 Infra: bucket do `task` com a regra que expira o que continua pendente, e o SSM no Floci.
+- [ ] 12.25 Contratos, núcleo, `task` e `run`: tipo `file`, envio idempotente, conferência na decisão, etiqueta, download pela tarefa e pela execução, recusa na resolução de incidente. Lib `rest-files`, com o que o `board` e o `task` têm em comum no download e na leitura do base64.
+- [ ] 12.26 BFF: rotas de envio e de leitura em `task_routes.go`.
+- [ ] 12.27 Painel: tipo no construtor, envio na tarefa, download no histórico do cartão e na tela da execução, que passa a mostrar os dados das etapas.
 - [ ] 12.28 E2E, documentação, conferência no navegador e esteira completa.
 
-### Perguntas em aberto para o 12.22
+### Perguntas do 12.22, respondidas
 
-- O arquivo pode ser subcampo de um grupo (parte 3), como no exemplo dos sócios?
-- Por quanto tempo o arquivo fica depois que a execução termina?
+- O arquivo não é subcampo de um grupo nesta parte. Virou gatilho do ADR 0053.
+- O arquivo usado fica enquanto os dados da execução ficarem. O enviado e não usado sai em cerca de 8 dias.
 
 ## Parte 5: validação por API ([#116](https://github.com/mateusmacedo/process-platform/issues/116))
 

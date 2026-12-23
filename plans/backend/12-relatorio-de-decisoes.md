@@ -984,3 +984,23 @@ O agente `review-libs-builder` leu as libs, o `process` e o construtor e apontou
 - **Questão**: a #114 estava sobre a ponta antiga da #113.
 - **Opções**: 1) esperar a #113 entrar na `main`; 2) rebasear agora, só no local, sobre a ponta nova, que já traz a #122.
 - **Escolhida**: 2, pelo mesmo motivo da #113. O único conflito foi no fim deste relatório, e ficaram as duas partes.
+
+### 12.22 e 12.23 (23/12 03:34): desenho dos arquivos do formulário
+
+O levantamento e as opções vieram do agente `design-files`, só leitura. Adotei as recomendações dele.
+
+- **Formato do valor**. Opções: 1) texto com a referência; 2) objeto com id, tarefa, nome, tipo e tamanho. **Escolhida**: 2. A 1 não muda o contrato, mas o histórico e as expressões mostrariam um código. O `taskId` na referência acha o arquivo de uma execução migrada, que ganha outro `runId`.
+- **O que as expressões leem**. Opções: 1) o objeto; 2) só o nome, como texto. **Escolhida**: 2. A 1 abre um nível novo de caminho nos dois motores.
+- **Limpeza do que não foi usado**. Opções: 1) varredura por código; 2) etiqueta `pending` e regra de ciclo de vida do S3. **Escolhida**: 2, sem função nem permissão nova.
+- **Ordem entre a etiqueta e a transação**. Opções: 1) transação e depois etiqueta; 2) etiqueta e depois transação. **Escolhida**: 2. Na 1, uma queda entre as duas apagaria, dias depois, um arquivo em uso; na 2, só pode sobrar um arquivo guardado.
+- **Prazo do pendente**. O registro do envio vence em 7 dias, pela TTL que a tabela já usa. A regra do S3 usa 8, para o objeto não sair antes do registro.
+- **Troca e remoção**. Opções: 1) rota de exclusão; 2) só no formulário. **Escolhida**: 2. O arquivo tirado do formulário sai sozinho pela regra; a 1 pede permissão de apagar no S3 e no DynamoDB.
+- **Quem entrega o download**. Opções: 1) `task`; 2) `run`. **Escolhida**: 1, o dono do arquivo. Aceita `tasks:read` com a tarefa visível, ou `executions:read`.
+- **Resolução de incidente**. Opções: 1) aceitar a referência pela forma; 2) recusar arquivo no `confirm`; 3) permitir envio em tarefa vencida. **Escolhida**: 2. A 1 aceitaria uma referência inventada, e a 3 cria uma regra de permissão para um caso raro. Reabrir a tarefa atende.
+- **Arquivo em grupo de linhas**. Opções: 1) sim; 2) não nesta parte. **Escolhida**: 2. A #115 não pede, e a rota de envio não depende da posição, então liberar depois não muda rota nem bucket.
+- **Retenção**. Opções: 1) prazo depois do fim da execução; 2) junto com os dados da execução. **Escolhida**: 2. A regra do S3 conta da criação do objeto, e uma execução longa perderia o arquivo no meio.
+- **Tipos aceitos**. Opções: 1) o tipo que o navegador declara; 2) catálogo fechado por extensão. **Escolhida**: 2, sem SVG nem HTML. Nenhuma das duas prova o conteúdo; o download sai como `octet-stream`, com `nosniff`.
+- **Código comum com o `board`**. Opções: 1) copiar; 2) lib `rest-files` só com o que não tem domínio (cabeçalhos do download e leitura do base64). **Escolhida**: 2, porque passa a haver dois consumidores.
+- **Objeto no contrato `v1`**. O ADR 0031 pede versão nova para mudança de tipo; o ADR 0041 já pôs a lista e o grupo no `v1`, com todos mudando juntos. **Escolhida**: seguir o 0041 e registrar a regra no 0031.
+- **Marcador de exclusão que sobra no bucket versionado**. Opções: 1) regra extra para apagar o marcador; 2) deixar. **Escolhida**: 2. Um marcador por arquivo não usado não ocupa espaço relevante.
+- **Fonte**: retorno do agente `design-files` de 23/12 03:15; ADRs 0036, 0041, 0046 e 0049.
