@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.task.core.domain.model.ActivationId;
 import dev.processplatform.task.core.domain.model.BoardId;
 import dev.processplatform.task.core.domain.model.CardId;
@@ -154,9 +155,18 @@ final class Dispatches {
           field.path("required").asBoolean(false),
           choicesOf(field.path("options")), itemTypeOf(field),
           optionalText(field, "key"), optionalText(field, "visibleWhen"),
-          fields(field.path("fields"))));
+          fields(field.path("fields")), fileRulesOf(field)));
     }
     return fields;
+  }
+
+  private static Optional<FileRules> fileRulesOf(JsonNode field) {
+    if (!field.hasNonNull("file")) {
+      return Optional.empty();
+    }
+    JsonNode file = field.path("file");
+    return Optional.of(new FileRules(choicesOf(file.path("types")),
+        Math.toIntExact(MessageValues.whole(file, "maxBytes"))));
   }
 
   /** O item do "para cada"; sem ele, a tarefa não é de um item. */

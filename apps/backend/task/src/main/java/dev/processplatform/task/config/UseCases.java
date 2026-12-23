@@ -4,6 +4,10 @@ import java.time.Clock;
 
 import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
+import dev.processplatform.task.core.domain.port.out.TaskFiles;
+import dev.processplatform.task.core.domain.port.out.TaskFileContents;
+import dev.processplatform.task.core.application.service.SendTaskFile;
+import dev.processplatform.task.core.application.service.DownloadTaskFile;
 import dev.processplatform.task.core.application.service.AssignTask;
 import dev.processplatform.task.core.application.service.ClaimTask;
 import dev.processplatform.task.core.application.service.DecideTask;
@@ -87,8 +91,24 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   DecideTask decideTask(Grants grants, People people, Tasks tasks,
-      Clock clock, ExpressionEngine expressions) {
-    return new DecideTask(grants, people, tasks, clock, expressions);
+      TaskFiles files, TaskFileContents contents, Clock clock,
+      ExpressionEngine expressions) {
+    return new DecideTask(grants, people, tasks, files, contents, clock,
+        expressions);
+  }
+
+  @Produces
+  @ApplicationScoped
+  SendTaskFile sendTaskFile(Grants grants, People people, Tasks tasks,
+      TaskFiles files, TaskFileContents contents, Clock clock) {
+    return new SendTaskFile(grants, people, tasks, files, contents, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DownloadTaskFile downloadTaskFile(Grants grants, People people, Tasks tasks,
+      TaskFileContents contents) {
+    return new DownloadTaskFile(grants, people, tasks, contents);
   }
 
   @Produces

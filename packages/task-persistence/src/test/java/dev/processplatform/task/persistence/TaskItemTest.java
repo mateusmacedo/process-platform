@@ -1,5 +1,10 @@
 package dev.processplatform.task.persistence;
 
+import dev.processplatform.process.graph.domain.model.FileReference;
+import dev.processplatform.process.graph.domain.model.FileRules;
+import dev.processplatform.task.core.domain.model.Actor;
+import dev.processplatform.task.core.domain.model.TaskForm.FieldType;
+import dev.processplatform.task.core.domain.model.TaskForm.FormField;
 import static dev.processplatform.task.persistence.TaskSamples.STORED;
 import static dev.processplatform.task.persistence.TaskSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -326,5 +331,26 @@ class TaskItemTest {
     item.put("form", AttributeValue.fromS("not json"));
 
     assertThrows(IllegalStateException.class, () -> TaskItem.toTask(item));
+  }
+
+  @Test
+  void readsBackAFileFieldAndTheReferenceOfItsValue() {
+    FormField field = new FormField("f-file", "Contrato", FieldType.FILE,
+        true, List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
+        List.of(), Optional.of(new FileRules(List.of("pdf"), 500)));
+    TaskForm form = new TaskForm(TaskForm.StepKind.TASK,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(), List.of(field),
+        Map.of());
+    Map<String, Object> reference = new FileReference("file-1", "r.t",
+        "a.pdf", "application/pdf", 3).toValue();
+
+    assertEquals(form, TaskParts.form(TaskParts.form(form)));
+    Decided decided = new Decided(
+        new TaskDecision(TaskDecision.Action.COMPLETE, List.of(),
+            Map.of("f-file", reference), Optional.empty(), Optional.empty()),
+        Actor.system(), Instant.parse("2026-12-10T12:00:00Z"));
+
+    assertEquals(reference, TaskParts.decided(TaskParts.decided(decided))
+        .decision().values().get("f-file"));
   }
 }

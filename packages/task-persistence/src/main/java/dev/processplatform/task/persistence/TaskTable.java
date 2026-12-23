@@ -37,7 +37,9 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
  * {@code WS#<ws>#OUTBOX} e ordenada por {@code <gravadoEm>#<eventId>}, e o
  * {@code gsi5}, o registro de mudanças do workspace (ADR 0045). O histórico
  * da tarefa fica na partição dela, em {@code ACTIVITY#<instante>#<eventId>},
- * sem expiração.
+ * sem expiração. Os arquivos enviados também ficam nela, em
+ * {@code FILE#<fileId>}, com o contador dos envios em {@code FILES}, os dois
+ * com expiração.
  */
 final class TaskTable {
 

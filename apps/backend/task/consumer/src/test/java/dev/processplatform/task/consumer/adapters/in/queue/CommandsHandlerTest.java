@@ -35,6 +35,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.task.core.application.service.ApplyDecisionRejection;
 import dev.processplatform.task.core.application.service.BlockRunTasks;
 import dev.processplatform.task.core.application.service.CloseRunTasks;
@@ -379,6 +380,26 @@ class CommandsHandlerTest {
             new TaskForm.FormField("s-role", "", TaskForm.FieldType.CHOICE,
                 false, List.of("Administrador", "Cotista"))),
         fields.get(2).fields());
+  }
+
+  @Test
+  void readsWhatAFileFieldAcceptsAndRefusesOneWithoutIt()
+      throws IOException {
+    ObjectNode body = dispatched("token-1");
+    ObjectNode file = ((ArrayNode) body.get("fields")).addObject()
+        .put("id", "f-file").put("label", "Contrato").put("type", "file")
+        .put("required", true).putObject("file").put("maxBytes", 1000);
+    file.putArray("types").add("pdf");
+    ObjectNode broken = dispatched("token-2");
+    ((ArrayNode) broken.get("fields")).addObject().put("id", "f-file")
+        .put("label", "Contrato").put("type", "file").put("required", true);
+
+    assertEquals(List.of("m-2"), failedIn(batch(
+        ofTheRun("task.dispatched.v1", "evt-1", 3, body),
+        ofTheRun("task.dispatched.v1", "evt-2", 3, broken))));
+
+    assertEquals(Optional.of(new FileRules(List.of("pdf"), 1000)),
+        tasks.get(WORKSPACE, TASK).form().fields().get(2).file());
   }
 
   @Test

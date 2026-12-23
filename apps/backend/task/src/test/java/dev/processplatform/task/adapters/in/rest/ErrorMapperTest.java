@@ -54,7 +54,14 @@ class ErrorMapperTest {
             "assignee_not_member"),
         Arguments.of(
             (Function<String, TaskError>) TaskError::changesCursorExpired, 410,
-            "changes_cursor_expired"));
+            "changes_cursor_expired"),
+        Arguments.of(
+            (Function<String, TaskError>) TaskError::fileTypeNotAccepted, 400,
+            "file_type_not_accepted"),
+        Arguments.of((Function<String, TaskError>) TaskError::tooManyFiles,
+            409, "too_many_files"),
+        Arguments.of((Function<String, TaskError>) TaskError::fileTooLarge,
+            413, "file_too_large"));
   }
 
   @ParameterizedTest(name = "{2} vira {1}")

@@ -31,7 +31,10 @@ public final class TaskError extends RuntimeException {
     TASK_EXPIRED("task_expired"),
     TASK_SUPERSEDED("task_superseded"),
     ASSIGNEE_NOT_MEMBER("assignee_not_member"),
-    CHANGES_CURSOR_EXPIRED("changes_cursor_expired");
+    CHANGES_CURSOR_EXPIRED("changes_cursor_expired"),
+    FILE_TYPE_NOT_ACCEPTED("file_type_not_accepted"),
+    TOO_MANY_FILES("too_many_files"),
+    FILE_TOO_LARGE("file_too_large");
 
     private final String value;
 
@@ -105,6 +108,18 @@ public final class TaskError extends RuntimeException {
 
   public static TaskError changesCursorExpired(String message) {
     return new TaskError(Code.CHANGES_CURSOR_EXPIRED, message);
+  }
+
+  public static TaskError fileTypeNotAccepted(String message) {
+    return new TaskError(Code.FILE_TYPE_NOT_ACCEPTED, message);
+  }
+
+  public static TaskError tooManyFiles(String message) {
+    return new TaskError(Code.TOO_MANY_FILES, message);
+  }
+
+  public static TaskError fileTooLarge(String message) {
+    return new TaskError(Code.FILE_TOO_LARGE, message);
   }
 
   public Code code() {

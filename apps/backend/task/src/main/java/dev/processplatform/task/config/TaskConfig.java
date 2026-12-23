@@ -7,4 +7,7 @@ import io.smallrye.config.ConfigMapping;
 public interface TaskConfig {
 
   String tableName();
+
+  /** O bucket dos arquivos dos formulários. */
+  String filesBucket();
 }

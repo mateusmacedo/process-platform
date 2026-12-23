@@ -43,6 +43,12 @@ public class Commands {
     this.incoming = incoming;
   }
 
+  /** O pedido com a chave dele, para o que não usa o recibo da tarefa. */
+  CommandRequest request(String key) {
+    return new CommandRequest(new IdempotencyKey(key), incoming.hash(),
+        incoming.requestId());
+  }
+
   <T> Uni<T> run(WorkspaceId workspace, TaskPermission required, TaskId task,
       String key, Function<CommandRequest, Uni<T>> command,
       Function<Receipt, Uni<T>> replay) {

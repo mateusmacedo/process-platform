@@ -75,7 +75,12 @@ class PermissionMatrixTest {
       Route.post(W + "/tasks/{taskId}/claims").allOf(COMPLETE),
       Route.delete(W + "/tasks/{taskId}/claims/current").allOf(COMPLETE),
       Route.post(W + "/tasks/{taskId}/decisions")
-          .body("{\"action\":\"complete\"}").allOf(COMPLETE));
+          .body("{\"action\":\"complete\"}").allOf(COMPLETE),
+      Route.post(W + "/tasks/{taskId}/files").body(
+          "{\"fieldId\":\"f\",\"name\":\"a.pdf\",\"content\":\"AQ==\"}")
+          .allOf(COMPLETE),
+      Route.get(W + "/tasks/{taskId}/files/{fileId}/content").anyOf(READ,
+          "executions:read"));
 
   @InjectMock
   @RestClient
@@ -209,6 +214,11 @@ class PermissionMatrixTest {
 
     Route allOf(String... required) {
       return new Route(method, path, body, Rule.ALL_OF, List.of(required),
+          refusedWith, refusalCode);
+    }
+
+    Route anyOf(String... alternatives) {
+      return new Route(method, path, body, Rule.ANY_OF, List.of(alternatives),
           refusedWith, refusalCode);
     }
 
