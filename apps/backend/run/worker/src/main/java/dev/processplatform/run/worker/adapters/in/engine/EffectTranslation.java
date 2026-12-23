@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
-
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Closing;
@@ -62,7 +62,8 @@ final class EffectTranslation {
       StepStatesView.StepDataView stepData = entry.getValue();
       data.put(entry.getKey(), new StepStates.StepData(stepData.values(),
           Optional.ofNullable(stepData.exit()),
-          Optional.ofNullable(stepData.note()), stepData.inputs()));
+          Optional.ofNullable(stepData.note()), stepData.inputs(),
+          stepData.uncheckedFields()));
     }
     Map<String, StepStates.Progress> progress = new LinkedHashMap<>();
     view.progress().forEach((step, counted) -> progress.put(step,
@@ -197,7 +198,10 @@ final class EffectTranslation {
           Optional.ofNullable(field.key()),
           Optional.ofNullable(field.visibleWhen()), fieldsOf(field.fields()),
           Optional.ofNullable(field.file())
-              .map(file -> new FileRules(file.types(), file.maxBytes()))));
+              .map(file -> new FileRules(file.types(), file.maxBytes())),
+          Optional.ofNullable(field.check())
+              .map(check -> new FieldCheck(check.connectionId(), check.path(),
+                  check.message(), check.whenUnavailable()))));
     }
     return fields;
   }

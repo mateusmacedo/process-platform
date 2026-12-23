@@ -22,6 +22,7 @@ import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;
@@ -307,4 +308,22 @@ class IncidentItemsTest {
         Optional.empty(), openTask(groupForm())), STORED).toString()
         .contains("\"file\""));
   }
+
+  @Test
+  void keepsTheCheckOfAField() {
+    Incident asking = openTask(new TaskForm(TaskForm.StepKind.TASK,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(),
+        List.of(new TaskForm.FormField("cnpj", "CNPJ", TaskForm.FieldType.TEXT,
+            true, List.of(), Optional.empty(), Optional.empty(),
+            Optional.empty(), List.of(), Optional.empty(),
+            Optional.of(new FieldCheck("c-1", "/v1/{valor}", "não",
+                FieldCheck.BLOCK)))),
+        Map.of()));
+    ProcessRun run = withIncidents(Lifecycle.ACTIVE, Optional.empty(),
+        asking);
+
+    assertEquals(List.of(asking),
+        RunItem.toRun(RunItem.of(WORKSPACE, run, STORED)).incidents());
+  }
+
 }

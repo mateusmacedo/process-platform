@@ -191,11 +191,12 @@ class InboxRoutesForRunTest {
     body.putArray("exits").add("yes");
     body.putObject("values").put("n", 3).put("b", true).putNull("x")
         .put("s", "a");
+    body.putArray("uncheckedFields").add("s");
 
     route.deliver(message(route.type(), "evt-d", "p-bruno", body)).await()
         .atMost(WAIT);
 
-    assertEquals(List.of("deliver r-1 r-1.token-2 evt-d"), engine.calls());
+    assertEquals(List.of("deliver r-1 r-1.token-2 evt-d [s]"), engine.calls());
   }
 
   @Test

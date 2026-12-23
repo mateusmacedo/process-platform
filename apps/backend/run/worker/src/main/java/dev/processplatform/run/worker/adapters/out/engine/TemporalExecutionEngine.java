@@ -356,7 +356,8 @@ public class TemporalExecutionEngine implements ExecutionEngine {
     return new DecisionInput(delivery.value(), decision.task().value(),
         decision.activation().value(), decision.step(),
         decision.action().value(), decision.exits(), decision.values(),
-        decision.note().orElse(null), decision.exception().orElse(null));
+        decision.note().orElse(null), decision.exception().orElse(null),
+        decision.uncheckedFields());
   }
 
   /**

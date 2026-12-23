@@ -278,7 +278,8 @@ public sealed interface EffectView {
    * {@code visibleWhen}, a regra que o mostra (ADR 0019), só no campo que tem
    * uma, e {@code key}, o nome que as regras citam, só no formulário em que
    * algum campo tem regra. {@code file}, os tipos e o tamanho aceitos, só
-   * existe no campo de arquivo (ADR 0053).
+   * existe no campo de arquivo (ADR 0053), e {@code check}, a conferência por
+   * API, só no campo de texto que a tem (ADR 0054).
    *
    * <p>
    * WHY: o que falta sai do JSON, e a projeção das etapas sem lista e sem
@@ -290,14 +291,27 @@ public sealed interface EffectView {
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
       @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FieldView> fields,
-      @JsonInclude(JsonInclude.Include.NON_NULL) FileView file) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) FileView file,
+      @JsonInclude(JsonInclude.Include.NON_NULL) CheckView check) {
 
     public FieldView {
       options = List.copyOf(options);
       fields = fields == null ? List.of() : List.copyOf(fields);
     }
+
+    /** O campo sem conferência por API. */
+    FieldView(String id, String label, String type, boolean required,
+        List<String> options, String itemType, String key, String visibleWhen,
+        List<FieldView> fields, FileView file) {
+      this(id, label, type, required, options, itemType, key, visibleWhen,
+          fields, file, null);
+    }
   }
 
   record FileView(List<String> types, int maxBytes) {
+  }
+
+  record CheckView(String connectionId, String path, String message,
+      String whenUnavailable) {
   }
 }

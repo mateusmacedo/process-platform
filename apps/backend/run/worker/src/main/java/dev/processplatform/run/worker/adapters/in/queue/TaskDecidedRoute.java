@@ -36,7 +36,8 @@ public class TaskDecidedRoute implements InboxRoute {
         new ActivationId(body.text("activationId")), body.text("step"),
         actionOf(body.text("action")), body.texts("exits"),
         body.values("values"), body.optionalText("note"),
-        body.optionalText("exception"), message.context().actor());
+        body.optionalText("exception"), message.context().actor(),
+        body.texts("uncheckedFields"));
     return deliverDecision
         .execute(new DeliverDecision.Command(
             new WorkspaceId(message.workspaceId()),

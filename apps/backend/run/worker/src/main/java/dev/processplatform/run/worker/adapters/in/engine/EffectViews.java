@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-
 import dev.processplatform.process.graph.domain.model.CalendarText;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
@@ -18,6 +17,7 @@ import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
 import dev.processplatform.run.core.domain.model.TaskForm;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.AssigneeView;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.CheckView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ExceptionView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.FieldView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.FileView;
@@ -251,9 +251,18 @@ final class EffectViews {
       views.add(new FieldView(field.id(), field.label(), field.type(),
           field.required(), optionsOf(field), field.itemType(),
           conditional ? field.key() : null, field.visibleWhen(),
-          fieldsOf(field.subfields(), conditional), fileOf(field)));
+          fieldsOf(field.subfields(), conditional), fileOf(field),
+          checkOf(field)));
     }
     return views;
+  }
+
+  private static CheckView checkOf(StepField field) {
+    if (!field.hasCheck()) {
+      return null;
+    }
+    return new CheckView(field.check().connectionId(), field.check().path(),
+        field.check().message(), field.check().whenUnavailable());
   }
 
   private static FileView fileOf(StepField field) {

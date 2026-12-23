@@ -15,6 +15,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.process.graph.domain.model.Duration;
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.RunEvent;
@@ -459,4 +460,19 @@ class EffectViewsTest {
         JSON.readValue(written, FieldView.class));
     assertEquals(Optional.of(pdf), taskFieldOf(opened).file());
   }
+
+  @Test
+  void carriesTheCheckOfAFieldToTheTask() throws JsonProcessingException {
+    FieldCheck check = new FieldCheck("c-1", "/v1/{valor}", "não", "block");
+    StepField cnpj = new StepField("f", "CNPJ", "text", true, null, "cnpj",
+        null).withCheck(check);
+    EffectView.StepOpened opened = EffectViews.opened(
+        open("T", List.of(cnpj)), null, null);
+    FieldView view = opened.form().fields().get(0);
+
+    assertEquals(view,
+        JSON.readValue(JSON.writeValueAsString(view), FieldView.class));
+    assertEquals(Optional.of(check), taskFieldOf(opened).check());
+  }
+
 }

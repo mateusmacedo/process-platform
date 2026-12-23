@@ -51,16 +51,26 @@ public record StepStatesView(Map<String, String> states,
    * a observação (os dois podem faltar) e as entradas do subprocesso.
    */
   public record StepDataView(Map<String, Object> values, String exit,
-      String note, Map<String, Object> inputs) {
+      String note, Map<String, Object> inputs,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> uncheckedFields) {
+
+    /** O dado sem campo que passou sem conferência. */
+    public StepDataView(Map<String, Object> values, String exit, String note,
+        Map<String, Object> inputs) {
+      this(values, exit, note, inputs, List.of());
+    }
 
     public StepDataView {
+      uncheckedFields = uncheckedFields == null
+          ? List.of()
+          : List.copyOf(uncheckedFields);
       values = ordered(values);
       inputs = ordered(inputs);
     }
 
-    static StepDataView of(RunStepData data) {
+    static StepDataView of(RunStepData data, List<String> uncheckedFields) {
       return new StepDataView(data.values(), data.exit(), data.note(),
-          data.inputs());
+          data.inputs(), uncheckedFields);
     }
   }
 
@@ -71,7 +81,8 @@ public record StepStatesView(Map<String, String> states,
     progress = ordered(progress);
   }
 
-  static StepStatesView of(RunLevel plan, RunState state) {
+  static StepStatesView of(RunLevel plan, RunState state,
+      UncheckedMarks unchecked) {
     Map<String, String> states = new LinkedHashMap<>();
     for (Map.Entry<String, RunStepStates.State> entry : RunStepStates
         .of(plan, state).entrySet()) {
@@ -80,7 +91,8 @@ public record StepStatesView(Map<String, String> states,
     }
     Map<String, StepDataView> data = new LinkedHashMap<>();
     for (Map.Entry<String, RunStepData> entry : state.data().entrySet()) {
-      data.put(entry.getKey(), StepDataView.of(entry.getValue()));
+      data.put(entry.getKey(), StepDataView.of(entry.getValue(),
+          unchecked.of(entry.getValue())));
     }
     Map<String, ProgressView> progress = new LinkedHashMap<>();
     RunProgress.of(plan, state).forEach((step, counted) -> progress

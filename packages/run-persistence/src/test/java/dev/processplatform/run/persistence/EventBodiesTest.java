@@ -15,6 +15,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.Occurrence;
@@ -539,4 +540,25 @@ class EventBodiesTest {
         + "\"file\":{\"types\":[\"pdf\",\"image\"],\"maxBytes\":2000}}]"),
         body.get("fields"));
   }
+
+  @Test
+  void writesTheCheckOfAField() throws JsonProcessingException {
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(new FormField("f-cnpj", "CNPJ", FieldType.TEXT, true,
+            List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
+            List.of(), Optional.empty(), Optional.of(
+                new FieldCheck("c-1", "/v1/{valor}", "não", "allow")))),
+        Map.of());
+
+    JsonNode body = JSON.readTree(EventBodies.of(new TaskDispatched(BY_SYSTEM,
+        "r-1.token-1", "token-1", "c-1", "b-1", "p-buy", 2, "register",
+        "Cadastrar", form, Optional.empty(), Optional.empty())));
+
+    assertEquals(JSON.readTree("{\"connectionId\":\"c-1\","
+        + "\"path\":\"/v1/{valor}\",\"message\":\"não\","
+        + "\"whenUnavailable\":\"allow\"}"),
+        body.get("fields").get(0).get("check"));
+  }
+
 }

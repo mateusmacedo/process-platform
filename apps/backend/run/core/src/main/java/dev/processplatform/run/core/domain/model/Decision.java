@@ -11,7 +11,8 @@ import java.util.Optional;
  * A decisão de uma pessoa sobre a etapa de uma tarefa
  * ({@code task.decided.v1}), que o motor recebe e confere: concluir, escolher
  * as saídas ou acionar uma exceção presa à etapa, com os valores pelo id do
- * campo e a nota.
+ * campo e a nota, e os ids dos campos que passaram sem a conferência da API
+ * (ADR 0054).
  *
  * <p>
  * NOTE: o valor nulo fica no mapa, porque é um valor recusado pelo campo, e
@@ -19,7 +20,8 @@ import java.util.Optional;
  */
 public record Decision(TaskId task, ActivationId activation, String step,
     Action action, List<String> exits, Map<String, Object> values,
-    Optional<String> note, Optional<String> exception, Actor decidedBy) {
+    Optional<String> note, Optional<String> exception, Actor decidedBy,
+    List<String> uncheckedFields) {
 
   public enum Action {
     COMPLETE("complete"),
@@ -37,8 +39,17 @@ public record Decision(TaskId task, ActivationId activation, String step,
     }
   }
 
+  /** A decisão sem campo que passou sem conferência. */
+  public Decision(TaskId task, ActivationId activation, String step,
+      Action action, List<String> exits, Map<String, Object> values,
+      Optional<String> note, Optional<String> exception, Actor decidedBy) {
+    this(task, activation, step, action, exits, values, note, exception,
+        decidedBy, List.of());
+  }
+
   public Decision {
     Objects.requireNonNull(task, "task");
+    uncheckedFields = List.copyOf(uncheckedFields);
     Objects.requireNonNull(activation, "activation");
     Texts.require(step, "a etapa");
     Objects.requireNonNull(action, "action");
