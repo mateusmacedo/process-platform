@@ -71,3 +71,15 @@ Decisões da [correlação dos logs](./GH-118-correlacao-dos-logs.md), na ordem 
 - **Guia sem as exceções da busca**: 1) deixar só no plano; 2) dizer no guia. Escolhida: 2, porque quem investiga lê o guia.
 - **API nova do gerador sem a `rest-errors`**: 1) pôr a lib no gerador; 2) dizer no `AGENTS.md` que ela é acrescentada à mão. Escolhida: 2. **Por quê**: a falta é anterior à #118, e o gerador muda lockfiles e testes próprios; fica como oportunidade a relatar.
 - **Fonte**: retorno dos revisores e `DeliveriesHandler.java`, `OutboxFacts.java` e `files/http/build.gradle__tmpl__`.
+
+### Falhas vistas logo depois do deploy (22/12/2026, 22:35)
+
+- **Questão**: oito erros 500 no `process` e 28 falhas de repasse no BFF entre 22:07 e 22:13 podiam ser regressão.
+- **Opções**: 1) atribuir à carga da máquina e seguir; 2) comparar a partida a frio da `main` e da branch lado a lado.
+- **Escolhida**: 2. **Por quê**: o Floci não tinha logs de antes para comparar. As duas versões partem em 4,9 s, então a causa é a rajada de partidas a frio contra o limite de 10 s do BFF. **Fonte**: sete rodadas intercaladas em funções provisórias, já apagadas, e a repetição do smoke do BFF.
+
+### Prova no Floci sem o BFF desta branch (22/12/2026, 22:47)
+
+- **Questão**: o BFF só chega ao Floci pelo env `backoffice`, cujo state está em uso por outra entrega.
+- **Opções**: 1) esperar a devolução; 2) aplicar por cima; 3) provar com o BFF da `main` e declarar o limite.
+- **Escolhida**: 3. **Por quê**: a mudança do BFF só recusa ids fora do formato, e os testes a cobrem; aplicar por cima estragaria o trabalho de outra entrega. **Fonte**: combinado entre as sessões e `runtime_test.go`.
