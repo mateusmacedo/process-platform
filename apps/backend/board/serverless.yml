@@ -54,6 +54,8 @@ custom:
 # cross-compile: o executável tem a arquitetura da máquina do build.
 # NOTE: os parâmetros dos contratos da plataforma (L1) não têm valor padrão: o
 # deploy falha se eles ainda não estiverem no SSM.
+# NOTE: o endereço do Collector é opcional (ADR 0052): sem o parâmetro, a
+# variável fica vazia e o SDK do OpenTelemetry nasce desligado.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
@@ -74,6 +76,7 @@ provider:
     BOARD_ACCESS_URL: ${param:accessUrl}
     BOARD_PROCESS_URL: ${param:processUrl}
     BOARD_TASK_URL: ${param:taskUrl}
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
   # NOTE: a transação do DynamoDB pede a permissão de cada ação que ela grava.
   # No bucket dos anexos, só gravar, ler e apagar os objetos, sem listar.
   iam:
