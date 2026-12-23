@@ -1,0 +1,16 @@
+# Só para o teste da limpeza de log: lê o log de um arquivo e escreve o resultado
+# no stderr. A pilha nunca usa este arquivo.
+receivers:
+  otlp_json_file:
+    include: [/fixtures/logs.json]
+    start_at: beginning
+
+exporters:
+  debug:
+    verbosity: detailed
+
+service:
+  pipelines:
+    logs:
+      receivers: [otlp_json_file]
+      exporters: [debug]

@@ -163,6 +163,17 @@ resource "aws_vpc_security_group_ingress_rule" "observability_otlp" {
   referenced_security_group_id = "000000000000/${each.value}"
 }
 
+# NOTE: a porta do Loki fica abaixo da faixa interna da pilha, por isso a regra
+# própria.
+resource "aws_vpc_security_group_ingress_rule" "observability_loki" {
+  security_group_id            = aws_security_group.observability.id
+  description                  = "Loki traffic inside the observability stack"
+  ip_protocol                  = "tcp"
+  from_port                    = 3100
+  to_port                      = 3100
+  referenced_security_group_id = "000000000000/${aws_security_group.observability.id}"
+}
+
 resource "aws_vpc_security_group_ingress_rule" "observability_grafana_from_alb" {
   security_group_id            = aws_security_group.observability.id
   description                  = "Grafana traffic and health checks from the ALB"

@@ -10,7 +10,7 @@ infra/terraform/
   envs/local/platform/       L1 (infra-local-platform): rede, ECR, ALB (com o listener HTTPS do painel na 3000), Cognito, cluster ECS, namespace do Cloud Map, o SG do BFF e EKS opcional; publica o contrato no SSM
   envs/local/data/           L2 (infra-local-data): tabelas dos serviços (access, board, process, run, task, integration e activity-worker), o bucket dos anexos do board e o dos rascunhos do process, o barramento de domínio, as filas de entrada do run, do task, do board e do integration (ADR 0040 e ADR 0048) e as filas de entregas de webhook do integration (ADR 0048) e o banco Postgres do Temporal no RDS (ADR 0029); publica o contrato no SSM
   envs/local/temporal/       L4 (infra-local-temporal): servidor do Temporal no ECS, com o schema, o namespace e o nome no Cloud Map (ADR 0029); publica temporal/* no SSM, antes do services
-  envs/local/observability/  L4 (infra-local-observability), opcional: Collector, Tempo e Grafana no ECS (ADR 0051); publica observability/otlp/endpoint no SSM
+  envs/local/observability/  L4 (infra-local-observability), opcional: Collector, Tempo, Loki e Grafana no ECS (ADR 0051); publica observability/otlp/endpoint no SSM
   envs/local/services/       L4 (infra-local-services): serviços de container em EC2, ECS ou EKS; lê a plataforma só pelo SSM
   envs/local/backoffice/     L4 (infra-local-backoffice): o BFF em modo HTTP e o painel em desenvolvimento (next dev) no ECS, depois dos deploys das APIs (ADR 0050); publica backoffice-bff/http/address no SSM
   scripts/cognito-smoke.sh   L1: smoke do Cognito (cadastro, confirmação, login, grupos, JWKS, renovação, revogação)

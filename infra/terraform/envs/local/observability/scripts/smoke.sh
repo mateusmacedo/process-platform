@@ -1,73 +1,17 @@
 #!/usr/bin/env bash
 # Confere a pilha aplicada: envia o trace de teste ao Collector, de dentro da
 # rede do Floci e pelo endereço publicado no SSM, lê o trace no Tempo pelo
-# Grafana e falha se alguma marca falsa aparecer. Confere também a recusa ao
-# acesso anônimo.
-# A consulta autenticada roda dentro do container do Grafana, com a senha que o
-# ECS injetou nele: o valor não sai de lá nem passa por este script.
+# Grafana, grava uma linha de log de teste no CloudWatch do Floci e a busca no
+# Loki pelo requestId, e falha se alguma marca falsa aparecer. Confere também a
+# recusa ao acesso anônimo.
 set -euo pipefail
 
 env_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly env_dir
 readonly module_dir="${env_dir}/../../../modules/observability-stack"
-readonly grafana_url="${GRAFANA_URL:-https://localhost:8443/grafana}"
-readonly floci_endpoint="${AWS_ENDPOINT_URL:-http://localhost:4566}"
-readonly region="${AWS_REGION:-us-east-1}"
-readonly deadline_seconds="${SMOKE_TIMEOUT_SECONDS:-120}"
-readonly floci_alb_url="https://floci/grafana"
 
-fail() {
-  echo "erro: $*" >&2
-  exit 1
-}
-
-[[ "${floci_endpoint}" =~ ^http://(localhost|127\.0\.0\.1)(:[0-9]+)?$ ]] ||
-  fail "o smoke só fala com o Floci em loopback, e não ${floci_endpoint}"
-[[ "${grafana_url}" =~ ^https://(localhost|127\.0\.0\.1)(:[0-9]+)?/ ]] ||
-  fail "o smoke só fala com o Grafana do Floci em loopback, e não ${grafana_url}"
-
-grafana_container="$(docker ps --format '{{.Names}}' | grep -E '^floci-aws-process-platform-ecs-.*-grafana$' | head -n 1 || true)"
-readonly grafana_container
-[[ -n "${grafana_container}" ]] || fail "o container do Grafana não está no ar; aplique o infra-local-observability"
-
-# NOTE: CLI de uso único, com as credenciais fictícias do Floci.
-ssm_value() {
-  local name="$1"
-  AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_PAGER="" \
-    aws --endpoint-url "${floci_endpoint}" --region "${region}" ssm get-parameter \
-    --name "/process-platform/local/${region}/${name}" --query Parameter.Value --output text
-}
-
-# WHY: o nome do Cloud Map só resolve em container criado pelo Floci, que usa o
-# DNS dele; por isso o cliente é o próprio container do Grafana.
-in_floci_network() {
-  docker exec -i "${grafana_container}" curl --silent --show-error --max-time 10 "$@"
-}
-
-# WHY: a senha vai pelo arquivo de configuração do curl na entrada padrão, para
-# não aparecer na lista de processos; o certificado do listener é o autoassinado
-# de localhost.
-grafana_get() {
-  local url="$1"
-  docker exec "${grafana_container}" sh -c '
-    printf "user = \"admin:%s\"\n" "${GF_SECURITY_ADMIN_PASSWORD}" |
-      curl --insecure --silent --show-error --fail --max-time 30 --config - "$1"
-  ' sh "${url}"
-}
-
-anonymous_status() {
-  local url="$1"
-  curl --insecure --silent --output /dev/null --max-time 10 -w '%{http_code}' "${url}" || true
-}
-
-# NOTE: o Grafana leva cerca de um minuto para partir; até lá o ALB devolve 502.
-wait_for_grafana() {
-  local started="${SECONDS}"
-  until [[ "$(anonymous_status "${grafana_url}/api/health")" == "200" ]]; do
-    ((SECONDS - started <= deadline_seconds)) || fail "o Grafana não ficou saudável em ${deadline_seconds} s"
-    sleep 3
-  done
-}
+# shellcheck source=lib.sh
+source "${env_dir}/scripts/lib.sh"
 
 wait_for_grafana
 echo "ok     Grafana saudável pelo ALB"
@@ -107,3 +51,37 @@ anonymous="$(anonymous_status "${grafana_url}/api/datasources")"
 readonly anonymous
 [[ "${anonymous}" == "401" ]] || fail "o Grafana devolveu ${anonymous} ao anônimo, e não 401"
 echo "ok     anônimo recusado com 401"
+
+request_id="smoke-${trace_id}"
+readonly request_id
+log_group="/aws/lambda/smoke-observabilidade-local-${trace_id:0:12}"
+readonly log_group
+delete_log_group() {
+  aws_floci logs delete-log-group --log-group-name "${log_group}" >/dev/null 2>&1 || true
+}
+trap delete_log_group EXIT
+
+create_log_group "${log_group}" smoke
+jq -nc --arg request "${request_id}" --arg trace "${trace_id}" \
+  '{level: "ERROR", requestId: $request, traceId: $trace, token: "MARCA-TOKEN",
+    message: "Authorization: Bearer MARCA-BEARER jwt eyJhbGciOiJub25lIn0.eyJMARCA-JWT"}' |
+  put_log_lines "${log_group}" smoke "$(date +%s%3N)"
+echo "ok     linha de log gravada em ${log_group}"
+
+started="${SECONDS}"
+until log_lines="$(loki_lines "{service_name=~\".+\"} |= \`${request_id}\`")" && [[ -n "${log_lines}" ]]; do
+  ((SECONDS - started <= deadline_seconds)) || fail "a linha não chegou ao Loki em ${deadline_seconds} s"
+  sleep 3
+done
+echo "ok     linha achada pelo requestId em $((SECONDS - started)) s"
+grep -qF -- "${trace_id}" <<<"${log_lines}" || fail "a linha chegou sem o traceId"
+if grep -oE 'MARCA-[A-Z-]+' <<<"${log_lines}" | sort -u >&2; then
+  fail "Loki: marca falsa gravada"
+fi
+echo "ok     linha sem marca falsa"
+
+errors="$(loki_lines "{service_name=\"smoke-observabilidade\", level=\"ERROR\"} |= \`${request_id}\`")"
+[[ -n "${errors}" ]] || fail "a linha não saiu pelos rótulos de serviço e nível"
+labels="$(loki_get labels | jq -r '.data[]' | grep -vxE 'service_name|level' || true)"
+[[ -z "${labels}" ]] || fail "rótulo além de serviço e nível: ${labels}"
+echo "ok     só serviço e nível são rótulos"
