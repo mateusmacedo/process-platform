@@ -2,6 +2,7 @@ package dev.processplatform.integration.adapters.out.rest;
 
 import java.util.List;
 
+import org.eclipse.microprofile.rest.client.annotation.RegisterClientHeaders;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 import io.smallrye.mutiny.Uni;
@@ -17,6 +18,7 @@ import jakarta.ws.rs.core.MediaType;
  * que chama e as permissões dela por workspace. Só os campos que o serviço usa.
  */
 @RegisterRestClient(configKey = "access")
+@RegisterClientHeaders
 public interface AccessClient {
 
   @GET

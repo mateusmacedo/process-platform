@@ -2,7 +2,6 @@ package dev.processplatform.integration.adapters.in.rest;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.UUID;
 
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.eclipse.microprofile.openapi.annotations.Operation;
@@ -81,7 +80,9 @@ public class InboundEventsResource {
   @APIResponse(responseCode = "202",
       description = "Evento aceito, ou repetição idêntica da mesma chave",
       headers = @Header(name = "X-Request-Id",
-          description = "Id da requisição, o mesmo do log"),
+          description = "Id da requisição, o mesmo do log: o recebido,"
+              + " quando tem até 64 letras, números, pontos, hífens ou"
+              + " sublinhados, ou um gerado"),
       content = @Content(
           schema = @Schema(implementation = InboundAcceptanceResponse.class)))
   @APIResponse(responseCode = "400",
@@ -112,12 +113,11 @@ public class InboundEventsResource {
   public Uni<Response> accept(@RestPath String workspaceId,
       @RestPath String integrationId,
       @RestHeader(RestHeaders.IDEMPOTENCY_KEY) String idempotencyKey,
-      @RestHeader(REQUEST_ID_HEADER) String requestIdHeader,
+      @RestHeader(REQUEST_ID_HEADER) String requestId,
       String rawBody) {
     requireIngestScope();
     String clientId = clientId();
     String senderKey = requiredSenderKey(idempotencyKey);
-    String requestId = requestId(requestIdHeader);
     return acceptMessage.execute(new AcceptInboundMessage.Command(
         new WorkspaceId(workspaceId), new IntegrationId(integrationId),
         clientId, senderKey, requestId, objectBody(rawBody)))
@@ -165,17 +165,6 @@ public class InboundEventsResource {
           "Informe o cabeçalho Idempotency-Key com o id do evento.");
     }
     return header;
-  }
-
-  /**
-   * WHY: sem {@code X-Request-Id}, o id gerado aqui liga o recibo ao log da
-   * requisição; o cliente que envia o cabeçalho pode rastrear o próprio pedido.
-   */
-  private static String requestId(String header) {
-    if (header == null || header.isBlank()) {
-      return UUID.randomUUID().toString();
-    }
-    return header.trim();
   }
 
   private static Response accepted(InboundAcceptance acceptance,
