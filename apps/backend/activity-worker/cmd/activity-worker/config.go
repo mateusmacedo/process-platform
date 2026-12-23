@@ -28,6 +28,7 @@ type config struct {
 	secretPrefix      string
 	senderAddress     string
 	privateAllowlist  []string
+	otlpEndpoint      string
 }
 
 // loadConfig lê e valida o ambiente num ponto só.
@@ -51,7 +52,14 @@ func loadConfig(lookup lookupFunc) (config, error) {
 		secretPrefix:      required["CONNECTION_SECRET_PREFIX"],
 		senderAddress:     required["SES_SENDER_ADDRESS"],
 		privateAllowlist:  allowlist,
+		otlpEndpoint:      otlpEndpointFrom(lookup),
 	}, nil
+}
+
+// WHY: sem o endereço do Collector o tracing fica desligado (ADR 0052).
+func otlpEndpointFrom(lookup lookupFunc) string {
+	endpoint, _ := lookup("OTEL_EXPORTER_OTLP_ENDPOINT")
+	return endpoint
 }
 
 var requiredKeys = []string{"TEMPORAL_ADDRESS", "TEMPORAL_NAMESPACE", "ACTIVITY_TABLE_NAME", "CONNECTION_SECRET_PREFIX", "SES_SENDER_ADDRESS"}

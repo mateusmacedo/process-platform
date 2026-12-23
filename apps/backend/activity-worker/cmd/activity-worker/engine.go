@@ -125,7 +125,14 @@ func standardRefs(activityCatalog core.Catalog) []core.ActivityRef {
 
 // newEngine monta o worker do Temporal com o caso de uso e devolve também o
 // fechamento do cliente; as métricas da chamada aos conectores saem em metrics.
-func newEngine(ctx context.Context, cfg config, logger *slog.Logger, metrics *metricsWriter) (engineWorker, func(), error) {
+type engineObservers struct {
+	logger  *slog.Logger
+	metrics *metricsWriter
+	traces  *tracing
+}
+
+func newEngine(ctx context.Context, cfg config, observers engineObservers) (engineWorker, func(), error) {
+	logger := observers.logger
 	activityCatalog, err := catalog.Load()
 	if err != nil {
 		return nil, nil, err
@@ -134,9 +141,13 @@ func newEngine(ctx context.Context, cfg config, logger *slog.Logger, metrics *me
 	if err != nil {
 		return nil, nil, err
 	}
-	runner, err := newRunner(cfg, engineParts{catalog: activityCatalog, clients: clients, logger: logger, metrics: metrics})
+	runner, err := newRunner(cfg, engineParts{catalog: activityCatalog, clients: clients, logger: logger, metrics: observers.metrics})
 	if err != nil {
 		return nil, nil, fmt.Errorf("montar o caso de uso: %w", err)
+	}
+	interceptors, err := observers.traces.interceptors()
+	if err != nil {
+		return nil, nil, err
 	}
 	temporalClient, err := dialTemporal(ctx, cfg, logger)
 	if err != nil {
@@ -146,6 +157,7 @@ func newEngine(ctx context.Context, cfg config, logger *slog.Logger, metrics *me
 		DisableWorkflowWorker:              true,
 		MaxConcurrentActivityExecutionSize: maxConcurrentActivities,
 		WorkerStopTimeout:                  workerStopTimeout,
+		Interceptors:                       interceptors,
 	})
 	registered := &activities{runner: runner, refs: standardRefs(activityCatalog), logger: logger}
 	registered.register(engine)

@@ -66,7 +66,12 @@ func runWorkerProcess(ctx context.Context, lookup lookupFunc, stdout io.Writer) 
 		logger.Error("worker_failed", "error", err)
 		return exitError
 	}
-	engine, closeEngine, err := newEngine(ctx, cfg, logger, newMetricsWriter(stdout, metricsService))
+	traces, err := startTracing(ctx, cfg.otlpEndpoint, logger)
+	if err != nil {
+		logger.Error("worker_failed", "error", errors.Join(err, listener.Close()))
+		return exitError
+	}
+	engine, closeEngine, err := newEngine(ctx, cfg, engineObservers{logger: logger, metrics: newMetricsWriter(stdout, metricsService), traces: traces})
 	if err != nil {
 		logger.Error("worker_failed", "error", errors.Join(err, listener.Close()))
 		return exitError
@@ -74,7 +79,9 @@ func runWorkerProcess(ctx context.Context, lookup lookupFunc, stdout io.Writer) 
 	defer closeEngine()
 
 	work := func(ctx context.Context) error {
-		return runEngine(ctx, engine, logger)
+		err := runEngine(ctx, engine, logger)
+		traces.flush(ctx, logger)
+		return err
 	}
 	if err := serve(ctx, logger, listener, work); err != nil {
 		logger.Error("worker_failed", "error", err)
@@ -164,7 +171,7 @@ func checkHealth(ctx context.Context, url string) error {
 // newLogger escreve JSON no stdout (contrato de container do ADR 0008), no
 // formato mínimo comum: time, level em minúsculas e message.
 func newLogger(w io.Writer, level slog.Level) *slog.Logger {
-	return slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: level, ReplaceAttr: formatAttr}))
+	return slog.New(traceHandler{slog.NewJSONHandler(w, &slog.HandlerOptions{Level: level, ReplaceAttr: formatAttr})})
 }
 
 // WHY: lista de permissão, e não de bloqueio: um campo novo nasce redigido e só
@@ -194,6 +201,8 @@ var safeKeys = map[string]bool{
 	"fields":     true,
 	"step":       true,
 	"taskQueue":  true,
+	"traceId":    true,
+	"spanId":     true,
 
 	"Namespace":    true,
 	"TaskQueue":    true,
@@ -205,6 +214,8 @@ var safeKeys = map[string]bool{
 	"WorkflowID":   true,
 	"RunID":        true,
 	"Error":        true,
+	"TraceID":      true,
+	"SpanID":       true,
 }
 
 const redacted = "[redacted]"
