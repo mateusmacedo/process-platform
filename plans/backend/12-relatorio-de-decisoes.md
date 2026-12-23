@@ -1,25 +1,29 @@
 # Entrega 12: relatório de decisões
 
-Relatório da entrega 12, aberto em 22/12/2026, às 19:13, no formato do [relatório da entrega 01](./01-relatorio-de-decisoes.md) (opções, escolhida e porquê), como manda a rule `decision-report`. Cada escolha fica registrada aqui no momento em que é feita. O progresso de cada passo fica no [plano da entrega](./12-construtor-visual-de-formularios.md).
+Relatório da entrega 12, aberto em 22/12/2026, às 19:13, no formato do [relatório da entrega 01](./01-relatorio-de-decisoes.md) (opções, escolhida e porquê), como manda a rule `decision-report`. Cada escolha fica registrada aqui no momento em que é feita. O progresso de cada passo fica no [plano da entrega](./12-formularios-dinamicos.md).
 
 ## Decididas pelo mantenedor nesta sessão
 
-O pedido partiu de uma conversa do Modo IA do Google sobre formulários dinâmicos, com as escolhas do mantenedor: React, construtor de arrastar e soltar para administradores, campos condicionais, arquivos, campos repetíveis e validação por API. O assistente apresentou sete decisões, cada uma com a recomendação e a alternativa, e o mantenedor respondeu "pode começar, em worktree propria como vem sendo feito em outras entregas; tambem deve seguir os ritos do projeto com issues e milestones para dividir e progredir sem acumular tudo em uma entrega causando perda de contexto na sessão" (22/12 19:09). As seis primeiras valem para as entregas 12 a 16.
+O pedido partiu de uma conversa do Modo IA do Google sobre formulários dinâmicos, com as escolhas do mantenedor: React, construtor de arrastar e soltar para administradores, campos condicionais, arquivos, campos repetíveis e validação por API. O assistente apresentou sete decisões, cada uma com a recomendação e a alternativa, e o mantenedor respondeu "pode começar, em worktree propria como vem sendo feito em outras entregas; tambem deve seguir os ritos do projeto com issues e milestones para dividir e progredir sem acumular tudo em uma entrega causando perda de contexto na sessão" (22/12 19:09). As seis primeiras valem para a entrega inteira.
 
-| Quando      | Questão                   | Escolha                                                                                                                                                                                                                  |
-| ----------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 22/12 19:09 | Onde o formulário mora    | Na etapa do processo, versionado e publicado com ele. Ficaram de fora o catálogo de formulários reutilizáveis e o formulário avulso, respondido fora de um processo                                                      |
-| 22/12 19:09 | Regra de exibição (13)    | CEL, montada por menus e avaliada no painel e no backend, com revisão do ADR 0019 e a adoção de `@bufbuild/cel`. Ficou de fora o `json-logic-js`, que seria uma segunda linguagem                                        |
-| 22/12 19:09 | Campo repetível (14)      | Grupo com subcampos, um nível só, com teto de linhas e revisão do ADR 0041. Ficou de fora manter só a lista simples                                                                                                      |
-| 22/12 19:09 | Arquivos (15)             | Pelo BFF, até 500 KB, como no ADR 0036, num bucket do `task`. Ficou de fora a URL pré-assinada, que pede um ADR novo                                                                                                     |
-| 22/12 19:09 | Validação por API (16)    | O campo aponta para uma conexão do workspace, e o `activity-worker` faz a chamada, com medição antes do ADR. Ficou de fora o endereço livre no formulário (SSRF)                                                         |
-| 22/12 19:09 | Bibliotecas do construtor | O arraste que o painel já tem, com botões de mover para o teclado, sem React Hook Form nem Zod. Ficou de fora o `@dnd-kit/react` 0.5.4                                                                                   |
-| 22/12 19:09 | Como dividir              | Muda a recomendação (uma entrega com cinco fatias): o trabalho é dividido em issues e milestones, sem acumular tudo numa entrega só. A leitura disso está na primeira entrada abaixo                                     |
-| 22/12 22:43 | Até onde levar a entrega  | Commits, push, PR em rascunho, análise do Sonar com as correções e PR marcado como pronto. O merge fica com o mantenedor. As três falhas do e2e sem causa identificada foram informadas na pergunta e aceitas como estão |
+| Quando      | Questão                     | Escolha                                                                                                                                                                                                                  |
+| ----------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 22/12 19:09 | Onde o formulário mora      | Na etapa do processo, versionado e publicado com ele. Ficaram de fora o catálogo de formulários reutilizáveis e o formulário avulso, respondido fora de um processo                                                      |
+| 22/12 19:09 | Regra de exibição (parte 2) | CEL, montada por menus e avaliada no painel e no backend, com revisão do ADR 0019 e a adoção de `@bufbuild/cel`. Ficou de fora o `json-logic-js`, que seria uma segunda linguagem                                        |
+| 22/12 19:09 | Campo repetível (parte 3)   | Grupo com subcampos, um nível só, com teto de linhas e revisão do ADR 0041. Ficou de fora manter só a lista simples                                                                                                      |
+| 22/12 19:09 | Arquivos (parte 4)          | Pelo BFF, até 500 KB, como no ADR 0036, num bucket do `task`. Ficou de fora a URL pré-assinada, que pede um ADR novo                                                                                                     |
+| 22/12 19:09 | Validação por API (parte 5) | O campo aponta para uma conexão do workspace, e o `activity-worker` faz a chamada, com medição antes do ADR. Ficou de fora o endereço livre no formulário (SSRF)                                                         |
+| 22/12 19:09 | Bibliotecas do construtor   | O arraste que o painel já tem, com botões de mover para o teclado, sem React Hook Form nem Zod. Ficou de fora o `@dnd-kit/react` 0.5.4                                                                                   |
+| 22/12 19:09 | Como dividir                | Muda a recomendação (uma entrega com cinco fatias): o trabalho é dividido em issues e milestones, sem acumular tudo numa entrega só. O assistente leu errado, e a correção é a linha de 22:50                            |
+| 22/12 22:43 | Até onde levar a entrega    | Commits, push, PR em rascunho, análise do Sonar com as correções e PR marcado como pronto. O merge fica com o mantenedor. As três falhas do e2e sem causa identificada foram informadas na pergunta e aceitas como estão |
+| 22/12 22:50 | Milestone da entrega        | Uma só para o recurso inteiro, e não uma por issue. As que foram criadas a mais são apagadas, sem mudar o histórico, as metas nem os indicadores do Project                                                              |
+| 22/12 22:50 | Até onde levar a entrega    | Muda a linha de 22:43: seguir até todas as issues da entrega estarem na `main`, pelos caminhos recomendados, sem parar para perguntar e com tudo registrado aqui. O merge entra nisso                                    |
 
 ## Escolhidas pelo assistente
 
-### Início (22/12 19:10): uma entrega por fatia
+### Início (22/12 19:10): uma entrega por fatia (desfeita às 22:50)
+
+Escolha errada, corrigida pelo mantenedor. O que vale é a opção 1, na entrada "Correção da divisão em entregas", no fim deste relatório. O texto abaixo fica como registro do que foi decidido na hora.
 
 - **Questão**: como aplicar "issues e milestones para dividir e progredir sem acumular tudo em uma entrega".
 - **Opções**: 1) uma milestone "12 Formulários dinâmicos" com cinco sub-issues: ganha um lugar só para acompanhar; perde, porque a entrega fica aberta por semanas, com um plano e um relatório só, e é o acúmulo que o pedido recusa. 2) cinco entregas, 12 a 16, cada uma com milestone, issue, plano, relatório, worktree, branch e PR próprios, ligadas por "bloqueada por": ganha sessões curtas e retomada pelo arquivo; perde um pouco de tempo com o rito repetido.
@@ -260,3 +264,22 @@ O pedido partiu de uma conversa do Modo IA do Google sobre formulários dinâmic
 - **Opções**: 1) quatro commits: modelo, telas, e2e e documentos, como proposto na pergunta ao mantenedor; ganha: o modelo revisado à parte; perde: o commit do modelo não compila sozinho, porque tira `addStepField` e `removeStepField` do arquivo que os comandos do editor ainda importam. 2) três commits: painel, e2e e documentos; ganha: cada commit compila, o que importa no merge por rebase, que leva todos para a `main`; perde: um commit maior.
 - **Escolhida**: 2.
 - **Fonte**: `git diff` de `model/step-fields.ts` e `step-field-commands.ts`.
+
+### Correção da divisão em entregas (22/12 23:12)
+
+- **Questão**: o mantenedor apontou que uma milestone por issue não faz sentido, porque os formulários dinâmicos são um recurso só. O que desfazer e como organizar.
+- **Opções**: 1) uma entrega, com uma milestone, uma issue da entrega e as cinco issues como sub-issues, um plano e um relatório: é o que a rule `github-tracking` manda para o trabalho que faz parte de uma entrega, e cada parte continua com branch, worktree e PR próprios. 2) uma milestone só, com as cinco issues soltas dentro dela: cria uma issue a menos; perde, porque a rule fecha a milestone quando a issue da entrega fecha, e não haveria issue da entrega. 3) usar a #112 como issue da entrega: não cria nada; perde, porque o PR da primeira parte a fecharia com quatro partes por fazer.
+- **Escolhida**: 1.
+- **Por quê**: segue a rule e a instrução do mantenedor. O erro foi ler "issues e milestones", no plural, como uma milestone para cada fatia, quando a opção certa já estava escrita na primeira entrada deste relatório.
+- **O que foi desfeito**: a milestone 17 passou a se chamar `12 Formulários dinâmicos`, com o prazo da última parte (05/01/2027); as milestones 18 a 21 foram apagadas, depois de conferir que estavam vazias; as #113 a #116 passaram para a 17; os títulos e os corpos das cinco issues, o corpo do PR #119 e o status update das 20:20 deixaram de citar as entregas 13 a 16; os quatro planos viraram seções do plano da 12.
+- **O que ficou**: as cinco issues, com número, prioridade, estimativa e "bloqueada por", porque a divisão do trabalho é a pedida; a estimativa 0 na issue da entrega, para não contar duas vezes os pontos das partes.
+- **Conferência do histórico**: comparação com a cópia tirada antes da mudança. As milestones 00 a 11, a `Transversal` e as de tema não mudaram em nenhum campo, e os 119 itens do Project continuam lá: só mudaram o título e a milestone das issues e do PR desta entrega.
+- **Fonte**: mensagens do mantenedor de 22/12, 22:50 a 23:01; `.agents/rules/github-tracking.md`, seção "Labels, milestones e PRs"; `/tmp/claude-backups/20261222_milestones/`.
+
+### 12.9 (22/12 23:13): o que repetir da esteira depois de mudar só os planos
+
+- **Questão**: a análise do Sonar passou no commit `b85096ccf`, e a correção da divisão em entregas pede mais um commit, só em `plans/`. O que rodar de novo antes de marcar o PR como pronto.
+- **Opções**: 1) a esteira inteira: não deixa dúvida; perde cerca de uma hora de máquina, dividida com a outra sessão, para um commit que nenhum teste lê. 2) as checagens que leem Markdown (`format:check`, instruções, Floci e nome), o `pre-push`, que roda lint, typecheck e testes afetados, e a análise do Sonar no commit novo, com a cobertura já medida.
+- **Escolhida**: 2.
+- **Por quê**: a rule `local-ci-first` pede cada item verde no último commit, e o que o commit muda é só texto. Build e e2e leem o mesmo código do commit anterior.
+- **Fonte**: `git diff --stat b85096ccf`, só `plans/backend/`; saída do `analyze-branch.sh` das 23:12.
