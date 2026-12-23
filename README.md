@@ -99,7 +99,8 @@ O painel só funciona com a API: o quadro e as definições de processo vivem no
 │   ├── process-graph/       grafo, tipos de nó e interpretador puro dos processos
 │   ├── run-persistence/     adaptadores da tabela do run, da API, do consumidor e do worker
 │   ├── task-persistence/    adaptadores da tabela do task, da API e do consumidor
-│   └── rest-errors/         corpo de erro HTTP comum dos serviços Java
+│   ├── rest-errors/         corpo de erro HTTP comum dos serviços Java
+│   └── tracing/             traces com OpenTelemetry dos serviços Java
 ├── tools/
 │   └── serverless/          plugin Nx de Serverless Framework
 ├── docs/                    documentação: ADRs, onboarding, guias, runbooks
