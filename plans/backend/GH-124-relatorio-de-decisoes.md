@@ -154,5 +154,6 @@ Com o código da `main` (`a02ddeb1d`) e pelos roteiros `smoke` do `board` e `smo
 - **Da origem ao consumidor**: a consulta `{ link:traceID = "<trace do POST .../moves>" }` devolveu cinco traces: `publish card.moved.v1`, `publish run.start-requested.v1` e `process card.moved.v1` do `board-consumer`, `process card.moved.v1` do `integration-consumer` e `process run.start-requested.v1` do `run-worker`.
 - **Com uma automação de verdade**: mover o cartão filho leva ao `process card.moved.v1` do `board-consumer` que moveu o pai, e as mensagens do movimento do pai apontam para esse consumidor.
 - **Fim da execução**: o `run.closed.v1` é processado por `board-consumer`, `integration-consumer` e `task-consumer`, com link para o trace da execução.
-- **Dados**: nenhum id, e-mail ou token nos atributos, nos eventos nem nos nomes dos spans dos dez serviços que gravaram traces nessa janela.
+- **Dados**: nenhum id, e-mail ou token nos atributos, nos eventos nem nos nomes dos spans dos dez serviços que gravaram traces na janela do `smoke:activities`, nem dos quatro (`access`, `board`, `board-consumer` e `integration-consumer`) da janela do `smoke` do `board`.
+- **Limite**: os roteiros chamam as APIs direto, sem passar pelo BFF nem pelo painel, e `task`, `integration` e `access-consumer` não gravaram trace nessas janelas.
 - **Correção no conferidor, e não no código**: ele esperava um consumidor no meio do caminho entre o cartão e a execução. O link aponta para o trace que originou o fato, como decide o ADR 0055, e a lista de links confirmou.

@@ -200,7 +200,9 @@ A fonte é o desenho e o briefing da entrega; as alternativas que ela não regis
 Com o código da `main` (`a02ddeb1d`), imagens `sha-c3a6acf`, pelo `smoke:activities`:
 
 - **Trace único**: o `process run.start-requested.v1`, o início do workflow, as atividades Java e as duas do `activity-worker` (`http.request.v1` e `email.send.v1`) estão no mesmo trace, com link para o do cartão movido.
-- **Descarga ao parar**: parei cada worker pelo ECS logo depois do último trabalho dele. O span do e-mail terminou 1,0 s antes de o contêiner do `activity-worker` morrer, e o último do `run-worker`, 4,4 s antes do dele; o lote sai a cada 5 s. Os 22 spans chegaram ao Tempo. A garantia de que a descarga não depende da sorte do lote é dos testes de cada worker.
+- **Descarga ao parar**: provada em três ciclos, na entrada das 17:42.
+- **Token real**: o único `POST` do `run-worker` é o pedido de token ao Cognito do Floci, logo depois da partida, com resposta 200; as leituras no `process` passam com ele.
+- **`promote`**: o Temporal mostra `sha-c3a6acf` como a versão corrente do `run-worker`.
 - **Reinício com execução aberta**: com o `activity-worker` desligado, a execução ficou à espera e o `run-worker` foi trocado. Os spans já gravados não se repetiram no replay.
 - **`StartActivity:LoadConnection` três vezes, e não uma**: a tarefa de workflow falhou antes de gravar o comando e foi refeita. A atividade rodou uma vez. O limite está no ADR 0056.
 
@@ -209,3 +211,22 @@ Com o código da `main` (`a02ddeb1d`), imagens `sha-c3a6acf`, pelo `smoke:activi
 - **Achado**: a tarefa falhou com `PotentialDeadlockException`. A thread do workflow passou de 1 s carregando as classes do `CelExpressionEngine` na primeira execução depois da partida, com a máquina carregada. O interceptor de traces não aparece como causa.
 - **Opções**: 1) carregar essas classes na partida do worker, neste PR: some com a falha; perde: muda o `run-worker` fora do escopo dos traces, com a outra frente alterando o mesmo módulo; 2) registrar e levar ao mantenedor: o Temporal refaz a tarefa e a execução termina certa.
 - **Escolhida**: 2.
+
+### Como provar a descarga ao parar os workers (23/12/2026, 17:30)
+
+- **Questão**: na primeira medição, às 16:26, o `run-worker` recebeu o SIGTERM 2,7 s depois do último span, e o lote sai sozinho a cada 5 s. O envio podia ser o periódico, e a medição não provava a descarga.
+- **Opções**: 1) ficar só com os testes de cada worker (`TestDesligamentoEnviaAoCollectorOsSpansPendentes` no `activity-worker` e `shutsDownInTimeWhileTheCollectorHoldsTheExport` no `run-worker`): nada a fazer; perde: o plano pede a prova no Floci, e o segundo mede o prazo com o Collector preso, e não a entrega; 2) parar os dois workers no instante em que o e-mail termina, em três ciclos: a chance de o lote explicar todos cai a cada ciclo; perde: cerca de dez minutos de Floci.
+- **Escolhida**: 2.
+
+Resultado, das 17:33 às 17:42, com o `smoke:activities` verde nos três:
+
+| Ciclo | Worker            | Do último span à morte do contêiner | Spans terminados depois do SIGTERM |
+| ----- | ----------------- | ----------------------------------- | ---------------------------------- |
+| 1     | `activity-worker` | 0,37 s                              | 0                                  |
+| 1     | `run-worker`      | 1,56 s                              | 2                                  |
+| 2     | `activity-worker` | 0,23 s                              | 0                                  |
+| 2     | `run-worker`      | 1,10 s                              | 3                                  |
+| 3     | `activity-worker` | 0,16 s                              | 0                                  |
+| 3     | `run-worker`      | 0,87 s                              | 3                                  |
+
+Todos esses spans estão no Tempo. A chance de o lote periódico explicar os três ciclos é de cerca de 1% no `run-worker` e menor que 0,1% no `activity-worker`.
