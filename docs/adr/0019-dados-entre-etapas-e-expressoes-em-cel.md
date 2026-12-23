@@ -1,6 +1,6 @@
 # ADR 0019: Dados entre etapas e expressões em CEL
 
-- **Status**: Aceito; revisto em 11/12/2026, na entrega 03: as expressões são conferidas e avaliadas só no backend, e o painel deixou de ter o adaptador CEL. Ampliado pelo [ADR 0041](./0041-listas-laco-declarado-e-para-cada.md): campo de lista, listas nas expressões e o resultado do "para cada". Revisto em 22/12/2026, na entrega 12: a regra de exibição de um campo, e só ela, é avaliada também no painel.
+- **Status**: Aceito; revisto em 11/12/2026, na entrega 03: as expressões são conferidas e avaliadas só no backend, e o painel deixou de ter o adaptador CEL. Ampliado pelo [ADR 0041](./0041-listas-laco-declarado-e-para-cada.md): campo de lista, grupo de campos em linhas, listas nas expressões e o resultado do "para cada". Revisto em 22/12/2026, na entrega 12: a regra de exibição de um campo, e só ela, é avaliada também no painel.
 - **Data**: 2026-11-28
 
 ## Contexto
