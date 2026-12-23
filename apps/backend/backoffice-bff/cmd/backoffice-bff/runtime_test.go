@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -322,6 +323,68 @@ func TestRunServerDevolveErroQuandoOServidorFalha(t *testing.T) {
 
 	if err == nil {
 		t.Fatal("esperava erro com o listener fechado")
+	}
+}
+
+func TestServeEncerraNoSIGTERMEAvisaQuandoOEnvioDosTracesFalha(t *testing.T) {
+	output := captureLogs(t, "info")
+	port := freePort(t)
+	t.Setenv("PORT", port)
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		serve(http.NotFoundHandler(), func(context.Context) error {
+			return errors.New("collector fora do ar")
+		})
+	}()
+	waitForPort(t, port)
+
+	if err := syscall.Kill(syscall.Getpid(), syscall.SIGTERM); err != nil {
+		t.Fatalf("enviar o SIGTERM: %v", err)
+	}
+
+	select {
+	case <-finished:
+	case <-time.After(5 * time.Second):
+		t.Fatal("serve não terminou depois do SIGTERM")
+	}
+	if logged := output.String(); !strings.Contains(logged, `"message":"trace_flush_failed"`) || !strings.Contains(logged, "collector fora do ar") {
+		t.Fatalf("aviso inesperado: %s", logged)
+	}
+}
+
+func freePort(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", ":0")
+	if err != nil {
+		t.Fatalf("reservar uma porta: %v", err)
+	}
+	defer func() { _ = listener.Close() }()
+	_, port, err := net.SplitHostPort(listener.Addr().String())
+	if err != nil {
+		t.Fatalf("ler a porta reservada: %v", err)
+	}
+	return port
+}
+
+// WHY: o serve só abre a porta depois de registrar o SIGTERM; antes disso, o
+// sinal encerraria o processo do teste.
+func waitForPort(t *testing.T, port string) {
+	t.Helper()
+	deadline := time.After(5 * time.Second)
+	retry := time.NewTicker(10 * time.Millisecond)
+	defer retry.Stop()
+	for {
+		connection, err := net.Dial("tcp", net.JoinHostPort("localhost", port))
+		if err == nil {
+			_ = connection.Close()
+			return
+		}
+		select {
+		case <-deadline:
+			t.Fatalf("o servidor não abriu a porta: %v", err)
+		case <-retry.C:
+		}
 	}
 }
 
