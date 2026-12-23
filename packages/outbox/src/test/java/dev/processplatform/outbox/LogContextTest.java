@@ -6,7 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.jboss.logging.MDC;
@@ -161,6 +163,17 @@ class LogContextTest {
         .await().atMost(PATIENCE).toString();
 
     assertEquals("r-9", seen);
+    assertNull(MDC.get(LogContext.RUN_ID));
+  }
+
+  @Test
+  void keepsTheKeysOnlyDuringTheSynchronousWork() {
+    List<Object> seen = new ArrayList<>();
+
+    LogContext.during(Map.of(LogContext.RUN_ID, "r-9"),
+        () -> seen.add(MDC.get(LogContext.RUN_ID)));
+
+    assertEquals(List.of("r-9"), seen);
     assertNull(MDC.get(LogContext.RUN_ID));
   }
 
