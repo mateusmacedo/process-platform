@@ -7,8 +7,8 @@ import org.jboss.logging.MDC;
 
 import io.quarkus.vertx.http.runtime.filters.Filters;
 import io.vertx.ext.web.RoutingContext;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
-import jakarta.inject.Singleton;
 
 /**
  * Dá um id a cada pedido HTTP, antes da autenticação: o {@code X-Request-Id}
@@ -16,7 +16,7 @@ import jakarta.inject.Singleton;
  * pedido, de onde o corpo de erro, os fatos gravados e os clientes REST o leem,
  * e no MDC, que o leva a cada linha do log.
  */
-@Singleton
+@ApplicationScoped
 public class RequestIds {
 
   static final String HEADER = "X-Request-Id";
