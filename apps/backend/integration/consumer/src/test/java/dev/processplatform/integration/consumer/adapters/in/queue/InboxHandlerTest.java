@@ -1,14 +1,18 @@
 package dev.processplatform.integration.consumer.adapters.in.queue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
+import org.jboss.logging.MDC;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,17 +25,21 @@ import dev.processplatform.integration.core.application.service.FanOutEvent;
 import dev.processplatform.integration.core.application.service.Scenario;
 import dev.processplatform.integration.core.domain.model.DeliveryAttempt;
 import dev.processplatform.integration.core.domain.model.WebhookId;
+import dev.processplatform.outbox.LogContext;
 import io.smallrye.mutiny.Uni;
 
 class InboxHandlerTest {
 
   private static final String EVENT = "{\"detail-type\":\"card.created.v1\","
       + "\"detail\":{\"eventId\":\"evt-1\",\"workspaceId\":\"w-1\","
-      + "\"occurredAt\":\"2026-12-17T11:59:00Z\",\"body\":{\"boardId\":\"b-1\"}}}";
+      + "\"correlationId\":\"corr-1\","
+      + "\"occurredAt\":\"2026-12-17T11:59:00Z\",\"body\":{\"boardId\":\"b-1\","
+      + "\"cardId\":\"c-1\"}}}";
 
   private final ObjectMapper json = new ObjectMapper();
   private final Scenario scenario = new Scenario();
   private final List<DeliveryAttempt> queued = new ArrayList<>();
+  private final Map<String, Object> seen = new HashMap<>();
   private boolean queueDown;
   private InboxHandler handler;
 
@@ -81,7 +89,20 @@ class InboxHandlerTest {
     assertEquals(1, queued.size());
   }
 
+  @Test
+  void keepsTheKeysOfTheEventInTheLogOnlyWhileItIsHandled() throws Exception {
+    run(sqsRecord("m-1", EVENT));
+
+    assertEquals(Map.of(LogContext.WORKSPACE_ID, "w-1",
+        LogContext.OPERATION_ID, "corr-1", LogContext.CARD_ID, "c-1"), seen);
+    assertNull(MDC.get(LogContext.OPERATION_ID));
+  }
+
   private Uni<Void> publish(DeliveryAttempt attempt) {
+    for (String key : List.of(LogContext.WORKSPACE_ID,
+        LogContext.OPERATION_ID, LogContext.CARD_ID)) {
+      seen.put(key, MDC.get(key));
+    }
     if (queueDown) {
       return Uni.createFrom().failure(new IllegalStateException("fila fora"));
     }

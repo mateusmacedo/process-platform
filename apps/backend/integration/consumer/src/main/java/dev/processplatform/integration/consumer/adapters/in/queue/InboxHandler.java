@@ -13,10 +13,12 @@ import org.jboss.logging.Logger;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.integration.core.application.service.FanOutEvent;
+import dev.processplatform.outbox.LogContext;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
@@ -65,9 +67,24 @@ public class InboxHandler implements RequestStreamHandler {
   }
 
   private boolean handled(String messageId, String body) {
+    JsonNode message = messageOf(body);
+    try (LogContext scope = LogContext.open(BusEvent.logFieldsOf(message))) {
+      return fannedOut(messageId, message);
+    }
+  }
+
+  /** O corpo da mensagem; vazio, que não é um evento, quando não é JSON. */
+  private JsonNode messageOf(String body) {
     try {
-      Optional<FanOutEvent.InboundEvent> event = BusEvent.of(
-          json.readTree(body));
+      return json.readTree(body);
+    } catch (JsonProcessingException malformed) {
+      return json.missingNode();
+    }
+  }
+
+  private boolean fannedOut(String messageId, JsonNode message) {
+    try {
+      Optional<FanOutEvent.InboundEvent> event = BusEvent.of(message);
       if (event.isEmpty()) {
         LOG.warnf("Inbox message without the bus event; it goes back to the"
             + " queue and then to the DLQ messageId=%s", messageId);
@@ -79,7 +96,7 @@ public class InboxHandler implements RequestStreamHandler {
           + " subscriptions=%d", messageId, event.get().eventId(),
           event.get().type(), receivers);
       return true;
-    } catch (IOException | RuntimeException failure) {
+    } catch (RuntimeException failure) {
       LOG.warnf(failure, "Inbox message failed; SQS delivers it again"
           + " messageId=%s", messageId);
       return false;
