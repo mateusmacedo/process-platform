@@ -110,7 +110,7 @@ public final class LogContext implements AutoCloseable {
    * <p>
    * NOTE: a continuação que roda depois, em outra thread (a resposta de um
    * cliente assíncrono), não leva as chaves; quem loga o resultado do
-   * trabalho abre o contexto de novo.
+   * trabalho abre o contexto de novo, com {@link #during}.
    */
   public static <T> Uni<T> within(Map<String, String> fields,
       Supplier<Uni<T>> work) {
@@ -121,6 +121,17 @@ public final class LogContext implements AutoCloseable {
         emitter.fail(failure);
       }
     });
+  }
+
+  /**
+   * Roda um trabalho síncrono com as chaves no MDC: a linha do resultado, que
+   * sai na continuação de um cliente assíncrono, em outra thread, onde as
+   * chaves da mensagem não chegam.
+   */
+  public static void during(Map<String, String> fields, Runnable work) {
+    try (LogContext scope = open(fields)) {
+      work.run();
+    }
   }
 
   /** Tira do MDC todas as chaves de correlação. */
