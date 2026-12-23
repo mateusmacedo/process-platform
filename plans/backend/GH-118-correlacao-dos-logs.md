@@ -59,7 +59,7 @@ Medido em 22/12/2026, com as seis APIs e os dois consumidores implantados a part
 - **Nada sensível na linha**: as 1.028 linhas trazem só método, modelo da rota (47 rotas), status e duração.
 - **Custo**: o `process` da `main` e o desta branch, em funções provisórias com sete partidas a frio intercaladas, ficaram em 4,9 s cada; o pedido quente não mudou.
 - **O que não foi provado**: o executável nativo, que nenhum ambiente usa ainda, e o `runtime.go` novo do BFF, porque o env `backoffice` estava em uso por outra entrega. O BFF no ar era o da `main`, que aceita os mesmos ids; o formato novo está nos testes.
-- **Falhas vistas e explicadas**: logo depois do deploy, pedidos do painel estouraram o limite de 10 s do BFF, com todas as funções partindo a frio e a máquina carregada. Repetido com as funções quentes, o smoke do BFF passou inteiro.
+- **Falhas vistas logo depois do deploy**: entre 22:07 e 22:13, e às 22:35, pedidos do painel estouraram o limite de 10 s do BFF. A inferência é a partida a frio de todas as funções com a máquina carregada: a `main` e a branch partem no mesmo tempo, e o smoke do BFF passou inteiro com as funções quentes. A contagem de 5xx por minuto que provaria a causa se perdeu, porque o Floci só guarda os últimos eventos de log.
 
 ## Riscos
 

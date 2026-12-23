@@ -76,10 +76,29 @@ Decisões da [correlação dos logs](./GH-118-correlacao-dos-logs.md), na ordem 
 
 - **Questão**: oito erros 500 no `process` e 28 falhas de repasse no BFF entre 22:07 e 22:13 podiam ser regressão.
 - **Opções**: 1) atribuir à carga da máquina e seguir; 2) comparar a partida a frio da `main` e da branch lado a lado.
-- **Escolhida**: 2. **Por quê**: o Floci não tinha logs de antes para comparar. As duas versões partem em 4,9 s, então a causa é a rajada de partidas a frio contra o limite de 10 s do BFF. **Fonte**: sete rodadas intercaladas em funções provisórias, já apagadas, e a repetição do smoke do BFF.
+- **Escolhida**: 2. **Por quê**: o Floci não tinha logs de antes para comparar. As duas versões partem em 4,9 s, o que descarta uma partida mais lenta e deixa como inferência a rajada de partidas a frio contra o limite de 10 s do BFF. A comparação não exercitou a chamada do `process` ao `access`. **Fonte**: sete rodadas intercaladas em funções provisórias, já apagadas, e a repetição do smoke do BFF.
 
 ### Prova no Floci sem o BFF desta branch (22/12/2026, 22:47)
 
 - **Questão**: o BFF só chega ao Floci pelo env `backoffice`, cujo state está em uso por outra entrega.
 - **Opções**: 1) esperar a devolução; 2) aplicar por cima; 3) provar com o BFF da `main` e declarar o limite.
 - **Escolhida**: 3. **Por quê**: a mudança do BFF só recusa ids fora do formato, e os testes a cobrem; aplicar por cima estragaria o trabalho de outra entrega. **Fonte**: combinado entre as sessões e `runtime_test.go`.
+
+### Lista local de webhooks para o smoke do `integration` (22/12/2026, 22:42)
+
+- **Questão**: o smoke só roda com o receptor local liberado no `integration-consumer`, e o deploy da prova não o liberava.
+- **Opções**: 1) deixar o smoke de fora; 2) implantar com `WEBHOOK_LOCAL_ALLOWLIST`, rodar e reimplantar sem a lista.
+- **Escolhida**: 2. **Por quê**: é o caminho que o próprio script pede, e a devolução deixa o ambiente como estava. **Fonte**: `apps/backend/integration/scripts/smoke-local.sh`.
+
+### Linhas do `run-worker` sem as chaves (22/12/2026, 23:10)
+
+- **Questão**: `Workflow iniciado` saía sem o id, e o critério de aceite pede o id nos consumidores. A leitura do código achou o mesmo nas linhas de resultado de três rotas da `run-inbox`.
+- **Opções**: 1) declarar como limite e deixar para a parte do Temporal; 2) abrir as chaves na linha do resultado, como no `board-consumer`.
+- **Escolhida**: 2. **Por quê**: a causa é a mesma do stream do `board` (a continuação assíncrona sai em outra thread), e a correção é a mesma. As duas passam a usar `LogContext.during`, na lib `outbox`, em vez de cada consumidor ter a sua cópia. **Fonte**: `InboxPoller.java`, `TemporalExecutionEngine.java` e os testes novos do `run-worker`.
+- **Fica de fora**: as linhas do motor que saem sem o pedido por perto (`Workflow encerrado; o pedido não muda nada`), que já trazem a execução no texto. O motor recebe só a execução e a chave da entrega nessas chamadas, e levar a correlação até lá muda a porta do núcleo.
+
+### E2e antes de marcar o PR como pronto (22/12/2026, 23:16)
+
+- **Questão**: o `backoffice-e2e` é afetado, e o painel do Floci está montado a partir da worktree de outra entrega.
+- **Opções**: 1) aplicar o env por cima; 2) dispensar o e2e; 3) abrir o PR em rascunho e rodar o e2e quando o env for devolvido.
+- **Escolhida**: 3. **Por quê**: a rule `local-ci-first` não deixa marcar o PR como pronto com item que não rodou, e aplicar por cima estragaria o trabalho da outra entrega. **Fonte**: `pnpm nx show projects --affected --withTarget=e2e`.
