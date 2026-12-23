@@ -146,3 +146,13 @@ Decisões de partida da issue #124, com o desenho do tema como fonte das alterna
 - **Opções**: 1) gravar só os dos consumidores; 2) gravar também os das libs de persistência, da `outbox` e do `run/worker`, e deixar os das APIs.
 - **Escolhida**: 2.
 - **Por quê**: esses projetos resolvem a `outbox` e a resolução estrita falharia; os das APIs são regenerados depois do merge da #123, como o líder pediu. A #125 também mexe no lock do `run/worker`.
+
+### Conferência no Floci (23/12/2026, 16:20)
+
+Com o código da `main` (`a02ddeb1d`) e pelos roteiros `smoke` do `board` e `smoke:activities` do `run-worker`:
+
+- **Da origem ao consumidor**: a consulta `{ link:traceID = "<trace do POST .../moves>" }` devolveu cinco traces: `publish card.moved.v1`, `publish run.start-requested.v1` e `process card.moved.v1` do `board-consumer`, `process card.moved.v1` do `integration-consumer` e `process run.start-requested.v1` do `run-worker`.
+- **Com uma automação de verdade**: mover o cartão filho leva ao `process card.moved.v1` do `board-consumer` que moveu o pai, e as mensagens do movimento do pai apontam para esse consumidor.
+- **Fim da execução**: o `run.closed.v1` é processado por `board-consumer`, `integration-consumer` e `task-consumer`, com link para o trace da execução.
+- **Dados**: nenhum id, e-mail ou token nos atributos, nos eventos nem nos nomes dos spans dos dez serviços que gravaram traces nessa janela.
+- **Correção no conferidor, e não no código**: ele esperava um consumidor no meio do caminho entre o cartão e a execução. O link aponta para o trace que originou o fato, como decide o ADR 0055, e a lista de links confirmou.

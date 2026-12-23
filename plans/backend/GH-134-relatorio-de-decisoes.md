@@ -33,3 +33,19 @@ Plano: [GH-134-cache-dos-testes-quarkus.md](./GH-134-cache-dos-testes-quarkus.md
 - **O que mudou**: `local-ci-first` (seção nova, e os testes saem da máquina), `agent-orchestration` (o agente não roda testes), `process-enforcement`, `frontend-delivery` (a conferência pela tela é a do fim), `github-tracking` (um PR com várias issues) e o `AGENTS.md` da raiz.
 - **Escolha própria**: compilar também o código de teste antes do push, porque um teste que não compila gasta uma esteira inteira.
 - **Ajustes da revisão pela outra frente (13:50)**: o que está pronto sai sem esperar o que ainda vai ser escrito; saiu o mínimo de 5 GB livres, combinado entre as frentes e em contradição com o `heavy-run`; e o teste leve continua permitido enquanto se escreve.
+
+### Resultado das cinco rodadas (23/12/2026, das 16:48 às 17:05)
+
+Alvo `test` de `integration-consumer` e `task-consumer`, 68 tarefas com as dependências, no commit `a02ddeb1d`:
+
+| Rodada                       | Do cache | Tempo | Testes executados    |
+| ---------------------------- | -------- | ----- | -------------------- |
+| Primeira                     | 0        | 142 s | os dois              |
+| Segunda, mesma worktree      | 64       | 53 s  | nenhum               |
+| Mesmo commit, outra worktree | 64       | 156 s | nenhum               |
+| Classe nova no `task-core`   | 48       | 95 s  | só o `task-consumer` |
+| Classe retirada              | 64       | 55 s  | nenhum               |
+
+- As 4 tarefas que sempre rodam são os `quarkusGenerateAppModel` e `quarkusGenerateTestAppModel` dos dois, fora do cache por decisão desta issue.
+- O tempo que sobra nas rodadas sem teste é o do grafo do Gradle.
+- **Limite**: medi dois serviços. A regra está no `nx.json` e vale para todo projeto Gradle, mas a suíte inteira não foi repetida em duas rodadas.
