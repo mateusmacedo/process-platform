@@ -121,6 +121,9 @@ A Lambda recebe do `serverless.yml` as variáveis abaixo, quase todas lidas do S
 | `ACCESS_JWT_CLIENT_CLAIM`, `ACCESS_JWT_TOKEN_USE_CLAIM`, `ACCESS_JWT_TOKEN_USE` | Fixas no `serverless.yml` (`client_id`, `token_use`, `access`)                                           |
 | `ACCESS_PLATFORM_ADMIN_GROUP`                                                   | Opcional, padrão `platform-admins`                                                                       |
 | `LOG_LEVEL`, `AWS_REGION`, `AWS_ENDPOINT_URL`                                   | Nível do log (padrão `INFO`), região e, no Floci, o endpoint local dos clientes do DynamoDB e do Cognito |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`                                                   | SSM `observability/otlp/endpoint`, opcional: vazio desliga o trace                                       |
+
+A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span.
 
 ## Trocar de provedor de identidade
 
