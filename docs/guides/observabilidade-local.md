@@ -1,6 +1,6 @@
 # Observabilidade local
 
-Collector, Tempo e Grafana no Floci, para ver os traces do ambiente local ([ADR 0051](../adr/0051-pilha-local-de-observabilidade.md)). A pilha é opcional e não sobe com o `local:provision`.
+Collector, Tempo, Loki e Grafana no Floci, para ver os traces e os logs do ambiente local ([ADR 0051](../adr/0051-pilha-local-de-observabilidade.md)). A pilha é opcional e não sobe com o `local:provision`.
 
 ## Subir
 
@@ -11,7 +11,7 @@ pnpm nx run infra-local-observability:validate-config
 pnpm nx run infra-local-observability:apply
 ```
 
-O `apply` publica antes as três imagens no ECR do Floci (`images:push-floci`).
+O `apply` publica antes as quatro imagens no ECR do Floci (`images:push-floci`).
 
 ## Abrir
 
@@ -23,9 +23,35 @@ No Grafana, em **Explore**, escolha o datasource **Tempo** e cole o id do trace 
 
 O endereço para os serviços enviarem (OTLP sobre HTTP) está no SSM em `/process-platform/local/us-east-1/observability/otlp/endpoint`.
 
+## Consultar os logs
+
+No Grafana, abra o dashboard **Logs**:
+
+- **Tudo de um requestId**: digite o id na caixa `requestId`; aparecem as linhas do BFF, das APIs e dos consumidores, em ordem. Com a caixa vazia, o painel mostra todas as linhas do período.
+- **Erros do serviço**: escolha o serviço na lista.
+
+Em **Explore**, com o datasource **Loki**:
+
+```logql
+{service_name=~".+"} |= `<requestId>`
+{service_name="board", level="ERROR"}
+```
+
+Os rótulos são só `service_name` e `level`; o id é buscado dentro da linha. Na linha aberta, o campo `traceId` leva ao trace; no trace, o botão de logs do span leva às linhas com o mesmo `traceId`.
+
+O Collector lê os grupos `/aws/lambda/*`, `/ecs/backoffice-bff`, `/ecs/run-worker` e `/ecs/activity-worker` (variável `log_group_prefixes` do módulo). O painel em desenvolvimento e a própria pilha ficam de fora. A linha chega cerca de 10 s depois de gravada.
+
+### Perda conhecida
+
+O Collector consulta o CloudWatch a cada 10 s, em janelas que não se sobrepõem. A linha que o CloudWatch recebe depois da consulta, com horário de dentro de uma janela já lida, não chega ao Loki. Ela continua no CloudWatch: na falta de uma linha, confira o grupo de log do serviço. Para medir no ambiente, com 20 eventos em dia e 20 atrasados de 20 s:
+
+```bash
+bash infra/terraform/envs/local/observability/scripts/measure-late-events.sh 20 20
+```
+
 ## Conferir
 
-O smoke envia um trace com marcas falsas ao endereço publicado no SSM, lê o trace no Tempo pelo Grafana e confere a recusa ao anônimo. A consulta autenticada roda dentro do container do Grafana, com a senha que ele já tem:
+O smoke envia um trace com marcas falsas ao endereço publicado no SSM, lê o trace no Tempo pelo Grafana, grava uma linha de log com credencial falsa num grupo de teste, busca no Loki pelo `requestId` e confere a recusa ao anônimo. A consulta autenticada roda dentro do container do Grafana, com a senha que ele já tem:
 
 ```bash
 pnpm nx run infra-local-observability:smoke
@@ -41,8 +67,11 @@ O `infra-local:local:destroy` também a remove, antes dos outros envs.
 
 ## Limites
 
-- Os traces somem quando a tarefa do Tempo é substituída ou a pilha é desligada.
+- Os traces somem quando a tarefa do Tempo é substituída ou a pilha é desligada; os logs, quando a do Loki é, e depois de 24 h.
+- A limpeza do log reconhece formatos conhecidos de credencial (`infra/terraform/modules/observability-stack/config/collector.yaml`); não escreva segredo em log.
+- Ao reiniciar, o Collector relê os grupos desde o início.
+- Na linha do log, o valor de `code` ou `state` só aparece quando tem apenas minúsculas e sublinhado, o formato dos códigos de erro; qualquer outro sai como `[redacted]`, e o registro completo está no CloudWatch.
 - Só os atributos da lista do Collector chegam ao Tempo (`infra/terraform/modules/observability-stack/config/collector.yaml`).
 - Atributos de link de span passam sem filtro.
 - O Floci guarda poucos eventos de log: não rode o Collector em `debug`.
-- Sem métricas, logs no Grafana nem alarmes.
+- Sem métricas nem alarmes.
