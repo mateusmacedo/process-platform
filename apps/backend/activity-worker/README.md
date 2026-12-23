@@ -15,16 +15,19 @@ O worker atende a fila `activity-standard` do Temporal, sem Worker Versioning: c
 
 ## Configuração
 
-| Variável                   | Origem (SSM do stage)                    | Uso                                                                                                                                       |
-| -------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `TEMPORAL_ADDRESS`         | `temporal/frontend/address`              | Servidor do Temporal                                                                                                                      |
-| `TEMPORAL_NAMESPACE`       | `temporal/namespace/name`                | Namespace do Temporal                                                                                                                     |
-| `ACTIVITY_TABLE_NAME`      | `activity-worker/table/name`             | Tabela de efeitos e vagas                                                                                                                 |
-| `CONNECTION_SECRET_PREFIX` | `process/connections-secret-prefix/name` | Prefixo dos segredos das conexões (`<prefixo><workspaceId>/<connectionId>`)                                                               |
-| `SES_SENDER_ADDRESS`       | `platform/ses/sender-address`            | Remetente fixo da plataforma no `email.send`; o destino da conexão vai no `Reply-To`                                                      |
-| `HTTP_PRIVATE_ALLOWLIST`   | só no local                              | `host:porta` internos que o conector HTTP pode chamar; recusada sem `STAGE=local` e sem `AWS_ENDPOINT_URL` do Floci (loopback ou `floci`) |
-| `STAGE`                    | só no local (`local`)                    | Libera a `HTTP_PRIVATE_ALLOWLIST`                                                                                                         |
-| `AWS_ENDPOINT_URL`         | só no local                              | O Floci; o SDK da AWS a lê sozinho                                                                                                        |
+| Variável                      | Origem (SSM do stage)                    | Uso                                                                                                                                       |
+| ----------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `TEMPORAL_ADDRESS`            | `temporal/frontend/address`              | Servidor do Temporal                                                                                                                      |
+| `TEMPORAL_NAMESPACE`          | `temporal/namespace/name`                | Namespace do Temporal                                                                                                                     |
+| `ACTIVITY_TABLE_NAME`         | `activity-worker/table/name`             | Tabela de efeitos e vagas                                                                                                                 |
+| `CONNECTION_SECRET_PREFIX`    | `process/connections-secret-prefix/name` | Prefixo dos segredos das conexões (`<prefixo><workspaceId>/<connectionId>`)                                                               |
+| `SES_SENDER_ADDRESS`          | `platform/ses/sender-address`            | Remetente fixo da plataforma no `email.send`; o destino da conexão vai no `Reply-To`                                                      |
+| `HTTP_PRIVATE_ALLOWLIST`      | só no local                              | `host:porta` internos que o conector HTTP pode chamar; recusada sem `STAGE=local` e sem `AWS_ENDPOINT_URL` do Floci (loopback ou `floci`) |
+| `STAGE`                       | só no local (`local`)                    | Libera a `HTTP_PRIVATE_ALLOWLIST`                                                                                                         |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `observability/otlp/endpoint` (opcional) | Collector dos traces; sem ele, o worker sobe sem tracing                                                                                  |
+| `AWS_ENDPOINT_URL`            | só no local                              | O Floci; o SDK da AWS a lê sozinho                                                                                                        |
+
+A atividade continua o trace que veio no cabeçalho do Temporal e nunca começa um. Os spans saem sem id nem mensagem de erro, o conector HTTP não manda contexto de trace ao destino, e o log ganha `traceId` e `spanId` quando o trace é amostrado ([ADR 0056](../../../docs/adr/0056-traces-no-temporal.md)).
 
 ## Estrutura
 
