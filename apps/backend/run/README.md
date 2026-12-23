@@ -66,15 +66,16 @@ O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` ([ADR 0031]
 
 ## Configuração
 
-| Variável            | Para quê                                              |
-| ------------------- | ----------------------------------------------------- |
-| `RUN_OIDC_URL`      | Endereço pelo qual o serviço alcança o emissor        |
-| `RUN_JWT_ISSUER`    | Emissor esperado no `iss` do token                    |
-| `RUN_JWT_CLIENT_ID` | `client_id` exigido no token                          |
-| `RUN_TABLE_NAME`    | Tabela do `run` (SSM `run/table/name`)                |
-| `RUN_ACCESS_URL`    | Base da API do `access`, para as permissões da pessoa |
-| `AWS_ENDPOINT_URL`  | Endpoint do Floci no ambiente local; sem valor na AWS |
-| `LOG_LEVEL`         | Nível do log (padrão `INFO`)                          |
+| Variável                      | Para quê                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| `RUN_OIDC_URL`                | Endereço pelo qual o serviço alcança o emissor                           |
+| `RUN_JWT_ISSUER`              | Emissor esperado no `iss` do token                                       |
+| `RUN_JWT_CLIENT_ID`           | `client_id` exigido no token                                             |
+| `RUN_TABLE_NAME`              | Tabela do `run` (SSM `run/table/name`)                                   |
+| `RUN_ACCESS_URL`              | Base da API do `access`, para as permissões da pessoa                    |
+| `AWS_ENDPOINT_URL`            | Endpoint do Floci no ambiente local; sem valor na AWS                    |
+| `LOG_LEVEL`                   | Nível do log (padrão `INFO`)                                             |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Opcional: endereço do Collector (OTLP sobre HTTP); vazio desliga o trace |
 
 ## Estrutura
 
@@ -88,6 +89,8 @@ São quatro projetos Gradle nesta pasta, que viram projetos do Nx, com os pacote
 - `run-persistence` (`packages/run-persistence`): a lib dos adaptadores do DynamoDB (`DynamoRuns`, a porta `Runs`, com o `CommandRecords`, o ponto único que junta o recibo da chave e a outbox à transação de cada gravação); a raiz de composição de cada aplicação produz o `TableName`, com o nome da tabela da própria configuração ([README da lib](../../../packages/run-persistence/README.md)).
 
 Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`.
+
+A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, o repassa ao `access` e ao `process`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span.
 
 ## Dados
 
