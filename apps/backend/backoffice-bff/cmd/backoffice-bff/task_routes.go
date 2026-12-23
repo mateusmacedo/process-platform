@@ -18,6 +18,7 @@ var taskRoutePatterns = []string{
 	"POST /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/claims",
 	"DELETE /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/claims/current",
 	"POST /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/decisions",
+	"POST /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/field-checks",
 	"POST /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/files",
 	"GET /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/files/{fileId}/content",
 }
