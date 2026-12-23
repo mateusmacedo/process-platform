@@ -208,6 +208,32 @@ export async function defineField({
   }
 }
 
+export interface FieldRuleParams {
+  readonly builder: Locator;
+  /** O campo que passa a depender de outro; precisa estar selecionado. */
+  readonly field: string;
+  /** O campo anterior que decide. */
+  readonly cited: string;
+  /** A opção do campo citado que faz o campo aparecer. */
+  readonly option: string;
+}
+
+/** Faz o campo selecionado aparecer só com uma opção de uma lista anterior, pelo menu "Quando mostrar". */
+export async function showOnlyWhenChosen({
+  builder,
+  field,
+  cited,
+  option,
+}: FieldRuleParams) {
+  await builder.getByRole('radio', { name: 'Só quando...' }).check();
+  await builder
+    .getByLabel(`Campo que decide se ${field} aparece`)
+    .selectOption({ label: cited });
+  await builder
+    .getByLabel(`Valor da regra do campo ${field}`)
+    .selectOption({ label: option });
+}
+
 export interface PublishedStepParams {
   readonly page: Page;
   readonly board: BoardWorld;

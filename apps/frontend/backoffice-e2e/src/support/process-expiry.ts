@@ -19,10 +19,39 @@ export const REFUND_STEP = 'Registrar o estorno';
 export const REFUND_ID = 'refund';
 /** O campo obrigatório de "Registrar o estorno": o `confirm` da intervenção o preenche. */
 export const PROTOCOL_LABEL = 'Protocolo';
+/** O campo que decide se "Protocolo" aparece, no formulário condicional do estorno. */
+export const REFUND_KIND_LABEL = 'Tipo de estorno';
+export const REFUND_IN_CASH = 'Dinheiro';
+export const REFUND_ON_CARD = 'Cartão';
 
 const ONE_DAY = { amount: 1, unit: 'days' } as const;
 
-const NODES: readonly DraftNode[] = [
+const PROTOCOL_FIELD = {
+  id: 'protocol',
+  label: PROTOCOL_LABEL,
+  type: 'text',
+  required: true,
+} as const;
+
+const PLAIN_REFUND_FIELDS: readonly object[] = [PROTOCOL_FIELD];
+
+/** O estorno que só pede o protocolo quando é no cartão. */
+export const CONDITIONAL_REFUND_FIELDS: readonly object[] = [
+  {
+    id: 'kind',
+    label: REFUND_KIND_LABEL,
+    type: 'choice',
+    required: true,
+    options: [REFUND_IN_CASH, REFUND_ON_CARD],
+    key: 'tipo',
+  },
+  {
+    ...PROTOCOL_FIELD,
+    visibleWhen: `formulario.tipo == "${REFUND_ON_CARD}"`,
+  },
+];
+
+const nodesWith = (refundFields: readonly object[]): readonly DraftNode[] => [
   startNode({ x: 40, y: 0 }),
   {
     id: REVIEW_ID,
@@ -50,9 +79,7 @@ const NODES: readonly DraftNode[] = [
       label: REFUND_STEP,
       dueIn: ONE_DAY,
       onExpiry: 'open-incident',
-      fields: [
-        { id: 'protocol', label: PROTOCOL_LABEL, type: 'text', required: true },
-      ],
+      fields: refundFields,
     },
   },
   endNode({ x: 40, y: 640 }),
@@ -62,11 +89,13 @@ const NODES: readonly DraftNode[] = [
  * Início > "Revisar o pedido" (tarefa humana) > "Aprovar o pedido" (aprovação) > "Concluir o pedido" > "Registrar o
  * estorno" (tarefa humana com o campo obrigatório "Protocolo") > Fim, com o prazo de um dia e `onExpiry` `open-incident`
  * nas etapas de pessoa: o vencimento abre uma intervenção em vez de seguir pelo caminho "Prazo expirado". Publicado na
- * versão 1.
+ * versão 1. `refundFields` troca os campos do estorno.
  */
-export function expiryProcess(): ProcessSeed {
+export function expiryProcess(
+  refundFields: readonly object[] = PLAIN_REFUND_FIELDS,
+): ProcessSeed {
   const document = draftDocument({
-    nodes: NODES,
+    nodes: nodesWith(refundFields),
     edges: [
       connect({ source: 'start', target: REVIEW_ID }),
       connect({ source: REVIEW_ID, target: APPROVE_ID }),

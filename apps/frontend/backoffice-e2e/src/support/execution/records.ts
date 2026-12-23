@@ -216,6 +216,10 @@ export interface FieldRecord {
   readonly options: readonly string[];
   /** Só na lista de valores; os outros tipos não têm a chave. */
   readonly itemType?: ListItemType;
+  /** A chave do campo, só no formulário em que algum campo tem regra de exibição. */
+  readonly key?: string;
+  /** A regra de exibição do campo, só no campo que tem uma. */
+  readonly visibleWhen?: string;
 }
 
 export type DecisionAction = 'complete' | 'choose' | 'raise';

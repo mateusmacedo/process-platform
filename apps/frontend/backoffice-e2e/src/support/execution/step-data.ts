@@ -36,8 +36,8 @@ function suggestedKey(name: string): string {
 }
 
 /**
- * A chave de cada campo, pelo id, como o `run` guarda os dados: sem chave escrita (nenhum desenho do e2e tem), a
- * sugerida pelo nome do campo ("Campo N" sem nome), única no bloco e sem as chaves do motor.
+ * A chave de cada campo, pelo id, como o `run` guarda os dados: a escrita, que só vem no formulário com regra de
+ * exibição, ou a sugerida pelo nome do campo ("Campo N" sem nome), única no bloco e sem as chaves do motor.
  */
 export function fieldDataKeys(
   fields: TaskRecord['fields'],
@@ -47,7 +47,8 @@ export function fieldDataKeys(
   let position = 0;
   for (const field of fields) {
     position += 1;
-    const base = suggestedKey(field.label.trim() || `Campo ${position}`);
+    const base =
+      field.key ?? suggestedKey(field.label.trim() || `Campo ${position}`);
     let key = base;
     let count = 2;
     while (taken.has(key)) {
