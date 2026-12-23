@@ -25,6 +25,7 @@ dependencies {
   implementation enforcedPlatform(
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
   implementation project(':<%= coreProject %>')
+  implementation project(':tracing')
   implementation 'io.quarkus:quarkus-arc'
   implementation 'io.quarkus:quarkus-rest-jackson'
   implementation 'io.quarkus:quarkus-smallrye-health'
