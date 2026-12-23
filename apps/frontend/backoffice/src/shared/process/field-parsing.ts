@@ -17,6 +17,7 @@ import {
   keepValid,
   knownOption,
   optionalText,
+  type UnknownRecord,
 } from './stored-values';
 
 function toOptions(value: unknown): string[] | undefined {
@@ -46,10 +47,6 @@ function isFileSize(value: unknown): value is number {
   return isPositiveInteger(value) && value <= MAX_FILE_BYTES;
 }
 
-/**
- * WHY: lista sem opção nunca recebe valor, e obrigatória travaria a etapa para sempre; a lista de valores sem o tipo
- * dos itens sai, como o `run` a descarta, e o grupo sem subcampo legível não tem o que preencher.
- */
 function toField(value: unknown): StepField | null {
   if (
     !isRecord(value) ||
@@ -71,30 +68,48 @@ function toField(value: unknown): StepField | null {
     initial: optionalText(value.initial)?.trim(),
     visibleWhen: optionalText(value.visibleWhen)?.trim(),
   };
-  if (type === 'file') {
-    const file = toFileRules(value.file);
-    return file ? { ...field, initial: undefined, file } : null;
+  return withTypeRules({ field, stored: value });
+}
+
+interface TypeRulesParams {
+  readonly field: StepField;
+  readonly stored: UnknownRecord;
+}
+
+/**
+ * O campo com o que só o tipo dele tem; sem o que o tipo exige, o campo sai.
+ *
+ * WHY: lista sem opção nunca recebe valor, e obrigatória travaria a etapa para sempre; a lista de valores sem o tipo
+ * dos itens sai, como o `run` a descarta, e o grupo sem subcampo legível não tem o que preencher.
+ */
+function withTypeRules({ field, stored }: TypeRulesParams): StepField | null {
+  switch (field.type) {
+    case 'file': {
+      const file = toFileRules(stored.file);
+      return file ? { ...field, initial: undefined, file } : null;
+    }
+    case 'group': {
+      const fields = toSubfields(stored.fields);
+      return fields ? { ...field, initial: undefined, fields } : null;
+    }
+    case 'list': {
+      const itemType = knownOption({
+        value: stored.itemType,
+        options: LIST_ITEM_TYPES,
+      });
+      return itemType ? { ...field, itemType } : null;
+    }
+    case 'choice': {
+      const options = toOptions(stored.options);
+      return options ? { ...field, options } : null;
+    }
+    case 'text': {
+      const check = toFieldCheck(stored.check);
+      return check ? { ...field, check } : field;
+    }
+    default:
+      return field;
   }
-  if (type === 'group') {
-    const fields = toSubfields(value.fields);
-    return fields ? { ...field, initial: undefined, fields } : null;
-  }
-  if (type === 'list') {
-    const itemType = knownOption({
-      value: value.itemType,
-      options: LIST_ITEM_TYPES,
-    });
-    return itemType === undefined ? null : { ...field, itemType };
-  }
-  if (type === 'text') {
-    const check = toFieldCheck(value.check);
-    return check ? { ...field, check } : field;
-  }
-  if (type !== 'choice') {
-    return field;
-  }
-  const options = toOptions(value.options);
-  return options ? { ...field, options } : null;
 }
 
 // NOTE: o subcampo não tem valor inicial, regra de exibição nem conferência, e o grupo tem um nível só (ADR 0041).
