@@ -29,7 +29,7 @@ import dev.processplatform.process.graph.domain.model.StepField;
  */
 final class StepFieldRules {
 
-  private static final Set<NodeKind> WITHOUT_A_PERSON = Set
+  static final Set<NodeKind> WITHOUT_A_PERSON = Set
       .of(NodeKind.AUTOMATED_TASK, NodeKind.SEND_MESSAGE);
 
   private static final String NO_INITIAL_VALUE = " não pode ter valor inicial.";
@@ -64,6 +64,7 @@ final class StepFieldRules {
       }
       issues.addAll(shapeIssues(node, field, fieldName));
     }
+    issues.addAll(FieldCheckRules.of(node));
     return issues;
   }
 

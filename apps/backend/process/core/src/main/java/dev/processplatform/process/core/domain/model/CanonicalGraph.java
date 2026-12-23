@@ -11,6 +11,7 @@ import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.Edge;
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Lane;
@@ -185,6 +186,9 @@ public final class CanonicalGraph {
 
   private static String stepField(StepField field) {
     Map<String, String> members = new TreeMap<>();
+    if (field.check() != null) {
+      members.put("check", fieldCheck(field.check()));
+    }
     if (field.fields() != null) {
       members.put("fields", list(field.fields()));
     }
@@ -202,6 +206,15 @@ public final class CanonicalGraph {
     members.put("required", String.valueOf(field.required()));
     members.put("type", string(field.type()));
     putText(members, "visibleWhen", field.visibleWhen());
+    return object(members);
+  }
+
+  private static String fieldCheck(FieldCheck check) {
+    Map<String, String> members = new TreeMap<>();
+    putText(members, "connectionId", check.connectionId());
+    putText(members, "message", check.message());
+    putText(members, "path", check.path());
+    members.put("whenUnavailable", string(check.whenUnavailable()));
     return object(members);
   }
 

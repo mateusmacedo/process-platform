@@ -62,13 +62,16 @@ public record SimulationOpenStepResponse(String token, String step,
    * campo que tem uma. A regra lê as respostas pela {@code key} de cada campo.
    * {@code fields}, os subcampos que cada linha repete, só existe no grupo
    * ({@code group}), e {@code file}, o que o campo aceita, só no de arquivo.
+   * {@code unchecked} vem verdadeiro no campo conferido por API: a simulação
+   * não chama a API (ADR 0054).
    */
   @JsonInclude(JsonInclude.Include.NON_NULL)
   public record Field(String id, String label, String type, boolean required,
       String key, List<String> options,
       @Schema(enumeration = {
           "text", "number", "date"}) String itemType,
-      String visibleWhen, List<Field> fields, FileLimits file) {
+      String visibleWhen, List<Field> fields, FileLimits file,
+      Boolean unchecked) {
   }
 
   /** Os tipos do catálogo e o tamanho máximo, em bytes (ADR 0053). */
@@ -131,6 +134,7 @@ public record SimulationOpenStepResponse(String token, String step,
         : null;
     return new Field(field.id(), field.label(), field.type(),
         field.required(), field.key(), field.options(), field.itemType(),
-        field.visibleWhen(), subfields, FileLimits.of(field.file()));
+        field.visibleWhen(), subfields, FileLimits.of(field.file()),
+        field.hasCheck() ? Boolean.TRUE : null);
   }
 }

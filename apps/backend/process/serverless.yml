@@ -68,6 +68,7 @@ provider:
     PROCESS_JWT_ISSUER: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     PROCESS_JWT_CLIENT_ID: ${ssm:${self:custom.ssm}/backoffice/cognito-client/id}
     PROCESS_MACHINE_CLIENT_ID: ${ssm:${self:custom.ssm}/run/cognito-client/id}
+    PROCESS_WORKER_CLIENT_ID: ${ssm:${self:custom.ssm}/activity-worker/cognito-client/id}
     PROCESS_OIDC_URL: ${param:oidcUrl}
     PROCESS_TABLE_NAME: ${ssm:${self:custom.ssm}/process/table/name}
     PROCESS_DRAFTS_BUCKET: ${ssm:${self:custom.ssm}/process/drafts-bucket/name}

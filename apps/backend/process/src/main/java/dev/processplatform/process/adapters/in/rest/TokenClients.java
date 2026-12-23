@@ -14,8 +14,9 @@ import jakarta.json.JsonString;
 
 /**
  * Os clients do provedor cujo token o serviço aceita (ADR 0033): o do painel,
- * que chama com o token da pessoa, e o de máquina do {@code run}, que chama
- * sem pessoa e só lê versões publicadas, com o escopo que o Cognito dá a ele.
+ * que chama com o token da pessoa, e os de máquina, que chamam sem pessoa com o
+ * escopo que o Cognito dá a eles: o do {@code run}, que lê versões publicadas e
+ * conexões, e o do {@code activity-worker}, que só lê conexões.
  *
  * <p>
  * NOTE: é um validador do token, que o {@code quarkus-oidc} aplica na
@@ -30,11 +31,13 @@ public class TokenClients implements Validator {
 
   private final String personClient;
   private final Optional<String> machineClient;
+  private final Optional<String> workerClient;
   private final String machineScope;
 
   public TokenClients(ProcessConfig config) {
     this.personClient = config.token().personClientId();
     this.machineClient = config.token().machineClientId();
+    this.workerClient = config.token().workerClientId();
     this.machineScope = config.token().machineScope();
   }
 
@@ -52,6 +55,11 @@ public class TokenClients implements Validator {
     return isMachineClient(textOf(token, CLIENT_CLAIM));
   }
 
+  /** O token é do client de máquina do {@code activity-worker}. */
+  public boolean isActivityWorker(JsonWebToken token) {
+    return isWorkerClient(textOf(token, CLIENT_CLAIM));
+  }
+
   /** O token de máquina traz o escopo da leitura de versões. */
   public boolean readsVersions(JsonWebToken token) {
     String scopes = textOf(token, SCOPE_CLAIM);
@@ -62,7 +70,12 @@ public class TokenClients implements Validator {
   }
 
   private boolean isMachineClient(String client) {
-    return machineClient.isPresent() && machineClient.get().equals(client);
+    return machineClient.filter(id -> id.equals(client)).isPresent()
+        || isWorkerClient(client);
+  }
+
+  private boolean isWorkerClient(String client) {
+    return workerClient.filter(id -> id.equals(client)).isPresent();
   }
 
   /**

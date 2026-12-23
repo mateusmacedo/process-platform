@@ -124,6 +124,7 @@ public class ConnectionsResource {
   @GET
   @Path("/{connectionId}")
   @OpenToMachine
+  @OpenToActivityWorker
   public Uni<RestResponse<ConnectionResponse>> view(
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String connectionId) {

@@ -90,6 +90,7 @@ public final class GraphValidator {
       issues.addAll(NodeRules.of(level, node));
     }
     issues.addAll(ActivityIssues.of(level, activities, connections));
+    issues.addAll(FieldCheckRules.connectionsOf(level, connections));
     issues.addAll(flowIssues(level, flowNodes, starts));
     issues.addAll(innerIssues(flowNodes, published, connections));
     issues.addAll(PairRules.of(level));

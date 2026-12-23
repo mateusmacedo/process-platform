@@ -10,14 +10,15 @@ import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
 
 /**
- * As conexões que os blocos de uma versão usam, também nos canvas internos
- * dos subprocessos: as que a validação lê do workspace para conferir e as que
+ * As conexões que os blocos e os campos conferidos por API de uma versão usam,
+ * também nos canvas internos dos subprocessos: as que a validação lê do workspace para conferir e as que
  * a publicação grava no índice de uso na mesma transação da versão
  * (ADR 0044).
  *
  * <p>
- * NOTE: conta só o bloco com atividade do catálogo e conexão escrita; o que
- * falta neles é problema da validação, e não uso.
+ * NOTE: conta só o bloco com atividade do catálogo ou o campo com conferência
+ * que tem conexão escrita; o que falta neles é problema da validação, e não
+ * uso.
  */
 public final class VersionConnections {
 
@@ -31,6 +32,7 @@ public final class VersionConnections {
     for (ConnectionUse use : ActivityRules.connectionUses(graph, activities)) {
       used.add(new ConnectionId(use.connectionId()));
     }
+    used.addAll(FieldCheckRules.connectionIds(graph));
     return Set.copyOf(used);
   }
 }
