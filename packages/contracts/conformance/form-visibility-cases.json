@@ -1007,6 +1007,829 @@
         "missing": [],
         "invalid": []
       }
+    },
+    {
+      "name": "a regra que passa do teto de voltas oculta o campo, mesmo com outra resposta que atende",
+      "fields": [
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "text"
+        },
+        {
+          "id": "tipo",
+          "label": "Tipo",
+          "type": "text",
+          "required": false,
+          "key": "tipo"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.itens.all(a, formulario.itens.all(b, formulario.itens.all(c, true))) || formulario.tipo == \"PJ\""
+        }
+      ],
+      "values": {
+        "itens": [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22"
+        ],
+        "tipo": "PJ",
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["itens", "tipo"],
+        "values": {
+          "itens": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13",
+            "14",
+            "15",
+            "16",
+            "17",
+            "18",
+            "19",
+            "20",
+            "21",
+            "22"
+          ],
+          "tipo": "PJ"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "comparar um número com texto não é igual",
+      "fields": [
+        {
+          "id": "total",
+          "label": "Total",
+          "type": "number",
+          "required": false,
+          "key": "total"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.total == \"10\""
+        }
+      ],
+      "values": {
+        "total": "10"
+      },
+      "result": {
+        "visible": ["total"],
+        "values": {
+          "total": 10
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "comparar um número com texto é diferente",
+      "fields": [
+        {
+          "id": "total",
+          "label": "Total",
+          "type": "number",
+          "required": false,
+          "key": "total"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.total != \"10\""
+        }
+      ],
+      "values": {
+        "total": "10",
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["total", "motivo"],
+        "values": {
+          "total": 10,
+          "motivo": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra procura um trecho no texto",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.nome.contains(\"direta\")"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens", "motivo"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20],
+          "motivo": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra olha o começo e o fim do texto",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.nome.startsWith(\"Compra\") && formulario.nome.endsWith(\"direta\")"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens", "motivo"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20],
+          "motivo": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra confere o texto com uma expressão regular",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.nome.matches(\"^Compra [a-z]+$\")"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens", "motivo"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20],
+          "motivo": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra procura um item na lista e um valor entre opções",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "10 in formulario.itens && formulario.nome in [\"Compra direta\", \"Outra\"]"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens", "motivo"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20],
+          "motivo": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra faz conta com as respostas",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "-formulario.valor * 2 + 100 < formulario.valor / 3 - 50"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens", "motivo"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20],
+          "motivo": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra escolhe a comparação conforme outra resposta",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.valor > 1000 ? size(formulario.itens) == 2 : false"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens", "motivo"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20],
+          "motivo": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra confere os itens da lista",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.itens.exists(i, i > 15) && formulario.itens.all(i, i >= 10) && formulario.itens.exists_one(i, i == 20)"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens", "motivo"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20],
+          "motivo": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra transforma e filtra a lista",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "size(formulario.itens.filter(i, i > 15)) == 1 && formulario.itens.map(i, i * 2) == [20, 40]"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens", "motivo"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20],
+          "motivo": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra não converte número em texto",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "string(formulario.valor) != \"1500\""
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20]
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra não converte texto em número",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "double(formulario.nome) != 5"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20]
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra não lê um item pela posição",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.itens[0] == 10"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20]
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra não calcula resto de divisão",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.valor % 2 == 0"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20]
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a função que a regra não aceita oculta o campo, mesmo com outra resposta que atende",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "string(formulario.valor) == \"1500\" || formulario.valor > 1000"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20]
+        },
+        "missing": [],
+        "invalid": []
+      }
     }
   ]
 }

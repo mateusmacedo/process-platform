@@ -252,6 +252,16 @@
               "itemType": {
                 "description": "Tipo dos itens do campo de lista (ADR 0041); obrigatório no tipo list.",
                 "enum": ["text", "number", "date"]
+              },
+              "key": {
+                "description": "Nome do campo nas regras de exibição do formulário, como formulario.<key> (ADR 0019). Só vem no formulário em que algum campo tem regra; sem ele, a regra cita o campo pelo id.",
+                "type": "string",
+                "minLength": 1
+              },
+              "visibleWhen": {
+                "description": "Regra de exibição do campo, uma expressão CEL sobre as respostas dos campos anteriores do mesmo formulário (ADR 0019): o campo aparece só quando ela resulta em verdadeiro. O campo oculto não é cobrado, e o valor dele é descartado. Sem ela, o campo aparece sempre.",
+                "type": "string",
+                "minLength": 1
               }
             },
             "if": {
