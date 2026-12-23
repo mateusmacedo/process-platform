@@ -169,3 +169,28 @@ A fonte é o desenho e o briefing da entrega; as alternativas que ela não regis
 
 - **Opções**: a) novas rodadas na trava; b) parar de rodar e validar tudo uma vez, no fim.
 - **Escolhida**: b, por definição do mantenedor de 23/12, 13:38, repassada por quem orquestra.
+
+### Passo 3: consumo da run-inbox
+
+#### 30. Como o span cobre uma entrega assíncrona
+
+- **Opções**: a) esperar a entrega na thread de trabalho, dentro do `MessageSpan`, como nos consumidores em lote; b) abrir o span e fechá-lo no fim do `Uni`, o que pede uma API nova na lib `outbox`.
+- **Escolhida**: a. Perde uma thread de trabalho ocupada por mensagem (até 10 por lote); ganha o mesmo ciclo dos consumidores da #124, sem mexer na lib.
+- **Por quê**: o `MessageSpan` fecha o escopo e o span juntos, na mesma thread. **Fonte**: `MessageSpan.java`. O prazo por mensagem passa a valer também dentro da espera, para cancelar a entrega e fechar o span.
+
+#### 31. De onde vem o `traceparent`
+
+- **Opções**: a) campo novo no `InboxMessage`; b) ler do `detail` no `InboxPoller`, como o instante do fato.
+- **Escolhida**: b, sem mudar o registro. O resumo de idempotência continua estável, porque o `traceparent` sai do item da outbox e se repete na republicação.
+- **Fonte**: ADR 0055, gravação.
+
+#### 32. Onde entra o `MessageSpan.none()`
+
+- **Opções**: a) só na mensagem sem rota; b) no tratamento de toda mensagem, em volta do que não é entrega.
+- **Escolhida**: b: cobre a malformada e a sem rota com uma linha. A entrega abre o próprio span, sem pai.
+- **Por quê**: as agendas do processo só registram o `Schedule` na partida, e não são operação recorrente sem span. **Fonte**: `ReconcilerSchedule`.
+
+#### 33. Teste do consumo
+
+- **Opções**: a) `@QuarkusTest`; b) teste simples do `InboxPoller`, com o SDK registrado no `GlobalOpenTelemetry`.
+- **Escolhida**: b. O salto para o `StartWorkflow` na thread de trabalho do Quarkus já é do `TracingTest`.

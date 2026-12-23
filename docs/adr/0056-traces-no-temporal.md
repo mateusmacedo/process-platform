@@ -16,7 +16,7 @@ O Temporal repete o histórico de um workflow para refazer o estado (reinício, 
 - **Workflow sem span**: ele só repassa o contexto de quem o iniciou. As atividades são filhas do `StartWorkflow`, antes e depois do replay.
 - **Spans sem dado**: nos dois lados, saem só o nome, o pai e o resultado. Atributo, evento, link e descrição do status são descartados.
 - **Cabeçalho**: o `_tracer-data` do Temporal, com `traceparent` e sem `baggage`.
-- **Raiz**: no `run-worker`, só o consumo de uma mensagem começa um trace; o `activity-worker` nunca começa.
+- **Raiz**: no `run-worker`, só o consumo de uma mensagem começa um trace; o `activity-worker` nunca começa. O `InboxPoller` abre o `process <tipo>` do [ADR 0055](./0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md) em volta da entrega, e o início do workflow fica dentro dele. O processo é longo e concorrente: o que não é entrega passa pela raiz (`MessageSpan.none()`), para não herdar o contexto da mensagem anterior.
 - **Desligado por padrão**: sem `observability/otlp/endpoint` no SSM, nenhum interceptor é registrado.
 - **Descarga**: os spans pendentes saem no desligamento, depois de o worker drenar: no Java pela descarga do próprio Quarkus (até 2 s) e no Go em até 3 s.
 

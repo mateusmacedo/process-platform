@@ -44,7 +44,7 @@ O worker roda só no ECS do Floci, e não no host ([ADR 0050](../../../../docs/a
 
 ### Traces
 
-Com o endereço do Collector, os interceptors oficiais do Temporal levam o contexto da mensagem até as atividades, sem span do workflow e sem id nos spans ([ADR 0056](../../../../docs/adr/0056-traces-no-temporal.md)). Ligar ou desligar pede novo `apply` do `infra-local-services`.
+Cada mensagem da run-inbox abre o próprio trace, com um link para o de quem a publicou ([ADR 0055](../../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)). Com o endereço do Collector, os interceptors oficiais do Temporal levam o contexto da mensagem até as atividades, sem span do workflow e sem id nos spans ([ADR 0056](../../../../docs/adr/0056-traces-no-temporal.md)). Ligar ou desligar pede novo `apply` do `infra-local-services`.
 
 ### Etapas fechadas pelo passo
 
