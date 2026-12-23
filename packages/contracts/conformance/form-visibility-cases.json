@@ -1,5 +1,5 @@
 {
-  "description": "Casos de conformidade da regra de exibição de um campo (visibleWhen, ADR 0019). O backend, em Java, e o painel, em TypeScript, rodam todos e precisam chegar ao mesmo resultado. Cada caso traz os campos do formulário, na ordem, e o que a pessoa preencheu, pelo id do campo e como a tela os guarda (número e item de lista como texto). Em result, visible traz os ids dos campos que aparecem, values os valores mantidos, pela chave do campo (ou pelo id, sem chave), e missing e invalid os rótulos dos campos cobrados e dos recusados. Campo oculto não entra em nenhum dos três últimos.",
+  "description": "Casos de conformidade da regra de exibição de um campo (visibleWhen, ADR 0019). O backend, em Java, e o painel, em TypeScript, rodam todos e precisam chegar ao mesmo resultado. Cada caso traz os campos do formulário, na ordem, e o que a pessoa preencheu, pelo id do campo e como a tela os guarda (número, item de lista e número de uma linha como texto). Em result, visible traz os ids dos campos que aparecem, values os valores mantidos, pela chave do campo (ou pelo id, sem chave), e missing e invalid os rótulos dos campos cobrados e dos recusados; no grupo, o rótulo diz a linha e o subcampo (\"Sócios, linha 2: Documento\"), e a linha usa o id do subcampo no que a pessoa preencheu e a chave dele em values. Campo oculto não entra em nenhum dos três últimos.",
   "cases": [
     {
       "name": "campo sem regra aparece sempre",
@@ -1980,6 +1980,645 @@
           "nome": "Compra direta",
           "valor": 1500,
           "itens": [10, 20]
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "o grupo responde pelo número de linhas",
+      "fields": [
+        {
+          "id": "g1",
+          "label": "Sócios",
+          "type": "group",
+          "required": false,
+          "key": "socios",
+          "fields": [
+            {
+              "id": "s1",
+              "label": "Nome",
+              "type": "text",
+              "required": false,
+              "key": "nome"
+            },
+            {
+              "id": "s2",
+              "label": "Documento",
+              "type": "text",
+              "required": true,
+              "key": "documento"
+            },
+            {
+              "id": "s3",
+              "label": "Participação",
+              "type": "number",
+              "required": false,
+              "key": "participacao"
+            },
+            {
+              "id": "s4",
+              "label": "Assina",
+              "type": "checkbox",
+              "required": false,
+              "key": "assina"
+            }
+          ]
+        },
+        {
+          "id": "c2",
+          "label": "Ata",
+          "type": "text",
+          "required": false,
+          "key": "ata",
+          "visibleWhen": "size(formulario.socios) > 1"
+        }
+      ],
+      "values": {
+        "g1": [
+          {
+            "s1": "Ana",
+            "s2": "111",
+            "s3": "60"
+          },
+          {
+            "s1": "Bia",
+            "s2": "222",
+            "s4": true
+          }
+        ],
+        "c2": "ok"
+      },
+      "result": {
+        "visible": ["g1", "c2"],
+        "values": {
+          "socios": [
+            {
+              "nome": "Ana",
+              "documento": "111",
+              "participacao": 60,
+              "assina": false
+            },
+            {
+              "nome": "Bia",
+              "documento": "222",
+              "assina": true
+            }
+          ],
+          "ata": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra procura uma linha pelo valor de um subcampo",
+      "fields": [
+        {
+          "id": "g1",
+          "label": "Sócios",
+          "type": "group",
+          "required": false,
+          "key": "socios",
+          "fields": [
+            {
+              "id": "s1",
+              "label": "Nome",
+              "type": "text",
+              "required": false,
+              "key": "nome"
+            },
+            {
+              "id": "s2",
+              "label": "Documento",
+              "type": "text",
+              "required": true,
+              "key": "documento"
+            },
+            {
+              "id": "s3",
+              "label": "Participação",
+              "type": "number",
+              "required": false,
+              "key": "participacao"
+            },
+            {
+              "id": "s4",
+              "label": "Assina",
+              "type": "checkbox",
+              "required": false,
+              "key": "assina"
+            }
+          ]
+        },
+        {
+          "id": "c2",
+          "label": "Ata",
+          "type": "text",
+          "required": false,
+          "key": "ata",
+          "visibleWhen": "formulario.socios.exists(s, has(s.participacao) && s.participacao > 50)"
+        }
+      ],
+      "values": {
+        "g1": [
+          {
+            "s1": "Bia",
+            "s2": "222",
+            "s4": true
+          },
+          {
+            "s1": "Ana",
+            "s2": "111",
+            "s3": "60"
+          }
+        ],
+        "c2": "ok"
+      },
+      "result": {
+        "visible": ["g1", "c2"],
+        "values": {
+          "socios": [
+            {
+              "nome": "Bia",
+              "documento": "222",
+              "assina": true
+            },
+            {
+              "nome": "Ana",
+              "documento": "111",
+              "participacao": 60,
+              "assina": false
+            }
+          ],
+          "ata": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a regra que lê um subcampo ausente em todas as linhas oculta o campo",
+      "fields": [
+        {
+          "id": "g1",
+          "label": "Sócios",
+          "type": "group",
+          "required": false,
+          "key": "socios",
+          "fields": [
+            {
+              "id": "s1",
+              "label": "Nome",
+              "type": "text",
+              "required": false,
+              "key": "nome"
+            },
+            {
+              "id": "s2",
+              "label": "Documento",
+              "type": "text",
+              "required": true,
+              "key": "documento"
+            },
+            {
+              "id": "s3",
+              "label": "Participação",
+              "type": "number",
+              "required": false,
+              "key": "participacao"
+            },
+            {
+              "id": "s4",
+              "label": "Assina",
+              "type": "checkbox",
+              "required": false,
+              "key": "assina"
+            }
+          ]
+        },
+        {
+          "id": "c2",
+          "label": "Ata",
+          "type": "text",
+          "required": false,
+          "key": "ata",
+          "visibleWhen": "formulario.socios.exists(s, s.participacao > 50)"
+        }
+      ],
+      "values": {
+        "g1": [
+          {
+            "s1": "Bia",
+            "s2": "222",
+            "s4": true
+          }
+        ],
+        "c2": "ok"
+      },
+      "result": {
+        "visible": ["g1"],
+        "values": {
+          "socios": [
+            {
+              "nome": "Bia",
+              "documento": "222",
+              "assina": true
+            }
+          ]
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a caixa sem toque de uma linha responde falso",
+      "fields": [
+        {
+          "id": "g1",
+          "label": "Sócios",
+          "type": "group",
+          "required": false,
+          "key": "socios",
+          "fields": [
+            {
+              "id": "s1",
+              "label": "Nome",
+              "type": "text",
+              "required": false,
+              "key": "nome"
+            },
+            {
+              "id": "s2",
+              "label": "Documento",
+              "type": "text",
+              "required": true,
+              "key": "documento"
+            },
+            {
+              "id": "s3",
+              "label": "Participação",
+              "type": "number",
+              "required": false,
+              "key": "participacao"
+            },
+            {
+              "id": "s4",
+              "label": "Assina",
+              "type": "checkbox",
+              "required": false,
+              "key": "assina"
+            }
+          ]
+        },
+        {
+          "id": "c2",
+          "label": "Ata",
+          "type": "text",
+          "required": false,
+          "key": "ata",
+          "visibleWhen": "formulario.socios.all(s, s.assina == false)"
+        }
+      ],
+      "values": {
+        "g1": [
+          {
+            "s1": "Ana",
+            "s2": "111",
+            "s3": "60"
+          }
+        ],
+        "c2": "ok"
+      },
+      "result": {
+        "visible": ["g1", "c2"],
+        "values": {
+          "socios": [
+            {
+              "nome": "Ana",
+              "documento": "111",
+              "participacao": 60,
+              "assina": false
+            }
+          ],
+          "ata": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "o grupo sem linhas conta como sem resposta",
+      "fields": [
+        {
+          "id": "g1",
+          "label": "Sócios",
+          "type": "group",
+          "required": false,
+          "key": "socios",
+          "fields": [
+            {
+              "id": "s1",
+              "label": "Nome",
+              "type": "text",
+              "required": false,
+              "key": "nome"
+            },
+            {
+              "id": "s2",
+              "label": "Documento",
+              "type": "text",
+              "required": true,
+              "key": "documento"
+            },
+            {
+              "id": "s3",
+              "label": "Participação",
+              "type": "number",
+              "required": false,
+              "key": "participacao"
+            },
+            {
+              "id": "s4",
+              "label": "Assina",
+              "type": "checkbox",
+              "required": false,
+              "key": "assina"
+            }
+          ]
+        },
+        {
+          "id": "c2",
+          "label": "Ata",
+          "type": "text",
+          "required": false,
+          "key": "ata",
+          "visibleWhen": "has(formulario.socios)"
+        }
+      ],
+      "values": {
+        "g1": [],
+        "c2": "ok"
+      },
+      "result": {
+        "visible": ["g1"],
+        "values": {},
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "o grupo obrigatório sem linhas é cobrado",
+      "fields": [
+        {
+          "id": "g1",
+          "label": "Sócios",
+          "type": "group",
+          "required": true,
+          "key": "socios",
+          "fields": [
+            {
+              "id": "s1",
+              "label": "Nome",
+              "type": "text",
+              "required": false,
+              "key": "nome"
+            },
+            {
+              "id": "s2",
+              "label": "Documento",
+              "type": "text",
+              "required": true,
+              "key": "documento"
+            },
+            {
+              "id": "s3",
+              "label": "Participação",
+              "type": "number",
+              "required": false,
+              "key": "participacao"
+            },
+            {
+              "id": "s4",
+              "label": "Assina",
+              "type": "checkbox",
+              "required": false,
+              "key": "assina"
+            }
+          ]
+        }
+      ],
+      "values": {},
+      "result": {
+        "visible": ["g1"],
+        "values": {},
+        "missing": ["Sócios"],
+        "invalid": []
+      }
+    },
+    {
+      "name": "o subcampo obrigatório é cobrado na linha, e a linha ainda responde à regra",
+      "fields": [
+        {
+          "id": "g1",
+          "label": "Sócios",
+          "type": "group",
+          "required": false,
+          "key": "socios",
+          "fields": [
+            {
+              "id": "s1",
+              "label": "Nome",
+              "type": "text",
+              "required": false,
+              "key": "nome"
+            },
+            {
+              "id": "s2",
+              "label": "Documento",
+              "type": "text",
+              "required": true,
+              "key": "documento"
+            },
+            {
+              "id": "s3",
+              "label": "Participação",
+              "type": "number",
+              "required": false,
+              "key": "participacao"
+            },
+            {
+              "id": "s4",
+              "label": "Assina",
+              "type": "checkbox",
+              "required": false,
+              "key": "assina"
+            }
+          ]
+        },
+        {
+          "id": "c2",
+          "label": "Ata",
+          "type": "text",
+          "required": false,
+          "key": "ata",
+          "visibleWhen": "size(formulario.socios) == 2"
+        }
+      ],
+      "values": {
+        "g1": [
+          {
+            "s1": "Ana",
+            "s2": "111",
+            "s3": "60"
+          },
+          {
+            "s1": "Bia"
+          }
+        ],
+        "c2": "ok"
+      },
+      "result": {
+        "visible": ["g1", "c2"],
+        "values": {
+          "ata": "ok"
+        },
+        "missing": ["Sócios, linha 2: Documento"],
+        "invalid": []
+      }
+    },
+    {
+      "name": "o número fora do tipo recusa a linha, e o grupo deixa de responder",
+      "fields": [
+        {
+          "id": "g1",
+          "label": "Sócios",
+          "type": "group",
+          "required": false,
+          "key": "socios",
+          "fields": [
+            {
+              "id": "s1",
+              "label": "Nome",
+              "type": "text",
+              "required": false,
+              "key": "nome"
+            },
+            {
+              "id": "s2",
+              "label": "Documento",
+              "type": "text",
+              "required": true,
+              "key": "documento"
+            },
+            {
+              "id": "s3",
+              "label": "Participação",
+              "type": "number",
+              "required": false,
+              "key": "participacao"
+            },
+            {
+              "id": "s4",
+              "label": "Assina",
+              "type": "checkbox",
+              "required": false,
+              "key": "assina"
+            }
+          ]
+        },
+        {
+          "id": "c2",
+          "label": "Ata",
+          "type": "text",
+          "required": false,
+          "key": "ata",
+          "visibleWhen": "has(formulario.socios)"
+        }
+      ],
+      "values": {
+        "g1": [
+          {
+            "s1": "Ana",
+            "s2": "111",
+            "s3": "60"
+          },
+          {
+            "s2": "222",
+            "s3": "muito"
+          }
+        ],
+        "c2": "ok"
+      },
+      "result": {
+        "visible": ["g1"],
+        "values": {},
+        "missing": [],
+        "invalid": ["Sócios, linha 2: Participação"]
+      }
+    },
+    {
+      "name": "o grupo oculto perde as linhas e não é cobrado",
+      "fields": [
+        {
+          "id": "c1",
+          "label": "Tipo",
+          "type": "choice",
+          "required": true,
+          "key": "tipo",
+          "options": ["PF", "PJ"]
+        },
+        {
+          "id": "g1",
+          "label": "Sócios",
+          "type": "group",
+          "required": true,
+          "key": "socios",
+          "fields": [
+            {
+              "id": "s1",
+              "label": "Nome",
+              "type": "text",
+              "required": false,
+              "key": "nome"
+            },
+            {
+              "id": "s2",
+              "label": "Documento",
+              "type": "text",
+              "required": true,
+              "key": "documento"
+            },
+            {
+              "id": "s3",
+              "label": "Participação",
+              "type": "number",
+              "required": false,
+              "key": "participacao"
+            },
+            {
+              "id": "s4",
+              "label": "Assina",
+              "type": "checkbox",
+              "required": false,
+              "key": "assina"
+            }
+          ],
+          "visibleWhen": "formulario.tipo == \"PJ\""
+        }
+      ],
+      "values": {
+        "c1": "PF",
+        "g1": [
+          {
+            "s1": "Ana"
+          }
+        ]
+      },
+      "result": {
+        "visible": ["c1"],
+        "values": {
+          "tipo": "PF"
         },
         "missing": [],
         "invalid": []

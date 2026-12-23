@@ -1,0 +1,177 @@
+{
+  "eventId": "8b6c0dd4-4f70-4192-9db4-5f6071829304",
+  "type": "task.decided.v1",
+  "workspaceId": "4a1f7c2e-9d3b-4e8a-b6c5-1f2e3d4c5b6a",
+  "aggregateId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+  "aggregateVersion": 2,
+  "actor": "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d",
+  "correlationId": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+  "causationId": "decidir-tarefa-a91f",
+  "origin": "task",
+  "occurredAt": "2026-12-10T14:05:31.25Z",
+  "body": {
+    "taskId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b.token-3",
+    "runId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b",
+    "activationId": "token-3",
+    "step": "collect-supplier-data",
+    "action": "complete",
+    "values": {
+      "f-partners": [
+        {
+          "name": "Pessoa 1"
+        },
+        {
+          "name": "Pessoa 2"
+        },
+        {
+          "name": "Pessoa 3"
+        },
+        {
+          "name": "Pessoa 4"
+        },
+        {
+          "name": "Pessoa 5"
+        },
+        {
+          "name": "Pessoa 6"
+        },
+        {
+          "name": "Pessoa 7"
+        },
+        {
+          "name": "Pessoa 8"
+        },
+        {
+          "name": "Pessoa 9"
+        },
+        {
+          "name": "Pessoa 10"
+        },
+        {
+          "name": "Pessoa 11"
+        },
+        {
+          "name": "Pessoa 12"
+        },
+        {
+          "name": "Pessoa 13"
+        },
+        {
+          "name": "Pessoa 14"
+        },
+        {
+          "name": "Pessoa 15"
+        },
+        {
+          "name": "Pessoa 16"
+        },
+        {
+          "name": "Pessoa 17"
+        },
+        {
+          "name": "Pessoa 18"
+        },
+        {
+          "name": "Pessoa 19"
+        },
+        {
+          "name": "Pessoa 20"
+        },
+        {
+          "name": "Pessoa 21"
+        },
+        {
+          "name": "Pessoa 22"
+        },
+        {
+          "name": "Pessoa 23"
+        },
+        {
+          "name": "Pessoa 24"
+        },
+        {
+          "name": "Pessoa 25"
+        },
+        {
+          "name": "Pessoa 26"
+        },
+        {
+          "name": "Pessoa 27"
+        },
+        {
+          "name": "Pessoa 28"
+        },
+        {
+          "name": "Pessoa 29"
+        },
+        {
+          "name": "Pessoa 30"
+        },
+        {
+          "name": "Pessoa 31"
+        },
+        {
+          "name": "Pessoa 32"
+        },
+        {
+          "name": "Pessoa 33"
+        },
+        {
+          "name": "Pessoa 34"
+        },
+        {
+          "name": "Pessoa 35"
+        },
+        {
+          "name": "Pessoa 36"
+        },
+        {
+          "name": "Pessoa 37"
+        },
+        {
+          "name": "Pessoa 38"
+        },
+        {
+          "name": "Pessoa 39"
+        },
+        {
+          "name": "Pessoa 40"
+        },
+        {
+          "name": "Pessoa 41"
+        },
+        {
+          "name": "Pessoa 42"
+        },
+        {
+          "name": "Pessoa 43"
+        },
+        {
+          "name": "Pessoa 44"
+        },
+        {
+          "name": "Pessoa 45"
+        },
+        {
+          "name": "Pessoa 46"
+        },
+        {
+          "name": "Pessoa 47"
+        },
+        {
+          "name": "Pessoa 48"
+        },
+        {
+          "name": "Pessoa 49"
+        },
+        {
+          "name": "Pessoa 50"
+        },
+        {
+          "name": "Pessoa 51"
+        }
+      ]
+    },
+    "note": "Contrato conferido com o jurídico."
+  }
+}

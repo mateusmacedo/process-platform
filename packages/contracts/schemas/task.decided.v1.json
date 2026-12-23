@@ -117,7 +117,7 @@
           "uniqueItems": true
         },
         "values": {
-          "description": "Valores preenchidos, pelo id do campo da etapa: texto, número ou verdadeiro e falso; no campo de lista, a lista dos itens, cada um texto ou número, até 100 (ADR 0041); nulo quando o campo recusa o valor. Objeto e lista dentro de lista não são valores.",
+          "description": "Valores preenchidos, pelo id do campo da etapa: texto, número ou verdadeiro e falso; no campo de lista, a lista dos itens, cada um texto ou número, até 100; no grupo, a lista das linhas, até 50, cada uma um objeto com os valores pelo id do subcampo (ADR 0041); nulo quando o campo recusa o valor. Objeto fora de uma linha e lista dentro de lista não são valores.",
           "type": "object",
           "additionalProperties": {
             "anyOf": [
@@ -146,6 +146,31 @@
                       "type": "number"
                     }
                   ]
+                }
+              },
+              {
+                "description": "Linhas de um grupo, na ordem da tela.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": {
+                  "description": "Uma linha: os valores pelo id do subcampo; o subcampo sem valor fica de fora.",
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 10,
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "boolean"
+                      }
+                    ]
+                  }
                 }
               }
             ]
