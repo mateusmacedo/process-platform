@@ -104,6 +104,18 @@ module "board_attachments" {
   force_destroy = true
 }
 
+# NOTE: arquivos dos campos do formulário, guardados pelo task (ADR 0053). O
+# envio nasce com a etiqueta `status=pending`, e a decisão da tarefa a troca nos
+# arquivos usados; o que continua pendente expira. O prazo é maior que o do
+# registro do envio na tabela (7 dias), para o objeto nunca sair antes dele.
+module "task_files" {
+  source = "../../../modules/s3-bucket"
+
+  name          = "${local.name}-task-files"
+  force_destroy = true
+  expiring_tag  = { key = "status", value = "pending", days = 8 }
+}
+
 # NOTE: dados do serviço process (ADR 0030 e ADR 0039): definições, ponteiro e
 # histórico do rascunho, versões publicadas e idempotência numa tabela só,
 # desenhada no README do serviço (seção "Dados"). O `gsi1` lista as definições do
@@ -407,6 +419,8 @@ module "contract" {
     "task/table/name"                         = module.task_table.name
     "task/table/arn"                          = module.task_table.arn
     "task/table/stream-arn"                   = module.task_table.stream_arn
+    "task/files-bucket/name"                  = module.task_files.name
+    "task/files-bucket/arn"                   = module.task_files.arn
     "events/domain-bus/name"                  = module.domain_bus.name
     "events/domain-bus/arn"                   = module.domain_bus.arn
     "run/inbox-queue/url"                     = module.run_inbox.url
