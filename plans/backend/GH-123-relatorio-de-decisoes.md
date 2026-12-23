@@ -162,3 +162,10 @@ Plano: [GH-123-traces-outras-apis.md](./GH-123-traces-outras-apis.md). As decis�
 - **Opções**: 1) enviar já, em rascunho, sobre a ponta do #139: ganha: as falhas desta entrega aparecem enquanto o #139 é corrigido; perde: a esteira roda de novo depois do rebase, e as falhas do #139 aparecem aqui também; 2) esperar o merge: ganha: uma esteira só; perde: de 15 a 20 minutos parados, ou mais.
 - **Escolhida**: 1, no lugar da anterior. O rebase para a `main` continua obrigatório antes do merge, e os commits do #139 somem do PR quando ele entrar.
 - **Checagem local única**: formatação, instruções, `sync:check`, `lint` e `typecheck` passaram de primeira. A compilação achou dois erros, corrigidos juntos: o `CallerTrace` do `run-worker` e o teste de mensagens do `task-consumer`, que não conhecia o motor de expressões da #113.
+
+### A rodada única de correções (23/12/2026, 15:12)
+
+- **Resultado da esteira** (`cd2b69303`): `Checks`, `Format`, `actionlint` e `PR rules` verdes; quality gate aprovado, com 98,6% de cobertura no código novo e 0,2% de duplicação. O `E2E` reprovou por um teste do #139, e a `Análise`, por nove achados, um deles do #139.
+- **Correção dos oito achados desta entrega**: o `ProcessApi` passa a receber o Vert.x pelo construtor, e não por campo (`java:S6813`); os métodos de teste chamados `record` ganham outro nome (`java:S6213`, em quatro classes); e dois ajustes de asserção e de referência de método (`java:S5785` e `java:S1612`).
+- **Opções para o Vert.x nos testes do `ProcessApi`**: 1) uma instância real: cria threads que cada teste precisa fechar; 2) nulo com nome, porque sem trace em andamento o cliente não o usa: mais simples; perde: o teste não prova o caminho com trace, que é do `TracingTest`.
+- **Escolhida**: 2.

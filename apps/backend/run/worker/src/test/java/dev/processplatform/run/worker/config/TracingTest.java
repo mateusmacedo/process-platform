@@ -43,6 +43,7 @@ import dev.processplatform.tracing.fixtures.RecordedSpans;
 import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.context.Scope;
 import io.quarkus.test.common.TestResourceScope;
 import io.quarkus.test.common.WithTestResource;
@@ -195,7 +196,7 @@ class TracingTest {
         spans.ofTrace(message.getSpanContext().getTraceId()).stream()
             .filter(span -> span.getName()
                 .equals("StartWorkflow:RunWorkflow"))
-            .map(span -> span.getParentSpanId()).toList());
+            .map(SpanData::getParentSpanId).toList());
   }
 
   private record Settings(String address, String namespace, String taskQueue,

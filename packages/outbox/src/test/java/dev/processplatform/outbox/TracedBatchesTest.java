@@ -30,7 +30,7 @@ class TracedBatchesTest {
   private InMemoryTraces traces;
 
   @BeforeEach
-  void record() {
+  void startRecording() {
     traces = new InMemoryTraces();
   }
 
