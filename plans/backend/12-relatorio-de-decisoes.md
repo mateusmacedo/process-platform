@@ -972,3 +972,15 @@ O agente `review-libs-builder` leu as libs, o `process` e o construtor e apontou
 - **Opções**: 1) a esteira inteira já aqui e a #115 só depois do merge; 2) os testes dos arquivos mudados, os commits, e a #115 em cima deles, com a esteira inteira uma vez, depois do rebase sobre a `main`.
 - **Escolhida**: 2. Os testes do `process-graph` e do interpretador, a conferência de tipos e 1610 testes do painel passaram; a ordem de alguns imports foi corrigida pelo Biome. A esteira antes do rebase validaria uma base que muda no mesmo dia.
 - **Fonte**: saída da validação das 05:17; rules `agent-orchestration` e `local-ci-first`.
+
+### 12.21 (23/12 10:25): o `run-consumer` entra na ordem de implantação do grupo
+
+- **Questão**: a revisão da parte 4 achou que a ordem não cita o `run-consumer`. Ele publica a outbox do `run` e confere cada evento contra o esquema empacotado nele. Com o esquema antigo, recusa o tipo `group` sem repetir, e a tarefa nunca nasce. Conferido em `OutboxPublisher.java` e no `serverless.yml` do `run-consumer`.
+- **Opções**: 1) corrigir só na parte 4, que traz a revisão: a parte 3 iria para a `main` com a ordem errada; 2) corrigir já na parte 3.
+- **Escolhida**: 2, no guia, no texto do PR e nos passos da implantação no Floci. A regra de exibição da parte 2 não precisa: o esquema aceita uma propriedade a mais no campo, e só um tipo novo é recusado.
+
+### 12.21 (23/12 10:25): a #114 sobre a base nova
+
+- **Questão**: a #114 estava sobre a ponta antiga da #113.
+- **Opções**: 1) esperar a #113 entrar na `main`; 2) rebasear agora, só no local, sobre a ponta nova, que já traz a #122.
+- **Escolhida**: 2, pelo mesmo motivo da #113. O único conflito foi no fim deste relatório, e ficaram as duas partes.
