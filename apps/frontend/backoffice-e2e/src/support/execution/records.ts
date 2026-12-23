@@ -101,17 +101,39 @@ export type DataItem = string | number;
 /** Um dado do processo: texto, número, verdadeiro e falso ou os itens de uma lista de valores. */
 export type DataValue = string | number | boolean | readonly DataItem[];
 
+/** A referência de um arquivo enviado numa tarefa, como o `task` a põe na decisão e o `run` a guarda (ADR 0053). */
+export interface FileReferenceRecord {
+  readonly fileId: string;
+  readonly taskId: string;
+  readonly name: string;
+  readonly mediaType: string;
+  readonly size: number;
+}
+
+/** O arquivo enviado numa tarefa, com o conteúdo que o `task` guarda no S3. */
+export interface TaskFileRecord extends FileReferenceRecord {
+  readonly fieldId: string;
+  readonly content: Buffer;
+}
+
 /** Uma posição do resultado do "para cada": o valor do campo naquele item, ou `null` no item que ficou sem ele. */
-export type ResultItem = DataItem | boolean | null;
+export type ResultItem = DataItem | boolean | FileReferenceRecord | null;
+
+/** O que a decisão deixou num campo que não é grupo. */
+export type FieldValue = DataValue | FileReferenceRecord;
 
 /** Uma linha de um grupo nos dados, pela chave de cada subcampo. */
 export type DataRow = Readonly<Record<string, DataItem | boolean>>;
 
 /**
- * O que uma etapa deixou num dado: o valor de um campo, as linhas de um grupo ou, no "para cada", a lista dos valores
- * do campo em cada item.
+ * O que uma etapa deixou num dado: o valor de um campo, a referência de um arquivo, as linhas de um grupo ou, no
+ * "para cada", a lista dos valores do campo em cada item.
  */
-export type StepValue = DataValue | readonly DataRow[] | readonly ResultItem[];
+export type StepValue =
+  | DataValue
+  | FileReferenceRecord
+  | readonly DataRow[]
+  | readonly ResultItem[];
 
 /** O valor com que um campo começa, como o `task` o devolve: o texto, a marca ou as linhas da lista de valores. */
 export type InitialValue = string | boolean | readonly string[];
@@ -137,7 +159,7 @@ export interface CollectionRecord {
   readonly maxConcurrency: number;
   readonly next: number;
   readonly done: number;
-  readonly results: readonly (Readonly<Record<string, DataValue>> | null)[];
+  readonly results: readonly (Readonly<Record<string, FieldValue>> | null)[];
 }
 
 /** O andamento de um Laço (as passagens contadas e o máximo) ou de um "para cada" (os itens concluídos e o total). */
@@ -210,7 +232,8 @@ export type FieldType =
   | 'choice'
   | 'checkbox'
   | 'list'
-  | 'group';
+  | 'group'
+  | 'file';
 
 /** O tipo dos itens de uma lista de valores. */
 export type ListItemType = 'text' | 'number' | 'date';
@@ -227,6 +250,12 @@ export interface SubfieldRecord {
   readonly key?: string;
 }
 
+/** O que um campo de arquivo aceita: os tipos do catálogo e o tamanho. */
+export interface FileRulesRecord {
+  readonly types: readonly string[];
+  readonly maxBytes: number;
+}
+
 export interface FieldRecord {
   readonly id: string;
   readonly label: string;
@@ -237,6 +266,8 @@ export interface FieldRecord {
   readonly itemType?: ListItemType;
   /** Só no grupo: os subcampos que cada linha repete. */
   readonly fields?: readonly SubfieldRecord[];
+  /** Só no campo de arquivo. */
+  readonly file?: FileRulesRecord;
   /** A chave do campo, só no formulário em que algum campo tem regra de exibição. */
   readonly key?: string;
   /** A regra de exibição do campo, só no campo que tem uma. */

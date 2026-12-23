@@ -84,6 +84,15 @@ export function requireRunAccepts(run: RunRecord): void {
   }
 }
 
+function sendsFile(
+  { fields }: IncidentRecord,
+  { values }: ResolutionRequest,
+): boolean {
+  return fields.some(
+    ({ id, type }) => type === 'file' && (values?.[id] ?? null) !== null,
+  );
+}
+
 /**
  * O que a API confere sem o desenho: o `skip` e o `confirm` da etapa que escolhe pedem uma das saídas, as outras
  * resoluções não levam saída, só o `confirm` leva valores e só o `reassign` leva responsável.
@@ -108,6 +117,11 @@ export function requireFits(
   const hasValues = Object.keys(request.values ?? {}).length > 0;
   if (kind !== 'confirm' && hasValues) {
     invalidInput('Só a confirmação leva valores.');
+  }
+  if (sendsFile(incident, request)) {
+    invalidInput(
+      'A confirmação não recebe arquivo. Repita a etapa para reabrir a tarefa e enviar o arquivo nela.',
+    );
   }
   if (kind !== 'reassign' && request.assignee) {
     invalidInput('Só a reatribuição leva responsável.');

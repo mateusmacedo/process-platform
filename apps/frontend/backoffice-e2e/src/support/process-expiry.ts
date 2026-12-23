@@ -51,6 +51,21 @@ export const CONDITIONAL_REFUND_FIELDS: readonly object[] = [
   },
 ];
 
+/** O campo obrigatório que o `confirm` da intervenção não recebe. */
+export const RECEIPT_LABEL = 'Comprovante';
+
+/** O estorno que pede o comprovante em arquivo. */
+export const RECEIPT_REFUND_FIELDS: readonly object[] = [
+  PROTOCOL_FIELD,
+  {
+    id: 'receipt',
+    label: RECEIPT_LABEL,
+    type: 'file',
+    required: true,
+    file: { types: ['pdf'], maxBytes: 512000 },
+  },
+];
+
 const nodesWith = (refundFields: readonly object[]): readonly DraftNode[] => [
   startNode({ x: 40, y: 0 }),
   {

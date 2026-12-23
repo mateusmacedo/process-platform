@@ -2,7 +2,8 @@ import type {
   ActivationRecord,
   CollectionRecord,
   DataItem,
-  DataValue,
+  FieldValue,
+  FileReferenceRecord,
   JsonObject,
   ProgressRecord,
   ResultItem,
@@ -132,13 +133,9 @@ export function keepItemResult({
 
 /** O valor de um campo que não é lista: o resultado de cada item não tem lista (ADR 0041). */
 function isSimpleValue(
-  value: DataValue | undefined,
-): value is DataItem | boolean {
-  return (
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean'
-  );
+  value: FieldValue | undefined,
+): value is DataItem | FileReferenceRecord | boolean {
+  return value !== undefined && !Array.isArray(value);
 }
 
 interface ResultParams {

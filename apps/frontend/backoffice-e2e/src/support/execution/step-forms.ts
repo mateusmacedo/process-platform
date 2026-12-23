@@ -2,6 +2,7 @@ import type {
   ExceptionRecord,
   FieldRecord,
   FieldType,
+  FileRulesRecord,
   JsonObject,
   ListItemType,
   OptionRecord,
@@ -52,6 +53,7 @@ const FIELD_TYPES: readonly FieldType[] = [
   'checkbox',
   'list',
   'group',
+  'file',
 ];
 
 const ITEM_TYPES: readonly ListItemType[] = ['text', 'number', 'date'];
@@ -92,6 +94,11 @@ function fieldTypeOf(value: unknown): FieldType {
 function itemTypeOf(field: JsonObject): Pick<FieldRecord, 'itemType'> {
   const itemType = ITEM_TYPES.find((type) => type === field.itemType);
   return field.type === 'list' && itemType !== undefined ? { itemType } : {};
+}
+
+/** O que o campo de arquivo aceita, só nele. */
+function fileRulesOf(field: JsonObject): Pick<FieldRecord, 'file'> {
+  return field.type === 'file' ? { file: field.file as FileRulesRecord } : {};
 }
 
 function ruleOf(field: JsonObject): string {
@@ -158,6 +165,7 @@ function fieldsOf(node: GraphNode): FieldRecord[] {
       required: field.required === true,
       options: optionsOf(field),
       ...itemTypeOf(field),
+      ...fileRulesOf(field),
       ...subfieldsOf({ field, conditional }),
       ...(conditional ? visibilityOf(field) : {}),
     });

@@ -13,16 +13,11 @@ import type {
 } from './records';
 import { resolveStep } from './run-entries';
 import { keepDecidedData } from './step-data';
-import {
-  isEligible,
-  requireActionable,
-  requireNotDue,
-  type TaskCaller,
-} from './task-rules';
+import { withFileReferences } from './task-files';
+import { requireAccepting, type TaskCaller } from './task-rules';
 import type { ExecutionWorld } from './world';
 
 const BAD_REQUEST = 400;
-const FORBIDDEN = 403;
 const CONFLICT = 409;
 const COMPLETED_EXIT = 'out';
 const ACTIONS: readonly DecisionAction[] = ['complete', 'choose', 'raise'];
@@ -112,42 +107,13 @@ function requireChoice({ task, asked }: DecisionCheck): void {
   }
 }
 
-function refuseNotAssignee(message: string): never {
-  throw new ServiceRefusal({
-    status: FORBIDDEN,
-    code: 'not_assignee',
-    message,
-  });
-}
-
-/** A decisão de uma pessoa: ela responde pela tarefa, livre ou assumida por ela. */
-function requireAssignee(task: TaskRecord, by: TaskCaller): void {
-  if (!isEligible(task, by)) {
-    refuseNotAssignee('Você não responde por esta tarefa.');
-  }
-  if (task.claim !== null && task.claim.personId !== by.personId) {
-    refuseNotAssignee('Outra pessoa já assumiu esta tarefa.');
-  }
-}
-
 /**
- * As recusas do `task` à decisão, na ordem do serviço: primeiro o que não muda mais (o estado final ou decidido e o
- * prazo vencido), depois quem responde pela tarefa, a pausa, a ação que não cabe na etapa e os campos obrigatórios.
+ * As recusas do `task` à decisão, na ordem do serviço: primeiro o que impede qualquer ação na tarefa, depois a ação que
+ * não cabe na etapa e os campos obrigatórios.
  */
 function requireDecidable(check: DecisionCheck, by?: TaskCaller): void {
   const { task, asked } = check;
-  requireActionable(task);
-  requireNotDue(task);
-  if (by !== undefined) {
-    requireAssignee(task, by);
-  }
-  if (task.state === 'blocked') {
-    throw new ServiceRefusal({
-      status: CONFLICT,
-      code: 'run_paused',
-      message: `A execução da etapa ${task.stepName} está pausada: retome-a para decidir.`,
-    });
-  }
+  requireAccepting(task, by);
   if (asked.action === 'raise') {
     const known = task.exceptions.some((item) => item.id === asked.exception);
     if (!known) {
@@ -231,9 +197,18 @@ function claimOf({
   return { personId: decidedBy, claimedAt: decidedAt };
 }
 
-/** O pedido sem os valores dos campos ocultos. */
-function withoutHidden({ task, asked }: DecisionCheck): DecisionAsked {
-  const values = shownValuesOf({ fields: task.fields, values: asked.values });
+interface RequestedDecision extends DecisionCheck {
+  readonly world: ExecutionWorld;
+}
+
+/** O pedido com a referência dos arquivos e sem os valores dos campos ocultos. */
+function resolvedValues({
+  world,
+  task,
+  asked,
+}: RequestedDecision): DecisionAsked {
+  const sent = withFileReferences({ world, task, values: asked.values });
+  const values = shownValuesOf({ fields: task.fields, values: sent });
   return { ...asked, values };
 }
 
@@ -249,7 +224,7 @@ export function decideTask({
   by,
 }: DecideParams): DecisionReceipt {
   const task = world.task(taskId);
-  const asked = withoutHidden({ task, asked: requested });
+  const asked = resolvedValues({ world, task, asked: requested });
   requireDecidable({ task, asked }, by);
   requireRunDecides({ run: world.run(task.runId), task });
   const decidedBy = by?.personId ?? world.actor;
