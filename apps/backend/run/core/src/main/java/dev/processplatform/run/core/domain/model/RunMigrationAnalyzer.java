@@ -191,8 +191,8 @@ public final class RunMigrationAnalyzer {
   }
 
   private record Remapped(Map<String, RunMigrationData.Carried> steps,
-      List<String> takenExits, Map<String, Integer> passes,
-      List<String> warnings) {
+      Map<String, List<String>> uncheckedFields, List<String> takenExits,
+      Map<String, Integer> passes, List<String> warnings) {
 
     Map<String, RunStepData> data() {
       Map<String, RunStepData> data = new TreeMap<>();
@@ -237,11 +237,12 @@ public final class RunMigrationAnalyzer {
   }
 
   private Remapped remap(Input input) {
-    Remapped remapped = new Remapped(new TreeMap<>(), new ArrayList<>(),
-        new TreeMap<>(), new ArrayList<>());
+    Remapped remapped = new Remapped(new TreeMap<>(), new TreeMap<>(),
+        new ArrayList<>(), new TreeMap<>(), new ArrayList<>());
     StepStates states = input.run().steps().orElse(null);
     if (states != null) {
       remapData(input, states, remapped.steps(), remapped.warnings());
+      remapUncheckedFields(input, states, remapped.uncheckedFields());
       remapExits(input, states, remapped.takenExits(), remapped.warnings());
       remapPasses(input, states, remapped.passes());
     }
@@ -253,7 +254,7 @@ public final class RunMigrationAnalyzer {
     return new ResumeEntry(destination.id(), activation.id().value(),
         nextToken(activation), remapped.takenExits(), remapped.data(),
         remapped.passes(), assigneeFor(input, activation), dueFor(activation),
-        destination.eventName());
+        destination.eventName(), remapped.uncheckedFields());
   }
 
   private void remapData(Input input, StepStates states,
@@ -273,6 +274,16 @@ public final class RunMigrationAnalyzer {
               value.exit().orElse(null), value.note().orElse(null),
               value.inputs())));
     }
+  }
+
+  private void remapUncheckedFields(Input input, StepStates states,
+      Map<String, List<String>> uncheckedFields) {
+    states.data().forEach((address, value) -> {
+      if (!value.uncheckedFields().isEmpty()) {
+        mappedAddress(input, address).ifPresent(
+            target -> uncheckedFields.put(target, value.uncheckedFields()));
+      }
+    });
   }
 
   private void remapExits(Input input, StepStates states,

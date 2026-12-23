@@ -65,7 +65,8 @@ class MigrationItemsTest {
     return new ResumeEntry("aprovar", "act-1", 2, List.of("sim"),
         Map.of("aprovar", new RunStepData(Map.of("nota", "ok"), "sim",
             "anotado", Map.of())),
-        Map.of("aprovar", 1), null, AT, "aprovado");
+        Map.of("aprovar", 1), null, AT, "aprovado",
+        Map.of("aprovar", List.of("nota")));
   }
 
   private static MigrationRecord migrationRecord(Optional<ResumeEntry> resume) {

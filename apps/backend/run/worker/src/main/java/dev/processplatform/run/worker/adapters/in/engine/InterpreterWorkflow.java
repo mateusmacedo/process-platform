@@ -648,6 +648,9 @@ public class InterpreterWorkflow implements RunWorkflow {
     if (first instanceof InterpreterResult.Refused(var refused)) {
       return fail(refused.message());
     }
+    if (input.resume() != null) {
+      unchecked.resumed(input.resume());
+    }
     advance((InterpreterResult.Accepted) first, input.cause(), null);
     return true;
   }

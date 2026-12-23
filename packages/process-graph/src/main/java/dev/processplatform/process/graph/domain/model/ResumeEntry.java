@@ -19,11 +19,25 @@ import java.util.Objects;
  * WHY: o responsável e o prazo são instantes absolutos. A etapa que reabre
  * não pode recalculá-los a partir do relógio, senão a migração deslocaria o
  * prazo que a pessoa já via.
+ *
+ * <p>
+ * NOTE: {@code uncheckedFields} são, por etapa, as chaves dos campos que
+ * passaram sem a conferência da API (ADR 0054). O interpretador não as lê, e
+ * elas faltam ({@code null}) na entrada gravada antes delas.
  */
 public record ResumeEntry(String step, String activationId, int nextToken,
     List<String> takenExits, Map<String, RunStepData> data,
     Map<String, Integer> passes, StepAssignee assignee, Instant dueAt,
-    String eventName) {
+    String eventName, Map<String, List<String>> uncheckedFields) {
+
+  /** A entrada em que todo campo foi conferido. */
+  public ResumeEntry(String step, String activationId, int nextToken,
+      List<String> takenExits, Map<String, RunStepData> data,
+      Map<String, Integer> passes, StepAssignee assignee, Instant dueAt,
+      String eventName) {
+    this(step, activationId, nextToken, takenExits, data, passes, assignee,
+        dueAt, eventName, Map.of());
+  }
 
   public ResumeEntry {
     Objects.requireNonNull(step, "step");
@@ -31,5 +45,8 @@ public record ResumeEntry(String step, String activationId, int nextToken,
     takenExits = List.copyOf(takenExits);
     data = Collections.unmodifiableMap(new LinkedHashMap<>(data));
     passes = Collections.unmodifiableMap(new LinkedHashMap<>(passes));
+    uncheckedFields = uncheckedFields == null
+        ? Map.of()
+        : Collections.unmodifiableMap(new LinkedHashMap<>(uncheckedFields));
   }
 }

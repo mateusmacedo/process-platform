@@ -77,7 +77,8 @@ final class MigrationVerdicts {
     Map<String, RunParts.StepDataEntry> data = new HashMap<>();
     entry.data().forEach((step, stepData) -> data.put(step,
         new RunParts.StepDataEntry(stepData.values(), stepData.exit(),
-            stepData.note(), stepData.inputs(), List.of())));
+            stepData.note(), stepData.inputs(),
+            entry.uncheckedFields().getOrDefault(step, List.of()))));
     StepAssignee assignee = entry.assignee();
     return new ResumeEntryEntry(entry.step(), entry.activationId(),
         entry.nextToken(), entry.takenExits(), data, entry.passes(),
@@ -89,9 +90,15 @@ final class MigrationVerdicts {
 
   private static ResumeEntry resumeOf(ResumeEntryEntry entry) {
     Map<String, RunStepData> data = new HashMap<>();
-    entry.data().forEach((step, stored) -> data.put(step,
-        new RunStepData(stored.values(), stored.exit(), stored.note(),
-            stored.inputs())));
+    Map<String, List<String>> uncheckedFields = new HashMap<>();
+    entry.data().forEach((step, stored) -> {
+      data.put(step, new RunStepData(stored.values(), stored.exit(),
+          stored.note(), stored.inputs()));
+      if (stored.uncheckedFields() != null
+          && !stored.uncheckedFields().isEmpty()) {
+        uncheckedFields.put(step, stored.uncheckedFields());
+      }
+    });
     Optional<StepAssignee> assignee = Optional.ofNullable(entry.assigneeKind())
         .map(kind -> new StepAssignee(RunTable.stored(
             StepAssignee.Kind.values(), StepAssignee.Kind::name, kind),
@@ -100,6 +107,6 @@ final class MigrationVerdicts {
         entry.nextToken(), entry.takenExits(), data, entry.passes(),
         assignee.orElse(null),
         entry.dueAt() == null ? null : Instant.parse(entry.dueAt()),
-        entry.eventName());
+        entry.eventName(), uncheckedFields);
   }
 }
