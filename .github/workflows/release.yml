@@ -77,8 +77,7 @@ jobs:
       - name: Verificar sync
         run: pnpm exec nx sync:check
 
-      # NOTE: o `spotlessCheck` (20 a 50 s) só roda aqui; no PR, só o core Java
-      # passa pelo `check`. O Nx pula os projetos sem `fmt` e `validate`.
+      # NOTE: o Nx pula os projetos sem `fmt`, `validate` e `spotlessCheck`.
       - name: Lint, typecheck, test, build, fmt, validate e spotless de todos os projetos
         run: pnpm exec nx run-many -t lint typecheck test build fmt validate spotlessCheck --parallel=3
 

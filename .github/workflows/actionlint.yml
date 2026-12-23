@@ -1,11 +1,11 @@
 name: actionlint
 
 # WHY: sem filtro de caminho, porque é check obrigatório da main (ADR 0015) e
-# um check que não roda deixa o PR bloqueado esperando por ele. O rascunho
-# fica de fora; o ready_for_review dispara a execução (rule local-ci-first).
+# um check que não roda deixa o PR bloqueado esperando por ele. Roda também no
+# rascunho (rule local-ci-first).
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
 
 concurrency:
   group: actionlint-${{ github.workflow }}-${{ github.ref }}
@@ -17,7 +17,6 @@ permissions:
 jobs:
   actionlint:
     name: actionlint + pinning + renovate-config
-    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
