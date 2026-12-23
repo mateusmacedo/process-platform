@@ -99,7 +99,7 @@ class StatelessTraceContextTest {
         reader.seen);
   }
 
-  /** Um propagador que lê todo cabeçalho que o getter mostra. */
+  /** Um propagador que lê cada cabeçalho que o getter mostra. */
   private static final class HeaderReader implements TextMapPropagator {
 
     private final List<String> seen = new ArrayList<>();
