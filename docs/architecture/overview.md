@@ -113,7 +113,7 @@ Três decisões orientam o que vem pela frente. Os detalhes estão nos ADRs; aqu
 2. **O backend é serverless por preferência**, mas com **adapters de runtime**: o mesmo código-fonte vai para Lambda, ECS, EKS ou EC2 por opção de deploy ([ADR 0008](../adr/0008-adapters-de-runtime.md)).
 3. **A infraestrutura é compartilhada** entre os manifestos Serverless e o Terraform, com **um único dono por recurso** e referência cruzada só pelo SSM ([ADR 0004](../adr/0004-serverless-e-terraform.md)).
 
-> **Hoje** existem o Floci, o plugin Nx de Serverless, os serviços `backoffice-bff`, `access`, `board`, `integration`, `process`, `run` e `task`, que já separam núcleo e entrypoint, o worker de atividades `activity-worker` (Go, só container, [ADR 0044](../adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)) (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), e o Terraform do ambiente local, provado no Floci. As imagens OCI e os estágios de container foram provados com os serviços de exemplo do template, já removidos; hoje têm imagem o `run-worker` e o `activity-worker`. As demais camadas e o `contract:check` estão **a implementar**.
+> **Hoje** existem o Floci, o plugin Nx de Serverless, os serviços `backoffice-bff`, `access`, `board`, `integration`, `process`, `run` e `task`, que já separam núcleo e entrypoint, o `activity-worker` (Go: o worker de atividades, em container, [ADR 0044](../adr/0044-atividades-automaticas-e-conectores-no-worker-go.md), e a conferência de campo por API, em Lambda, [ADR 0054](../adr/0054-conferencia-de-campo-por-api-externa.md)) (em Go, o mesmo binário sobe como Lambda ou como servidor HTTP), e o Terraform do ambiente local, provado no Floci. As imagens OCI e os estágios de container foram provados com os serviços de exemplo do template, já removidos; hoje têm imagem o `run-worker` e o `activity-worker`. As demais camadas e o `contract:check` estão **a implementar**.
 
 ### Quem é dono de quê
 
@@ -168,7 +168,7 @@ flowchart LR
 | **ALB e NLB**     | -          | Terraform               | Encaminham tráfego.                                                                    |
 | **CloudFront**    | -          | Terraform, camada edge  | Encaminha para as origens.                                                             |
 
-> **Atenção:** a coluna do Floci vem da documentação do projeto. Na versão 2.6.0, fixada aqui, foram exercitados o caminho Lambda e o EKS com alvo `instance` atrás do ALB; EC2 e ECS foram provados só na PoC do Floci 2.4.0 ([ADR 0008](../adr/0008-adapters-de-runtime.md)).
+> **Atenção:** a coluna do Floci vem da documentação do projeto. A versão fixada é a 2.7.0. O caminho Lambda e o ECS sustentam o ambiente local; o EKS com alvo `instance` atrás do ALB foi exercitado na 2.6.0; EC2 foi provado só na PoC do Floci 2.4.0 ([ADR 0008](../adr/0008-adapters-de-runtime.md)).
 
 O contrato de execução que permite trocar de destino sem mudar o código (artefato único, configuração por ambiente e SSM, `PORT`, `/health`, logs JSON, `SIGTERM` e serviço stateless) está no [ADR 0008](../adr/0008-adapters-de-runtime.md).
 

@@ -105,14 +105,14 @@ Caminhos relativos a `/v1/workspaces/{workspaceId}`. No comando, a chave de idem
 
 ## process
 
-Caminhos relativos a `/v1/workspaces/{workspaceId}`. O client de máquina do `run` (credenciais de cliente, escopo `process-platform-services/processes.read`) lê só as rotas marcadas como abertas a ele, com a leitura de processos; nas demais, o token de máquina recebe `403` antes da permissão (`MachineCallers`).
+Caminhos relativos a `/v1/workspaces/{workspaceId}`. O client de máquina do `run` (credenciais de cliente, escopo `process-platform-services/processes.read`) lê só as rotas marcadas como abertas a ele, com a leitura de processos, e o do `activity-worker`, com o mesmo escopo, só a de uma conexão ([ADR 0054](../adr/0054-conferencia-de-campo-por-api-externa.md)); nas demais, o token de máquina recebe `403` antes da permissão (`MachineCallers`).
 
 | Método | Caminho                                                 | Permissão                              | Sem ela         | Além da permissão                                                    |
 | ------ | ------------------------------------------------------- | -------------------------------------- | --------------- | -------------------------------------------------------------------- |
 | GET    | `/activity-types`                                       | `processes:read`                       | 403 `forbidden` | -                                                                    |
 | GET    | `/connections`                                          | `processes:read` ou `workspace:manage` | 403 `forbidden` | Qualquer uma das duas libera                                         |
 | POST   | `/connections`                                          | `workspace:manage`                     | 403 `forbidden` | -                                                                    |
-| GET    | `/connections/{connectionId}`                           | `processes:read` ou `workspace:manage` | 403 `forbidden` | Aberta também ao client de máquina do `run`                          |
+| GET    | `/connections/{connectionId}`                           | `processes:read` ou `workspace:manage` | 403 `forbidden` | Aberta também aos clients de máquina do `run` e do `activity-worker` |
 | PATCH  | `/connections/{connectionId}`                           | `workspace:manage`                     | 403 `forbidden` | `If-Match` obrigatório (428 sem ele, antes da permissão)             |
 | DELETE | `/connections/{connectionId}`                           | `workspace:manage`                     | 403 `forbidden` | Idem                                                                 |
 | GET    | `/node-types`                                           | `processes:read`                       | 403 `forbidden` | -                                                                    |
@@ -176,6 +176,7 @@ Caminhos relativos a `/v1/workspaces/{workspaceId}`. A pessoa vê a tarefa quand
 | POST   | `/tasks/{taskId}/claims`                 | `tasks:complete`                  | 403 `forbidden` | Só quem responde pela tarefa assume: 403 `not_eligible`                                          |
 | DELETE | `/tasks/{taskId}/claims/current`         | `tasks:complete`                  | 403 `forbidden` | Só quem assumiu solta: 403 `not_assignee`                                                        |
 | POST   | `/tasks/{taskId}/decisions`              | `tasks:complete`                  | 403 `forbidden` | Só quem responde pela tarefa decide, e não depois que outra pessoa a assumiu: 403 `not_assignee` |
+| POST   | `/tasks/{taskId}/field-checks`           | `tasks:complete`                  | 403 `forbidden` | As mesmas regras de decidir; acima de 20 conferências por minuto, 429 `too_many_checks`          |
 | POST   | `/tasks/{taskId}/files`                  | `tasks:complete`                  | 403 `forbidden` | As mesmas regras de decidir; o conteúdo em base64 é lido antes da permissão: inválido, 400       |
 | GET    | `/tasks/{taskId}/files/{fileId}/content` | `tasks:read` ou `executions:read` | 403 `forbidden` | Com `tasks:read`, só quem vê a tarefa; só o arquivo que está na decisão: os demais respondem 404 |
 

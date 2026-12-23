@@ -16,7 +16,7 @@ Restrições já em vigor:
 - Uma API não deve ser moldada pelas necessidades de uma tela: o que é específico de um frontend precisa de um intermediário.
 - O provedor de identidade precisa poder ser trocado, do Cognito para o Keycloak, sem reescrever o BFF nem o serviço de autorização.
 
-Uma sonda no Floci 2.4.0 (2026-11-29) confirmou o que funciona e o que diverge da AWS (na versão fixada, a 2.6.0, os smokes da plataforma e do `backoffice-bff` conferem de novo o cadastro, o login com PKCE, a renovação e o sair):
+Uma sonda no Floci 2.4.0 (2026-11-29) confirmou o que funciona e o que diverge da AWS (os smokes da plataforma e do `backoffice-bff` conferem de novo o cadastro, o login com PKCE, a renovação e o sair; na versão fixada, a 2.7.0, passou o da plataforma):
 
 - Funcionam a política de senha, o cadastro, a confirmação por código, o login com e-mail e senha, o "esqueci a senha", os grupos no claim `cognito:groups`, o JWKS com RS256, a renovação pelo `/oauth2/token`, a revogação e o usuário desativado.
 - O Floci publica o `/.well-known/openid-configuration` do pool, com o emissor, o JWKS e os endereços de autorização e de token. O emissor (`iss`) é `http://localhost:4566/<id do pool>`.

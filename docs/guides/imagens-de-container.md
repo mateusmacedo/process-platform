@@ -4,10 +4,10 @@ As imagens OCI dos serviços são o artefato de EC2, ECS e EKS ([ADR 0008](../ad
 
 ## O que cada imagem é
 
-| Projeto           | Runtime                                                                                    | Usuário | Porta | `GET /health`                                              | Tamanho |
-| ----------------- | ------------------------------------------------------------------------------------------ | ------- | ----- | ---------------------------------------------------------- | ------- |
-| `run-worker`      | `fast-jar` em `eclipse-temurin:21-jre-noble` (só container, sem Lambda)                    | `10001` | 8080  | `200` com JSON (`worker`, `temporal`, `run-inbox`)         | 357 MB  |
-| `activity-worker` | binário estático em `gcr.io/distroless/static-debian12:nonroot` (só container, sem Lambda) | `65532` | 8080  | `204` sem corpo (e o subcomando `/activity-worker health`) | 35 MB   |
+| Projeto           | Runtime                                                                                                                      | Usuário | Porta | `GET /health`                                              | Tamanho |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------- | ----- | ---------------------------------------------------------- | ------- |
+| `run-worker`      | `fast-jar` em `eclipse-temurin:21-jre-noble` (só container, sem Lambda)                                                      | `10001` | 8080  | `200` com JSON (`worker`, `temporal`, `run-inbox`)         | 357 MB  |
+| `activity-worker` | binário estático em `gcr.io/distroless/static-debian12:nonroot` (o mesmo binário é a Lambda da conferência de campo, em zip) | `65532` | 8080  | `204` sem corpo (e o subcomando `/activity-worker health`) | 35 MB   |
 
 Medido em 10/12/2026, só no `run-worker` (o tamanho do `activity-worker` é de 13/12/2026, sem as outras medidas): partida em 1,8 s num `docker run` direto e 5,4 s na task do ECS do Floci; de 156 a 310 MiB de memória (156 MiB com o teto de 1 GiB da task); no `SIGTERM`, drena e sai com 143 em 0,6 s, sem mensagem nem tarefa em curso.
 
@@ -56,7 +56,7 @@ aws --endpoint-url http://localhost:4566 ecr list-images --repository-name proce
 ## Operação
 
 - **ALB**: os serviços Go (o `backoffice-bff` e os gerados pelo `service-go`) devolvem `204` em `/health`; o matcher do target group deve aceitar `200-204`, porque o padrão do ALB é só `200`. Os probes do Kubernetes aceitam 200 a 399.
-- **ECS sem ALB** (o worker, que não recebe tráfego): `load_balancer = false` no `services.auto.tfvars` do `infra-local-services` (módulo `service-ecs` com `load_balancer_enabled = false`), sem target group nem regra, e a saúde no health check do container (`health_check_command`: o `curl` da JRE em `/health/live` no `run-worker`, e `["CMD", "/activity-worker", "health"]` no `activity-worker`, porque o distroless não tem `curl`). O Floci 2.6.0 roda a task e repõe a parada, mas não repassa o health check ao Docker: o `healthStatus` fica `UNKNOWN`.
+- **ECS sem ALB** (o worker, que não recebe tráfego): `load_balancer = false` no `services.auto.tfvars` do `infra-local-services` (módulo `service-ecs` com `load_balancer_enabled = false`), sem target group nem regra, e a saúde no health check do container (`health_check_command`: o `curl` da JRE em `/health/live` no `run-worker`, e `["CMD", "/activity-worker", "health"]` no `activity-worker`, porque o distroless não tem `curl`). O Floci roda a task, repõe a parada e, desde a 2.7.0, repassa o health check ao Docker: o `healthStatus` chega a `HEALTHY`.
 - **Rootfs somente leitura**: o Go sobe assim; o Quarkus precisa de `/tmp` gravável (`--tmpfs /tmp` no Docker, `emptyDir` no pod). Sem isso ele falha na partida.
 - **SIGTERM**: o Go sai com código 0 e o Quarkus com 143 (convenção da JVM, 128 + 15), os dois em menos de 1 s e com o desligamento registrado no log.
 - **Sem `HEALTHCHECK`** na imagem: o Go roda em distroless, sem shell nem `curl`. Quem checa a saúde é o orquestrador (ALB, health check do container no ECS, probe). O worker Go (`--type=worker`) leva o subcomando `<binário> health`, que consulta o `/health` do processo no ar com prazo de 3 s e sai com `0` ou `1`, para o health check do ECS e o probe de `exec` usarem sem `curl`.

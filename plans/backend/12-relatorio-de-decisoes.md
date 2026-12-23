@@ -1213,3 +1213,220 @@ Tiradas do retorno do agente `g115-panel` (569 testes verdes nos 59 arquivos de 
 - **Junto foram**: as constantes da entrada das 13:29, com o texto do valor inicial de `StepFieldRules`, que a #115 repetia três vezes, e a ordem dos imports em 16 arquivos Java. O comportamento não muda.
 - **O que roda antes do envio**: a compilação dos projetos Java alterados, com os testes compilados e não executados, a formatação, as checagens de texto e o hook do push.
 - **Fonte**: `check-pr.mjs`, `rb115.log` e a varredura do diff contra a `main`.
+
+### 12.21 (23/12 13:45): quem escreve o modo de trabalho novo nas instruções
+
+- **Contexto**: o mantenedor pediu "alinha com o friday atualização nas instruções do assistente sobre manter esse modo de trabalho de agora em diante". As duas frentes têm PR a caminho, e a da observabilidade já muda as mesmas rules na #134.
+- **Opções**: 1) cada frente escreve um pedaço: conflito nas mesmas linhas; 2) esta frente escreve no PR da #114 com a #115; 3) a frente da observabilidade escreve, junto com a #134, e esta revisa.
+- **Escolhida**: 3. Só uma frente edita as rules.
+- **Ajustes pedidos na revisão**: o que está pronto sai sem esperar o que ainda vai ser escrito; a memória mínima é a que o `heavy-run` confere, e não um número novo; e o teste leve continua permitido enquanto se escreve.
+- **Fonte**: a mensagem do mantenedor, o rascunho da outra frente e as mensagens entre as sessões.
+
+### 12.29 (23/12 13:56): começar a base da #116 antes da medição
+
+- **Questão**: o plano manda medir antes de escrever o ADR, e a medição espera a vez na trava.
+- **Opções**: 1) esperar a medição para começar qualquer código; 2) começar pelo que é igual em qualquer caminho de chamada (o contrato, o desenho do campo e as regras do serviço `process`) e deixar para depois da medição o que depende dela (a entrada HTTP do `activity-worker` e o cliente do `task`).
+- **Escolhida**: 2. A medição decide como o `task` chega ao `activity-worker`, e não o que o campo declara. Se ela reprovar o caminho, a base continua valendo.
+- **Fonte**: `ret-design-api-check.md`, seções 2 e 8.
+
+### 12.30 (23/12 13:57): uma fonte só para o caminho, o valor e o status
+
+- **Questão**: a mesma regra roda em três linguagens: o `process` (Java) e o painel conferem o caminho desenhado, e o `activity-worker` (Go) monta o endereço e lê o status.
+- **Opções**: 1) cada um com os próprios exemplos: é por onde as três divergem; 2) um arquivo de casos comuns em `contracts`, como o da regra de exibição (parte 2) e o dos tipos de arquivo (parte 4).
+- **Escolhida**: 2, em `field-check-cases.json`, escrito antes dos agentes.
+- **Fechado junto**: o texto fixo do caminho não aceita `%`. Aceitar pediria decodificar para achar `%2e%2e` e `%2f`; quem precisa codificar é só o valor, e isso é do `activity-worker`. O valor é codificado por inteiro, menos letras, números e `-._~`, e o valor com `..`, só com um ponto ou com caractere de controle é recusado sem chamada.
+- **Fonte**: `form-visibility-cases.json`, `file-types.json` e a seção 5 do desenho.
+
+### 12.29 (23/12 14:06): a medição passa quente e estoura a frio, e o caminho fica
+
+- **Medido**: quente, p95 de 244 ms, contra os 500 ms do critério. A frio, 0,7 a 1,8 s com o `process` quente, e 11,7 s com ele também frio, acima dos 10 s do BFF, que era o segundo critério.
+- **Opções**: 1) trocar de caminho: os outros também leem a conexão no `process`, onde estão 10,9 dos 11,7 s, e o workflow vazio no Temporal já leva 204 ms no p95; 2) manter o `process` sempre quente, com uma chamada agendada: custo fixo, para um caso que o nativo da AWS deve resolver; 3) manter o caminho e tratar o estouro como API indisponível, com um prazo de 8 s no `task`.
+- **Escolhida**: 3. A conferência ao preencher acorda a cadeia, e a da decisão chega segundos depois. Quem não aceita concluir sem conferência usa "Não deixar concluir".
+- **O que muda no desenho**: o prazo do pedido do `task` sobe de 4 para 8 s; o da API fica em 3 s.
+- **Fica de aviso**: o segundo critério não foi cumprido, e o ADR 0054 diz isso com os números. A partida do `process` nativo não foi medida.
+- **Fonte**: `m116-final.log`, das 14:02 às 14:05, com carga de 7 a 12.
+
+### 12.33 (23/12 14:06): os processos zumbis do registro de imagens do Floci
+
+- **Pedido do mantenedor, às 14:01**: "esses processos zumbis precisam de atuação na causa raiz não pode ficar acontecendo isso, degradando o ambiente".
+- **Causa**: a varredura do ECR do Floci 2.6.0 roda `timeout` dentro do registro, uma vez por repositório, e o primeiro processo do contêiner não recolhe os filhos (floci-io/floci#10139). Eram 10.622 às 14:00.
+- **Opções**: 1) reiniciar o registro de tempos em tempos: só limpa, e volta a acumular; 2) `"init": true` no Docker da máquina: resolve só aqui, fora do repositório e com senha de administrador; 3) imagem própria do registro com um init: mais uma coisa para manter, para um defeito já corrigido; 4) subir o Floci para a 2.7.0, que corrige.
+- **Escolhida**: 4, com issue própria (#140) e o commit no PR da #116. A troca acontece antes da conferência final, que assim já prova a versão nova.
+- **Risco**: a 2.7.0 traz centenas de mudanças em outros serviços. Por isso a cópia dos dados antes da troca, a sonda do projeto depois dela e a conferência completa no fim.
+- **Resultado da troca (14:11 a 14:20)**: dados do Floci, banco do Temporal e os states do Terraform copiados antes. Depois da subida, o inventário ficou igual (28 Lambdas, 7 tabelas, 17 filas, 8 buckets, 141 parâmetros, 11 repositórios, 10 serviços do ECS de pé), e o registro subiu com `init=true`.
+- **Terraform**: `plan -refresh-only` nos 6 envs mostra só `tags = {}` nas definições de tarefa e a regra da porta 9090, que já era da issue #134.
+- **Fonte**: `docker events` do registro, a issue e as notas da 2.7.0, `floci270.status`.
+
+### 12.28 (23/12 14:24): as falhas da esteira do PR #139
+
+- **O que reprovou**: 9 testes do e2e e 22 achados do Sonar. Os testes unitários passaram, com 98,9% de cobertura no código novo.
+- **Causa do e2e**: os testes do grupo e do arquivo semeavam o processo sem dizer ao `run` simulado por quais etapas ele passa. Corrigido no teste, que estava errado: o `run` do e2e não interpreta o desenho.
+- **Achado `java:S6218`, dois records com o conteúdo do arquivo num `byte[]`**: 1) escrever `equals`, `hashCode` e `toString` em cada record; 2) um value object `FileContent`, comparado pelos bytes, usado pelos dois.
+- **Escolhida**: 2, no modelo do `AttachmentContent` do `board`. O `toString` mostra só o tamanho, para o arquivo da pessoa não parar num log.
+- **Achado `java:S1845`**: `StepField.FILE` passa a se chamar `FILE_TYPE`, porque só diferia do componente `file` pela caixa.
+- **Como validar**: na máquina, só os testes das classes mudadas. A esteira do PR roda o resto.
+- **Fonte**: log do job `E2E` e lista de achados do PR no SonarCloud.
+
+### 12.28 (23/12 14:57): o último teste do e2e do PR #139
+
+- **O que reprovou**: `process-group-fields.spec.ts`, na segunda linha de sócio: o painel enviou `"s-adm": false`, e o teste esperava a linha sem essa chave. Os outros 363 passaram.
+- **Opções**: 1) o painel deixa de enviar a caixa sem toque; 2) o teste passa a esperar `false`.
+- **Escolhida**: 2. A decisão "Caixa sem toque numa linha" da parte 3 já diz que toda linha tem a mesma forma, e o teste a contrariava.
+- **Fonte**: log do job `E2E` da ponta `874bfac09` e `group-rows.ts`.
+
+### 12.31 (23/12 14:57): retorno do agente do `activity-worker` (`g116-worker`)
+
+- **Escopo do cliente de máquina no `process`**: 1) um próprio; 2) o `processes.read` que já existe. **Escolhida**: 2, porque o `@OpenToActivityWorker` já o limita a ler uma conexão.
+- **Taxa da conferência ao preencher**: 1) metade da taxa; 2) metade, com o mínimo de 1. **Escolhida**: 2. Com a 1, a conexão de 1 chamada por minuto nunca conferiria.
+- **Valor recusado sem chamada (`..` ou caractere de controle)**: 1) `400`; 2) `200` com `refused`. **Escolhida**: 2, como na tabela de `field-check-cases.json`.
+- **Valor com `/` no começo do primeiro segmento**: 1) aceitar; 2) recusar. **Escolhida**: 2, porque o endereço viraria `//host`.
+- **Chave do cache**: 1) conexão e valor; 2) conexão, caminho e valor. **Escolhida**: 2, para dois campos na mesma conexão não trocarem de resposta.
+- **Log da falha**: 1) o texto do erro; 2) só o código do passo. **Escolhida**: 2, porque o texto cita o endereço, que leva o valor da pessoa.
+- **Prazo da Lambda**: 10 s, acima dos 7,5 s em que ela responde. Opções não registradas na fonte.
+- **Destino da rede interna no Floci**: 1) a Lambda sem `HTTP_PRIVATE_ALLOWLIST`; 2) aceitar o `localhost.floci.io` que o Floci injeta e preencher a lista só no stage local. **Escolhida**: 2. Na 1, a conferência só alcançaria endereço público no ambiente local, e a prova no navegador ficaria sem destino. Fora do stage local, a partida continua recusando a lista.
+- **Correção de quem orquestra**: uma condição sempre verdadeira em `httpcall/check.go` saiu.
+- **Escrita depois de uma recusa**: um hook barrou um comando que trazia o código de `check_function.go`, por citar a leitura do segredo. O agente gravou o arquivo com a ferramenta de escrita, sem esperar a resposta. O conteúdo foi lido e fica: ele não traz segredo.
+- **Fonte**: retorno do agente às 14:39 e às 14:43, e o ambiente das Lambdas no ar.
+
+### 12.32 (23/12 14:57): retorno do agente do painel (`g116-panel`)
+
+- **Conexões no construtor**: 1) pedir de novo; 2) usar a leitura que o editor já faz. **Escolhida**: 2, uma leitura só.
+- **Etapas automática e de mensagem**: 1) mostrar a opção de conferir; 2) escondê-la. **Escolhida**: 2, porque ninguém preenche esses campos.
+- **Quando conferir de novo**: 1) a cada saída do campo; 2) só com valor novo, com o botão "Conferir de novo" quando não houve resposta. **Escolhida**: 2, para não gastar o limite da pessoa.
+- **Valor acima de 200 caracteres ou com erro local**: não é conferido.
+- **"Concluir" enquanto o campo é conferido**: 1) travar; 2) deixar. **Escolhida**: 2. O servidor confere de novo ao concluir.
+- **Marca "Não conferido na API" no cartão e na execução**: 1) o `run` passa a levar `uncheckedFields` pelas chaves de dado; 2) pelos ids; 3) a marca fica na tarefa e no histórico dela. **Escolhida**: 3. O ADR 0054 põe o registro na decisão e no histórico. As opções 1 e 2 mudam o evento `task.decided.v1`, o estado do `run` e o contrato dele para repetir o que a tarefa já mostra.
+- **Fonte**: retorno do agente às 14:15 e às 14:43.
+
+### 12.33 (23/12 15:06): o que a documentação diz do Floci 2.7.0
+
+- **O que passou na 2.7.0**: a sonda `infra-local:probe` e os smokes da plataforma, do Temporal e da observabilidade. O registro não deixou mais nenhum processo zumbi.
+- **O que mudou**: o `healthStatus` das tarefas do ECS com health check agora chega a `HEALTHY`. A documentação dizia que ficava `UNKNOWN`.
+- **Questão**: a versão aparece em mais de 60 trechos, entre frases da versão fixada, medições datadas e contornos do Terraform.
+- **Opções**: 1) trocar o número em todos; 2) trocar só a versão fixada e as linhas que as sondas refizeram.
+- **Escolhida**: 2. Trocar o número de uma medição de 2.6.0 diria que ela foi refeita. Os contornos marcados `WORKAROUND(floci-2.6.0)` ficam no código, porque ninguém provou que a 2.7.0 os dispensa.
+- **Fonte**: `probe270.status`, `docker inspect` e `aws ecs describe-tasks` às 15:06.
+
+### 12.28 (23/12 15:16): juntar o PR #139 e o PR #137 num merge só
+
+- **Questão**: a frente da observabilidade propôs levar os commits do #139 dentro do #137, para poupar uma esteira de 18 minutos.
+- **Opções**: 1) um merge só, pelo #137, com o #139 fechado sem merge; 2) o #139 entra primeiro, e o #137 faz o rebase, como combinado.
+- **Escolhida**: 2. Na 1, um PR fecharia seis issues de duas milestones, o #139 ficaria no histórico como PR recusado, e uma falha de uma frente seguraria a outra. O tempo poupado não adianta a entrega: a #116 entra depois do #137 e ainda está sendo escrita.
+- **Fonte**: mensagem da sessão da observabilidade às 15:15.
+
+### 12.32 (23/12 15:17): a marca "Não conferido na API" precisa de uma tela
+
+- **Questão**: a escolha das 14:59 deixava a marca só na tarefa decidida e no histórico dela. O painel lista apenas tarefas abertas (`use-my-tasks.ts`), então ninguém a veria.
+- **Opções**: 1) o `run` leva os campos não conferidos até os dados da etapa, pelas chaves, e o cartão e a execução mostram a marca; 2) uma tela de tarefas decididas; 3) manter como estava.
+- **Escolhida**: 1, no lugar da escolha anterior. Quem confere o que foi preenchido olha os dados do processo no cartão. A 2 é um recurso novo, fora desta entrega, e a 3 grava uma informação que ninguém lê.
+- **O que muda**: `task.decided.v1` ganha `uncheckedFields`, opcional, e o `run` guarda a lista junto dos valores da etapa.
+- **Fonte**: `use-my-tasks.ts:22`, `task-history.tsx` e a rule `frontend-delivery`.
+
+### 12.28 (23/12 15:39): criar o bucket de arquivos no Floci antes do merge
+
+- **Questão**: a frente da observabilidade vai implantar no Floci as APIs com o código do #139, e o `task` pede um bucket que ainda não existia lá.
+- **Opções**: 1) aplicar já o `infra-local-data` com o código do #139; 2) deixar o `task` fora da implantação dela e criar o bucket só depois do merge.
+- **Escolhida**: 1. O plano só criava (17 recursos, nada a mudar ou destruir), e o #139 já tinha o e2e e a análise verdes. A 2 obrigaria a implantar o `task` duas vezes.
+- **Voltar atrás**: o state anterior está em `/tmp/claude-backups/`, e o bucket está vazio.
+- **Fonte**: `data115.log` e `data115-apply.log`.
+
+### 12.31 (23/12 15:47): os achados da revisão de segurança da conferência
+
+A revisão não achou falha alta. A decisão de cada achado:
+
+- **Valor da pessoa resumido sem chave no cache**: 1) manter o SHA-256; 2) guardar o valor cifrado; 3) HMAC com chave. **Escolhida**: 3. Quem lê a tabela descobriria um CPF em segundos, testando todos. A chave sai do segredo do client de máquina, que a função já lê; a 2 pede uma chave a mais para um dado que ninguém precisa ler de volta.
+- **Conexão que troca de destino reaproveita o resultado antigo**: 1) apagar o cache na troca; 2) pôr o destino na chave. **Escolhida**: 2, porque a 1 depende de um aviso do `process`.
+- **Recusa sem rastro, e provedor fora do ar respondido como token inválido**: 1) só registrar no log; 2) registrar e responder 503 quando as chaves não chegam. **Escolhida**: 2. Com 401, uma queda do provedor pareceria credencial errada.
+- **Log da conferência sem a pessoa**: 1) deixar sem; 2) levar o id interno. **Escolhida**: 2, para achar quem testa muitos valores.
+- **Teto diário por pessoa**: 1) criar agora; 2) ficar com os 20 por minuto. **Escolhida**: 2. Um teto por dia pode barrar quem trabalha com volume, e o número certo é uma decisão do mantenedor.
+- **Token de máquina seguindo redirecionamento**: 1) seguir só no mesmo servidor; 2) não seguir. **Escolhida**: 2, porque o `process` não redireciona.
+- **Campo desconhecido no pedido**: 1) recusar; 2) ignorar, como os serviços Java do repositório. **Escolhida**: 2. A recusa pararia a conferência quando o `task` subisse antes com um campo novo. O formato dos ids, que entram na chave da tabela, passou a ser conferido.
+- **Função alcança a tabela inteira**: 1) tabela própria; 2) condição por prefixo na role. **Escolhida**: 2. As vagas e as taxas precisam ser as mesmas do worker. O Floci não aplica IAM, então a condição só foi conferida por leitura.
+- **Sem limite de chamadas no API Gateway**: 1) configurar agora; 2) deixar como os demais serviços. **Escolhida**: 2. Não há stage na AWS, e o caso vale para todos.
+- **Resposta 403, 414 ou 429 da API conta como "sem resposta"**: 1) tratar como recusa; 2) manter e avisar. **Escolhida**: 2. Um 403 costuma ser credencial vencida, e a recusa travaria todo mundo. O risco está no ADR 0054, e a tela indica "Não deixar concluir" para o valor que precisa ser conferido.
+- **Barra solta ou `..` codificado no valor**: 1) recusar toda barra; 2) recusar só a do começo, a do fim e a repetida, e o `..` depois de decodificado. **Escolhida**: 2, porque o CNPJ digitado com pontuação tem barra. No parâmetro, a barra é texto e passa.
+- **Conferido no `task`**: o 429 vira `too_many_checks`, e nunca "sem resposta"; o valor com mais de 200 caracteres é recusado antes da chamada; a conexão e o caminho saem da tarefa guardada, e não do navegador.
+- **Fonte**: retorno do agente `security` às 15:18, `HttpFieldChecker.java`, `CheckedValue.java` e `go test ./...` às 15:46.
+
+### 12.31 (23/12 15:48): retorno do agente do `task` (`g116-task`)
+
+- **O que a tarefa devolve da conferência**: 1) só a mensagem e o `whenUnavailable`; 2) os quatro campos. **Escolhida**: 2, a forma que o painel já lê. Quem preenche passa a ver o id da conexão e o caminho, sem segredo nenhum.
+- **Conflito de gravação ao concluir**: 1) conferir de novo; 2) guardar o veredito durante o pedido. **Escolhida**: 2, para não repetir a chamada externa nem gastar o limite.
+- **Valor com mais de 200 caracteres ou que não é texto**: 1) deixar o `activity-worker` recusar, o que viraria "sem resposta"; 2) `400 invalid_input` no `task`. **Escolhida**: 2, para ninguém passar um valor pelo tamanho.
+- **Um campo recusado e outro bloqueado sem resposta**: a recusa (`422`) vence o `409`, porque a pessoa já pode corrigir o valor. Opções não registradas na fonte.
+- **Cartão delegado**: conclui sem valores, então não há o que conferir. Opções não registradas na fonte.
+- **Bibliotecas do cliente de máquina no `task`**: são as que o `run-worker` já usa. Opções não registradas na fonte.
+- **Execução pausada**: a conferência ao preencher é recusada, como a decisão. Opções não registradas na fonte.
+- **Formulário do incidente**: o `run` devolve a conferência do campo, para o painel avisar que ali ela não acontece. Opções não registradas na fonte.
+- **`uncheckedFields` fora do evento**: o agente seguiu o briefing antigo. A escolha das 15:17 vale, e ele recebe a mudança agora.
+- **Fonte**: `ret-g116-task.md`, às 15:47.
+
+### 12.31 (23/12 15:48): o leitor do segredo do client de máquina em dois serviços
+
+- **Questão**: o `MachineSecret` do `task` é cópia do que está no `run-worker` e ficou sem teste, porque um hook recusou a escrita dele.
+- **Opções**: 1) manter a cópia e deixá-la sem teste; 2) escrever o teste por outro caminho; 3) levar a classe e o teste do `run-worker` para uma lib em `packages/`, com cada serviço só ligando o ARN dele.
+- **Escolhida**: 3. A rule `file-organization` manda promover o código com dois consumidores, e o teste que já existe passa a cobrir os dois. A 2 contornaria a recusa.
+- **Fonte**: `MachineSecret.java` dos dois serviços e `MachineSecretTest.java`.
+
+### 12.31 (23/12 15:55): os traces na conferência de campo
+
+- **Questão**: o PR #137 leva os traces ao `activity-worker` só pelo Temporal. A conferência chega por HTTP e ficaria fora do trace do `task`.
+- **Opções**: 1) deixar sem trace e abrir uma issue; 2) continuar o trace do `task`, com a política do ADR 0052.
+- **Escolhida**: 2. A cadeia tem quatro serviços e um prazo de 8 s, e sem o trace não se vê onde o tempo foi gasto.
+- **O que segue o ADR 0052**: desligado sem o endereço do Collector, envio em lote, `/health` sem span, contexto repassado só ao `process`, e nunca à API externa nem ao provedor de identidade. O teste confere os quatro destinos e que o valor não entra no span.
+- **Antes do rebase**: o `activity-worker` desta branch já traz a versão dele do #137, para o código novo compilar e ser testado agora. Quando o #137 entrar na `main`, o rebase fica com esta versão da pasta.
+- **Fonte**: ADR 0052, `tracing.go` do `backoffice-bff` e `go test ./...` às 15:55.
+
+### 12.28 (23/12 15:58): o último achado do Sonar no PR #139 e o merge
+
+- **Questão**: a segunda esteira terminou com um achado `S6878` no `task`, que pede padrão de registro no lugar do `instanceof` seguido dos acessos.
+- **Opções**: opções não registradas na fonte; a correção foi a que a regra pede.
+- **Escolhida**: comparar o conteúdo do arquivo com o padrão de registro (`refactor(task): compare the content of a form file with a record pattern`).
+- **Resultado**: a terceira esteira ficou verde e o PR entrou na `main` às 15:42, com 27 commits. A conferência no Floci e no navegador fica para o fim da entrega, com as cinco partes juntas.
+- **Fonte**: commits e data do merge lidos no GitHub.
+
+### 12.31 (23/12 15:58): a rodada repetida do agente do `task`
+
+- **Questão**: o `g116-task` pôs na fila da trava uma segunda rodada dos testes do `task`, atrás da prova da outra frente, e só leria a segunda parte do trabalho depois dela.
+- **Opções**: 1) esperar a rodada; 2) interromper o turno, tirar a rodada da fila e juntar os testes à validação da segunda parte.
+- **Escolhida**: 2. A segunda parte muda os mesmos arquivos, e a rodada de agora teria de ser repetida.
+- **Fonte**: registro do agente e fila da trava às 15:57.
+
+### 12.31 (23/12 16:25): retorno do agente da base (`g116-base`)
+
+- **`whenUnavailable` ausente no documento**: 1) deixar nulo; 2) ler como `allow`. **Escolhida**: 2, o padrão do contrato, com um só resumo de versão. O documento regravado passa a trazer `allow`.
+- **Conferência num campo que não a aceita**: 1) descartar na leitura, como o tipo `file` faz com o que sobra; 2) ler e recusar na validação. **Escolhida**: 2, para quem desenha ver o motivo.
+- **Conferência no bloco de atividade automática**: 1) recusar; 2) ignorar. **Escolhida**: 2, como as demais regras de campo ali; não conta como uso da conexão.
+- **Onde mora a regra das conexões**: 1) `StepFieldRules`; 2) `GraphValidator`, que já recebe as conexões do espaço. **Escolhida**: 2, e a regra vale no rascunho e na publicação.
+- **Acesso do cliente de máquina do `activity-worker` no `process`**: 1) reusar a anotação do `run`; 2) uma própria. **Escolhida**: 2, só a leitura de uma conexão. O acesso do `run` não mudou.
+- **Teste dos caminhos comuns**: 1) na `process-graph`; 2) na `process-cel`, que já lê a pasta `conformance/`. **Escolhida**: 2, sem dependência nova.
+- **Marca na simulação**: 1) devolver a conferência inteira; 2) só o booleano `unchecked`. **Escolhida**: 2.
+- **Correção no teste dele**: um caso esperava o problema do campo dentro do subprocesso, mas a validação resume o canvas interno em `inner-issues`. A expectativa estava errada; o código de produção não mudou.
+- **Conferido**: 5 testes na `process-graph`, 7 na `process-document`, 1 na `process-cel`, 41 no núcleo e 55 na API do `process`, todos verdes.
+- **Fonte**: `ret-g116-base.md`, saídas das 16:14 e das 16:24.
+
+### 12.33 (23/12 16:25): a ordem dos merges depois do PR #137
+
+- **Questão**: o #137 entrou na `main` às 16:23, e a outra frente tem um PR de documentação pronto para entrar durante a esteira da #116.
+- **Opções**: 1) deixá-lo entrar quando ficar verde; 2) pedir que espere o merge da #116.
+- **Escolhida**: 2. A `main` exige a branch em dia, e um merge no meio repetiria uma esteira de 20 minutos. A outra frente concordou às 16:25.
+
+### 12.32 (23/12 16:45): retorno da segunda parte do agente do `task` (`g116-task`)
+
+- **Onde o `run` guarda a marca**: 1) no dado da etapa, na `process-graph`; 2) num mapa do workflow, fora do interpretador. **Escolhida**: 2. A marca é do motor, e não da regra do processo.
+- **Como a marca some quando a etapa é refeita**: 1) limpar em cada caminho; 2) prendê-la à instância do dado que a decisão criou. **Escolhida**: 2, porque não há caminho a esquecer.
+- **Execuções já gravadas**: 1) `Workflow.getVersion`; 2) nenhuma versão. **Escolhida**: 2. A marca não cria comando novo, e o teste de replay dos históricos gravados passou.
+- **"Para cada" e Laço**: a marca é a união das voltas, gravada quando a coleção termina. A exceção que não interrompe mantém o que foi juntado; o descarte só acontece quando a coleção sai do estado. A primeira versão apagava as marcas nas duas situações, e o agente a corrigiu na revisão, com teste. Opções não registradas na fonte.
+- **Lib `machine-client`**: 1) um bean por serviço, herdado de uma base; 2) um bean na lib, com o ARN na configuração. **Escolhida**: 2, porque cada aplicação tem um só cliente de máquina. Variáveis de ambiente e `serverless.yml` não mudaram.
+- **Do id para a chave**: a chave do campo, ou o id quando ela falta, a mesma regra do interpretador.
+- **Sem teste**: a marca perdida quando o dado é refeito.
+- **Risco**: pela leitura do Quarkus, sem conferir, o Secrets Manager fora do ar na partida derrubaria a função do `task`, como já vale para o `run-worker`.
+- **Conferido**: 438 testes dos dez projetos verdes, `quarkusBuild` do `task`, do `run` e do `run-worker` e `validate` dos contratos.
+- **Fonte**: `ret-g116-task.md`, seção "Segunda parte", às 16:44.
+
+### 12.32 (23/12 16:45): a migração de execução perde a marca "Não conferido na API"
+
+- **Questão**: a execução nova nasce dos dados das etapas, sem a marca. O valor continua e o cartão passa a mostrá-lo como se a API o tivesse conferido. O histórico da tarefa mantém o registro.
+- **Opções**: 1) aceitar e documentar; 2) segurar o PR da #116 até corrigir, com cerca de sete arquivos no `run` e na `run-persistence`; 3) enviar a #116 agora e corrigir enquanto a esteira roda, no mesmo PR se houver outra rodada, ou no de fechamento da entrega (#120).
+- **Escolhida**: 3. A 1 deixaria a tela dizer o que não aconteceu. A 2 atrasa a esteira sem necessidade, porque só afeta quem migra uma execução com campo não conferido.
+- **Fonte**: `ret-g116-task.md`, "Lacuna para decidir".
