@@ -1,6 +1,6 @@
 # Observabilidade local
 
-Collector, Tempo, Loki e Grafana no Floci, para ver os traces e os logs do ambiente local ([ADR 0051](../adr/0051-pilha-local-de-observabilidade.md)). A pilha é opcional e não sobe com o `local:provision`.
+Collector, Tempo, Loki, Prometheus e Grafana no Floci, para ver os traces, os logs e as medidas por rota do ambiente local ([ADR 0051](../adr/0051-pilha-local-de-observabilidade.md)). A pilha é opcional e não sobe com o `local:provision`.
 
 ## Subir
 
@@ -11,7 +11,7 @@ pnpm nx run infra-local-observability:validate-config
 pnpm nx run infra-local-observability:apply
 ```
 
-O `apply` publica antes as quatro imagens no ECR do Floci (`images:push-floci`).
+O `apply` publica antes as cinco imagens no ECR do Floci (`images:push-floci`).
 
 ## Abrir
 
@@ -59,9 +59,30 @@ bash infra/terraform/envs/local/observability/scripts/measure-late-events.sh 20 
 
 Medido no Floci em 23/12/2026, duas vezes: chegaram 20 dos 20 em dia e nenhum dos 20 atrasados.
 
+## Ver latência e erro por rota
+
+As medidas são calculadas dos spans que chegam ao Collector, sem mudar os serviços. No Grafana:
+
+- **Serviços**: volume, erros 5xx e p95 de cada serviço no período; o nome na tabela leva ao painel do serviço.
+- **Serviço**: escolha o serviço; por rota, volume, erros 4xx e 5xx, p50, p95 e p99. O link **Logs do serviço** abre o painel de logs.
+- **Pilha**: estado dos componentes, spans recebidos, recusados e enviados, linhas de log enviadas e a conferência do conector.
+
+No gráfico de p95, o ponto em forma de losango é um exemplo: passe o mouse e siga o `trace_id` até o trace. Em 4xx e 5xx, a classe vem do código HTTP da resposta. Os rótulos são só `service_name`, `http_route` (o modelo da rota), `http_request_method` e `http_response_status_class`; saúde e a consulta de mudanças do tempo real não são contadas.
+
+As contagens e os percentis das tabelas são do período escolhido, contam desde o primeiro pedido de cada rota (a partida a frio da Lambda entra) e recomeçam quando o Collector reinicia. A linha aparece cerca de 30 s depois do pedido.
+
+### Quando as medidas param
+
+No painel **Pilha**, `congelado` em **Medidas por rota** quer dizer que pedidos entram no conector e nada é contado. Não há erro no log. Recrie a tarefa do Collector:
+
+```bash
+AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test aws --endpoint-url http://localhost:4566 --region us-east-1 \
+  ecs update-service --cluster process-platform-local --service otel-collector --force-new-deployment
+```
+
 ## Conferir
 
-O smoke envia um trace com marcas falsas ao endereço publicado no SSM, lê o trace no Tempo pelo Grafana, grava uma linha de log com credencial falsa num grupo de teste, busca no Loki pelo `requestId` e confere a recusa ao anônimo. A consulta autenticada roda dentro do container do Grafana, com a senha que ele já tem:
+O smoke envia um trace com marcas falsas ao endereço publicado no SSM, lê o trace no Tempo e a rota com erro no Prometheus pelo Grafana, grava uma linha de log com credencial falsa num grupo de teste, busca no Loki pelo `requestId` e confere a recusa ao anônimo. A consulta autenticada roda dentro do container do Grafana, com a senha que ele já tem:
 
 ```bash
 pnpm nx run infra-local-observability:smoke
@@ -77,11 +98,11 @@ O `infra-local:local:destroy` também a remove, antes dos outros envs.
 
 ## Limites
 
-- Os traces somem quando a tarefa do Tempo é substituída ou a pilha é desligada; os logs, quando a do Loki é, e depois de 24 h.
+- Os traces somem quando a tarefa do Tempo é substituída ou a pilha é desligada; os logs e as medidas, quando a do Loki ou a do Prometheus é, e depois de 24 h.
 - A limpeza do log reconhece formatos conhecidos de credencial (`infra/terraform/modules/observability-stack/config/collector.yaml`); não escreva segredo em log.
 - Ao reiniciar, o Collector relê os grupos desde o início.
 - Na linha do log, o valor de `code` ou `state` só aparece quando tem apenas minúsculas e sublinhado, o formato dos códigos de erro; qualquer outro sai como `[redacted]`, e o registro completo está no CloudWatch.
 - Só os atributos da lista do Collector chegam ao Tempo (`infra/terraform/modules/observability-stack/config/collector.yaml`).
 - Atributos de link de span passam sem filtro.
 - O Floci guarda poucos eventos de log: não rode o Collector em `debug`.
-- Sem métricas nem alarmes.
+- Sem alarmes nem metas de serviço, e sem as medidas de negócio (EMF).
