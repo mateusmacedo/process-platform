@@ -20,6 +20,7 @@ import io.vertx.core.http.HttpClientResponse;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.core.http.RequestOptions;
 import io.vertx.core.net.SocketAddress;
+import io.vertx.core.tracing.TracingPolicy;
 
 /**
  * O envio HTTP de uma entrega, pelo cliente do Vert.x. A conexão vai ao
@@ -60,10 +61,12 @@ public final class VertxWebhookSender implements WebhookSender {
     this.guard = Objects.requireNonNull(guard, "guard");
   }
 
+  // WHY: o destino é de terceiro e não recebe o contexto de trace (ADR 0052).
   static HttpClientOptions productionOptions() {
     return new HttpClientOptions()
         .setConnectTimeout((int) CONNECT_TIMEOUT.toMillis())
-        .setVerifyHost(true);
+        .setVerifyHost(true)
+        .setTracingPolicy(TracingPolicy.IGNORE);
   }
 
   @Override
