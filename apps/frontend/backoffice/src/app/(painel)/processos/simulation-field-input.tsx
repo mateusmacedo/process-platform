@@ -1,5 +1,6 @@
 import { CFormInput, CFormSelect, CFormTextarea } from '@coreui/react';
 import type { FieldInputValue, StepField } from '@/shared/process/fields';
+import { GroupFieldInput, groupRows } from '@/shared/process/group-field-input';
 import { ListFieldInput, listLines } from '@/shared/process/list-field-input';
 import { CheckField } from '@/shared/ui/check-field';
 
@@ -8,6 +9,8 @@ export interface FieldInputProps {
   readonly id: string;
   readonly value: FieldInputValue | undefined;
   readonly onChange: (value: FieldInputValue) => void;
+  /** Mostra o que falta ou está errado em cada linha de um grupo. */
+  readonly checked?: boolean;
 }
 
 /** O campo da etapa no tipo dele, para a simulação preencher como a pessoa preencheria no card. */
@@ -16,6 +19,7 @@ export function FieldInput({
   id,
   value,
   onChange,
+  checked,
 }: Readonly<FieldInputProps>) {
   const label = field.required ? `${field.label} (obrigatório)` : field.label;
   const text = typeof value === 'string' ? value : '';
@@ -37,6 +41,15 @@ export function FieldInput({
           rows={2}
           value={text}
           onChange={(event) => onChange(event.target.value)}
+        />
+      );
+    case 'group':
+      return (
+        <GroupFieldInput
+          field={{ ...field, label }}
+          initial={groupRows(value)}
+          checked={checked}
+          onChange={onChange}
         />
       );
     case 'list':

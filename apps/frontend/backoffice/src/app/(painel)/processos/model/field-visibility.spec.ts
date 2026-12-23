@@ -159,3 +159,19 @@ describe('troca da chave de um campo citado', () => {
     expect(withFollowedRules({ before, after: before })).toBe(before);
   });
 });
+
+describe('frase da regra sobre um grupo', () => {
+  it.each([
+    ['has(formulario.socios)', 'tiver alguma linha'],
+    ['!has(formulario.socios)', 'não tiver nenhuma linha'],
+  ])('%s', (visibleWhen, phrase) => {
+    const fields: StepField[] = [
+      { id: 'g', label: 'Sócios', type: 'group', required: false },
+      { id: 'b', label: 'Obs', type: 'text', required: false, visibleWhen },
+    ];
+
+    expect(ruleSummary(ruleState({ fields, fieldId: 'b' }))).toBe(
+      `Aparece quando Sócios ${phrase}.`,
+    );
+  });
+});

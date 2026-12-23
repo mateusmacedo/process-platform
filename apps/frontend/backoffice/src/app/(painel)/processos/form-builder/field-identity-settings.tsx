@@ -31,11 +31,12 @@ export interface SettingProps {
   readonly name: string;
   readonly issues: readonly ProcessIssue[];
   readonly onChange: (patch: StepFieldPatch) => void;
+  /** Como o leitor de tela chama o que está sendo editado. */
+  readonly subject?: 'campo' | 'subcampo';
 }
 
-interface NameSettingProps {
+interface NameSettingProps extends Pick<SettingProps, 'subject' | 'onChange'> {
   readonly review: StepFieldReview;
-  readonly onChange: (patch: StepFieldPatch) => void;
 }
 
 /**
@@ -44,7 +45,11 @@ interface NameSettingProps {
  * WHY: um nome digitado pela metade pode sugerir a chave de outro campo, e o modelo dá outra a este. Recomeçar da chave
  * original a cada tecla não deixa gravada a chave de um nome que era só passagem ("Valor" a caminho de "Valor total").
  */
-export function NameSetting({ review, onChange }: Readonly<NameSettingProps>) {
+export function NameSetting({
+  review,
+  subject = 'campo',
+  onChange,
+}: Readonly<NameSettingProps>) {
   const id = useId();
   const { field, position } = review;
   const keyOnEntry = useRef(field.key);
@@ -55,7 +60,7 @@ export function NameSetting({ review, onChange }: Readonly<NameSettingProps>) {
       id={id}
       label="Nome"
       size="sm"
-      aria-label={`Nome do campo ${position}`}
+      aria-label={`Nome do ${subject} ${position}`}
       {...problemProps({ controlId: id, message })}
       value={field.label}
       onFocus={() => {
@@ -80,16 +85,17 @@ export function KeySetting({
   issues,
   currentKey,
   onChange,
+  subject = 'campo',
 }: Readonly<KeySettingProps>) {
   const id = useId();
   const written = field.key ?? '';
+  const badFormat = written.trim() !== '' && !isDataKey(written.trim());
   const issue = itemIssue({
     issues,
     codes: KEY_ISSUE_CODES,
     nodeId,
     itemId: field.id,
   });
-  const badFormat = written.trim() !== '' && !isDataKey(written.trim());
   const explained = badFormat ? KEY_FORMAT_HELP : issue?.message;
   const message = issue === undefined ? undefined : explained;
   return (
@@ -98,7 +104,7 @@ export function KeySetting({
       label="Chave nas expressões"
       size="sm"
       className="font-monospace"
-      aria-label={`Chave nas expressões do campo ${name}`}
+      aria-label={`Chave nas expressões do ${subject} ${name}`}
       placeholder={currentKey}
       spellCheck={false}
       autoCapitalize="none"

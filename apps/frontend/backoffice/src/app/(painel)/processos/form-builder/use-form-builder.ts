@@ -1,13 +1,11 @@
 import { useId, useState } from 'react';
 import { flushSync } from 'react-dom';
-
+import { useAnnouncement } from '@/shared/hooks/use-announcement';
 import { stepFieldName } from '@/shared/process/field-keys';
 import type { FieldType, StepField } from '@/shared/process/fields';
-
 import { fieldTypeLabel } from '../model/step-fields';
 import type { ProcessNode } from '../process-graph';
 import type { StepFieldCommands } from '../properties/panel-commands';
-import { useAnnouncement } from './use-announcement';
 import { focusFirst, useFocusRecovery } from './use-focus-recovery';
 
 /** Os controles de um campo na lista que recebem o foco de volta. */

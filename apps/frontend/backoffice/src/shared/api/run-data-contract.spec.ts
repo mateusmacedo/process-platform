@@ -77,3 +77,21 @@ describe('toRunProcessData', () => {
     expect(toRunProcessData(null)).toBeNull();
   });
 });
+
+describe('toRunProcessData: grupo', () => {
+  it('lê as linhas e deixa de fora a lista que mistura linhas e itens', () => {
+    const data = toRunProcessData({
+      a: {
+        values: {
+          socios: [{ nome: 'Ana', cota: 60, assina: false }],
+          misto: [{ nome: 'Ana' }, 'x'],
+          aninhado: [{ nome: { x: 1 } }],
+        },
+      },
+    });
+
+    expect(data?.get('a')?.values).toEqual({
+      socios: [{ nome: 'Ana', cota: 60, assina: false }],
+    });
+  });
+});

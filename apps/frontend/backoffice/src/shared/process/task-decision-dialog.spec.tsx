@@ -346,3 +346,56 @@ describe('TaskDecisionDialog com regra de exibição', () => {
     await waitFor(() => expect(conclude(dialog).disabled).toBe(false));
   });
 });
+
+describe('TaskDecisionDialog: grupo', () => {
+  const task = fakeTask({
+    taskId: 'run-1.a-2',
+    stepName: 'Cadastrar sócios',
+    resolution: 'complete',
+    fields: [
+      {
+        id: 'g',
+        label: 'Sócios',
+        type: 'group',
+        required: true,
+        fields: [
+          { id: 's1', label: 'Nome', type: 'text', required: true },
+          { id: 's2', label: 'Cota', type: 'number', required: false },
+        ],
+      },
+    ],
+  });
+
+  function conclude(dialog: HTMLElement): void {
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Concluir etapa' }),
+    );
+  }
+
+  it('cobra o subcampo na linha e envia os números como números', async () => {
+    const { tasks, onDecided, dialog } = await renderDialog(task);
+    const form = within(dialog);
+    fireEvent.change(form.getByRole('spinbutton', { name: 'Cota' }), {
+      target: { value: '60' },
+    });
+
+    conclude(dialog);
+
+    expect(
+      form.getByRole('textbox', { name: 'Nome' }).getAttribute('aria-invalid'),
+    ).toBe('true');
+    expect(
+      await form.findByText('Preencha: Sócios, linha 1: Nome.'),
+    ).toBeDefined();
+
+    fireEvent.change(form.getByRole('textbox', { name: 'Nome' }), {
+      target: { value: 'Ana' },
+    });
+    fireEvent.click(form.getByRole('button', { name: 'Adicionar linha' }));
+    conclude(dialog);
+    await waitFor(() => expect(onDecided).toHaveBeenCalled());
+    expect(tasks.decisions.at(-1)?.values).toEqual({
+      g: [{ s1: 'Ana', s2: 60 }],
+    });
+  });
+});

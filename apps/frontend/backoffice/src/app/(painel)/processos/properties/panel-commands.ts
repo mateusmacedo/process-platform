@@ -61,6 +61,8 @@ export interface UpdateStepFieldChange {
   readonly pinned?: PinnedKey;
   /** Escolha feita num menu: um passo do desfazer só dela, sem se juntar à anterior. */
   readonly discrete?: boolean;
+  /** O que junta mudanças seguidas num passo só; sem ele, as propriedades do `patch`. */
+  readonly mergeKey?: string;
 }
 
 export interface RemoveStepFieldChange {
@@ -103,6 +105,8 @@ export interface LaneCommands {
 
 /** O que o construtor de formulário pede ao editor, sobre os campos de um bloco. */
 export interface StepFieldCommands {
+  /** Id novo para um subcampo, que quem cria precisa conhecer antes da mudança. */
+  readonly createFieldId: () => string;
   /** Cria o campo e devolve o id dele. */
   readonly insertStepField: (change: InsertStepFieldChange) => string;
   readonly moveStepField: (change: MoveStepFieldChange) => void;

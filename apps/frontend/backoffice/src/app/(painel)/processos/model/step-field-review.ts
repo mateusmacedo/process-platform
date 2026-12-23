@@ -2,6 +2,7 @@ import type { StepField } from '@/shared/process/fields';
 
 import type { ProcessIssue } from './issues';
 import {
+  isIncomplete,
   type StepFieldProblems,
   stepFieldProblems,
 } from './validation-step-fields';
@@ -11,19 +12,26 @@ export interface StepFieldReview extends StepFieldProblems {
   readonly needsReview: boolean;
 }
 
-interface FieldIssueParams {
+export interface StepFieldIssueParams {
   readonly issues: readonly ProcessIssue[];
   readonly nodeId: string;
-  readonly fieldId: string;
+  readonly field: StepField;
 }
 
 /**
+ * Os problemas que a validação do processo apontou num campo e, no grupo, em cada subcampo dele.
+ *
  * NOTE: o `process` monta a chave do problema de um campo de dois jeitos, conforme a regra: `<código>:<bloco>:<campo>`
  * e `<código>:<campo>:<bloco>`.
  */
-function hasFieldIssue({ issues, nodeId, fieldId }: FieldIssueParams): boolean {
-  const endings = [`:${nodeId}:${fieldId}`, `:${fieldId}:${nodeId}`];
-  return issues.some((issue) =>
+export function stepFieldIssues({
+  issues,
+  nodeId,
+  field,
+}: StepFieldIssueParams): readonly ProcessIssue[] {
+  const ids = [field, ...(field.fields ?? [])].map(({ id }) => id);
+  const endings = ids.flatMap((id) => [`:${nodeId}:${id}`, `:${id}:${nodeId}`]);
+  return issues.filter((issue) =>
     endings.some((ending) => issue.key.endsWith(ending)),
   );
 }
@@ -42,12 +50,9 @@ export function reviewStepFields({
   nodeId,
 }: ReviewStepFieldsParams): StepFieldReview[] {
   return stepFieldProblems(fields).map((problems) => {
-    const incomplete = problems.name !== null || problems.lacksOptions;
-    const pointed = hasFieldIssue({
-      issues,
-      nodeId,
-      fieldId: problems.field.id,
-    });
+    const incomplete = isIncomplete(problems);
+    const { field } = problems;
+    const pointed = stepFieldIssues({ issues, nodeId, field }).length > 0;
     return { ...problems, needsReview: incomplete || pointed };
   });
 }

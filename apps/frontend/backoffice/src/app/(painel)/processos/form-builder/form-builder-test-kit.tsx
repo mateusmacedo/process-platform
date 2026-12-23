@@ -145,6 +145,7 @@ export function renderSettings({
       issues={issues}
       readOnly={readOnly}
       onChange={onChange}
+      createId={sequentialIds('sub')}
       fields={fields}
       onRuleChange={vi.fn()}
     />,

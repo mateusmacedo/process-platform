@@ -3,8 +3,12 @@ import type {
   StepValue,
   StepValues,
 } from '@/shared/process/fields';
-import type { DataItem } from '@/shared/process/item-values';
-import { isFilledText, isRecord } from '@/shared/process/stored-values';
+import {
+  isDataItem,
+  isDataRow,
+  isFilledText,
+  isRecord,
+} from '@/shared/process/stored-values';
 
 /**
  * O que uma etapa deixou para as seguintes lerem, como o `run` devolve em `data`: os valores pela chave do dado (os
@@ -21,10 +25,6 @@ export interface RunStepData {
 /** Os dados do processo, pelo endereço da etapa, na ordem em que as etapas os deixaram. */
 export type RunProcessData = ReadonlyMap<string, RunStepData>;
 
-function isDataItem(value: unknown): value is DataItem {
-  return typeof value === 'string' || typeof value === 'number';
-}
-
 /** Um item de lista: o de uma lista de valores ou, no resultado do "para cada", também a marca e o item sem valor. */
 function isResultItem(value: unknown): value is ResultItem {
   return isDataItem(value) || typeof value === 'boolean' || value === null;
@@ -32,7 +32,7 @@ function isResultItem(value: unknown): value is ResultItem {
 
 function isStepValue(value: unknown): value is StepValue {
   if (Array.isArray(value)) {
-    return value.every(isResultItem);
+    return value.every(isResultItem) || value.every(isDataRow);
   }
   return isDataItem(value) || typeof value === 'boolean';
 }
@@ -69,8 +69,8 @@ function toStepData(value: unknown): RunStepData | null {
 /**
  * Lê os dados do processo que o `run` devolve na execução (`data`), na forma do `data` da simulação. `null` quando o
  * campo falta (a execução gravada antes dele, ou antes do primeiro passo do workflow); a etapa fora do formato e o
- * valor que não é texto, número, marca nem lista de textos e números (no resultado do "para cada", também de marcas e
- * de `null`) ficam de fora.
+ * valor que não é texto, número, marca, linhas de um grupo nem lista de textos e números (no resultado do "para
+ * cada", também de marcas e de `null`) ficam de fora.
  */
 export function toRunProcessData(value: unknown): RunProcessData | null {
   if (!isRecord(value)) {

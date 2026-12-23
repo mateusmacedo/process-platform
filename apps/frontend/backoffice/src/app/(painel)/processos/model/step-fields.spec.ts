@@ -1,12 +1,12 @@
 import type { FieldType, StepField } from '@/shared/process/fields';
 
 import type { Graph } from './blocks';
+import { readStepFields } from './step-field-reading';
 import {
   FIELD_TYPE_OPTIONS,
   fieldDetails,
   fieldTypeOptions,
   newStepField,
-  readStepFields,
   updateStepField,
 } from './step-fields';
 import { block, link } from './test-graph';
@@ -52,6 +52,7 @@ describe('FIELD_TYPE_OPTIONS', () => {
       'choice',
       'list',
       'checkbox',
+      'group',
     ]);
     expect(FIELD_TYPE_OPTIONS.every((option) => option.label !== '')).toBe(
       true,
@@ -399,5 +400,78 @@ describe('regra de exibição no rascunho', () => {
       { key: 'tipo' },
       { visibleWhen: ruled.visibleWhen },
     ]);
+  });
+});
+
+describe('grupo que se repete', () => {
+  const group: StepField = {
+    id: 'g',
+    label: 'Sócios',
+    type: 'group',
+    required: true,
+    fields: [{ id: 's', label: 'Nome', type: 'text', required: false }],
+  };
+
+  it('nasce com um subcampo de texto', () => {
+    const field = newStepField({
+      id: 'g',
+      label: 'Campo 1',
+      type: 'group',
+      subfieldId: 's',
+    });
+
+    expect(field.fields).toEqual([
+      { id: 's', label: 'Campo 1', type: 'text', required: false },
+    ]);
+  });
+
+  it('diz o tipo, o tamanho e a obrigatoriedade', () => {
+    expect(fieldDetails(group)).toBe(
+      'Grupo que se repete, 1 subcampo, obrigatório',
+    );
+  });
+
+  it('não entra no resultado do "para cada", salvo o que já está lá', () => {
+    const offered = (current: FieldType) =>
+      fieldTypeOptions({ kind: 'for-each', current }).map(({ value }) => value);
+
+    expect(offered('text')).not.toContain('group');
+    expect(offered('group')).toContain('group');
+    expect(offered('group')).not.toContain('list');
+  });
+
+  it('lê do rascunho só o que o grupo e o subcampo podem ter', () => {
+    const [read] = readStepFields([
+      {
+        ...group,
+        initial: 'entrada.x',
+        fields: [
+          {
+            id: 's',
+            label: 'Nome',
+            type: 'text',
+            required: false,
+            initial: 'x',
+            visibleWhen: 'has(formulario.a)',
+            fields: [],
+          },
+        ],
+      },
+    ]);
+
+    expect(read).toEqual(group);
+  });
+
+  it('lê o grupo sem subcampos para a validação apontar', () => {
+    const [read] = readStepFields([{ ...group, fields: 'x' }]);
+
+    expect(read.fields).toEqual([]);
+  });
+
+  it('não escreve subcampos nos outros tipos', () => {
+    const [read] = readStepFields([{ ...amount, fields: [] }]);
+
+    expect(read).toEqual(amount);
+    expect(read).not.toHaveProperty('fields');
   });
 });

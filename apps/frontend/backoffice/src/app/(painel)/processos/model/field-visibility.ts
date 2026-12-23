@@ -1,5 +1,5 @@
 import { fieldKeys, stepFieldName } from '@/shared/process/field-keys';
-import type { StepField } from '@/shared/process/fields';
+import type { FieldType, StepField } from '@/shared/process/fields';
 
 import { FORM_ROOT } from './expression-roots';
 import {
@@ -170,6 +170,16 @@ const LIST_PHRASES: Readonly<Partial<Record<RuleComparison, string>>> = {
   empty: 'não tiver nenhum item',
 };
 
+const GROUP_PHRASES: Readonly<Partial<Record<RuleComparison, string>>> = {
+  filled: 'tiver alguma linha',
+  empty: 'não tiver nenhuma linha',
+};
+
+/** As frases próprias de um tipo de campo, no lugar das comuns. */
+const TYPE_PHRASES: Readonly<
+  Partial<Record<FieldType, Readonly<Partial<Record<RuleComparison, string>>>>>
+> = { list: LIST_PHRASES, group: GROUP_PHRASES };
+
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function valueText({ rule, comparison }: SimpleFieldRule): string {
@@ -191,9 +201,7 @@ export function ruleSummary(state: RuleState): string | undefined {
     return 'Aparece conforme uma regra escrita.';
   }
   const { cited, citedName, comparison } = state;
-  const phrase =
-    (cited.type === 'list' ? LIST_PHRASES[comparison] : undefined) ??
-    PHRASES[comparison];
+  const phrase = TYPE_PHRASES[cited.type]?.[comparison] ?? PHRASES[comparison];
   return `Aparece quando ${citedName} ${phrase}${valueText(state)}.`;
 }
 

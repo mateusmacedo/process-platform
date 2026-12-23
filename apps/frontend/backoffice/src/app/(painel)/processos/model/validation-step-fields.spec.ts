@@ -1,6 +1,6 @@
 import type { StepField } from '@/shared/process/fields';
 
-import { stepFieldProblems } from './validation-step-fields';
+import { isIncomplete, stepFieldProblems } from './validation-step-fields';
 
 const amount: StepField = {
   id: 'amount',
@@ -50,5 +50,60 @@ describe('stepFieldProblems', () => {
       true,
       true,
     ]);
+  });
+});
+
+describe('problemas de um grupo', () => {
+  function group(fields: readonly StepField[]): StepField {
+    return { id: 'g', label: 'Sócios', type: 'group', required: false, fields };
+  }
+
+  function text(id: string, label: string): StepField {
+    return { id, label, type: 'text', required: false };
+  }
+
+  it('aponta o grupo sem subcampos e o que passa do teto', () => {
+    const many = Array.from({ length: 11 }, (_, index) =>
+      text(`f${index}`, `Campo ${index}`),
+    );
+
+    const [empty] = stepFieldProblems([group([])]);
+    const [full] = stepFieldProblems([group(many)]);
+
+    expect(empty.group?.size).toBe('empty');
+    expect(full.group?.size).toBe('too-many');
+    expect(isIncomplete(empty)).toBe(true);
+  });
+
+  it('aponta nome em branco ou repetido, opções que faltam e tipo recusado', () => {
+    const [problems] = stepFieldProblems([
+      group([
+        text('a', ''),
+        text('b', 'Nome'),
+        text('c', 'Nome'),
+        { id: 'd', label: 'Perfil', type: 'choice', required: false },
+        { id: 'e', label: 'Itens', type: 'list', required: false },
+      ]),
+    ]);
+
+    expect(
+      problems.group?.subfields.map(({ name, lacksOptions, unsupported }) => [
+        name,
+        lacksOptions,
+        unsupported,
+      ]),
+    ).toEqual([
+      ['blank', false, false],
+      [null, false, false],
+      ['repeated', false, false],
+      [null, true, false],
+      [null, false, true],
+    ]);
+  });
+
+  it('o grupo completo não tem o que corrigir', () => {
+    const [problems] = stepFieldProblems([group([text('a', 'Nome')])]);
+
+    expect(isIncomplete(problems)).toBe(false);
   });
 });

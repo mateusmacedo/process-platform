@@ -3,6 +3,7 @@
 import { CButton } from '@coreui/react';
 import { useId, useState } from 'react';
 
+import { MultilineText } from '@/shared/process/multiline-text';
 import type { StepDataView } from './process-data';
 
 export interface ProcessDataListProps {
@@ -46,7 +47,9 @@ export function ProcessDataList({ steps }: Readonly<ProcessDataListProps>) {
                 {step.entries.map((entry) => (
                   <div key={entry.label}>
                     <dt>{entry.label}</dt>
-                    <dd>{entry.value}</dd>
+                    <dd>
+                      <MultilineText text={entry.value} />
+                    </dd>
                   </div>
                 ))}
               </dl>

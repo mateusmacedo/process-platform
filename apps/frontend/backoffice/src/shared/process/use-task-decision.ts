@@ -8,13 +8,8 @@ import type {
   TaskField,
 } from '@/shared/api/task-contract';
 import { taskErrorMessage } from '@/shared/api/task-errors';
-import { validateValues } from './field-validation';
-import {
-  type FieldInputValue,
-  type FieldValues,
-  fieldId,
-  type RefusedValues,
-} from './fields';
+import { refusedValuesText, validateValues } from './field-validation';
+import { type FieldInputValue, type FieldValues, fieldId } from './fields';
 import { type FormRules, useFormRules } from './use-form-rules';
 
 /** Resolver a etapa (concluir ou escolher o caminho) ou acionar uma exceção dela. */
@@ -42,6 +37,8 @@ export interface TaskDecisionForm {
   /** Por que a decisão não seguiu, em PT-BR; `undefined` sem problema. */
   readonly problem?: string;
   readonly busy: boolean;
+  /** A decisão já foi recusada pela conferência dos campos. */
+  readonly checked: boolean;
   readonly setMode: (mode: DecisionMode) => void;
   readonly setValue: (change: FieldChange) => void;
   /** Marca ou desmarca o caminho; fora da decisão inclusiva, escolher um troca o anterior. */
@@ -82,13 +79,6 @@ function noteOf(note: string): string | undefined {
   return trimmed === '' ? undefined : trimmed;
 }
 
-function valuesProblem(refused: RefusedValues): string {
-  if (refused.missing.length > 0) {
-    return `Preencha: ${refused.missing.join(', ')}.`;
-  }
-  return `Confira o valor de: ${refused.invalid.join(', ')}.`;
-}
-
 /** A decisão que o formulário descreve, ou o que falta nela, antes de ir ao serviço. */
 function draftDecision(params: DraftParams): Drafted {
   const { task, fields, mode, values, exits, exception } = params;
@@ -100,7 +90,7 @@ function draftDecision(params: DraftParams): Drafted {
   }
   const check = validateValues({ fields, values, keyOf: fieldId });
   if (!check.ok) {
-    return { ok: false, problem: valuesProblem(check) };
+    return { ok: false, problem: refusedValuesText(check) };
   }
   if (task.resolution === 'complete') {
     return { ok: true, body: { action: 'complete', values: check.data, note } };
@@ -135,6 +125,7 @@ export function useTaskDecision(
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState(false);
   const many = task.nodeKind === 'inclusive-split';
   const rules = useFormRules(task.fields);
   const fields = rules.visible(values);
@@ -182,6 +173,7 @@ export function useTaskDecision(
     });
     if (!drafted.ok) {
       setProblem(drafted.problem);
+      setChecked(true);
       return null;
     }
     intentKey.current ??= crypto.randomUUID();
@@ -211,6 +203,7 @@ export function useTaskDecision(
     note,
     problem,
     busy,
+    checked,
     setMode: changeMode,
     setValue: ({ fieldId, value }) => {
       changed();

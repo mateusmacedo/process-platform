@@ -90,6 +90,7 @@ export function FormBuilderDialog({
                   builder={builder}
                   readOnly={readOnly}
                   onChangeField={editor.updateStepField}
+                  createId={editor.createFieldId}
                 />
               ) : null}
             </CTabPanel>

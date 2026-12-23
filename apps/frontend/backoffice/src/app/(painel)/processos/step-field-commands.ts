@@ -20,7 +20,7 @@ export interface StepFieldCommandsParams {
 
 /**
  * Campos a preencher de uma etapa: criar, editar, mover e remover, cada um como um passo do histórico. A `key` junta a
- * digitação seguida na mesma propriedade do mesmo campo num passo só.
+ * digitação seguida na mesma propriedade do mesmo campo ou subcampo num passo só.
  *
  * WHY: o id do campo novo nasce antes do `change`: o React pode rodar a atualização duas vezes, e quem criou precisa do
  * id que ficou no documento.
@@ -35,9 +35,17 @@ export function createStepFieldCommands({
     index,
   }: Readonly<InsertStepFieldChange>) {
     const fieldId = createId();
+    const subfieldId = type === 'group' ? createId() : undefined;
     change({
       update: (current) =>
-        insertStepField({ graph: current, nodeId, fieldId, type, index }),
+        insertStepField({
+          graph: current,
+          nodeId,
+          fieldId,
+          type,
+          index,
+          subfieldId,
+        }),
     });
     return fieldId;
   }
@@ -59,14 +67,12 @@ export function createStepFieldCommands({
     patch,
     pinned,
     discrete,
+    mergeKey = Object.keys(patch).join(','),
   }: Readonly<UpdateStepFieldChange>) {
-    const properties = Object.keys(patch).join(',');
     change({
       update: (current) =>
         updateStepField({ graph: current, nodeId, fieldId, patch, pinned }),
-      key: discrete
-        ? undefined
-        : `step-field:${nodeId}:${fieldId}:${properties}`,
+      key: discrete ? undefined : `step-field:${nodeId}:${fieldId}:${mergeKey}`,
     });
   }
 
@@ -77,6 +83,7 @@ export function createStepFieldCommands({
   }
 
   return {
+    createFieldId: createId,
     insertStepField: insertField,
     moveStepField: moveField,
     updateStepField: updateField,

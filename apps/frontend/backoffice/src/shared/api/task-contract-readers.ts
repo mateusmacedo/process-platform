@@ -1,6 +1,8 @@
 import { isDataKey } from '@/shared/process/data-keys';
-import { type DataItem, LIST_ITEM_TYPES } from '@/shared/process/item-values';
+import { SUBFIELD_TYPES } from '@/shared/process/fields';
+import { LIST_ITEM_TYPES } from '@/shared/process/item-values';
 import {
+  isDataList,
   isFilledText,
   isPositiveInteger,
   isRecord,
@@ -52,6 +54,7 @@ const TASK_FIELD_TYPES: readonly TaskFieldType[] = [
   'choice',
   'checkbox',
   'list',
+  'group',
 ];
 
 /** Lê um caminho da etapa; `null` quando sai do formato. */
@@ -77,9 +80,9 @@ function toOptionText(value: unknown): string | null {
   return isFilledText(value) ? value : null;
 }
 
-interface ItemTypeParams {
+interface TypedValueParams {
   readonly type: TaskFieldType;
-  /** O `itemType` como veio do contrato. */
+  /** O `itemType` ou os `fields` como vieram do contrato. */
   readonly value: unknown;
 }
 
@@ -87,7 +90,7 @@ interface ItemTypeParams {
 function itemTypeOf({
   type,
   value,
-}: ItemTypeParams): Pick<TaskField, 'itemType'> | null {
+}: TypedValueParams): Pick<TaskField, 'itemType'> | null {
   if (type !== 'list') {
     return {};
   }
@@ -106,6 +109,29 @@ function ruleOf(
   };
 }
 
+/** Lê um subcampo; `null` quando sai do formato ou é de um tipo que a linha não aceita. */
+function toSubfield(value: unknown): TaskField | null {
+  if (
+    !isRecord(value) ||
+    knownOption({ value: value.type, options: SUBFIELD_TYPES }) === undefined
+  ) {
+    return null;
+  }
+  return toField(value);
+}
+
+/** Os subcampos do grupo; o campo de outro tipo não tem, e o grupo sem eles fica fora do contrato. */
+function subfieldsOf({
+  type,
+  value,
+}: TypedValueParams): Pick<TaskField, 'fields'> | null {
+  if (type !== 'group') {
+    return {};
+  }
+  const fields = listOf(value, toSubfield);
+  return fields === null || fields.length === 0 ? null : { fields };
+}
+
 /** Lê um campo da tarefa; `null` quando sai do formato. */
 export function toField(value: unknown): TaskField | null {
   if (!isRecord(value) || !isFilledText(value.id)) {
@@ -116,7 +142,8 @@ export function toField(value: unknown): TaskField | null {
     return null;
   }
   const items = itemTypeOf({ type, value: value.itemType });
-  if (items === null) {
+  const subfields = subfieldsOf({ type, value: value.fields });
+  if (items === null || subfields === null) {
     return null;
   }
   const options = listOf(value.options ?? [], toOptionText);
@@ -127,17 +154,14 @@ export function toField(value: unknown): TaskField | null {
     required: value.required === true,
     ...(type === 'choice' ? { options: options ?? [] } : {}),
     ...items,
+    ...subfields,
     ...ruleOf(value),
   };
 }
 
-function isDataItem(value: unknown): value is DataItem {
-  return typeof value === 'string' || typeof value === 'number';
-}
-
 function toValue(value: unknown): TaskValue | undefined {
   if (Array.isArray(value)) {
-    return value.every(isDataItem) ? value : undefined;
+    return isDataList(value) ? value : undefined;
   }
   const known =
     value === null ||

@@ -133,3 +133,24 @@ describe('StepFieldsSummary', () => {
     expect(items()[2]).toContain('Regra sem efeito.');
   });
 });
+
+describe('StepFieldsSummary com grupo', () => {
+  it('lista os subcampos do grupo', () => {
+    renderSummary({
+      fields: [
+        {
+          id: 'g',
+          label: 'Sócios',
+          type: 'group',
+          required: false,
+          fields: [{ id: 's', label: 'Nome', type: 'text', required: true }],
+        },
+      ],
+    });
+
+    expect(items()).toEqual([
+      expect.stringContaining('Sócios (Grupo que se repete, 1 subcampo)'),
+      'Nome (Texto curto, obrigatório)',
+    ]);
+  });
+});

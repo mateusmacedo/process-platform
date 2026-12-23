@@ -8,6 +8,8 @@ export interface CheckFieldProps {
   readonly disabled?: boolean;
   /** A caixa precisa ser marcada para a ação seguir. */
   readonly required?: boolean;
+  /** A escolha foi recusada; o motivo fica no texto do `describedBy`. */
+  readonly invalid?: boolean;
   /** Id do texto que explica a caixa. */
   readonly describedBy?: string;
   /** Nome para leitor de tela, quando o rótulo sozinho se repete na mesma tela. */
@@ -28,6 +30,7 @@ export function CheckField({
   onChange,
   disabled,
   required,
+  invalid,
   describedBy,
   accessibleName,
   className,
@@ -37,11 +40,12 @@ export function CheckField({
       <input
         id={id}
         type="checkbox"
-        className="form-check-input"
+        className={invalid ? 'form-check-input is-invalid' : 'form-check-input'}
         checked={checked}
         disabled={disabled}
         aria-label={accessibleName}
         aria-required={required}
+        aria-invalid={invalid}
         aria-describedby={describedBy}
         onChange={(event) => onChange(event.target.checked)}
       />

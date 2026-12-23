@@ -3,7 +3,7 @@ import CIcon from '@coreui/icons-react';
 import { CButton, CFormInput } from '@coreui/react';
 import { useId, useRef, useState } from 'react';
 
-import type { FieldInputValue } from './fields';
+import { type FieldInputValue, isTextList } from './fields';
 import { type ListItemType, MAX_LIST_ITEMS } from './item-values';
 
 /** O controle de cada item, pelo tipo dele: a data usa o calendário do navegador. */
@@ -17,10 +17,7 @@ const ITEM_INPUT_TYPE: Readonly<Record<ListItemType, string>> = {
 export function listLines(
   value: FieldInputValue | undefined,
 ): readonly string[] | undefined {
-  if (value === undefined || typeof value === 'string') {
-    return undefined;
-  }
-  return typeof value === 'boolean' ? undefined : value;
+  return isTextList(value) ? value : undefined;
 }
 
 interface ItemRow {

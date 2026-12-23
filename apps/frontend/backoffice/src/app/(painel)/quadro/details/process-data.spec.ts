@@ -2,6 +2,7 @@ import type {
   RunProcessData,
   RunStepData,
 } from '@/shared/api/run-data-contract';
+import type { DataRow } from '@/shared/process/fields';
 
 import { processDataViews } from './process-data';
 import type { VersionStep } from './version-steps';
@@ -200,5 +201,93 @@ describe('processDataViews: resultado do "para cada"', () => {
       { label: 'Ok', value: 'Sim, Não, —' },
       { label: 'Dia', value: '15/12/2026, —, 16/12/2026' },
     ]);
+  });
+});
+
+describe('processDataViews: grupo', () => {
+  const step: VersionStep = {
+    kind: 'task',
+    label: 'Cadastro',
+    fields: [
+      {
+        id: 'g',
+        key: 'socios',
+        label: 'Sócios',
+        type: 'group',
+        required: true,
+        fields: [
+          {
+            id: 's1',
+            key: 'nome',
+            label: 'Nome',
+            type: 'text',
+            required: true,
+          },
+          {
+            id: 's2',
+            key: 'desde',
+            label: 'Desde',
+            type: 'date',
+            required: false,
+          },
+        ],
+      },
+    ],
+  };
+  const rows: readonly DataRow[] = [
+    { extra: true, desde: '2024-03-01', nome: 'Ana' },
+    { nome: 'Bia' },
+  ];
+  const data: RunProcessData = new Map([
+    [
+      'a',
+      {
+        values: { socios: rows },
+        inputs: {},
+        exit: null,
+        note: null,
+      },
+    ],
+  ]);
+
+  it('mostra uma linha por linha do grupo, pelo nome dos subcampos', () => {
+    const [view] = processDataViews({ data, steps: new Map([['a', step]]) });
+
+    expect(view?.entries).toEqual([
+      {
+        label: 'Sócios',
+        value:
+          'Linha 1: Nome: Ana, Desde: 01/03/2024, extra: Sim\nLinha 2: Nome: Bia',
+      },
+    ]);
+  });
+
+  it('acha o subcampo pela chave sugerida, quando o desenho não a escreve', () => {
+    const [group] = step.fields;
+    const fields = (group?.fields ?? []).map((sub) => ({
+      ...sub,
+      key: undefined,
+    }));
+    const unwritten: VersionStep = {
+      ...step,
+      fields: group ? [{ ...group, key: undefined, fields }] : [],
+    };
+
+    const [view] = processDataViews({
+      data,
+      steps: new Map([['a', unwritten]]),
+    });
+
+    expect(view?.entries[0]?.value).toBe(
+      'Linha 1: Nome: Ana, Desde: 01/03/2024, extra: Sim\nLinha 2: Nome: Bia',
+    );
+  });
+
+  it('usa as chaves quando o desenho não veio', () => {
+    const [view] = processDataViews({ data, steps: new Map() });
+
+    expect(view?.entries[0]?.value).toBe(
+      'Linha 1: extra: Sim, desde: 2024-03-01, nome: Ana\nLinha 2: nome: Bia',
+    );
   });
 });

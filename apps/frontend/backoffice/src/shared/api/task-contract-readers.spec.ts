@@ -14,3 +14,22 @@ describe('toField', () => {
     expect(toField({ ...FIELD, key: 1, visibleWhen: ' ' })).toEqual(FIELD);
   });
 });
+
+describe('toField: grupo', () => {
+  const group = { id: 'g', label: 'Sócios', type: 'group', required: true };
+
+  it('lê os subcampos', () => {
+    expect(toField({ ...group, fields: [FIELD] })?.fields).toEqual([
+      toField(FIELD),
+    ]);
+  });
+
+  it.each([
+    ['sem subcampos', undefined],
+    ['vazio', []],
+    ['com subcampo de outro tipo', [{ ...FIELD, type: 'long-text' }]],
+    ['com subcampo ilegível', [FIELD, { type: 'text' }]],
+  ])('recusa o grupo %s', (_name, fields) => {
+    expect(toField({ ...group, fields })).toBeNull();
+  });
+});

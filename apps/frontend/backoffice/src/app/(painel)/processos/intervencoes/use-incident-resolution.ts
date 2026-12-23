@@ -14,12 +14,11 @@ import {
   type TaskField,
 } from '@/shared/api/task-contract';
 import { chosenAssignee } from '@/shared/process/assignee-fields';
-import { validateValues } from '@/shared/process/field-validation';
 import {
-  type FieldValues,
-  fieldId,
-  type RefusedValues,
-} from '@/shared/process/fields';
+  refusedValuesText,
+  validateValues,
+} from '@/shared/process/field-validation';
+import { type FieldValues, fieldId } from '@/shared/process/fields';
 import { type FormRules, useFormRules } from '@/shared/process/use-form-rules';
 import type { FieldChange } from '@/shared/process/use-task-decision';
 
@@ -37,6 +36,8 @@ export interface IncidentResolutionForm {
   /** Por que a resolução não seguiu, em PT-BR; `undefined` sem problema. */
   readonly problem?: string;
   readonly busy: boolean;
+  /** A resolução já foi recusada pela conferência. */
+  readonly checked: boolean;
   /** A resolução escolhida repete a atividade de um efeito incerto e só segue com a confirmação da pessoa. */
   readonly needsRepeatAck: boolean;
   readonly repeatAcknowledged: boolean;
@@ -94,13 +95,6 @@ function noteOf(note: string): string | undefined {
   return trimmed === '' ? undefined : trimmed;
 }
 
-function valuesProblem(refused: RefusedValues): string {
-  if (refused.missing.length > 0) {
-    return `Preencha: ${refused.missing.join(', ')}.`;
-  }
-  return `Confira o valor de: ${refused.invalid.join(', ')}.`;
-}
-
 const EXIT_PROBLEM = 'Escolha o caminho por onde o processo segue.';
 const REPEAT_PROBLEM =
   'Marque que você entende que o efeito pode acontecer duas vezes.';
@@ -142,7 +136,7 @@ function confirmDraft(params: DraftParams): Drafted {
     keyOf: fieldId,
   });
   if (!check.ok) {
-    return { ok: false, problem: valuesProblem(check) };
+    return { ok: false, problem: refusedValuesText(check) };
   }
   const problem = exitProblem(params);
   if (problem !== null) {
@@ -206,6 +200,7 @@ export function useIncidentResolution(
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState(false);
   const [repeatAcknowledged, setRepeatAcknowledged] = useState(false);
   const needsRepeatAck = repeatsUncertainEffect(incident, kind);
   const rules = useFormRules(incident.fields);
@@ -244,6 +239,7 @@ export function useIncidentResolution(
     });
     if (!drafted.ok) {
       setProblem(drafted.problem);
+      setChecked(true);
       return null;
     }
     intentKey.current ??= crypto.randomUUID();
@@ -274,6 +270,7 @@ export function useIncidentResolution(
     note,
     problem,
     busy,
+    checked,
     needsRepeatAck,
     repeatAcknowledged,
     setRepeatAcknowledged: changed(setRepeatAcknowledged),

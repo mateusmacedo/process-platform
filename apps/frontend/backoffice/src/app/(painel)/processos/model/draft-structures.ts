@@ -8,7 +8,7 @@ import type {
   DataMapping,
 } from './blocks';
 import { ABSENT, DROPPED, kept, type Reading } from './draft-reading';
-import { readStepFields } from './step-fields';
+import { readStepFields } from './step-field-reading';
 
 function isBranch(value: unknown): value is Branch {
   if (typeof value !== 'object' || value === null) {

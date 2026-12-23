@@ -115,6 +115,7 @@ function ConfirmFields({ incident, form }: Readonly<ResolutionPartProps>) {
         <TaskFieldInput
           key={field.id}
           field={field}
+          checked={form.checked}
           value={
             Object.hasOwn(form.values, field.id)
               ? form.values[field.id]

@@ -1,87 +1,31 @@
 import {
+  EMPTY,
+  type FieldValue,
+  filled,
+  INVALID,
+  type Reading,
+  readScalar,
+} from './field-reading';
+import {
   type DataValue,
   type FieldEntry,
   type FieldInputValue,
   fieldKey,
+  isTextList,
+  type RefusedValues,
   type StepField,
   type ValidateValuesParams,
   type ValuesCheck,
 } from './fields';
-import { readItem, readListLines } from './item-values';
-
-/** Texto da caixa marcada no histórico. */
-const CHECKED_TEXT = 'Sim';
-/** Texto da caixa desmarcada no histórico. */
-const UNCHECKED_TEXT = 'Não';
-
-/** Leitura de um valor: vazio, recusado pelo tipo do campo ou aceito, já com o texto do histórico. */
-interface Reading {
-  readonly state: 'empty' | 'invalid' | 'filled';
-  readonly text: string;
-  /** Valor com o tipo do campo; só o aceito tem. */
-  readonly data?: DataValue;
-}
-
-const EMPTY: Reading = { state: 'empty', text: '' };
-const INVALID: Reading = { state: 'invalid', text: '' };
-
-interface FilledParams {
-  /** Texto do histórico. */
-  readonly text: string;
-  readonly data: DataValue;
-}
-
-function filled(params: FilledParams): Reading {
-  return { state: 'filled', text: params.text, data: params.data };
-}
-
-export interface FieldValue {
-  readonly field: StepField;
-  readonly value: FieldInputValue | undefined;
-}
-
-// NOTE: a caixa obrigatória só vale marcada; desmarcada, conta como sem valor.
-function readCheckbox(params: FieldValue): Reading {
-  const { field, value } = params;
-  if (value === undefined) {
-    return EMPTY;
-  }
-  if (typeof value !== 'boolean') {
-    return INVALID;
-  }
-  if (value) {
-    return filled({ text: CHECKED_TEXT, data: true });
-  }
-  return field.required ? EMPTY : filled({ text: UNCHECKED_TEXT, data: false });
-}
-
-interface FieldText {
-  readonly field: StepField;
-  readonly text: string;
-}
-
-function readText(params: FieldText): Reading {
-  const { field, text } = params;
-  if (field.type === 'choice') {
-    const options = field.options ?? [];
-    const listed = options.some((option) => option.trim() === text);
-    return listed ? filled({ text, data: text }) : INVALID;
-  }
-  const type =
-    field.type === 'number' || field.type === 'date' ? field.type : 'text';
-  const item = readItem({ type, text });
-  return item === undefined ? INVALID : filled(item);
-}
+import { readGroup } from './group-rows';
+import { readListLines } from './item-values';
 
 /** As linhas da lista; o texto avulso vale como uma linha só, e o que não é texto fica de fora. */
 function linesOf(value: FieldInputValue): readonly string[] | null {
   if (typeof value === 'string') {
     return [value];
   }
-  if (typeof value === 'boolean') {
-    return null;
-  }
-  return value;
+  return isTextList(value) ? value : null;
 }
 
 function readList(params: FieldValue): Reading {
@@ -101,21 +45,11 @@ function readList(params: FieldValue): Reading {
 }
 
 function readValue(params: FieldValue): Reading {
-  const { field, value } = params;
-  if (field.type === 'checkbox') {
-    return readCheckbox(params);
+  const { field } = params;
+  if (field.type === 'group') {
+    return readGroup(params);
   }
-  if (field.type === 'list') {
-    return readList(params);
-  }
-  if (value === undefined) {
-    return EMPTY;
-  }
-  if (typeof value !== 'string') {
-    return INVALID;
-  }
-  const text = value.trim();
-  return text === '' ? EMPTY : readText({ field, text });
+  return field.type === 'list' ? readList(params) : readScalar(params);
 }
 
 /**
@@ -132,38 +66,70 @@ export function readAnswer(params: FieldValue): DataValue | undefined {
   return readValue(params).data;
 }
 
+interface Outcome {
+  readonly entries: FieldEntry[];
+  readonly data: Record<string, DataValue>;
+  readonly missing: string[];
+  readonly invalid: string[];
+}
+
+interface FieldOutcome {
+  readonly field: StepField;
+  readonly reading: Reading;
+  /** Nome do valor em `data`. */
+  readonly name: string;
+  readonly outcome: Outcome;
+}
+
+/** Guarda a leitura de um campo; a linha de grupo recusada entra pelo rótulo dela, e não pelo do grupo. */
+function collect(params: FieldOutcome): void {
+  const { field, reading, name, outcome } = params;
+  if (reading.problems !== undefined) {
+    for (const problem of reading.problems) {
+      const list = problem.kind === 'missing' ? 'missing' : 'invalid';
+      outcome[list].push(problem.label);
+    }
+  } else if (reading.state === 'filled') {
+    outcome.entries.push({ label: field.label, value: reading.text });
+    if (reading.data !== undefined) {
+      outcome.data[name] = reading.data;
+    }
+  } else if (reading.state === 'invalid') {
+    outcome.invalid.push(field.label);
+  } else if (field.required) {
+    outcome.missing.push(field.label);
+  }
+}
+
 /**
  * Confere os valores preenchidos contra os campos da etapa. Aceita quando todo obrigatório tem valor e nenhum valor
- * foge do tipo: número finito, data `AAAA-MM-DD` do calendário, opção da lista, caixa marcada quando obrigatória e,
- * na lista de valores, até 100 itens do tipo dela (a linha em branco não vai). Valor de campo que a etapa não tem é
- * ignorado.
+ * foge do tipo: número finito, data `AAAA-MM-DD` do calendário, opção da lista, caixa marcada quando obrigatória, na
+ * lista de valores, até 100 itens do tipo dela (a linha em branco não vai) e, no grupo, até 50 linhas com os
+ * subcampos conferidos um a um. Valor de campo que a etapa não tem é ignorado.
  *
  * WHY: `hasOwn` evita ler `constructor` e afins do protótipo quando o id do campo coincide com eles.
  */
 export function validateValues(params: ValidateValuesParams): ValuesCheck {
   const { fields = [], values = {}, keyOf = fieldKey } = params;
-  const entries: FieldEntry[] = [];
-  const data: Record<string, DataValue> = {};
-  const missing: string[] = [];
-  const invalid: string[] = [];
+  const outcome: Outcome = { entries: [], data: {}, missing: [], invalid: [] };
   for (const field of fields) {
     const value = Object.hasOwn(values, field.id)
       ? values[field.id]
       : undefined;
-    const reading = readValue({ field, value });
-    if (reading.state === 'filled') {
-      entries.push({ label: field.label, value: reading.text });
-      if (reading.data !== undefined) {
-        data[keyOf(field)] = reading.data;
-      }
-    } else if (reading.state === 'invalid') {
-      invalid.push(field.label);
-    } else if (field.required) {
-      missing.push(field.label);
-    }
+    const reading = readValue({ field, value, keyOf });
+    collect({ field, reading, name: keyOf(field), outcome });
   }
+  const { entries, data, missing, invalid } = outcome;
   if (missing.length > 0 || invalid.length > 0) {
     return { ok: false, missing, invalid };
   }
   return { ok: true, entries, data };
+}
+
+/** O que a pessoa precisa corrigir: primeiro o que falta e, sem falta, o que foi recusado. */
+export function refusedValuesText(refused: RefusedValues): string {
+  if (refused.missing.length > 0) {
+    return `Preencha: ${refused.missing.join(', ')}.`;
+  }
+  return `Confira o valor de: ${refused.invalid.join(', ')}.`;
 }
