@@ -209,7 +209,7 @@ Decisões conhecidas e **deliberadamente não construídas**. Cada uma entra qua
 | Schema de wide events                                                                                              | Quando uma investigação precisar cruzar mais de duas linhas                                                                          |
 | Log de erro do painel no servidor (`onRequestError` do Next)                                                       | No primeiro deploy com usuários reais                                                                                                |
 
-No Floci há uma pilha opcional de traces (Collector, Tempo e Grafana, [ADR 0051](../adr/0051-pilha-local-de-observabilidade.md)). A instrumentação dos serviços ainda não existe.
+No Floci há uma pilha opcional de traces (Collector, Tempo e Grafana, [ADR 0051](../adr/0051-pilha-local-de-observabilidade.md)). O `backoffice-bff` e as APIs Java geram traces HTTP ([ADR 0052](../adr/0052-traces-http-com-opentelemetry-nos-servicos.md)); mensagens, Temporal e métricas ainda não são instrumentados.
 
 No `enabled` por configuração, o `${ssm:}` do Serverless devolve **string**. Testado no Floci com `serverless print`: só `true` e `false` (minúsculos) viram booleano, e `False`, `0` ou `off` falham com `must be boolean`. Teste o valor do parâmetro com `serverless print` antes de adotar.
 
