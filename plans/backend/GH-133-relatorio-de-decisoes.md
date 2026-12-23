@@ -54,7 +54,7 @@ Plano: [GH-133-esteira-no-github.md](./GH-133-esteira-no-github.md).
 - **Opções**: 1) seguir a rule antiga; perde: cerca de uma hora de fila para uma mudança sem código de produto; 2) aplicar já o fluxo aprovado: checagens leves na máquina e o próprio rascunho como prova.
 - **Escolhida**: 2. **Por quê**: o mantenedor aprovou o fluxo, e o PR roda com os workflows da própria branch, o que prova os critérios da issue. **Fonte**: aprovação das 11:01.
 
-### O check cancelado que bloqueia o merge (23/12/2026, 11:24)
+### O check cancelado que bloqueia o merge (23/12/2026, 11:22)
 
 - **Questão**: com todos os checks verdes, o PR #135 ficou bloqueado. A abertura dispara eventos de título, label, milestone e responsável em 4 s, e o `cancel-in-progress` do `PR rules` cancelou duas execuções já com o check criado. O GitHub mantém o check cancelado no commit, e o ruleset o conta. Antes, o rascunho pulava o job, e isso não aparecia.
 - **Opções**: 1) reexecutar as canceladas à mão em cada PR: perde: passo manual em toda entrega; 2) `cancel-in-progress: false`: a execução em curso termina e lê o estado atual do PR; das que esperam, fica só a última, e as outras saem sem deixar check; 3) tirar os eventos de label e milestone: perde: a correção do registro não atualiza o check.
