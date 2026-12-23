@@ -1,4 +1,4 @@
-package dev.processplatform.run.worker.adapters.out.rest;
+package dev.processplatform.machine.client;
 
 import java.time.Duration;
 import java.util.Map;
@@ -16,9 +16,9 @@ import software.amazon.awssdk.services.secretsmanager.SecretsManagerAsyncClient;
 import software.amazon.awssdk.services.secretsmanager.model.GetSecretValueResponse;
 
 /**
- * O segredo do client de máquina do {@code run} (ADR 0033), lido no Secrets
- * Manager pelo ARN do contrato SSM ({@code run/cognito-client/secret-arn}),
- * que o cliente OIDC usa ao pedir o token.
+ * O segredo do client de máquina do serviço (ADR 0033), lido no Secrets
+ * Manager pelo ARN de {@code machine-client.secret-arn}, que o cliente OIDC
+ * usa ao pedir o token pelo provedor de credenciais {@code machine-client}.
  *
  * <p>
  * NOTE: o segredo é o JSON que o Terraform da plataforma grava
@@ -30,15 +30,16 @@ import software.amazon.awssdk.services.secretsmanager.model.GetSecretValueRespon
 @Named(MachineSecret.NAME)
 public class MachineSecret implements CredentialsProvider {
 
-  public static final String NAME = "run-machine-client";
+  public static final String NAME = "machine-client";
   public static final String KEY = "secret";
   private static final Duration TIMEOUT = Duration.ofSeconds(10);
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private final SecretsManagerAsyncClient secrets;
-  private final MachineSettings settings;
+  private final MachineClientSettings settings;
 
-  MachineSecret(SecretsManagerAsyncClient secrets, MachineSettings settings) {
+  MachineSecret(SecretsManagerAsyncClient secrets,
+      MachineClientSettings settings) {
     this.secrets = secrets;
     this.settings = settings;
   }
