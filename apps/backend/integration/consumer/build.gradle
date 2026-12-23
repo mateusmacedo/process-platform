@@ -25,11 +25,13 @@ dependencies {
   // WHY: o publicador e a varredura da outbox (lib outbox) publicam no barramento
   // de domínio pelo cliente do EventBridge, como o board-consumer (ADR 0040).
   implementation project(':outbox')
+  implementation project(':tracing')
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-eventbridge'
   implementation 'software.amazon.awssdk:netty-nio-client'
 
   testImplementation testFixtures(project(':integration-core'))
   testImplementation 'io.quarkus:quarkus-junit'
+  testImplementation testFixtures(project(':tracing'))
   testImplementation 'org.mockito:mockito-core'
   // WHY: o teste confere o corpo entregue contra o esquema de packages/contracts
   // pela mesma lib que o outbox usa; a lib já está no grafo do serviço.

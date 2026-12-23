@@ -18,7 +18,7 @@ class UseCasesTest {
   void buildsTheCollaboratorsFromTheConfiguredNames() {
     UseCases useCases = new UseCases();
     Scenario scenario = new Scenario();
-    Vertx vertx = useCases.vertx();
+    Vertx vertx = Vertx.vertx();
     try {
       assertEquals("integration-test",
           useCases.tableName("integration-test").value());
@@ -37,7 +37,7 @@ class UseCasesTest {
       assertNotNull(useCases.sweepDueDeliveries(scenario.store,
           attempt -> Uni.createFrom().voidItem(), Scenario.CLOCK));
     } finally {
-      useCases.closeVertx(vertx);
+      vertx.close();
     }
   }
 }

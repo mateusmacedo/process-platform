@@ -1,6 +1,7 @@
 package dev.processplatform.integration.consumer.adapters.out.queue;
 
 import java.time.Instant;
+import java.util.Optional;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -11,6 +12,7 @@ import dev.processplatform.integration.core.domain.model.DeliveryAttempt;
 import dev.processplatform.integration.core.domain.model.DeliveryId;
 import dev.processplatform.integration.core.domain.model.WebhookId;
 import dev.processplatform.integration.core.domain.model.WorkspaceId;
+import dev.processplatform.outbox.TraceParent;
 
 /**
  * O corpo da mensagem da fila de entregas: a entrega e a posição que a
@@ -37,7 +39,18 @@ public final class DeliveryMessages {
     message.put("deliveryId", attempt.delivery().value());
     message.put("attempts", attempt.attempts());
     message.put("dueAt", attempt.dueAt().toString());
+    TraceParent.current().ifPresent(
+        traceparent -> message.put(TraceParent.FIELD, traceparent));
     return message.toString();
+  }
+
+  /** O contexto de quem enfileirou a entrega, para o link do trace dela. */
+  public static Optional<String> traceparentOf(String body) {
+    try {
+      return TraceParent.of(JSON.readTree(body));
+    } catch (JsonProcessingException unreadable) {
+      return Optional.empty();
+    }
   }
 
   public static DeliveryAttempt decode(String body)

@@ -30,6 +30,10 @@ A publicação da outbox (ADR 0040) tem duas funções da lib `outbox`: `publish
 
 O envio segue o ADR 0048: o corpo é o envelope público `integration.webhook-event.v1` (o tipo do evento vai em `event`), assinado com HMAC-SHA256 na forma da Standard Webhooks (`webhook-id`, `webhook-timestamp` em segundos e `webhook-signature`). A retentativa tem oito tentativas no total, com atraso de um minuto a um dia e jitter de 20%. O destino é checado antes da conexão: porta 80 ou 443, esquema conferido, cada IP resolvido contra as faixas reservadas e redirecionamento desligado. Só a etapa `local` libera destino fora dessa checagem, pela lista `WEBHOOK_LOCAL_ALLOWLIST` (vem do ambiente no deploy: `WEBHOOK_LOCAL_ALLOWLIST=<gateway>:18080 pnpm nx deploy integration-consumer`, com o gateway da rede `process-platform-floci`, que o `docker network inspect process-platform-floci` mostra).
 
+## Traces
+
+A aplicação usa a lib `tracing` ([ADR 0055](../../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, a função `publisher` abre o span `publish <tipo>`, a `inbox` um `process <tipo>` por mensagem e a `deliveries` um `process webhook delivery` por entrega; a requisição ao destino do webhook sai sem span e sem cabeçalho de trace. Cada span é a raiz de um trace próprio, ligado por link ao de quem gravou o fato; sem o endereço, o SDK nasce desligado.
+
 ## Comandos
 
 ```bash
