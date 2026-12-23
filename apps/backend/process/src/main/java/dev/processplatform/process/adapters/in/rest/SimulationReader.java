@@ -1,6 +1,5 @@
 package dev.processplatform.process.adapters.in.rest;
 
-import dev.processplatform.process.graph.domain.model.FileReference;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -10,6 +9,7 @@ import java.util.Map;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import dev.processplatform.process.core.ProcessError;
+import dev.processplatform.process.graph.domain.model.FileReference;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 
 /**

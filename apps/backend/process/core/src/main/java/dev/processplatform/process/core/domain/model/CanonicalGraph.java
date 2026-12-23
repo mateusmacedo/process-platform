@@ -1,6 +1,5 @@
 package dev.processplatform.process.core.domain.model;
 
-import dev.processplatform.process.graph.domain.model.FileRules;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +11,7 @@ import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.Edge;
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Lane;
 import dev.processplatform.process.graph.domain.model.Node;

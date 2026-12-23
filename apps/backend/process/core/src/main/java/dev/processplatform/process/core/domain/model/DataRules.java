@@ -40,6 +40,8 @@ final class DataRules {
 
   private static final String KEY_FORMAT_TEXT = "use letras minúsculas, "
       + "números e \"_\", começando por letra";
+  private static final String BAD_KEY_FORMAT = " não serve; "
+      + KEY_FORMAT_TEXT;
 
   /** {@code etapas}, o bloco e o dado. */
   private static final int SOURCE_PARTS = 3;
@@ -161,7 +163,7 @@ final class DataRules {
     }
     if (!DataKeys.isDataKey(key)) {
       return List.of(nodeIssue("data-key-format", node,
-          keyText(key) + " não serve; " + KEY_FORMAT_TEXT));
+          keyText(key) + BAD_KEY_FORMAT));
     }
     if (repeated.contains(key)) {
       return List.of(nodeIssue("data-key-repeated", node,
@@ -242,7 +244,7 @@ final class DataRules {
       String name = field.nameAt(position);
       if (!DataKeys.isDataKey(key)) {
         issues.add(fieldIssue("field-key-format", node, field, keyText(key)
-            + " do campo " + name + " não serve; " + KEY_FORMAT_TEXT));
+            + " do campo " + name + BAD_KEY_FORMAT));
       } else if (DataKeys.STEP_DATA.contains(key)) {
         issues.add(fieldIssue("field-key-reserved", node, field,
             keyText(key) + " do campo " + name + " é reservada"));
@@ -270,7 +272,7 @@ final class DataRules {
       String name = subfield.nameAt(position) + " de " + groupName;
       if (!DataKeys.isDataKey(key)) {
         issues.add(fieldIssue("field-key-format", node, subfield, keyText(key)
-            + " do subcampo " + name + " não serve; " + KEY_FORMAT_TEXT));
+            + " do subcampo " + name + BAD_KEY_FORMAT));
       } else if (!seen.add(key)) {
         issues.add(fieldIssue("field-key-repeated", node, subfield,
             keyText(key) + " é usada por mais de um subcampo de "

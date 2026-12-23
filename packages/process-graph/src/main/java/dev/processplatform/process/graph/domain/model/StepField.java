@@ -35,11 +35,12 @@ public record StepField(String id, String label, String type,
   public static final String LIST = "list";
   public static final String GROUP = "group";
   public static final String FILE = "file";
+  private static final String NUMBER = "number";
   public static final Set<String> TYPES = Set.of(TEXT, "long-text",
-      "number", "date", CHOICE, "checkbox", LIST, GROUP, FILE);
-  public static final Set<String> SUBFIELD_TYPES = Set.of(TEXT, "number",
+      NUMBER, "date", CHOICE, "checkbox", LIST, GROUP, FILE);
+  public static final Set<String> SUBFIELD_TYPES = Set.of(TEXT, NUMBER,
       "date", CHOICE, "checkbox");
-  public static final Set<String> ITEM_TYPES = Set.of(TEXT, "number",
+  public static final Set<String> ITEM_TYPES = Set.of(TEXT, NUMBER,
       "date");
 
   /** Quantos itens uma lista aceita (ADR 0041). */

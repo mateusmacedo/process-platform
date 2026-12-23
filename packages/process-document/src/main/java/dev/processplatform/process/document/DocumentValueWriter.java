@@ -25,6 +25,7 @@ import dev.processplatform.process.graph.domain.model.StepField;
 final class DocumentValueWriter {
 
   private static final String LAST_DAY_OF_MONTH = "last";
+  private static final String SUBFIELDS = "fields";
 
   private DocumentValueWriter() {
   }
@@ -131,9 +132,9 @@ final class DocumentValueWriter {
     DocumentWriter.putOrRemove(written, "itemType", field.itemType());
     DocumentWriter.putOrRemove(written, "visibleWhen", field.visibleWhen());
     if (field.fields() == null) {
-      written.remove("fields");
+      written.remove(SUBFIELDS);
     } else {
-      written.set("fields", list(field.fields(), written.get("fields")));
+      written.set(SUBFIELDS, list(field.fields(), written.get(SUBFIELDS)));
     }
     if (field.file() == null) {
       written.remove("file");

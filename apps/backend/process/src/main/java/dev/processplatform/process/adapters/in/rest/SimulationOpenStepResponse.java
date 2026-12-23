@@ -1,6 +1,5 @@
 package dev.processplatform.process.adapters.in.rest;
 
-import dev.processplatform.process.graph.domain.model.FileRules;
 import java.util.List;
 import java.util.Map;
 
@@ -9,6 +8,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import dev.processplatform.process.graph.domain.model.Duration;
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.StepField;

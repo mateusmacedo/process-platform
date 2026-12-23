@@ -1,6 +1,5 @@
 package dev.processplatform.run.core.domain.model;
 
-import dev.processplatform.process.graph.domain.model.FileRules;
 import static dev.processplatform.run.core.RunSamples.ANA;
 import static dev.processplatform.run.core.RunSamples.NOW;
 import static dev.processplatform.run.core.RunSamples.RUN;
@@ -20,6 +19,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.run.core.RunError.Code;
 import dev.processplatform.run.core.domain.model.Decision.Action;
 import dev.processplatform.run.core.domain.model.TaskForm.FieldType;

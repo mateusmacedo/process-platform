@@ -1,12 +1,12 @@
 package dev.processplatform.process.core.domain.model;
 
-import dev.processplatform.process.graph.domain.model.FileRules;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -31,6 +31,8 @@ final class StepFieldRules {
 
   private static final Set<NodeKind> WITHOUT_A_PERSON = Set
       .of(NodeKind.AUTOMATED_TASK, NodeKind.SEND_MESSAGE);
+
+  private static final String NO_INITIAL_VALUE = " não pode ter valor inicial.";
 
   private StepFieldRules() {
   }
@@ -97,7 +99,7 @@ final class StepFieldRules {
     }
     if (!Names.isBlank(field.initial())) {
       issues.add(fieldIssue("file-initial", node, field,
-          where + " não pode ter valor inicial."));
+          where + NO_INITIAL_VALUE));
     }
     if (rules == null || !rules.hasKnownTypes()) {
       issues.add(fieldIssue("invalid-file-types", node, field,
@@ -127,7 +129,7 @@ final class StepFieldRules {
     List<ValidationIssue> issues = new ArrayList<>();
     if (!Names.isBlank(group.initial())) {
       issues.add(fieldIssue("group-initial", node, group,
-          where + " não pode ter valor inicial."));
+          where + NO_INITIAL_VALUE));
     }
     List<StepField> subfields = group.subfields();
     if (subfields.isEmpty()) {
@@ -172,7 +174,7 @@ final class StepFieldRules {
     }
     if (!Names.isBlank(subfield.initial())) {
       issues.add(fieldIssue("subfield-initial", node, subfield,
-          where + ": " + subfieldName + " não pode ter valor inicial."));
+          where + ": " + subfieldName + NO_INITIAL_VALUE));
     }
     if (subfield.hasVisibilityRule()) {
       issues.add(fieldIssue("subfield-visibility", node, subfield,
