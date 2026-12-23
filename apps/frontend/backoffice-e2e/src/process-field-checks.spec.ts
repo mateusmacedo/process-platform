@@ -45,6 +45,8 @@ const GOOD_VALUE = '11222333000181';
 const BAD_VALUE = '00000000000000';
 const ACCEPTED = 'Aceito pela API.';
 const NOT_ANSWERED = 'A API não respondeu.';
+const NOT_ANSWERED_BLOCKS =
+  'A API não respondeu, e a etapa não conclui sem essa conferência.';
 const UNCHECKED = 'Não conferido na API';
 
 type WhenUnavailable = 'allow' | 'block';
@@ -277,7 +279,7 @@ test.describe('conferência por API: tarefa', () => {
       whenUnavailable: 'block',
     });
     await fillSupplier(dialog, GOOD_VALUE);
-    await expect(dialog.getByText(NOT_ANSWERED)).toBeVisible();
+    await expect(dialog.getByText(NOT_ANSWERED_BLOCKS)).toBeVisible();
     await conclude(dialog).click();
     await expect(dialog.getByRole('alert').first()).toContainText(
       'A API que confere um dos valores não respondeu.',
