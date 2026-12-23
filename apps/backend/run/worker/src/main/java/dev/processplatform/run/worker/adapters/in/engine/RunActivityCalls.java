@@ -10,6 +10,9 @@ import dev.processplatform.process.graph.domain.model.ActivityRef;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
+import dev.processplatform.process.graph.domain.model.RunLevel;
+import dev.processplatform.process.graph.domain.model.RunOpenStep;
+import dev.processplatform.process.graph.domain.model.RunState;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.worker.adapters.out.rest.ConnectionDocument;
 import io.temporal.activity.ActivityOptions;
@@ -22,11 +25,13 @@ import io.temporal.workflow.Workflow;
  * da execução (workspace, execução e correlação) e os ids de entrega, que
  * saem do id da execução, da causa e de contadores, nunca do relógio; e a
  * atividade do bloco que o worker Go executa (ADR 0044), com a chave do
- * efeito, que sai da ativação e da tentativa.
+ * efeito, que sai da ativação e da tentativa. Guarda também os campos que
+ * passaram sem conferência ({@link UncheckedMarks}), que só a projeção leva.
  *
  * <p>
- * INVARIANT: roda na thread do workflow; cada método faz uma chamada de
- * atividade (a projeção vazia, nenhuma), na ordem em que o workflow chama.
+ * INVARIANT: roda na thread do workflow; cada método que chama uma atividade
+ * faz uma chamada só (a projeção vazia, nenhuma), na ordem em que o workflow
+ * chama.
  */
 final class RunActivityCalls {
 
@@ -45,11 +50,15 @@ final class RunActivityCalls {
 
   private final RunActivities activities = Workflow
       .newActivityStub(RunActivities.class, ACTIVITY_OPTIONS);
+  private final UncheckedMarks unchecked = new UncheckedMarks();
   private final RunInput input;
   private int interventions;
 
   RunActivityCalls(RunInput input) {
     this.input = input;
+    if (input.resume() != null) {
+      unchecked.resumed(input.resume());
+    }
   }
 
   /** O documento da versão e o das versões que os subprocessos chamam. */
@@ -58,13 +67,27 @@ final class RunActivityCalls {
         input.processId(), input.processVersion()));
   }
 
-  /** Grava o passo na projeção; sem efeitos, não há o que gravar. */
-  void project(List<EffectView> effects, String cause, StepStatesView steps) {
+  /**
+   * Guarda, para as projeções seguintes, os campos que a decisão aceita levou
+   * sem conferência (ADR 0054); {@code decided} é o estado depois dela.
+   */
+  void keepUnchecked(DecisionInput decision, RunOpenStep step,
+      RunState decided) {
+    unchecked.decided(decision, step, decided);
+  }
+
+  /**
+   * Grava o passo na projeção, com o estado de cada etapa em {@code state};
+   * sem efeitos, não há o que gravar.
+   */
+  void project(List<EffectView> effects, String cause, RunLevel plan,
+      RunState state) {
     if (effects.isEmpty()) {
       return;
     }
     activities.project(new Projection(input.workspaceId(), input.runId(),
-        effects, cause, input.correlationId(), steps));
+        effects, cause, input.correlationId(),
+        StepStatesView.of(plan, state, unchecked)));
   }
 
   /** Encerra a execução com a causa e o motivo, se houver. */

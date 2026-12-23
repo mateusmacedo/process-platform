@@ -269,7 +269,6 @@ public class InterpreterWorkflow implements RunWorkflow {
   private final List<MilestoneAnswer> answers = new ArrayList<>();
   private final Set<String> answered = new HashSet<>();
   private final Map<String, Dispatched> dispatched = new LinkedHashMap<>();
-  private final UncheckedMarks unchecked = new UncheckedMarks();
   private final List<Parked> parked = new ArrayList<>();
   private final Set<String> signalled = new HashSet<>();
   private final List<SignalInput> held = new ArrayList<>();
@@ -647,9 +646,6 @@ public class InterpreterWorkflow implements RunWorkflow {
         : interpreter.resume(plan, input.resume());
     if (first instanceof InterpreterResult.Refused(var refused)) {
       return fail(refused.message());
-    }
-    if (input.resume() != null) {
-      unchecked.resumed(input.resume());
     }
     advance((InterpreterResult.Accepted) first, input.cause(), null);
     return true;
@@ -1224,7 +1220,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   private void markUnchecked(DecisionInput decision, RunState decided) {
     Dispatched sent = dispatched.get(decision.activationId());
     if (sent != null) {
-      unchecked.decided(decision, sent.step(), decided);
+      calls.keepUnchecked(decision, sent.step(), decided);
     }
   }
 
@@ -1322,24 +1318,21 @@ public class InterpreterWorkflow implements RunWorkflow {
     String segmentCause = cause;
     for (int index = 0; index < effects.size(); index++) {
       RunEffect effect = effects.get(index);
-      if (effect instanceof RunEffect.MilestoneReached reached
-          && input.milestones().contains(reached.milestone())) {
+      if (effect instanceof RunEffect.MilestoneReached(var step, var name, var milestone)
+          && input.milestones().contains(milestone)) {
         String activation = MILESTONE_PREFIX + (++milestones);
-        segment.add(new EffectView.MilestoneReached(activation,
-            reached.step(), EffectViews.nameOr(reached.name(),
-                reached.step()),
-            reached.milestone()));
+        String stepName = EffectViews.nameOr(name, step);
+        segment.add(new EffectView.MilestoneReached(activation, step,
+            stepName, milestone));
         if (parksMilestones()) {
-          parked.add(new Parked(activation, reached.milestone(),
-              reached.step(),
-              EffectViews.nameOr(reached.name(), reached.step()),
+          parked.add(new Parked(activation, milestone, step, stepName,
               segmentCause, List.copyOf(effects.subList(index + 1,
                   effects.size()))));
           project(segment, segmentCause);
           return;
         }
         project(segment, segmentCause);
-        MilestoneAnswer answer = awaitAnswer(reached.milestone());
+        MilestoneAnswer answer = awaitAnswer(milestone);
         segment = new ArrayList<>(List.of(settled(activation, answer)));
         segmentCause = answer.eventId();
       } else {
@@ -2100,7 +2093,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    * só muda no laço principal, então o valor é o mesmo durante o passo.
    */
   private void project(List<EffectView> effects, String cause) {
-    calls.project(effects, cause, StepStatesView.of(plan, state, unchecked));
+    calls.project(effects, cause, plan, state);
   }
 
   private boolean isRunning() {
