@@ -165,17 +165,19 @@ Caminhos relativos a `/v1/workspaces/{workspaceId}`.
 
 Caminhos relativos a `/v1/workspaces/{workspaceId}`. A pessoa vê a tarefa quando responde por ela (a tarefa sem responsável, a dela ou a de um papel dela) ou quando distribui tarefas (`tasks:assign`).
 
-| Método | Caminho                          | Permissão        | Sem ela         | Além da permissão                                                                                |
-| ------ | -------------------------------- | ---------------- | --------------- | ------------------------------------------------------------------------------------------------ |
-| GET    | `/changes`                       | `tasks:read`     | 403 `forbidden` | -                                                                                                |
-| GET    | `/me/tasks`                      | `tasks:read`     | 403 `forbidden` | -                                                                                                |
-| GET    | `/tasks`                         | `tasks:read`     | 403 `forbidden` | A lista traz só as tarefas que a pessoa vê                                                       |
-| GET    | `/tasks/{taskId}`                | `tasks:read`     | 403 `forbidden` | Tarefa que a pessoa não vê responde 404                                                          |
-| GET    | `/tasks/{taskId}/activity`       | `tasks:read`     | 403 `forbidden` | Idem                                                                                             |
-| POST   | `/tasks/{taskId}/assignments`    | `tasks:assign`   | 403 `forbidden` | Responsável que não participa do workspace: 422 `assignee_not_member`                            |
-| POST   | `/tasks/{taskId}/claims`         | `tasks:complete` | 403 `forbidden` | Só quem responde pela tarefa assume: 403 `not_eligible`                                          |
-| DELETE | `/tasks/{taskId}/claims/current` | `tasks:complete` | 403 `forbidden` | Só quem assumiu solta: 403 `not_assignee`                                                        |
-| POST   | `/tasks/{taskId}/decisions`      | `tasks:complete` | 403 `forbidden` | Só quem responde pela tarefa decide, e não depois que outra pessoa a assumiu: 403 `not_assignee` |
+| Método | Caminho                                  | Permissão                         | Sem ela         | Além da permissão                                                                                |
+| ------ | ---------------------------------------- | --------------------------------- | --------------- | ------------------------------------------------------------------------------------------------ |
+| GET    | `/changes`                               | `tasks:read`                      | 403 `forbidden` | -                                                                                                |
+| GET    | `/me/tasks`                              | `tasks:read`                      | 403 `forbidden` | -                                                                                                |
+| GET    | `/tasks`                                 | `tasks:read`                      | 403 `forbidden` | A lista traz só as tarefas que a pessoa vê                                                       |
+| GET    | `/tasks/{taskId}`                        | `tasks:read`                      | 403 `forbidden` | Tarefa que a pessoa não vê responde 404                                                          |
+| GET    | `/tasks/{taskId}/activity`               | `tasks:read`                      | 403 `forbidden` | Idem                                                                                             |
+| POST   | `/tasks/{taskId}/assignments`            | `tasks:assign`                    | 403 `forbidden` | Responsável que não participa do workspace: 422 `assignee_not_member`                            |
+| POST   | `/tasks/{taskId}/claims`                 | `tasks:complete`                  | 403 `forbidden` | Só quem responde pela tarefa assume: 403 `not_eligible`                                          |
+| DELETE | `/tasks/{taskId}/claims/current`         | `tasks:complete`                  | 403 `forbidden` | Só quem assumiu solta: 403 `not_assignee`                                                        |
+| POST   | `/tasks/{taskId}/decisions`              | `tasks:complete`                  | 403 `forbidden` | Só quem responde pela tarefa decide, e não depois que outra pessoa a assumiu: 403 `not_assignee` |
+| POST   | `/tasks/{taskId}/files`                  | `tasks:complete`                  | 403 `forbidden` | As mesmas regras de decidir; o conteúdo em base64 é lido antes da permissão: inválido, 400       |
+| GET    | `/tasks/{taskId}/files/{fileId}/content` | `tasks:read` ou `executions:read` | 403 `forbidden` | Com `tasks:read`, só quem vê a tarefa; só o arquivo que está na decisão: os demais respondem 404 |
 
 ## access
 
