@@ -5,9 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Handler;
-import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
+import org.jboss.logmanager.ExtHandler;
 import org.jboss.logmanager.ExtLogRecord;
 
 import dev.processplatform.outbox.LogContext;
@@ -48,8 +48,7 @@ public final class CapturedLog implements AutoCloseable {
     logger.removeHandler(handler);
   }
 
-  /** NOTE: a lista em memória não tem o que descarregar nem fechar. */
-  private static final class InMemory extends Handler {
+  private static final class InMemory extends ExtHandler {
 
     private final List<ExtLogRecord> lines;
 
@@ -58,18 +57,9 @@ public final class CapturedLog implements AutoCloseable {
     }
 
     @Override
-    public void publish(LogRecord line) {
-      ExtLogRecord kept = ExtLogRecord.wrap(line);
-      kept.copyMdc();
-      lines.add(kept);
-    }
-
-    @Override
-    public void flush() {
-    }
-
-    @Override
-    public void close() {
+    protected void doPublish(ExtLogRecord line) {
+      line.copyMdc();
+      lines.add(line);
     }
   }
 }

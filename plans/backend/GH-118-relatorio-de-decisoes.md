@@ -128,3 +128,9 @@ Decisões da [correlação dos logs](./GH-118-correlacao-dos-logs.md), na ordem 
 - **Opções**: 1) pular o hook: proibido no repositório; 2) deixar o hook terminar e repetir o push, que então usa o cache das tarefas; 3) aumentar o tempo da conexão: perde: o limite é do servidor.
 - **Escolhida**: 2. **Por quê**: mantém a barreira do hook e encurta a segunda rodada para segundos. **Fonte**: `Connection to github.com closed by remote host` no log do push, com o hook ainda rodando.
 - **Revisto às 01:07**: a segunda tentativa também caiu. O cache cobriu só parte dos testes, e o hook levou 386 s. Por SSH, o git abre a conexão antes do hook e a deixa parada; por HTTPS, a de envio só abre depois dele. O push passa a ir por HTTPS, com a credencial do `gh` e o hook ativo. **Fonte**: os dois logs do push e `git ls-remote` pelo endereço HTTPS.
+
+### Achados do Sonar no PR (23/12/2026, 02:00)
+
+- **Questão**: a análise local do PR #128 passou no gate, com notas A, cobertura de 100% e duplicação de 0,46% no código novo, mas abriu 7 achados.
+- **Seis `java:S1186`** (método vazio no capturador de log de três testes). **Opções**: 1) comentário dentro do método; 2) `ExtHandler` do JBoss LogManager, que já traz `flush` e `close` prontos. **Escolhida**: 2. **Por quê**: os métodos vazios deixam de existir, e o repositório não comenta dentro do corpo.
+- **Um `java:S9068`** (`@Singleton` no `RequestIds`). **Opções**: 1) comentar por que é `@Singleton`; 2) `@ApplicationScoped`. **Escolhida**: 2. **Por quê**: nada exigia o `@Singleton`; a classe só registra o filtro na partida. **Fonte**: achados do PR #128 no SonarQube Cloud.

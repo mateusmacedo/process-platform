@@ -11,10 +11,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Handler;
-import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
 import org.jboss.logging.MDC;
+import org.jboss.logmanager.ExtHandler;
 import org.jboss.logmanager.ExtLogRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -120,8 +120,7 @@ class OutboxFactsLogContextTest {
     assertNull(MDC.get(LogContext.OPERATION_ID));
   }
 
-  /** NOTE: a lista em memória não tem o que descarregar nem fechar. */
-  private static final class CapturedLines extends Handler {
+  private static final class CapturedLines extends ExtHandler {
 
     private final List<ExtLogRecord> lines;
 
@@ -130,18 +129,9 @@ class OutboxFactsLogContextTest {
     }
 
     @Override
-    public void publish(LogRecord logged) {
-      ExtLogRecord line = ExtLogRecord.wrap(logged);
+    protected void doPublish(ExtLogRecord line) {
       line.copyMdc();
       lines.add(line);
-    }
-
-    @Override
-    public void flush() {
-    }
-
-    @Override
-    public void close() {
     }
   }
 }

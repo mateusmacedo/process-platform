@@ -18,10 +18,10 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Handler;
-import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.jboss.logmanager.ExtHandler;
 import org.jboss.logmanager.ExtLogRecord;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -191,8 +191,7 @@ class RequestCorrelationTest {
     }
   }
 
-  /** NOTE: a fila em memória não tem o que descarregar nem fechar. */
-  private static final class LineCapture extends Handler {
+  private static final class LineCapture extends ExtHandler {
 
     private final BlockingQueue<Line> lines;
 
@@ -201,18 +200,9 @@ class RequestCorrelationTest {
     }
 
     @Override
-    public void publish(LogRecord logged) {
-      ExtLogRecord line = ExtLogRecord.wrap(logged);
+    protected void doPublish(ExtLogRecord line) {
       lines.add(new Line(line.getFormattedMessage(),
           line.getMdc("requestId")));
-    }
-
-    @Override
-    public void flush() {
-    }
-
-    @Override
-    public void close() {
     }
   }
 }
