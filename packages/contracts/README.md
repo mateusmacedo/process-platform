@@ -65,7 +65,7 @@ Cada esquema:
 - traz, no envelope, os campos opcionais da proteção contra laço das automações ([ADR 0047](../../docs/adr/0047-automacoes-configuraveis-no-quadro.md)): `chainDepth`, inteiro maior ou igual a 0 (ausente vale 0; uma pessoa causa 0 e um efeito de automação grava a origem mais 1), e `automationId`, texto não vazio, só quando uma automação causou o fato. Nenhum deles entra em `required`, e o limite máximo de profundidade é política do `board`, fora do contrato;
 - usa `format` só como anotação (`date-time` no `occurredAt`) e confere o formato pelo `pattern`, que o Ajv e o validador do Java aplicam do mesmo jeito;
 - liga campos do `body` por `if`/`then`/`else` dentro dele (a ação `choose` exige `exits`, o resultado `refused` exige `reason`);
-- não fecha o objeto (`additionalProperties`): acrescentar um campo opcional na mesma versão é compatível, e o consumidor ignora o campo que não conhece. O `values` do `task.decided.v1` é um mapa, e o `additionalProperties` dele só tipa os valores.
+- não fecha o objeto (`additionalProperties`): acrescentar um campo opcional na mesma versão é compatível, e o consumidor ignora o campo que não conhece. O `values` do `task.decided.v1` é um mapa, e o `additionalProperties` dele só tipa os valores: simples, lista de valores ou, no grupo de campos ([ADR 0041](../../docs/adr/0041-listas-laco-declarado-e-para-cada.md)), as linhas, cada uma um objeto com o valor de cada subcampo pelo id.
 
 A outbox do `board` grava os mesmos campos do envelope, com o `body` como o texto JSON do fato; na mensagem, o `body` é o objeto.
 
@@ -86,7 +86,7 @@ O `validate` confere o meta-esquema e, em cada entrada, o nome do arquivo igual 
 
 [`conformance/expression-cases.json`](./conformance/expression-cases.json) é a fonte única dos casos que dizem o que uma expressão CEL calcula e quais dados ela lê. Cada caso traz o `name`, a `expression` e o `result` esperado, sobre o `scope` do arquivo (os dados das etapas e as entradas):
 
-- `evaluate`: `result.ok` diz se a expressão foi calculada; `value` é o resultado (todo número é decimal, inclusive o tamanho e cada número de uma lista, e a data é texto); os dados do `scope` podem ser listas de números ou de textos, como o campo de lista ([ADR 0041](../../docs/adr/0041-listas-laco-declarado-e-para-cada.md)); `message`, quando existe, é o texto em PT-BR que o `CelExpressionEngine` produz. Sem `message`, só o `ok` vale: o texto de uma operação com tipo errado e a posição de um erro de escrita dependem da biblioteca;
+- `evaluate`: `result.ok` diz se a expressão foi calculada; `value` é o resultado (todo número é decimal, inclusive o tamanho e cada número de uma lista, e a data é texto); os dados do `scope` podem ser listas de números ou de textos, como o campo de lista, ou linhas, como o grupo de campos ([ADR 0041](../../docs/adr/0041-listas-laco-declarado-e-para-cada.md)); `message`, quando existe, é o texto em PT-BR que o `CelExpressionEngine` produz. Sem `message`, só o `ok` vale: o texto de uma operação com tipo errado e a posição de um erro de escrita dependem da biblioteca;
 - `check`: `result.ok` diz se a escrita confere; `references` são os caminhos dos dados lidos, sem repetição e na ordem em que aparecem.
 
 Quem roda os casos:
@@ -99,9 +99,9 @@ Só o backend avalia essas expressões (o `process` na simulação e o `run` na 
 
 ### A regra de exibição de um campo
 
-[`conformance/form-visibility-cases.json`](./conformance/form-visibility-cases.json) é a fonte única dos casos da regra que mostra ou oculta um campo do formulário (`visibleWhen`, [ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md)). Essa regra tem duas implementações, e as duas precisam chegar ao mesmo resultado em todos os casos: no backend, a `FormVisibility` da lib `process-graph`, com o CEL da `process-cel`, conferida pelo `FormVisibilityConformanceTest` da `process-cel`; no painel, o avaliador que mostra e oculta os campos enquanto a pessoa preenche, conferido pelo Vitest. Cada caso traz os `fields`, na ordem do formulário, os `values` preenchidos, pelo id do campo, e o `result`: os ids dos campos visíveis (`visible`), os valores mantidos (`values`, pela chave), e os rótulos dos cobrados (`missing`) e dos recusados (`invalid`).
+[`conformance/form-visibility-cases.json`](./conformance/form-visibility-cases.json) é a fonte única dos casos da regra que mostra ou oculta um campo do formulário (`visibleWhen`, [ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md)). Essa regra tem duas implementações, e as duas precisam chegar ao mesmo resultado em todos os casos: no backend, a `FormVisibility` da lib `process-graph`, com o CEL da `process-cel`, conferida pelo `FormVisibilityConformanceTest` da `process-cel`; no painel, o avaliador que mostra e oculta os campos enquanto a pessoa preenche, conferido pelo Vitest. Cada caso traz os `fields`, na ordem do formulário, os `values` preenchidos, pelo id do campo, e o `result`: os ids dos campos visíveis (`visible`), os valores mantidos (`values`, pela chave), e os rótulos dos cobrados (`missing`) e dos recusados (`invalid`). No grupo, a linha usa o id do subcampo nos `values` preenchidos e a chave dele nos mantidos, e o rótulo diz a linha (`Sócios, linha 2: Documento`).
 
-O `task.dispatched.v1` só leva a `key` e a `visibleWhen` dos campos quando o formulário tem alguma regra. Sem regra, o evento é o mesmo de antes delas.
+O `task.dispatched.v1` só leva a `key` e a `visibleWhen` dos campos quando o formulário tem alguma regra. Sem regra, o evento é o mesmo de antes delas. O campo do tipo `group` leva os subcampos em `fields`, só nele.
 
 ## Evolução
 

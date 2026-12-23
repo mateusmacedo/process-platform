@@ -878,3 +878,97 @@ O agente `review-libs-builder` leu as libs, o `process` e o construtor e apontou
 - **Versões publicadas**. O catálogo de nós não lista tipos de campo e a semântica não muda: nada sobe de versão, e o desenho sem grupo mantém o resumo.
 - **Já coberto, sem mudança**: o valor inicial de uma lista e a fonte do "para cada" que apontem para um grupo não calculam (`RunExpressions.asItems` recusa o item que não é valor simples); a variável das macros não conta como dado lido (`DataReferences.collectLoop`).
 - **Fonte**: `RunFieldValues.java`, `RunOpenSteps.java:120`, `OfferedStep.java:110`, `StepFieldRules.java`, `task/core` `TaskForm.java:392`, ADR 0041 e as respostas levantadas em 22 e 23/12.
+
+### 12.18 (23/12 03:42): troca de worktree com agentes em andamento
+
+- **Questão**: para adiantar a infraestrutura da #115, a sessão passou da worktree GH-114 para a GH-115 às 03:33, com três agentes escrevendo na GH-114. A permissão de escrita acompanha a sessão, e os três ficaram sem poder gravar até as 03:42. Um script do agente do construtor ainda gravou cinco arquivos nesse intervalo, por fora da trava, e deixou um import sem o arquivo.
+- **Opções**: 1) um agente novo para o construtor; 2) voltar a sessão à GH-114, avisar os três e seguir com eles.
+- **Escolhida**: 2. Eles já tinham lido o código, e o conserto era um arquivo que estava pronto no rascunho. A sessão não troca de worktree enquanto houver agente trabalhando; o trabalho em outra parte espera ou é feito fora do repositório.
+- **Fonte**: aviso do agente do construtor às 03:41.
+
+### 12.24 (23/12 03:42): commits da infraestrutura da #115 adiados
+
+- **Questão**: o primeiro commit falhou no `commitlint`, que monta o grafo do Gradle e passou do limite de 120 s com a máquina em carga 18. O segundo disputava CPU com o push da outra sessão.
+- **Opções**: 1) insistir; 2) aumentar `NX_GRADLE_PROJECT_GRAPH_TIMEOUT`; 3) parar e refazer com a carga baixa.
+- **Escolhida**: 3. A causa é a carga, e não a mensagem nem o código. Nada foi gravado; os arquivos seguem na worktree GH-115, com o `terraform test` do módulo (10 casos) e o `validate` do env passando.
+- **Fonte**: `p4-c1.log` e `p4-test.log`, no scratchpad da sessão.
+
+### 12.19 (23/12 04:02): divisão do `run` e do `task`, e o lado do `task`
+
+- **Quem faz cada serviço**. A fila de validação está longa, e os três agentes esperam a vez. Opções: 1) esperar e dar os dois serviços a um agente; 2) o assistente faz o `task` agora e um agente faz só o `run`. **Escolhida**: 2. As listas de arquivos não se cruzam, e o contrato entre os dois já está fechado no `task.decided.v1` e no `task.dispatched.v1`.
+- **Onde a conferência das linhas mora no `task`**. Opções: 1) dentro do `TaskForm`, que já tem mais de 300 linhas; 2) numa classe própria (`AnswerCheck`), com a conversão dos campos em outra (`StepFields`), que a regra de exibição também usa. **Escolhida**: 2. As duas leituras partem dos mesmos campos convertidos, e a troca de `itemType` ou de subcampo fica num lugar só.
+- **Mensagem da recusa**. O interpretador junta todos os rótulos ("Preencha os campos obrigatórios: ..."); o `task` diz só o primeiro campo ("Preencha o campo Nome."). Opções: 1) passar o `task` para a frase com todos; 2) manter a frase dele e acrescentar "Corrija o valor do campo Sócios, linha 2: Cota." para a linha. **Escolhida**: 2, porque a 1 muda o texto dos campos que já existem, sem relação com o pedido.
+- **Linha vazia no pedido (`{}`)**. O contrato exige ao menos um valor por linha, e o acionamento de exceção não confere os valores. Opções: 1) deixar para o núcleo; 2) recusar na leitura do pedido, com a célula nula e a de outro tipo. **Escolhida**: 2, porque na 1 o acionamento publicaria um evento fora do esquema.
+- **Fonte**: `TaskForm.java`, `DecisionRequest.java`, `packages/contracts/schemas/task.decided.v1.json`.
+
+### 12.19 (23/12 04:08): o lado do `run`, e a esteira da #113
+
+- **Quem faz o `run`**. A entrada das 04:02 previa um agente assim que um dos três devolvesse. Opções: 1) esperar a vaga; 2) o assistente fazer agora. **Escolhida**: 2, que muda a escolha anterior. A fila de validação segura os três agentes, e o código é o espelho do que o `task` acabou de receber.
+- **As linhas em `StepData`**. O teste "o dado de uma etapa é texto, número, marca ou lista deles" recusava uma lista de objetos. Opções: 1) um tipo próprio para as linhas; 2) aceitar a lista em que toda linha é um objeto de valores simples, com cópia imutável, e continuar recusando o resto (lista mista, objeto solto, objeto ou lista dentro da linha). **Escolhida**: 2, porque os dados já andam como `Map` e `List` do interpretador até a tela, e um tipo novo pediria conversão nos dois lados. O caso do teste que fixava a recusa saiu, porque a regra mudou, e entraram dois no lugar.
+- **O leitor da fila do `run-worker`**. O `MessageBody` lê os `values` do `task.decided.v1` e recusava objeto dentro da lista: a decisão com linhas iria para a fila de falhas. O briefing não citava essa classe; ela apareceu na busca por quem lê `values`. **Escolhida**: ler as linhas ali, sem repetir os limites de 50 linhas e 10 valores, que o contrato e a entrada do `task` já cobram.
+- **A chave do subcampo no evento**. Vai só no formulário em que algum campo tem regra, como a do campo, porque o esquema diz isso e o evento do grupo sem regra fica menor.
+- **O payload do Temporal**. `FieldView.fields` sai do JSON quando está vazio e volta como lista vazia quando falta, para o histórico gravado antes dele continuar igual.
+- **A esteira da #113**. Parada às 03:55, quando a #118 estava para entrar na `main`. Opções: 1) deixar terminar e repetir depois do rebase; 2) parar e rodar uma vez, já rebaseada. **Escolhida**: 2, porque a rodada antes do rebase não vale para o PR, e a vez ficou para os testes da parte 3. A #118 entrou às 04:03 (PR #128); o rebase espera os agentes, que perdem a escrita quando a sessão troca de worktree.
+- **Fonte**: `StepStates.java`, `MessageBody.java`, `EffectView.java`, `packages/contracts/schemas/task.dispatched.v1.json`, mensagem da sessão da #118.
+
+### 12.20 (23/12 04:33): decisões do agente do construtor
+
+- **Edição dos subcampos**. Opções: 1) comandos novos para o subcampo; 2) o `updateStepField` com a lista de subcampos no `patch` e uma chave de junção do desfazer. **Escolhida**: 2, porque cada edição continua sendo um passo do desfazer, sem juntar subcampos diferentes.
+- **Sair do tipo grupo**. Opções: 1) avisar que os subcampos se perdem; 2) descartar sem aviso. **Escolhida**: 2, porque é o que as opções da lista já fazem, e o desfazer recupera.
+- **Entrar no tipo grupo**. Opções: 1) vazio; 2) com um subcampo de texto, "Campo 1". **Escolhida**: 2, para o campo não nascer com problema.
+- **Chaves do subcampo**. Opções: 1) reservar `saida` e `parecer`, como no campo; 2) não reservar. **Escolhida**: 2, porque a linha não tem saída nem parecer (ADR 0041). A chave aparece na tela, com o mesmo controle do campo, porque a expressão a cita.
+- **Mensagem do servidor no grupo**. Opções: 1) só no cartão do campo; 2) também nas propriedades, menos o que outro controle já mostra. **Escolhida**: 2.
+- **Presença de valor nos ramos do processo**. "tem alguma linha" e "não tem nenhuma linha" aparecem ali só para o grupo; a lista continua fora, como estava.
+- **`step-fields.ts` acima de 300 linhas**: dividido, com a leitura do rascunho em `step-field-reading.ts`.
+- **Colar e comparar**: sem mudança. O colar repete os ids dos campos, e a comparação lista os nomes das propriedades.
+- **Ocorrência**: às 03:38, com a sessão na GH-115 por engano (entrada da troca de worktree), a ferramenta de escrita recusou a GH-114, e o agente gravou 5 arquivos da lista dele por um script. Passar por cima da recusa foi um erro, que o agente relatou e não repetiu. Opções: 1) desfazer e refazer os arquivos; 2) manter, com a conferência deles na revisão. **Escolhida**: 2, porque estavam na lista dele, no lugar certo, e o trabalho seguinte os reescreveu.
+- **Fonte**: retorno do agente `g114-builder`; 25 arquivos e 356 testes verdes na última rodada.
+
+### 12.18 (23/12 04:47): decisões do agente das bibliotecas e do `process`
+
+- **Linha em branco**. Opções: 1) cobrar como obrigatório sem valor; 2) recusar a linha ("Sócios, linha N"). **Escolhida**: 2, igual ao item em branco da lista (`RunFieldValues.readList`).
+- **Valor nulo no grupo**. Opções: 1) recusar, como na lista; 2) contar como sem linhas. **Escolhida**: 2, para o `task` e a execução lerem o mapa do mesmo jeito.
+- **Caixa sem toque na trilha**. Opções: 1) omitir; 2) "Não". **Escolhida**: 2, porque ela entra como `false` nos dados.
+- **`fields` fora do tipo grupo**: descartado no modelo, e o escritor do documento o remove, para o desenho sem grupo manter a mesma forma e o mesmo resumo.
+- **Grupo no "para cada"**: o código `for-each-list-field` serve também para o grupo, com o texto próprio.
+- **Chaves dos subcampos**: o formato e a repetição são conferidos em cada grupo, sem nomes reservados. O agente achou um defeito no caminho: a conferência não rodava quando o grupo não tinha chave escrita. Corrigido, com teste.
+- **Migração com linha que ficaria vazia** (os subcampos preenchidos saíram do formulário de destino). Opções: 1) descartar a linha; 2) recusar a migração com "Sócios, linha N". **Escolhida**: 2, confirmada pelo assistente. Descartar apagaria dado da pessoa sem aviso, e a recusa aparece na conferência, antes de migrar.
+- **Fonte**: retorno do agente `g114-libs`; 1.167 testes verdes na última rodada.
+
+### 12.20 (23/12 04:47): de quem é o problema de um subcampo
+
+- **Questão**: o `process` prendia todo problema de subcampo ao id do grupo. A chave ruim de um subcampo marcava a chave do grupo, dois subcampos com o mesmo defeito geravam a mesma chave de problema, e o painel contornava com uma lista de códigos só para o grupo.
+- **Opções**:
+  1. Manter e contornar no painel: o aviso fica no cartão, e a chave de problema se repete.
+  2. Códigos próprios para a chave do subcampo: separa do grupo, mas a chave continua repetida entre subcampos.
+  3. O problema leva o id do subcampo, como o de um campo leva o dele, e o painel olha o grupo e os subcampos.
+- **Escolhida**: 3, nas regras do `process` e no painel, com o contorno retirado.
+- **Por quê**: segue o contrato que o `ValidationIssue` descreve (o `itemId` identifica o item do bloco), e o aviso aparece no controle que a pessoa precisa corrigir.
+- **Fonte**: `StepFieldRules.java`, `DataRules.java`, `ValidationIssue.java`, `form-builder/field-identity-settings.tsx`.
+
+### 12.20 (23/12 04:50): decisões do agente do preenchimento e da leitura
+
+- **Caixa de marcação sem toque na linha**. Opções: 1) não enviar; 2) enviar `false`. **Escolhida**: 2, para os dados e o envio terem uma leitura só (ADR 0041). O contrato aceita as duas formas.
+- **Número da linha na mensagem**. **Escolhida**: o erro na tela usa a posição que a pessoa vê, e o histórico usa a ordem das linhas enviadas, porque o servidor só conhece essas. Opções não registradas na fonte.
+- **Quando o erro aparece no subcampo**. **Escolhida**: só depois da primeira tentativa de enviar, e daí acompanha a digitação, para não acusar antes da hora. Opções não registradas na fonte.
+- **Subcampo ilegível**. Opções: 1) tirar só o subcampo; 2) recusar o campo inteiro. **Escolhida**: 2 no que vem da API da tarefa, a mesma regra estrita dos outros campos; 1 no desenho em edição, que pode estar incompleto.
+- **Linha vazia nos dados da execução**: não conta como linha; a leitura exige ao menos um valor.
+- **Controles simples da simulação**. Opções: 1) unificar com os da tarefa; 2) manter os da simulação e compartilhar só o grupo. **Escolhida**: 2, porque o rótulo, a primeira opção da escolha e a ajuda são diferentes, e unificar mudaria uma tela que ninguém pediu para mudar.
+- **Fonte**: retorno do agente `g114-forms`; 482 testes verdes e cobertura de 99,68% das linhas e 97,1% dos ramos nos arquivos do grupo.
+
+### 12.21 (23/12 05:03): o que fazer com os achados da revisão
+
+- **Rótulos dos subcampos nos dados do cartão (grave)**. O `run` guarda a linha pela chave sugerida do subcampo, e o cartão procurava a chave escrita ou o id: mostraria "nome: Ana", com a data sem formato e fora de ordem. Opções: 1) gravar a chave sugerida no desenho ao publicar; 2) calcular no cartão a mesma chave, com a função que o construtor já usa. **Escolhida**: 2, com a `subfieldKeys` em `shared/process/field-keys.ts`, ao lado da `fieldKeys`, que segue a mesma regra. A 1 mudaria o desenho publicado por causa de uma tela.
+- **Tamanho do texto na linha (médio)**. O ADR 0041 calcula o teto do grupo com 200 caracteres por texto, e nada cobrava esse limite: 500 textos longos passariam do item de 400 KB do DynamoDB. Opções: 1) teto em bytes para o grupo inteiro, que a pessoa não tem como prever; 2) teto de 200 caracteres por texto do subcampo, com a mensagem na linha; 3) só cortar no controle, que perderia o fim de um texto colado sem avisar. **Escolhida**: 2, no `GroupRows` (que o `task`, o interpretador, a simulação e a intervenção usam) e no painel. A opção da escolha fica de fora, porque quem a escreve é o autor do desenho.
+- **Tamanho dos outros campos**. O texto longo e a lista já não tinham teto de caracteres antes desta entrega, e o total das etapas da execução também não. **Escolhida**: não mudar aqui e levar ao relato final, porque um teto novo recusaria valor que hoje passa. Opções não registradas na fonte.
+- **Simulação sem erro na linha (médio)**. Opções: 1) mostrar só a recusa do servidor, que numera as linhas enviadas e pode apontar a linha errada; 2) conferir os grupos no painel antes de enviar e mostrar o erro na linha, como a tarefa faz. **Escolhida**: 2, só para os grupos; os campos simples seguem conferidos pelo servidor.
+- **Remoção repetida sem anúncio (baixo)**: tirar duas vezes a mesma posição repetia o texto, e o leitor de tela não o lia de novo. **Escolhida**: o mesmo contador que o construtor já usa no anúncio dele.
+- **Confirmação de incidente com grupo sem teste no interpretador (baixo)**: caso novo no `InterpreterWorkflowIncidentsTest`, com uma linha recusada e uma aceita.
+- **Fonte**: retornos dos agentes `review-114-backend` e `review-114-panel`, somente leitura; `RunCompiler.java`, `GroupRows.java` e `quadro/details/process-data.ts`, conferidos pelo assistente.
+
+### 12.21 (23/12 05:18): validação depois da revisão e arquivos entre a #114 e a #115
+
+- **Questão**: com os achados corrigidos, o que rodar antes dos commits, e quando levar a #115 para cima da #114.
+- **Opções**: 1) a esteira inteira já aqui e a #115 só depois do merge; 2) os testes dos arquivos mudados, os commits, e a #115 em cima deles, com a esteira inteira uma vez, depois do rebase sobre a `main`.
+- **Escolhida**: 2. Os testes do `process-graph` e do interpretador, a conferência de tipos e 1610 testes do painel passaram; a ordem de alguns imports foi corrigida pelo Biome. A esteira antes do rebase validaria uma base que muda no mesmo dia.
+- **Fonte**: saída da validação das 05:17; rules `agent-orchestration` e `local-ci-first`.
