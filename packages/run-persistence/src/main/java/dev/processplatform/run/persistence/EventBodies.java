@@ -325,7 +325,7 @@ final class EventBodies {
           rules.types()));
       field.check().ifPresent(check -> entry.putObject("check")
           .put("connectionId", check.connectionId()).put("path", check.path())
-          .put("message", check.message())
+          .put(MESSAGE, check.message())
           .put("whenUnavailable", check.whenUnavailable()));
       field.key().ifPresent(key -> entry.put("key", key));
       field.visibleWhen().ifPresent(rule -> entry.put("visibleWhen", rule));
