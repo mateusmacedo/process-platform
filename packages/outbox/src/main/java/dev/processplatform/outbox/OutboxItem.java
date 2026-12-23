@@ -92,6 +92,8 @@ public final class OutboxItem {
       item.put(AUTOMATION_ID, text(event.automationId()));
     }
     item.put(EXPIRES_AT, ItemAttributes.epochSeconds(expiresAt));
+    TraceParent.current().ifPresent(
+        traceparent -> item.put(TraceParent.FIELD, text(traceparent)));
     ChangeLog.write(item, workspaceId, event, recordedAt, change);
     return item;
   }
@@ -110,6 +112,15 @@ public final class OutboxItem {
     }
     return LogContext.ofMessage(stringOf(item, WORKSPACE_ID),
         stringOf(item, CORRELATION_ID), body);
+  }
+
+  static String typeOf(Map<String, AttributeValue> item) {
+    return stringOf(item, TYPE);
+  }
+
+  /** O {@code traceparent} de quem gravou o item, quando havia trace. */
+  static Optional<String> traceparentOf(Map<String, AttributeValue> item) {
+    return textOf(item, TraceParent.FIELD);
   }
 
   private static String stringOf(Map<String, AttributeValue> item,

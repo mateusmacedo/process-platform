@@ -21,6 +21,7 @@ dependencies {
   api 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb'
   api 'io.smallrye.reactive:mutiny'
   implementation 'io.quarkus:quarkus-arc'
+  implementation 'io.opentelemetry:opentelemetry-api'
   implementation 'com.fasterxml.jackson.core:jackson-databind'
   implementation 'com.networknt:json-schema-validator:2.0.8'
   compileOnly 'software.amazon.awssdk:eventbridge'
@@ -29,6 +30,7 @@ dependencies {
   testImplementation 'software.amazon.awssdk:eventbridge'
   testImplementation 'com.amazonaws:aws-lambda-java-core'
   testImplementation 'org.mockito:mockito-core'
+  testImplementation testFixtures(project(':tracing'))
 }
 
 // WHY: os esquemas das mensagens moram em packages/contracts, a fonte única

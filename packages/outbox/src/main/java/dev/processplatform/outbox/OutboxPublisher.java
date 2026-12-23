@@ -68,11 +68,11 @@ public class OutboxPublisher {
     if (event.isEmpty()) {
       return reject(key, "unknown", "unknown", List.of(MALFORMED));
     }
-    return publishEvent(key, event.get());
+    return publishEvent(key, event.get(), OutboxItem.traceparentOf(item));
   }
 
   private Uni<Publication> publishEvent(Map<String, AttributeValue> key,
-      OutboxEvent event) {
+      OutboxEvent event, Optional<String> traceparent) {
     Optional<ObjectNode> message = event.message();
     if (message.isEmpty()) {
       return reject(key, event.eventId(), event.type(),
@@ -82,6 +82,8 @@ public class OutboxPublisher {
     if (!refusals.isEmpty()) {
       return reject(key, event.eventId(), event.type(), refusals);
     }
+    traceparent.filter(TraceParent::isValid)
+        .ifPresent(value -> message.get().put(TraceParent.FIELD, value));
     return put(event, message.get())
         .flatMap(sent -> settle(key, sentUpdate(key)))
         .replaceWith(Publication.PUBLISHED);

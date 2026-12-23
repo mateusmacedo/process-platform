@@ -153,7 +153,7 @@ class HandlersTest {
     return JSON.readTree(output.toByteArray());
   }
 
-  private static ObjectNode streamRecordOf(String sequence, String eventName,
+  static ObjectNode streamRecordOf(String sequence, String eventName,
       Map<String, AttributeValue> item) {
     ObjectNode streamRecord = JSON.createObjectNode();
     streamRecord.put("eventName", eventName);

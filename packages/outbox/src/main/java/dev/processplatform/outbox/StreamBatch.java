@@ -65,17 +65,26 @@ public final class StreamBatch {
 
   /** Aplica o registro com as chaves de correlação dele no MDC. */
   private Optional<String> failureWithContext(StreamRecord change) {
-    try (LogContext scope = LogContext
-        .open(LogContext.ofStreamImage(change.newImage(), json))) {
-      return failureOf(change);
+    try (MessageSpan span = spanOf(change);
+        LogContext scope = LogContext
+            .open(LogContext.ofStreamImage(change.newImage(), json))) {
+      return failureOf(change, span);
     }
   }
 
-  private Optional<String> failureOf(StreamRecord change) {
+  private MessageSpan spanOf(StreamRecord change) {
+    return changes.tracedType(change)
+        .map(type -> MessageSpan.process(type,
+            change.text(TraceParent.FIELD)))
+        .orElseGet(MessageSpan::none);
+  }
+
+  private Optional<String> failureOf(StreamRecord change, MessageSpan span) {
     try {
       changes.apply(change).await().atMost(RECORD_TIMEOUT);
       return Optional.empty();
     } catch (RuntimeException failure) {
+      span.failed(failure);
       LOG.warnf(failure,
           "Stream record failed; the batch resumes from it"
               + " sequenceNumber=%s eventName=%s",
