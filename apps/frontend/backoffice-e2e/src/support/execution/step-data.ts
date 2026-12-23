@@ -177,6 +177,20 @@ export function saveStepData({
 export interface DecidedDataParams extends DecisionData {
   readonly world: ExecutionWorld;
   readonly run: RunRecord;
+  /** Os ids dos campos que a decisão levou sem a conferência na API. */
+  readonly uncheckedFields?: readonly string[];
+}
+
+/** As chaves dos campos sem conferência; a etapa sem nenhum não leva a lista. */
+function uncheckedKeysOf({
+  task,
+  uncheckedFields = [],
+}: DecidedDataParams): Pick<StepDataRecord, 'uncheckedFields'> {
+  if (uncheckedFields.length === 0) {
+    return {};
+  }
+  const keys = fieldDataKeys(task.fields);
+  return { uncheckedFields: uncheckedFields.map((id) => keys.get(id) ?? id) };
 }
 
 /** Os dados da etapa decidida, como o interpretador os guarda: os valores, a saída escolhida e a observação. */
@@ -194,6 +208,7 @@ export function keepDecidedData(params: DecidedDataParams): RunRecord {
       exit: chosenExitName({ task, asked }),
       note: asked.note,
       inputs: {},
+      ...uncheckedKeysOf(params),
     },
   });
 }

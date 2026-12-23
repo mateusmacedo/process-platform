@@ -1,3 +1,4 @@
+import { checkField, fieldCheckAskedOf } from '../execution/field-checks';
 import type {
   AssigneeRecord,
   DecisionRecord,
@@ -45,6 +46,9 @@ function decisionView(decision: DecisionRecord): JsonObject {
     exception: decision.exception,
     decidedBy: decision.decidedBy,
     decidedAt: decision.decidedAt,
+    ...(decision.uncheckedFields === undefined
+      ? {}
+      : { uncheckedFields: [...decision.uncheckedFields] }),
   };
 }
 
@@ -210,6 +214,19 @@ function decide({ world, params, body }: TaskRequest): ServiceAnswer {
   };
 }
 
+/** Confere o valor de um campo na API do workspace: `200` com o veredito, inclusive a recusa. */
+function checkFieldValue({ world, params, body }: TaskRequest): ServiceAnswer {
+  const { caller } = world;
+  requirePermission(caller, COMPLETE_TASKS);
+  const verdict = checkField({
+    world,
+    taskId: params.taskId,
+    asked: fieldCheckAskedOf(body),
+    by: caller,
+  });
+  return { status: OK, body: { ...verdict } };
+}
+
 /** Envia um arquivo de um campo da tarefa: `201` com o que a decisão vai citar. */
 function sendFile({ world, params, body }: TaskRequest): ServiceAnswer {
   const { caller } = world;
@@ -257,6 +274,7 @@ export const TASK_HANDLERS: ServiceHandlers<ExecutionWorld> = {
   'post /tasks/{taskId}/claims': claim,
   'delete /tasks/{taskId}/claims/current': release,
   'post /tasks/{taskId}/decisions': decide,
+  'post /tasks/{taskId}/field-checks': checkFieldValue,
   'post /tasks/{taskId}/files': sendFile,
   'get /tasks/{taskId}/files/{fileId}/content': downloadFile,
 };

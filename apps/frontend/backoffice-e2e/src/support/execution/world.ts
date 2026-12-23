@@ -2,6 +2,7 @@ import type { RunReservation } from '../board-service/execution-port';
 import type { BoardWorld } from '../board-service/world';
 import type { ProcessWorld } from '../process-service/world';
 import { notFound } from '../service-refusal';
+import { FieldApi } from './field-checks';
 import type {
   IncidentRecord,
   JsonObject,
@@ -65,6 +66,9 @@ export class ExecutionWorld {
   private holding = false;
   private pausesHeld = false;
   private sequence = 0;
+
+  /** A API que o workspace ligou aos campos com conferência. */
+  readonly fieldApi = new FieldApi();
 
   constructor({ workspaceId, board, processes, caller }: ExecutionWorldParams) {
     this.workspaceId = workspaceId;

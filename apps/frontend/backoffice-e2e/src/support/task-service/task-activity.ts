@@ -1,4 +1,8 @@
-import type { JsonObject, TaskRecord } from '../execution/records';
+import type {
+  DecisionRecord,
+  JsonObject,
+  TaskRecord,
+} from '../execution/records';
 
 const SYSTEM_ACTOR = 'system';
 
@@ -7,6 +11,14 @@ interface ActivityFact {
   readonly type: string;
   readonly actor: string;
   readonly occurredAt: string;
+  readonly body?: JsonObject;
+}
+
+/** O fato da decisão diz quais campos ficaram sem conferência; sem nenhum, não leva a chave. */
+function decidedBodyOf({ uncheckedFields }: DecisionRecord): JsonObject {
+  return uncheckedFields === undefined
+    ? {}
+    : { uncheckedFields: [...uncheckedFields] };
 }
 
 function factsOf(task: TaskRecord): ActivityFact[] {
@@ -32,6 +44,7 @@ function factsOf(task: TaskRecord): ActivityFact[] {
       type: 'task.decided.v1',
       actor: task.decision.decidedBy,
       occurredAt: task.decision.decidedAt,
+      body: decidedBodyOf(task.decision),
     });
   }
   return facts;
@@ -51,7 +64,7 @@ export function taskActivityOf(task: TaskRecord): JsonObject[] {
       occurredAt: fact.occurredAt,
       actor: fact.actor,
       correlationId: task.runId,
-      body: {},
+      body: fact.body ?? {},
     });
   }
   return entries;
