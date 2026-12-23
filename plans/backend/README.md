@@ -96,15 +96,15 @@ Trabalho sem entrega numerada (milestone do tema; até 21/12/2026, a `Transversa
 | 11 (corte) | 21/12  | 23/12             | 13         |
 | 08 (corte) | 26/12  | 16/12 (concluída) | 13         |
 
-**Cronograma dos formulários dinâmicos** (22/12/2026): cinco entregas pequenas, uma por sessão, cada uma com milestone, issue, plano, relatório, worktree e PR próprios (pedido do mantenedor, para não acumular tudo numa entrega nem perder contexto).
+**Cronograma dos formulários dinâmicos** (22/12/2026): uma entrega, a 12, com uma milestone, um plano e um relatório, em cinco partes. Cada parte tem issue, worktree, branch e PR próprios, para o trabalho entrar na `main` aos poucos.
 
-| Entrega | Início | Fim previsto | Estimativa |
-| ------- | ------ | ------------ | ---------- |
-| 12      | 22/12  | 24/12        | 8          |
-| 13      | -      | 27/12        | 13         |
-| 14      | -      | 30/12        | 13         |
-| 15      | -      | 02/01        | 13         |
-| 16      | -      | 05/01        | 13         |
+| Parte                            | Início | Fim previsto | Estimativa |
+| -------------------------------- | ------ | ------------ | ---------- |
+| 1. Construtor visual (#112)      | 22/12  | 24/12        | 8          |
+| 2. Campos condicionais (#113)    | 22/12  | 27/12        | 13         |
+| 3. Campos repetíveis (#114)      | -      | 30/12        | 13         |
+| 4. Arquivos no formulário (#115) | -      | 02/01        | 13         |
+| 5. Validação por API (#116)      | -      | 05/01        | 13         |
 
 ## Decisões tomadas
 
