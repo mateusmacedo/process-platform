@@ -51,6 +51,7 @@ packages/contracts/
   activities/<nome>.v<n>.json              uma entrada por atividade e versão, imutável
   conformance/expression-cases.json        os casos de conformidade do dialeto de expressões
   conformance/file-types.json              o catálogo dos arquivos que um campo do formulário aceita
+  conformance/field-check-cases.json       os casos da conferência de um campo por API: caminho, valor e status
   src/check-contracts.ts                   a conferência do target validate: o relatório e a entrada
   src/contract-sources.ts                  a leitura dos esquemas, dos exemplos e do catálogo
   src/schema-check.ts                      o nome, a identidade e a compilação de cada esquema

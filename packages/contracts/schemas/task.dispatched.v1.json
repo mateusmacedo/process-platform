@@ -334,6 +334,40 @@
                   }
                 }
               },
+              "check": {
+                "description": "Conferência do valor do campo por API (ADR 0054); só no campo text de primeiro nível. Sem ela, o campo não é conferido.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "connectionId",
+                  "path",
+                  "message",
+                  "whenUnavailable"
+                ],
+                "properties": {
+                  "connectionId": {
+                    "description": "Conexão HTTP do workspace chamada na conferência.",
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "path": {
+                    "description": "Caminho relativo à conexão, com {valor} onde o valor do campo entra.",
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^/.*\\{valor\\}"
+                  },
+                  "message": {
+                    "description": "O que a pessoa vê quando a API recusa o valor.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "whenUnavailable": {
+                    "description": "Sem resposta da API, allow conclui e registra que o campo não foi conferido; block não conclui.",
+                    "enum": ["allow", "block"]
+                  }
+                }
+              },
               "visibleWhen": {
                 "description": "Regra de exibição do campo, uma expressão CEL sobre as respostas dos campos anteriores do mesmo formulário (ADR 0019): o campo aparece só quando ela resulta em verdadeiro. O campo oculto não é cobrado, e o valor dele é descartado. Sem ela, o campo aparece sempre.",
                 "type": "string",
@@ -386,6 +420,21 @@
                   "required": ["file"],
                   "properties": {
                     "file": {}
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "check": {}
+                  },
+                  "required": ["check"]
+                },
+                "then": {
+                  "properties": {
+                    "type": {
+                      "const": "text"
+                    }
                   }
                 }
               }

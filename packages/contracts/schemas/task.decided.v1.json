@@ -120,6 +120,17 @@
           },
           "uniqueItems": true
         },
+        "uncheckedFields": {
+          "description": "Ids dos campos com conferência que passaram sem resposta da API, na ordem do formulário (ADR 0054); ausente quando todos foram conferidos.",
+          "type": "array",
+          "items": {
+            "description": "Id do campo.",
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
         "values": {
           "description": "Valores preenchidos, pelo id do campo da etapa: texto, número ou verdadeiro e falso; no campo de lista, a lista dos itens, cada um texto ou número, até 100; no grupo, a lista das linhas, até 50, cada uma um objeto com os valores pelo id do subcampo (ADR 0041); no campo de arquivo, a referência do arquivo (ADR 0053); nulo quando o campo recusa o valor. Outro objeto e lista dentro de lista não são valores.",
           "type": "object",

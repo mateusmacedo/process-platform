@@ -1,0 +1,279 @@
+{
+  "description": "Casos de conformidade da conferência de um campo por API (ADR 0054). O serviço process e o painel conferem os caminhos (paths); o activity-worker confere também a codificação do valor (requests) e o veredito de cada status (verdicts). Em paths, valid diz se o desenho aceita o caminho: até 200 caracteres, começa com \"/\", tem exatamente um {valor}, que ocupa um segmento inteiro ou o valor inteiro de um parâmetro, e não tem \"..\", \"%\", segmento vazio, host nem fragmento. Em requests, target é o que vai para a API, com o valor codificado, e null quer dizer que o valor é recusado sem chamada. Em verdicts, accepted, refused e unavailable são aceito, recusado e indisponível.",
+  "paths": [
+    {
+      "path": "/cnpj/v1/{valor}",
+      "valid": true
+    },
+    {
+      "path": "/{valor}",
+      "valid": true
+    },
+    {
+      "path": "/pedidos/{valor}/situacao",
+      "valid": true
+    },
+    {
+      "path": "/busca?documento={valor}",
+      "valid": true
+    },
+    {
+      "path": "/busca?tipo=pj&documento={valor}&limite=1",
+      "valid": true
+    },
+    {
+      "path": "/clientes/{valor}?campos=nome,situacao",
+      "valid": true
+    },
+    {
+      "path": "cnpj/{valor}",
+      "valid": false
+    },
+    {
+      "path": "/cnpj",
+      "valid": false
+    },
+    {
+      "path": "/{valor}/{valor}",
+      "valid": false
+    },
+    {
+      "path": "/cnpj-{valor}",
+      "valid": false
+    },
+    {
+      "path": "/busca?q=doc:{valor}",
+      "valid": false
+    },
+    {
+      "path": "/busca?{valor}=1",
+      "valid": false
+    },
+    {
+      "path": "/busca?={valor}",
+      "valid": false
+    },
+    {
+      "path": "//outro.example.com/{valor}",
+      "valid": false
+    },
+    {
+      "path": "https://outro.example.com/{valor}",
+      "valid": false
+    },
+    {
+      "path": "/a//b/{valor}",
+      "valid": false
+    },
+    {
+      "path": "/../{valor}",
+      "valid": false
+    },
+    {
+      "path": "/a/..;/{valor}",
+      "valid": false
+    },
+    {
+      "path": "/%2e%2e/{valor}",
+      "valid": false
+    },
+    {
+      "path": "/cnpj/{valor}#fim",
+      "valid": false
+    },
+    {
+      "path": "/a\\b/{valor}",
+      "valid": false
+    },
+    {
+      "path": "/cnpj /{valor}",
+      "valid": false
+    },
+    {
+      "path": "/{outro}/{valor}",
+      "valid": false
+    },
+    {
+      "path": "/busca?a=1?b={valor}",
+      "valid": false
+    },
+    {
+      "path": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/{valor}",
+      "valid": true
+    },
+    {
+      "path": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/{valor}",
+      "valid": false
+    },
+    {
+      "path": "",
+      "valid": false
+    }
+  ],
+  "requests": [
+    {
+      "path": "/cnpj/v1/{valor}",
+      "value": "12345678000190",
+      "target": "/cnpj/v1/12345678000190"
+    },
+    {
+      "path": "/cnpj/v1/{valor}",
+      "value": "12.345.678/0001-90",
+      "target": "/cnpj/v1/12.345.678%2F0001-90"
+    },
+    {
+      "path": "/busca?documento={valor}",
+      "value": "a b&c=d",
+      "target": "/busca?documento=a%20b%26c%3Dd"
+    },
+    {
+      "path": "/busca?documento={valor}",
+      "value": "São João + 1",
+      "target": "/busca?documento=S%C3%A3o%20Jo%C3%A3o%20%2B%201"
+    },
+    {
+      "path": "/cnpj/v1/{valor}",
+      "value": "?x=1#y",
+      "target": "/cnpj/v1/%3Fx%3D1%23y"
+    },
+    {
+      "path": "/cnpj/v1/{valor}",
+      "value": "%2e",
+      "target": "/cnpj/v1/%252e"
+    },
+    {
+      "path": "/cnpj/v1/{valor}",
+      "value": "..",
+      "target": null
+    },
+    {
+      "path": "/cnpj/v1/{valor}",
+      "value": "../segredo",
+      "target": null
+    },
+    {
+      "path": "/cnpj/v1/{valor}",
+      "value": ".",
+      "target": null
+    },
+    {
+      "path": "/cnpj/v1/{valor}",
+      "value": "12\n34",
+      "target": null
+    },
+    {
+      "path": "/busca?documento={valor}",
+      "value": "a..b",
+      "target": null
+    },
+    {
+      "path": "/cnpj/v1/{valor}",
+      "value": "%2e%2e",
+      "target": null
+    },
+    {
+      "path": "/cnpj/v1/{valor}",
+      "value": "100%",
+      "target": "/cnpj/v1/100%25"
+    },
+    {
+      "path": "/clientes/{valor}",
+      "value": "/",
+      "target": null
+    },
+    {
+      "path": "/clientes/{valor}",
+      "value": "/123",
+      "target": null
+    },
+    {
+      "path": "/clientes/{valor}",
+      "value": "123/",
+      "target": null
+    },
+    {
+      "path": "/clientes/{valor}",
+      "value": "1//2",
+      "target": null
+    },
+    {
+      "path": "/busca?site={valor}",
+      "value": "https://a.example.com/",
+      "target": "/busca?site=https%3A%2F%2Fa.example.com%2F"
+    }
+  ],
+  "verdicts": [
+    {
+      "status": 200,
+      "result": "accepted"
+    },
+    {
+      "status": 204,
+      "result": "accepted"
+    },
+    {
+      "status": 299,
+      "result": "accepted"
+    },
+    {
+      "status": 400,
+      "result": "refused"
+    },
+    {
+      "status": 404,
+      "result": "refused"
+    },
+    {
+      "status": 410,
+      "result": "refused"
+    },
+    {
+      "status": 422,
+      "result": "refused"
+    },
+    {
+      "status": 301,
+      "result": "unavailable"
+    },
+    {
+      "status": 302,
+      "result": "unavailable"
+    },
+    {
+      "status": 304,
+      "result": "unavailable"
+    },
+    {
+      "status": 401,
+      "result": "unavailable"
+    },
+    {
+      "status": 403,
+      "result": "unavailable"
+    },
+    {
+      "status": 405,
+      "result": "unavailable"
+    },
+    {
+      "status": 408,
+      "result": "unavailable"
+    },
+    {
+      "status": 409,
+      "result": "unavailable"
+    },
+    {
+      "status": 429,
+      "result": "unavailable"
+    },
+    {
+      "status": 500,
+      "result": "unavailable"
+    },
+    {
+      "status": 503,
+      "result": "unavailable"
+    }
+  ]
+}
