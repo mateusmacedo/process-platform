@@ -22,8 +22,8 @@ public record FileContent(byte[] bytes) {
 
   @Override
   public boolean equals(Object other) {
-    return other instanceof FileContent content
-        && Arrays.equals(bytes, content.bytes);
+    return other instanceof FileContent(byte[] otherBytes)
+        && Arrays.equals(bytes, otherBytes);
   }
 
   @Override
