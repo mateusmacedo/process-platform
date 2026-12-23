@@ -11,11 +11,11 @@ A `opentelemetry-api` 1.62.0, fixada pelo Quarkus 3.40, tem a falha GHSA-ccrj-gw
 
 ## Decisão
 
-- **Bibliotecas**: o SDK oficial de Go no BFF e a extensão `quarkus-opentelemetry`, na versão do BOM, nas APIs Java. Só entrypoints e adaptadores a conhecem; os núcleos não a importam.
+- **Bibliotecas**: o SDK oficial de Go no BFF e na API da conferência de campo do `activity-worker` ([ADR 0054](./0054-conferencia-de-campo-por-api-externa.md)), e a extensão `quarkus-opentelemetry`, na versão do BOM, nas APIs Java. Só entrypoints e adaptadores a conhecem; os núcleos não a importam.
 - **Java em lib**: `packages/tracing` guarda a configuração comum. Uma API entra no tracing quando a acrescenta ao `build.gradle`.
 - **Só `tracecontext`**, sem `baggage`. O `tracestate` é descartado.
 - **Borda**: o BFF não aceita contexto do navegador. As APIs continuam o trace de quem as chama, menos nas rotas chamadas de fora da plataforma (`processplatform.tracing.untrusted-paths`, hoje a entrada de eventos do `integration`), que abrem um trace novo.
-- **Saída para terceiro**: o cliente do webhook não propaga contexto (`TracingPolicy.IGNORE`).
+- **Saída para terceiro**: o cliente do webhook não propaga contexto (`TracingPolicy.IGNORE`), nem o conector HTTP do `activity-worker`, que usa um cliente sem instrumentação.
 - **Envio em lote** por OTLP sobre HTTP, com a fila descarregada no desligamento do container.
 - **Desligado por padrão**: o endereço vem de `observability/otlp/endpoint` no SSM, opcional. Sem ele, o BFF não monta nada e o SDK do Quarkus nasce desligado.
 - **Amostragem**: no BFF, só o pedido atendido começa um trace; a chamada fora dele sai não amostrada, e o serviço chamado segue a decisão.
