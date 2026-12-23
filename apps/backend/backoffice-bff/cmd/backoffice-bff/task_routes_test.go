@@ -64,6 +64,24 @@ func TestTaskRoutesLevamAsRotasDaListaSemOPrefixo(t *testing.T) {
 	}
 }
 
+func TestTaskRoutesEntregamOArquivoComOsCabecalhosDoDownload(t *testing.T) {
+	file := binaryFile(500 << 10)
+	task, _ := fakeBoard(t, http.StatusOK, downloadHeader(), file)
+	request := signedIn(httptest.NewRequest(http.MethodGet, "/panel-api/v1/workspaces/ws-1/tasks/r-1.t-1/files/f-1/content", nil))
+
+	response := serveThrough(taskRoutesFor(task.URL, task.Client()), &stubRelay{}, &stubProvider{}, request)
+
+	body, _ := io.ReadAll(response.Body)
+	if response.StatusCode != http.StatusOK || !slices.Equal(body, file) {
+		t.Fatalf("esperava o arquivo inteiro, recebido %d com %d bytes", response.StatusCode, len(body))
+	}
+	for name := range downloadHeader() {
+		if response.Header.Get(name) != downloadHeader().Get(name) {
+			t.Errorf("o cabeçalho %s deveria chegar ao painel, recebido %q", name, response.Header.Get(name))
+		}
+	}
+}
+
 func TestTaskRoutesRepassamOsFiltrosDaListaSemMexer(t *testing.T) {
 	service := &stubRelay{reply: relay.Reply{Status: http.StatusOK}}
 	request := signedIn(httptest.NewRequest(http.MethodGet, "/panel-api/v1/workspaces/ws-1/tasks?state=open&boardId=b-1&cursor=c%2F1", nil))
@@ -270,17 +288,21 @@ func TestTaskRoutesRepassamOErroDoTaskComoVeio(t *testing.T) {
 }
 
 func TestTaskRoutesRecusamCorpoAcimaDoTeto(t *testing.T) {
-	service := &stubRelay{}
-	body := strings.Repeat("a", taskMaxRequestBytes+1)
+	for _, operation := range []string{"decisions", "files"} {
+		t.Run(operation, func(t *testing.T) {
+			service := &stubRelay{}
+			body := strings.Repeat("a", taskMaxRequestBytes+1)
 
-	response := taskThrough(service, writingFromPanel(httptest.NewRequest(http.MethodPost,
-		"/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/decisions", strings.NewReader(body))))
+			response := taskThrough(service, writingFromPanel(httptest.NewRequest(http.MethodPost,
+				"/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/"+operation, strings.NewReader(body))))
 
-	if response.StatusCode != http.StatusRequestEntityTooLarge || errorCode(t, response) != "payload_too_large" {
-		t.Fatalf("esperava 413 payload_too_large, recebido %d", response.StatusCode)
-	}
-	if len(service.calls) != 0 {
-		t.Fatal("corpo grande demais não deveria chegar ao task")
+			if response.StatusCode != http.StatusRequestEntityTooLarge || errorCode(t, response) != "payload_too_large" {
+				t.Fatalf("esperava 413 payload_too_large, recebido %d", response.StatusCode)
+			}
+			if len(service.calls) != 0 {
+				t.Fatal("corpo grande demais não deveria chegar ao task")
+			}
+		})
 	}
 }
 
