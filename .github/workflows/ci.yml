@@ -1,14 +1,14 @@
 name: CI
 
-# WHY: o PR nasce em rascunho e a esteira só roda quando ele fica pronto
-# (rule local-ci-first): antes disso, a análise local do Sonar usa o número do
-# PR, e a esteira passa de primeira. O ready_for_review dispara a execução.
+# WHY: a esteira roda já no rascunho, a cada push, e é ela que valida a entrega
+# (rule local-ci-first). O ready_for_review fica de fora porque o commit é o
+# mesmo e os checks dele já valem para o merge.
 on:
   push:
     branches:
       - main
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -29,7 +29,6 @@ env:
 jobs:
   format:
     name: Format
-    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -76,7 +75,6 @@ jobs:
 
   checks:
     name: Checks
-    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -105,11 +103,11 @@ jobs:
         timeout-minutes: 10
         run: pnpm exec nx sync:check
 
-      # NOTE: nível rápido, só o afetado e sem coverage; o completo e o
-      # `spotlessCheck` rodam no release.yml (o `build` do core Java já roda o
-      # `check`). O Nx pula os projetos sem `fmt` e `validate`.
-      - name: Lint, typecheck, test, build, fmt e validate
-        run: pnpm exec nx affected -t lint typecheck test build fmt validate --parallel=3
+      # NOTE: nível rápido, só o afetado e sem coverage; o completo roda no
+      # release.yml. O Nx pula os projetos sem `fmt`, `validate` e
+      # `spotlessCheck` (este só existe nos projetos Java).
+      - name: Lint, typecheck, test, build, fmt, validate e spotless
+        run: pnpm exec nx affected -t lint typecheck test build fmt validate spotlessCheck --parallel=3
 
       # NOTE: Self-Healing CI do Nx Cloud; roda mesmo quando os passos acima
       # falham (é quando há o que corrigir) e sai sem efeito se nada qualifica.
@@ -119,7 +117,6 @@ jobs:
 
   e2e:
     name: E2E
-    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

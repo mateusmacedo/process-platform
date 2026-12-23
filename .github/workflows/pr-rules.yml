@@ -16,7 +16,6 @@ on:
       - demilestoned
       - assigned
       - unassigned
-      - ready_for_review
 
 concurrency:
   group: pr-rules-${{ github.event.pull_request.number }}
@@ -40,10 +39,9 @@ jobs:
     name: PR rules
     needs: labels
     # WHY: o check roda mesmo se a etapa de labels falhar; um job pulado conta
-    # como aprovado para o ruleset e esconderia o PR incompleto. O rascunho fica
-    # de fora, porque não pode ser mesclado e o ready_for_review roda o check
-    # de novo (rule local-ci-first).
-    if: ${{ !cancelled() && !github.event.pull_request.draft }}
+    # como aprovado para o ruleset e esconderia o PR incompleto. Roda também no
+    # rascunho (rule local-ci-first).
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

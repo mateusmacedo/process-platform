@@ -21,8 +21,8 @@ pre-commit:
         terraform fmt {staged_files}
       stage_fixed: true
     # NOTE: sem Spotless (Java) aqui: 2 a 8 s com o daemon do Gradle quente, mas
-    # 22 a 26 s com a JVM fria. Ele roda no `build` do core (PR) e no release;
-    # para corrigir à mão: `./gradlew spotlessApply`.
+    # 22 a 26 s com a JVM fria. Ele roda no `Checks` do PR e no release; para
+    # corrigir à mão: `./gradlew spotlessApply`.
 
 commit-msg:
   commands:
@@ -32,6 +32,7 @@ commit-msg:
 pre-push:
   commands:
     affected:
-      # WHY: nível rápido, sem build nem e2e e só 2 em paralelo para não saturar
-      # a máquina. O `test` de Go e Java entra aqui; o `lint`, onde o projeto o tem.
-      run: pnpm exec nx affected -t lint typecheck test --base=origin/main --parallel=2
+      # WHY: sem `test`, build nem e2e, que rodam na esteira do PR desde o
+      # rascunho (rule local-ci-first); só 2 em paralelo para não saturar a
+      # máquina.
+      run: pnpm exec nx affected -t lint typecheck --base=origin/main --parallel=2

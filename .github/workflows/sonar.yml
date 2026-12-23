@@ -6,13 +6,12 @@ name: SonarQube
 # análise é completa e confere as metas gerais do projeto.
 # WHY: sem filtro de caminho, porque um check obrigatório que não roda deixa o
 # PR esperando para sempre.
-# WHY: o PR nasce em rascunho e a esteira só roda quando ele fica pronto
-# (rule local-ci-first): antes disso, a análise local do Sonar usa o número do
-# PR, e a esteira passa de primeira. O ready_for_review dispara a execução.
+# WHY: roda já no rascunho, a cada push (rule local-ci-first). O
+# ready_for_review fica de fora porque o commit é o mesmo e já foi analisado.
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened]
   push:
     branches: [main]
   schedule:
@@ -38,7 +37,7 @@ jobs:
     name: Análise
     # WHY: o PR vindo de fork não recebe o SONAR_TOKEN, e o scan falharia sem
     # ele.
-    if: (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !github.event.pull_request.draft
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -151,6 +150,15 @@ jobs:
             -Dsonar.go.coverage.reportPaths=${{ steps.paths.outputs.go-reports }}
             -Dsonar.qualitygate.wait=true
             -Dsonar.qualitygate.timeout=600
+      # WHY: o quality gate aprova um PR com achado de nota A; a meta é nenhum
+      # achado aberto e nenhum hotspot a revisar (rule local-ci-first).
+      - name: Metas do PR
+        if: github.event_name == 'pull_request'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash tools/sonar/check-pull-request.sh "${PR_NUMBER}" "${HEAD_SHA}"
       # NOTE: o gate do PR olha só o código novo; na main a conferência cobre o
       # projeto inteiro (notas, cobertura e duplicação) e o commit analisado.
       - name: Metas do projeto na main
