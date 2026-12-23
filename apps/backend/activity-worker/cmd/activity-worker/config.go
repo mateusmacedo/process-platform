@@ -114,8 +114,8 @@ func logLevelFrom(lookup lookupFunc) (slog.Level, error) {
 // o conector HTTP pode chamar, separada por vírgula.
 //
 // WHY: a lista abre o conector para a rede interna; ela só é aceita com
-// STAGE=local explícito e AWS_ENDPOINT_URL no Floci (loopback ou o nome
-// floci da rede local). AWS_ENDPOINT_URL sozinha não prova o ambiente: na AWS
+// STAGE=local explícito e AWS_ENDPOINT_URL no Floci (loopback, o nome floci
+// da rede local ou o localhost.floci.io que ele injeta na Lambda). AWS_ENDPOINT_URL sozinha não prova o ambiente: na AWS
 // ela aponta para endpoint FIPS ou de VPC. Fora do local, a partida falha em
 // vez de abrir a brecha.
 func allowlistFrom(lookup lookupFunc) ([]string, error) {
@@ -150,9 +150,10 @@ func splitList(raw string) []string {
 }
 
 const (
-	localStage     = "local"
-	flociHost      = "floci"
-	localhostAlias = "localhost"
+	localStage      = "local"
+	flociHost       = "floci"
+	flociLambdaHost = "localhost.floci.io"
+	localhostAlias  = "localhost"
 )
 
 func localEndpoint(raw string) bool {
@@ -161,7 +162,7 @@ func localEndpoint(raw string) bool {
 		return false
 	}
 	host := strings.ToLower(parsed.Hostname())
-	if host == flociHost || host == localhostAlias {
+	if host == flociHost || host == flociLambdaHost || host == localhostAlias {
 		return true
 	}
 	ip, err := netip.ParseAddr(host)

@@ -1,0 +1,133 @@
+service: activity-worker
+
+frameworkVersion: '4'
+
+# NOTE: esta função é a entrada HTTP do módulo, a conferência de campo por API
+# (ADR 0054); o worker do Temporal é o mesmo módulo, em container.
+# NOTE: `oidcUrl`, `oauthUrl` e `processBaseUrl` são os endereços pelos quais a
+# função alcança o provedor e o process. Dentro da Lambda do Floci, `localhost`
+# é o próprio container, então o stage local usa o nome que o DNS do Floci
+# resolve; o emissor que os tokens trazem em `iss` continua sendo o do SSM. O
+# process publica o contrato dele no SSM, e por isso é implantado antes.
+# WHY: `privateAllowlist` libera destino da rede interna; só o stage local a
+# preenche, com o próprio Floci, e a partida a recusa nos outros.
+params:
+  default:
+    oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
+    oauthUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}
+    processBaseUrl: ${ssm:${self:custom.ssm}/process/api/base-url}
+    apiUrlPrefix: https://
+    apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
+    privateAllowlist: ''
+  local:
+    oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
+    oauthUrl: http://localhost.floci.io:4566/cognito-idp
+    processBaseUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/process/api/id}/$default
+    apiUrlPrefix: http://localhost:4566/_aws/execute-api/
+    apiUrlSuffix: /$default
+    privateAllowlist: floci:4566,localhost.floci.io:4566
+
+# WHY: sem `logRetentionInDays` o grupo de logs da função nunca expira e o
+# custo de armazenamento só cresce; prod guarda mais para investigação.
+custom:
+  logRetentionInDays:
+    prod: 30
+  nxServerless:
+    language: go
+    type: http
+    goPackage: cmd/activity-worker
+  ssm: /process-platform/${sls:stage}/${aws:region}
+
+# NOTE: os parâmetros do contrato da plataforma (L1) e dos dados (L2) não têm
+# valor padrão: o deploy falha se eles ainda não estiverem no SSM.
+# WHY: a função só alcança os itens da conferência, das vagas e das taxas; o
+# registro dos efeitos (EFFECT#), na mesma tabela, é só do worker.
+# WHY: só o ARN do segredo vem pelo ambiente; o segredo é lido do Secrets
+# Manager na partida (ADR 0004).
+# NOTE: o endereço do Collector é opcional (ADR 0052): sem o parâmetro, a
+# conferência sobe sem tracing.
+# WHY: o prazo da função fica acima dos 7,5 s do handler, para ele responder
+# "indisponível" antes de a Lambda ser cortada.
+provider:
+  name: aws
+  stage: ${opt:stage, 'local'}
+  region: ${env:AWS_REGION, 'us-east-1'}
+  runtime: provided.al2023
+  architecture: ${env:SLS_ARCH, 'arm64'}
+  memorySize: 256
+  timeout: 10
+  logRetentionInDays: ${self:custom.logRetentionInDays.${sls:stage}, 7}
+  environment:
+    STAGE: ${sls:stage}
+    HTTP_PRIVATE_ALLOWLIST: ${param:privateAllowlist}
+    LOG_LEVEL: ${ssm:${self:custom.ssm}/activity-worker/config/log-level, 'info'}
+    OIDC_ISSUER: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
+    OIDC_URL: ${param:oidcUrl}
+    OAUTH_BASE_URL: ${param:oauthUrl}
+    TASK_CLIENT_ID: ${ssm:${self:custom.ssm}/task/cognito-client/id}
+    WORKER_CLIENT_ID: ${ssm:${self:custom.ssm}/activity-worker/cognito-client/id}
+    WORKER_CLIENT_SECRET_ARN: ${ssm:${self:custom.ssm}/activity-worker/cognito-client/secret-arn}
+    PROCESS_BASE_URL: ${param:processBaseUrl}
+    ACTIVITY_TABLE_NAME: ${ssm:${self:custom.ssm}/activity-worker/table/name}
+    CONNECTION_SECRET_PREFIX: ${ssm:${self:custom.ssm}/process/connections-secret-prefix/name}
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+          Resource: ${ssm:${self:custom.ssm}/activity-worker/table/arn}
+          Condition:
+            ForAllValues:StringLike:
+              dynamodb:LeadingKeys:
+                - CHECK#*
+                - CONN#*
+                - RATE#*
+        - Effect: Allow
+          Action: secretsmanager:GetSecretValue
+          Resource:
+            - ${ssm:${self:custom.ssm}/process/connections-secret-prefix/arn}
+            - ${ssm:${self:custom.ssm}/activity-worker/cognito-client/secret-arn}
+
+package:
+  individually: true
+
+functions:
+  handler:
+    handler: bootstrap
+    package:
+      artifact: .bin/bootstrap.zip
+    events:
+      - httpApi:
+          path: /health
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/field-checks
+          method: post
+
+# WHY: o task lê o endereço da conferência do SSM, o contrato entre as camadas
+# (ADR 0004); o id serve a quem monta o endereço por dentro do Floci.
+resources:
+  Resources:
+    ApiBaseUrlParameter:
+      Type: AWS::SSM::Parameter
+      Properties:
+        Name: ${self:custom.ssm}/activity-worker/api/base-url
+        Type: String
+        Value:
+          Fn::Join:
+            - ''
+            - - ${param:apiUrlPrefix}
+              - Ref: HttpApi
+              - ${param:apiUrlSuffix}
+    ApiIdParameter:
+      Type: AWS::SSM::Parameter
+      Properties:
+        Name: ${self:custom.ssm}/activity-worker/api/id
+        Type: String
+        Value:
+          Ref: HttpApi
