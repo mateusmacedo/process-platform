@@ -2,6 +2,7 @@ package dev.processplatform.run.worker.adapters.in.queue;
 
 import org.jboss.logging.Logger;
 
+import dev.processplatform.outbox.LogContext;
 import dev.processplatform.run.core.application.service.DeliverExternalSignal;
 import dev.processplatform.run.core.domain.model.ExternalSignalVerdict;
 import dev.processplatform.run.core.domain.model.RunId;
@@ -45,7 +46,8 @@ public class ExternalSignalRequestedRoute implements InboxRoute {
             new WorkspaceId(message.workspaceId()), new RunId(runId),
             integrationId, body.text("senderKey"), body.text("eventName"),
             message.context()))
-        .invoke(verdict -> logRefusal(verdict, message, runId, integrationId))
+        .invoke(verdict -> LogContext.during(message.logFields(),
+            () -> logRefusal(verdict, message, runId, integrationId)))
         .replaceWithVoid();
   }
 

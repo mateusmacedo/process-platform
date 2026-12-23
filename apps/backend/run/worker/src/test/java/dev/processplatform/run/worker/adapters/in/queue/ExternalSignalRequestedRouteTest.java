@@ -37,6 +37,7 @@ import dev.processplatform.run.core.domain.model.SignalVerdict;
 import dev.processplatform.run.core.domain.model.StartRequest;
 import dev.processplatform.run.core.domain.model.Trigger;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
+import dev.processplatform.run.worker.CapturedLog;
 
 class ExternalSignalRequestedRouteTest {
 
@@ -112,6 +113,19 @@ class ExternalSignalRequestedRouteTest {
         .await().atMost(WAIT);
 
     assertTrue(engine.calls().isEmpty());
+  }
+
+  @Test
+  void keepsTheKeysOfTheMessageInTheRefusal() {
+    InboxMessage message = signal("evt-ext-5", "ws-1", "ws-1", "r-ausente",
+        PAID);
+
+    try (CapturedLog log = CapturedLog.of(ExternalSignalRequestedRoute.class)) {
+      route.deliver(message).await().atMost(WAIT);
+
+      log.assertCorrelated("Sinal externo recusado", "ws-1",
+          message.context().correlationId());
+    }
   }
 
   @Test
