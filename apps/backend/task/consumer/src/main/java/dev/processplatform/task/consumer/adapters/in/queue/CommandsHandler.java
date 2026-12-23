@@ -20,7 +20,9 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.outbox.LogContext;
+import dev.processplatform.outbox.MessageSpan;
 import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.outbox.TraceParent;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
@@ -86,25 +88,45 @@ public class CommandsHandler implements RequestStreamHandler {
   }
 
   private boolean handled(Queued queued) {
+    JsonNode event = eventOf(queued.body());
+    try (MessageSpan span = MessageSpan.process(
+        event.path("detail-type").asText(""),
+        TraceParent.of(event.path("detail")))) {
+      return handled(queued, event, span);
+    }
+  }
+
+  private boolean handled(Queued queued, JsonNode event, MessageSpan span) {
     InboxMessage message;
     try {
-      message = InboxMessage.of(json.readTree(queued.body()));
-    } catch (IOException | RuntimeException failure) {
+      message = InboxMessage.of(event);
+    } catch (RuntimeException failure) {
+      span.failed(failure);
       return failed(queued, null, failure);
     }
     try (LogContext scope = LogContext.open(LogContext.ofMessage(
         message.workspace().value(), message.correlationId(),
         message.body()))) {
-      return applied(queued, message);
+      return applied(queued, message, span);
     }
   }
 
-  private boolean applied(Queued queued, InboxMessage message) {
+  private JsonNode eventOf(String body) {
+    try {
+      return json.readTree(body);
+    } catch (IOException malformed) {
+      return json.missingNode();
+    }
+  }
+
+  private boolean applied(Queued queued, InboxMessage message,
+      MessageSpan span) {
     try {
       measureAge(message);
       messages.apply(message).await().atMost(MESSAGE_TIMEOUT);
       return true;
     } catch (RuntimeException failure) {
+      span.failed(failure);
       return failed(queued, message, failure);
     }
   }
