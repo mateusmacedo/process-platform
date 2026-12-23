@@ -17,7 +17,8 @@ A lib traz, sem código no serviço:
 - a extensão `quarkus-opentelemetry`, só com `tracecontext`, sem `baggage` e sem métricas, por OTLP sobre HTTP;
 - o SDK desligado enquanto `OTEL_EXPORTER_OTLP_ENDPOINT` não tiver o endereço do Collector (`TracingSwitch`); o `quarkus.otel.sdk.disabled` do `application.properties` não vale, só o do ambiente (`QUARKUS_OTEL_SDK_DISABLED`);
 - o descarte do `tracestate` recebido (`StatelessTraceContext`);
-- nos testes, `testImplementation testFixtures(project(':tracing'))` traz o `RecordedSpans`, que guarda em memória os spans encerrados, sem desligar o envio.
+- o trace novo nas rotas listadas em `processplatform.tracing.untrusted-paths`, com `*` por segmento, para as rotas chamadas de fora da plataforma;
+- nos testes, `testImplementation testFixtures(project(':tracing'))` traz o `RecordedSpans`, que guarda em memória os spans encerrados sem desligar o envio, o `FakeAccess`, o `RequestLines` e o `Traces`, usados nos testes de trace das APIs.
 
 A API que a usa acrescenta `OTEL_EXPORTER_OTLP_ENDPOINT` ao `serverless.yml`.
 

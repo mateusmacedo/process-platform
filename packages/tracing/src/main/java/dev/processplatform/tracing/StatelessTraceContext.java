@@ -4,11 +4,18 @@ import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.context.propagation.TextMapPropagator;
 import io.opentelemetry.context.propagation.TextMapSetter;
 import io.quarkus.opentelemetry.runtime.propagation.TextMapPropagatorCustomizer;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+import io.vertx.core.spi.observability.HttpRequest;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
 
 /**
- * Continua o trace recebido sem o {@code tracestate}.
+ * Continua o trace recebido sem o {@code tracestate}, menos nas rotas de
+ * {@code processplatform.tracing.untrusted-paths}, que abrem um trace novo.
  *
  * <p>
  * WHY: o parse dele na {@code opentelemetry-api} 1.62.0 tem a falha
@@ -17,13 +24,23 @@ import java.util.Collection;
 @ApplicationScoped
 public class StatelessTraceContext implements TextMapPropagatorCustomizer {
 
+  private final UntrustedPaths untrustedPaths;
+
+  @Inject
+  StatelessTraceContext(
+      @ConfigProperty(
+          name = "processplatform.tracing.untrusted-paths") Optional<List<String>> untrustedPaths) {
+    this.untrustedPaths = new UntrustedPaths(untrustedPaths.orElse(List.of()));
+  }
+
   @Override
   public TextMapPropagator customize(
       TextMapPropagatorCustomizer.Context context) {
-    return new WithoutTraceState(context.propagator());
+    return new WithoutTraceState(context.propagator(), untrustedPaths);
   }
 
-  private record WithoutTraceState(TextMapPropagator delegate)
+  private record WithoutTraceState(TextMapPropagator delegate,
+      UntrustedPaths untrustedPaths)
       implements
         TextMapPropagator {
 
@@ -42,6 +59,10 @@ public class StatelessTraceContext implements TextMapPropagatorCustomizer {
     public <C> io.opentelemetry.context.Context extract(
         io.opentelemetry.context.Context context, C carrier,
         TextMapGetter<C> getter) {
+      if (carrier instanceof HttpRequest request
+          && untrustedPaths.covers(request.uri())) {
+        return context;
+      }
       return delegate.extract(context, carrier,
           new HiddenTraceState<>(getter));
     }
