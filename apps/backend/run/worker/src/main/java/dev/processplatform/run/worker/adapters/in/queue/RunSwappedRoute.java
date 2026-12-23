@@ -2,6 +2,7 @@ package dev.processplatform.run.worker.adapters.in.queue;
 
 import org.jboss.logging.Logger;
 
+import dev.processplatform.outbox.LogContext;
 import dev.processplatform.run.core.application.service.MigrationConductor;
 import dev.processplatform.run.core.domain.model.MigrationPlanId;
 import dev.processplatform.run.core.domain.model.RunId;
@@ -49,9 +50,11 @@ public class RunSwappedRoute implements InboxRoute {
         .flatMap(answered -> conductor.advanceUntilWait(
             new MigrationConductor.Step(workspace, plan, run, correlation),
             MigrateRunRoute.MAX_STEPS_PER_DELIVERY)
-            .onFailure().invoke(failure -> LOG.warnf(failure,
-                "Migração segue pelo reconciliador plan=%s run=%s",
-                plan.value(), run.value()))
+            .onFailure()
+            .invoke(failure -> LogContext.during(message.logFields(),
+                () -> LOG.warnf(failure,
+                    "Migração segue pelo reconciliador plan=%s run=%s",
+                    plan.value(), run.value())))
             .onFailure().recoverWithNull())
         .replaceWithVoid();
   }

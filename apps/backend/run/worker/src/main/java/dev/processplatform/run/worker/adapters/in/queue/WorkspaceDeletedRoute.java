@@ -2,6 +2,7 @@ package dev.processplatform.run.worker.adapters.in.queue;
 
 import org.jboss.logging.Logger;
 
+import dev.processplatform.outbox.LogContext;
 import dev.processplatform.run.core.application.service.CancelWorkspaceRuns;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
@@ -40,9 +41,10 @@ public class WorkspaceDeletedRoute implements InboxRoute {
     return cancelWorkspaceRuns
         .execute(new CancelWorkspaceRuns.Command(
             new WorkspaceId(message.workspaceId()), message.context()))
-        .invoke(requested -> LOG.infof("Execuções do workspace excluído"
-            + " canceladas: workspaceId=%s eventId=%s pedidos=%d",
-            message.workspaceId(), message.eventId(), requested))
+        .invoke(requested -> LogContext.during(message.logFields(),
+            () -> LOG.infof("Execuções do workspace excluído canceladas:"
+                + " workspaceId=%s eventId=%s pedidos=%d",
+                message.workspaceId(), message.eventId(), requested)))
         .replaceWithVoid();
   }
 }

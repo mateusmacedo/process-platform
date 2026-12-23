@@ -31,6 +31,7 @@ import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.StartRequest;
 import dev.processplatform.run.core.domain.model.Trigger;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
+import dev.processplatform.run.worker.CapturedLog;
 
 /**
  * A rota do {@code workspace.deleted.v1}: lê o corpo do esquema e entrega ao
@@ -90,6 +91,18 @@ class WorkspaceDeletedRouteTest {
     assertEquals(Lifecycle.CANCELLING,
         runs.get(WORKSPACE, new RunId("r-2")).lifecycle());
     assertEquals(2, runs.writes());
+  }
+
+  @Test
+  void keepsTheKeysOfTheMessageInTheResult() {
+    InboxMessage message = deleted("evt-del", "ws-1", "ws-1");
+
+    try (CapturedLog log = CapturedLog.of(WorkspaceDeletedRoute.class)) {
+      route.deliver(message).await().atMost(WAIT);
+
+      log.assertCorrelated("Execuções do workspace excluído canceladas",
+          "ws-1", message.context().correlationId());
+    }
   }
 
   @Test

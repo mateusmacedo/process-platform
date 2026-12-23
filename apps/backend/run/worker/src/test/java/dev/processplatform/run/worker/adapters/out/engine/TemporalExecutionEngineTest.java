@@ -21,6 +21,7 @@ import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.outbox.LogContext;
 import dev.processplatform.process.graph.domain.model.Assignee;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -59,6 +60,7 @@ import dev.processplatform.run.core.domain.model.TaskAssignee;
 import dev.processplatform.run.core.domain.model.TaskId;
 import dev.processplatform.run.core.domain.model.Trigger;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
+import dev.processplatform.run.worker.CapturedLog;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepOpened;
 import dev.processplatform.run.worker.adapters.in.engine.EngineResult;
@@ -167,6 +169,25 @@ class TemporalExecutionEngineTest {
           .getTypedSearchAttributes().get(TemporalExecutionEngine.WORKSPACE));
       assertInstanceOf(EngineState.Running.class,
           engine.describe(run).await().atMost(WAIT));
+    }
+  }
+
+  @Test
+  void keepsTheKeysOfTheCauseInTheStartOfTheWorkflow() {
+    try (WorkflowRig rig = WorkflowRig.of(around(task("t")));
+        CapturedLog log = CapturedLog.of(TemporalExecutionEngine.class)) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      ProcessRun run = run("r-1", List.of());
+
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      engine.start(run, CAUSE).await().atMost(WAIT);
+
+      log.assertCorrelated("Workflow iniciado", WorkflowRig.WORKSPACE,
+          WorkflowRig.CORRELATION);
+      log.assertCorrelated("Workflow já iniciado", WorkflowRig.WORKSPACE,
+          WorkflowRig.CORRELATION);
+      assertEquals("r-1", log.lineStartingWith("Workflow iniciado")
+          .getMdc(LogContext.RUN_ID));
     }
   }
 

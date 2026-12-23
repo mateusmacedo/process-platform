@@ -215,9 +215,7 @@ public class InboxPoller implements HealthCheck {
           receiveCount(message), malformed.getMessage());
       return Uni.createFrom().item(Delivery.MALFORMED);
     }
-    Map<String, String> logFields = LogContext.ofMessage(
-        parsed.workspaceId(), parsed.context().correlationId(),
-        parsed.body());
+    Map<String, String> logFields = parsed.logFields();
     try (LogContext scope = LogContext.open(logFields)) {
       measureAge(parsed, message);
       Optional<InboxRoute> route = routes.find(parsed.type());

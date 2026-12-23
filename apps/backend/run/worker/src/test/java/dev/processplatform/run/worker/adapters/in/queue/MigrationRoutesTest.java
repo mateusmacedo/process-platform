@@ -44,6 +44,7 @@ import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.StartRequest;
 import dev.processplatform.run.core.domain.model.Trigger;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
+import dev.processplatform.run.worker.CapturedLog;
 import io.smallrye.mutiny.Uni;
 
 /**
@@ -150,6 +151,20 @@ class MigrationRoutesTest {
     route.deliver(message).await().indefinitely();
 
     assertEquals(MigrationStage.SWAPPED, stage());
+  }
+
+  @Test
+  void keepsTheKeysOfTheMessageWhenTheMigrationIsLeftToTheReconciler() {
+    saveAt(MigrationStage.SWAP_REQUESTED);
+    InboxMessage message = message("card.run-swapped.v1",
+        "{\"migrationId\":\"plan-1\",\"fromRunId\":\"r-1\",\"result\":\"swapped\"}");
+
+    try (CapturedLog log = CapturedLog.of(RunSwappedRoute.class)) {
+      new RunSwappedRoute(conductor).deliver(message).await().indefinitely();
+
+      log.assertCorrelated("Migração segue pelo reconciliador",
+          message.workspaceId(), message.context().correlationId());
+    }
   }
 
   @Test

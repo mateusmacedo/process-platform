@@ -4,12 +4,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Map;
 import java.util.Objects;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import dev.processplatform.outbox.LogContext;
 import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.CausalChain;
@@ -39,6 +41,11 @@ public record InboxMessage(String eventId, String type, String workspaceId,
     Objects.requireNonNull(workspaceId, "workspaceId");
     Objects.requireNonNull(body, "body");
     Objects.requireNonNull(context, "context");
+  }
+
+  /** As chaves de correlação que as linhas de log da mensagem levam. */
+  Map<String, String> logFields() {
+    return LogContext.ofMessage(workspaceId, context.correlationId(), body);
   }
 
   /** Lê o corpo da mensagem do SQS; falha com {@link MalformedMessage}. */

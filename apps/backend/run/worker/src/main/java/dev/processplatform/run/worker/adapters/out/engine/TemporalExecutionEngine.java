@@ -1,11 +1,13 @@
 package dev.processplatform.run.worker.adapters.out.engine;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import org.jboss.logging.Logger;
 
+import dev.processplatform.outbox.LogContext;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
 import dev.processplatform.run.core.domain.model.CapacityExpiry;
 import dev.processplatform.run.core.domain.model.Closing;
@@ -189,6 +191,19 @@ public class TemporalExecutionEngine implements ExecutionEngine {
         cause.key().value(), cause.correlationId(),
         run.cardAssignee().map(PersonId::value).orElse(null), null,
         run.startedBy().person().map(PersonId::value).orElse(null), resume);
+    LogContext.during(logFieldsOf(run, cause),
+        () -> launch(run, workflow, input));
+  }
+
+  private static Map<String, String> logFieldsOf(ProcessRun run,
+      CommandContext cause) {
+    return Map.of(LogContext.WORKSPACE_ID, run.workspace().value(),
+        LogContext.CARD_ID, run.card().value(), LogContext.RUN_ID,
+        run.id().value(), LogContext.OPERATION_ID, cause.correlationId());
+  }
+
+  private static void launch(ProcessRun run, RunWorkflow workflow,
+      RunInput input) {
     try {
       WorkflowClient.start(workflow::run, input);
       LOG.infof("Workflow iniciado run=%s processo=%s versão=%d",
