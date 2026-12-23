@@ -1,6 +1,5 @@
 package dev.processplatform.run.core.domain.model;
 
-import dev.processplatform.process.graph.domain.model.FileRules;
 import java.util.HashMap;
 import static dev.processplatform.run.core.RunSamples.NOW;
 import static dev.processplatform.run.core.RunSamples.TOKEN_1;
@@ -21,6 +20,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.domain.model.EngineState.Closed;
 import dev.processplatform.run.core.domain.model.EngineState.Paused;

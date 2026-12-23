@@ -1,6 +1,5 @@
 package dev.processplatform.run.core.domain.model;
 
-import dev.processplatform.process.graph.domain.model.FileReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -8,6 +7,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+
+import dev.processplatform.process.graph.domain.model.FileReference;
 
 /**
  * O estado de cada etapa da execução, como o interpretador o deixou depois do

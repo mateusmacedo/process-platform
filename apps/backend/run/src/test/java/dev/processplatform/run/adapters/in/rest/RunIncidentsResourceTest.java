@@ -1,6 +1,5 @@
 package dev.processplatform.run.adapters.in.rest;
 
-import dev.processplatform.process.graph.domain.model.FileRules;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
@@ -18,6 +17,7 @@ import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;

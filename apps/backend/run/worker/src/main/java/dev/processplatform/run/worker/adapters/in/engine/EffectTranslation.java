@@ -1,6 +1,5 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
-import dev.processplatform.process.graph.domain.model.FileRules;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -9,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Closing;
 import dev.processplatform.run.core.domain.model.EngineState;

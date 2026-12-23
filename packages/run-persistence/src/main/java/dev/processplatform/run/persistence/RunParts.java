@@ -1,6 +1,5 @@
 package dev.processplatform.run.persistence;
 
-import dev.processplatform.process.graph.domain.model.FileRules;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -10,6 +9,7 @@ import java.util.Optional;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.run.core.domain.model.Activation;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Closing;

@@ -1,6 +1,5 @@
 package dev.processplatform.run.persistence;
 
-import dev.processplatform.process.graph.domain.model.FileRules;
 import static dev.processplatform.run.persistence.MockedDynamo.CONFIG;
 import static dev.processplatform.run.persistence.MockedDynamo.await;
 import static dev.processplatform.run.persistence.RunSamples.ANA;
@@ -23,6 +22,7 @@ import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.Change;

@@ -1,6 +1,5 @@
 package dev.processplatform.run.persistence;
 
-import dev.processplatform.process.graph.domain.model.FileRules;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
@@ -16,6 +15,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.Occurrence;
 import dev.processplatform.run.core.domain.model.Outcome;

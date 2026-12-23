@@ -1,10 +1,5 @@
 package dev.processplatform.task.persistence;
 
-import dev.processplatform.process.graph.domain.model.FileReference;
-import dev.processplatform.process.graph.domain.model.FileRules;
-import dev.processplatform.task.core.domain.model.Actor;
-import dev.processplatform.task.core.domain.model.TaskForm.FieldType;
-import dev.processplatform.task.core.domain.model.TaskForm.FormField;
 import static dev.processplatform.task.persistence.TaskSamples.STORED;
 import static dev.processplatform.task.persistence.TaskSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,6 +16,9 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.FileReference;
+import dev.processplatform.process.graph.domain.model.FileRules;
+import dev.processplatform.task.core.domain.model.Actor;
 import dev.processplatform.task.core.domain.model.Decided;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.PersonId;
@@ -29,6 +27,8 @@ import dev.processplatform.task.core.domain.model.TaskAssignee;
 import dev.processplatform.task.core.domain.model.TaskDecision;
 import dev.processplatform.task.core.domain.model.TaskForm;
 import dev.processplatform.task.core.domain.model.TaskForm.ExceptionOption;
+import dev.processplatform.task.core.domain.model.TaskForm.FieldType;
+import dev.processplatform.task.core.domain.model.TaskForm.FormField;
 import dev.processplatform.task.core.domain.model.TaskForm.Resolution;
 import dev.processplatform.task.core.domain.model.TaskForm.StepKind;
 import dev.processplatform.task.core.domain.model.TaskId;

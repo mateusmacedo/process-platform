@@ -11,7 +11,9 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -52,7 +54,7 @@ class GroupFieldRunTest {
 
     assertEquals(List.of(), check.entries());
     assertEquals(Map.of(), check.data());
-    assertEquals(true, check.ok());
+    assertTrue(check.ok());
   }
 
   @Test
@@ -74,11 +76,11 @@ class GroupFieldRunTest {
 
   @Test
   void aGroupAnswersTheRuleOnlyWithReadableRows() {
-    assertEquals(false, RunFieldValues
+    assertFalse(RunFieldValues
         .answerOf(partners(), Map.of("g", List.of())).isPresent());
-    assertEquals(false, RunFieldValues
+    assertFalse(RunFieldValues
         .answerOf(partners(), Map.of("g", "x")).isPresent());
-    assertEquals(true, RunFieldValues
+    assertTrue(RunFieldValues
         .answerOf(partners(), Map.of("g", ROWS)).isPresent());
   }
 
