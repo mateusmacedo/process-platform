@@ -1317,6 +1317,160 @@
       }
     },
     {
+      "name": "a expressão regular sem âncora acha um trecho e aceita a opção de ignorar maiúsculas",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.nome.matches(\"(?i)DIRETA\")"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens", "motivo"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20],
+          "motivo": "ok"
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a expressão regular que olha adiante não é aceita e oculta o campo",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.nome.matches(\"Compra(?= direta)\")"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20]
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
+      "name": "a expressão regular que repete um grupo não é aceita e oculta o campo",
+      "fields": [
+        {
+          "id": "nome",
+          "label": "Nome",
+          "type": "text",
+          "required": false,
+          "key": "nome"
+        },
+        {
+          "id": "valor",
+          "label": "Valor",
+          "type": "number",
+          "required": false,
+          "key": "valor"
+        },
+        {
+          "id": "itens",
+          "label": "Itens",
+          "type": "list",
+          "required": false,
+          "key": "itens",
+          "itemType": "number"
+        },
+        {
+          "id": "motivo",
+          "label": "Motivo",
+          "type": "text",
+          "required": false,
+          "key": "motivo",
+          "visibleWhen": "formulario.nome.matches(\"(.)\\\\1\") || formulario.nome.matches(\"(r)(e)\\\\2\")"
+        }
+      ],
+      "values": {
+        "nome": "Compra direta",
+        "valor": "1500",
+        "itens": ["10", "20"],
+        "motivo": "ok"
+      },
+      "result": {
+        "visible": ["nome", "valor", "itens"],
+        "values": {
+          "nome": "Compra direta",
+          "valor": 1500,
+          "itens": [10, 20]
+        },
+        "missing": [],
+        "invalid": []
+      }
+    },
+    {
       "name": "a regra procura um item na lista e um valor entre opções",
       "fields": [
         {
