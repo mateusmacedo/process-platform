@@ -702,3 +702,63 @@ O agente `review-libs-builder` leu as libs, o `process` e o construtor e apontou
 - **Expressão regular**. A lista fechada aceita `matches`, com um só caso comum. As duas bibliotecas usam a RE2 (`com.google.re2j` no Java e `@bufbuild/re2` no painel), que recusa olhar adiante e repetição de grupo. Opções: 1) tirar `matches` da lista; 2) manter e provar com casos comuns. **Escolhida**: 2, com três casos novos (sem âncora, olhar adiante e repetição de grupo). São 51 ao todo.
 - **Chave do campo no `board`**. Ele monta o campo sem o nome, e a dúvida era se a chave sugerida faria falta. Não faz: o `run-worker` manda a chave já resolvida em todo campo do formulário com regra (`EffectViews.java:247`), e sem chave o código usa o id (`RunFieldValues.java:133`).
 - **Fonte**: segunda leitura do conjunto, depois dos commits; `std/logic.js:19` do `@bufbuild/cel`.
+
+### 12.15 (23/12 05:06): o `sync:check` da #113 passou do tempo ao montar o grafo do Gradle
+
+- **Questão**: o primeiro `pnpm nx sync:check` depois do rebase parou nos 120 s que o plugin do Gradle espera pelo grafo, com a máquina carregada (carga 7,8 em 8 CPUs). Nenhuma divergência foi apontada.
+- **Opções**: 1) repetir com `NX_GRADLE_PROJECT_GRAPH_TIMEOUT=300`, a saída que o próprio Nx indica e que a entrega 03 já usou; 2) `NX_GRADLE_DISABLE=true`, que tiraria os projetos Java da conferência; 3) esperar a máquina ficar livre, sem prazo, porque outra sessão divide a fila.
+- **Escolhida**: 1, só nos comandos locais da entrega, e retomando do passo que falhou.
+- **Fonte**: saída do `sync:check`; `03-relatorio-de-decisoes.md`, no mesmo caso.
+
+### 12.15 (23/12 05:19): a `main` recebeu a #121 com a esteira da #113 no começo
+
+- **Questão**: a pilha de observabilidade da outra sessão entrou na `main` às 05:16, com o `format` e o `sync:check` da #113 já verdes e o resto da esteira por rodar.
+- **Opções**: 1) terminar a esteira sobre a base antiga e rebasear só se o GitHub pedisse, o que obrigaria a repetir tudo; 2) parar, rebasear já e recomeçar do primeiro passo.
+- **Escolhida**: 2. O rebase passou sem conflito, e só dois passos curtos se repetem.
+- **Fonte**: `git log origin/main` (ponta `c8f6dd65e`); rule `local-ci-first`, que pede a esteira verde no último commit.
+
+### 12.15 (23/12 08:14): a implantação da #113 segura a trava uma vez só
+
+- **Questão**: a implantação no Floci tem nove passos, e cada um entrava no fim da fila de validação, hoje com seis pedidos na frente.
+- **Opções**: 1) uma vez na fila por passo: intercala com as outras validações e leva horas, com o ambiente a meio caminho entre duas versões; 2) uma vez na fila para os nove passos, ainda um por vez e com o limite de memória de cada um.
+- **Escolhida**: 2. O Floci fica menos tempo com serviços de versões diferentes, e a máquina continua com uma tarefa pesada por vez.
+- **Fonte**: `deploy-lane.sh` e a fila das 08:14.
+
+### 12.15 (23/12 09:01): o primeiro roteiro no navegador parou num nome repetido
+
+- **Questão**: logo depois da implantação, a criação do processo pelo roteiro recebeu `502` do BFF, e a repetição com a mesma `Idempotency-Key` recebeu `409 name_taken`.
+- **Causa**: a partida fria passou do prazo do BFF, e a primeira criação ainda rodava quando a repetição chegou. O registro da chave só é gravado na transação do comando, e o nome é lido antes dela: a repetição não achou a chave e achou o nome. O `CreateProcess` já era assim antes desta entrega.
+- **Opções**: 1) corrigir no `process` agora: muda a idempotência de um serviço inteiro dentro de uma parte de outro assunto; 2) aquecer os serviços no roteiro e relatar o defeito.
+- **Escolhida**: 2. O campo condicional não depende disso, e o defeito vai na lista do Escoteiro.
+- **Fonte**: `p113-real.log`, `CreateProcess.java` e `DynamoTransactions.java`.
+
+### 12.15 (23/12 09:13): a causa das falhas do e2e ao abrir a página
+
+- **Questão**: três casos do e2e falharam ao abrir a tela (`access-admin`, `automations-access` e `automations-history`), como os três da #112, que tinham ficado sem causa conhecida.
+- **Causa**: o painel do Floci roda em modo de desenvolvimento e compila cada rota na primeira visita. O log do contêiner recém-criado mostra 5,5 s em `/administracao/espacos`, 5,4 s em `/quadro/automacoes` e 17,9 s em `/quadro`, e o teste espera 5 s pela tela.
+- **Opções**: 1) aumentar o tempo de espera do teste: a rule `testing-conventions` proíbe; 2) um aquecimento no próprio projeto do e2e: resolve para todos, mas muda a ferramenta de teste fora do assunto da #113; 3) visitar as rotas uma vez antes da rodada, no roteiro da validação, e repetir só os três casos.
+- **Escolhida**: 3 agora, e a 2 vai para a lista do Escoteiro. No CI o painel é compilado antes (`backoffice:start`), e isso não acontece.
+- **Fonte**: `error-context.md` dos três casos e `docker logs` do contêiner do painel.
+
+### 12.15 (23/12 09:26): o resultado do e2e da #113
+
+- **Questão**: o roteiro da prova anotou `e2e exit 0`, e o Nx diz que a tarefa falhou.
+- **Causa**: o script lia o código de saída do `date`, e não o do e2e. O da esteira (`lane.sh`) e o da implantação (`deploy-lane.sh`) guardam o código antes e estão certos.
+- **Resultado**: 344 de 347 casos passaram, com os 8 de campo condicional e os da intervenção. As 3 falhas são as da primeira compilação da rota, da entrada anterior.
+- **Escolhida**: corrigir o script, aquecer as rotas e repetir só os 3 casos, antes do roteiro no navegador.
+- **Fonte**: `.last-run.json` do Playwright e o log da tarefa no Nx.
+
+### 12.15 (23/12 09:44): e2e da #113 completo, e o roteiro segue os avisos da tela
+
+- **Resultado**: os 3 casos repetidos passaram com as rotas aquecidas. O e2e da #113 fecha em 347 de 347.
+- **Questão**: o roteiro no navegador parou no editor, que mostrou "O serviço de processos não respondeu a tempo" e "Tentar de novo". O editor abre vários pedidos de uma vez, e cada um acorda uma Lambda fria.
+- **Opções**: 1) esperar mais: o aviso não some sozinho; 2) clicar em "Tentar de novo" quando ele aparecer, como a pessoa faria, e acordar as instâncias antes com pedidos simultâneos.
+- **Escolhida**: 2. A tela se comportou como devia, e o tempo da partida fria é do Floci, já conhecido desde a #112.
+- **Fonte**: `p113-real2.log`, a captura da falha e o `error-context.md`.
+
+### 12.15 (23/12 10:23): a #113 e a #122 vão juntas para a `main`
+
+- **Questão**: a `main` só aceita a branch em dia, e a #122, de outra frente, já tem PR aberto. A segunda a entrar precisa se atualizar depois do push, e force push não está autorizado.
+- **Opções**: 1) enviar a #113 agora: a #122, já enviada, é que teria de se atualizar; 2) esperar a #122 entrar e só então rebasear e rodar a esteira: uma hora parada; 3) rebasear agora, só no local, sobre a ponta da #122, rodar a esteira nessa árvore e trocar a base pela `main` quando ela entrar.
+- **Escolhida**: 3. A árvore final é a mesma, e a esteira anda enquanto o PR da #122 termina. Se a #122 mudar, só o que ela mudar roda de novo.
+- **Fonte**: regra da `main` (`strict_required_status_checks_policy: true`) e o `git merge-tree` das duas branches, sem conflito.
