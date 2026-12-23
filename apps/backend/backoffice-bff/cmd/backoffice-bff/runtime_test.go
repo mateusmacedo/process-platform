@@ -166,6 +166,14 @@ func TestAssignRequestIDEscolheInvocacaoDepoisCabecalhoDepoisGerado(t *testing.T
 		t.Fatalf("esperava um id gerado no lugar do cabeçalho longo, recebido %q", id)
 	}
 
+	for _, refused := range []string{"com espaço", "quebra\nde linha", "aspas\"", "a/b", "ção"} {
+		strange := httptest.NewRequest(http.MethodGet, "/", nil)
+		strange.Header["X-Request-Id"] = []string{refused}
+		if id := serve(strange); id == "" || id == refused {
+			t.Fatalf("esperava um id gerado no lugar de %q, recebido %q", refused, id)
+		}
+	}
+
 	inLambda := httptest.NewRequest(http.MethodGet, "/", nil)
 	inLambda.Header.Set("X-Request-Id", "do-cabecalho")
 	inLambda = inLambda.WithContext(lambdacontext.NewContext(inLambda.Context(), &lambdacontext.LambdaContext{AwsRequestID: "da-invocacao"}))

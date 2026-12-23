@@ -144,8 +144,9 @@ const (
 // (o adaptador herda o contexto dela), senão o cabeçalho X-Request-Id, senão um
 // id gerado.
 //
-// WHY: o cabeçalho vem do cliente; o tamanho é limitado para ele não inflar
-// cada linha de log da requisição. O id volta no X-Request-Id de toda
+// WHY: o cabeçalho vem do cliente e vai para cada linha de log da requisição;
+// só o formato aceito passa, o mesmo da lib rest-errors dos serviços Java, para
+// nenhum lado trocar o id que o outro usou. O id volta no X-Request-Id de toda
 // resposta, para o painel ligar ao log do BFF também uma resposta sem erro.
 func assignRequestID(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -159,10 +160,28 @@ func requestIDFor(r *http.Request) string {
 	if invocation, ok := lambdacontext.FromContext(r.Context()); ok && invocation.AwsRequestID != "" {
 		return invocation.AwsRequestID
 	}
-	if id := r.Header.Get(requestIDHeader); id != "" && len(id) <= maxRequestIDLength {
+	if id := r.Header.Get(requestIDHeader); isAcceptedRequestID(id) {
 		return id
 	}
 	return rand.Text()
+}
+
+// isAcceptedRequestID aceita de 1 a 64 letras, números, pontos, hífens ou
+// sublinhados.
+func isAcceptedRequestID(id string) bool {
+	if id == "" || len(id) > maxRequestIDLength {
+		return false
+	}
+	return !strings.ContainsFunc(id, isRequestIDStranger)
+}
+
+func isRequestIDStranger(char rune) bool {
+	switch {
+	case char >= 'a' && char <= 'z', char >= 'A' && char <= 'Z', char >= '0' && char <= '9':
+		return false
+	default:
+		return !strings.ContainsRune("._-", char)
+	}
 }
 
 // routeOf devolve o padrão da rota que atendeu a requisição, como "GET /health",
