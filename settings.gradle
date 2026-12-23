@@ -100,3 +100,6 @@ project(':tracing').projectDir =
 include ':rest-files'
 project(':rest-files').projectDir =
     file('packages/rest-files')
+include ':machine-client'
+project(':machine-client').projectDir =
+    file('packages/machine-client')

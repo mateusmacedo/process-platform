@@ -1,4 +1,4 @@
-package dev.processplatform.run.worker.adapters.out.rest;
+package dev.processplatform.machine.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

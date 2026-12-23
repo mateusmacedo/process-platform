@@ -42,7 +42,7 @@ public class FlociProfile implements QuarkusTestProfile {
     config.put("run-worker.temporal.task-queue", TASK_QUEUE);
     config.put("run-worker.inbox.enabled", "false");
     config.put("run-worker.projection.table-name", required("RUN_TABLE_NAME"));
-    config.put("run-worker.machine.secret-arn",
+    config.put("machine-client.secret-arn",
         required("RUN_MACHINE_SECRET_ARN"));
     config.put("quarkus.rest-client.process.url",
         required("PROCESS_BASE_URL"));
