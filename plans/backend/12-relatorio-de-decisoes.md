@@ -683,3 +683,22 @@ O agente `review-libs-builder` leu as libs, o `process` e o construtor e apontou
 - **E2E da intervenção**. A revisão apontou que só a tarefa tinha e2e de campo condicional. Opções: 1) aceitar a lacuna, coberta por teste de componente; 2) um caso em `process-incidents.spec.ts`, com o formulário do estorno trocado. **Escolhida**: 2, porque a intervenção é o outro lugar em que o valor sai para o backend. A simulação e o cartão filho ficam com os testes de unidade.
 - **Correção da migração no commit das libs**. A entrada de 01:58 previa um commit próprio. Opções: 1) commit separado; 2) junto da mudança da `process-graph`. **Escolhida**: 2, porque a assinatura de `RunFieldValues.check` mudou, e o commit separado deixaria um ponto do histórico sem compilar. O corpo do commit cita a correção.
 - **Fonte**: `val-review.log` de 23/12 03:10; retorno do agente `review-run-forms`.
+
+### 12.13 (23/12 03:20): decisões do agente do `run` e do `task`
+
+- **Onde a chave e a regra ficam de fora no formulário sem regra**. Opções: 1) em cada saída; 2) só na projeção do efeito (`EffectViews`). **Escolhida**: 2. Todo campo compilado tem chave, e levá-la sempre mudaria o resumo da projeção das execuções abertas.
+- **Onde o `task` tira os campos ocultos**. Opções: 1) em cada caso de uso; 2) no agregado (`HumanTask`, `TaskForm`). **Escolhida**: 2, porque cobre a API, o cartão filho e o acionamento de exceção.
+- **Como o motor de expressões chega ao agregado**. Opções: 1) guardado nele; 2) por parâmetro, com o CEL ligado na configuração, como no `board`. **Escolhida**: 2, porque a 1 mistura estado e serviço.
+- **Número em "Campo N" na recusa**. Opções: 1) contar só os visíveis; 2) contar a lista inteira. **Escolhida**: 2, porque na 1 o número mudaria conforme as respostas.
+- **Regra malformada na mensagem `task.dispatched.v1`**. Opções: 1) ignorar a regra; 2) recusar a mensagem. **Escolhida**: 2, porque a 1 cobraria um campo que devia ficar oculto.
+- **Tamanho da regra no contrato**. Opções: 1) repetir o teto de 500 no esquema; 2) só exigir texto não vazio. **Escolhida**: 2, porque o teto já vive na porta `ExpressionEngine`.
+- **Locks do Gradle**. Opções: 1) regenerar todos; 2) só os dos três projetos do `task`. **Escolhida**: 2, os únicos com dependência nova.
+- **Recomendação que não segui**: ligar o CEL na API do `run` para não registrar o valor oculto na resolução de um incidente. A entrada 12.15 de 02:51 já decidiu dizer isso no ADR 0019.
+- **Validação**: a segunda rodada do agente, que a entrada 12.15 anterior dá como desistência, foi relançada por ele e passou às 03:18 (`spotlessCheck` dos 8 projetos, `TaskFormTest`, `ContractSchemasTest`, `TaskDecisionsResourceTest`).
+- **Fonte**: retorno do agente `run-task` de 23/12 03:19; `EffectViews.java:240`, `HumanTask.java:484`.
+
+### 12.15 (23/12 03:20): o que faltava provar depois dos commits
+
+- **Expressão regular**. A lista fechada aceita `matches`, com um só caso comum. As duas bibliotecas usam a RE2 (`com.google.re2j` no Java e `@bufbuild/re2` no painel), que recusa olhar adiante e repetição de grupo. Opções: 1) tirar `matches` da lista; 2) manter e provar com casos comuns. **Escolhida**: 2, com três casos novos (sem âncora, olhar adiante e repetição de grupo). São 51 ao todo.
+- **Chave do campo no `board`**. Ele monta o campo sem o nome, e a dúvida era se a chave sugerida faria falta. Não faz: o `run-worker` manda a chave já resolvida em todo campo do formulário com regra (`EffectViews.java:247`), e sem chave o código usa o id (`RunFieldValues.java:133`).
+- **Fonte**: segunda leitura do conjunto, depois dos commits; `std/logic.js:19` do `@bufbuild/cel`.
