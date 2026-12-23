@@ -134,3 +134,15 @@ Decisões da [correlação dos logs](./GH-118-correlacao-dos-logs.md), na ordem 
 - **Questão**: a análise local do PR #128 passou no gate, com notas A, cobertura de 100% e duplicação de 0,46% no código novo, mas abriu 7 achados.
 - **Seis `java:S1186`** (método vazio no capturador de log de três testes). **Opções**: 1) comentário dentro do método; 2) `ExtHandler` do JBoss LogManager, que já traz `flush` e `close` prontos. **Escolhida**: 2. **Por quê**: os métodos vazios deixam de existir, e o repositório não comenta dentro do corpo.
 - **Um `java:S9068`** (`@Singleton` no `RequestIds`). **Opções**: 1) comentar por que é `@Singleton`; 2) `@ApplicationScoped`. **Escolhida**: 2. **Por quê**: nada exigia o `@Singleton`; a classe só registra o filtro na partida. **Fonte**: achados do PR #128 no SonarQube Cloud.
+
+### Como validar o template do gerador Go (23/12/2026, 03:15)
+
+- **Questão**: o formato aceito do id entrou também no template dos serviços Go, e os testes do `nx-serverless` só conferem o texto do arquivo gerado, sem compilá-lo.
+- **Opções**: 1) confiar nesses testes; 2) gerar um serviço no repositório, testar e mandar para a lixeira; 3) rodar o gerador sobre uma árvore em memória e testar o resultado numa pasta temporária.
+- **Escolhida**: 3. **Por quê**: compila e testa o Go gerado sem tocar no repositório durante a esteira. Os tipos `http`, `sqs`, `scheduled` e `worker` saíram formatados e passaram em `go vet` e `go test`. **Fonte**: `generator.spec.ts` e a saída dos testes.
+
+### Último commit só com documentação (23/12/2026, 03:30)
+
+- **Questão**: build, lint, typecheck, testes, e2e (338 de 338), `spotlessCheck` e Sonar (gate `OK`, notas A, 100% de cobertura no código novo, nenhum achado) passaram em `a6af6f422`, e este registro cria um commit depois dele.
+- **Opções**: 1) deixar a decisão só no PR; 2) repetir a esteira inteira; 3) commit só em `plans/`, com a formatação conferida de novo e o `pre-push`.
+- **Escolhida**: 3. **Por quê**: nenhum arquivo que o Sonar, o build ou o e2e leem muda, e a regra pede o relatório completo antes do merge.
