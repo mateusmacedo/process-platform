@@ -278,6 +278,22 @@ class RunsResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void showsTheRowsOfAGroupThatAStepLeft() {
+    StepStates.StepData partners = new StepStates.StepData(
+        Map.of("socios",
+            List.of(Map.of("nome", "Ana", "assina", true),
+                Map.of("nome", "Beto", "assina", false))),
+        Optional.empty(), Optional.empty(), Map.of());
+    runs.put(WORKSPACE, waitingForAna(store("r-1", "c-1", 0)).markSteps(
+        new StepStates(Map.of("n-order", StepStates.State.DONE), List.of(),
+            Map.of("n-order", partners))));
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("data.'n-order'.values.socios.nome", contains("Ana", "Beto"))
+        .body("data.'n-order'.values.socios.assina", contains(true, false));
+  }
+
+  @Test
   void showsTheDataEachStepLeftForTheNextOnes() {
     Map<String, StepStates.StepData> data = new LinkedHashMap<>();
     data.put("n-order", new StepStates.StepData(

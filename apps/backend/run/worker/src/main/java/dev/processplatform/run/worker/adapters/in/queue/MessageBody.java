@@ -78,8 +78,9 @@ final class MessageBody {
 
   /**
    * Os valores pelo id do campo: texto, número, verdadeiro ou falso, nulo (o
-   * valor que o campo recusa) ou, no campo de lista, a lista de textos e
-   * números, como o interpretador os lê.
+   * valor que o campo recusa), no campo de lista, a lista de textos e números
+   * ou, no grupo, a lista das linhas, cada uma com texto, número, verdadeiro
+   * ou falso pelo id do subcampo (ADR 0041), como o interpretador os lê.
    */
   Map<String, Object> values(String field) {
     JsonNode node = body.path(field);
@@ -103,9 +104,30 @@ final class MessageBody {
       return value.asBoolean();
     }
     if (value.isArray()) {
-      return itemsOf(field, value);
+      return value.path(0).isObject()
+          ? rowsOf(field, value)
+          : itemsOf(field, value);
     }
     return itemOf(field, value);
+  }
+
+  private static List<Object> rowsOf(String field, JsonNode rows) {
+    List<Object> read = new ArrayList<>();
+    for (JsonNode row : rows) {
+      if (!row.isObject()) {
+        throw new MalformedMessage("O campo " + field
+            + " mistura linhas de um grupo com outros valores");
+      }
+      Map<String, Object> cells = new LinkedHashMap<>();
+      row.properties().forEach(cell -> cells.put(cell.getKey(),
+          cellOf(field, cell.getValue())));
+      read.add(cells);
+    }
+    return read;
+  }
+
+  private static Object cellOf(String field, JsonNode value) {
+    return value.isBoolean() ? value.asBoolean() : itemOf(field, value);
   }
 
   private static List<Object> itemsOf(String field, JsonNode items) {
@@ -124,7 +146,7 @@ final class MessageBody {
       return value.asDouble();
     }
     throw new MalformedMessage("O valor do campo " + field
-        + " não é texto, número, verdadeiro ou falso nem lista de textos"
-        + " e números");
+        + " não é texto, número, verdadeiro ou falso, lista de textos e"
+        + " números nem linhas de um grupo");
   }
 }

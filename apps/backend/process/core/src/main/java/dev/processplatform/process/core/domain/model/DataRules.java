@@ -233,6 +233,8 @@ final class DataRules {
     int position = 0;
     for (StepField field : node.data().fields()) {
       position++;
+      issues.addAll(
+          subfieldKeyIssues(node, field, field.nameAt(position)));
       String key = field.key() == null ? "" : Names.trim(field.key());
       if (key.isEmpty()) {
         continue;
@@ -253,6 +255,31 @@ final class DataRules {
     return issues;
   }
 
+  /** As chaves escritas nos subcampos, sem nomes reservados (ADR 0041). */
+  private static List<ValidationIssue> subfieldKeyIssues(Node node,
+      StepField group, String groupName) {
+    List<ValidationIssue> issues = new ArrayList<>();
+    Set<String> seen = new HashSet<>();
+    int position = 0;
+    for (StepField subfield : group.subfields()) {
+      position++;
+      String key = subfield.key() == null ? "" : Names.trim(subfield.key());
+      if (key.isEmpty()) {
+        continue;
+      }
+      String name = subfield.nameAt(position) + " de " + groupName;
+      if (!DataKeys.isDataKey(key)) {
+        issues.add(fieldIssue("field-key-format", node, subfield, keyText(key)
+            + " do subcampo " + name + " não serve; " + KEY_FORMAT_TEXT));
+      } else if (!seen.add(key)) {
+        issues.add(fieldIssue("field-key-repeated", node, subfield,
+            keyText(key) + " é usada por mais de um subcampo de "
+                + groupName));
+      }
+    }
+    return issues;
+  }
+
   private List<ValidationIssue> initialIssues(Node node,
       DataContext context) {
     List<ValidationIssue> issues = new ArrayList<>();
@@ -262,7 +289,7 @@ final class DataRules {
       String expression = field.initial() == null
           ? ""
           : Names.trim(field.initial());
-      if (expression.isEmpty()) {
+      if (expression.isEmpty() || field.isGroup()) {
         continue;
       }
       String where = "o valor inicial do campo " + field.nameAt(position);

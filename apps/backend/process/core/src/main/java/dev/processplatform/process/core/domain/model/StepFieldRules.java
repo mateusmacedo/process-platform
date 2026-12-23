@@ -3,6 +3,7 @@ package dev.processplatform.process.core.domain.model;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import dev.processplatform.process.graph.domain.model.Names;
@@ -15,10 +16,13 @@ import dev.processplatform.process.graph.domain.model.StepField;
  * Campos a preencher precisam de nome, de nomes distintos no nó (o nome é o
  * que a pessoa lê ao resolver a etapa), quando são lista de opções, de ao
  * menos uma opção ({@code validation-step-fields.ts}) e, quando são lista, do
- * tipo dos itens: texto, número ou data (ADR 0041). No "para cada", o campo
- * não pode ser lista, porque o resultado de cada campo já é a lista dos
- * itens. Tipo de nó sem campos fica de fora, e também o bloco que executa a
- * atividade do catálogo, cujo resultado é a saída dela (ADR 0044).
+ * tipo dos itens: texto, número ou data (ADR 0041). O grupo precisa de 1 a 10
+ * subcampos, com as mesmas regras de nome e de opções dentro dele, sem valor
+ * inicial no grupo nem no subcampo e sem regra de exibição no subcampo. No
+ * "para cada", o campo não pode ser lista nem grupo, porque o resultado de
+ * cada campo já é a lista dos itens. Tipo de nó sem campos fica de fora, e
+ * também o bloco que executa a atividade do catálogo, cujo resultado é a saída
+ * dela (ADR 0044).
  */
 final class StepFieldRules {
 
@@ -50,16 +54,88 @@ final class StepFieldRules {
         issues.add(fieldIssue("field-without-options", node, field,
             name + ": a lista \"" + fieldName + "\" não tem opções."));
       }
-      if (node.kind() == NodeKind.FOR_EACH && field.isList()) {
-        issues.add(fieldIssue("for-each-list-field", node, field,
-            name + ": o resultado de cada item não pode ser uma lista (\""
-                + fieldName + "\")."));
+      if (node.kind() == NodeKind.FOR_EACH) {
+        nestedIssue(node, field, fieldName).ifPresent(issues::add);
       }
       if (field.lacksItemType()) {
         issues.add(fieldIssue("invalid-list-item-type", node, field,
             name + ": a lista \"" + fieldName
                 + "\" precisa do tipo dos itens: texto, número ou data."));
       }
+      if (field.isGroup()) {
+        issues.addAll(groupIssues(node, field, fieldName));
+      }
+    }
+    return issues;
+  }
+
+  private static Optional<ValidationIssue> nestedIssue(Node node,
+      StepField field, String fieldName) {
+    if (!field.isList() && !field.isGroup()) {
+      return Optional.empty();
+    }
+    String noun = field.isList() ? "uma lista" : "um grupo";
+    return Optional.of(fieldIssue("for-each-list-field", node, field,
+        node.name() + ": o resultado de cada item não pode ser " + noun
+            + " (\"" + fieldName + "\")."));
+  }
+
+  private static List<ValidationIssue> groupIssues(Node node, StepField group,
+      String groupName) {
+    String where = node.name() + ": o grupo \"" + groupName + "\"";
+    List<ValidationIssue> issues = new ArrayList<>();
+    if (!Names.isBlank(group.initial())) {
+      issues.add(fieldIssue("group-initial", node, group,
+          where + " não pode ter valor inicial."));
+    }
+    List<StepField> subfields = group.subfields();
+    if (subfields.isEmpty()) {
+      issues.add(fieldIssue("group-without-fields", node, group,
+          where + " não tem subcampos."));
+    }
+    if (subfields.size() > StepField.MAX_GROUP_FIELDS) {
+      issues.add(fieldIssue("too-many-group-fields", node, group,
+          where + " passa de " + StepField.MAX_GROUP_FIELDS
+              + " subcampos."));
+    }
+    Set<String> seen = new HashSet<>();
+    int position = 0;
+    for (StepField subfield : subfields) {
+      position++;
+      issues.addAll(subfieldIssues(node, subfield, position, seen, where));
+    }
+    return issues;
+  }
+
+  private static List<ValidationIssue> subfieldIssues(Node node,
+      StepField subfield, int position, Set<String> seen, String where) {
+    String key = Names.key(subfield.label());
+    String subfieldName = "o subcampo \"" + subfield.nameAt(position) + "\"";
+    List<ValidationIssue> issues = new ArrayList<>();
+    if (key.isEmpty()) {
+      issues.add(fieldIssue("unnamed-subfield", node, subfield,
+          where + " tem o subcampo " + position + " sem nome."));
+    } else if (!seen.add(key)) {
+      issues.add(fieldIssue("duplicate-subfield", node, subfield,
+          where + " tem mais de um subcampo chamado \""
+              + subfield.nameAt(position) + "\"."));
+    }
+    if (subfield.lacksOptions()) {
+      issues.add(fieldIssue("subfield-without-options", node, subfield,
+          where + ": " + subfieldName + " não tem opções."));
+    }
+    if (!StepField.SUBFIELD_TYPES.contains(subfield.type())) {
+      issues.add(fieldIssue("invalid-subfield-type", node, subfield,
+          where + ": " + subfieldName
+              + " precisa ser texto, número, data, escolha ou caixa."));
+    }
+    if (!Names.isBlank(subfield.initial())) {
+      issues.add(fieldIssue("subfield-initial", node, subfield,
+          where + ": " + subfieldName + " não pode ter valor inicial."));
+    }
+    if (subfield.hasVisibilityRule()) {
+      issues.add(fieldIssue("subfield-visibility", node, subfield,
+          where + ": " + subfieldName + " não pode ter regra de exibição."));
     }
     return issues;
   }

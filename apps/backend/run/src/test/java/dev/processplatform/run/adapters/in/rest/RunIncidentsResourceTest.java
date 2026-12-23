@@ -8,12 +8,16 @@ import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.Authorship;
@@ -127,6 +131,27 @@ class RunIncidentsResourceTest extends ResourceTestBase {
         .body("items[0].processId", is("p-buy"))
         .body("items[0].processVersion", is(2))
         .body("items[0].processName", is("Compras"));
+  }
+
+  @Test
+  void theFormOfTheIncidentShowsTheSubfieldsOfAGroup() {
+    storeTaskIncident(new TaskForm(TaskForm.StepKind.TASK,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(),
+        List.of(
+            new TaskForm.FormField("socios", "Sócios",
+                TaskForm.FieldType.GROUP, true, List.of(), Optional.empty(),
+                Optional.empty(), Optional.empty(),
+                List.of(new TaskForm.FormField("nome", "Nome",
+                    TaskForm.FieldType.TEXT, true, List.of()))),
+            new TaskForm.FormField("nota", "Nota", TaskForm.FieldType.TEXT,
+                false, List.of())),
+        Map.of()));
+
+    given().when().get(INCIDENTS).then().statusCode(200)
+        .body("items[0].fields[0].type", is("group"))
+        .body("items[0].fields[0].fields.id", contains("nome"))
+        .body("items[0].fields[0].fields[0].fields", nullValue())
+        .body("items[0].fields[1].fields", nullValue());
   }
 
   @Test
@@ -336,6 +361,48 @@ class RunIncidentsResourceTest extends ResourceTestBase {
         .body("error.message", is("Escolha a saída da etapa."));
     given().contentType(ContentType.JSON).body(RETRY).when()
         .post(RESOLUTIONS).then().statusCode(400);
+    assertEquals(0, runs.facts().size());
+  }
+
+  private static Response confirmRows(String key, String rows) {
+    return post(key, "{\"kind\":\"confirm\",\"exit\":\"approved\","
+        + "\"values\":{\"socios\":" + rows + "}}");
+  }
+
+  @Test
+  void theConfirmationTakesTheRowsOfAGroup() {
+    storeTaskIncident();
+
+    confirmRows("k-1", "[{\"nome\":\"Ana\",\"cota\":60.5,"
+        + "\"assina\":true},{\"nome\":\"Beto\"}]").then().statusCode(202);
+
+    RunFact.IncidentResolutionRequested fact = (RunFact.IncidentResolutionRequested) runs
+        .facts().get(0);
+    assertEquals(
+        List.of(Map.of("nome", "Ana", "cota", 60.5, "assina", true),
+            Map.of("nome", "Beto")),
+        fact.values().get("socios"));
+  }
+
+  @Test
+  void refusesTheRowsOutOfTheRules() {
+    storeTaskIncident();
+    String row = "{\"nome\":\"Ana\"}";
+    String cells = IntStream.rangeClosed(0, StepField.MAX_GROUP_FIELDS)
+        .mapToObj(index -> "\"c" + index + "\":1")
+        .collect(Collectors.joining(",", "{", "}"));
+    String manyRows = "[" + String.join(",",
+        Collections.nCopies(StepField.MAX_ROWS + 1, row)) + "]";
+
+    confirmRows("k-1", manyRows).then().statusCode(400).body("error.message",
+        is("O grupo do campo socios aceita até 50 linhas."));
+    for (String refused : List.of("[" + row + ",\"Beto\"]",
+        "[\"Beto\"," + row + "]", "[{}]", "[" + cells + "]",
+        "[{\"nome\":null}]", "[{\"nome\":[\"Ana\"]}]",
+        "[{\"nome\":" + row + "}]")) {
+      confirmRows("k-2", refused).then().statusCode(400).body("error.code",
+          is("invalid_input"));
+    }
     assertEquals(0, runs.facts().size());
   }
 

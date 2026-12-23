@@ -294,19 +294,7 @@ final class EventBodies {
         .put("resolution", form.resolution().value());
     options(body.putArray("choices"), form.choices());
     exceptions(body.putArray("exceptions"), form.exceptions());
-    ArrayNode fields = body.putArray("fields");
-    for (TaskForm.FormField field : form.fields()) {
-      ObjectNode entry = fields.addObject().put("id", field.id())
-          .put("label", field.label()).put("type", field.type().value())
-          .put("required", field.required());
-      if (field.type() == TaskForm.FieldType.CHOICE) {
-        texts(entry.putArray("options"), field.options());
-      }
-      field.itemType()
-          .ifPresent(itemType -> entry.put("itemType", itemType.value()));
-      field.key().ifPresent(key -> entry.put("key", key));
-      field.visibleWhen().ifPresent(rule -> entry.put("visibleWhen", rule));
-    }
+    fields(body.putArray("fields"), form.fields());
     initials(body.putObject("initialValues"), form.initialValues());
     form.item().ifPresent(item -> item(body.putObject("item"), item));
     form.description().ifPresent(text -> body.put("description", text));
@@ -314,6 +302,26 @@ final class EventBodies {
     dispatched.dueAt()
         .ifPresent(dueAt -> body.put(DUE_AT, dueAt.toString()));
     return body;
+  }
+
+  /** Os campos da etapa ou, no grupo, os subcampos dele (ADR 0041). */
+  private static void fields(ArrayNode target,
+      List<TaskForm.FormField> fields) {
+    for (TaskForm.FormField field : fields) {
+      ObjectNode entry = target.addObject().put("id", field.id())
+          .put("label", field.label()).put("type", field.type().value())
+          .put("required", field.required());
+      if (field.type() == TaskForm.FieldType.CHOICE) {
+        texts(entry.putArray("options"), field.options());
+      }
+      field.itemType()
+          .ifPresent(itemType -> entry.put("itemType", itemType.value()));
+      if (field.type() == TaskForm.FieldType.GROUP) {
+        fields(entry.putArray("fields"), field.fields());
+      }
+      field.key().ifPresent(key -> entry.put("key", key));
+      field.visibleWhen().ifPresent(rule -> entry.put("visibleWhen", rule));
+    }
   }
 
   /** O item do "para cada": a posição e o valor, texto ou número. */

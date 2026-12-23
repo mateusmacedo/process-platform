@@ -369,6 +369,10 @@ components:
           - date
         visibleWhen:
           type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/Field2"
     GroupEdgeEntry:
       type: object
       properties:

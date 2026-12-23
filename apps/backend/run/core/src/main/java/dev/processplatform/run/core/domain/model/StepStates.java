@@ -53,8 +53,10 @@ public record StepStates(Map<String, State> states, List<String> takenExits,
    *
    * <p>
    * NOTE: cada valor é texto, número ou verdadeiro e falso, ou, no campo de
-   * lista, a lista dos itens, textos ou números (ADR 0041), como o
-   * interpretador o guarda; o campo sem valor fica fora de {@code values}.
+   * lista, a lista dos itens, textos ou números, ou, no grupo, a lista das
+   * linhas, cada uma com texto, número ou verdadeiro e falso pela chave do
+   * subcampo (ADR 0041), como o interpretador o guarda; o campo sem valor
+   * fica fora de {@code values}.
    * No resultado de um "para cada", cada campo é a lista dos valores dos
    * itens, que pode ter verdadeiro e falso e {@code null} na posição do item
    * sem valor.
@@ -75,34 +77,66 @@ public record StepStates(Map<String, State> states, List<String> takenExits,
       Map<String, Object> copy = new LinkedHashMap<>();
       for (Map.Entry<String, Object> entry : values.entrySet()) {
         Texts.require(entry.getKey(), "a chave do dado");
-        Object value = entry.getValue();
-        if (value instanceof List<?> items && isListValue(items)) {
-          copy.put(entry.getKey(),
-              Collections.unmodifiableList(new ArrayList<>(items)));
-        } else if (isItem(value) || value instanceof Boolean) {
-          copy.put(entry.getKey(), value);
-        } else {
-          throw new IllegalArgumentException("o dado não é texto, número,"
-              + " verdadeiro e falso nem lista desses valores: "
-              + entry.getKey());
-        }
+        copy.put(entry.getKey(), copyOf(entry.getKey(), entry.getValue()));
       }
       return Collections.unmodifiableMap(copy);
     }
 
+    private static Object copyOf(String key, Object value) {
+      if (isScalar(value)) {
+        return value;
+      }
+      if (value instanceof List<?> items && isListValue(items)) {
+        return Collections.unmodifiableList(new ArrayList<>(items));
+      }
+      if (value instanceof List<?> rows && isGroupValue(rows)) {
+        return copyOfRows(rows);
+      }
+      throw new IllegalArgumentException("o dado não é texto, número,"
+          + " verdadeiro e falso, lista desses valores nem linhas deles: "
+          + key);
+    }
+
+    private static List<Object> copyOfRows(List<?> rows) {
+      List<Object> copy = new ArrayList<>();
+      for (Object row : rows) {
+        copy.add(Collections
+            .unmodifiableMap(new LinkedHashMap<>((Map<?, ?>) row)));
+      }
+      return Collections.unmodifiableList(copy);
+    }
+
     private static boolean isListValue(List<?> items) {
       for (Object item : items) {
-        boolean allowed = item == null || isItem(item)
-            || item instanceof Boolean;
-        if (!allowed) {
+        if (item != null && !isScalar(item)) {
           return false;
         }
       }
       return true;
     }
 
-    private static boolean isItem(Object value) {
-      return value instanceof String || value instanceof Number;
+    private static boolean isGroupValue(List<?> rows) {
+      for (Object row : rows) {
+        if (!(row instanceof Map<?, ?> cells) || !isRow(cells)) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    private static boolean isRow(Map<?, ?> cells) {
+      for (Map.Entry<?, ?> cell : cells.entrySet()) {
+        boolean named = cell.getKey() instanceof String key && !key.isBlank();
+        if (!named || !isScalar(cell.getValue())) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    private static boolean isScalar(Object value) {
+      return value instanceof String || value instanceof Number
+          || value instanceof Boolean;
     }
   }
 

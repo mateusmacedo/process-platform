@@ -40,4 +40,20 @@ class StepFieldTest {
     assertTrue(changed.hasVisibilityRule());
     assertEquals(ruled.visibleWhen(), changed.visibleWhen());
   }
+
+  @Test
+  void onlyTheGroupKeepsItsSubfields() {
+    StepField subfield = StepField.of("s1", "Nome", "text");
+    StepField group = StepField.of("g", "Sócios", StepField.GROUP)
+        .withFields(List.of(subfield));
+
+    assertTrue(group.isGroup());
+    assertEquals(List.of(subfield), group.subfields());
+    assertEquals(List.of(subfield),
+        group.withKey("socios").withInitial("x").withVisibleWhen("true")
+            .withOptions(null).withItemType(null).fields());
+    assertNull(StepField.of("t", "T", "text")
+        .withFields(List.of(subfield)).fields());
+    assertEquals(List.of(), StepField.of("t", "T", "text").subfields());
+  }
 }

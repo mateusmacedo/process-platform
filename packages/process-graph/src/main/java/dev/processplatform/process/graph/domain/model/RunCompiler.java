@@ -193,8 +193,9 @@ final class RunCompiler {
    * bloco que executa uma atividade, são as propriedades da saída dela.
    *
    * <p>
-   * NOTE: no "para cada", o campo de lista fica de fora, porque o resultado
-   * de cada campo já é uma lista, e não há lista de listas (ADR 0041).
+   * NOTE: no "para cada", o campo de lista e o grupo ficam de fora, porque o
+   * resultado de cada campo já é uma lista, e não há lista de listas
+   * (ADR 0041).
    */
   private static List<StepField> fieldsOf(Level level, Node node) {
     Optional<List<StepField>> activity = ActivityBlocks.activityResult(node,
@@ -211,7 +212,8 @@ final class RunCompiler {
     List<StepField> fields = new ArrayList<>();
     for (StepField field : drawn) {
       StepField readable = readable(field, keys.get(field.id()));
-      boolean nested = node.kind() == NodeKind.FOR_EACH && field.isList();
+      boolean nested = node.kind() == NodeKind.FOR_EACH
+          && (field.isList() || field.isGroup());
       if (readable != null && !nested && ids.add(readable.id())) {
         fields.add(readable);
       }
@@ -235,10 +237,37 @@ final class RunCompiler {
     if (field.lacksItemType()) {
       return null;
     }
+    List<StepField> subfields = null;
+    if (field.isGroup()) {
+      subfields = subfieldsOf(field.subfields());
+      if (subfields.isEmpty()) {
+        return null;
+      }
+    }
     String itemType = field.isList() ? field.itemType() : null;
+    String initial = field.isGroup() ? null : RunStep.filled(field.initial());
     return new StepField(field.id(), label, field.type(), field.required(),
-        options, key, RunStep.filled(field.initial()), itemType,
-        RunStep.filled(field.visibleWhen()));
+        options, key, initial, itemType,
+        RunStep.filled(field.visibleWhen()), subfields);
+  }
+
+  /**
+   * Os subcampos que dá para preencher, sem repetir id, sem valor inicial e
+   * sem regra de exibição.
+   */
+  private static List<StepField> subfieldsOf(List<StepField> drawn) {
+    Map<String, String> keys = OfferedStep.subfieldKeys(drawn);
+    Set<String> ids = new HashSet<>();
+    List<StepField> subfields = new ArrayList<>();
+    for (StepField field : drawn) {
+      StepField readable = StepField.SUBFIELD_TYPES.contains(field.type())
+          ? readable(field, keys.get(field.id()))
+          : null;
+      if (readable != null && ids.add(readable.id())) {
+        subfields.add(readable.withInitial(null).withVisibleWhen(null));
+      }
+    }
+    return subfields;
   }
 
   private static List<String> optionsOf(List<String> written) {

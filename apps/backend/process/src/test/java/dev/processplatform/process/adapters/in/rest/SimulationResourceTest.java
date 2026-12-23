@@ -1,6 +1,7 @@
 package dev.processplatform.process.adapters.in.rest;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
@@ -142,6 +143,34 @@ class SimulationResourceTest extends ResourceTestBase {
       "sourceHandle":"out","targetHandle":"in"},\
       {"id":"fe-e","source":"fe","target":"e",\
       "sourceHandle":"out","targetHandle":"in"}]}}""";
+
+  private static final String WITH_GROUP = """
+      {"version":2,"lanes":[],"graph":{"nodes":[\
+      {"id":"start","type":"start","position":{"x":0,"y":0},\
+      "data":{"label":"Início","trigger":"manual"}},\
+      {"id":"task-1","type":"task","position":{"x":0,"y":120},\
+      "data":{"label":"Cadastro","fields":[\
+      {"id":"f-socios","label":"Sócios","type":"group","required":true,\
+      "initial":"entrada.socios",\
+      "fields":[{"id":"s-nome","label":"Nome","type":"text",\
+      "required":true},{"id":"s-parte","label":"Parte",\
+      "type":"number"}]}]}},\
+      {"id":"d","type":"decision","position":{"x":0,"y":200},\
+      "data":{"label":"Majoritário?","automatic":true,\
+      "defaultBranchId":"no","branches":[\
+      {"id":"yes","label":"Sim",\
+      "condition":"etapas.cadastro.socios.exists(s, s.parte > 50)"},\
+      {"id":"no","label":"Não"}]}},\
+      {"id":"end","type":"end","position":{"x":0,"y":280},\
+      "data":{"label":"Fim","outcome":"completed"}}],"edges":[\
+      {"id":"start-task-1","source":"start","target":"task-1",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"task-1-d","source":"task-1","target":"d",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"d-yes","source":"d","target":"end",\
+      "sourceHandle":"yes","targetHandle":"in"},\
+      {"id":"d-no","source":"d","target":"end",\
+      "sourceHandle":"no","targetHandle":"in"}]}}""";
 
   private static Map<String, Object> choose(String step, String exit) {
     return Map.of("type", "choose", "step", step, "exits", List.of(exit));
@@ -304,6 +333,27 @@ class SimulationResourceTest extends ResourceTestBase {
         .body("issues[0].code", equalTo("invalid-fields"))
         .body("issues[0].message",
             equalTo("Corrija o valor dos campos: Itens."));
+  }
+
+  @Test
+  void showsTheSubfieldsOfAGroupAndTakesItsRows() {
+    String id = createdId("Sociedade");
+
+    simulate(id, request(WITH_GROUP, Map.of(), List.of()))
+        .statusCode(200).body("open[0].fields[0].type", equalTo("group"))
+        .body("open[0].fields[0].fields.key", contains("nome", "parte"))
+        .body("open[0].initialValues", anEmptyMap());
+    simulate(id, request(WITH_GROUP, Map.of(), List.of(complete("task-1",
+        Map.of("f-socios", List.of(Map.of("s-nome", "Ana", "s-parte", 60)))))))
+        .statusCode(200).body("applied", equalTo(1))
+        .body("data.'task-1'.values.socios[0].nome", equalTo("Ana"))
+        .body("data.'task-1'.values.socios[0].parte", equalTo(60))
+        .body("takenExits", hasItem("d:yes"));
+    simulate(id, request(WITH_GROUP, Map.of(), List.of(complete("task-1",
+        Map.of("f-socios", List.of(Map.of("s-parte", 60)))))))
+        .statusCode(200).body("applied", equalTo(0))
+        .body("issues[0].message", equalTo(
+            "Preencha os campos obrigatórios: Sócios, linha 1: Nome."));
   }
 
   @Test

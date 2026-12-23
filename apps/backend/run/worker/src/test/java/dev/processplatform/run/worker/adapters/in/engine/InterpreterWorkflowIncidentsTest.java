@@ -27,6 +27,7 @@ import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.Ports;
 import dev.processplatform.process.graph.domain.model.RunGraphs;
+import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.AssigneeView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.IncidentOpened;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.IncidentResolved;
@@ -256,6 +257,45 @@ class InterpreterWorkflowIncidentsTest {
           workflow.view().data().get("h").keySet());
       assertEquals(List.of("campo_valor", "campo_motivo"),
           h.form().fields().stream().map(EffectView.FieldView::key).toList());
+    }
+  }
+
+  /** A tarefa "h" com o grupo de sócios, em que o nome é obrigatório. */
+  private static Graph groupFlow() {
+    StepField partners = RunGraphs.required("socios", StepField.GROUP)
+        .withFields(List.of(RunGraphs.required("nome", StepField.TEXT),
+            RunGraphs.field("cota", "number")));
+    Node human = expiring(RunGraphs.withFields(node("h", NodeKind.HUMAN_TASK),
+        partners), "open-incident");
+    return graph(List.of(node("s", NodeKind.START), human, task("after"),
+        end("e")),
+        List.of(link("s", "h"), link("h", "after"), link("after", "e")));
+  }
+
+  @Test
+  void theConfirmationTakesTheRowsOfAGroupAndRefusesABadOne() {
+    try (WorkflowRig rig = WorkflowRig.of(groupFlow())) {
+      RunWorkflow workflow = rig.start("r-1", List.of());
+      StepOpened h = assertInstanceOf(StepOpened.class,
+          rig.activities().nextProjection().effects().get(0));
+      rig.environment().sleep(PAST_THE_DUE_IN);
+      IncidentOpened incident = incidentOf(rig.activities().nextProjection());
+
+      String refused = refusalOf(() -> workflow.resolveIncident(resolution(
+          "evt-nameless", incident.incident(), h.activation(),
+          ResolutionInput.CONFIRM, null,
+          Map.of("socios", List.of(Map.of("cota", 40))))));
+      workflow.resolveIncident(resolution("evt-rows", incident.incident(),
+          h.activation(), ResolutionInput.CONFIRM, null,
+          Map.of("socios", List.of(Map.of("nome", "Ana", "cota", 60),
+              Map.of("nome", "Bia")))));
+      rig.activities().nextProjection();
+
+      assertEquals(ResolutionInput.INVALID_RESOLUTION, refused);
+      assertEquals(Map.of("campo_socios",
+          List.of(Map.of("campo_nome", "Ana", "campo_cota", 60.0),
+              Map.of("campo_nome", "Bia"))),
+          workflow.view().data().get("h"));
     }
   }
 

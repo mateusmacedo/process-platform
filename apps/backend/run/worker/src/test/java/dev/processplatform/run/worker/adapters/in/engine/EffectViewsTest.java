@@ -81,10 +81,12 @@ class EffectViewsTest {
         .form().fields();
 
     assertEquals(List.of(
-        new FieldView("a", "A", "text", false, List.of(), null, null, null),
-        new FieldView("b", "B", "choice", true, List.of(), null, null, null),
+        new FieldView("a", "A", "text", false, List.of(), null, null, null,
+            null),
+        new FieldView("b", "B", "choice", true, List.of(), null, null, null,
+            null),
         new FieldView("c", "C", "choice", true, List.of("x", "y"), null, null,
-            null)),
+            null, null)),
         written);
   }
 
@@ -122,9 +124,9 @@ class EffectViewsTest {
 
     assertEquals(List.of(
         new FieldView("f-1", "Tipo", "choice", true, List.of("PF", "PJ"),
-            null, "tipo", null),
+            null, "tipo", null, null),
         new FieldView("f-2", "CNPJ", "text", true, List.of(), null, "cnpj",
-            rule)),
+            rule, null)),
         opened.form().fields());
     assertEquals(List.of(
         new TaskForm.FormField("f-1", "Tipo", TaskForm.FieldType.CHOICE,
@@ -148,10 +150,67 @@ class EffectViewsTest {
         .effectsOf(List.of(opened)).get(0);
 
     assertEquals(new FieldView("l", "Itens", "list", true, List.of(),
-        "number", null, null), opened.form().fields().get(0));
+        "number", null, null, null), opened.form().fields().get(0));
     assertEquals(Optional.of(TaskForm.ItemType.NUMBER),
         effect.form().fields().get(0).itemType());
     assertEquals(Optional.empty(), effect.form().fields().get(1).itemType());
+  }
+
+  /** O grupo dos sócios, com a chave de cada subcampo resolvida. */
+  private static StepField partners() {
+    return new StepField("g", "Sócios", StepField.GROUP, true, null, "socios",
+        null).withFields(
+            List.of(new StepField("n", "Nome", "text", true, null, "nome",
+                null),
+                new StepField("p", "Papel", StepField.CHOICE, false,
+                    List.of("Administrador", "Cotista"), "papel", null)));
+  }
+
+  private static TaskForm.FormField taskFieldOf(EffectView.StepOpened opened) {
+    InterpreterEffect.StepOpened effect = (InterpreterEffect.StepOpened) EffectTranslation
+        .effectsOf(List.of(opened)).get(0);
+    return effect.form().fields().get(0);
+  }
+
+  @Test
+  void carriesTheSubfieldsOfAGroupToTheTaskWithoutKeysWhenNoFieldHasARule()
+      throws JsonProcessingException {
+    EffectView.StepOpened opened = EffectViews.opened(
+        open("T", List.of(partners())), null, null);
+    String written = JSON.writeValueAsString(opened.form().fields().get(0));
+
+    assertEquals("{\"id\":\"g\",\"label\":\"Sócios\",\"type\":\"group\","
+        + "\"required\":true,\"options\":[],\"fields\":["
+        + "{\"id\":\"n\",\"label\":\"Nome\",\"type\":\"text\","
+        + "\"required\":true,\"options\":[]},"
+        + "{\"id\":\"p\",\"label\":\"Papel\",\"type\":\"choice\","
+        + "\"required\":false,"
+        + "\"options\":[\"Administrador\",\"Cotista\"]}]}", written);
+    assertEquals(opened.form().fields().get(0),
+        JSON.readValue(written, FieldView.class));
+    assertEquals(new TaskForm.FormField("g", "Sócios",
+        TaskForm.FieldType.GROUP, true, List.of(), Optional.empty(),
+        Optional.empty(), Optional.empty(),
+        List.of(
+            new TaskForm.FormField("n", "Nome", TaskForm.FieldType.TEXT, true,
+                List.of()),
+            new TaskForm.FormField("p", "Papel", TaskForm.FieldType.CHOICE,
+                false, List.of("Administrador", "Cotista")))),
+        taskFieldOf(opened));
+  }
+
+  @Test
+  void carriesTheKeyOfEachSubfieldInTheFormWithARule() {
+    StepField minutes = new StepField("m", "Ata", "text", true, null, "ata",
+        null).withVisibleWhen("size(formulario.socios) > 1");
+    EffectView.StepOpened opened = EffectViews.opened(
+        open("T", List.of(partners(), minutes)), null, null);
+
+    TaskForm.FormField group = taskFieldOf(opened);
+
+    assertEquals(Optional.of("socios"), group.key());
+    assertEquals(List.of(Optional.of("nome"), Optional.of("papel")),
+        group.fields().stream().map(TaskForm.FormField::key).toList());
   }
 
   @Test

@@ -37,6 +37,7 @@ import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.RunToken;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.DecisionTaken;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.FieldView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.MilestoneReached;
@@ -87,7 +88,7 @@ class InterpreterWorkflowTest {
       assertEquals("task", opened.form().kind());
       assertEquals("complete", opened.form().resolution());
       assertEquals(List.of(new FieldView("f", "Campo f", "text", true,
-          List.of(), null, null, null)), opened.form().fields());
+          List.of(), null, null, null, null)), opened.form().fields());
     }
   }
 
@@ -106,6 +107,45 @@ class InterpreterWorkflowTest {
       assertEquals(Map.of("s", "done", "t", "done", "e", "done"),
           last.steps().states());
       assertEquals(2, last.steps().takenExits().size());
+    }
+  }
+
+  @Test
+  void theRowsOfAGroupReachTheDataAndTheRuleOfTheNextStep() {
+    StepField partners = RunGraphs.required("socios", StepField.GROUP)
+        .withFields(List.of(RunGraphs.required("nome", "text"),
+            RunGraphs.field("cota", "number"),
+            RunGraphs.field("assina", "checkbox")));
+    Graph drawing = graph(List.of(node("s", NodeKind.START),
+        withFields(task("a"), partners),
+        withFields(task("b"), RunGraphs.field("total", "number")
+            .withInitial("size(etapas.a.campo_socios)")),
+        end("e")), List.of(link("s", "a"), link("a", "b"), link("b", "e")));
+    try (WorkflowRig rig = WorkflowRig.of(drawing)) {
+      RunWorkflow workflow = rig.start("r-1", List.of());
+      StepOpened first = firstOpened(rig.activities().nextProjection());
+
+      String refused = refusalOf(() -> workflow.decide(new DecisionInput(
+          "e-1", "r-1." + first.activation(), first.activation(), "a",
+          DecisionInput.COMPLETE, List.of(),
+          Map.of("socios", List.of(Map.of("cota", 10))), null, null)));
+      workflow.decide(new DecisionInput("e-2", "r-1." + first.activation(),
+          first.activation(), "a", DecisionInput.COMPLETE, List.of(),
+          Map.of("socios", List.of(
+              Map.of("nome", "Ana", "cota", 60.5, "assina", true),
+              Map.of("nome", "Beto"))),
+          null, null));
+      Projection next = rig.activities().nextProjection();
+
+      assertEquals(Decisions.INVALID_DECISION, refused);
+      assertEquals(Map.of("campo_socios", List.of(
+          Map.of("campo_nome", "Ana", "campo_cota", 60.5, "campo_assina",
+              true),
+          Map.of("campo_nome", "Beto", "campo_assina", false))),
+          next.steps().data().get("a").values());
+      StepOpened second = assertInstanceOf(StepOpened.class,
+          next.effects().get(1));
+      assertEquals(Map.of("total", "2"), second.form().initialValues());
     }
   }
 

@@ -1,6 +1,7 @@
 package dev.processplatform.process.graph.domain.model;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -109,8 +110,22 @@ public record OfferedStep(String nodeId, String key, String name,
 
   /** A chave de cada campo, pelo id do campo, com as do motor reservadas. */
   public static Map<String, String> fieldKeys(List<StepField> fields) {
+    return keysBeyond(DataKeys.STEP_DATA, fields);
+  }
+
+  /**
+   * A chave de cada subcampo, pelo id, única dentro do grupo: a linha não tem
+   * os dados do motor, e por isso nenhum nome é reservado.
+   */
+  static Map<String, String> subfieldKeys(List<StepField> subfields) {
+    return keysBeyond(List.of(), subfields);
+  }
+
+  private static Map<String, String> keysBeyond(
+      Collection<String> reserved,
+      List<StepField> fields) {
     Map<String, String> keys = new LinkedHashMap<>();
-    Set<String> taken = new HashSet<>(DataKeys.STEP_DATA);
+    Set<String> taken = new HashSet<>(reserved);
     int position = 0;
     for (StepField field : fields) {
       position++;

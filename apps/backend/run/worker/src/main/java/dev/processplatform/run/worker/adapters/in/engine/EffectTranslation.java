@@ -175,24 +175,29 @@ final class EffectTranslation {
     List<TaskForm.Option> choices = optionsOf(form.choices());
     List<TaskForm.ExceptionOption> exceptions = exceptionsOf(
         form.exceptions());
-    List<TaskForm.FormField> fields = new ArrayList<>();
-    for (FieldView field : form.fields()) {
-      fields.add(new TaskForm.FormField(field.id(), field.label(),
-          byValue(TaskForm.FieldType.values(), TaskForm.FieldType::value,
-              field.type()),
-          field.required(), field.options(), itemTypeOf(field),
-          Optional.ofNullable(field.key()),
-          Optional.ofNullable(field.visibleWhen())));
-    }
     return new TaskForm(
         byValue(TaskForm.StepKind.values(), TaskForm.StepKind::value,
             form.kind()),
         byValue(TaskForm.Resolution.values(), TaskForm.Resolution::value,
             form.resolution()),
-        choices, exceptions, fields, form.initialValues(),
+        choices, exceptions, fieldsOf(form.fields()), form.initialValues(),
         Optional.ofNullable(form.item())
             .map(item -> new TaskForm.Item(item.index(), item.value())),
         Optional.ofNullable(form.description()));
+  }
+
+  private static List<TaskForm.FormField> fieldsOf(List<FieldView> views) {
+    List<TaskForm.FormField> fields = new ArrayList<>();
+    for (FieldView field : views) {
+      fields.add(new TaskForm.FormField(field.id(), field.label(),
+          byValue(TaskForm.FieldType.values(), TaskForm.FieldType::value,
+              field.type()),
+          field.required(), field.options(), itemTypeOf(field),
+          Optional.ofNullable(field.key()),
+          Optional.ofNullable(field.visibleWhen()),
+          fieldsOf(field.fields())));
+    }
+    return fields;
   }
 
   private static Optional<TaskForm.ItemType> itemTypeOf(FieldView field) {

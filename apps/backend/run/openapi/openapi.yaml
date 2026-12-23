@@ -146,8 +146,8 @@ components:
         message:
           type: string
     FieldValue:
-      description: "Texto, número, booleano, nulo ou lista de até 100 textos e nú\
-        meros"
+      description: "Texto, número, booleano, nulo, lista de até 100 textos e números\
+        \ ou, no grupo, lista de até 50 linhas"
     IncidentDetail:
       type: object
       properties:
@@ -694,6 +694,7 @@ components:
           - choice
           - checkbox
           - list
+          - group
         required:
           type: boolean
         options:
@@ -710,6 +711,10 @@ components:
           type: string
         visibleWhen:
           type: string
+        fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/StepField"
     StepOption:
       type: object
       properties:

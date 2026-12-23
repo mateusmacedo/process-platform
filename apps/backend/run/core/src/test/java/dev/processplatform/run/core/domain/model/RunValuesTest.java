@@ -205,6 +205,27 @@ class RunValuesTest {
   }
 
   @Test
+  void onlyAGroupHasSubfields() {
+    List<FormField> name = List.of(new FormField("nome", "Nome",
+        FieldType.TEXT, true, List.of()));
+    List<String> noOptions = List.of();
+    Optional<ItemType> noItems = Optional.empty();
+    Optional<String> absent = Optional.empty();
+
+    assertEquals(name, new FormField("f-1", "Sócios", FieldType.GROUP, true,
+        noOptions, noItems, absent, absent, name).fields());
+    assertEquals(List.of(), new FormField("f-1", "Nome", FieldType.TEXT, true,
+        noOptions).fields());
+    assertEquals("group", FieldType.GROUP.value());
+    assertThrows(IllegalArgumentException.class,
+        () -> new FormField("f-1", "Sócios", FieldType.GROUP, true,
+            noOptions));
+    assertThrows(IllegalArgumentException.class,
+        () -> new FormField("f-1", "Nome", FieldType.TEXT, true, noOptions,
+            noItems, absent, absent, name));
+  }
+
+  @Test
   void theItemOfAForEachHasAPositionAndATextOrNumberValue() {
     assertEquals(2.5, new TaskForm.Item(0, 2.5).value());
     assertThrows(IllegalArgumentException.class,

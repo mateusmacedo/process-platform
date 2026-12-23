@@ -108,8 +108,9 @@ final class SimulationReader {
   }
 
   /**
-   * O valor de um campo de lista: cada item é texto, número ou verdadeiro e
-   * falso; nulo, objeto e lista dentro de lista não têm a forma de um item.
+   * O valor de um campo de lista ou de um grupo: cada item é texto, número ou
+   * verdadeiro e falso, e cada linha do grupo é um objeto desses valores;
+   * nulo e lista dentro de lista não têm a forma de um item.
    */
   private static List<Object> items(JsonNode node, String path) {
     List<Object> items = new ArrayList<>();
@@ -119,9 +120,20 @@ final class SimulationReader {
       if (item.isNull()) {
         throw refusal(itemPath);
       }
-      items.add(scalar(item, itemPath));
+      items.add(item.isObject() ? row(item, itemPath) : scalar(item, itemPath));
     }
     return items;
+  }
+
+  private static Map<String, Object> row(JsonNode node, String path) {
+    Map<String, Object> row = new LinkedHashMap<>();
+    Iterator<String> ids = node.fieldNames();
+    while (ids.hasNext()) {
+      String id = ids.next();
+      JsonNode cell = node.get(id);
+      row.put(id, cell.isNull() ? null : scalar(cell, path + "." + id));
+    }
+    return row;
   }
 
   private static Object scalar(JsonNode node, String path) {

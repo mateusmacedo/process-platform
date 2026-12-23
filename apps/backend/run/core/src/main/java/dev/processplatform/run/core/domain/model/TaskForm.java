@@ -89,7 +89,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
     DATE("date"),
     CHOICE("choice"),
     CHECKBOX("checkbox"),
-    LIST("list");
+    LIST("list"),
+    GROUP("group");
 
     private final String value;
 
@@ -162,8 +163,10 @@ public record TaskForm(StepKind kind, Resolution resolution,
 
   /**
    * Um campo da etapa. O rótulo pode ser vazio (a tela mostra "Campo N"), só
-   * a lista de opções ({@code choice}) tem opções, e só a lista
-   * ({@code list}), e sempre, tem o tipo dos itens.
+   * a lista de opções ({@code choice}) tem opções, só a lista
+   * ({@code list}), e sempre, tem o tipo dos itens, e só o grupo
+   * ({@code group}), e sempre, tem os subcampos que cada linha repete
+   * (ADR 0041).
    *
    * <p>
    * NOTE: {@code visibleWhen} é a regra que mostra o campo (ADR 0019), e
@@ -172,7 +175,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
    */
   public record FormField(String id, String label, FieldType type,
       boolean required, List<String> options, Optional<ItemType> itemType,
-      Optional<String> key, Optional<String> visibleWhen) {
+      Optional<String> key, Optional<String> visibleWhen,
+      List<FormField> fields) {
 
     public FormField {
       Texts.require(id, "o id do campo");
@@ -190,6 +194,19 @@ public record TaskForm(StepKind kind, Resolution resolution,
       }
       key = Texts.optional(key);
       visibleWhen = Texts.optional(visibleWhen);
+      fields = List.copyOf(fields);
+      if ((type == FieldType.GROUP) == fields.isEmpty()) {
+        throw new IllegalArgumentException(
+            "só o grupo, e sempre, tem subcampos: " + id);
+      }
+    }
+
+    /** O campo que não é grupo, sem subcampos. */
+    public FormField(String id, String label, FieldType type, boolean required,
+        List<String> options, Optional<ItemType> itemType,
+        Optional<String> key, Optional<String> visibleWhen) {
+      this(id, label, type, required, options, itemType, key, visibleWhen,
+          List.of());
     }
 
     /** O campo do formulário sem regra de exibição. */

@@ -125,6 +125,38 @@ class EventBodiesTest {
   }
 
   @Test
+  void writesTheSubfieldsOnlyInTheGroup() throws JsonProcessingException {
+    List<FormField> subfields = List.of(
+        new FormField("nome", "Nome", FieldType.TEXT, true, List.of()),
+        new FormField("papel", "Papel", FieldType.CHOICE, false,
+            List.of("Administrador", "Cotista")));
+    TaskForm form = new TaskForm(StepKind.HUMAN_TASK, Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(
+            new FormField("f-partners", "Sócios", FieldType.GROUP, true,
+                List.of(), Optional.empty(), Optional.empty(),
+                Optional.empty(), subfields),
+            new FormField("f-note", "Nota", FieldType.TEXT, false,
+                List.of())),
+        Map.of());
+
+    JsonNode body = JSON.readTree(EventBodies.of(new TaskDispatched(BY_SYSTEM,
+        "r-1.token-1", "token-1", "c-1", "b-1", "p-buy", 2, "partners",
+        "Informar os sócios", form, Optional.empty(), Optional.empty())));
+
+    assertEquals(JSON.readTree("[{\"id\":\"f-partners\","
+        + "\"label\":\"Sócios\",\"type\":\"group\",\"required\":true,"
+        + "\"fields\":[{\"id\":\"nome\",\"label\":\"Nome\","
+        + "\"type\":\"text\",\"required\":true},"
+        + "{\"id\":\"papel\",\"label\":\"Papel\",\"type\":\"choice\","
+        + "\"required\":false,"
+        + "\"options\":[\"Administrador\",\"Cotista\"]}]},"
+        + "{\"id\":\"f-note\",\"label\":\"Nota\",\"type\":\"text\","
+        + "\"required\":false}]"),
+        body.get("fields"));
+  }
+
+  @Test
   void writesTheKeyAndTheVisibilityRuleOfTheFieldsThatHaveThem()
       throws JsonProcessingException {
     TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
@@ -469,11 +501,12 @@ class EventBodiesTest {
     values.put("aceito", true);
     values.put("vazio", null);
     values.put("itens", List.of("a", 2.0));
+    values.put("socios", List.of(Map.of("cota", 60.5)));
 
     assertBody("{'runId':'r-1','incidentId':'incident-1',"
         + "'activationId':'token-1','kind':'confirm','exit':'approved',"
         + "'values':{'nota':'ok','valor':12.5,'aceito':true,'vazio':null,"
-        + "'itens':['a',2.0]},'note':'revisto'}",
+        + "'itens':['a',2.0],'socios':[{'cota':60.5}]},'note':'revisto'}",
         new RunFact.IncidentResolutionRequested(BY_SYSTEM, "incident-1",
             "token-1", "confirm", Optional.of("approved"), values,
             Optional.empty(), Optional.of("revisto")));

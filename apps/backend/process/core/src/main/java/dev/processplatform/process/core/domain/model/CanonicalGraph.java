@@ -184,6 +184,9 @@ public final class CanonicalGraph {
 
   private static String stepField(StepField field) {
     Map<String, String> members = new TreeMap<>();
+    if (field.fields() != null) {
+      members.put("fields", list(field.fields()));
+    }
     members.put("id", string(field.id()));
     putText(members, "initial", field.initial());
     putText(members, "itemType", field.itemType());
