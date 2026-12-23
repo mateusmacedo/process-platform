@@ -2,6 +2,7 @@ package dev.processplatform.task.adapters.out.rest;
 
 import java.util.List;
 
+import org.eclipse.microprofile.rest.client.annotation.RegisterClientHeaders;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 import io.smallrye.mutiny.Uni;
@@ -20,6 +21,7 @@ import jakarta.ws.rs.core.MediaType;
  * campos que o task usa; o resto da resposta é ignorado.
  */
 @RegisterRestClient(configKey = "access")
+@RegisterClientHeaders
 public interface AccessClient {
 
   @GET
