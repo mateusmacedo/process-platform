@@ -152,3 +152,15 @@ Plano: [GH-122-traces-http-bff-run.md](./GH-122-traces-http-bff-run.md). As deci
 - **Questão**: a revisão listou o executável nativo com a extensão e o respeito do Floci ao `stopTimeout` como não conferidos.
 - **Opções**: 1) registrar como limite; 2) construir o nativo agora: perde: o build nativo não é usado por nenhum deploy e pede mais memória do que o limite das validações.
 - **Escolhida**: 1. **Por quê**: nenhum dos dois faz parte dos critérios de aceite da issue. **Fonte**: critérios da #122.
+
+### Espera dos testes pelo span (23/12/2026, 08:45)
+
+- **Questão**: a análise local do Sonar no PR #132 recusou o `Thread.sleep` do `TracingTest` (`java:S2925`): o teste esperava um tempo fixo pelo span e, para afirmar que não havia span, pelo mesmo tempo.
+- **Opções**: 1) Awaitility nas fixtures da lib `tracing`, com `RecordedSpans.await`; ganha: uma espera só, usada também pelas APIs da #123; perde: uma dependência de teste a mais nos locks de quem usa as fixtures; 2) `wait`/`notifyAll` no processador em memória: perde: concorrência escrita à mão para o que a biblioteca já faz.
+- **Escolhida**: 1. A ausência de span passa a ser afirmada depois que o span de um pedido posterior chega, sem tempo fixo. **Por quê**: o Awaitility já é usado nos testes do `integration` e do `board-consumer`, com a versão do BOM do Quarkus. **Fonte**: achado do Sonar; `apps/backend/integration/build.gradle`.
+
+### Cobertura do encerramento do BFF (23/12/2026, 08:45)
+
+- **Questão**: a cobertura do código novo ficou em 89,7%, abaixo da meta de 90%, e o `serve` do BFF, que descarrega os traces no fim, não tinha teste.
+- **Opções**: 1) testar o `serve` inteiro, com porta livre e SIGTERM de verdade; 2) separar só a descarga numa função e testá-la: perde: não prova que a descarga acontece no encerramento.
+- **Escolhida**: 1. **Por quê**: é o contrato que o container precisa cumprir, e o caminho não tinha teste antes desta entrega. **Fonte**: medida do Sonar no PR #132; `apps/backend/backoffice-bff/cmd/backoffice-bff/runtime.go`.
