@@ -17,7 +17,7 @@ A única exceção é a **autorização explícita do mantenedor**, dada para aq
 1. **Escopo**: a tela faz parte do pedido, mesmo quando ele só cita a API ou o serviço. Isso não contraria o "faça o que foi pedido" do `AGENTS.md` da raiz: a tela é parte do recurso.
 2. **Plano**: toda proposta de recurso lista a tela junto da API e do BFF: rota, item de menu, permissão e os estados da página (carregando, vazio, erro). Plano sem a tela está incompleto e não vai para aprovação.
 3. **Construção**: um recurso por vez, de ponta a ponta (API, BFF e tela). Não construa todas as APIs primeiro.
-4. **Conclusão**: o recurso só está pronto depois de conferido pela tela, no navegador, e o relato diz por qual tela ele é usado. Preparar dados por script serve para teste, e não como forma de uso.
+4. **Conclusão**: o recurso só está pronto depois de conferido pela tela, no navegador, e o relato diz por qual tela ele é usado. Essa conferência é a do fim da entrega, com o código já na `main` (rule `local-ci-first`). Preparar dados por script serve para teste, e não como forma de uso.
 5. **Recurso que já existe só na API**: avise e trate a tela como pendência obrigatória, e não como melhoria opcional.
 
 ## O que fica fora

@@ -6,6 +6,16 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 
 **MOTIVO**: a mesma suíte rodava até quatro vezes por entrega (esteira local, `pre-push`, análise local do Sonar e CI). Em 14 horas de 22 e 23/12/2026, a trava de validação ficou ocupada 96% do tempo, com 808 minutos de execução e 2.604 de espera; no PR #132, a parte local levou 55 minutos, e o CI fez o mesmo em 13.
 
+## Código primeiro, verificação uma vez no fim
+
+Definição do mantenedor (23/12/2026): "colocar todo o codigo na main e fazer as verificações apenas no final corrigindo de uma unica vez", e, no mesmo dia, "manter esse modo de trabalho de agora em diante".
+
+- **OBRIGATÓRIO**: o código vem primeiro. O que já está pronto na mesma frente sai num PR só, com um `Closes #<n>` por issue, sem esperar o que ainda vai ser escrito. Não se valida issue por issue para só depois escrever a seguinte.
+- **OBRIGATÓRIO**: a conferência que depende do Floci (implantação, `smoke`, `flociTest` e o roteiro no navegador) roda uma vez por entrega, no fim, com o código todo já na `main`.
+- **OBRIGATÓRIO**: o que a esteira ou a conferência final reprova é lido por inteiro e corrigido numa rodada só, com um push. Não se corrige e envia uma falha por vez.
+- **O que não muda**: nada entra na `main` sem os checks verdes e o Sonar em A; `--no-verify` continua proibido; o PR tem no máximo 100 commits (rule `github-tracking`); uma validação pesada por vez na máquina (rule `agent-orchestration`); e o recurso só é dado por concluído depois da conferência final.
+- **MOTIVO**: em 23/12/2026, com a esteira já no GitHub, quatro issues prontas ou quase prontas ainda esperavam umas pelas outras, cada uma com a sua rodada de testes, a sua implantação e a sua vez na trava.
+
 ## Sonar em A, sempre
 
 - **OBRIGATÓRIO**: na `main`, no release e em todo PR que vai para o merge, o Sonar mostra:
@@ -18,7 +28,7 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 
 ## O que roda na máquina
 
-- **OBRIGATÓRIO**, antes de cada push:
+- **OBRIGATÓRIO**, uma vez, antes do push do PR (e, nas correções, só o que elas tocam):
 
 | O quê                       | Comando                                                                                                                                                              |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -26,16 +36,16 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 | Checagens de texto          | `node tools/ai/check-instructions.mjs`, `node tools/ai/check-floci-only.mjs` e `node tools/ai/check-legacy-name.mjs`                                                  |
 | Workflows                   | `bash tools/lint-actions.sh`, quando mexeu em `.github/` ou no `renovate.json`                                                                                       |
 | Referências, lint e tipos   | `pnpm nx sync:check`, `pnpm nx affected -t lint` e `-t typecheck`; o `pre-push` repete os dois últimos com o cache                                                   |
-| Testes do que mudou         | Só as classes, os pacotes ou os arquivos de teste ligados à mudança, e não a suíte dos projetos afetados                                                              |
-| O que o GitHub não reproduz | O que depende do Floci: implantação, `smoke`, `flociTest` e o roteiro real no navegador, uma vez por entrega                                                         |
+| Compilação                  | O código alterado e o de teste compilam: `./gradlew --no-daemon :<projeto>:testClasses` em Java e `go vet ./...` em Go; em TypeScript, o `typecheck` acima            |
+| O que o GitHub não reproduz | O que depende do Floci, uma vez, no fim da entrega (seção acima)                                                                                                     |
 
-- [PROIBIÇÃO]: rodar na máquina, antes do PR, a suíte inteira, o `build` dos afetados, o e2e ou a análise do Sonar por rito. Eles rodam na máquina só para investigar uma falha do CI.
+- [PROIBIÇÃO]: rodar na máquina, antes do PR, testes, o `build` dos afetados, o e2e ou a análise do Sonar por rito. Eles rodam na máquina só para investigar uma falha do CI. O teste leve (um arquivo do Vitest ou o `go test` de um serviço) pode rodar enquanto se escreve, porque não passa pela trava.
 - O que cada checagem ocupa da máquina (trava e `heavy-run`) está na rule `agent-orchestration`.
 
 ## O PR em rascunho
 
 - **OBRIGATÓRIO**: o PR nasce em rascunho, assim que a mudança está completa e os itens acima passam (`node tools/ai/github/pr-create.mjs ... --draft`, com `--dry-run` antes). O push dispara todos os checks obrigatórios.
-- O rascunho pode ficar vermelho. A falha é corrigida na causa, com os testes ligados a ela rodados na máquina, e o push seguinte repete a esteira.
+- O rascunho pode ficar vermelho. Espere a esteira terminar, leia todas as falhas, corrija cada uma na causa, com os testes ligados a ela rodados na máquina, e envie tudo num push só.
 - **OBRIGATÓRIO**: `gh pr ready <n>` só com todos os checks verdes no último commit. Ele não repete a esteira, porque o commit é o mesmo.
 - **OBRIGATÓRIO**: o merge continua exigindo os checks verdes no último commit e a branch em dia com a `main` (ruleset, ADR 0015). Com mais de uma frente aberta, a ordem dos merges é combinada antes, para não repetir a esteira de quem espera.
 - Falha de infraestrutura do CI (Maven Central, tempo do runner) se resolve com `gh run rerun <id> --failed`, e não com um commit vazio.
