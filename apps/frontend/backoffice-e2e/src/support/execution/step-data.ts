@@ -4,6 +4,7 @@ import type {
   DataValue,
   DecisionAction,
   FieldRecord,
+  FieldValue,
   JsonObject,
   RunRecord,
   StepDataRecord,
@@ -11,6 +12,7 @@ import type {
   TaskRecord,
 } from './records';
 import type { ScriptStep, ScriptStepData } from './run-scripts';
+import { isFileReference } from './task-files';
 import type { ExecutionWorld } from './world';
 
 function isDataItem(value: unknown): value is DataItem {
@@ -78,15 +80,15 @@ export interface DecidedValues {
   readonly values: JsonObject;
 }
 
-/** Os valores da decisão pela chave do campo; o que não é texto, número, marca nem lista deles fica de fora. */
+/** Os valores da decisão pela chave do campo; as linhas de um grupo ficam de fora. */
 export function dataValuesOf({
   task,
   values,
-}: DecidedValues): Record<string, DataValue> {
+}: DecidedValues): Record<string, FieldValue> {
   const keys = fieldDataKeys(task.fields);
-  const kept: Record<string, DataValue> = {};
+  const kept: Record<string, FieldValue> = {};
   for (const [fieldId, value] of Object.entries(values)) {
-    if (isDataValue(value)) {
+    if (isDataValue(value) || isFileReference(value)) {
       kept[keys.get(fieldId) ?? fieldId] = value;
     }
   }

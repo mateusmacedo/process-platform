@@ -7,6 +7,7 @@ import type {
   JsonObject,
   RunLifecycle,
   RunRecord,
+  TaskFileRecord,
   TaskRecord,
   TimelineRecord,
 } from './records';
@@ -57,6 +58,7 @@ export class ExecutionWorld {
   private readonly scripts = new Map<string, RunScript>();
   private runList: readonly RunRecord[] = [];
   private taskList: readonly TaskRecord[] = [];
+  private fileList: readonly TaskFileRecord[] = [];
   private incidentList: readonly IncidentRecord[] = [];
   private readonly timelines = new Map<string, readonly TimelineRecord[]>();
   private heldStarts: readonly RunReservation[] = [];
@@ -87,6 +89,11 @@ export class ExecutionWorld {
 
   get tasks(): readonly TaskRecord[] {
     return this.taskList;
+  }
+
+  /** Os arquivos enviados nas tarefas, usados ou não numa decisão. */
+  get files(): readonly TaskFileRecord[] {
+    return this.fileList;
   }
 
   /** Os incidentes do workspace, dos abertos há mais tempo para os mais novos, em qualquer estado. */
@@ -203,6 +210,11 @@ export class ExecutionWorld {
       candidate.taskId === task.taskId ? task : candidate,
     );
     return task;
+  }
+
+  addFile(file: TaskFileRecord): TaskFileRecord {
+    this.fileList = [...this.fileList, file];
+    return file;
   }
 
   /** A execução do workspace, ou a recusa `404 not_found` como o `run` a faz. */

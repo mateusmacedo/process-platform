@@ -27,6 +27,8 @@ import {
   EXPIRY_PROCESS_ID,
   expiryProcess,
   PROTOCOL_LABEL,
+  RECEIPT_LABEL,
+  RECEIPT_REFUND_FIELDS,
   REFUND_ID,
   REFUND_IN_CASH,
   REFUND_KIND_LABEL,
@@ -482,6 +484,35 @@ test.describe('processos: resolver a intervenção da tarefa vencida', () => {
       values: { kind: REFUND_IN_CASH },
     });
     expect(JSON.stringify(requested?.body)).not.toContain(PROTOCOL);
+  });
+
+  test('confirmar o resultado não recebe arquivo e aponta para reabrir a tarefa', async ({
+    page,
+    board,
+    processes,
+    runs,
+  }) => {
+    expireTaskOfOrder(
+      { board, processes, runs },
+      {
+        stops: [[REFUND_ID], [REFUND_ID]],
+        stepName: REFUND_STEP,
+        refundFields: RECEIPT_REFUND_FIELDS,
+      },
+    );
+    const dialog = await openResolution(page, REFUND_STEP);
+    const action = dialog.getByLabel('O que fazer');
+    await action.selectOption({ label: 'Confirmar o resultado' });
+
+    await expect(dialog.getByRole('alert')).toContainText(
+      `O arquivo de ${RECEIPT_LABEL} é obrigatório, e a confirmação não recebe arquivo.`,
+    );
+    await expect(dialog.locator('input[type="file"]')).toHaveCount(0);
+    await expect(
+      dialog.getByRole('button', { name: 'Confirmar resultado' }),
+    ).toBeDisabled();
+    await action.selectOption({ label: 'Repetir a etapa' });
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
   });
 
   test('reatribuir a tarefa reabre a etapa para o papel escolhido', async ({

@@ -7,10 +7,16 @@ import type {
 import { assignTask, claimTask, releaseTask } from '../execution/task-claims';
 import { decideTask, decisionAskedOf } from '../execution/task-decisions';
 import {
+  decidedFileOf,
+  sendFileAskedOf,
+  sendTaskFile,
+} from '../execution/task-files';
+import {
   ASSIGN_TASKS,
   COMPLETE_TASKS,
   isEligible,
   isVisible,
+  READ_RUNS,
   READ_TASKS,
   requirePermission,
 } from '../execution/task-rules';
@@ -24,6 +30,7 @@ import type {
 import { taskActivityOf } from './task-activity';
 
 const OK = 200;
+const CREATED = 201;
 const ACCEPTED = 202;
 const BAD_REQUEST = 400;
 
@@ -203,6 +210,43 @@ function decide({ world, params, body }: TaskRequest): ServiceAnswer {
   };
 }
 
+/** Envia um arquivo de um campo da tarefa: `201` com o que a decisão vai citar. */
+function sendFile({ world, params, body }: TaskRequest): ServiceAnswer {
+  const { caller } = world;
+  requirePermission(caller, COMPLETE_TASKS);
+  const { fileId, fieldId, name, mediaType, size } = sendTaskFile({
+    world,
+    taskId: params.taskId,
+    asked: sendFileAskedOf(body),
+    by: caller,
+  });
+  return {
+    status: CREATED,
+    body: { fileId, fieldId, name, mediaType, size },
+  };
+}
+
+/** O conteúdo do arquivo que a decisão usa, para quem vê a tarefa ou acompanha as execuções. */
+function downloadFile({ world, params }: TaskRequest): ServiceAnswer {
+  const { caller } = world;
+  const task = world.task(params.taskId);
+  if (!caller.permissions.has(READ_RUNS)) {
+    requirePermission(caller, READ_TASKS);
+    if (!isVisible(task, caller)) {
+      throw notFound('Tarefa não encontrada.');
+    }
+  }
+  const { content, name } = decidedFileOf({
+    world,
+    task,
+    fileId: params.fileId,
+  });
+  return {
+    status: OK,
+    binary: { content, name, mediaType: 'application/octet-stream' },
+  };
+}
+
 /** Os handlers do `task`, pelo método e pelo caminho do contrato depois de `/v1/workspaces/{workspaceId}`. */
 export const TASK_HANDLERS: ServiceHandlers<ExecutionWorld> = {
   'get /me/tasks': listMyTasks,
@@ -213,4 +257,6 @@ export const TASK_HANDLERS: ServiceHandlers<ExecutionWorld> = {
   'post /tasks/{taskId}/claims': claim,
   'delete /tasks/{taskId}/claims/current': release,
   'post /tasks/{taskId}/decisions': decide,
+  'post /tasks/{taskId}/files': sendFile,
+  'get /tasks/{taskId}/files/{fileId}/content': downloadFile,
 };

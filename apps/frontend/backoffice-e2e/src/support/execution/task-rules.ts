@@ -4,6 +4,7 @@ import type { TaskRecord } from './records';
 const FORBIDDEN = 403;
 const CONFLICT = 409;
 
+export const READ_RUNS = 'executions:read';
 export const READ_TASKS = 'tasks:read';
 export const COMPLETE_TASKS = 'tasks:complete';
 export const ASSIGN_TASKS = 'tasks:assign';
@@ -101,6 +102,43 @@ export function requireNotDue(task: TaskRecord): void {
       status: CONFLICT,
       code: 'task_expired',
       message: 'O prazo desta tarefa venceu.',
+    });
+  }
+}
+
+function refuseNotAssignee(message: string): never {
+  throw new ServiceRefusal({
+    status: FORBIDDEN,
+    code: 'not_assignee',
+    message,
+  });
+}
+
+/** Quem age responde pela tarefa, livre ou assumida por ele. */
+function requireAssignee(task: TaskRecord, by: TaskCaller): void {
+  if (!isEligible(task, by)) {
+    refuseNotAssignee('Você não responde por esta tarefa.');
+  }
+  if (task.claim !== null && task.claim.personId !== by.personId) {
+    refuseNotAssignee('Outra pessoa já assumiu esta tarefa.');
+  }
+}
+
+/**
+ * A tarefa recebe agora a decisão ou o arquivo dela, na ordem do serviço: o estado final ou decidido, o prazo vencido,
+ * quem responde por ela (sem `by`, o `board` já conferiu) e a pausa.
+ */
+export function requireAccepting(task: TaskRecord, by?: TaskCaller): void {
+  requireActionable(task);
+  requireNotDue(task);
+  if (by !== undefined) {
+    requireAssignee(task, by);
+  }
+  if (task.state === 'blocked') {
+    throw new ServiceRefusal({
+      status: CONFLICT,
+      code: 'run_paused',
+      message: `A execução da etapa ${task.stepName} está pausada: retome-a para decidir.`,
     });
   }
 }
