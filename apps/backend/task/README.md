@@ -44,16 +44,19 @@ O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` (o BFF conf
 
 ## Configuração
 
-| Variável             | Para quê                                                           |
-| -------------------- | ------------------------------------------------------------------ |
-| `TASK_OIDC_URL`      | Endereço pelo qual o serviço alcança o emissor                     |
-| `TASK_JWT_ISSUER`    | Emissor esperado no `iss` do token                                 |
-| `TASK_JWT_CLIENT_ID` | `client_id` exigido no token                                       |
-| `TASK_TABLE_NAME`    | Tabela do serviço (SSM `task/table/name`)                          |
-| `TASK_FILES_BUCKET`  | Bucket dos arquivos dos formulários (SSM `task/files-bucket/name`) |
-| `TASK_S3_PATH_STYLE` | `true` no Floci, que endereça o bucket por caminho                 |
-| `TASK_ACCESS_URL`    | Endereço do `access`, consultado a cada pedido                     |
-| `LOG_LEVEL`          | Nível do log (padrão `INFO`)                                       |
+| Variável                      | Para quê                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------ |
+| `TASK_OIDC_URL`               | Endereço pelo qual o serviço alcança o emissor                           |
+| `TASK_JWT_ISSUER`             | Emissor esperado no `iss` do token                                       |
+| `TASK_JWT_CLIENT_ID`          | `client_id` exigido no token                                             |
+| `TASK_TABLE_NAME`             | Tabela do serviço (SSM `task/table/name`)                                |
+| `TASK_FILES_BUCKET`           | Bucket dos arquivos dos formulários (SSM `task/files-bucket/name`)       |
+| `TASK_S3_PATH_STYLE`          | `true` no Floci, que endereça o bucket por caminho                       |
+| `TASK_ACCESS_URL`             | Endereço do `access`, consultado a cada pedido                           |
+| `LOG_LEVEL`                   | Nível do log (padrão `INFO`)                                             |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Opcional: endereço do Collector (OTLP sobre HTTP); vazio desliga o trace |
+
+A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, o repassa ao `access`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span.
 
 As permissões da pessoa vêm do `GET /me` do `access`, com o `Bearer` dela, a cada pedido ([ADR 0033](../../../docs/adr/0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)), e os papéis dela, ou se a pessoa escolhida na reatribuição participa do workspace, do `GET /workspaces/{workspaceId}/members/{personId}` (a porta `People`; `404` é "não participa"), só quando a resposta depende deles e uma vez por pedido. As duas consultas têm o mesmo prazo (1 s para conectar e 5 s para responder) e cabem nos 29 s da função; a falha do `access` vira `500 internal`. A role da função lê a tarefa e os índices `gsi1`, `gsi2` e `gsi4` (`GetItem`, `Query`) e grava numa `TransactWriteItems` só de `Put` com condição (`PutItem`).
 

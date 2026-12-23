@@ -1,0 +1,109 @@
+package dev.processplatform.task.adapters.in.rest;
+
+import static dev.processplatform.tracing.fixtures.Traces.PARENT_ID;
+import static dev.processplatform.tracing.fixtures.Traces.newTraceId;
+import static dev.processplatform.tracing.fixtures.Traces.traceparent;
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.lessThan;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import dev.processplatform.tracing.fixtures.FakeAccess;
+import dev.processplatform.tracing.fixtures.RecordedSpans;
+import dev.processplatform.tracing.fixtures.RequestLines;
+import dev.processplatform.tracing.fixtures.Traces;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.sdk.trace.data.SpanData;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+import io.quarkus.test.security.TestSecurity;
+import io.quarkus.test.security.oidc.Claim;
+import io.quarkus.test.security.oidc.OidcSecurity;
+import jakarta.inject.Inject;
+import java.util.HashMap;
+import java.util.Map;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * O trace de um pedido no serviço no ar: a rota como modelo, o pai recebido do
+ * BFF, a chamada ao {@code access}, a linha de log e o Collector que recebe o
+ * envio e nunca responde.
+ */
+@QuarkusTest
+@TestProfile(TracingTest.TracedProfile.class)
+@TestSecurity(user = "sub-ana")
+@OidcSecurity(claims = {@Claim(key = "iss", value = "https://issuer.test/pool"),
+    @Claim(key = "sub", value = "sub-ana")})
+class TracingTest {
+
+  private static final String PATH = "/v1/workspaces/w-1/tasks/task-1";
+
+  @Inject
+  RecordedSpans recorded;
+
+  @ConfigProperty(name = "quarkus.rest-client.access.url")
+  String accessUrl;
+
+  private RequestLines lines;
+
+  @BeforeEach
+  void captureTheRequestLines() {
+    lines = RequestLines.capture();
+  }
+
+  @AfterEach
+  void stopCapturing() {
+    lines.release();
+  }
+
+  @Test
+  void namesTheSpanByTheRouteAndKeepsTheReceivedTrace() {
+    String traceId = newTraceId();
+
+    given().header("traceparent", traceparent(traceId, "01")).when()
+        .get(PATH);
+
+    SpanData server = recorded.await(traceId, SpanKind.SERVER);
+    assertEquals(PARENT_ID, server.getParentSpanId());
+    assertEquals("GET /v1/workspaces/{workspaceId}/tasks/{taskId}",
+        server.getName());
+    SpanData client = recorded.await(traceId, SpanKind.CLIENT);
+    assertTrue(FakeAccess.received(accessUrl, traceId)
+        .startsWith("00-" + traceId + "-" + client.getSpanId() + "-01"));
+  }
+
+  @Test
+  void writesTheTraceIdAndTheRequestIdInTheRequestLine() {
+    String traceId = newTraceId();
+
+    given().header("traceparent", traceparent(traceId, "01"))
+        .header("X-Request-Id", "req-trace").when().get(PATH);
+
+    assertEquals("req-trace", lines.lineOf(traceId).requestId());
+  }
+
+  @Test
+  void answersInTimeWhileTheCollectorHoldsTheExport() {
+    given().when().get("/v1/workspaces/w-1/tasks").then().statusCode(200);
+    FakeAccess.awaitAnExport(accessUrl);
+
+    given().when().get("/v1/workspaces/w-1/tasks").then().statusCode(200)
+        .time(lessThan(3_000L));
+  }
+
+  /** Liga o tracing e aponta o cliente REST para um {@code access} falso. */
+  public static class TracedProfile implements QuarkusTestProfile {
+
+    @Override
+    public Map<String, String> getConfigOverrides() {
+      String access = FakeAccess.serve("tasks:read");
+      Map<String, String> overrides = new HashMap<>(Traces.sentTo(access));
+      overrides.put("quarkus.rest-client.access.url", access);
+      return overrides;
+    }
+  }
+}
