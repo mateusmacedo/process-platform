@@ -89,6 +89,14 @@ public class OutboxFacts implements StreamChanges {
     return admitted(fact, change).chain(() -> automated(fact));
   }
 
+  @Override
+  public Optional<String> tracedType(StreamRecord change) {
+    if (!isOutboxInsert(change)) {
+      return Optional.empty();
+    }
+    return change.text("type").filter(READ::contains);
+  }
+
   private static boolean isOutboxInsert(StreamRecord change) {
     boolean outboxKey = change.text("sk").filter(OUTBOX_SORT_KEY::equals)
         .isPresent()
