@@ -167,3 +167,15 @@ Definido antes da escrita, no escopo da issue #126 e do plano do tema:
 - **Questão**: a limpeza cortava todo valor de `code`, e o `activity-worker` e o `board-consumer` escrevem ali o código de erro estável. A consulta "erros de um serviço" perderia o motivo do erro.
 - **Opções**: 1) cortar tudo: mais simples, e o motivo some; 2) cortar só valores longos: os códigos de erro chegam a 35 caracteres, como `inbound_integration_removal_pending`; 3) deixar passar só minúsculas com sublinhado, que é o formato dos códigos de erro, e cortar o resto.
 - **Escolhida**: 3 (correção na revisão). **Por quê**: código de autorização e `state` são aleatórios e têm número, maiúscula ou hífen. O teste passou a cobrir os dois lados.
+
+### Linhas do passado recusadas pelo Loki (23/12/2026, 05:00)
+
+- **Questão**: na primeira subida, o Loki recusou quatro lotes (1463 linhas) com `entry too far behind`: ele só aceita a linha até metade de `max_chunk_age` (1 h, no padrão) mais velha que a mais nova do mesmo serviço, e o Collector lê na partida o passado de várias funções juntas.
+- **Opções**: 1) aceitar a perda: quem sobe a pilha para investigar algo de duas horas atrás não acha; 2) um rótulo por função: mais fluxos, e a recusa continua dentro de cada um; 3) `time_sharding_enabled`: a documentação avisa que a linha antiga só aparece na busca horas depois; 4) `max_chunk_age` de 48 h, com `query_ingesters_within: 0`: a documentação desaconselha aumentar, pela memória; aqui há um processo só, 24 h de retenção e poucas linhas.
+- **Escolhida**: 4. **Por quê**: é a que serve ao uso real da pilha local; depois dela, nenhuma linha recusada, com o Loki em 96 MiB. **Fonte**: log do Collector no Floci; documentação do Loki, `too_far_behind` e notas da 2.5.0 sobre `query_ingesters_within`.
+
+### Quem confere a navegação (23/12/2026, 05:21)
+
+- **Questão**: os links entre log e trace só aparecem na interface do Grafana, e a senha do administrador não deve ser lida.
+- **Opções**: 1) conferir só a configuração dos datasources; 2) um usuário temporário, criado de dentro do container e apagado no fim.
+- **Escolhida**: 2. **Por quê**: prova o clique nos dois sentidos sem expor a senha. O usuário foi apagado. **Fonte**: navegador, com o trace e a linha do smoke.
