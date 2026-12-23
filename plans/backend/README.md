@@ -22,20 +22,25 @@ O progresso fica **só nos planos**: checkbox por passo e o "Registro" de cada a
 
 ## Entregas
 
-| #   | Arquivo                                                                                        | Objetivo                                                                                               | Depende de     | Estado    |
-| --- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------- | --------- |
-| 00  | [00-fundacao.md](./00-fundacao.md)                                                             | Escolher o motor por prova comparativa, provar o Floci, ADRs, serviços vazios e contrato `/v1`         | -              | concluída |
-| 01  | [01-quadro-e-cartoes.md](./01-quadro-e-cartoes.md)                                             | Quadros, colunas, cartões, tipos, movimentos com WIP atômico e histórico no backend                    | 00             | concluída |
-| 02  | [02-modelagem-e-publicacao.md](./02-modelagem-e-publicacao.md)                                 | Rascunho, catálogo de nós, validação, simulação, comparação e publicação no backend (destino pela P48) | 00             | concluída |
-| 03  | [03-execucao-e-vinculo.md](./03-execucao-e-vinculo.md)                                         | Vínculo versionado, início transacional, outbox, motor (P48) e marcos: percurso completo               | 01, 02         | concluída |
-| 04  | [04-tarefas-humanas.md](./04-tarefas-humanas.md)                                               | Caixa de tarefas da pessoa logada, assumir, atribuir por pessoa ou papel, prazo e expiração            | 03             | concluída |
-| 05  | [05-paralelismo-capacidade-colecoes.md](./05-paralelismo-capacidade-colecoes.md)               | Aguardando vaga com retentativa e reconciliador, iteração por coleção e laço com limite                | 03             | concluída |
-| 06  | [06-sinais-pausa-intervencoes-subprocessos.md](./06-sinais-pausa-intervencoes-subprocessos.md) | Sinais, temporizador real, pausa em ponto seguro, intervenções, pai-filho e compensação                | 03             | concluída |
-| 07  | [07-atividades-e-conectores.md](./07-atividades-e-conectores.md)                               | Workers Go, catálogo versionado de atividades, conectores com credencial do workspace                  | 03, 06         | concluída |
-| 08  | [08-consultas-tempo-real-operacao.md](./08-consultas-tempo-real-operacao.md)                   | Projeções, tempo real (SSE ou WebSocket), timeline, recuperação, observabilidade e permissões          | 03 (e 04 a 07) | concluída |
-| 09  | [09-gestao-de-acesso.md](./09-gestao-de-acesso.md)                                             | Perfil, telas do provedor, administração de pessoas e grupos, convite, exclusões e desativação         | -              | concluída |
-| 10  | [10-automacoes-e-integracoes.md](./10-automacoes-e-integracoes.md)                             | Automações por quadro (gatilho, condição em CEL, ações), webhooks de saída e entrada externa           | 01, 03, 07     | concluída |
-| 11  | [11-migracao-de-execucoes.md](./11-migracao-de-execucoes.md)                                   | Migração explícita e autorizada de execuções entre versões, com análise, mapa e lote auditado          | 03, 05, 06     | concluída |
+| #   | Arquivo                                                                                        | Objetivo                                                                                               | Depende de     | Estado       |
+| --- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------- | ------------ |
+| 00  | [00-fundacao.md](./00-fundacao.md)                                                             | Escolher o motor por prova comparativa, provar o Floci, ADRs, serviços vazios e contrato `/v1`         | -              | concluída    |
+| 01  | [01-quadro-e-cartoes.md](./01-quadro-e-cartoes.md)                                             | Quadros, colunas, cartões, tipos, movimentos com WIP atômico e histórico no backend                    | 00             | concluída    |
+| 02  | [02-modelagem-e-publicacao.md](./02-modelagem-e-publicacao.md)                                 | Rascunho, catálogo de nós, validação, simulação, comparação e publicação no backend (destino pela P48) | 00             | concluída    |
+| 03  | [03-execucao-e-vinculo.md](./03-execucao-e-vinculo.md)                                         | Vínculo versionado, início transacional, outbox, motor (P48) e marcos: percurso completo               | 01, 02         | concluída    |
+| 04  | [04-tarefas-humanas.md](./04-tarefas-humanas.md)                                               | Caixa de tarefas da pessoa logada, assumir, atribuir por pessoa ou papel, prazo e expiração            | 03             | concluída    |
+| 05  | [05-paralelismo-capacidade-colecoes.md](./05-paralelismo-capacidade-colecoes.md)               | Aguardando vaga com retentativa e reconciliador, iteração por coleção e laço com limite                | 03             | concluída    |
+| 06  | [06-sinais-pausa-intervencoes-subprocessos.md](./06-sinais-pausa-intervencoes-subprocessos.md) | Sinais, temporizador real, pausa em ponto seguro, intervenções, pai-filho e compensação                | 03             | concluída    |
+| 07  | [07-atividades-e-conectores.md](./07-atividades-e-conectores.md)                               | Workers Go, catálogo versionado de atividades, conectores com credencial do workspace                  | 03, 06         | concluída    |
+| 08  | [08-consultas-tempo-real-operacao.md](./08-consultas-tempo-real-operacao.md)                   | Projeções, tempo real (SSE ou WebSocket), timeline, recuperação, observabilidade e permissões          | 03 (e 04 a 07) | concluída    |
+| 09  | [09-gestao-de-acesso.md](./09-gestao-de-acesso.md)                                             | Perfil, telas do provedor, administração de pessoas e grupos, convite, exclusões e desativação         | -              | concluída    |
+| 10  | [10-automacoes-e-integracoes.md](./10-automacoes-e-integracoes.md)                             | Automações por quadro (gatilho, condição em CEL, ações), webhooks de saída e entrada externa           | 01, 03, 07     | concluída    |
+| 11  | [11-migracao-de-execucoes.md](./11-migracao-de-execucoes.md)                                   | Migração explícita e autorizada de execuções entre versões, com análise, mapa e lote auditado          | 03, 05, 06     | concluída    |
+| 12  | [12-construtor-visual-de-formularios.md](./12-construtor-visual-de-formularios.md)             | Montar o formulário da etapa por arrastar e soltar, com reordenação, propriedades e prévia             | 02, 04         | em andamento |
+| 13  | [13-campos-condicionais.md](./13-campos-condicionais.md)                                       | Exibir ou ocultar um campo conforme as respostas, com a regra conferida no painel e no backend         | 12             | não iniciada |
+| 14  | [14-campos-repetiveis.md](./14-campos-repetiveis.md)                                           | Grupo de subcampos que se repete em linhas, na tarefa, na simulação, no histórico e nas expressões     | 13             | não iniciada |
+| 15  | [15-arquivos-no-formulario.md](./15-arquivos-no-formulario.md)                                 | Campo de arquivo na tarefa, com envio e download pelo BFF e permissão conferida a cada acesso          | 14             | não iniciada |
+| 16  | [16-validacao-por-api.md](./16-validacao-por-api.md)                                           | Conferir o valor de um campo numa API externa por uma conexão do workspace                             | 15             | não iniciada |
 
 ## Trabalho transversal
 
@@ -94,6 +99,16 @@ Trabalho sem entrega numerada (milestone do tema; até 21/12/2026, a `Transversa
 | 10 (corte) | 17/12  | 20/12             | 13         |
 | 11 (corte) | 21/12  | 23/12             | 13         |
 | 08 (corte) | 26/12  | 16/12 (concluída) | 13         |
+
+**Cronograma dos formulários dinâmicos** (22/12/2026): cinco entregas pequenas, uma por sessão, cada uma com milestone, issue, plano, relatório, worktree e PR próprios (pedido do mantenedor, para não acumular tudo numa entrega nem perder contexto).
+
+| Entrega | Início | Fim previsto | Estimativa |
+| ------- | ------ | ------------ | ---------- |
+| 12      | 22/12  | 24/12        | 8          |
+| 13      | -      | 27/12        | 13         |
+| 14      | -      | 30/12        | 13         |
+| 15      | -      | 02/01        | 13         |
+| 16      | -      | 05/01        | 13         |
 
 ## Decisões tomadas
 
@@ -247,3 +262,4 @@ Cada uma com a recomendação e a entrega que ela bloqueia. O detalhe e os trade
 - 19/12/2026: entrega 11 iniciada (#14, branch `feat/GH-14-run-migration-between-versions`, issue em `In Progress`), dois dias antes do início previsto (21/12); o prazo (23/12) segue. O mantenedor pediu as decisões pendentes uma por vez, com a recomendação, antes de começar; escolhas no [relatório de decisões da 11](./11-relatorio-de-decisoes.md).
 - 19/12/2026: entrega 11 concluída (#14, branch `feat/GH-14-run-migration-between-versions`), quatro dias antes do prazo (23/12): migração explícita e autorizada de execuções entre versões (ADR 0049), com análise, mapa de nós, lote auditado, tela, e2e, smoke no Floci e conferência no navegador. Decisões e opções no [relatório de decisões da 11](./11-relatorio-de-decisoes.md).
 - 20/12/2026: entrega 11 integrada pelo PR [#45](https://github.com/mateusmacedo/process-platform/pull/45) (merge por rebase, 38 commits), três dias antes do prazo (23/12); #14 e a milestone 11 fechadas, e as issues transversais #33, #38 e #39 passam para a milestone `Transversal`. O PR passou pela análise do Sonar local duas vezes (a primeira reprovou com 114 achados, todos corrigidos na causa) até o gate OK, as quatro notas em A, cobertura nova de 90,95%, duplicação de 0,12%, nenhum achado e nenhum hotspot. Relatório de decisões conferido contra os 21 arquivos de decisões dos agentes (275 decisões, 0 faltando).
+- 22/12/2026: formulários dinâmicos entram no programa como as entregas 12 a 16 (#112 a #116), pedidas pelo mantenedor a partir de uma conversa do Modo IA do Google. Entrega 12 iniciada na branch `feat/GH-112-visual-form-builder`; decisões no [relatório de decisões da 12](./12-relatorio-de-decisoes.md).
