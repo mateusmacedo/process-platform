@@ -6,6 +6,12 @@ import {
   mainProcessWith,
 } from './support/editor-acceptance-drafts';
 import { clickEdge, viewportOf } from './support/flow-geometry';
+import {
+  closeFormBuilder,
+  includeNamedField,
+  openFormBuilder,
+  summaryLines,
+} from './support/form-builder-screen';
 import { LANE_WIDTH } from './support/process-drafts';
 import {
   canvas,
@@ -153,10 +159,9 @@ test.describe('editor de processos: aceite da edição', () => {
   }) => {
     await openEditor(page);
     await selectNode(page, 'Primeira etapa');
-    await properties(page)
-      .getByRole('button', { name: 'Adicionar campo' })
-      .click();
-    await properties(page).getByLabel('Nome do campo 1').fill('Valor');
+    const builder = await openFormBuilder(page, 'Primeira etapa');
+    await includeNamedField({ builder, type: 'Texto curto', name: 'Valor' });
+    await closeFormBuilder(builder);
 
     await properties(page)
       .getByRole('button', { name: 'Converter em Tarefa humana' })
@@ -176,9 +181,7 @@ test.describe('editor de processos: aceite da edição', () => {
     await expect(properties(page).getByLabel('Descrição')).toHaveValue(
       'Descreva a atividade.',
     );
-    await expect(properties(page).getByLabel('Nome do campo 1')).toHaveValue(
-      'Valor',
-    );
+    await expect(summaryLines(page)).toHaveText(['Valor (Texto curto)']);
     await expect(roleField(page)).toHaveValue('');
     await expect(
       edge(page, 'Conexão de Início para Primeira etapa'),

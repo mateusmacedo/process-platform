@@ -9,17 +9,18 @@ import {
 } from './support/card-process-screen';
 import type { ProcessRuns } from './support/execution/process-runs';
 import {
+  closeFormBuilder,
+  openFormBuilder,
+  selectField,
+} from './support/form-builder-screen';
+import {
   connect,
   type DraftNode,
   draftDocument,
   endNode,
   startNode,
 } from './support/process-drafts';
-import {
-  openEditor,
-  properties,
-  selectNode,
-} from './support/process-editor-screen';
+import { openEditor, selectNode } from './support/process-editor-screen';
 import type { JsonObject } from './support/process-service/records';
 import type { ProcessSeed } from './support/process-service/world';
 import { publish } from './support/process-workspace-screen';
@@ -95,14 +96,18 @@ test.describe('processos: lista de valores', () => {
       block: STEP_NAME,
     });
     await selectNode(page, STEP_NAME);
-    const panel = properties(page);
+    const builder = await openFormBuilder(page, STEP_NAME);
+    await selectField(builder, FIELD_NAME);
 
-    await panel
+    await builder
       .getByLabel(`Tipo do campo ${FIELD_NAME}`)
       .selectOption({ label: 'Lista de valores' });
-    const itemType = panel.getByLabel(`Tipo dos itens do campo ${FIELD_NAME}`);
+    const itemType = builder.getByLabel(
+      `Tipo dos itens do campo ${FIELD_NAME}`,
+    );
     await expect(itemType).toHaveValue('text');
     await itemType.selectOption({ label: 'Itens: Número' });
+    await closeFormBuilder(builder);
     await publish(page, 1);
 
     const published = processes.find(PROCESS_ID)?.versions[0]?.document;
