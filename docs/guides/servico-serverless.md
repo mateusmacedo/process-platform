@@ -341,8 +341,10 @@ Proteções do plugin:
 
 ## Logs
 
-- Formato mínimo comum a Go e Quarkus: `time`, `level` em minúsculas, `message` e `requestId`, quando houver. No Quarkus a chave é renomeada por `key-overrides`, mas o nível sai em maiúsculas e o id da invocação fica em `mdc.AWSRequestId`.
-- O `requestId` vem do logger: na Lambda é o id da invocação; no container (Go), o cabeçalho `X-Request-Id` ou um id gerado.
+- Formato mínimo comum a Go e Quarkus: `time`, `level` em minúsculas, `message` e `requestId`, quando houver. No Quarkus a chave é renomeada por `key-overrides`, mas o nível sai em maiúsculas e o id do pedido fica em `mdc.requestId`. Nos consumidores, que não atendem pedido HTTP, o id da invocação fica em `mdc.AWSRequestId`.
+- O `requestId` vem do logger. No Go, é o id da invocação na Lambda e, no container, o cabeçalho `X-Request-Id`. Nas APIs Java é sempre o cabeçalho, nos dois runtimes: o Quarkus não entrega o id da invocação à thread que atende o pedido. O cabeçalho só vale com até 64 letras, números, pontos, hífens ou sublinhados; fora disso, ou sem ele, o id é gerado.
+- Para achar tudo o que um pedido causou, busque o `requestId` da linha do BFF: ele está em `mdc.requestId` nas APIs Java e, com o mesmo valor, em `mdc.operationId` nas linhas por mensagem dos consumidores. Três linhas ficam fora dessa busca: o resumo de lote, que junta várias operações; a tentativa de entrega de webhook (`Delivery attempt finished` ou `failed`), que traz só o `deliveryId` e se acha pela listagem de entregas da inscrição, com o `eventId` da linha `Inbox message fanned out`; e o pedido que o `run-worker` faz ao `process`, que nasce de uma atividade do Temporal e tem id próprio.
+- Cada API Java escreve uma linha `request_completed` por pedido, pelo log de acesso do Quarkus que a lib `rest-errors` configura: método, rota como modelo, status e `durationMs`. O pedido recusado pela autenticação e o de rota inexistente saem com `route=unmatched`; o `/health` fica de fora.
 - Os loggers de Go só emitem campos de uma lista de chaves seguras (`safeKeys`); o resto sai como `[redacted]`. Para logar um campo novo, inclua a chave na lista, com a certeza de que o valor não é segredo nem dado pessoal.
 - Os templates e os serviços declaram `provider.logRetentionInDays`: 7 dias por padrão e 30 em `prod` (`custom.logRetentionInDays`). Sem isso o grupo de logs da função nunca expira.
 
