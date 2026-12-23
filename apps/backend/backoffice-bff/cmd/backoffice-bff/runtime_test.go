@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-lambda-go/lambdacontext"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func TestRunningOnLambdaDependeDaVariavelDoRuntime(t *testing.T) {
@@ -335,5 +336,25 @@ func TestNewLoggerDeixaPassarAsChavesDeCorrelacao(t *testing.T) {
 				t.Fatalf("%s deveria sair sem redação: %v", key, line)
 			}
 		})
+	}
+}
+
+func TestLoggerLevaOsIdsDoSpanSoQuandoHaSpan(t *testing.T) {
+	var output bytes.Buffer
+	logger := newLogger(&output, "info")
+	span := trace.NewSpanContext(trace.SpanContextConfig{
+		TraceID: trace.TraceID{1}, SpanID: trace.SpanID{2}, TraceFlags: trace.FlagsSampled,
+	})
+
+	logger.InfoContext(trace.ContextWithSpanContext(context.Background(), span), "com_span")
+	withSpan := output.String()
+	output.Reset()
+	logger.InfoContext(context.Background(), "sem_span")
+
+	if !strings.Contains(withSpan, `"traceId":"01000000000000000000000000000000"`) || !strings.Contains(withSpan, `"spanId":"0200000000000000"`) {
+		t.Fatalf("faltam os ids do span: %s", withSpan)
+	}
+	if strings.Contains(output.String(), "traceId") || strings.Contains(output.String(), "spanId") {
+		t.Fatalf("sem span não há ids: %s", output.String())
 	}
 }

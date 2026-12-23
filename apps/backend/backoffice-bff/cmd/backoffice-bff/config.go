@@ -16,7 +16,8 @@ import (
 // accessBaseURL é o endereço da API de autorização; boardBaseURL, o do serviço
 // de quadros; processBaseURL, o do serviço de processos; runBaseURL, o do
 // serviço de execuções; taskBaseURL, o do serviço de tarefas; integrationBaseURL,
-// o do serviço de integrações.
+// o do serviço de integrações; tracesEndpoint, o do Collector, que é opcional e,
+// vazio, desliga o tracing.
 type config struct {
 	publicBaseURL      string
 	secureCookies      bool
@@ -27,6 +28,7 @@ type config struct {
 	runBaseURL         string
 	taskBaseURL        string
 	integrationBaseURL string
+	tracesEndpoint     string
 	oidc               oidc.Config
 }
 
@@ -49,6 +51,7 @@ const (
 	envRunBase         = "RUN_BASE_URL"
 	envTaskBase        = "TASK_BASE_URL"
 	envIntegrationBase = "INTEGRATION_BASE_URL"
+	envTracesEndpoint  = "OTEL_EXPORTER_OTLP_ENDPOINT"
 )
 
 // WHY: todos os problemas voltam de uma vez, para a partida falhar com a
@@ -79,6 +82,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		runBaseURL:         runBase,
 		taskBaseURL:        taskBase,
 		integrationBaseURL: integrationBase,
+		tracesEndpoint:     environment.optionalURL(envTracesEndpoint),
 		oidc: oidc.Config{
 			Issuer:             issuer,
 			ClientID:           clientID,

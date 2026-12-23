@@ -24,7 +24,7 @@ import (
 // o payload 2.0 do HTTP API em requisição net/http.
 func main() {
 	setupLogger()
-	router, err := buildRouter(context.Background(), os.Getenv, secretsManager)
+	router, stopTracing, err := buildRouter(context.Background(), os.Getenv, secretsManager)
 	if err != nil {
 		slog.Error("startup_failed", "error", err)
 		os.Exit(1)
@@ -33,7 +33,7 @@ func main() {
 		lambda.Start(httpadapter.NewV2(router).ProxyWithContext)
 		return
 	}
-	serve(router)
+	serve(router, stopTracing)
 }
 
 // NOTE: a configuração padrão do SDK respeita AWS_ENDPOINT_URL, que aponta
@@ -87,27 +87,34 @@ func buildRouter(
 	ctx context.Context,
 	getenv func(string) string,
 	newSecretReader func(context.Context) (secretReader, error),
-) (http.Handler, error) {
+) (http.Handler, func(context.Context) error, error) {
 	settings, err := loadConfig(getenv)
 	if err != nil {
-		return nil, fmt.Errorf("configuração inválida: %w", err)
+		return nil, nil, fmt.Errorf("configuração inválida: %w", err)
 	}
 	reader, err := newSecretReader(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	clientSecret, err := loadClientSecret(ctx, reader, settings.clientSecretARN)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	settings.oidc.ClientSecret = clientSecret
 	provider := oidc.NewProvider(settings.oidc, &http.Client{Timeout: providerTimeout})
 	protection, err := crossOriginProtection(settings.publicBaseURL)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	accessHTTP := forwardingRequestID(&http.Client{Timeout: accessTimeout})
+	traces, err := startTracing(ctx, settings.tracesEndpoint)
+	if err != nil {
+		return nil, nil, err
+	}
+	serviceClient := func(timeout time.Duration) *http.Client {
+		return traces.client(forwardingRequestID(&http.Client{Timeout: timeout}))
+	}
+	accessHTTP := serviceClient(accessTimeout)
 	sessions := core.NewSessions(provider, access.NewClient(settings.accessBaseURL, accessHTTP))
 	sessionCookies := cookies{secure: settings.secureCookies}
 	handlers := authHandlers{
@@ -115,12 +122,12 @@ func buildRouter(
 		cookies:       sessionCookies,
 		publicBaseURL: settings.publicBaseURL,
 	}
-	boardHTTP := forwardingRequestID(&http.Client{Timeout: boardTimeout})
-	processHTTP := forwardingRequestID(&http.Client{Timeout: processTimeout})
-	runHTTP := forwardingRequestID(&http.Client{Timeout: runTimeout})
-	taskHTTP := forwardingRequestID(&http.Client{Timeout: taskTimeout})
-	integrationHTTP := forwardingRequestID(&http.Client{Timeout: integrationTimeout})
-	changesHTTP := forwardingRequestID(&http.Client{Timeout: changesQueryTimeout})
+	boardHTTP := serviceClient(boardTimeout)
+	processHTTP := serviceClient(processTimeout)
+	runHTTP := serviceClient(runTimeout)
+	taskHTTP := serviceClient(taskTimeout)
+	integrationHTTP := serviceClient(integrationTimeout)
+	changesHTTP := serviceClient(changesQueryTimeout)
 	groups := []routeGroup{
 		accessRelay(sessions, sessionCookies, relay.NewClient(settings.accessBaseURL, accessHTTP, accessMaxReplyBytes)),
 		boardRelay(sessions, sessionCookies, relay.NewClient(settings.boardBaseURL, boardHTTP, boardMaxReplyBytes)),
@@ -130,7 +137,7 @@ func buildRouter(
 		integrationRelay(sessions, sessionCookies, relay.NewClient(settings.integrationBaseURL, integrationHTTP, integrationMaxReplyBytes)),
 		realtimeChannel(sessions, sessionCookies, changeLogs(settings, changesHTTP), newMetricsWriter(os.Stdout, metricsService)),
 	}
-	return newRouter(handlers, protection, groups...), nil
+	return traces.handler(newRouter(handlers, protection, groups...)), traces.shutdown, nil
 }
 
 // changeLogs liga cada dono do registro de mudanças ao endereço do serviço

@@ -138,24 +138,29 @@ O BFF sabe quem está logado pelo **ID token**, que ele verifica localmente (ass
 
 Lida do ambiente em um só ponto e validada na partida, com todos os problemas listados de uma vez.
 
-| Variável                    | Obrigatória | Valor                                                                                                                     |
-| --------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_BASE_URL`           | sim         | Origem do painel. `http` só em `localhost`; nesse caso os cookies saem sem `Secure` e sem o prefixo `__Host-`.            |
-| `OIDC_ISSUER`               | sim         | Emissor dos tokens.                                                                                                       |
-| `OIDC_CLIENT_ID`            | sim         | ID do app client confidencial.                                                                                            |
-| `OIDC_CLIENT_SECRET_ARN`    | sim         | ARN do segredo no Secrets Manager, com `client_secret`. O segredo é lido na partida e nunca fica em variável de ambiente. |
-| `OIDC_SCOPES`               | não         | Padrão `openid email profile`.                                                                                            |
-| `OIDC_LOGOUT_URL`           | não         | Endereço de sair, para o provedor que não publica `end_session_endpoint` (o Cognito).                                     |
-| `OIDC_REVOCATION_URL`       | não         | Endereço de revogação, para o provedor que não publica `revocation_endpoint`.                                             |
-| `OIDC_BACKCHANNEL_BASE_URL` | não         | Origem pela qual o servidor alcança o provedor, quando é outra que a do navegador (a Lambda e o ECS no Floci).            |
-| `ACCESS_BASE_URL`           | sim         | Endereço da API de autorização (o `access`).                                                                              |
-| `BOARD_BASE_URL`            | sim         | Endereço do serviço de quadros (o `board`).                                                                               |
-| `PROCESS_BASE_URL`          | sim         | Endereço do serviço de processos (o `process`).                                                                           |
-| `RUN_BASE_URL`              | sim         | Endereço do serviço de execuções (o `run`).                                                                               |
-| `TASK_BASE_URL`             | sim         | Endereço do serviço de tarefas (o `task`).                                                                                |
-| `INTEGRATION_BASE_URL`      | sim         | Endereço do serviço de integrações (o `integration`), dos webhooks.                                                       |
+| Variável                      | Obrigatória | Valor                                                                                                                                                    |
+| ----------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_BASE_URL`             | sim         | Origem do painel. `http` só em `localhost`; nesse caso os cookies saem sem `Secure` e sem o prefixo `__Host-`.                                           |
+| `OIDC_ISSUER`                 | sim         | Emissor dos tokens.                                                                                                                                      |
+| `OIDC_CLIENT_ID`              | sim         | ID do app client confidencial.                                                                                                                           |
+| `OIDC_CLIENT_SECRET_ARN`      | sim         | ARN do segredo no Secrets Manager, com `client_secret`. O segredo é lido na partida e nunca fica em variável de ambiente.                                |
+| `OIDC_SCOPES`                 | não         | Padrão `openid email profile`.                                                                                                                           |
+| `OIDC_LOGOUT_URL`             | não         | Endereço de sair, para o provedor que não publica `end_session_endpoint` (o Cognito).                                                                    |
+| `OIDC_REVOCATION_URL`         | não         | Endereço de revogação, para o provedor que não publica `revocation_endpoint`.                                                                            |
+| `OIDC_BACKCHANNEL_BASE_URL`   | não         | Origem pela qual o servidor alcança o provedor, quando é outra que a do navegador (a Lambda e o ECS no Floci).                                           |
+| `ACCESS_BASE_URL`             | sim         | Endereço da API de autorização (o `access`).                                                                                                             |
+| `BOARD_BASE_URL`              | sim         | Endereço do serviço de quadros (o `board`).                                                                                                              |
+| `PROCESS_BASE_URL`            | sim         | Endereço do serviço de processos (o `process`).                                                                                                          |
+| `RUN_BASE_URL`                | sim         | Endereço do serviço de execuções (o `run`).                                                                                                              |
+| `TASK_BASE_URL`               | sim         | Endereço do serviço de tarefas (o `task`).                                                                                                               |
+| `INTEGRATION_BASE_URL`        | sim         | Endereço do serviço de integrações (o `integration`), dos webhooks.                                                                                      |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | não         | Endereço do Collector (OTLP sobre HTTP). Vazio, o BFF não gera trace ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)). |
 
 No `serverless.yml`, os valores vêm do contrato da plataforma no SSM: `platform/cognito-user-pool/{issuer,oauth-base-url}`, `backoffice/cognito-client/{id,secret-arn}` e `backoffice/panel/base-url`. Os endereços do `access`, do `board`, do `process`, do `run` e do `task` vêm do contrato que cada um publica, `access/api/base-url`, `board/api/base-url`, `process/api/base-url`, `run/api/base-url` e `task/api/base-url` (no stage local, montados com `access/api/id`, `board/api/id`, `process/api/id`, `run/api/id` e `task/api/id` e o nome que o DNS do Floci resolve); por isso a ordem de implantação é `access`, depois `board`, `process`, `run` e `task` e, por último, o BFF. No API Gateway, o BFF declara `/auth/*` e `ANY /panel-api/v1/workspaces/{proxy+}`, que leva as rotas do `board`, do `process`, do `run` e do `task`: a lista do que passa fica no BFF, que responde `404` ao resto; `/access/*` segue só no modo HTTP local. O `scripts/local-env.sh`, que o `smoke` usa, lê os mesmos endereços do SSM. No ECS do Floci, o env Terraform `backoffice` monta as variáveis a partir do mesmo contrato, com o endereço do navegador onde o navegador usa (o emissor e o logout) e o da rede dos containers onde o servidor chama (as APIs, o provedor e o Secrets Manager, em `http://floci:4566`); `PUBLIC_BASE_URL` é `https://localhost:3000`, e os cookies saem com `Secure` e o prefixo `__Host-`.
+
+## Traces
+
+Com `OTEL_EXPORTER_OTLP_ENDPOINT`, cada pedido atendido vira um span, que continua nas chamadas aos serviços, e as linhas de log levam `traceId` e `spanId` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)). O contexto que o navegador manda é ignorado; `/health`, `/auth/callback` e o canal de tempo real ficam sem span; a chamada ao provedor de identidade não é instrumentada. O envio é em lote, e a fila é descarregada no desligamento do container.
 
 ## Comandos
 

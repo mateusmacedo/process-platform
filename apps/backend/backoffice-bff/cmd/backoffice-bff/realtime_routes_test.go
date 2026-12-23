@@ -38,7 +38,7 @@ func TestRealtimeRoutesSeguemOContratoDoBFF(t *testing.T) {
 }
 
 func TestBuildRouterRegistraOCanalDeTempoReal(t *testing.T) {
-	router, err := buildRouter(context.Background(), environment(localEnvironment()), secretsFrom(secretWith(`{"client_secret":"x"}`), nil))
+	router, _, err := buildRouter(context.Background(), environment(localEnvironment()), secretsFrom(secretWith(`{"client_secret":"x"}`), nil))
 	if err != nil {
 		t.Fatalf("erro inesperado: %v", err)
 	}
