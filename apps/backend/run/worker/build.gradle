@@ -37,11 +37,17 @@ dependencies {
   implementation 'io.quarkus:quarkus-oidc-client'
   implementation 'io.quarkus:quarkus-rest-client-oidc-filter'
   implementation "io.temporal:temporal-sdk:${temporalVersion}"
+  // WHY: os interceptors oficiais falam OpenTracing; a ponte, na versão do BOM,
+  // os liga ao OpenTelemetry (ADR 0056).
+  implementation "io.temporal:temporal-opentracing:${temporalVersion}"
+  implementation 'io.opentelemetry:opentelemetry-opentracing-shim'
+  implementation project(':tracing')
 
   testImplementation 'io.quarkus:quarkus-junit'
   testImplementation 'io.rest-assured:rest-assured'
   testImplementation 'org.mockito:mockito-core'
   testImplementation "io.temporal:temporal-testing:${temporalVersion}"
+  testImplementation testFixtures(project(':tracing'))
   testImplementation testFixtures(project(':run-core'))
   testImplementation testFixtures(project(':process-graph'))
   testImplementation project(':process-core')

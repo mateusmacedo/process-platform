@@ -7,7 +7,9 @@ import dev.processplatform.run.core.domain.model.PublishedVersion;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import dev.processplatform.run.core.domain.port.out.ProcessVersions;
 import io.smallrye.mutiny.Uni;
+import io.vertx.core.Vertx;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 
 /**
@@ -28,6 +30,9 @@ public class ProcessApi implements ProcessVersions {
 
   private final ProcessClient client;
 
+  @Inject
+  Vertx vertx;
+
   public ProcessApi(@RestClient ProcessClient client) {
     this.client = client;
   }
@@ -45,15 +50,19 @@ public class ProcessApi implements ProcessVersions {
   /** O documento da versão, ou {@code null} quando ela não existe. */
   public Uni<VersionDocument> document(String workspaceId, String processId,
       int version) {
-    return client.version(workspaceId, processId, version).onFailure(
-        ProcessApi::isNotFound).recoverWithNull();
+    return CallerTrace.keeping(vertx,
+        () -> client.version(workspaceId, processId, version)).onFailure(
+            ProcessApi::isNotFound)
+        .recoverWithNull();
   }
 
   /** A conexão do espaço, ou {@code null} quando ela não existe. */
   public Uni<ConnectionDocument> connection(String workspaceId,
       String connectionId) {
-    return client.connection(workspaceId, connectionId).onFailure(
-        ProcessApi::isNotFound).recoverWithNull();
+    return CallerTrace.keeping(vertx,
+        () -> client.connection(workspaceId, connectionId)).onFailure(
+            ProcessApi::isNotFound)
+        .recoverWithNull();
   }
 
   private static boolean isNotFound(Throwable failure) {

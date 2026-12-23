@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 
+import io.opentelemetry.api.OpenTelemetry;
 import io.temporal.client.WorkflowClient;
 import io.temporal.serviceclient.WorkflowServiceStubs;
 import io.temporal.worker.WorkerFactory;
@@ -42,8 +43,10 @@ class TemporalConnectionTest {
   void bindsTheClientToTheNamespaceAndTheFactoryToTheClient() {
     WorkflowServiceStubs stubs = connection.serviceStubs(SETTINGS);
 
-    WorkflowClient client = connection.workflowClient(stubs, SETTINGS);
-    WorkerFactory factory = connection.workerFactory(client);
+    WorkflowTracing tracing = new WorkflowTracing(OpenTelemetry.noop(), true);
+    WorkflowClient client = connection.workflowClient(stubs, SETTINGS,
+        tracing);
+    WorkerFactory factory = connection.workerFactory(client, tracing);
 
     assertEquals("process-platform-local", client.getOptions().getNamespace());
     assertSame(client, factory.getWorkflowClient());
