@@ -23,7 +23,7 @@ No Grafana, em **Explore**, escolha o datasource **Tempo** e cole o id do trace 
 
 O endereço para os serviços enviarem (OTLP sobre HTTP) está no SSM em `/process-platform/local/us-east-1/observability/otlp/endpoint`.
 
-Hoje geram trace o `backoffice-bff` e o `run` ([ADR 0052](../adr/0052-traces-http-com-opentelemetry-nos-servicos.md)). O endereço é lido no deploy: depois de subir ou desligar a pilha, implante de novo o que deve ligar ou desligar o tracing.
+Hoje geram trace o `backoffice-bff` e as APIs Java `access`, `board`, `integration`, `process`, `run` e `task` ([ADR 0052](../adr/0052-traces-http-com-opentelemetry-nos-servicos.md)). O endereço é lido no deploy: depois de subir ou desligar a pilha, implante de novo o que deve ligar ou desligar o tracing.
 
 ```bash
 pnpm nx deploy run
