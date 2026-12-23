@@ -76,6 +76,7 @@ interface StartedParams {
   readonly page: Page;
   readonly board: BoardWorld;
   readonly processes: ProcessWorld;
+  readonly runs: ProcessRuns;
 }
 
 interface StartedStep {
@@ -88,6 +89,7 @@ async function openRegistration({
   page,
   board,
   processes,
+  runs,
 }: StartedParams): Promise<StartedStep> {
   const document = companyDocument();
   processes.seed({
@@ -100,6 +102,7 @@ async function openRegistration({
     board,
     binding: { triggerColumnId: 'done', processId: PROCESS_ID },
   });
+  runs.script({ processId: PROCESS_ID, stops: [['register']] });
   await openBoard(page);
   const section = await openCardProcess({ page, cardTitle: 'Item 1' });
   await startLinkedProcess({ section, binding: `${PROCESS_NAME}, versão 1` });
@@ -243,6 +246,7 @@ test.describe('grupo de campos: tarefa', () => {
       page,
       board,
       processes,
+      runs,
     });
     await fillPartner({ line: row(dialog, 1), name: 'Ana', document: '111' });
     await cell(row(dialog, 1), MANAGER).check();
@@ -276,11 +280,13 @@ test.describe('grupo de campos: tarefa', () => {
     page,
     board,
     processes,
+    runs,
   }) => {
     const { section, dialog } = await openRegistration({
       page,
       board,
       processes,
+      runs,
     });
     await fillPartner({ line: row(dialog, 1), name: 'Ana', document: '111' });
     await addRow(dialog).click();
@@ -303,8 +309,14 @@ test.describe('grupo de campos: tarefa', () => {
     page,
     board,
     processes,
+    runs,
   }) => {
-    const { dialog } = await openRegistration({ page, board, processes });
+    const { dialog } = await openRegistration({
+      page,
+      board,
+      processes,
+      runs,
+    });
 
     await conclude(dialog).click();
 
@@ -318,8 +330,14 @@ test.describe('grupo de campos: tarefa', () => {
     page,
     board,
     processes,
+    runs,
   }) => {
-    const { dialog } = await openRegistration({ page, board, processes });
+    const { dialog } = await openRegistration({
+      page,
+      board,
+      processes,
+      runs,
+    });
     await fillPartner({ line: row(dialog, 1), name: 'Ana', document: '111' });
 
     await addRow(dialog).press('Enter');
