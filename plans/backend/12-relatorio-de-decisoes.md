@@ -843,3 +843,19 @@ O agente `review-libs-builder` leu as libs, o `process` e o construtor e apontou
 - **Opções**: 1) uma décima primeira rodada, de cerca de 10 minutos, com a mesma chance de queda; 2) aceitar a prova e dizer no PR o que ficou de fora.
 - **Escolhida**: 2. A linha que falhou confere o cartão, que a #113 não muda, e o e2e simulado cobre esse trecho.
 - **Fonte**: `p113-real10.log` e as capturas `113-1` a `113-5`.
+
+### 12.15 (23/12 13:08): os 7 achados do Sonar no PR da #113
+
+- **O que aconteceu**: a `Análise` do PR #138 reprovou só pelos achados abertos. O gate está `OK`, as quatro notas estão em A, a cobertura está em 98,19% e a duplicação em 0,498%.
+- **Os achados**: três `afterEach` escritos depois de um caso do mesmo bloco (`typescript:S8782`), o texto `.<bloco>.<dado>` repetido três vezes em `ExpressionFinding` (`java:S1192`) e três comentários com a palavra "todo", que a regra lê como um `TODO` pendente (`java:S1135`).
+- **Opções para o "todo"**: 1) marcar os três como falso positivo no Sonar: a rule `ci-quality` proíbe; 2) trocar a palavra por "cada" ou "qualquer", com o mesmo sentido.
+- **Escolhida**: 2 nos comentários; nos testes, a limpeza e o que é comum vão para o começo do bloco, sem mudar o que cada caso confere; no `ExpressionFinding`, uma constante com nome.
+- **Conferido**: a #114 e a #115 só têm as mesmas ocorrências, que o rebase sobre a #113 corrige.
+- **Fonte**: consulta ao SonarCloud do PR #138, às 13:04.
+
+### 12.15 (23/12 13:20): a correção da #113 passa na frente da implantação da #114
+
+- **Questão**: a implantação da #114 no Floci pegou a trava às 13:18, e três validações da outra sessão esperam atrás dela. No fim da fila, a correção da #113 só rodaria daqui a mais de uma hora.
+- **Opções**: 1) deixar a fila como está: não perde o que a #114 já fez, mas a #113 segura o merge dela, o da #123 e o rebase das outras partes; 2) rodar as duas juntas: a regra das validações proíbe; 3) parar a #114 depois do passo em andamento, combinar a vez com a outra sessão e rodar a #113.
+- **Escolhida**: 3. A implantação da #114 volta para a fila depois do rebase sobre a #113 corrigida e a #123, que ela precisa de qualquer forma, e roda enquanto o CI da #113 trabalha.
+- **Fonte**: `slot114.status`, `d114.status` e a lista de quem espera a trava, às 13:18.
