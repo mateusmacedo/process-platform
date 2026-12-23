@@ -6,6 +6,11 @@ Plano: [GH-134-cache-dos-testes-quarkus.md](./GH-134-cache-dos-testes-quarkus.md
 
 - Corrigir o cache do Nx faz parte do pacote para encurtar as validações (23/12/2026, 11:01; [relatório da #133](./GH-133-relatorio-de-decisoes.md)).
 
+### Código primeiro, verificação uma vez no fim (23/12/2026, 13:38 e 13:45)
+
+- "colocar todo o codigo na main e fazer as verificações apenas no final corrigindo de uma unica vez".
+- "alinha com o friday atualização nas instruções do assistente sobre manter esse modo de trabalho de agora em diante".
+
 ## O que foi escolhido pelo caminho recomendado
 
 ### Como tirar o caminho absoluto do hash (23/12/2026, 11:47)
@@ -19,3 +24,12 @@ Plano: [GH-134-cache-dos-testes-quarkus.md](./GH-134-cache-dos-testes-quarkus.md
 - **Questão**: o critério da issue fala na segunda rodada de `nx affected -t test`, e o `nx.json` afeta todos os projetos.
 - **Opções**: 1) duas rodadas da suíte Java inteira; perde: mais de 20 minutos de trava; 2) dois consumidores Quarkus com núcleos diferentes, em cinco rodadas, e a suíte inteira só na esteira do PR.
 - **Escolhida**: 2. **Por quê**: a causa e a correção são iguais nos serviços, e a rule `local-ci-first` deixa a suíte com o GitHub. **Fonte**: rules `local-ci-first` e `agent-orchestration`.
+
+### Como o modo de trabalho novo entra nas instruções (23/12/2026, 13:48)
+
+- **Questão**: as palavras do mantenedor não dizem se os checks da `main` continuam obrigatórios, nem quantos PRs sair. O texto foi combinado entre as duas frentes.
+- **Opções**: 1) um PR por frente, com os checks verdes como única porta da `main`, e a conferência no Floci no fim: ganha: uma esteira e uma rodada de correções, sem código quebrado na `main`; perde: a entrada espera a esteira, de 14 a 18 minutos; 2) mesclar sem os checks e corrigir depois: ganha: entrada imediata; perde: exige mudar a proteção da `main` e o ADR 0015, que o mantenedor não citou, e uma `main` quebrada para as duas frentes.
+- **Escolhida**: 1. É leitura nossa, e não palavra do mantenedor.
+- **O que mudou**: `local-ci-first` (seção nova, e os testes saem da máquina), `agent-orchestration` (o agente não roda testes), `process-enforcement`, `frontend-delivery` (a conferência pela tela é a do fim), `github-tracking` (um PR com várias issues) e o `AGENTS.md` da raiz.
+- **Escolha própria**: compilar também o código de teste antes do push, porque um teste que não compila gasta uma esteira inteira.
+- **Ajustes da revisão pela outra frente (13:50)**: o que está pronto sai sem esperar o que ainda vai ser escrito; saiu o mínimo de 5 GB livres, combinado entre as frentes e em contradição com o `heavy-run`; e o teste leve continua permitido enquanto se escreve.

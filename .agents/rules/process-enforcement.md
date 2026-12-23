@@ -31,7 +31,7 @@ Orientações que valem para qualquer alteração de código. Convenções gerai
 
 ## Validação conforme o que mudou
 
-Além do que o `AGENTS.md` da raiz exige ao fim de toda tarefa:
+Além do que o `AGENTS.md` da raiz exige antes do push do PR:
 
 1. `pnpm nx sync:check` se mexeu em `tsconfig`, referências ou dependências entre projetos;
 2. `bash tools/lint-actions.sh` se mexeu em `.github/`;
