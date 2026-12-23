@@ -163,37 +163,56 @@ func (w *checkWorld) checkEvent(t *testing.T, connectionID string) events.APIGat
 	}
 }
 
+func startCheckLambda(t *testing.T, world *checkWorld, logs *bytes.Buffer) lambdaHandler {
+	t.Helper()
+	captured := captureLambda(t)
+	if code := run(context.Background(), nil, env(world.environment()), logs); code != exitOK || *captured == nil {
+		t.Fatalf("run = %d: %s", code, logs.String())
+	}
+	return *captured
+}
+
+func (w *checkWorld) assertFailedWithTheSecret(t *testing.T, logs string) {
+	t.Helper()
+	if !w.secretSent.Load() || !strings.Contains(logs, `"code":"call_failed"`) {
+		t.Fatalf("a chamada com o segredo não falhou na rede: %s", logs)
+	}
+}
+
+func (w *checkWorld) assertNothingHidden(t *testing.T, logs string) {
+	t.Helper()
+	host := strings.TrimPrefix(w.server.URL, "http://")
+	for _, hidden := range []string{checkedValue, apiSecret, host, "/cpf/"} {
+		if strings.Contains(logs, hidden) {
+			t.Errorf("o log leva %q: %s", hidden, logs)
+		}
+	}
+}
+
 func TestRunNaLambdaConfereOCampoDePontaAPonta(t *testing.T) {
 	cases := map[string]struct {
-		connectionID string
-		result       string
+		connectionID    string
+		result          string
+		failsWithSecret bool
 	}{
-		"a API recusa":         {"c1", "refused"},
-		"a API derruba a rede": {"c2", "unavailable"},
+		"a API recusa":         {connectionID: "c1", result: "refused"},
+		"a API derruba a rede": {connectionID: "c2", result: "unavailable", failsWithSecret: true},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			world := newCheckWorld(t)
-			captured := captureLambda(t)
 			var logs bytes.Buffer
-			if code := run(context.Background(), nil, env(world.environment()), &logs); code != exitOK || *captured == nil {
-				t.Fatalf("run = %d: %s", code, logs.String())
-			}
+			handle := startCheckLambda(t, world, &logs)
 
-			response, err := (*captured)(context.Background(), world.checkEvent(t, c.connectionID))
+			response, err := handle(context.Background(), world.checkEvent(t, c.connectionID))
 
 			if err != nil || response.StatusCode != http.StatusOK || strings.TrimSpace(response.Body) != `{"result":"`+c.result+`"}` {
 				t.Fatalf("%d %s %v: %s", response.StatusCode, response.Body, err, logs.String())
 			}
-			if c.connectionID == "c2" && (!world.secretSent.Load() || !strings.Contains(logs.String(), `"code":"call_failed"`)) {
-				t.Fatalf("a chamada com o segredo não falhou na rede: %s", logs.String())
+			if c.failsWithSecret {
+				world.assertFailedWithTheSecret(t, logs.String())
 			}
-			host := strings.TrimPrefix(world.server.URL, "http://")
-			for _, hidden := range []string{checkedValue, apiSecret, host, "/cpf/"} {
-				if strings.Contains(logs.String(), hidden) {
-					t.Errorf("o log leva %q: %s", hidden, logs.String())
-				}
-			}
+			world.assertNothingHidden(t, logs.String())
 		})
 	}
 }
