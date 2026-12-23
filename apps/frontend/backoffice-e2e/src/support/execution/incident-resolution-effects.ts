@@ -6,6 +6,7 @@ import {
 } from './activity-ends';
 import { keepCompensable } from './cancellation';
 import { openChild } from './child-opening';
+import { shownValuesOf } from './field-visibility';
 import type {
   ResolutionAssignee,
   ResolutionRequest,
@@ -152,6 +153,10 @@ function reopen(applying: Applying): void {
 function follow(applying: Applying): void {
   const { world, run, incident, request } = applying;
   const activation = activationOf(run, incident);
+  const values = shownValuesOf({
+    fields: incident.fields,
+    values: request.values ?? {},
+  });
   if (incident.cause === 'capacity-expired') {
     leaveActivation({ world, run, activationId: activation.activationId });
     return;
@@ -161,7 +166,7 @@ function follow(applying: Applying): void {
       world,
       run,
       incident,
-      values: { ...request.values },
+      values,
       note: request.note ?? null,
     });
     return;
@@ -177,7 +182,7 @@ function follow(applying: Applying): void {
           asked: {
             action: task.resolution,
             exits: request.exit ? [request.exit] : [],
-            values: { ...request.values },
+            values,
             note: request.note ?? null,
           },
         })

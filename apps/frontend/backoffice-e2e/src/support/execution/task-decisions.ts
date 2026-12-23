@@ -2,6 +2,7 @@ import { finishDelegatedChild } from '../board-service/run-reactions';
 import { ServiceRefusal } from '../service-refusal';
 import { completeCompensation, keepCompensable } from './cancellation';
 import { keepItemResult } from './collections';
+import { shownFieldsOf, shownValuesOf } from './field-visibility';
 import type {
   DecisionAction,
   DecisionRecord,
@@ -93,7 +94,8 @@ interface DecisionCheck {
 }
 
 function missingFields({ task, asked }: DecisionCheck): FieldRecord[] {
-  return task.fields.filter(
+  const shown = shownFieldsOf({ fields: task.fields, values: asked.values });
+  return shown.filter(
     (field) => field.required && !isFilled(asked.values[field.id]),
   );
 }
@@ -229,6 +231,12 @@ function claimOf({
   return { personId: decidedBy, claimedAt: decidedAt };
 }
 
+/** O pedido sem os valores dos campos ocultos. */
+function withoutHidden({ task, asked }: DecisionCheck): DecisionAsked {
+  const values = shownValuesOf({ fields: task.fields, values: asked.values });
+  return { ...asked, values };
+}
+
 /**
  * A decisão de uma tarefa, como o `task` a grava: a tarefa fica decidida e assumida por quem decidiu, o card filho que
  * executava a etapa perde o elo (e vai à conclusão com a etapa resolvida), e a execução anda. A exceção que não
@@ -237,10 +245,11 @@ function claimOf({
 export function decideTask({
   world,
   taskId,
-  asked,
+  asked: requested,
   by,
 }: DecideParams): DecisionReceipt {
   const task = world.task(taskId);
+  const asked = withoutHidden({ task, asked: requested });
   requireDecidable({ task, asked }, by);
   requireRunDecides({ run: world.run(task.runId), task });
   const decidedBy = by?.personId ?? world.actor;
@@ -248,7 +257,7 @@ export function decideTask({
   const decision: DecisionRecord = {
     action: asked.action,
     exits: [...asked.exits],
-    values: { ...asked.values },
+    values: asked.values,
     note: asked.note,
     exception: asked.exception,
     decidedBy,

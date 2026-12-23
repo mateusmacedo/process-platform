@@ -92,10 +92,29 @@ function itemTypeOf(field: JsonObject): Pick<FieldRecord, 'itemType'> {
   return field.type === 'list' && itemType !== undefined ? { itemType } : {};
 }
 
+function ruleOf(field: JsonObject): string {
+  return textOf(field.visibleWhen).trim();
+}
+
+/** A chave e a regra do campo, que só viajam no formulário em que algum campo tem regra. */
+function visibilityOf(
+  field: JsonObject,
+): Pick<FieldRecord, 'key' | 'visibleWhen'> {
+  const key = textOf(field.key).trim();
+  const visibleWhen = ruleOf(field);
+  return {
+    ...(key === '' ? {} : { key }),
+    ...(visibleWhen === '' ? {} : { visibleWhen }),
+  };
+}
+
 function fieldsOf(node: GraphNode): FieldRecord[] {
-  const raw = Array.isArray(node.data.fields) ? node.data.fields : [];
+  const raw = (
+    Array.isArray(node.data.fields) ? node.data.fields : []
+  ) as readonly JsonObject[];
+  const conditional = raw.some((field) => ruleOf(field) !== '');
   const fields: FieldRecord[] = [];
-  for (const field of raw as readonly JsonObject[]) {
+  for (const field of raw) {
     const options = Array.isArray(field.options) ? field.options : [];
     fields.push({
       id: textOf(field.id),
@@ -104,6 +123,7 @@ function fieldsOf(node: GraphNode): FieldRecord[] {
       required: field.required === true,
       options: options.map(String),
       ...itemTypeOf(field),
+      ...(conditional ? visibilityOf(field) : {}),
     });
   }
   return fields;

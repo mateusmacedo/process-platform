@@ -23,10 +23,14 @@ import {
   APPROVE_STEP,
   CONCLUDE_ID,
   CONCLUDE_STEP,
+  CONDITIONAL_REFUND_FIELDS,
   EXPIRY_PROCESS_ID,
   expiryProcess,
   PROTOCOL_LABEL,
   REFUND_ID,
+  REFUND_IN_CASH,
+  REFUND_KIND_LABEL,
+  REFUND_ON_CARD,
   REFUND_STEP,
   REVIEW_ID,
   REVIEW_STEP,
@@ -89,14 +93,16 @@ interface ExpiredTask {
   readonly stops: readonly ScriptStop[];
   /** A etapa cuja tarefa vence, a primeira parada do roteiro. */
   readonly stepName: string;
+  /** Os campos do estorno, quando não são os do desenho comum. */
+  readonly refundFields?: readonly object[];
 }
 
 /** O "Pedido 2" com o processo de prazo em `open-incident`, e a tarefa da etapa vencida: a intervenção `task-expired`. */
 function expireTaskOfOrder(
   { board, processes, runs }: Fixtures,
-  { stops, stepName }: ExpiredTask,
+  { stops, stepName, refundFields }: ExpiredTask,
 ): string {
-  processes.seed(expiryProcess());
+  processes.seed(expiryProcess(refundFields));
   runs.script({ processId: EXPIRY_PROCESS_ID, stops });
   seedBinding({
     board,
@@ -436,6 +442,46 @@ test.describe('processos: resolver a intervenção da tarefa vencida', () => {
     expect(
       Object.values(runs.world.run(runId).data[REFUND_ID]?.values ?? {}),
     ).toContain(PROTOCOL);
+  });
+
+  test('confirmar o resultado não cobra nem envia o campo que a resposta oculta', async ({
+    page,
+    board,
+    processes,
+    runs,
+  }) => {
+    const runId = expireTaskOfOrder(
+      { board, processes, runs },
+      {
+        stops: [[REFUND_ID], [CONCLUDE_ID]],
+        stepName: REFUND_STEP,
+        refundFields: CONDITIONAL_REFUND_FIELDS,
+      },
+    );
+    const dialog = await openResolution(page, REFUND_STEP);
+    await dialog.getByLabel('O que fazer').selectOption({
+      label: 'Confirmar o resultado',
+    });
+    const kind = dialog.getByLabel(REFUND_KIND_LABEL);
+    const protocol = dialog.getByLabel(PROTOCOL_LABEL);
+    await expect(protocol).toHaveCount(0);
+    await kind.selectOption(REFUND_ON_CARD);
+    await protocol.fill(PROTOCOL);
+    await kind.selectOption(REFUND_IN_CASH);
+    await expect(protocol).toHaveCount(0);
+
+    await dialog.getByRole('button', { name: 'Confirmar resultado' }).click();
+
+    await expect(page.getByText(ACCEPTED)).toBeVisible();
+    expect(runs.openStepNames(EXPIRING_ID)).toEqual([CONCLUDE_STEP]);
+    const requested = runs.world
+      .timeline(runId)
+      .find((entry) => entry.type === 'run.incident-resolution-requested.v1');
+    expect(requested?.body).toMatchObject({
+      kind: 'confirm',
+      values: { kind: REFUND_IN_CASH },
+    });
+    expect(JSON.stringify(requested?.body)).not.toContain(PROTOCOL);
   });
 
   test('reatribuir a tarefa reabre a etapa para o papel escolhido', async ({
