@@ -111,20 +111,26 @@ public record TaskResponse(String taskId, String runId, String cardId,
    * {@code fields}, os subcampos que cada linha repete, só no grupo
    * ({@code group}, ADR 0041),
    * {@code visibleWhen}, a regra que mostra o campo, só no campo que tem uma,
-   * e {@code key}, o nome que as regras citam, só no formulário com alguma
-   * regra (ADR 0019).
+   * {@code key}, o nome que as regras citam, só no formulário com alguma regra
+   * (ADR 0019), e {@code file}, o que o campo aceita, só no de arquivo (ADR
+   * 0053).
    */
   public record StepField(String id, String label,
       @Schema(enumeration = {
           "text", "long-text", "number", "date", "choice", "checkbox",
-          "list", "group"}) String type,
+          "list", "group", "file"}) String type,
       boolean required,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> options,
       @JsonInclude(JsonInclude.Include.NON_NULL) @Schema(enumeration = {
           "text", "number", "date"}) String itemType,
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
       @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
-      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<StepField> fields) {
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<StepField> fields,
+      @JsonInclude(JsonInclude.Include.NON_NULL) FileLimits file) {
+  }
+
+  /** O que o campo de arquivo aceita. */
+  public record FileLimits(List<String> types, int maxBytes) {
   }
 
   /**
@@ -191,7 +197,10 @@ public record TaskResponse(String taskId, String runId, String cardId,
           field.required(), field.options(),
           field.itemType().map(TaskForm.ItemType::value).orElse(null),
           field.key().orElse(null), field.visibleWhen().orElse(null),
-          fields(field.fields())));
+          fields(field.fields()),
+          field.file()
+              .map(file -> new FileLimits(file.types(), file.maxBytes()))
+              .orElse(null)));
     }
     return shown;
   }

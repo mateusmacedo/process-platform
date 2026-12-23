@@ -306,20 +306,30 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
   }
 
   /**
-   * Decide a etapa em nome da pessoa: além do que a decisão confere, a pessoa
-   * precisa responder pela tarefa, livre ou assumida por ela; decidir assume
-   * a tarefa.
+   * Recusa quem não pode decidir a tarefa agora: a que não está aberta, com o
+   * prazo vencido ou pausada, e a pessoa que não responde por ela ou não a
+   * assumiu quando outra assumiu.
    */
-  public Change<HumanTask> decide(TaskDecision decision, Caller caller,
-      Authorship by, ExpressionEngine expressions) {
+  public void requireDecidableBy(Caller caller, Instant now) {
     requireActionable();
-    requireNotDue(by.at());
+    requireNotDue(now);
     if (!isEligible(caller)) {
       throw TaskError.notAssignee(NOT_ELIGIBLE);
     }
     if (claim.filter(held -> !held.isOf(caller.person())).isPresent()) {
       throw TaskError.notAssignee(CLAIMED_BY_OTHER);
     }
+    requireNotPaused();
+  }
+
+  /**
+   * Decide a etapa em nome da pessoa: além do que a decisão confere, a pessoa
+   * precisa responder pela tarefa, livre ou assumida por ela; decidir assume
+   * a tarefa.
+   */
+  public Change<HumanTask> decide(TaskDecision decision, Caller caller,
+      Authorship by, ExpressionEngine expressions) {
+    requireDecidableBy(caller, by.at());
     return applied(decision, by, expressions);
   }
 
@@ -466,6 +476,12 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     }
   }
 
+  private void requireNotPaused() {
+    if (state == TaskState.BLOCKED) {
+      throw TaskError.runPaused(PAUSED);
+    }
+  }
+
   private void requireNotDue(Instant now) {
     if (isDue(now)) {
       throw TaskError.taskExpired(EXPIRED);
@@ -478,9 +494,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
    */
   private Change<HumanTask> applied(TaskDecision requested, Authorship by,
       ExpressionEngine expressions) {
-    if (state == TaskState.BLOCKED) {
-      throw TaskError.runPaused(PAUSED);
-    }
+    requireNotPaused();
     TaskDecision decision = form.accept(requested, expressions);
     Decided made = new Decided(decision, by.actor(), by.at());
     boolean endsStep = form.endsStep(decision);

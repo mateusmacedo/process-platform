@@ -189,6 +189,16 @@ components:
     FieldValue:
       description: "Texto, número, booleano, nulo, lista de até 100 textos e números\
         \ ou, no grupo, lista de até 50 linhas"
+    FileLimits:
+      type: object
+      properties:
+        types:
+          type: array
+          items:
+            type: string
+        maxBytes:
+          type: integer
+          format: int32
     Item:
       type: object
       properties:
@@ -223,6 +233,7 @@ components:
           - checkbox
           - list
           - group
+          - file
         required:
           type: boolean
         options:
@@ -243,6 +254,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StepField"
+        file:
+          $ref: "#/components/schemas/FileLimits"
     StepOption:
       type: object
       properties:
@@ -280,6 +293,36 @@ components:
           type:
           - string
           - "null"
+    TaskFileRequest:
+      type: object
+      required:
+      - fieldId
+      - name
+      - content
+      properties:
+        fieldId:
+          type: string
+          pattern: \S
+        name:
+          type: string
+        content:
+          type: string
+          description: O conteúdo do arquivo em base64
+          format: byte
+    TaskFileResponse:
+      type: object
+      properties:
+        fileId:
+          type: string
+        fieldId:
+          type: string
+        name:
+          type: string
+        mediaType:
+          type: string
+        size:
+          type: integer
+          format: int32
     TaskResponse:
       type: object
       properties:
@@ -979,6 +1022,130 @@ paths:
         "401":
           description: Not Authorized
       summary: Decide
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/tasks/{taskId}/files:
+    post:
+      summary: Envia o arquivo de um campo da tarefa
+      operationId: sendTaskFile
+      parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: Idempotency-Key
+        in: header
+        schema:
+          type: string
+          pattern: "[\\x21-\\x7E]{1,128}"
+        required: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskFileRequest"
+        required: true
+      responses:
+        "201":
+          description: Arquivo guardado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskFileResponse"
+        "400":
+          description: "Campo, nome ou conteúdo inválido (invalid_input) ou tipo que\
+            \ o campo não aceita (file_type_not_accepted)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem tasks:complete (forbidden) ou sem responder pela tarefa
+            (not_assignee)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Tarefa não encontrada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Tarefa fechada, vencida, superada ou pausada, limite de envios\
+            \ (too_many_files) ou chave de idempotência reaproveitada"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Arquivo acima do limite do campo (file_too_large)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      tags:
+      - Task Files Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/tasks/{taskId}/files/{fileId}/content:
+    get:
+      summary: Baixa o arquivo que está na decisão da tarefa
+      operationId: downloadTaskFile
+      parameters:
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "200":
+          description: O conteúdo do arquivo
+          content:
+            application/octet-stream:
+              schema:
+                format: binary
+                type: string
+        "403":
+          description: Sem permissão
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Tarefa ou arquivo não encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      tags:
+      - Task Files Resource
       security:
       - SecurityScheme: []
 info:

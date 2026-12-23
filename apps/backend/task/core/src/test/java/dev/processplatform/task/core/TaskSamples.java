@@ -13,6 +13,7 @@ import java.util.Set;
 
 import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.task.core.domain.model.ActivationId;
 import dev.processplatform.task.core.domain.model.Actor;
 import dev.processplatform.task.core.domain.model.Authorship;
@@ -107,6 +108,27 @@ public final class TaskSamples {
       boolean required, String key, String visibleWhen) {
     return new FormField(id, label, FieldType.TEXT, required, List.of(),
         Optional.empty(), Optional.of(key), Optional.ofNullable(visibleWhen));
+  }
+
+  /** Um contrato obrigatório em PDF e um anexo que só o "sim" mostra. */
+  public static TaskForm contractForm() {
+    return new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
+        List.of(),
+        List.of(
+            new FormField("f-has", "Tem anexo", FieldType.CHECKBOX, false,
+                List.of(), Optional.empty(), Optional.of("temAnexo"),
+                Optional.empty()),
+            fileField("f-contract", "Contrato", true, "contrato", null),
+            fileField("f-extra", "Anexo", false, "anexo",
+                "formulario.temAnexo == true")),
+        Map.of());
+  }
+
+  private static FormField fileField(String id, String label,
+      boolean required, String key, String visibleWhen) {
+    return new FormField(id, label, FieldType.FILE, required, List.of(),
+        Optional.empty(), Optional.of(key), Optional.ofNullable(visibleWhen),
+        List.of(), Optional.of(new FileRules(List.of("pdf"), 1_000)));
   }
 
   /** Os sócios de um cadastro: uma linha com nome, cota e assinatura. */

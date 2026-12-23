@@ -46,7 +46,7 @@ class DecideTaskTest {
   private final InMemoryTasks tasks = new InMemoryTasks();
   private final FakePeople people = new FakePeople();
   private final DecideTask decideTask = new DecideTask(grants, people, tasks,
-      CLOCK, EXPRESSIONS);
+      new FakeTaskFiles(), new FakeTaskFileContents(), CLOCK, EXPRESSIONS);
 
   @BeforeEach
   void storeTheTaskAndAllowTheDecision() {

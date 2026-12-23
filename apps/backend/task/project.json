@@ -4,6 +4,13 @@
   "projectType": "application",
   "tags": ["type:app", "stack:java", "platform:serverless", "scope:task"],
   "targets": {
+    "flociTest": {
+      "cache": false,
+      "dependsOn": [],
+      "options": {
+        "excludeDependsOn": false
+      }
+    },
     "smoke": {
       "executor": "nx:run-commands",
       "cache": false,

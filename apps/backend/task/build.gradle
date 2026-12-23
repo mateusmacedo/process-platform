@@ -29,6 +29,8 @@ dependencies {
   implementation project(':task-core')
   implementation project(':task-persistence')
   implementation project(':rest-errors')
+  implementation project(':rest-files')
+  implementation 'io.quarkiverse.amazonservices:quarkus-amazon-s3'
   implementation project(':process-cel')
   implementation 'io.quarkus:quarkus-oidc'
   implementation 'software.amazon.awssdk:netty-nio-client'
@@ -50,6 +52,34 @@ dependencies {
   testImplementation 'io.rest-assured:rest-assured'
 }
 
+// WHY: o teste marcado com a tag floci grava na tabela e no bucket do Floci e
+// fica fora do test, que o CI roda sem o Floci (ADR 0028); o flociTest roda só
+// ele, sempre de novo, porque o resultado depende do estado do Floci.
+def flociTag = 'floci'
+
 tasks.named('test') {
   systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+  useJUnitPlatform {
+    excludeTags flociTag
+  }
+}
+
+tasks.register('flociTest', Test) {
+  description = 'Roda os testes de integração contra o Floci.'
+  group = 'verification'
+  testClassesDirs = sourceSets.test.output.classesDirs
+  classpath = sourceSets.test.runtimeClasspath
+  useJUnitPlatform {
+    includeTags flociTag
+  }
+  systemProperty 'java.util.logging.manager', 'org.jboss.logmanager.LogManager'
+  systemProperty 'quarkus.jacoco.enabled', 'false'
+  jacoco {
+    enabled = false
+  }
+  outputs.upToDateWhen { false }
+  testLogging {
+    showStandardStreams = true
+  }
+  shouldRunAfter 'test'
 }

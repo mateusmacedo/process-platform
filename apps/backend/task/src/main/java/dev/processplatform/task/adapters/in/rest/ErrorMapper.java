@@ -18,6 +18,7 @@ public class ErrorMapper {
   private static final int NOT_FOUND = 404;
   private static final int CONFLICT = 409;
   private static final int GONE = 410;
+  private static final int TOO_LARGE = 413;
   private static final int UNPROCESSABLE = 422;
 
   @ServerExceptionMapper
@@ -28,14 +29,15 @@ public class ErrorMapper {
 
   private static int statusOf(TaskError.Code code) {
     return switch (code) {
-      case INVALID_INPUT -> BAD_REQUEST;
+      case INVALID_INPUT, FILE_TYPE_NOT_ACCEPTED -> BAD_REQUEST;
       case FORBIDDEN, NOT_ELIGIBLE, NOT_ASSIGNEE -> FORBIDDEN;
       case NOT_FOUND -> NOT_FOUND;
       case CONFLICT, TASK_CLOSED, RUN_PAUSED, IDEMPOTENCY_KEY_REUSED,
-          TASK_ALREADY_CLAIMED, TASK_EXPIRED, TASK_SUPERSEDED ->
+          TASK_ALREADY_CLAIMED, TASK_EXPIRED, TASK_SUPERSEDED, TOO_MANY_FILES ->
         CONFLICT;
       case ASSIGNEE_NOT_MEMBER -> UNPROCESSABLE;
       case CHANGES_CURSOR_EXPIRED -> GONE;
+      case FILE_TOO_LARGE -> TOO_LARGE;
     };
   }
 }

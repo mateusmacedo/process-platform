@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.TaskError;
 
@@ -102,7 +103,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
     CHOICE("choice"),
     CHECKBOX("checkbox"),
     LIST("list"),
-    GROUP("group");
+    GROUP("group"),
+    FILE("file");
 
     private final String value;
 
@@ -188,7 +190,7 @@ public record TaskForm(StepKind kind, Resolution resolution,
   public record FormField(String id, String label, FieldType type,
       boolean required, List<String> options, Optional<ItemType> itemType,
       Optional<String> key, Optional<String> visibleWhen,
-      List<FormField> fields) {
+      List<FormField> fields, Optional<FileRules> file) {
 
     public FormField {
       Texts.require(id, "o id do campo");
@@ -207,6 +209,7 @@ public record TaskForm(StepKind kind, Resolution resolution,
       key = Texts.optional(key);
       visibleWhen = Texts.optional(visibleWhen);
       fields = List.copyOf(fields);
+      requireFileRules(id, type, file);
       if ((type == FieldType.GROUP) == fields.isEmpty()) {
         throw new IllegalArgumentException(
             "só o grupo, e sempre, tem subcampos: " + id);
@@ -214,6 +217,14 @@ public record TaskForm(StepKind kind, Resolution resolution,
     }
 
     /** O campo que não é grupo, sem subcampos. */
+    public FormField(String id, String label, FieldType type, boolean required,
+        List<String> options, Optional<ItemType> itemType,
+        Optional<String> key, Optional<String> visibleWhen,
+        List<FormField> fields) {
+      this(id, label, type, required, options, itemType, key, visibleWhen,
+          fields, Optional.empty());
+    }
+
     public FormField(String id, String label, FieldType type, boolean required,
         List<String> options, Optional<ItemType> itemType,
         Optional<String> key, Optional<String> visibleWhen) {
@@ -312,6 +323,24 @@ public record TaskForm(StepKind kind, Resolution resolution,
     return true;
   }
 
+  private static void requireFileRules(String id, FieldType type,
+      Optional<FileRules> file) {
+    Objects.requireNonNull(file, "file");
+    boolean valid = file.filter(
+        rules -> rules.hasKnownTypes() && rules.hasValidSize()).isPresent();
+    if (type == FieldType.FILE ? !valid : file.isPresent()) {
+      throw new IllegalArgumentException(
+          "só o campo de arquivo, e sempre, tem regras de arquivo válidas: "
+              + id);
+    }
+  }
+
+  /** As regras do campo de arquivo com esse id; vazio para os demais. */
+  public Optional<FileRules> fileRules(String fieldId) {
+    return fields.stream().filter(field -> field.id().equals(fieldId))
+        .findFirst().flatMap(FormField::file);
+  }
+
   /**
    * Diz se a decisão encerra a etapa: toda conclusão e escolha, e a exceção
    * interruptiva; a exceção não interruptiva deixa a etapa aberta.
@@ -338,6 +367,7 @@ public record TaskForm(StepKind kind, Resolution resolution,
     Set<String> hidden = HiddenFields.of(StepFields.of(fields),
         decision.values(), expressions);
     TaskDecision accepted = decision.without(hidden);
+    FileFields.requireAvailable(fields, accepted.values());
     check(accepted, hidden);
     return accepted;
   }

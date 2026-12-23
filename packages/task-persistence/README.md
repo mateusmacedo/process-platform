@@ -30,6 +30,7 @@ Os adaptadores são beans de CDI (`META-INF/beans.xml`), e a raiz de composiçã
 - O item da outbox, os atributos do recibo e as ações da transação com condição vêm da lib [`outbox`](../outbox/README.md), a mesma forma nas tabelas do `board`, do `run` e do `task`. A mensagem que espera publicação (o tipo com esquema em `packages/contracts`) leva as chaves do índice `gsi3`, que o publicador tira ao marcar o envio; os fatos internos ficam só na outbox.
 - A condição do recibo que falha é a repetição: com o mesmo hash do pedido, a gravação devolve a tarefa como a primeira a gravou, sem efeito novo; com outro hash, `idempotency_key_reused`.
 - O corpo da outbox segue o esquema do tipo em `packages/contracts` (o `task.decided.v1` sem as saídas, os valores, a nota e a exceção quando vazios, e com `interrupting` só na exceção acionada); os fatos que ficam na tarefa levam os próprios campos e o `taskId`.
+- Os arquivos dos formulários (`DynamoTaskFiles`, porta `TaskFiles`) ficam na partição da tarefa, em `FILE#<fileId>`, com o contador em `FILES` e expiração de 7 dias; o registro e o contador são gravados numa transação, com o teto de 50 por tarefa ([ADR 0053](../../docs/adr/0053-arquivos-do-formulario-no-s3.md)).
 
 ## Comandos
 

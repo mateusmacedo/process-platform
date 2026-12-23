@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.task.core.domain.model.Decided;
 import dev.processplatform.task.core.domain.model.TaskDecision;
 import dev.processplatform.task.core.domain.model.TaskForm;
@@ -35,14 +36,19 @@ final class TaskParts {
    * NOTE: {@code itemType} só existe no campo de lista; nulo nos demais e na
    * tarefa gravada antes dele. {@code key} e {@code visibleWhen} só existem no
    * formulário em que algum campo tem regra de exibição (ADR 0019), e
-   * {@code fields}, os subcampos, só no grupo (ADR 0041); os três saem do JSON
-   * nos demais.
+   * {@code fields}, os subcampos, só no grupo (ADR 0041), e {@code file}, só no de arquivo
+   * (ADR 0053); os quatro saem do JSON nos demais.
    */
   record FieldEntry(String id, String label, String type, boolean required,
       List<String> options, String itemType,
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
       @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
-      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FieldEntry> fields) {
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FieldEntry> fields,
+      @JsonInclude(JsonInclude.Include.NON_NULL) FileEntry file) {
+  }
+
+  /** O que o campo de arquivo aceita. */
+  record FileEntry(List<String> types, int maxBytes) {
   }
 
   /**
@@ -106,7 +112,10 @@ final class TaskParts {
           field.type().value(), field.required(), field.options(),
           field.itemType().map(TaskForm.ItemType::value).orElse(null),
           field.key().orElse(null), field.visibleWhen().orElse(null),
-          fieldEntries(field.fields())));
+          fieldEntries(field.fields()),
+          field.file()
+              .map(file -> new FileEntry(file.types(), file.maxBytes()))
+              .orElse(null)));
     }
     return entries;
   }
@@ -124,7 +133,9 @@ final class TaskParts {
           field.required(), field.options(), itemTypeOf(field),
           Optional.ofNullable(field.key()),
           Optional.ofNullable(field.visibleWhen()),
-          fields(field.fields())));
+          fields(field.fields()),
+          Optional.ofNullable(field.file())
+              .map(file -> new FileRules(file.types(), file.maxBytes()))));
     }
     return fields;
   }

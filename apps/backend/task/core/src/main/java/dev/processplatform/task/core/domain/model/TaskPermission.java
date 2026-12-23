@@ -6,7 +6,9 @@ import java.util.Optional;
 public enum TaskPermission {
   READ("tasks:read"),
   COMPLETE("tasks:complete"),
-  ASSIGN("tasks:assign");
+  ASSIGN("tasks:assign"),
+  /** Só para baixar o arquivo de uma decisão. */
+  EXECUTIONS_READ("executions:read");
 
   private final String value;
 
