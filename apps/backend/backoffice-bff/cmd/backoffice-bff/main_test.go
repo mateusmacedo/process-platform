@@ -15,7 +15,7 @@ func secretsFrom(reader secretReader, err error) func(context.Context) (secretRe
 func TestBuildRouterMontaOServicoComAConfiguracaoEOSegredo(t *testing.T) {
 	secrets := secretWith(`{"client_secret":"s3cr3t"}`)
 
-	router, err := buildRouter(context.Background(), environment(localEnvironment()), secretsFrom(secrets, nil))
+	router, _, err := buildRouter(context.Background(), environment(localEnvironment()), secretsFrom(secrets, nil))
 
 	if err != nil {
 		t.Fatalf("erro inesperado: %v", err)
@@ -40,7 +40,7 @@ func TestBuildRouterRegistraAsRotasDeCadaServicoDoPainel(t *testing.T) {
 	}
 	for label, path := range cases {
 		t.Run(label, func(t *testing.T) {
-			router, err := buildRouter(context.Background(), environment(localEnvironment()), secretsFrom(secretWith(`{"client_secret":"x"}`), nil))
+			router, _, err := buildRouter(context.Background(), environment(localEnvironment()), secretsFrom(secretWith(`{"client_secret":"x"}`), nil))
 			if err != nil {
 				t.Fatalf("erro inesperado: %v", err)
 			}
@@ -56,7 +56,7 @@ func TestBuildRouterRegistraAsRotasDeCadaServicoDoPainel(t *testing.T) {
 }
 
 func TestBuildRouterNaoRegistraMaisAsRotasAntigasDasDefinicoes(t *testing.T) {
-	router, err := buildRouter(context.Background(), environment(localEnvironment()), secretsFrom(secretWith(`{"client_secret":"x"}`), nil))
+	router, _, err := buildRouter(context.Background(), environment(localEnvironment()), secretsFrom(secretWith(`{"client_secret":"x"}`), nil))
 	if err != nil {
 		t.Fatalf("erro inesperado: %v", err)
 	}
@@ -87,7 +87,7 @@ func TestBuildRouterFalhaNaPartida(t *testing.T) {
 	}
 	for name, test := range cases {
 		t.Run(name, func(t *testing.T) {
-			_, err := buildRouter(context.Background(), environment(test.values), test.secrets)
+			_, _, err := buildRouter(context.Background(), environment(test.values), test.secrets)
 
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("esperava %q, recebido %v", test.want, err)

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/aws/aws-lambda-go/lambdacontext"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const defaultPort = "8080"
@@ -53,12 +54,14 @@ func newLogger(w io.Writer, levelName string) *slog.Logger {
 // cartão e a execução da rota), a unidade de trabalho (mensagem, lote,
 // requisição e execução agendada), a partida do servidor, o erro e o fim do
 // canal de tempo real (o motivo, os eventos enviados e o dono do registro de
-// mudanças).
+// mudanças). Com o tracing ligado, entram os ids do trace e do span.
 var safeKeys = map[string]bool{
 	"reason":       true,
 	"events":       true,
 	"owner":        true,
 	"requestId":    true,
+	"traceId":      true,
+	"spanId":       true,
 	"workspaceId":  true,
 	"cardId":       true,
 	"runId":        true,
@@ -113,7 +116,8 @@ func requestIDFrom(ctx context.Context) string {
 	return id
 }
 
-// requestIDHandler acrescenta o requestId do context a cada registro.
+// requestIDHandler acrescenta a cada registro o requestId do context e, com um
+// span ativo, o traceId e o spanId.
 //
 // WHY: o id vem do logger, e não do call site: toda linha da mesma invocação o
 // leva sem que quem escreve o log precise lembrar dele. Vale para quem usa as
@@ -123,6 +127,12 @@ type requestIDHandler struct{ slog.Handler }
 func (h requestIDHandler) Handle(ctx context.Context, record slog.Record) error {
 	if id := requestIDFrom(ctx); id != "" {
 		record.AddAttrs(slog.String("requestId", id))
+	}
+	if span := trace.SpanContextFromContext(ctx); span.IsValid() {
+		record.AddAttrs(
+			slog.String("traceId", span.TraceID().String()),
+			slog.String("spanId", span.SpanID().String()),
+		)
 	}
 	return h.Handler.Handle(ctx, record)
 }
@@ -231,8 +241,9 @@ func newServer(handler http.Handler) *http.Server {
 }
 
 // serve atende o modo container (ECS, EKS ou EC2) com o mesmo núcleo usado
-// na Lambda e encerra de forma limpa no SIGTERM do orquestrador.
-func serve(handler http.Handler) {
+// na Lambda e encerra de forma limpa no SIGTERM do orquestrador, enviando no fim
+// os spans que ainda estão na fila.
+func serve(handler http.Handler, stopTracing func(context.Context) error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -247,6 +258,9 @@ func serve(handler http.Handler) {
 	if err := runServer(ctx, server, listener, shutdownTimeout); err != nil {
 		slog.Error("server_failed", "error", err)
 		os.Exit(1)
+	}
+	if err := stopTracing(context.Background()); err != nil {
+		slog.Warn("trace_flush_failed", "error", err)
 	}
 	slog.Info("server_stopped")
 }

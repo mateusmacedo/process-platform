@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"runtime/debug"
 	"time"
+
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 // routeGroup registra as rotas de um prefixo do BFF: o repasse a um serviço de
@@ -30,7 +32,7 @@ func newRouter(auth authHandlers, protection *http.CrossOriginProtection, groups
 			registered[prefix] = true
 		}
 	}
-	return assignRequestID(logRequest(recoverPanic(protection.Handler(mux))))
+	return assignRequestID(logRequest(recoverPanic(protection.Handler(otelhttp.RouteMiddleware(mux)))))
 }
 
 // WHY: a rota fora da lista de um repasse é decisão do BFF, e não do serviço;

@@ -87,6 +87,14 @@ locals {
     if contains(local.required_parameters, trimprefix(name, "${local.ssm_prefix}/"))
   }
 
+  # WHY: opcional, fora do contrato exigido (ADR 0052): a pilha de observabilidade
+  # pode não estar aplicada, e sem o parâmetro o BFF sobe sem tracing.
+  optional_environment = {
+    for index, name in data.aws_ssm_parameters_by_path.contract.names :
+    "OTEL_EXPORTER_OTLP_ENDPOINT" => nonsensitive(data.aws_ssm_parameters_by_path.contract.values[index])
+    if name == "${local.ssm_prefix}/observability/otlp/endpoint"
+  }
+
   image_tag      = coalesce(var.image_tag, try(data.external.image_tag[0].result.tag, null))
   oauth_base_url = local.contract["platform/cognito-user-pool/oauth-base-url"]
 
@@ -102,6 +110,7 @@ locals {
   subnet_ids = split(",", local.contract["platform/public-subnets/ids"])
 
   bff_environment = merge(
+    local.optional_environment,
     {
       AWS_ENDPOINT_URL          = local.floci_from_containers
       AWS_REGION                = var.region
