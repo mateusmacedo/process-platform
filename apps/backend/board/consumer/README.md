@@ -71,6 +71,10 @@ Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`: uma linha por lote 
 
 O gatilho começa em `LATEST`, com lotes de até 100 registros, até 5 tentativas, divisão do lote que derruba a função e `ReportBatchItemFailures`; a função tem 60 s e cada registro, até 20 s. A role lê o stream, manda para a fila de falhas e, na tabela, tem só `GetItem`, `Query` (tabela e índices), `PutItem`, `DeleteItem` (a espera que sai da fila) e `ConditionCheckItem`, o que o movimento e a fila de espera leem e gravam, mais o que a outbox pede: `UpdateItem` na tabela (a marcação do envio), `Scan` só nos índices `gsi3` (a outbox pendente) e `gsi2` (as esperas do reconciliador), cuja chave é por workspace, e `events:PutEvents` só no ARN do barramento de domínio. O `publisher` tem o mesmo lote, as mesmas tentativas e a mesma fila de falhas do `stream`.
 
+## Traces
+
+A aplicação usa a lib `tracing` ([ADR 0055](../../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, a função `publisher` abre o span `publish <tipo>`, e a `stream` e a `commands` abrem um `process <tipo>` por fato ou mensagem que tratam. Cada span é a raiz de um trace próprio, ligado por link ao de quem gravou o fato; sem o endereço, o SDK nasce desligado.
+
 ## Comandos
 
 ```bash

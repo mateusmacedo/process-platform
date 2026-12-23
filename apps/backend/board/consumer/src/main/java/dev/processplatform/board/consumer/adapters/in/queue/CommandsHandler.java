@@ -23,7 +23,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.board.core.application.service.Handling;
 import dev.processplatform.outbox.LogContext;
+import dev.processplatform.outbox.MessageSpan;
 import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.outbox.TraceParent;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
@@ -45,6 +47,7 @@ public class CommandsHandler implements RequestStreamHandler {
 
   static final Duration MESSAGE_TIMEOUT = Duration.ofSeconds(10);
   private static final Logger LOG = Logger.getLogger(CommandsHandler.class);
+  private static final String MALFORMED_MESSAGE = "malformed_message";
 
   private final ObjectMapper json;
   private final Inbox inbox;
@@ -83,8 +86,18 @@ public class CommandsHandler implements RequestStreamHandler {
   }
 
   private boolean handled(String messageId, String body) {
-    Optional<InboxMessage> message = messageOf(messageId, body);
+    JsonNode event = eventOf(body);
+    try (MessageSpan span = MessageSpan.process(
+        event.path("detail-type").asText(""),
+        TraceParent.of(event.path("detail")))) {
+      return handled(messageId, event, span);
+    }
+  }
+
+  private boolean handled(String messageId, JsonNode event, MessageSpan span) {
+    Optional<InboxMessage> message = InboxMessage.of(messageId, event);
     if (message.isEmpty()) {
+      span.failed(MALFORMED_MESSAGE);
       LOG.warnf("Inbox message without the bus event; it goes back to the"
           + " queue and then to the DLQ messageId=%s", messageId);
       return false;
@@ -93,7 +106,7 @@ public class CommandsHandler implements RequestStreamHandler {
     try (LogContext scope = LogContext.open(LogContext.ofMessage(
         received.workspaceId(), received.correlationId(), received.body()))) {
       measureAge(received, MetricLines.MESSAGE_AGE);
-      return applied(received);
+      return applied(received, span);
     }
   }
 
@@ -103,15 +116,15 @@ public class CommandsHandler implements RequestStreamHandler {
         Map.of("messageType", message.type())));
   }
 
-  private Optional<InboxMessage> messageOf(String messageId, String body) {
+  private JsonNode eventOf(String body) {
     try {
-      return InboxMessage.of(messageId, json.readTree(body));
+      return json.readTree(body);
     } catch (JsonProcessingException malformed) {
-      return Optional.empty();
+      return json.missingNode();
     }
   }
 
-  private boolean applied(InboxMessage message) {
+  private boolean applied(InboxMessage message, MessageSpan span) {
     try {
       Handling handling = inbox.apply(message).await()
           .atMost(MESSAGE_TIMEOUT);
@@ -124,6 +137,7 @@ public class CommandsHandler implements RequestStreamHandler {
       }
       return true;
     } catch (RuntimeException failure) {
+      span.failed(failure);
       LOG.warnf(failure, "Inbox message failed; SQS delivers it again"
           + " messageId=%s eventId=%s type=%s", message.messageId(),
           message.eventId(), message.type());
