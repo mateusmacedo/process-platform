@@ -52,7 +52,8 @@ class TaskFileUseCasesTest {
   private final SendTaskFile send = new SendTaskFile(grants, people, tasks,
       files, contents, CLOCK);
   private final DecideTask decide = new DecideTask(grants, people, tasks,
-      files, contents, CLOCK, EXPRESSIONS);
+      files, contents, CLOCK, EXPRESSIONS,
+      new FieldChecks(new FakeFieldChecker(), FieldChecks.DEADLINE));
   private final DownloadTaskFile download = new DownloadTaskFile(grants,
       people, tasks, contents);
 

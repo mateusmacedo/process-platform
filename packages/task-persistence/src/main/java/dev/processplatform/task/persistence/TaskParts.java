@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.task.core.domain.model.Decided;
 import dev.processplatform.task.core.domain.model.TaskDecision;
@@ -37,14 +38,20 @@ final class TaskParts {
    * tarefa gravada antes dele. {@code key} e {@code visibleWhen} só existem no
    * formulário em que algum campo tem regra de exibição (ADR 0019), e
    * {@code fields}, os subcampos, só no grupo (ADR 0041), e {@code file}, só no de arquivo
-   * (ADR 0053); os quatro saem do JSON nos demais.
+   * (ADR 0053), e {@code check}, só no campo de texto conferido numa API
+   * (ADR 0054); os cinco saem do JSON nos demais.
    */
   record FieldEntry(String id, String label, String type, boolean required,
       List<String> options, String itemType,
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
       @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FieldEntry> fields,
-      @JsonInclude(JsonInclude.Include.NON_NULL) FileEntry file) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) FileEntry file,
+      @JsonInclude(JsonInclude.Include.NON_NULL) CheckEntry check) {
+  }
+
+  record CheckEntry(String connectionId, String path, String message,
+      String whenUnavailable) {
   }
 
   /** O que o campo de arquivo aceita. */
@@ -69,9 +76,14 @@ final class TaskParts {
   record ItemEntry(int index, Object value) {
   }
 
+  /**
+   * NOTE: {@code uncheckedFields} só existe na decisão que passou sem a
+   * conferência de algum campo, e falta nas gravadas antes dela.
+   */
   record DecidedEntry(String action, List<String> exits,
       Map<String, Object> values, String note, String exception, String by,
-      String at) {
+      String at,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> uncheckedFields) {
   }
 
   private TaskParts() {
@@ -115,6 +127,10 @@ final class TaskParts {
           fieldEntries(field.fields()),
           field.file()
               .map(file -> new FileEntry(file.types(), file.maxBytes()))
+              .orElse(null),
+          field.check()
+              .map(check -> new CheckEntry(check.connectionId(), check.path(),
+                  check.message(), check.whenUnavailable()))
               .orElse(null)));
     }
     return entries;
@@ -135,7 +151,10 @@ final class TaskParts {
           Optional.ofNullable(field.visibleWhen()),
           fields(field.fields()),
           Optional.ofNullable(field.file())
-              .map(file -> new FileRules(file.types(), file.maxBytes()))));
+              .map(file -> new FileRules(file.types(), file.maxBytes())),
+          Optional.ofNullable(field.check())
+              .map(check -> new FieldCheck(check.connectionId(), check.path(),
+                  check.message(), check.whenUnavailable()))));
     }
     return fields;
   }
@@ -153,7 +172,7 @@ final class TaskParts {
     return JsonText.write(new DecidedEntry(decision.action().value(),
         decision.exits(), decision.values(), decision.note().orElse(null),
         decision.exception().orElse(null), decided.by().value(),
-        decided.at().toString()));
+        decided.at().toString(), decided.uncheckedFields()));
   }
 
   static Decided decided(String json) {
@@ -166,7 +185,8 @@ final class TaskParts {
         Optional.ofNullable(entry.note()),
         Optional.ofNullable(entry.exception()));
     return new Decided(decision, TaskTable.actor(entry.by()),
-        Instant.parse(entry.at()));
+        Instant.parse(entry.at()),
+        entry.uncheckedFields() == null ? List.of() : entry.uncheckedFields());
   }
 
   private static List<OptionEntry> optionEntries(

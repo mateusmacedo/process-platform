@@ -79,6 +79,8 @@ class PermissionMatrixTest {
       Route.post(W + "/tasks/{taskId}/files").body(
           "{\"fieldId\":\"f\",\"name\":\"a.pdf\",\"content\":\"AQ==\"}")
           .allOf(COMPLETE),
+      Route.post(W + "/tasks/{taskId}/field-checks")
+          .body("{\"fieldId\":\"f\",\"value\":\"1\"}").allOf(COMPLETE),
       Route.get(W + "/tasks/{taskId}/files/{fileId}/content").anyOf(READ,
           "executions:read"));
 

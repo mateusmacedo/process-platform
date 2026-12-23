@@ -1,5 +1,6 @@
 package dev.processplatform.task.core.domain.model;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -8,7 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.TaskError;
@@ -47,6 +48,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
       + " etapa.";
   private static final String UNKNOWN_EXCEPTION = "Esta exceção não existe"
       + " nesta etapa.";
+  private static final String NO_CHECK = "Este campo não tem conferência.";
+  private static final String EMPTY_VALUE = "Informe o valor a conferir.";
 
   /**
    * Os tipos de nó que abrem tarefa: os que esperam uma pessoa e os que uma
@@ -190,7 +193,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
   public record FormField(String id, String label, FieldType type,
       boolean required, List<String> options, Optional<ItemType> itemType,
       Optional<String> key, Optional<String> visibleWhen,
-      List<FormField> fields, Optional<FileRules> file) {
+      List<FormField> fields, Optional<FileRules> file,
+      Optional<FieldCheck> check) {
 
     public FormField {
       Texts.require(id, "o id do campo");
@@ -210,10 +214,24 @@ public record TaskForm(StepKind kind, Resolution resolution,
       visibleWhen = Texts.optional(visibleWhen);
       fields = List.copyOf(fields);
       requireFileRules(id, type, file);
+      Objects.requireNonNull(check, "check");
+      if (check.isPresent() && type != FieldType.TEXT) {
+        throw new IllegalArgumentException(
+            "só o campo de texto tem conferência por API: " + id);
+      }
       if ((type == FieldType.GROUP) == fields.isEmpty()) {
         throw new IllegalArgumentException(
             "só o grupo, e sempre, tem subcampos: " + id);
       }
+    }
+
+    /** O campo sem conferência por API. */
+    public FormField(String id, String label, FieldType type, boolean required,
+        List<String> options, Optional<ItemType> itemType,
+        Optional<String> key, Optional<String> visibleWhen,
+        List<FormField> fields, Optional<FileRules> file) {
+      this(id, label, type, required, options, itemType, key, visibleWhen,
+          fields, file, Optional.empty());
     }
 
     /** O campo que não é grupo, sem subcampos. */
@@ -333,6 +351,59 @@ public record TaskForm(StepKind kind, Resolution resolution,
       }
     }
     return true;
+  }
+
+  /**
+   * A conferência de um valor que a pessoa acabou de digitar; recusa com
+   * {@code invalid_input} o campo sem conferência, o valor vazio e o grande
+   * demais.
+   */
+  public PendingCheck typedCheck(String fieldId, String value) {
+    for (int position = 0; position < fields.size(); position++) {
+      FormField field = fields.get(position);
+      if (field.id().equals(fieldId) && field.check().isPresent()) {
+        return pendingCheck(field, field.shownLabel(position), value)
+            .orElseThrow(() -> TaskError.invalidInput(EMPTY_VALUE));
+      }
+    }
+    throw TaskError.invalidInput(NO_CHECK);
+  }
+
+  /**
+   * Os campos com conferência que a decisão preenche, na ordem do formulário
+   * (ADR 0054); quem aciona uma exceção não confere. Recebe a decisão já
+   * aceita, sem os campos ocultos.
+   */
+  List<PendingCheck> pendingChecks(TaskDecision decision) {
+    if (decision.action() == TaskDecision.Action.RAISE) {
+      return List.of();
+    }
+    List<PendingCheck> pending = new ArrayList<>();
+    for (int position = 0; position < fields.size(); position++) {
+      FormField field = fields.get(position);
+      if (field.check().isEmpty()) {
+        continue;
+      }
+      pendingCheck(field, field.shownLabel(position),
+          decision.values().get(field.id())).ifPresent(pending::add);
+    }
+    return pending;
+  }
+
+  private static Optional<PendingCheck> pendingCheck(FormField field,
+      String label, Object value) {
+    if (value == null) {
+      return Optional.empty();
+    }
+    if (!(value instanceof String text)) {
+      throw TaskError.invalidInput("Corrija o valor do campo " + label + ".");
+    }
+    if (text.isBlank()) {
+      return Optional.empty();
+    }
+    CheckedValue.require(text, label);
+    return Optional.of(new PendingCheck(field.id(), label,
+        field.check().orElseThrow(), text));
   }
 
   /** As regras do campo de arquivo com esse id; vazio para os demais. */

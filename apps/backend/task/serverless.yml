@@ -4,8 +4,9 @@ frameworkVersion: '4'
 
 # WHY: no Floci o zip é o build JVM, rápido e leve para o ciclo de dev; nos
 # stages da AWS é o executável nativo, com cold start curto.
-# NOTE: `oidcUrl` e `accessUrl` são os endereços pelos quais o serviço alcança
-# o provedor de identidade e o access. Dentro da Lambda do Floci, `localhost` é
+# NOTE: `oidcUrl`, `accessUrl`, `oauthUrl` e `activityWorkerUrl` são os
+# endereços pelos quais o serviço alcança o provedor de identidade, o access e
+# a conferência de campo do activity-worker, que por isso é implantado antes. Dentro da Lambda do Floci, `localhost` é
 # o próprio container, então o stage local usa o nome que o DNS do Floci
 # resolve; o emissor que os tokens trazem em `iss` continua sendo o do SSM.
 # NOTE: `apiUrlPrefix` e `apiUrlSuffix` cercam o id da API no endereço que o
@@ -18,6 +19,8 @@ params:
     s3PathStyle: 'false'
     oidcUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/issuer}
     accessUrl: ${ssm:${self:custom.ssm}/access/api/base-url}
+    oauthUrl: ${ssm:${self:custom.ssm}/platform/cognito-user-pool/oauth-base-url}
+    activityWorkerUrl: ${ssm:${self:custom.ssm}/activity-worker/api/base-url}
     apiUrlPrefix: https://
     apiUrlSuffix: .execute-api.${aws:region}.amazonaws.com
   local:
@@ -25,6 +28,8 @@ params:
     s3PathStyle: 'true'
     oidcUrl: http://localhost.floci.io:4566/${ssm:${self:custom.ssm}/platform/cognito-user-pool/id}
     accessUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/access/api/id}/$default
+    oauthUrl: http://localhost.floci.io:4566/cognito-idp
+    activityWorkerUrl: http://localhost.floci.io:4566/_aws/execute-api/${ssm:${self:custom.ssm}/activity-worker/api/id}/$default
     apiUrlPrefix: http://localhost:4566/_aws/execute-api/
     apiUrlSuffix: /$default
 
@@ -66,6 +71,10 @@ provider:
     TASK_S3_PATH_STYLE: ${param:s3PathStyle}
     TASK_ACCESS_URL: ${param:accessUrl}
     OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
+    TASK_ACTIVITY_WORKER_URL: ${param:activityWorkerUrl}
+    TASK_OAUTH_BASE_URL: ${param:oauthUrl}
+    TASK_MACHINE_CLIENT_ID: ${ssm:${self:custom.ssm}/task/cognito-client/id}
+    TASK_MACHINE_SECRET_ARN: ${ssm:${self:custom.ssm}/task/cognito-client/secret-arn}
   iam:
     role:
       statements:
@@ -87,6 +96,9 @@ provider:
             - s3:PutObjectTagging
           Resource:
             - ${ssm:${self:custom.ssm}/task/files-bucket/arn}/*
+        - Effect: Allow
+          Action: secretsmanager:GetSecretValue
+          Resource: ${ssm:${self:custom.ssm}/task/cognito-client/secret-arn}
 
 package:
   individually: true
@@ -115,6 +127,9 @@ functions:
           method: get
       - httpApi:
           path: /v1/workspaces/{workspaceId}/tasks/{taskId}/decisions
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/tasks/{taskId}/field-checks
           method: post
       - httpApi:
           path: /v1/workspaces/{workspaceId}/tasks/{taskId}/files

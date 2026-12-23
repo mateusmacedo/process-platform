@@ -1,9 +1,11 @@
 package dev.processplatform.task.core.application.service;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
-
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.domain.model.Actor;
 import dev.processplatform.task.core.domain.model.Authorship;
@@ -11,7 +13,10 @@ import dev.processplatform.task.core.domain.model.Caller;
 import dev.processplatform.task.core.domain.model.Change;
 import dev.processplatform.task.core.domain.model.CommandContext;
 import dev.processplatform.task.core.domain.model.CommandRequest;
+import dev.processplatform.task.core.domain.model.FieldVerdict;
 import dev.processplatform.task.core.domain.model.HumanTask;
+import dev.processplatform.task.core.domain.model.PendingCheck;
+import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.TaskDecision;
 import dev.processplatform.task.core.domain.model.TaskFile;
 import dev.processplatform.task.core.domain.model.TaskPermission;
@@ -53,10 +58,12 @@ public final class DecideTask {
   private final Clock clock;
   private final ExpressionEngine expressions;
   private final DecisionFiles files;
+  private final FieldChecks checks;
 
   public DecideTask(Grants grants, People people, Tasks tasks,
       TaskFiles files, TaskFileContents contents, Clock clock,
-      ExpressionEngine expressions) {
+      ExpressionEngine expressions, FieldChecks checks) {
+    this.checks = Objects.requireNonNull(checks, "checks");
     this.grants = Objects.requireNonNull(grants, "grants");
     this.callers = new Callers(people);
     this.tasks = Objects.requireNonNull(tasks, "tasks");
@@ -72,22 +79,46 @@ public final class DecideTask {
       granted.require(REQUIRED);
       CommandContext context = command.request()
           .by(Actor.of(granted.person()));
+      Map<String, FieldVerdict> known = new LinkedHashMap<>();
       return TaskWrites.retrying(() -> TaskLookup
           .require(tasks, target.workspace(), target.task())
           .flatMap(task -> callers.actingOn(granted, task)
               .flatMap(caller -> files.sentTo(task)
-                  .flatMap(sent -> decide(command, task, caller, context,
-                      sent)))));
+                  .flatMap(sent -> checking(command, task, caller, sent,
+                      granted.person(), known).flatMap(
+                          verdicts -> decide(
+                              command, task, caller, context, sent,
+                              verdicts))))));
+    });
+  }
+
+  /**
+   * INVARIANT: a tentativa repetida pelo conflito de gravação não chama a API
+   * de novo, para não gastar o limite de conferências.
+   */
+  private Uni<Map<String, FieldVerdict>> checking(Command command,
+      HumanTask task, Caller caller, List<TaskFile> sent, PersonId person,
+      Map<String, FieldVerdict> known) {
+    Instant now = clock.instant();
+    List<PendingCheck> pending = task
+        .checksFor(DecisionFiles.referencing(task, command.decision(), sent,
+            now), caller, now, expressions)
+        .stream().filter(check -> !known.containsKey(check.fieldId()))
+        .toList();
+    return checks.deciding(command.target(), person, pending).map(verdicts -> {
+      known.putAll(verdicts);
+      return known;
     });
   }
 
   private Uni<HumanTask> decide(Command command, HumanTask task,
-      Caller caller, CommandContext context, List<TaskFile> sent) {
+      Caller caller, CommandContext context, List<TaskFile> sent,
+      Map<String, FieldVerdict> verdicts) {
     TaskTarget target = command.target();
     Authorship by = authorship(target, context);
     Change<HumanTask> change = task.decide(DecisionFiles
         .referencing(task, command.decision(), sent, by.at()), caller, by,
-        expressions);
+        expressions, verdicts);
     return files.keepingUsed(change.state(), sent,
         () -> tasks.save(target.workspace(), change, context));
   }

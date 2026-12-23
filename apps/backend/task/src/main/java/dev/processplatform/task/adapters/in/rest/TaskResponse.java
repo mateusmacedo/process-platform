@@ -126,7 +126,14 @@ public record TaskResponse(String taskId, String runId, String cardId,
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
       @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<StepField> fields,
-      @JsonInclude(JsonInclude.Include.NON_NULL) FileLimits file) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) FileLimits file,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Check check) {
+  }
+
+  /** A conferência do valor do campo numa API (ADR 0054). */
+  public record Check(String connectionId, String path, String message,
+      @Schema(enumeration = {
+          "allow", "block"}) String whenUnavailable) {
   }
 
   /** O que o campo de arquivo aceita. */
@@ -143,14 +150,15 @@ public record TaskResponse(String taskId, String runId, String cardId,
       List<String> exits,
       Map<String, Object> values, @Schema(nullable = true) String note,
       @Schema(nullable = true) String exception, String decidedBy,
-      String decidedAt) {
+      String decidedAt,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> uncheckedFields) {
 
     static Decision of(Decided decided) {
       return new Decision(decided.decision().action().value(),
           decided.decision().exits(), decided.decision().values(),
           decided.decision().note().orElse(null),
           decided.decision().exception().orElse(null), decided.by().value(),
-          decided.at().toString());
+          decided.at().toString(), decided.uncheckedFields());
     }
   }
 
@@ -200,6 +208,10 @@ public record TaskResponse(String taskId, String runId, String cardId,
           fields(field.fields()),
           field.file()
               .map(file -> new FileLimits(file.types(), file.maxBytes()))
+              .orElse(null),
+          field.check()
+              .map(check -> new Check(check.connectionId(), check.path(),
+                  check.message(), check.whenUnavailable()))
               .orElse(null)));
     }
     return shown;

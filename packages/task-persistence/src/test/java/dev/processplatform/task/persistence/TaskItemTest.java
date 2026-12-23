@@ -17,6 +17,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.graph.domain.model.FileReference;
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.task.core.domain.model.Actor;
 import dev.processplatform.task.core.domain.model.Decided;
@@ -353,4 +354,34 @@ class TaskItemTest {
     assertEquals(reference, TaskParts.decided(TaskParts.decided(decided))
         .decision().values().get("f-file"));
   }
+
+  @Test
+  void readsBackTheCheckOfAFieldAndTheUncheckedOnesOfTheDecision() {
+    FormField field = new FormField("f-cnpj", "CNPJ", FieldType.TEXT, true,
+        List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
+        List.of(), Optional.empty(), Optional.of(new FieldCheck("c-1",
+            "/v1/{valor}", "não", FieldCheck.BLOCK)));
+    TaskForm form = new TaskForm(TaskForm.StepKind.TASK,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(), List.of(field),
+        Map.of());
+    Decided decided = new Decided(
+        new TaskDecision(TaskDecision.Action.COMPLETE, List.of(), Map.of(),
+            Optional.empty(), Optional.empty()),
+        Actor.system(), Instant.parse("2026-12-10T12:00:00Z"),
+        List.of("f-cnpj"));
+
+    assertEquals(form, TaskParts.form(TaskParts.form(form)));
+    assertEquals(List.of("f-cnpj"),
+        TaskParts.decided(TaskParts.decided(decided)).uncheckedFields());
+  }
+
+  @Test
+  void readsTheDecisionStoredBeforeTheUncheckedFields() {
+    String stored = "{\"action\":\"complete\",\"exits\":[],"
+        + "\"values\":{},\"by\":\"system\","
+        + "\"at\":\"2026-12-10T12:00:00Z\"}";
+
+    assertEquals(List.of(), TaskParts.decided(stored).uncheckedFields());
+  }
+
 }

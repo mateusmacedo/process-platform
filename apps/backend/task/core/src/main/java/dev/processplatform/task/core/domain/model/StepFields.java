@@ -30,6 +30,9 @@ final class StepFields {
         field.options(), field.key().orElse(null), null,
         field.itemType().map(ItemType::value).orElse(null),
         field.visibleWhen().orElse(null));
+    if (field.check().isPresent()) {
+      return stepField.withCheck(field.check().get());
+    }
     if (field.file().isPresent()) {
       return stepField.withFile(field.file().get());
     }
