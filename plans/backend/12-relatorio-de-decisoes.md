@@ -1475,3 +1475,33 @@ A revisão não achou falha alta. A decisão de cada achado:
 - **O `InterpreterWorkflow` com 21 dependências, uma acima do teto** (`java:S6539`): a que passou do teto é o `UncheckedMarks`, desta branch. Opções: 1) trocar a forma de citar um tipo antigo, para a ferramenta contar 20; 2) tirar do workflow outra responsabilidade, sem relação com a #116; 3) passar as marcas para o `RunActivityCalls`. **Escolhida**: 3. As marcas só servem à projeção, e quem monta o pedido da projeção é o `RunActivityCalls`, que já recebe a entrada da execução, com as marcas da migração dentro. O workflow só avisa a decisão aceita. A 1 calaria a ferramenta, e a 2 mexeria em código que os históricos gravados repetem.
 - **O `DecideTask` com oito parâmetros** (`java:S107`, também no `UseCases`): opções: 1) um objeto só para juntar parâmetros; 2) receber pronto o `DecisionFiles`, que o construtor já montava com dois deles. **Escolhida**: 2. O `FieldChecks` já é um bean assim, e nenhum tipo novo aparece.
 - **Fonte**: API de achados do SonarCloud, que lista cada uso contado no S6539.
+
+### 12.33 (18:57): dois jobs do PR #142 estouraram o tempo do runner
+
+- **Questão**: na ponta `89caf9e28`, a `Análise` passou sem achado, e dois jobs caíram por tempo. O `PR rules` parou depois de 11 minutos montando o grafo do Nx, que chama o Gradle. O `Checks` bateu no teto de 30 minutos com todas as tarefas verdes: `Verificar sync` levou 5 minutos, contra 12 segundos na ponta anterior, e o passo das tarefas, 24, contra 14.
+- **Opções**: 1) aumentar o teto dos jobs; 2) repetir só os dois jobs, no mesmo commit; 3) um commit novo para disparar tudo de novo.
+- **Escolhida**: 2, como manda a rule `local-ci-first` para falha de infraestrutura. O `PR rules` passou em 1m27s na repetição. O teto fica como está: a causa é o cache do Gradle do runner, que restaura 175 MB e deixa o resto para o Maven Central, e isso é assunto de outra mudança.
+- **Fonte**: tempos dos passos na API do GitHub Actions e log do job.
+
+### 12.21, 12.28 e 12.33 (20:04): o roteiro da conferência final usa o botão de reler da tela
+
+- **Questão**: com a `main` implantada no Floci (`1b620ad31`), o roteiro da #116 parou no construtor. O Chrome derrubou a leitura das conexões com `ERR_NETWORK_CHANGED`, porque a rede do Docker muda quando uma Lambda sobe, e a tela mostrou o motivo com o botão "Ler as conexões de novo". O roteiro só sabia usar o "Tentar de novo".
+- **Opções**: 1) o painel repetir sozinho a leitura que caiu; 2) o roteiro clicar no botão que a tela oferece, como a pessoa faria.
+- **Escolhida**: 2. O painel se comportou como foi desenhado: disse o que houve e deixou reler sem perder o que já estava no formulário. Repetir sozinho mudaria todas as leituras do painel por causa de uma queda que é da rede da máquina.
+- **Fonte**: `final-real-116.log` e a captura da tela na falha.
+
+### 12.21, 12.28 e 12.33 (20:18): teto de instâncias das Lambdas durante a conferência
+
+- **Questão**: o roteiro da #120 parou com 968 MB de memória livre. Havia 17 instâncias do `access` e 10 do `board`. Com a máquina carregada, a partida fria passa do prazo de quem chama, a tela relê, e cada releitura sobe outra instância; a subida muda a rede do Docker, que derruba mais leituras.
+- **Opções**: 1) repetir até dar certo; 2) teto geral de contêineres no `infra/local` (`service-max-containers` do Floci), que muda o ambiente de todos e pede recriar o Floci; 3) concorrência reservada por função, posta pela API do Floci só durante a conferência e retirada no fim, com as instâncias aquecidas antes.
+- **Escolhida**: 3. Acima do teto a chamada é recusada na hora, em vez de subir outra instância, e a retirada é um comando por função. O teto permanente do ambiente fica como sugestão ao mantenedor.
+- **Fonte**: contagem de contêineres e memória às 20:12 e a documentação da Lambda do Floci ("Concurrency enforcement").
+
+### 12.33 (20:26): a conferência final achou um defeito que nenhum teste via
+
+- **Questão**: no Floci, com o teto de instâncias, o roteiro da #120 chegou à conferência do CNPJ, e a tela disse que a API não respondeu. O `activity-worker` tinha respondido `refused` em 352 ms; o `task` falhou ao ler a resposta, com `ContextNotActiveException`. A causa é o `BodyCapture` do `task`: um interceptador de leitura com `@Provider`, que o Quarkus aplica também às respostas dos clientes REST. O contexto do pedido falta quando duas coisas se somam: a tarefa lida do DynamoDB segue numa thread do SDK da AWS, e o cliente busca o token de máquina antes de chamar. Nenhum teste viu porque todos trocavam o cliente por um simulado, com o cliente OIDC desligado.
+- **Opções**: 1) restringir o interceptador ao servidor (`@ConstrainedTo`), que é a anotação do Jakarta REST para isso; 2) desligar a descoberta automática de interceptadores no cliente (`provider-autodiscovery`), que vale para todos os clientes; 3) o interceptador ignorar a falta do contexto, o que esconde a causa.
+- **Escolhida**: 1, com um teste que faz a conferência inteira por HTTP, com o segredo, o token e a resposta servidos pelo próprio teste. O `run` e o `board` têm a mesma classe, mas nenhum cliente deles busca token de máquina; ficam fora desta correção, como sugestão ao mantenedor.
+- **Como o teste chegou à causa**: a primeira versão passou sem a correção, porque o fake das tarefas respondia na thread do Vert.x. Com o fake respondendo noutra thread, como o SDK, os três casos falharam com a mesma exceção do Floci. A leitura do papel no `access`, na mesma thread do SDK e sem o token, passou.
+- **Conferido e descartado**: que as respostas do `access` trocassem o corpo usado no hash da chave de idempotência. Os três serviços calculam o hash antes da chamada.
+- **Fonte**: logs das duas Lambdas às 20:23:58, `BodyCapture.java`, `Commands.java` dos três serviços e os fontes do cliente REST do Quarkus.
