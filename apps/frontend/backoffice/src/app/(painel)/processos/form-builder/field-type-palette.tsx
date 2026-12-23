@@ -18,6 +18,7 @@ const TYPE_HINT: Readonly<Record<FieldType, string>> = {
   list: 'Vários valores do mesmo tipo',
   checkbox: 'Marcado ou desmarcado',
   group: 'Várias linhas com os mesmos campos, como os sócios de uma empresa',
+  file: 'Um documento enviado na tarefa, até 500 KB',
 };
 
 export interface FieldTypePaletteProps {

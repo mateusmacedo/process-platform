@@ -1,5 +1,7 @@
 import { CFormInput, CFormSelect, CFormTextarea } from '@coreui/react';
 import type { FieldInputValue, StepField } from '@/shared/process/fields';
+import { FileFieldInput } from '@/shared/process/file-field-input';
+import { sampleFile } from '@/shared/process/file-sender';
 import { GroupFieldInput, groupRows } from '@/shared/process/group-field-input';
 import { ListFieldInput, listLines } from '@/shared/process/list-field-input';
 import { CheckField } from '@/shared/ui/check-field';
@@ -50,6 +52,15 @@ export function FieldInput({
           initial={groupRows(value)}
           checked={checked}
           onChange={onChange}
+        />
+      );
+    case 'file':
+      return (
+        <FileFieldInput
+          field={{ ...field, label }}
+          value={value}
+          onChange={onChange}
+          send={sampleFile}
         />
       );
     case 'list':

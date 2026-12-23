@@ -3,6 +3,7 @@ import {
   type StepField,
   SUBFIELD_TYPES,
 } from '@/shared/process/fields';
+import { MAX_FILE_BYTES } from '@/shared/process/file-types';
 
 import { nameKey } from './names';
 
@@ -29,6 +30,10 @@ export interface StepFieldProblems {
   readonly name: FieldNameProblem | null;
   /** A lista de opções não tem nenhuma opção escrita. */
   readonly lacksOptions: boolean;
+  /** O campo de arquivo está sem nenhum tipo aceito. */
+  readonly lacksFileTypes: boolean;
+  /** O tamanho máximo do campo de arquivo não está entre 1 byte e 500 KB. */
+  readonly badFileSize: boolean;
   /** Só o campo do tipo grupo tem. */
   readonly group?: GroupProblems;
 }
@@ -40,6 +45,18 @@ function lacksOptions(field: StepField): boolean {
   }
   const options = field.options ?? [];
   return options.every((option) => option.trim() === '');
+}
+
+function lacksFileTypes(field: StepField): boolean {
+  return field.type === 'file' && (field.file?.types.length ?? 0) === 0;
+}
+
+function badFileSize(field: StepField): boolean {
+  if (field.type !== 'file') {
+    return false;
+  }
+  const size = field.file?.maxBytes ?? 0;
+  return size < 1 || size > MAX_FILE_BYTES;
 }
 
 function groupSize(count: number): GroupSizeProblem | null {
@@ -69,7 +86,12 @@ function isBrokenSubfield(subfield: SubfieldProblems): boolean {
 /** Diz se o painel já vê algo a corrigir no campo, inclusive nos subcampos de um grupo. */
 export function isIncomplete(problems: StepFieldProblems): boolean {
   const { name, lacksOptions: withoutOptions, group } = problems;
-  if (name !== null || withoutOptions) {
+  if (
+    name !== null ||
+    withoutOptions ||
+    problems.lacksFileTypes ||
+    problems.badFileSize
+  ) {
     return true;
   }
   return (
@@ -100,6 +122,8 @@ export function stepFieldProblems(
       position: index + 1,
       name,
       lacksOptions: lacksOptions(field),
+      lacksFileTypes: lacksFileTypes(field),
+      badFileSize: badFileSize(field),
       group: groupProblems(field),
     });
   }

@@ -291,3 +291,32 @@ describe('processDataViews: grupo', () => {
     );
   });
 });
+
+describe('processDataViews: arquivo', () => {
+  const file = {
+    fileId: 'f-1',
+    taskId: 'r.t',
+    name: 'nota.pdf',
+    mediaType: 'application/pdf',
+    size: 10,
+  };
+
+  it('mostra o nome e leva o arquivo para baixar, inclusive no "para cada"', () => {
+    const data = new Map([
+      [
+        's1',
+        {
+          values: { nota: file, notas: [file, null] },
+          exit: null,
+          note: null,
+          inputs: {},
+        },
+      ],
+    ]);
+
+    expect(processDataViews({ data, steps: new Map() })[0]?.entries).toEqual([
+      { label: 'nota', value: 'nota.pdf', files: [file] },
+      { label: 'notas', value: 'nota.pdf, —', files: [file] },
+    ]);
+  });
+});

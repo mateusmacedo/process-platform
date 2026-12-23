@@ -530,3 +530,52 @@ describe('taskErrorMessage', () => {
     );
   });
 });
+
+describe('createTaskApi: arquivos', () => {
+  const on = { workspaceId: 'w-1', taskId: 'r.t' };
+
+  it('envia o arquivo com a chave da intenção', async () => {
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({
+        status: 201,
+        body: {
+          fileId: 'f-1',
+          fieldId: 'a1',
+          name: 'a.pdf',
+          mediaType: 'application/pdf',
+          size: 3,
+        },
+      }),
+    );
+
+    const result = await createTaskApi(client).uploadFile({
+      ...on,
+      idempotencyKey: 'k-1',
+      fieldId: 'a1',
+      name: 'a.pdf',
+      content: 'YWJj',
+    });
+
+    expect(result).toMatchObject({ ok: true, value: { fileId: 'f-1' } });
+    expect(lastSent()).toMatchObject({
+      url: '/panel-api/v1/workspaces/w-1/tasks/r.t/files',
+      method: 'POST',
+      headers: { 'idempotency-key': 'k-1' },
+      body: { fieldId: 'a1', name: 'a.pdf', content: 'YWJj' },
+    });
+  });
+
+  it('baixa o conteúdo pelo endereço do arquivo', async () => {
+    const { client, lastSent } = clientAnswering(() => new Response('abc'));
+
+    const result = await createTaskApi(client).downloadFile({
+      ...on,
+      fileId: 'f-1',
+    });
+
+    expect(result.ok).toBe(true);
+    expect(lastSent().url).toBe(
+      '/panel-api/v1/workspaces/w-1/tasks/r.t/files/f-1/content',
+    );
+  });
+});

@@ -12,7 +12,7 @@ import {
   type ActivityEntryData,
   toActivityEntry,
 } from './card-extras-contract';
-import type { HttpClient } from './http-client';
+import type { FileDownload, HttpClient } from './http-client';
 import type {
   DecisionAction,
   DecisionReceipt,
@@ -22,6 +22,7 @@ import type {
   TaskValue,
 } from './task-contract';
 import { toDecisionReceipt, toTask, toTaskPage } from './task-contract-readers';
+import { toUploadedFile, type UploadedFile } from './task-file-contract';
 
 export interface TasksListing extends InWorkspace {
   /** O estado das tarefas; sem ele, todos. */
@@ -70,6 +71,20 @@ export interface TaskDecision extends OnTask {
   readonly exception?: string;
 }
 
+/** O envio de um arquivo de um campo da tarefa, com a chave da intenção, repetida em cada nova tentativa. */
+export interface TaskFileUpload extends OnTask {
+  readonly idempotencyKey: string;
+  readonly fieldId: string;
+  readonly name: string;
+  /** O conteúdo em base64. */
+  readonly content: string;
+}
+
+/** Um arquivo de uma tarefa decidida. */
+export interface TaskFileRequest extends OnTask {
+  readonly fileId: string;
+}
+
 /** As tarefas humanas do serviço `task`, pelo BFF, na própria origem (`/panel-api/v1/workspaces/{ws}/tasks`). */
 export interface TaskApi {
   readonly listTasks: (
@@ -87,6 +102,12 @@ export interface TaskApi {
   readonly decideTask: (
     decision: TaskDecision,
   ) => Promise<ApiResult<DecisionReceipt>>;
+  readonly uploadFile: (
+    upload: TaskFileUpload,
+  ) => Promise<ApiResult<UploadedFile>>;
+  readonly downloadFile: (
+    file: TaskFileRequest,
+  ) => Promise<ApiResult<FileDownload>>;
   readonly claimTask: (command: TaskCommand) => Promise<ApiResult<TaskData>>;
   readonly releaseTask: (command: TaskCommand) => Promise<ApiResult<TaskData>>;
   readonly assignTask: (
@@ -193,6 +214,25 @@ export function createTaskApi(client: HttpClient): TaskApi {
         },
         read: toDecisionReceipt,
       }),
+    uploadFile: (upload) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: `${taskPath(upload)}/files`,
+          body: {
+            fieldId: upload.fieldId,
+            name: upload.name,
+            content: upload.content,
+          },
+          idempotencyKey: upload.idempotencyKey,
+        },
+        read: toUploadedFile,
+      }),
+    downloadFile: (file) =>
+      client.download(
+        `${taskPath(file)}/files/${segment(file.fileId)}/content`,
+      ),
     claimTask: (command) =>
       call({
         client,

@@ -131,7 +131,7 @@ function skipDraft(params: DraftParams): Drafted {
 
 function confirmDraft(params: DraftParams): Drafted {
   const check = validateValues({
-    fields: params.fields,
+    fields: params.fields.filter((field) => field.type !== 'file'),
     values: params.values,
     keyOf: fieldId,
   });

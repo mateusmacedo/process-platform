@@ -501,3 +501,45 @@ describe('SimulationStep com grupo', () => {
     });
   });
 });
+
+describe('SimulationStep com campo de arquivo', () => {
+  it('não envia nada e responde com a referência fictícia', async () => {
+    const onAct = renderStep(
+      openStep({
+        fields: [
+          {
+            id: 'a1',
+            label: 'Contrato',
+            type: 'file',
+            required: true,
+            file: { types: ['pdf'], maxBytes: 1000 },
+          },
+        ],
+      }),
+    );
+
+    fireEvent.change(screen.getByLabelText('Contrato (obrigatório)'), {
+      target: { files: [new File(['abc'], 'a.pdf')] },
+    });
+
+    await waitFor(() =>
+      expect(screen.getByText('Arquivo enviado: a.pdf (3 B).')).toBeTruthy(),
+    );
+    expect(onAct).not.toHaveBeenCalled();
+    fireEvent.click(button('Concluir'));
+
+    expect(onAct).toHaveBeenCalledWith(
+      expect.objectContaining({
+        values: {
+          a1: {
+            fileId: '00000000-0000-4000-8000-000000000001',
+            taskId: 'simulacao.1',
+            name: 'a.pdf',
+            mediaType: 'application/pdf',
+            size: 3,
+          },
+        },
+      }),
+    );
+  });
+});

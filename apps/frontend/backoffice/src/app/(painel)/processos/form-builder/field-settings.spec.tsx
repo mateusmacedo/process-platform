@@ -53,6 +53,7 @@ describe('propriedades do campo: nome, tipo e obrigatoriedade', () => {
       'Lista de valores',
       'Caixa de marcação',
       'Grupo que se repete',
+      'Arquivo',
     ]);
   });
 

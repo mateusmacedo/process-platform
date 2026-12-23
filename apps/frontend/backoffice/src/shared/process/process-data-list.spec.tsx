@@ -4,7 +4,9 @@ import { ProcessDataList } from './process-data-list';
 
 describe('ProcessDataList', () => {
   it('não mostra nada enquanto nenhuma etapa deixou dado', () => {
-    const { container } = render(<ProcessDataList steps={[]} />);
+    const { container } = render(
+      <ProcessDataList steps={[]} workspaceId="w-1" />,
+    );
 
     expect(container.textContent).toBe('');
   });
@@ -12,6 +14,7 @@ describe('ProcessDataList', () => {
   it('conta uma etapa só no singular, abre e fecha a lista pelo botão', () => {
     render(
       <ProcessDataList
+        workspaceId="w-1"
         steps={[
           {
             stepRef: 'pedido',

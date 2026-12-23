@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -397,5 +398,65 @@ describe('TaskDecisionDialog: grupo', () => {
     expect(tasks.decisions.at(-1)?.values).toEqual({
       g: [{ s1: 'Ana', s2: 60 }],
     });
+  });
+});
+
+describe('TaskDecisionDialog com campo de arquivo', () => {
+  const task = fakeTask({
+    taskId: 'run-1.a-2',
+    stepName: 'Enviar contrato',
+    resolution: 'complete',
+    fields: [
+      {
+        id: 'a1',
+        label: 'Contrato',
+        type: 'file',
+        required: true,
+        file: { types: ['pdf'], maxBytes: 1000 },
+      },
+    ],
+  });
+
+  it('envia o arquivo ao escolher e manda só o fileId na decisão', async () => {
+    const { tasks, dialog } = await renderDialog(task);
+
+    await act(async () =>
+      fireEvent.change(within(dialog).getByLabelText('Contrato'), {
+        target: { files: [new File(['abc'], 'a.pdf')] },
+      }),
+    );
+    await within(dialog).findByText('Arquivo enviado: a.pdf (3 B).');
+    await act(async () =>
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Concluir etapa' }),
+      ),
+    );
+
+    expect(tasks.uploads).toHaveLength(1);
+    expect(tasks.decisions[0]?.values).toEqual({ a1: 'file-1' });
+  });
+
+  it('segura a conclusão enquanto o envio corre', async () => {
+    const { dialog } = await renderDialog(task);
+    vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(
+      () => undefined,
+    );
+
+    await act(async () =>
+      fireEvent.change(within(dialog).getByLabelText('Contrato'), {
+        target: { files: [new File(['abc'], 'a.pdf')] },
+      }),
+    );
+
+    expect(
+      within(dialog).getByText(
+        'Aguarde o envio do arquivo terminar para concluir.',
+      ),
+    ).toBeTruthy();
+    const conclude = within(dialog).getByRole('button', {
+      name: 'Concluir etapa',
+    });
+    expect((conclude as HTMLButtonElement).disabled).toBe(true);
+    vi.restoreAllMocks();
   });
 });

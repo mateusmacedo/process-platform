@@ -1,3 +1,4 @@
+import type { FileReference, FileRules } from './file-reference';
 import type { DataItem, ListItemType } from './item-values';
 
 /** Uma linha de um grupo nos dados: os valores pela chave do subcampo; o subcampo sem valor fica ausente. */
@@ -5,17 +6,18 @@ export type DataRow = Readonly<Record<string, DataItem | boolean>>;
 
 /**
  * Valor que um campo guarda: texto (a data vai como `AAAA-MM-DD`), número, caixa marcada, os itens de um campo de
- * lista ou as linhas de um grupo, na ordem da tela.
+ * lista, as linhas de um grupo, na ordem da tela, ou a referência de um arquivo.
  */
 export type DataValue =
   | string
   | number
   | boolean
   | readonly DataItem[]
-  | readonly DataRow[];
+  | readonly DataRow[]
+  | FileReference;
 
 /** Uma posição do resultado do "para cada": o valor do campo naquele item, ou `null` no item que ficou sem ele. */
-export type ResultItem = DataItem | boolean | null;
+export type ResultItem = DataItem | boolean | FileReference | null;
 
 /** O que uma etapa deixou num dado: o valor de um campo ou, no "para cada", a lista dos valores do campo em cada item. */
 export type StepValue = DataValue | readonly ResultItem[];
@@ -37,7 +39,8 @@ export type FieldType =
   | 'choice'
   | 'checkbox'
   | 'list'
-  | 'group';
+  | 'group'
+  | 'file';
 
 /** Tipos de campo que o painel conhece. */
 export const FIELD_TYPES: readonly FieldType[] = [
@@ -49,6 +52,7 @@ export const FIELD_TYPES: readonly FieldType[] = [
   'checkbox',
   'list',
   'group',
+  'file',
 ];
 
 /** Tipos que um subcampo de um grupo aceita (ADR 0041). */
@@ -83,6 +87,8 @@ export interface StepField {
   readonly itemType?: ListItemType;
   /** Subcampos que se repetem em cada linha; só o tipo `group` tem, e num nível só (ADR 0041). */
   readonly fields?: readonly StepField[];
+  /** O que o campo aceita; só o tipo `file` tem (ADR 0053). */
+  readonly file?: FileRules;
   /** Nome do campo nas expressões (`etapas.<etapa>.<chave>`); sem ele, vale o id. */
   readonly key?: string;
   /** Expressão que calcula o valor com que o campo começa; a pessoa pode alterar. */
@@ -104,12 +110,16 @@ export function fieldId(field: StepField): string {
 /** O que a pessoa preencheu numa linha de um grupo, pelo id do subcampo. */
 export type GroupRow = Readonly<Record<string, string | boolean>>;
 
-/** O que a pessoa preencheu num campo: o texto digitado, a marca da caixa, as linhas da lista ou as do grupo. */
+/**
+ * O que a pessoa preencheu num campo: o texto digitado, a marca da caixa, as linhas da lista, as do grupo ou o arquivo
+ * já enviado.
+ */
 export type FieldInputValue =
   | string
   | boolean
   | readonly string[]
-  | readonly GroupRow[];
+  | readonly GroupRow[]
+  | FileReference;
 
 /** O valor preenchido são linhas de texto, como as da lista de valores; a lista vazia também vale. */
 export function isTextList(

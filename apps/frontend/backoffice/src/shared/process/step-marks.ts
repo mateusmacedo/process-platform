@@ -1,4 +1,5 @@
 import type { FieldEntry } from './fields';
+import type { FileReference } from './file-reference';
 
 /** Separador dos ids num endereço de etapa; por isso um id de etapa não pode contê-lo. */
 export const STEP_REF_SEPARATOR = '/';
@@ -99,4 +100,6 @@ export interface RunEvent {
 export interface DataEntry {
   readonly label: string;
   readonly value: string;
+  /** Os arquivos do valor, para baixar. */
+  readonly files?: readonly FileReference[];
 }

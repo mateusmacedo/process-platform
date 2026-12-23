@@ -3,6 +3,9 @@ import { type ApiError, SESSION_EXPIRED_MESSAGE } from './api-result';
 /** Os `code` que o serviço `task` e o BFF devolvem nas rotas de tarefas. */
 export type TaskErrorCode =
   | 'invalid_input'
+  | 'file_type_not_accepted'
+  | 'file_too_large'
+  | 'too_many_files'
   | 'forbidden'
   | 'not_eligible'
   | 'not_assignee'
@@ -22,6 +25,10 @@ const UNAUTHORIZED = 401;
 /** O texto de tela de cada `code`; quem resolve o texto é o painel, e não a mensagem do serviço. */
 export const TASK_ERROR_MESSAGES: Readonly<Record<TaskErrorCode, string>> = {
   invalid_input: 'A etapa não aceitou a decisão. Confira e tente de novo.',
+  file_type_not_accepted: 'Este campo não aceita este tipo de arquivo.',
+  file_too_large: 'O arquivo é maior do que o campo aceita.',
+  too_many_files:
+    'Esta tarefa já recebeu arquivos demais (limite de 50 envios).',
   forbidden: 'Você não tem permissão para fazer isso neste espaço.',
   not_eligible:
     'Esta tarefa é de outra pessoa ou de um papel que você não tem neste espaço.',
@@ -49,6 +56,17 @@ export const TASK_ERROR_MESSAGES: Readonly<Record<TaskErrorCode, string>> = {
 
 function isTaskErrorCode(code: string): code is TaskErrorCode {
   return Object.hasOwn(TASK_ERROR_MESSAGES, code);
+}
+
+const UPLOAD_MESSAGES: Readonly<Partial<Record<string, string>>> = {
+  conflict: 'Não foi possível guardar o arquivo agora.',
+  idempotency_key_reused:
+    'Este envio já foi usado com outro arquivo. Escolha o arquivo de novo.',
+};
+
+/** O texto de um erro no envio de um arquivo, onde o da decisão não cabe. */
+export function uploadErrorMessage(error: ApiError): string {
+  return UPLOAD_MESSAGES[error.problem?.type ?? ''] ?? taskErrorMessage(error);
 }
 
 /**

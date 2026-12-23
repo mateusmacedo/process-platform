@@ -84,7 +84,7 @@ const LONG_TEXT_COMPARISONS: readonly Option<RuleComparison>[] = [
 ];
 
 /**
- * WHY: texto longo, lista de valores e grupo não se comparam com um valor só, e a lista ou o grupo vazio conta como sem
+ * WHY: texto longo, arquivo, lista de valores e grupo não se comparam com um valor só, e a lista ou o grupo vazio conta como sem
  * resposta, então a pergunta que o menu faz a eles é se há resposta.
  */
 export function comparisonsFor(
@@ -99,7 +99,9 @@ export function comparisonsFor(
   if (type === 'group') {
     return GROUP_COMPARISONS;
   }
-  return type === 'long-text' ? LONG_TEXT_COMPARISONS : operatorsFor(type);
+  return type === 'long-text' || type === 'file'
+    ? LONG_TEXT_COMPARISONS
+    : operatorsFor(type);
 }
 
 export function needsValue(

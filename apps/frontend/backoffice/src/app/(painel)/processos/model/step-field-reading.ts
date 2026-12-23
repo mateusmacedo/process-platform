@@ -3,6 +3,8 @@ import {
   type FieldType,
   type StepField,
 } from '@/shared/process/fields';
+import type { FileRules } from '@/shared/process/file-reference';
+import { FILE_TYPES, MAX_FILE_BYTES } from '@/shared/process/file-types';
 import { LIST_ITEM_TYPES } from '@/shared/process/item-values';
 import {
   isFilledText,
@@ -41,6 +43,17 @@ function readSubfields(value: unknown): StepField[] {
   return Array.isArray(value) ? readStepFields(value).map(asSubfield) : [];
 }
 
+// NOTE: o rascunho guarda as regras pela metade, e é a validação que aponta o que falta.
+function readFileRules(value: unknown): FileRules {
+  const rules = isRecord(value) ? value : {};
+  const written = textsOf(rules.types);
+  const { maxBytes } = rules;
+  return {
+    types: FILE_TYPES.filter((type) => written.includes(type)),
+    maxBytes: typeof maxBytes === 'number' ? maxBytes : MAX_FILE_BYTES,
+  };
+}
+
 interface TypeDataParams {
   readonly type: FieldType;
   /** O campo como está no rascunho. */
@@ -54,6 +67,9 @@ function typeData({ type, value }: TypeDataParams): Partial<StepField> {
   }
   if (type === 'group') {
     return { fields: readSubfields(value.fields) };
+  }
+  if (type === 'file') {
+    return { file: readFileRules(value.file) };
   }
   if (type !== 'list') {
     return {};
@@ -86,7 +102,7 @@ function toStepField(value: unknown): StepField | null {
     ...optionalData(value),
     ...typeData({ type, value }),
   };
-  return type === 'group' ? withoutInitial(field) : field;
+  return type === 'group' || type === 'file' ? withoutInitial(field) : field;
 }
 
 /** Campos legíveis de uma lista salva, sem id repetido (fica o primeiro). */

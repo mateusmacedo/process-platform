@@ -33,3 +33,16 @@ describe('toField: grupo', () => {
     expect(toField({ ...group, fields })).toBeNull();
   });
 });
+
+describe('toField: arquivo', () => {
+  const field = { id: 'a1', label: 'Contrato', type: 'file', required: true };
+
+  it('lê os tipos e o tamanho', () => {
+    const file = { types: ['pdf'], maxBytes: 100 };
+    expect(toField({ ...field, file })).toMatchObject({ file });
+  });
+
+  it('descarta o campo sem regras', () => {
+    expect(toField(field)).toBeNull();
+  });
+});

@@ -37,7 +37,7 @@ function outcomeOf({ fields, values }: ConformanceCase) {
 
 describe('regra de exibição: casos de conformidade com o backend', () => {
   it('roda todos os casos comuns', () => {
-    expect(cases).toHaveLength(60);
+    expect(cases).toHaveLength(64);
   });
 
   it.each(cases)('$name', (testCase) => {

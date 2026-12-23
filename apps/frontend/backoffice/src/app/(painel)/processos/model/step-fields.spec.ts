@@ -53,6 +53,7 @@ describe('FIELD_TYPE_OPTIONS', () => {
       'list',
       'checkbox',
       'group',
+      'file',
     ]);
     expect(FIELD_TYPE_OPTIONS.every((option) => option.label !== '')).toBe(
       true,
@@ -70,11 +71,25 @@ describe('FIELD_TYPE_OPTIONS', () => {
 });
 
 describe('fieldTypeOptions', () => {
-  it('oferece todos os tipos fora do "para cada"', () => {
-    expect(fieldTypeOptions({ kind: 'automated-task', current: 'text' })).toBe(
+  it('oferece todos os tipos na etapa de uma pessoa', () => {
+    expect(fieldTypeOptions({ kind: 'human-task', current: 'text' })).toBe(
       FIELD_TYPE_OPTIONS,
     );
   });
+
+  it.each(['automated-task', 'send-message'] as const)(
+    'não oferece arquivo no bloco sem pessoa: %s',
+    (kind) => {
+      const values = fieldTypeOptions({ kind, current: 'text' }).map(
+        (option) => option.value,
+      );
+
+      expect(values).not.toContain('file');
+      expect(
+        fieldTypeOptions({ kind, current: 'file' }).map(({ value }) => value),
+      ).toContain('file');
+    },
+  );
 
   it('tira a lista de valores do resultado do "para cada"', () => {
     const values = fieldTypeOptions({ kind: 'for-each', current: 'text' }).map(

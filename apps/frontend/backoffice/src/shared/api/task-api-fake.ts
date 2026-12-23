@@ -1,3 +1,5 @@
+import { FILE_TYPES, mediaTypeOf } from '@/shared/process/file-types';
+
 import { type ApiFailure, type ApiResult, succeeded } from './api-result';
 import type { Page } from './board-contract';
 import type { ActivityEntryData } from './card-extras-contract';
@@ -7,6 +9,8 @@ import type {
   TaskAssignment,
   TaskCommand,
   TaskDecision,
+  TaskFileRequest,
+  TaskFileUpload,
   TasksListing,
 } from './task-api';
 import {
@@ -57,6 +61,8 @@ export interface FakeTaskApi extends TaskApi {
   readonly claims: readonly TaskCommand[];
   readonly releases: readonly TaskCommand[];
   readonly assignments: readonly TaskAssignment[];
+  readonly uploads: readonly TaskFileUpload[];
+  readonly downloads: readonly TaskFileRequest[];
   /** A próxima chamada da operação falha com `failure`; as seguintes voltam ao normal. */
   readonly failNext: (operation: TaskOperation, failure: ApiFailure) => void;
   readonly setPageSize: (size: number) => void;
@@ -122,6 +128,8 @@ export function fakeTaskApi(
   const claims: TaskCommand[] = [];
   const releases: TaskCommand[] = [];
   const assignments: TaskAssignment[] = [];
+  const uploads: TaskFileUpload[] = [];
+  const downloads: TaskFileRequest[] = [];
   const activities = new Map<string, readonly ActivityEntryData[]>();
   let pageSize = DEFAULT_PAGE_SIZE;
 
@@ -179,6 +187,8 @@ export function fakeTaskApi(
     claims,
     releases,
     assignments,
+    uploads,
+    downloads,
     failNext: (operation, refusal) => failures.set(operation, refusal),
     setPageSize: (size) => {
       pageSize = size;
@@ -240,6 +250,28 @@ export function fakeTaskApi(
     assignTask: async (assignment) => {
       assignments.push(assignment);
       return failure('assignTask') ?? assign(assignment);
+    },
+    uploadFile: async (upload) => {
+      uploads.push(upload);
+      return (
+        failure('uploadFile') ??
+        succeeded({
+          fileId: `file-${uploads.length}`,
+          fieldId: upload.fieldId,
+          name: upload.name,
+          mediaType:
+            mediaTypeOf({ name: upload.name, types: FILE_TYPES }) ??
+            'application/octet-stream',
+          size: atob(upload.content).length,
+        })
+      );
+    },
+    downloadFile: async (file) => {
+      downloads.push(file);
+      return (
+        failure('downloadFile') ??
+        succeeded({ blob: new Blob(['abc']), fileName: 'contrato.pdf' })
+      );
     },
   };
 }

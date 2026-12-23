@@ -1,7 +1,7 @@
 import { celFormRules } from './cel-form-rules';
-import type { DataValue } from './fields';
+import type { RuleAnswer } from './form-visibility';
 
-const answers: Record<string, DataValue> = {
+const answers: Record<string, RuleAnswer> = {
   valor: 2,
   texto: 'ab',
   itens: [1, 2],

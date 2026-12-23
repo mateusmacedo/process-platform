@@ -1,9 +1,9 @@
 'use client';
 
 import type { RunData } from '@/shared/api/run-contract';
+import { processDataViews } from '@/shared/process/process-data';
+import { ProcessDataList } from '@/shared/process/process-data-list';
 
-import { processDataViews } from './process-data';
-import { ProcessDataList } from './process-data-list';
 import { useVersionSteps } from './use-version-steps';
 
 export interface ProcessDataSectionProps {
@@ -30,5 +30,5 @@ export function ProcessDataSection({
     return null;
   }
   const steps = processDataViews({ data: run.data, steps: reading.steps });
-  return <ProcessDataList steps={steps} />;
+  return <ProcessDataList steps={steps} workspaceId={workspaceId} />;
 }

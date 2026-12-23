@@ -2,8 +2,10 @@ import { CFormInput } from '@coreui/react';
 import { type ChangeEvent, useId, useState } from 'react';
 
 import { BOARD_ERROR_MESSAGES } from '@/shared/api/board-errors';
+import { formatBytes } from '@/shared/process/file-size';
+import { readAsDataUrl } from '@/shared/process/read-file';
 
-import { formatBytes, MAX_ATTACHMENT_BYTES } from '../model/attachments';
+import { MAX_ATTACHMENT_BYTES } from '../model/attachments';
 
 /** Arquivo a anexar, já lido como `data:` URL. */
 export interface FileAttachment {
@@ -15,24 +17,6 @@ export interface FileAttachment {
 
 export interface AttachmentFileInputProps {
   readonly onAdd: (file: FileAttachment) => void;
-}
-
-/** Lê o arquivo como `data:` URL. */
-function readAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        resolve(reader.result);
-        return;
-      }
-      reject(new Error(`FileReader returned no data URL for ${file.name}`));
-    };
-    reader.onerror = () => {
-      reject(new Error(`could not read ${file.name}`, { cause: reader.error }));
-    };
-    reader.readAsDataURL(file);
-  });
 }
 
 /**

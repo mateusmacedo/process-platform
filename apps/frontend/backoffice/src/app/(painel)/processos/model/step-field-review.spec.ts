@@ -33,6 +33,8 @@ describe('reviewStepFields', () => {
         position: 1,
         name: null,
         lacksOptions: false,
+        lacksFileTypes: false,
+        badFileSize: false,
         needsReview: false,
       },
     ]);
@@ -60,6 +62,8 @@ describe('reviewStepFields', () => {
 
     expect(reviews[0]).toMatchObject({
       lacksOptions: true,
+      lacksFileTypes: false,
+      badFileSize: false,
       needsReview: true,
     });
   });

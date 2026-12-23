@@ -447,3 +447,44 @@ describe('IncidentResolutionDialog com regra de exibição', () => {
     await waitFor(() => expect(confirmButton(dialog).disabled).toBe(false));
   });
 });
+
+describe('IncidentResolutionDialog com campo de arquivo', () => {
+  const fileField = (required: boolean) => ({
+    id: 'a1',
+    label: 'Contrato',
+    type: 'file' as const,
+    required,
+    file: { types: ['pdf' as const], maxBytes: 100 },
+  });
+
+  it('com o arquivo obrigatório, não confirma e explica o caminho', async () => {
+    const { dialog } = await renderDialog(
+      fakeIncident({ fields: [fileField(true)] }),
+    );
+
+    choose(dialog, 'confirm');
+
+    expect(await within(dialog).findByText(/Use "Repetir etapa"/)).toBeTruthy();
+    const button = within(dialog).getByRole('button', {
+      name: 'Confirmar resultado',
+    });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(within(dialog).queryByLabelText('Contrato')).toBeNull();
+  });
+
+  it('com o arquivo opcional, confirma sem ele e diz por quê', async () => {
+    const { runs, dialog } = await renderDialog(
+      fakeIncident({ fields: [fileField(false)] }),
+    );
+
+    choose(dialog, 'confirm');
+    expect(
+      await within(dialog).findByText(/a confirmação não recebe arquivo/),
+    ).toBeTruthy();
+    confirm(dialog, 'Confirmar resultado');
+
+    await waitFor(() =>
+      expect(runs.resolutions).toMatchObject([{ kind: 'confirm', values: {} }]),
+    );
+  });
+});
