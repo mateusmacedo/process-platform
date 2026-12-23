@@ -181,6 +181,31 @@ class TaskItemTest {
   }
 
   @Test
+  void readsBackTheKeyAndTheVisibilityRuleOnlyInTheFormThatHasThem() {
+    HumanTask open = TaskSamples.openTask();
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(
+            new TaskForm.FormField("f-new", "Novo",
+                TaskForm.FieldType.CHECKBOX, false, List.of(),
+                Optional.empty(), Optional.of("novo"), Optional.empty()),
+            new TaskForm.FormField("f-name", "Nome",
+                TaskForm.FieldType.TEXT, true, List.of(), Optional.empty(),
+                Optional.of("nome"), Optional.of("formulario.novo"))),
+        Map.of());
+    HumanTask task = new HumanTask(open.id(), open.workspace(), open.run(),
+        open.activation(), open.card(), open.board(), open.process(),
+        open.step(), open.stepName(), form, TaskState.OPEN, open.runPause(),
+        Optional.empty(), open.openedAt(), open.revision(),
+        Optional.empty());
+
+    assertEquals(TaskSamples.revised(task, STORED), readBack(task));
+    String plain = TaskParts.form(open.form());
+    assertFalse(plain.contains("visibleWhen"));
+    assertFalse(plain.contains("\"key\""));
+  }
+
+  @Test
   void readsBackAListFieldWithTheTypeOfItsItemsAndAListValue() {
     HumanTask open = TaskSamples.openTask();
     TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import dev.processplatform.task.core.TaskError;
 
@@ -56,5 +57,12 @@ public record TaskDecision(Action action, List<String> exits,
       throw TaskError.invalidInput(
           "Só o acionamento de exceção, e sempre, indica a exceção.");
     }
+  }
+
+  /** A mesma decisão, sem os valores destes campos. */
+  TaskDecision without(Set<String> fieldIds) {
+    Map<String, Object> kept = new LinkedHashMap<>(values);
+    kept.keySet().removeAll(fieldIds);
+    return new TaskDecision(action, exits, kept, note, exception);
   }
 }

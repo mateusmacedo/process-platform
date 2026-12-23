@@ -106,8 +106,11 @@ public record TaskResponse(String taskId, String runId, String cardId,
 
   /**
    * Um campo a preencher; {@code options} só aparece na lista de opções
-   * ({@code choice}), o único campo que o núcleo deixa ter opções, e
-   * {@code itemType}, o tipo dos itens, só na lista ({@code list}).
+   * ({@code choice}), o único campo que o núcleo deixa ter opções,
+   * {@code itemType}, o tipo dos itens, só na lista ({@code list}),
+   * {@code visibleWhen}, a regra que mostra o campo, só no campo que tem uma,
+   * e {@code key}, o nome que as regras citam, só no formulário com alguma
+   * regra (ADR 0019).
    */
   public record StepField(String id, String label,
       @Schema(enumeration = {
@@ -116,7 +119,9 @@ public record TaskResponse(String taskId, String runId, String cardId,
       boolean required,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> options,
       @JsonInclude(JsonInclude.Include.NON_NULL) @Schema(enumeration = {
-          "text", "number", "date"}) String itemType) {
+          "text", "number", "date"}) String itemType,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String key,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen) {
   }
 
   /**
@@ -181,7 +186,8 @@ public record TaskResponse(String taskId, String runId, String cardId,
     for (TaskForm.FormField field : fields) {
       shown.add(new StepField(field.id(), field.label(), field.type().value(),
           field.required(), field.options(),
-          field.itemType().map(TaskForm.ItemType::value).orElse(null)));
+          field.itemType().map(TaskForm.ItemType::value).orElse(null),
+          field.key().orElse(null), field.visibleWhen().orElse(null)));
     }
     return shown;
   }

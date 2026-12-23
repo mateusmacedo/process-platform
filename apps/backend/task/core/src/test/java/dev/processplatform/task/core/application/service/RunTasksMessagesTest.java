@@ -3,6 +3,7 @@ package dev.processplatform.task.core.application.service;
 import static dev.processplatform.task.core.TaskSamples.BOARD;
 import static dev.processplatform.task.core.TaskSamples.CARD;
 import static dev.processplatform.task.core.TaskSamples.CLOCK;
+import static dev.processplatform.task.core.TaskSamples.EXPRESSIONS;
 import static dev.processplatform.task.core.TaskSamples.PROCESS;
 import static dev.processplatform.task.core.TaskSamples.RUN;
 import static dev.processplatform.task.core.TaskSamples.TASK;
@@ -75,7 +76,7 @@ class RunTasksMessagesTest {
   private void decideTheFirst() {
     HumanTask first = tasks.get(WORKSPACE, TASK);
     tasks.put(WORKSPACE,
-        first.decide(choose("x-ok"), byAna("k-decide")).state());
+        first.decide(choose("x-ok"), byAna("k-decide"), EXPRESSIONS).state());
   }
 
   @Test

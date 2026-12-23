@@ -3,6 +3,7 @@ package dev.processplatform.task.core.application.service;
 import java.time.Clock;
 import java.util.Objects;
 
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.domain.model.Authorship;
 import dev.processplatform.task.core.domain.model.CommandContext;
 import dev.processplatform.task.core.domain.model.HumanTask;
@@ -36,10 +37,13 @@ public final class CompleteDelegatedTask {
 
   private final Tasks tasks;
   private final Clock clock;
+  private final ExpressionEngine expressions;
 
-  public CompleteDelegatedTask(Tasks tasks, Clock clock) {
+  public CompleteDelegatedTask(Tasks tasks, Clock clock,
+      ExpressionEngine expressions) {
     this.tasks = Objects.requireNonNull(tasks, "tasks");
     this.clock = Objects.requireNonNull(clock, "clock");
+    this.expressions = Objects.requireNonNull(expressions, "expressions");
   }
 
   public Uni<HumanTask> execute(Command command) {
@@ -50,7 +54,8 @@ public final class CompleteDelegatedTask {
           Authorship by = new Authorship(command.workspace(), context.actor(),
               context.key(), clock.instant());
           return TaskWrites.save(tasks, command.workspace(),
-              task.completeForChild(command.run(), command.childTitle(), by),
+              task.completeForChild(command.run(), command.childTitle(), by,
+                  expressions),
               context);
         }));
   }

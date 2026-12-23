@@ -1,5 +1,6 @@
 package dev.processplatform.task.core.domain.model;
 
+import static dev.processplatform.task.core.TaskSamples.EXPRESSIONS;
 import static dev.processplatform.task.core.TaskSamples.approvalForm;
 import static dev.processplatform.task.core.TaskSamples.assertRefused;
 import static dev.processplatform.task.core.TaskSamples.choose;
@@ -7,9 +8,11 @@ import static dev.processplatform.task.core.TaskSamples.complete;
 import static dev.processplatform.task.core.TaskSamples.raise;
 import static dev.processplatform.task.core.TaskSamples.simpleForm;
 import static dev.processplatform.task.core.TaskSamples.splitForm;
+import static dev.processplatform.task.core.TaskSamples.supplierForm;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -31,16 +34,16 @@ class TaskFormTest {
 
   private static String refusal(TaskForm form, TaskDecision decision) {
     TaskError error = assertRefused(Code.INVALID_INPUT,
-        () -> form.check(decision));
+        () -> form.accept(decision, EXPRESSIONS));
     return error.getMessage();
   }
 
   @Test
   void acceptsWhatTheStepOffers() {
-    approvalForm().check(choose("x-ok"));
-    approvalForm().check(raise("e-late"));
-    splitForm().check(choose("x-a", "x-b"));
-    simpleForm().check(complete(Map.of("f-1", 3)));
+    approvalForm().accept(choose("x-ok"), EXPRESSIONS);
+    approvalForm().accept(raise("e-late"), EXPRESSIONS);
+    splitForm().accept(choose("x-a", "x-b"), EXPRESSIONS);
+    simpleForm().accept(complete(Map.of("f-1", 3)), EXPRESSIONS);
   }
 
   @Test
@@ -79,6 +82,93 @@ class TaskFormTest {
   }
 
   @Test
+  void aHiddenFieldIsNotAskedAndItsValueLeavesTheDecision() {
+    TaskDecision accepted = supplierForm().accept(
+        complete(Map.of("f-type", "PF", "f-cnpj", "11.111.111/0001-11",
+            "f-size", "ME", "f-name", "Ana", "f-other", 1)),
+        EXPRESSIONS);
+
+    assertEquals(complete(
+        Map.of("f-type", "PF", "f-name", "Ana", "f-other", 1)), accepted);
+  }
+
+  @Test
+  void aShownFieldIsAskedAndKeepsItsValue() {
+    TaskDecision legal = complete(Map.of("f-type", "PJ", "f-cnpj",
+        "11.111.111/0001-11", "f-size", "ME", "f-name", "Papelaria"));
+
+    assertEquals("Preencha o campo CNPJ.", refusal(supplierForm(),
+        complete(Map.of("f-type", "PJ", "f-name", "Papelaria"))));
+    assertEquals(legal, supplierForm().accept(legal, EXPRESSIONS));
+  }
+
+  @Test
+  void aFieldWithoutLabelIsNamedByItsPositionInTheWholeForm() {
+    assertEquals("Preencha o campo Campo 4.",
+        refusal(supplierForm(), complete(Map.of("f-type", "PF"))));
+  }
+
+  @Test
+  void theChoiceAlsoLeavesTheHiddenFieldsOut() {
+    TaskForm form = new TaskForm(StepKind.APPROVAL, Resolution.CHOOSE,
+        List.of(new Option("x-ok", "Aprovar")), List.of(),
+        supplierForm().fields(), Map.of());
+    TaskDecision decision = new TaskDecision(TaskDecision.Action.CHOOSE,
+        List.of("x-ok"), Map.of("f-type", "PF", "f-cnpj", "1", "f-name",
+            "Ana"),
+        Optional.of("Pode"), Optional.empty());
+
+    TaskDecision accepted = form.accept(decision, EXPRESSIONS);
+
+    assertEquals(Map.of("f-type", "PF", "f-name", "Ana"), accepted.values());
+    assertEquals(List.of("x-ok"), accepted.exits());
+    assertEquals(Optional.of("Pode"), accepted.note());
+  }
+
+  @Test
+  void aRuleReadsNumbersListsAndUntouchedCheckboxes() {
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(
+            new FormField("valor", "Valor", FieldType.NUMBER, false,
+                List.of()),
+            new FormField("itens", "Itens", FieldType.LIST, false, List.of(),
+                Optional.of(ItemType.TEXT)),
+            new FormField("urgente", "Urgente", FieldType.CHECKBOX, false,
+                List.of()),
+            ruled("alto", "formulario.valor > 1000"),
+            ruled("muitos", "size(formulario.itens) > 1"),
+            ruled("calmo", "!formulario.urgente")),
+        Map.of());
+    TaskDecision decision = complete(Map.of("valor",
+        new BigDecimal("1000.5"), "itens", List.of("a", "b"), "alto", "1",
+        "muitos", "2", "calmo", "3"));
+
+    assertEquals(decision, form.accept(decision, EXPRESSIONS));
+  }
+
+  @Test
+  void aRuleReadsTheNumberThatComesAsText() {
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(
+            new FormField("valor", "Valor", FieldType.NUMBER, false,
+                List.of()),
+            ruled("alto", "formulario.valor > 1000")),
+        Map.of());
+    TaskDecision high = complete(Map.of("valor", "1500", "alto", "sim"));
+
+    assertEquals(high, form.accept(high, EXPRESSIONS));
+    assertEquals(complete(Map.of("valor", "500")), form.accept(
+        complete(Map.of("valor", "500", "alto", "sim")), EXPRESSIONS));
+  }
+
+  private static FormField ruled(String id, String rule) {
+    return new FormField(id, id, FieldType.TEXT, true, List.of(),
+        Optional.empty(), Optional.empty(), Optional.of(rule));
+  }
+
+  @Test
   void onlyAChoiceHasExitsAndOnlyAListFieldHasOptions() {
     List<Option> exits = List.of(new Option("x-1", "Sim"));
     List<String> options = List.of("a");
@@ -104,7 +194,7 @@ class TaskFormTest {
 
     assertEquals("Preencha o campo Itens.",
         refusal(form, complete(Map.of("f-items", List.of()))));
-    form.check(complete(Map.of("f-items", List.of("a", 2))));
+    form.accept(complete(Map.of("f-items", List.of("a", 2))), EXPRESSIONS);
   }
 
   @Test
@@ -145,7 +235,7 @@ class TaskFormTest {
         List.of(), List.of(), List.of(), Map.of(), Optional.empty(),
         Optional.of("  "));
 
-    form.check(complete(Map.of()));
+    form.accept(complete(Map.of()), EXPRESSIONS);
     assertEquals(Optional.of("Estornar o pagamento"), form.description());
     assertEquals(Optional.empty(), blank.description());
     assertEquals(Optional.empty(), simpleForm().description());

@@ -2,6 +2,7 @@ package dev.processplatform.task.core.application.service;
 
 import static dev.processplatform.task.core.TaskSamples.ANA;
 import static dev.processplatform.task.core.TaskSamples.CLOCK;
+import static dev.processplatform.task.core.TaskSamples.EXPRESSIONS;
 import static dev.processplatform.task.core.TaskSamples.RUN;
 import static dev.processplatform.task.core.TaskSamples.TASK;
 import static dev.processplatform.task.core.TaskSamples.WORKSPACE;
@@ -27,6 +28,8 @@ import dev.processplatform.task.core.domain.model.RunId;
 import dev.processplatform.task.core.domain.model.TaskDecision;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskDecided;
 import dev.processplatform.task.core.domain.model.TaskForm;
+import dev.processplatform.task.core.domain.model.TaskForm.FieldType;
+import dev.processplatform.task.core.domain.model.TaskForm.FormField;
 import dev.processplatform.task.core.domain.model.TaskForm.Resolution;
 import dev.processplatform.task.core.domain.model.TaskForm.StepKind;
 import dev.processplatform.task.core.domain.model.TaskId;
@@ -36,7 +39,7 @@ class CompleteDelegatedTaskTest {
 
   private final InMemoryTasks tasks = new InMemoryTasks();
   private final CompleteDelegatedTask completeDelegatedTask = new CompleteDelegatedTask(
-      tasks, CLOCK);
+      tasks, CLOCK, EXPRESSIONS);
 
   @BeforeEach
   void storeAStepThatOnlyAsksToBeCompleted() {
@@ -92,6 +95,21 @@ class CompleteDelegatedTaskTest {
     assertEquals(TaskState.OPEN,
         complete(TASK, new RunId("r-2"), "evt-1").state());
     assertEquals(0, tasks.writes());
+  }
+
+  @Test
+  void completesTheStepWhoseRequiredFieldIsHiddenWithoutAnswers() {
+    FormField hidden = new FormField("f-reason", "Motivo", FieldType.TEXT,
+        true, List.of(), Optional.empty(), Optional.of("motivo"),
+        Optional.of("formulario.urgente"));
+    FormField urgent = new FormField("f-urgent", "Urgente",
+        FieldType.CHECKBOX, false, List.of(), Optional.empty(),
+        Optional.of("urgente"), Optional.empty());
+    tasks.put(WORKSPACE, openTask(new TaskForm(StepKind.TASK,
+        Resolution.COMPLETE, List.of(), List.of(), List.of(urgent, hidden),
+        Map.of())));
+
+    assertEquals(TaskState.DECIDED, complete(TASK, RUN, "evt-1").state());
   }
 
   @Test

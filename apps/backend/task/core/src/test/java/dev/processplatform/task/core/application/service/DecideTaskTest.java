@@ -4,6 +4,7 @@ import static dev.processplatform.task.core.TaskSamples.ANA;
 import static dev.processplatform.task.core.TaskSamples.BRUNO;
 import static dev.processplatform.task.core.TaskSamples.BUYERS;
 import static dev.processplatform.task.core.TaskSamples.CLOCK;
+import static dev.processplatform.task.core.TaskSamples.EXPRESSIONS;
 import static dev.processplatform.task.core.TaskSamples.NOW;
 import static dev.processplatform.task.core.TaskSamples.RUN;
 import static dev.processplatform.task.core.TaskSamples.TASK;
@@ -45,7 +46,7 @@ class DecideTaskTest {
   private final InMemoryTasks tasks = new InMemoryTasks();
   private final FakePeople people = new FakePeople();
   private final DecideTask decideTask = new DecideTask(grants, people, tasks,
-      CLOCK);
+      CLOCK, EXPRESSIONS);
 
   @BeforeEach
   void storeTheTaskAndAllowTheDecision() {
@@ -79,7 +80,8 @@ class DecideTaskTest {
       });
       HumanTask stored = tasks.get(WORKSPACE, TASK);
       tasks.put(WORKSPACE, nextRevision(
-          stored.decide(choose("x-no"), bySystem("k-other")).state()));
+          stored.decide(choose("x-no"), bySystem("k-other"), EXPRESSIONS)
+              .state()));
     });
     grants.actAs(BRUNO);
 

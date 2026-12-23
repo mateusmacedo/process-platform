@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.TaskError;
 
 /**
@@ -175,9 +176,15 @@ public record TaskForm(StepKind kind, Resolution resolution,
    * Um campo da etapa. O rótulo pode ser vazio (a tela mostra "Campo N"), só
    * a lista de opções ({@code choice}) tem opções, e só a lista
    * ({@code list}), e sempre, tem o tipo dos itens.
+   *
+   * <p>
+   * NOTE: {@code visibleWhen} é a regra que mostra o campo (ADR 0019), e
+   * {@code key}, o nome pelo qual as regras do formulário o citam; os dois só
+   * vêm no formulário em que algum campo tem regra.
    */
   public record FormField(String id, String label, FieldType type,
-      boolean required, List<String> options, Optional<ItemType> itemType) {
+      boolean required, List<String> options, Optional<ItemType> itemType,
+      Optional<String> key, Optional<String> visibleWhen) {
 
     public FormField {
       Texts.require(id, "o id do campo");
@@ -193,6 +200,15 @@ public record TaskForm(StepKind kind, Resolution resolution,
         throw new IllegalArgumentException(
             "só o campo de lista, e sempre, tem o tipo dos itens: " + id);
       }
+      key = Texts.optional(key);
+      visibleWhen = Texts.optional(visibleWhen);
+    }
+
+    /** O campo do formulário sem regra de exibição. */
+    public FormField(String id, String label, FieldType type, boolean required,
+        List<String> options, Optional<ItemType> itemType) {
+      this(id, label, type, required, options, itemType, Optional.empty(),
+          Optional.empty());
     }
 
     /** O campo que não é lista, sem tipo dos itens. */
@@ -296,11 +312,23 @@ public record TaskForm(StepKind kind, Resolution resolution,
     return true;
   }
 
-  /** Recusa com {@code invalid_input} a decisão que a etapa não aceita. */
-  void check(TaskDecision decision) {
+  /**
+   * A decisão que vale para a etapa: sem os valores dos campos ocultos, que
+   * também não são cobrados (ADR 0019). Recusa com {@code invalid_input} a que
+   * a etapa não aceita.
+   */
+  TaskDecision accept(TaskDecision decision, ExpressionEngine expressions) {
+    Set<String> hidden = HiddenFields.of(fields, decision.values(),
+        expressions);
+    TaskDecision accepted = decision.without(hidden);
+    check(accepted, hidden);
+    return accepted;
+  }
+
+  private void check(TaskDecision decision, Set<String> hidden) {
     Optional<String> refusal = switch (decision.action()) {
-      case COMPLETE -> completing(decision);
-      case CHOOSE -> choosing(decision);
+      case COMPLETE -> completing(decision, hidden);
+      case CHOOSE -> choosing(decision, hidden);
       case RAISE -> raising(decision);
     };
     if (refusal.isPresent()) {
@@ -308,14 +336,16 @@ public record TaskForm(StepKind kind, Resolution resolution,
     }
   }
 
-  private Optional<String> completing(TaskDecision decision) {
+  private Optional<String> completing(TaskDecision decision,
+      Set<String> hidden) {
     if (resolution != Resolution.COMPLETE) {
       return Optional.of(CHOICE_EXPECTED);
     }
-    return missingField(decision.values());
+    return missingField(decision.values(), hidden);
   }
 
-  private Optional<String> choosing(TaskDecision decision) {
+  private Optional<String> choosing(TaskDecision decision,
+      Set<String> hidden) {
     if (resolution != Resolution.CHOOSE) {
       return Optional.of(NOTHING_TO_CHOOSE);
     }
@@ -328,7 +358,7 @@ public record TaskForm(StepKind kind, Resolution resolution,
         return Optional.of(INVALID_EXIT);
       }
     }
-    return missingField(decision.values());
+    return missingField(decision.values(), hidden);
   }
 
   private Optional<String> raising(TaskDecision decision) {
@@ -341,11 +371,16 @@ public record TaskForm(StepKind kind, Resolution resolution,
     return Optional.of(UNKNOWN_EXCEPTION);
   }
 
-  /** NOTE: a lista vazia conta como sem valor, como no interpretador. */
-  private Optional<String> missingField(Map<String, Object> values) {
+  /**
+   * NOTE: a lista vazia conta como sem valor, como no interpretador, e o campo
+   * oculto conta na posição que dá nome ao campo sem rótulo, como na tela.
+   */
+  private Optional<String> missingField(Map<String, Object> values,
+      Set<String> hidden) {
     for (int position = 0; position < fields.size(); position++) {
       FormField field = fields.get(position);
-      if (field.required() && isEmpty(values.get(field.id()))) {
+      if (field.required() && !hidden.contains(field.id())
+          && isEmpty(values.get(field.id()))) {
         return Optional
             .of("Preencha o campo " + field.shownLabel(position) + ".");
       }
