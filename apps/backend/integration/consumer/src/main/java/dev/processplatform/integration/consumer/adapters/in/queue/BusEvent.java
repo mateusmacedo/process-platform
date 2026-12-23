@@ -2,12 +2,14 @@ package dev.processplatform.integration.consumer.adapters.in.queue;
 
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.Map;
 import java.util.Optional;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
 import dev.processplatform.integration.core.application.service.FanOutEvent;
 import dev.processplatform.integration.core.domain.model.WorkspaceId;
+import dev.processplatform.outbox.LogContext;
 
 /**
  * O evento do barramento que chega à {@code integration-inbox} (ADR 0032): o
@@ -33,6 +35,13 @@ final class BusEvent {
     }
     return Optional.of(new FanOutEvent.InboundEvent(eventId, type,
         new WorkspaceId(workspaceId), occurredAt.get(), body.toString()));
+  }
+
+  /** As chaves de correlação do evento, para as linhas de log dele. */
+  static Map<String, String> logFieldsOf(JsonNode event) {
+    JsonNode detail = event.path("detail");
+    return LogContext.ofMessage(detail.path("workspaceId").asText(""),
+        detail.path("correlationId").asText(""), detail.path("body"));
   }
 
   private static Optional<Instant> instantOf(String text) {
