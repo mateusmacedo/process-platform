@@ -1,5 +1,6 @@
 package dev.processplatform.run.core.domain.model;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -90,7 +91,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
     CHOICE("choice"),
     CHECKBOX("checkbox"),
     LIST("list"),
-    GROUP("group");
+    GROUP("group"),
+    FILE("file");
 
     private final String value;
 
@@ -166,7 +168,8 @@ public record TaskForm(StepKind kind, Resolution resolution,
    * a lista de opções ({@code choice}) tem opções, só a lista
    * ({@code list}), e sempre, tem o tipo dos itens, e só o grupo
    * ({@code group}), e sempre, tem os subcampos que cada linha repete
-   * (ADR 0041).
+   * (ADR 0041). Só o campo de arquivo ({@code file}), e sempre, diz os tipos
+   * e o tamanho que aceita (ADR 0053).
    *
    * <p>
    * NOTE: {@code visibleWhen} é a regra que mostra o campo (ADR 0019), e
@@ -176,7 +179,7 @@ public record TaskForm(StepKind kind, Resolution resolution,
   public record FormField(String id, String label, FieldType type,
       boolean required, List<String> options, Optional<ItemType> itemType,
       Optional<String> key, Optional<String> visibleWhen,
-      List<FormField> fields) {
+      List<FormField> fields, Optional<FileRules> file) {
 
     public FormField {
       Texts.require(id, "o id do campo");
@@ -199,6 +202,20 @@ public record TaskForm(StepKind kind, Resolution resolution,
         throw new IllegalArgumentException(
             "só o grupo, e sempre, tem subcampos: " + id);
       }
+      Objects.requireNonNull(file, "file");
+      if ((type == FieldType.FILE) != file.isPresent()) {
+        throw new IllegalArgumentException(
+            "só o campo de arquivo, e sempre, diz o que aceita: " + id);
+      }
+    }
+
+    /** O campo que não é de arquivo. */
+    public FormField(String id, String label, FieldType type, boolean required,
+        List<String> options, Optional<ItemType> itemType,
+        Optional<String> key, Optional<String> visibleWhen,
+        List<FormField> fields) {
+      this(id, label, type, required, options, itemType, key, visibleWhen,
+          fields, Optional.empty());
     }
 
     /** O campo que não é grupo, sem subcampos. */

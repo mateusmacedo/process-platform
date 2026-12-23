@@ -150,4 +150,28 @@ class SimulationReaderTest {
     assertTrue(refusal.getMessage().endsWith("em " + path + "."),
         refusal.getMessage());
   }
+
+  @Test
+  void readsTheReferenceOfAFile() {
+    List<RunEvent> answers = SimulationReader.answers(json("""
+        [{"type":"complete","step":"a","values":{"f":{"fileId":"f-1",\
+        "taskId":"t-1","name":"contrato.pdf",\
+        "mediaType":"application/pdf","size":1500}}}]"""));
+
+    assertEquals(List.of(new RunEvent.Complete("a", null, Map.of("f",
+        Map.of("fileId", "f-1", "taskId", "t-1", "name", "contrato.pdf",
+            "mediaType", "application/pdf", "size", 1500)),
+        null)), answers);
+  }
+
+  @Test
+  void refusesAnObjectThatIsNotTheReferenceOfAFile() {
+    JsonNode answers = json("""
+        [{"type":"complete","step":"a","values":{"f":{"name":"x.pdf"}}}]""");
+
+    ProcessError refused = assertThrows(ProcessError.class,
+        () -> SimulationReader.answers(answers));
+
+    assertTrue(refused.getMessage().contains("answers[0].values.f"));
+  }
 }

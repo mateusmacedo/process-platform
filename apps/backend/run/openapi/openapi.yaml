@@ -148,6 +148,16 @@ components:
     FieldValue:
       description: "Texto, número, booleano, nulo, lista de até 100 textos e números\
         \ ou, no grupo, lista de até 50 linhas"
+    FileLimits:
+      type: object
+      properties:
+        types:
+          type: array
+          items:
+            type: string
+        maxBytes:
+          type: integer
+          format: int32
     IncidentDetail:
       type: object
       properties:
@@ -695,6 +705,7 @@ components:
           - checkbox
           - list
           - group
+          - file
         required:
           type: boolean
         options:
@@ -715,6 +726,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StepField"
+        file:
+          $ref: "#/components/schemas/FileLimits"
     StepOption:
       type: object
       properties:

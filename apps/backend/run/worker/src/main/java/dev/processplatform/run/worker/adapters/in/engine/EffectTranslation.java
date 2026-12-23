@@ -1,5 +1,6 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -194,8 +195,9 @@ final class EffectTranslation {
               field.type()),
           field.required(), field.options(), itemTypeOf(field),
           Optional.ofNullable(field.key()),
-          Optional.ofNullable(field.visibleWhen()),
-          fieldsOf(field.fields())));
+          Optional.ofNullable(field.visibleWhen()), fieldsOf(field.fields()),
+          Optional.ofNullable(field.file())
+              .map(file -> new FileRules(file.types(), file.maxBytes()))));
     }
     return fields;
   }

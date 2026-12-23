@@ -172,6 +172,26 @@ class SimulationResourceTest extends ResourceTestBase {
       {"id":"d-no","source":"d","target":"end",\
       "sourceHandle":"no","targetHandle":"in"}]}}""";
 
+  private static final String WITH_FILE = """
+      {"version":2,"lanes":[],"graph":{"nodes":[\
+      {"id":"start","type":"start","position":{"x":0,"y":0},\
+      "data":{"label":"Início","trigger":"manual"}},\
+      {"id":"task-1","type":"task","position":{"x":0,"y":120},\
+      "data":{"label":"Cadastro","fields":[\
+      {"id":"f-contrato","label":"Contrato","type":"file","required":true,\
+      "file":{"types":["pdf"],"maxBytes":2000}}]}},\
+      {"id":"end","type":"end","position":{"x":0,"y":280},\
+      "data":{"label":"Fim","outcome":"completed"}}],"edges":[\
+      {"id":"start-task-1","source":"start","target":"task-1",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"task-1-end","source":"task-1","target":"end",\
+      "sourceHandle":"out","targetHandle":"in"}]}}""";
+
+  private static Map<String, Object> pdf(int size) {
+    return Map.of("fileId", "f-1", "taskId", "t-1", "name", "contrato.pdf",
+        "mediaType", "application/pdf", "size", size);
+  }
+
   private static Map<String, Object> choose(String step, String exit) {
     return Map.of("type", "choose", "step", step, "exits", List.of(exit));
   }
@@ -486,5 +506,23 @@ class SimulationResourceTest extends ResourceTestBase {
         .body(request(Documents.VALID, Map.of(), List.of()))
         .post("/v1/workspaces/w-2/processes/" + id + "/simulations").then()
         .statusCode(404);
+  }
+
+  @Test
+  void showsWhatAFileFieldAcceptsAndTakesItsReference() {
+    String id = createdId("Contrato");
+
+    simulate(id, request(WITH_FILE, Map.of(), List.of())).statusCode(200)
+        .body("open[0].fields[0].type", equalTo("file"))
+        .body("open[0].fields[0].file.types", contains("pdf"))
+        .body("open[0].fields[0].file.maxBytes", equalTo(2000));
+    simulate(id, request(WITH_FILE, Map.of(),
+        List.of(complete("task-1", Map.of("f-contrato", pdf(1500))))))
+        .statusCode(200).body("status", equalTo("completed"))
+        .body("data.'task-1'.values.contrato.name", equalTo("contrato.pdf"))
+        .body("data.'task-1'.values.contrato.size", equalTo(1500));
+    simulate(id, request(WITH_FILE, Map.of(),
+        List.of(complete("task-1", Map.of("f-contrato", pdf(2001))))))
+        .statusCode(200).body("applied", equalTo(0));
   }
 }

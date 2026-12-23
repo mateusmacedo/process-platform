@@ -1,5 +1,6 @@
 package dev.processplatform.run.core.domain.model;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import static dev.processplatform.run.core.RunSamples.ANA;
 import static dev.processplatform.run.core.RunSamples.NOW;
 import static dev.processplatform.run.core.RunSamples.RUN;
@@ -404,5 +405,25 @@ class RunValuesTest {
         "run.resumed.v1", "run.closed.v1", "run.decision-rejected.v1",
         "task.withdrawn.v1"),
         facts.stream().map(RunFact::type).toList());
+  }
+
+  @Test
+  void onlyTheFileFieldTellsWhatItAccepts() {
+    Optional<FileRules> pdf = Optional
+        .of(new FileRules(List.of("pdf"), 1000));
+    List<String> noOptions = List.of();
+    Optional<ItemType> noItems = Optional.empty();
+    Optional<String> absent = Optional.empty();
+    List<FormField> noFields = List.of();
+
+    assertEquals("file", FieldType.FILE.value());
+    assertEquals(pdf, new FormField("f-1", "Contrato", FieldType.FILE, true,
+        noOptions, noItems, absent, absent, noFields, pdf).file());
+    assertThrows(IllegalArgumentException.class,
+        () -> new FormField("f-1", "Contrato", FieldType.FILE, true,
+            noOptions));
+    assertThrows(IllegalArgumentException.class,
+        () -> new FormField("f-1", "Nome", FieldType.TEXT, true, noOptions,
+            noItems, absent, absent, noFields, pdf));
   }
 }

@@ -66,21 +66,27 @@ public record IncidentResponse(String incidentId, String runId,
    * Um campo da etapa, como o {@code task} o mostra: {@code options} só
    * aparece no campo de lista de opções, {@code itemType}, só no campo de
    * lista, {@code fields}, os subcampos que cada linha repete, só no grupo
-   * (ADR 0041), {@code visibleWhen}, a regra que mostra o campo, só no campo
+   * (ADR 0041), {@code file}, os tipos e o tamanho aceitos, só no campo de
+   * arquivo (ADR 0053), {@code visibleWhen}, a regra que mostra o campo, só no campo
    * que tem uma, e {@code key}, o nome que as regras citam, só no formulário
    * com alguma regra (ADR 0019).
    */
   public record StepField(String id, String label,
       @Schema(enumeration = {
           "text", "long-text", "number", "date", "choice",
-          "checkbox", "list", "group"}) String type,
+          "checkbox", "list", "group", "file"}) String type,
       boolean required,
       @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> options,
       @JsonInclude(JsonInclude.Include.NON_NULL) @Schema(enumeration = {
           "text", "number", "date"}) String itemType,
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
       @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
-      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<StepField> fields) {
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<StepField> fields,
+      @JsonInclude(JsonInclude.Include.NON_NULL) FileLimits file) {
+  }
+
+  /** Os tipos do catálogo e o tamanho máximo, em bytes (ADR 0053). */
+  public record FileLimits(List<String> types, int maxBytes) {
   }
 
   static IncidentResponse of(ListedIncident listed) {
@@ -119,7 +125,10 @@ public record IncidentResponse(String incidentId, String runId,
           field.type().value(), field.required(), field.options(),
           field.itemType().map(TaskForm.ItemType::value).orElse(null),
           field.key().orElse(null), field.visibleWhen().orElse(null),
-          fieldsOf(field.fields())));
+          fieldsOf(field.fields()),
+          field.file()
+              .map(file -> new FileLimits(file.types(), file.maxBytes()))
+              .orElse(null)));
     }
     return fields;
   }

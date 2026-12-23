@@ -10,6 +10,8 @@ import java.util.Map;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import dev.processplatform.process.graph.domain.model.FileReference;
+
 /**
  * Os arquivos de {@code packages/contracts/conformance}, copiados para o
  * classpath de teste pelo {@code build.gradle}. Uma lista do arquivo vira
@@ -52,7 +54,9 @@ final class ConformanceCases {
       return value.doubleValue();
     }
     if (value.isObject()) {
-      return valuesOf(value);
+      Map<String, Object> members = valuesOf(value);
+      return FileReference.of(members).map(FileReference::toValue)
+          .orElse(members);
     }
     if (value.isBoolean()) {
       return value.booleanValue();

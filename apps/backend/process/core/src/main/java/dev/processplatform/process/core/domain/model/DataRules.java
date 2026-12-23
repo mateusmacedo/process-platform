@@ -289,7 +289,7 @@ final class DataRules {
       String expression = field.initial() == null
           ? ""
           : Names.trim(field.initial());
-      if (expression.isEmpty() || field.isGroup()) {
+      if (expression.isEmpty() || field.isGroup() || field.isFile()) {
         continue;
       }
       String where = "o valor inicial do campo " + field.nameAt(position);

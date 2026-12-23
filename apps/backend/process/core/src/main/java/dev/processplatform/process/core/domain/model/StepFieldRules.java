@@ -1,5 +1,6 @@
 package dev.processplatform.process.core.domain.model;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -20,11 +21,16 @@ import dev.processplatform.process.graph.domain.model.StepField;
  * subcampos, com as mesmas regras de nome e de opções dentro dele, sem valor
  * inicial no grupo nem no subcampo e sem regra de exibição no subcampo. No
  * "para cada", o campo não pode ser lista nem grupo, porque o resultado de
- * cada campo já é a lista dos itens. Tipo de nó sem campos fica de fora, e
+ * cada campo já é a lista dos itens. O campo de arquivo precisa dos tipos e
+ * do tamanho que aceita, não tem valor inicial e só existe na etapa que uma
+ * pessoa resolve (ADR 0053). Tipo de nó sem campos fica de fora, e
  * também o bloco que executa a atividade do catálogo, cujo resultado é a saída
  * dela (ADR 0044).
  */
 final class StepFieldRules {
+
+  private static final Set<NodeKind> WITHOUT_A_PERSON = Set
+      .of(NodeKind.AUTOMATED_TASK, NodeKind.SEND_MESSAGE);
 
   private StepFieldRules() {
   }
@@ -54,17 +60,52 @@ final class StepFieldRules {
         issues.add(fieldIssue("field-without-options", node, field,
             name + ": a lista \"" + fieldName + "\" não tem opções."));
       }
-      if (node.kind() == NodeKind.FOR_EACH) {
-        nestedIssue(node, field, fieldName).ifPresent(issues::add);
-      }
-      if (field.lacksItemType()) {
-        issues.add(fieldIssue("invalid-list-item-type", node, field,
-            name + ": a lista \"" + fieldName
-                + "\" precisa do tipo dos itens: texto, número ou data."));
-      }
-      if (field.isGroup()) {
-        issues.addAll(groupIssues(node, field, fieldName));
-      }
+      issues.addAll(shapeIssues(node, field, fieldName));
+    }
+    return issues;
+  }
+
+  /** O que só a lista, o grupo ou o arquivo declaram. */
+  private static List<ValidationIssue> shapeIssues(Node node, StepField field,
+      String fieldName) {
+    List<ValidationIssue> issues = new ArrayList<>();
+    if (node.kind() == NodeKind.FOR_EACH) {
+      nestedIssue(node, field, fieldName).ifPresent(issues::add);
+    }
+    if (field.lacksItemType()) {
+      issues.add(fieldIssue("invalid-list-item-type", node, field,
+          node.name() + ": a lista \"" + fieldName
+              + "\" precisa do tipo dos itens: texto, número ou data."));
+    }
+    if (field.isGroup()) {
+      issues.addAll(groupIssues(node, field, fieldName));
+    }
+    if (field.isFile()) {
+      issues.addAll(fileIssues(node, field, fieldName));
+    }
+    return issues;
+  }
+
+  private static List<ValidationIssue> fileIssues(Node node, StepField field,
+      String fieldName) {
+    String where = node.name() + ": o campo de arquivo \"" + fieldName + "\"";
+    FileRules rules = field.file();
+    List<ValidationIssue> issues = new ArrayList<>();
+    if (WITHOUT_A_PERSON.contains(node.kind())) {
+      issues.add(fieldIssue("file-without-person", node, field, where
+          + " só pode ficar numa etapa que uma pessoa resolve."));
+    }
+    if (!Names.isBlank(field.initial())) {
+      issues.add(fieldIssue("file-initial", node, field,
+          where + " não pode ter valor inicial."));
+    }
+    if (rules == null || !rules.hasKnownTypes()) {
+      issues.add(fieldIssue("invalid-file-types", node, field,
+          where + " precisa de ao menos um tipo de arquivo da lista."));
+    }
+    if (rules != null && !rules.hasValidSize()) {
+      issues.add(fieldIssue("invalid-file-size", node, field,
+          where + " aceita no máximo 500 KB por arquivo."));
     }
     return issues;
   }

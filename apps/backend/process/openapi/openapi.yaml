@@ -373,6 +373,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Field2"
+        file:
+          $ref: "#/components/schemas/FileLimits"
+    FileLimits:
+      type: object
+      properties:
+        types:
+          type: array
+          items:
+            type: string
+        maxBytes:
+          type: integer
+          format: int32
     GroupEdgeEntry:
       type: object
       properties:

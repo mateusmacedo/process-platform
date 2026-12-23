@@ -21,7 +21,8 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
  * NOTE: o grupo é lido pelo {@link GroupRows}. O valor da lista é uma lista
  * de até {@link StepField#MAX_ITEMS} itens, cada um pela regra do tipo do
  * item; a lista vazia conta como sem valor, e um item fora do tipo recusa a
- * lista inteira (ADR 0041).
+ * lista inteira (ADR 0041). O valor do campo de arquivo é a referência que o
+ * {@code task} montou ({@link FileReference}).
  */
 final class RunFieldValues {
 
@@ -153,7 +154,9 @@ final class RunFieldValues {
     Reading reading = read(field, values);
     boolean unchecked = CHECKBOX.equals(field.type())
         && reading.state() == Reading.State.EMPTY;
-    return unchecked ? Optional.of(false) : Optional.ofNullable(reading.data());
+    return unchecked
+        ? Optional.of(false)
+        : Optional.ofNullable(FileReference.asRead(reading.data()));
   }
 
   /** Nome do campo nos dados da execução: a chave ou, sem ela, o id. */
@@ -182,6 +185,9 @@ final class RunFieldValues {
     }
     if (field.isList()) {
       return readList(field, value);
+    }
+    if (field.isFile()) {
+      return readFile(field, value);
     }
     if (value instanceof Number number && NUMBER.equals(field.type())) {
       return readNumber(number.doubleValue());
@@ -221,6 +227,15 @@ final class RunFieldValues {
     }
     return Reading.filled(String.join(ITEM_SEPARATOR, shown),
         List.copyOf(data));
+  }
+
+  /** Na trilha aparece o nome do arquivo; nos dados, a referência. */
+  private static Reading readFile(StepField field, Object value) {
+    Optional<FileReference> file = FileReference.of(value)
+        .filter(sent -> !field.lacksFileRules() && field.file().accepts(sent));
+    return file
+        .map(sent -> Reading.filled(sent.name(), sent.toValue()))
+        .orElse(Reading.INVALID);
   }
 
   /** Um item da lista: sem valor, o item em branco é recusado. */

@@ -12,6 +12,7 @@ import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Duration;
+import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Schedule;
 import dev.processplatform.process.graph.domain.model.StepField;
@@ -134,6 +135,18 @@ final class DocumentValueWriter {
     } else {
       written.set("fields", list(field.fields(), written.get("fields")));
     }
+    if (field.file() == null) {
+      written.remove("file");
+    } else {
+      written.set("file", fileRules(field.file(), written.get("file")));
+    }
+    return written;
+  }
+
+  private static ObjectNode fileRules(FileRules file, JsonNode source) {
+    ObjectNode written = DocumentWriter.copyOf(source);
+    written.set("types", list(file.types(), null));
+    written.put("maxBytes", file.maxBytes());
     return written;
   }
 

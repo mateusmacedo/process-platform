@@ -11,7 +11,8 @@ import java.util.Set;
  * NOTE: {@code type} é {@code text}, {@code long-text}, {@code number},
  * {@code date}, {@code choice}, {@code checkbox}, {@code list} ou
  * {@code group}; {@code fields} são os subcampos que o grupo repete em linhas
- * (ADR 0041) e é {@code null} nos demais. {@code options} só existe na
+ * (ADR 0041) e é {@code null} nos demais; {@code file} é o que o campo de
+ * arquivo ({@code file}, ADR 0053) aceita. {@code options} só existe na
  * escolha ({@code choice}) e é {@code null} nos demais. {@code itemType} é o
  * tipo dos itens da lista ({@code text}, {@code number} ou {@code date},
  * ADR 0041) e é {@code null} nos demais.
@@ -26,14 +27,16 @@ import java.util.Set;
  */
 public record StepField(String id, String label, String type,
     boolean required, List<String> options, String key, String initial,
-    String itemType, String visibleWhen, List<StepField> fields) {
+    String itemType, String visibleWhen, List<StepField> fields,
+    FileRules file) {
 
   public static final String TEXT = "text";
   public static final String CHOICE = "choice";
   public static final String LIST = "list";
   public static final String GROUP = "group";
+  public static final String FILE = "file";
   public static final Set<String> TYPES = Set.of(TEXT, "long-text",
-      "number", "date", CHOICE, "checkbox", LIST, GROUP);
+      "number", "date", CHOICE, "checkbox", LIST, GROUP, FILE);
   public static final Set<String> SUBFIELD_TYPES = Set.of(TEXT, "number",
       "date", CHOICE, "checkbox");
   public static final Set<String> ITEM_TYPES = Set.of(TEXT, "number",
@@ -58,6 +61,15 @@ public record StepField(String id, String label, String type,
     options = options == null ? null : List.copyOf(options);
     visibleWhen = Names.isBlank(visibleWhen) ? null : visibleWhen;
     fields = GROUP.equals(type) && fields != null ? List.copyOf(fields) : null;
+    file = FILE.equals(type) ? file : null;
+  }
+
+  /** O campo que não é de arquivo. */
+  public StepField(String id, String label, String type, boolean required,
+      List<String> options, String key, String initial, String itemType,
+      String visibleWhen, List<StepField> fields) {
+    this(id, label, type, required, options, key, initial, itemType,
+        visibleWhen, fields, null);
   }
 
   /** O campo que não é grupo, sem subcampos. */
@@ -86,32 +98,37 @@ public record StepField(String id, String label, String type,
 
   public StepField withOptions(List<String> newOptions) {
     return new StepField(id, label, type, required, newOptions, key, initial,
-        itemType, visibleWhen, fields);
+        itemType, visibleWhen, fields, file);
   }
 
   public StepField withKey(String newKey) {
     return new StepField(id, label, type, required, options, newKey,
-        initial, itemType, visibleWhen, fields);
+        initial, itemType, visibleWhen, fields, file);
   }
 
   public StepField withInitial(String newInitial) {
     return new StepField(id, label, type, required, options, key,
-        newInitial, itemType, visibleWhen, fields);
+        newInitial, itemType, visibleWhen, fields, file);
   }
 
   public StepField withItemType(String newItemType) {
     return new StepField(id, label, type, required, options, key, initial,
-        newItemType, visibleWhen, fields);
+        newItemType, visibleWhen, fields, file);
   }
 
   public StepField withVisibleWhen(String newVisibleWhen) {
     return new StepField(id, label, type, required, options, key, initial,
-        itemType, newVisibleWhen, fields);
+        itemType, newVisibleWhen, fields, file);
   }
 
   public StepField withFields(List<StepField> newFields) {
     return new StepField(id, label, type, required, options, key, initial,
-        itemType, visibleWhen, newFields);
+        itemType, visibleWhen, newFields, file);
+  }
+
+  public StepField withFile(FileRules newFile) {
+    return new StepField(id, label, type, required, options, key, initial,
+        itemType, visibleWhen, fields, newFile);
   }
 
   /** O campo só aparece quando a regra dele é atendida. */
@@ -125,6 +142,16 @@ public record StepField(String id, String label, String type,
 
   public boolean isGroup() {
     return GROUP.equals(type);
+  }
+
+  public boolean isFile() {
+    return FILE.equals(type);
+  }
+
+  /** Campo de arquivo sem tipo conhecido ou com o tamanho fora do limite. */
+  public boolean lacksFileRules() {
+    return isFile() && (file == null || !file.hasKnownTypes()
+        || !file.hasValidSize());
   }
 
   /** Os subcampos do grupo; nenhum quando ele não os declara. */

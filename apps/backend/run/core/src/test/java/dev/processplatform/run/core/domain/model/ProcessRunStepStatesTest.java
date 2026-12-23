@@ -208,4 +208,22 @@ class ProcessRunStepStatesTest {
         StepStates.State.ACTIVE.value(), StepStates.State.WAITING.value(),
         StepStates.State.DONE.value()));
   }
+
+  @Test
+  void theDataOfAFileIsItsReferenceAloneOrInTheResultOfAForEach() {
+    Map<String, Object> reference = new LinkedHashMap<>(Map.of("fileId",
+        "f-1", "taskId", "t-1", "name", "contrato.pdf", "mediaType",
+        "application/pdf", "size", 1500));
+
+    Map<String, Object> values = new StepStates.StepData(
+        Map.of("contrato", reference, "notas",
+            Arrays.asList(reference, null)),
+        Optional.empty(), Optional.empty(), Map.of()).values();
+    reference.put("name", "outro.pdf");
+
+    assertEquals("contrato.pdf",
+        ((Map<?, ?>) values.get("contrato")).get("name"));
+    assertEquals(Arrays.asList(values.get("contrato"), null),
+        values.get("notas"));
+  }
 }

@@ -319,6 +319,10 @@ final class EventBodies {
       if (field.type() == TaskForm.FieldType.GROUP) {
         fields(entry.putArray("fields"), field.fields());
       }
+      field.file().ifPresent(rules -> texts(
+          entry.putObject("file").put("maxBytes", rules.maxBytes())
+              .putArray("types"),
+          rules.types()));
       field.key().ifPresent(key -> entry.put("key", key));
       field.visibleWhen().ifPresent(rule -> entry.put("visibleWhen", rule));
     }

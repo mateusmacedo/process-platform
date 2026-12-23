@@ -1,5 +1,6 @@
 package dev.processplatform.run.worker.adapters.in.queue;
 
+import dev.processplatform.process.graph.domain.model.FileReference;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -80,7 +81,8 @@ final class MessageBody {
    * Os valores pelo id do campo: texto, número, verdadeiro ou falso, nulo (o
    * valor que o campo recusa), no campo de lista, a lista de textos e números
    * ou, no grupo, a lista das linhas, cada uma com texto, número, verdadeiro
-   * ou falso pelo id do subcampo (ADR 0041), como o interpretador os lê.
+   * ou falso pelo id do subcampo (ADR 0041), ou, no de arquivo, a referência
+   * que o {@code task} montou (ADR 0053), como o interpretador os lê.
    */
   Map<String, Object> values(String field) {
     JsonNode node = body.path(field);
@@ -108,7 +110,19 @@ final class MessageBody {
           ? rowsOf(field, value)
           : itemsOf(field, value);
     }
+    if (value.isObject()) {
+      return fileOf(field, value);
+    }
     return itemOf(field, value);
+  }
+
+  private static Map<String, Object> fileOf(String field, JsonNode value) {
+    Map<String, Object> members = new LinkedHashMap<>();
+    value.properties().forEach(member -> members.put(member.getKey(),
+        itemOf(field, member.getValue())));
+    return FileReference.of(members).map(FileReference::toValue)
+        .orElseThrow(() -> new MalformedMessage(
+            "O campo " + field + " não traz a referência de um arquivo"));
   }
 
   private static List<Object> rowsOf(String field, JsonNode rows) {
@@ -147,6 +161,6 @@ final class MessageBody {
     }
     throw new MalformedMessage("O valor do campo " + field
         + " não é texto, número, verdadeiro ou falso, lista de textos e"
-        + " números nem linhas de um grupo");
+        + " números, linhas de um grupo nem referência de arquivo");
   }
 }

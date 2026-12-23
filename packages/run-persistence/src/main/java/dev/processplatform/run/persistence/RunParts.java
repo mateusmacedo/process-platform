@@ -1,5 +1,6 @@
 package dev.processplatform.run.persistence;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -94,15 +95,20 @@ final class RunParts {
 
   /**
    * NOTE: {@code key} e {@code visibleWhen} só existem no formulário em que
-   * algum campo tem regra de exibição (ADR 0019), e {@code fields}, os
-   * subcampos, só no grupo (ADR 0041).
+   * algum campo tem regra de exibição (ADR 0019), {@code fields}, os
+   * subcampos, só no grupo (ADR 0041), e {@code file}, o que o campo aceita,
+   * só no de arquivo (ADR 0053).
    */
   record FieldEntry(String id, String label, String type, boolean required,
       List<String> options,
       @JsonInclude(JsonInclude.Include.NON_NULL) String itemType,
       @JsonInclude(JsonInclude.Include.NON_NULL) String key,
       @JsonInclude(JsonInclude.Include.NON_NULL) String visibleWhen,
-      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FieldEntry> fields) {
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FieldEntry> fields,
+      @JsonInclude(JsonInclude.Include.NON_NULL) FileEntry file) {
+  }
+
+  record FileEntry(List<String> types, int maxBytes) {
   }
 
   /** NOTE: sem {@code assignee}, a reatribuição é para qualquer membro. */
@@ -266,7 +272,10 @@ final class RunParts {
           field.type().value(), field.required(), field.options(),
           field.itemType().map(TaskForm.ItemType::value).orElse(null),
           field.key().orElse(null), field.visibleWhen().orElse(null),
-          fieldEntries(field.fields())));
+          fieldEntries(field.fields()),
+          field.file()
+              .map(file -> new FileEntry(file.types(), file.maxBytes()))
+              .orElse(null)));
     }
     return entries;
   }
@@ -307,8 +316,9 @@ final class RunParts {
               .map(itemType -> RunTable.stored(TaskForm.ItemType.values(),
                   TaskForm.ItemType::value, itemType)),
           Optional.ofNullable(field.key()),
-          Optional.ofNullable(field.visibleWhen()),
-          fieldsOf(field.fields())));
+          Optional.ofNullable(field.visibleWhen()), fieldsOf(field.fields()),
+          Optional.ofNullable(field.file())
+              .map(file -> new FileRules(file.types(), file.maxBytes()))));
     }
     return fields;
   }

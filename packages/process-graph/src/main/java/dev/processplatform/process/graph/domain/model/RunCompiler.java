@@ -234,7 +234,7 @@ final class RunCompiler {
         return null;
       }
     }
-    if (field.lacksItemType()) {
+    if (field.lacksItemType() || field.lacksFileRules()) {
       return null;
     }
     List<StepField> subfields = null;
@@ -245,10 +245,11 @@ final class RunCompiler {
       }
     }
     String itemType = field.isList() ? field.itemType() : null;
-    String initial = field.isGroup() ? null : RunStep.filled(field.initial());
+    boolean startsEmpty = field.isGroup() || field.isFile();
+    String initial = startsEmpty ? null : RunStep.filled(field.initial());
     return new StepField(field.id(), label, field.type(), field.required(),
         options, key, initial, itemType,
-        RunStep.filled(field.visibleWhen()), subfields);
+        RunStep.filled(field.visibleWhen()), subfields, field.file());
   }
 
   /**

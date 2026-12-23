@@ -1,5 +1,6 @@
 package dev.processplatform.process.adapters.in.rest;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import java.util.List;
 import java.util.Map;
 
@@ -60,14 +61,24 @@ public record SimulationOpenStepResponse(String token, String step,
    * ({@code list}), e {@code visibleWhen}, a regra que mostra o campo, só no
    * campo que tem uma. A regra lê as respostas pela {@code key} de cada campo.
    * {@code fields}, os subcampos que cada linha repete, só existe no grupo
-   * ({@code group}).
+   * ({@code group}), e {@code file}, o que o campo aceita, só no de arquivo.
    */
   @JsonInclude(JsonInclude.Include.NON_NULL)
   public record Field(String id, String label, String type, boolean required,
       String key, List<String> options,
       @Schema(enumeration = {
           "text", "number", "date"}) String itemType,
-      String visibleWhen, List<Field> fields) {
+      String visibleWhen, List<Field> fields, FileLimits file) {
+  }
+
+  /** Os tipos do catálogo e o tamanho máximo, em bytes (ADR 0053). */
+  public record FileLimits(List<String> types, int maxBytes) {
+
+    static FileLimits of(FileRules rules) {
+      return rules == null
+          ? null
+          : new FileLimits(rules.types(), rules.maxBytes());
+    }
   }
 
   public record Span(long amount, String unit) {
@@ -120,6 +131,6 @@ public record SimulationOpenStepResponse(String token, String step,
         : null;
     return new Field(field.id(), field.label(), field.type(),
         field.required(), field.key(), field.options(), field.itemType(),
-        field.visibleWhen(), subfields);
+        field.visibleWhen(), subfields, FileLimits.of(field.file()));
   }
 }

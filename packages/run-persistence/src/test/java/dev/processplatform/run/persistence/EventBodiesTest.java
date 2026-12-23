@@ -1,5 +1,6 @@
 package dev.processplatform.run.persistence;
 
+import dev.processplatform.process.graph.domain.model.FileRules;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
@@ -517,5 +518,25 @@ class EventBodiesTest {
             "token-1", "reassign", Optional.empty(), Map.of(),
             Optional.of(new TaskAssignee(TaskAssignee.Kind.PERSON, "p-1")),
             Optional.empty()));
+  }
+
+  @Test
+  void writesWhatAFileFieldAccepts() throws JsonProcessingException {
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(new FormField("f-contract", "Contrato", FieldType.FILE, true,
+            List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
+            List.of(),
+            Optional.of(new FileRules(List.of("pdf", "image"), 2000)))),
+        Map.of());
+
+    JsonNode body = JSON.readTree(EventBodies.of(new TaskDispatched(BY_SYSTEM,
+        "r-1.token-1", "token-1", "c-1", "b-1", "p-buy", 2, "contract",
+        "Anexar o contrato", form, Optional.empty(), Optional.empty())));
+
+    assertEquals(JSON.readTree("[{\"id\":\"f-contract\","
+        + "\"label\":\"Contrato\",\"type\":\"file\",\"required\":true,"
+        + "\"file\":{\"types\":[\"pdf\",\"image\"],\"maxBytes\":2000}}]"),
+        body.get("fields"));
   }
 }
