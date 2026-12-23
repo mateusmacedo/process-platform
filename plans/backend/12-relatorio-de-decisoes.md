@@ -1004,3 +1004,290 @@ O levantamento e as opções vieram do agente `design-files`, só leitura. Adote
 - **Objeto no contrato `v1`**. O ADR 0031 pede versão nova para mudança de tipo; o ADR 0041 já pôs a lista e o grupo no `v1`, com todos mudando juntos. **Escolhida**: seguir o 0041 e registrar a regra no 0031.
 - **Marcador de exclusão que sobra no bucket versionado**. Opções: 1) regra extra para apagar o marcador; 2) deixar. **Escolhida**: 2. Um marcador por arquivo não usado não ocupa espaço relevante.
 - **Fonte**: retorno do agente `design-files` de 23/12 03:15; ADRs 0036, 0041, 0046 e 0049.
+
+### 12.25 (23/12 05:29): base do campo de arquivo no `process` e no `run`
+
+- **Quem faz a base**. Opções: 1) um agente por serviço desde o começo; 2) a base comum (`process-graph`, `process-document`, `process` e `run`) antes, por quem orquestra, e os agentes depois, no `task` com o BFF e no painel. **Escolhida**: 2. Os dois agentes dependem dos mesmos tipos, e a 1 os poria nos mesmos arquivos.
+- **Onde moram as regras do arquivo no `run`**. Opções: 1) um tipo próprio no núcleo do `run`; 2) o `FileRules` do `process-graph`. **Escolhida**: 2. O núcleo do `run` já depende do `process-graph`, e um segundo tipo repetiria o catálogo e a conferência.
+- **Códigos de validação do desenho**. Opções: 1) um código só para tudo; 2) um por problema: `file-without-person`, `file-initial`, `invalid-file-types` e `invalid-file-size`. **Escolhida**: 2, como os demais campos: o painel aponta o que corrigir.
+- **Etapa sem pessoa**. Opções: 1) ignorar o campo de arquivo; 2) recusar na publicação. **Escolhida**: 2. Na tarefa automática e no envio de mensagem ninguém envia o arquivo, e o campo obrigatório pararia a execução.
+- **Recusa do arquivo na resolução de incidente**. Opções: 1) recusar o `confirm` de todo formulário com campo de arquivo; 2) recusar só quando vem valor nele. **Escolhida**: 2. O formulário com arquivo opcional segue podendo ser confirmado; o obrigatório é cobrado pela conferência que já existe, e o texto indica reabrir a tarefa.
+- **Fonte**: `run/core` (`build.gradle` e `ProcessRun.java`), `StepFieldRules.java`, ADR 0053 e o desenho do agente `design-files`.
+
+### 12.25 a 12.27 (23/12 05:30): quando abrir os agentes do `task` e do painel
+
+- **Questão**: a base está escrita, mas a compilação dela espera a vez na fila comum, atrás de duas validações da outra sessão.
+- **Opções**: 1) esperar a base passar; 2) abrir já os dois agentes, com listas de arquivos que não cruzam com a base.
+- **Escolhida**: 2. Os tipos que eles usam já existem no código, e uma correção na base chega a eles por mensagem. A 1 deixaria mais de uma hora sem trabalho. O risco é uma correção mudar a forma de um tipo, e o contrato já está fixado pelos esquemas.
+- **Limite**: com os dois escrevendo na worktree da #115, a sessão não troca de worktree; a esteira e a implantação da #113 seguem por script, e o commit e o PR dela esperam os agentes terminarem.
+- **Fonte**: fila das 05:29; listas dos briefings; entrada 12.18 (troca de worktree).
+
+### 12.28 (23/12 05:34): o arquivo no `task` simulado do e2e
+
+- **De onde vem o catálogo de tipos no simulado**. Opções: 1) copiar os tipos para o suporte do e2e; 2) ler `packages/contracts/conformance/file-types.json`, como o catálogo de atividades já faz. **Escolhida**: 2. A cópia divergiria do catálogo em silêncio.
+- **Onde fica a conferência de quem pode agir na tarefa**. Opções: 1) repetir no envio do arquivo as recusas da decisão; 2) extrair `requireAccepting` para `task-rules.ts`, com as mesmas recusas na mesma ordem. **Escolhida**: 2. O serviço usa a mesma regra para enviar e decidir, e o simulado também passa a usar.
+- **O que não é simulado**: a etiqueta do S3, a TTL do registro e o teto de 50 envios. São regra do serviço, com teste no backend, e nenhuma tela depende delas.
+- **Quando escrever os casos**. Opções: 1) agora, supondo os rótulos da tela; 2) depois do retorno do agente do painel. **Escolhida**: 2. Os casos leem a tela pelos rótulos, e supor um rótulo faria o teste falhar por outro motivo.
+- **Fonte**: `process-service/activity-catalog.ts`, `execution/task-decisions.ts` e o ADR 0053.
+
+### 12.27 (23/12 05:35): onde fica o botão de baixar o arquivo
+
+- **Questão**: o briefing pedia o download também "na decisão da tarefa", e o agente do painel avisou que nenhuma tela mostra os valores de uma decisão: "Minhas tarefas" lista só as abertas, e o arquivo pendente responde `404`.
+- **Opções**: 1) criar uma tela da tarefa concluída só para o download; 2) o botão nos dados do cartão e na tela da execução, que já mostram os valores decididos.
+- **Escolhida**: 2. A issue pede o download "depois, pela execução", e os dois lugares atendem. A 1 é um recurso novo, fora do escopo.
+- **Fonte**: mensagem do agente `g115-panel` de 23/12 05:35 e a issue #115.
+
+### 12.28 (23/12 06:17): os casos do e2e do campo de arquivo
+
+- **Quando escrever**. A entrada das 05:34 adiou os casos para depois do retorno do agente do painel. Opções: 1) esperar o retorno; 2) escrever a partir do código que ele já terminou, com os rótulos lidos nos componentes. **Escolhida**: 2. Os rótulos já existem no código, e não são suposição; o agente só espera a vez para validar. Se a validação dele mudar um texto, o caso muda junto.
+- **O que cobrir**. Opções: 1) um caso por recusa do serviço; 2) o caminho da pessoa (montar, prévia, enviar, trocar, remover, recusas da tela, falha com nova tentativa, concluir e baixar no cartão e na execução) e a intervenção. **Escolhida**: 2, com oito casos em `process-file-fields.spec.ts` e um em `process-incidents.spec.ts`. As recusas do serviço têm teste no backend, e a tela barra o tipo e o tamanho antes de enviar.
+- **Onde fica o caso da intervenção**. Opções: 1) no spec do arquivo; 2) em `process-incidents.spec.ts`, com `RECEIPT_REFUND_FIELDS` na amostra do prazo. **Escolhida**: 2, como o caso do campo condicional: os ajudantes da tela estão lá. **Perde**: o arquivo, que já passava do limite de referência, chega a 687 linhas.
+- **Fonte**: `file-field-input.tsx`, `file-settings.tsx`, `file-download-button.tsx`, `run-data.tsx` e `incident-resolution-dialog.tsx`.
+
+### 12.29 (23/12 06:17): ensaio do protótipo da medição da #116
+
+- **Questão**: o protótipo compilou com a máquina em carga 11, e a medição pede máquina livre.
+- **Opções**: 1) medir já; 2) ensaiar só o funcionamento, com uma rodada a frio e três quentes, e deixar a medição para quando a carga cair.
+- **Escolhida**: 2. O ensaio provou que o Floci aceita a chamada e que todos os trechos respondem. Os números dele (14,6 s a frio, dos quais 13,5 s no `process`, também a frio, e 110 ms quente) ficam como indício e não decidem o ADR 0054.
+- **Fonte**: `measure116-dry.log` de 05:49 a 05:50.
+
+### 12.28 (23/12 06:32): quando revisar a segurança dos arquivos
+
+- **Questão**: os agentes do `task` e do painel terminaram de escrever e esperam a vez na fila, com oito pedidos, para validar. A revisão adversarial estava marcada para depois do retorno deles.
+- **Opções**: 1) esperar os retornos; 2) abrir já a revisão de segurança, só leitura, e deixar as de backend e de painel para depois dos retornos.
+- **Escolhida**: 2. O envio, a permissão, o IAM e o download já estão no código, e a revisão ocupa a terceira vaga de agente sem usar a fila. O risco é a validação mudar um trecho já revisado: o que mudar depois do início da revisão é conferido no diff.
+- **Fonte**: fila das 06:31; rule `agent-orchestration` (no máximo 3 agentes).
+
+### 12.26 (23/12 06:33): a repetição tardia de um envio não pode soltar o arquivo decidido
+
+- **Questão**: a repetição do envio com a mesma chave grava o conteúdo de novo, com a etiqueta `pending`. Um primeiro envio lento (partida a frio de 9 a 14 s, com a tela já em "Tentar de novo") pode terminar depois da decisão e trocar `kept` por `pending`: o ciclo de vida apagaria, 8 dias depois, um arquivo que a execução usa.
+- **Opções**: 1) aceitar a janela, que é curta; 2) ler a tarefa de novo depois de gravar e manter o arquivo se ela já o usa; 3) gravar só quando o objeto não existe (`If-None-Match: *`), tratando o `412` como envio já feito.
+- **Escolhida**: 3. A mesma chave traz sempre o mesmo conteúdo, então a segunda gravação nunca é necessária; a condição é do próprio S3, sem leitura a mais nem corrida nova. A 2 ainda deixaria a janela entre a leitura e a troca.
+- **Fonte**: `SendTaskFile.keep` e `S3TaskFileContents.store`; prova no Floci com um bucket descartável, já apagado: a segunda gravação recebeu `PreconditionFailed`, e a etiqueta e o conteúdo da primeira ficaram.
+
+### 12.28 (23/12 07:17): as rodadas da #115 vão para o fim da fila
+
+- **Questão**: a outra sessão tem a #122 pronta para o push, com a esteira dela atrás de três rodadas da #115, e pediu a vez. Em troca, segura as rodadas da #123 e da #127 e deixa o build da #113 passar na frente delas.
+- **Opções**: 1) manter a ordem; 2) devolver as três rodadas ao fim da fila; 3) devolver só as duas que ainda não começaram.
+- **Escolhida**: 3. A #115 só entra na `main` depois da #113 e da #114, então a espera não atrasa a entrega, e o build da #113 ganha a vez. A repetição dos testes do `process` já rodava e fica: parar no meio gastaria o que já foi feito.
+- **Fonte**: lista de processos às 07:17 e mensagem da outra sessão.
+
+### 12.28 (23/12 07:25): os achados da revisão de segurança dos arquivos
+
+O agente `security` leu a entrega inteira e trouxe quatro achados, todos por leitura. Conferi cada um no código antes de decidir.
+
+- **1. A decisão que falha pode soltar o arquivo da decisão que venceu (média)**. Opções: 1) manter o `restore` depois da falha, que lê a tarefa e solta o que ela não usa; 2) marcar os usados, gravar e soltar os demais só depois da gravação com sucesso. **Escolhida**: 2. O `restore` podia ler a tarefa antes de a outra decisão confirmar e soltar o arquivo dela. Com a 2, a falha deixa, no pior caso, um arquivo sem uso guardado, que é o que o ADR 0053 aceita. A correção tira código.
+- **2. A repetição do envio devolve a `pending` um arquivo já decidido (média)**. Já decidido às 06:33, com `If-None-Match: *`; a revisão chegou ao mesmo defeito e à mesma correção. O `412` conta como envio feito. A dúvida dela, se o Floci aceita a condição, já estava respondida pela prova daquela entrada.
+- **3. A role do `task` não tem `dynamodb:UpdateItem` (média)**. Opções: 1) trocar o contador por um `Put` condicional; 2) acrescentar a ação à role. **Escolhida**: 2. O contador por `Update` na transação é o que limita os envios sem corrida, e a ação vale só para a tabela do serviço. O Floci não aplica IAM, então nenhum teste local acusaria; a conferência é por leitura.
+- **4. O nome do arquivo aceita caractere de controle (baixa)**. Opções: 1) deixar; 2) recusar, como o anexo do cartão já faz. **Escolhida**: 2, porque o nome vai para o histórico, as expressões, o evento e os webhooks.
+- **Dúvidas que ficam como estão**: o download de um objeto que sumiu responde 500, e não 404, porque o arquivo decidido não deveria sumir e o erro precisa aparecer no log; o tamanho do corpo na chamada direta fica no limite da plataforma, como no `board`; o `force_destroy` segue os outros buckets do env local.
+- **Fonte**: relatório do agente `g115-sec`, `DecisionFiles`, `SendTaskFile`, `DynamoTaskFiles`, `serverless.yml` do `task` e `Attachment` do `board`.
+
+### 12.28 (23/12 07:35): a revisão do painel começa antes do retorno do autor
+
+- **Questão**: às 06:32 a revisão do painel ficou para depois do retorno do agente dele. O código já passou por uma rodada inteira (434 testes, `run2.log`), e a segunda espera a vez há mais de uma hora.
+- **Opções**: 1) esperar o retorno; 2) revisar agora e conferir no diff o que mudar depois.
+- **Escolhida**: 2, pelo mesmo motivo da revisão de segurança, que já terminou e liberou a vaga. A revisão do backend espera, porque o `task` está sendo corrigido.
+- **Fonte**: `run2.log` do agente `g115-panel` e a fila das 07:35.
+
+### 12.15 (23/12 08:14): a implantação da #113 segura a trava uma vez só
+
+- **Questão**: a implantação no Floci tem nove passos, e cada um entrava no fim da fila de validação, hoje com seis pedidos na frente.
+- **Opções**: 1) uma vez na fila por passo: intercala com as outras validações e leva horas, com o ambiente a meio caminho entre duas versões; 2) uma vez na fila para os nove passos, ainda um por vez e com o limite de memória de cada um.
+- **Escolhida**: 2. O Floci fica menos tempo com serviços de versões diferentes, e a máquina continua com uma tarefa pesada por vez.
+- **Fonte**: `deploy-lane.sh` e a fila das 08:14.
+
+### 12.28 (23/12 08:59): os achados da revisão do painel dos arquivos
+
+O agente `g115-rev-panel` trouxe sete achados, por leitura. Conferi no código os que mudam comportamento.
+
+- **1. A resposta atrasada de um campo que saiu da tela grava o arquivo errado (média)**. Opções: 1) cancelar o pedido em curso ao desmontar; 2) só descartar a resposta, avançando o contador da escolha na limpeza do efeito. **Escolhida**: 2, que já é o jeito de o código descartar a resposta de um arquivo trocado; o arquivo enviado e não usado vence sozinho. Entra teste de desmontagem.
+- **2 e 3. Dois casos do e2e falhariam (média)**: um procurava "O campo não aceita" e a tela diz "Este campo não aceita"; o outro escolhia "Tentar de novo", e a opção se chama "Repetir a etapa". Corrigidos nos specs, porque o erro era do teste.
+- **4. O caso da recusa não provava que a tela recusa antes de enviar (baixa)**. Passa a contar os pedidos de envio e a exigir zero.
+- **5. Escolher um arquivo recusado apagava o que já estava enviado (baixa)**. Opções: 1) manter e explicar na mensagem; 2) conferir antes de trocar, e a recusa deixa o arquivo anterior. **Escolhida**: 2: um clique errado não tira um contrato já enviado.
+- **6. O foco se perdia em "Tentar de novo" (baixa)**: vai para o campo, como já faz o "Remover".
+- **7. "Desfazer" juntava mudanças de tipos e de tamanho (baixa)**: cada caixa vira um passo, e o tamanho tem a própria chave de junção, como no grupo.
+- **Dúvidas que viraram correção**: o `409 conflict` do envio oferece "Tentar de novo", porque a mesma chave é segura; a chave reaproveitada tem texto de envio, e não de decisão; o tamanho só aceita KB inteiro; o botão mostra só "Baixar", com o tamanho ao lado, para o nome acessível conter o texto visível.
+- **Dúvida que fica como limite**: a chamada do painel para em 15 s, e o BFF também limita a leitura do pedido, então uma conexão muito lenta não termina o envio de 500 KB. Aumentar só um dos lados não resolve, e o teto de 500 KB já foi escolhido para caber nesses prazos.
+- **Fonte**: relatório do agente, `use-file-upload.ts`, `file-field-input.tsx`, `file-settings.tsx`, `task-errors.ts`, `incident-text.ts` e `runtime.go` do BFF.
+
+### 12.27 (23/12 08:59): decisões do agente do painel dos arquivos
+
+Tiradas do retorno do agente `g115-panel` (569 testes verdes nos 59 arquivos de spec que mudaram ou dependem do que mudou). Onde ele não disse as alternativas, a entrada diz "opções não registradas na fonte".
+
+- **Valor do campo na tela**: a referência inteira, e não só o id. **Por quê**: a tela mostra nome e tamanho sem outra leitura; a decisão envia só o `fileId` (ADR 0053).
+- **Onde baixar**: no cartão e na tela da execução. A tela da decisão não ganhou download, porque nenhuma tela mostra os valores já decididos.
+- **Campo de arquivo sem tipo conhecido ou com tamanho fora do limite**: fica fora do contrato que o painel lê, porque o `task` também não o aceitaria. Opções não registradas na fonte.
+- **Regra de exibição que cita um arquivo**: só "foi preenchido" e "não foi preenchido", o que a decisão das expressões já pedia.
+- **"Concluir etapa" com envio em andamento**: desabilitado, com aviso. Opções não registradas na fonte.
+- **Escolha recusada ou remoção apaga o arquivo anterior**: vale para a remoção; para a escolha recusada, foi **revista** na entrada dos achados da revisão do painel.
+- **Simulação e prévia**: usam ids fixos e não enviam nada.
+- **Ícone na paleta**: nenhum, porque nenhum tipo de campo tem.
+- **Textos de recusa**: saem do código do erro; o de tamanho não repete os bytes; o `404` do download diz "O arquivo não está mais disponível.".
+- **Nome da resolução na intervenção**: o briefing dizia "Tentar de novo", e a tela diz "Repetir a etapa"; vale o nome da tela.
+- **Cobertura**: 94,3% de linhas e 88,8% de ramos nos arquivos alterados, com código antigo junto. A meta de 90% vale para o projeto inteiro e para o código novo no Sonar, e é conferida lá.
+- **Fonte**: retorno do agente e `run4.log`.
+
+### 12.15 (23/12 09:01): o primeiro roteiro no navegador parou num nome repetido
+
+- **Questão**: logo depois da implantação, a criação do processo pelo roteiro recebeu `502` do BFF, e a repetição com a mesma `Idempotency-Key` recebeu `409 name_taken`.
+- **Causa**: a partida fria passou do prazo do BFF, e a primeira criação ainda rodava quando a repetição chegou. O registro da chave só é gravado na transação do comando, e o nome é lido antes dela: a repetição não achou a chave e achou o nome. O `CreateProcess` já era assim antes desta entrega.
+- **Opções**: 1) corrigir no `process` agora: muda a idempotência de um serviço inteiro dentro de uma parte de outro assunto; 2) aquecer os serviços no roteiro e relatar o defeito.
+- **Escolhida**: 2. O campo condicional não depende disso, e o defeito vai na lista do Escoteiro.
+- **Fonte**: `p113-real.log`, `CreateProcess.java` e `DynamoTransactions.java`.
+
+### 12.28 (23/12 09:04): a revisão do backend dos arquivos começa antes da validação do `task`
+
+- **Questão**: o código do `task` está escrito, com os achados de segurança aplicados, e a rodada de testes dele espera na fila.
+- **Opções**: 1) abrir a revisão depois dos testes: ela lê a versão final, e a fila atrasa tudo; 2) abrir agora, avisando que o arquivo pode mudar por erro de compilação.
+- **Escolhida**: 2, como já foi feito no painel. A revisão é só de leitura e não disputa a máquina com os testes.
+- **Fonte**: estado da fila e o histórico do agente `g115-task`.
+
+### 12.15 (23/12 09:13): a causa das falhas do e2e ao abrir a página
+
+- **Questão**: três casos do e2e falharam ao abrir a tela (`access-admin`, `automations-access` e `automations-history`), como os três da #112, que tinham ficado sem causa conhecida.
+- **Causa**: o painel do Floci roda em modo de desenvolvimento e compila cada rota na primeira visita. O log do contêiner recém-criado mostra 5,5 s em `/administracao/espacos`, 5,4 s em `/quadro/automacoes` e 17,9 s em `/quadro`, e o teste espera 5 s pela tela.
+- **Opções**: 1) aumentar o tempo de espera do teste: a rule `testing-conventions` proíbe; 2) um aquecimento no próprio projeto do e2e: resolve para todos, mas muda a ferramenta de teste fora do assunto da #113; 3) visitar as rotas uma vez antes da rodada, no roteiro da validação, e repetir só os três casos.
+- **Escolhida**: 3 agora, e a 2 vai para a lista do Escoteiro. No CI o painel é compilado antes (`backoffice:start`), e isso não acontece.
+- **Fonte**: `error-context.md` dos três casos e `docker logs` do contêiner do painel.
+
+### 12.15 (23/12 09:26): o resultado do e2e da #113
+
+- **Questão**: o roteiro da prova anotou `e2e exit 0`, e o Nx diz que a tarefa falhou.
+- **Causa**: o script lia o código de saída do `date`, e não o do e2e. O da esteira (`lane.sh`) e o da implantação (`deploy-lane.sh`) guardam o código antes e estão certos.
+- **Resultado**: 344 de 347 casos passaram, com os 8 de campo condicional e os da intervenção. As 3 falhas são as da primeira compilação da rota, da entrada anterior.
+- **Escolhida**: corrigir o script, aquecer as rotas e repetir só os 3 casos, antes do roteiro no navegador.
+- **Fonte**: `.last-run.json` do Playwright e o log da tarefa no Nx.
+
+### 12.29 (23/12 09:26): os erros da conferência, no rascunho do briefing da #116
+
+- **Questão**: o desenho da parte 5 não fixava os códigos de erro que o painel lê. O briefing foi escrito enquanto a fila de validação anda, e só vale depois da medição e do ADR 0054.
+- **Opções para a recusa ao concluir**: 1) `400 invalid_input`, sem código novo: o painel não separa a recusa da API de um campo mal preenchido; 2) `422 field_check_refused`, como o `422 assignee_not_member`, que também é um pedido bem formado que a regra recusa.
+- **Escolhida**: 2. Junto dela, `409 field_check_unavailable` quando o campo é `block` e a API não respondeu, e `429 too_many_checks` para os limites.
+- **Por quê**: cada caso pede um texto e uma ação diferentes da pessoa: corrigir, esperar a API ou esperar um minuto.
+- **Fonte**: `TaskError.java`, o `ErrorMapper` do `task` e o desenho da parte 5.
+
+### 12.15 (23/12 09:44): e2e da #113 completo, e o roteiro segue os avisos da tela
+
+- **Resultado**: os 3 casos repetidos passaram com as rotas aquecidas. O e2e da #113 fecha em 347 de 347.
+- **Questão**: o roteiro no navegador parou no editor, que mostrou "O serviço de processos não respondeu a tempo" e "Tentar de novo". O editor abre vários pedidos de uma vez, e cada um acorda uma Lambda fria.
+- **Opções**: 1) esperar mais: o aviso não some sozinho; 2) clicar em "Tentar de novo" quando ele aparecer, como a pessoa faria, e acordar as instâncias antes com pedidos simultâneos.
+- **Escolhida**: 2. A tela se comportou como devia, e o tempo da partida fria é do Floci, já conhecido desde a #112.
+- **Fonte**: `p113-real2.log`, a captura da falha e o `error-context.md`.
+
+### 12.24 (23/12 09:44): retorno do agente do `task`
+
+- **Resultado**: os 4 achados de segurança corrigidos; `rest-files` 5 de 5, `task-core` 233 de 233, `task` 110 de 110, `task-consumer` 34 de 34 e o que falhou no `task-persistence` corrigido e verde. O `flociTest` não rodou: fica para a prova no Floci.
+- **Decisões do agente, aceitas**: a referência entra no lugar do `fileId` no serviço, e `TaskForm.accept` recusa o texto que sobrar; o registro do envio é gravado antes do conteúdo, e só o dono do registro grava; o teto de 50 envios é um contador na mesma transação; o download sai dos valores decididos, e não do registro de 7 dias; o envio num campo oculto naquele momento é aceito, porque a visibilidade depende de respostas ainda não enviadas; a lib expõe só `FileDownloads` e `Base64Content`. As opções de cada uma estão no retorno.
+- **Fonte**: `ret-g115-task.md`.
+
+### 12.28 (23/12 09:44): a revisão do backend da #115
+
+- **Achado 1, alto**: a ordem de implantação não cita o `run-consumer`, que publica a outbox do `run`. Ele confere cada evento contra o esquema empacotado nele e, na recusa, tira o item da varredura: a tarefa nunca nasce, e a execução espera para sempre. Conferido em `OutboxPublisher.java` e no `serverless.yml` do `run-consumer`.
+  - **Opções**: 1) citar o `run-consumer` no guia, no texto dos PRs e nos passos da implantação; 2) fazer o publicador repetir o evento recusado: muda uma regra do ADR 0040 e só adia o problema.
+  - **Escolhida**: 1, para o `group` e para o `file`. O `visibleWhen` não precisa: o esquema aceita uma propriedade a mais no campo, e só um tipo novo é recusado.
+- **Achado 2, baixo**: o `gradle-container.lockfile` do `task` não tem o cliente do S3. **Escolhida**: regravar.
+- **Achado 3, baixo**: o S3 pode responder `409` a dois envios simultâneos da mesma chave, e a documentação manda repetir. **Opções**: deixar o `500`, que a repetição da pessoa resolve; repetir até 2 vezes no adaptador. **Escolhida**: repetir.
+- **Achado 4, baixo**: a falha ao soltar um arquivo some sem registro. **Escolhida**: um WARN no adaptador, com a chave, como o `board` já faz.
+- **Dúvidas aceitas, sem mudança**: a soltura atrasada que alcança uma decisão posterior pede S3 lento e janela de segundos; até 49 solturas em sequência podem estourar o prazo da resposta, e a repetição com a mesma chave cai no recibo; o arquivo de uma etapa reaberta por exceção, só pela API, pode responder `404`.
+- **Fonte**: relatório do `g115-rev-back`, por mensagem.
+
+### 12.15 (23/12 10:54): o roteiro da #113 parou pela terceira vez no editor
+
+- **O que os logs mostram**: 1) o aquecimento "em paralelo" saiu em série, porque o Chrome põe em fila os GETs iguais, e o editor abriu 5 pedidos no `process` com uma instância acordada: os 5 passaram dos 10 s do BFF; 2) depois de "Tentar de novo", nenhum pedido chegou ao BFF, e a tela mostrou "Não foi possível falar com o servidor".
+- **Hipótese para o 2**: o Floci sobe um contêiner por instância, e a interface de rede nova faz o Chrome derrubar os pedidos em curso (`ERR_NETWORK_CHANGED`). Não está provada.
+- **Opções**: 1) aceitar a prova sem o roteiro: o fluxo inteiro contra os serviços de verdade ficaria sem conferência; 2) acordar as instâncias com URLs diferentes, repetir o clique enquanto o aviso estiver na tela e registrar o motivo de cada pedido que cai.
+- **Escolhida**: 2. O painel fez o certo nas duas vezes: avisou e ofereceu a repetição.
+- **Fonte**: log do BFF (13:50 a 13:53 UTC), `p113-real3.log` e o `http-client.ts`.
+
+### 12.28 (23/12 11:00): as escolhas do agente nas sete correções da revisão do painel
+
+- **Recusa do arquivo na própria tela** (tipo ou tamanho errado). Opções: 1) usar o mesmo estado do envio: a recusa apagaria um envio em curso; 2) um estado à parte. **Escolhida**: 2, para o envio em curso continuar visível.
+- **Conflito no envio**. Opções não registradas na fonte. **Escolhida**: `conflict` mostra "Não foi possível guardar o arquivo agora." com "Tentar de novo"; `idempotency_key_reused` pede para escolher o arquivo de novo, sem nova tentativa, porque repetir a chave daria a mesma recusa.
+- **Tamanho máximo no construtor**. Opções: 1) campo numérico: aceita decimais, e o arredondamento mudaria o valor sob quem digita; 2) campo de texto que só aceita dígitos. **Escolhida**: 2. Um limite que não é múltiplo de 1024 aparece arredondado para cima, sem mudar o guardado.
+- **Botão de baixar durante o download**. Opções: 1) `disabled`: o foco do teclado se perde; 2) `aria-disabled`: nenhum `.tsx` do projeto usa; 3) `aria-busy`, ignorando o segundo clique. **Escolhida**: 3.
+- **Nome e tamanho do arquivo no histórico**. Opções: 1) no texto do valor e no botão: o nome sairia duas vezes; 2) só junto do botão. **Escolhida**: 2.
+- **Correção no trabalho do agente**: dois comentários `WHY:` estavam dentro do corpo de funções. Um foi para cima da constante `WHOLE_NUMBER`; o outro, para a documentação do hook `useFileUpload`.
+- **Validação do agente**: Biome e `tsc` limpos e 31 de 31 testes, antes de os dois comentários mudarem de lugar.
+- **Fonte**: retorno do `g115-panel` e `g115-panel/run6.log`.
+
+### 12.15 (23/12 11:01): esperar o PR que encurta as validações antes de abrir o da #113
+
+- **Contexto**: a outra frente relata que o mantenedor aprovou, na sessão dela, rodar a esteira no GitHub já com o PR em rascunho e deixar no local só o que mudou. A mudança vai num PR próprio, pequeno, de workflows e rules.
+- **Opções**: 1) abrir a #113 já, com a esteira local inteira (cerca de 55 minutos) e a análise local do Sonar (cerca de 20), mais a fila; 2) deixar o PR dos workflows entrar antes e rebasear a #113, que ainda não tem push.
+- **Escolhida**: 2, até 12:15. Sem o PR na `main` até lá, a esteira completa da #113 roda pela regra atual.
+- **Por quê**: poupa a mesma repetição na #113, na #114 e na #115. A regra atual vale até a nova estar na `main`, e force push segue sem autorização nesta sessão.
+- **Enquanto isso**: rodam o roteiro real no Floci e a parte curta da esteira (formatação, `sync:check`, checagens, lint e typecheck).
+- **Fonte**: mensagens da outra frente às 10:52, 10:59 e 11:01; tempos em `l113.status`.
+
+### 12.15 (23/12 11:12): a causa da queda dos pedidos no roteiro real
+
+- **Resultado**: a quarta rodada montou o formulário, publicou e respondeu a tarefa sem o campo condicional. Parou na consulta do próprio roteiro que espera o fim da execução.
+- **Causa provada**: o log mostra `net::ERR_NETWORK_CHANGED`. O Floci sobe um contêiner, a rede da máquina muda, e o Chrome derruba os pedidos em curso. É do ambiente local, e não do painel.
+- **Opções**: 1) repetir a rodada como está: volta a cair quando um contêiner subir no meio; 2) o roteiro repetir o pedido derrubado, como já faz com o `502`.
+- **Escolhida**: 2. O comando repetido leva a mesma `Idempotency-Key`, então não cria nada em dobro.
+- **Fonte**: `p113-real4.log`, linha `pedido caiu`.
+
+### 12.15 (23/12 11:25): a página que não monta no roteiro real
+
+- **O que aconteceu**: na quinta rodada, o quadro ficou no esqueleto de carregamento, e nenhum pedido dele chegou ao BFF. O JavaScript da página não subiu. A leitura é que a mesma troca de rede derrubou um arquivo dela; o log do roteiro só registra os pedidos da API, então isso não está provado.
+- **Opções**: 1) rodar no Firefox, que não derruba os pedidos em curso: não está instalado, e baixar um navegador pede autorização; 2) uma opção do Chromium para ignorar a troca de rede: não achei nenhuma no binário; 3) recarregar a tela que não montou, como a pessoa faria.
+- **Escolhida**: 3, só no roteiro local, que fica fora do repositório. O tempo total dele subiu de 7 para 15 minutos, porque o aquecimento com a máquina carregada gastou 2.
+- **Fonte**: `p113-real5.log`, a captura da falha e o log do BFF entre 14:20 e 14:24 UTC.
+
+### 12.15 (23/12 11:29): a #113 segue a rule nova da esteira
+
+- **Contexto**: a issue #133 entrou na `main` às 11:28 (PR #135, `f43b489ed`) e mudou a rule `local-ci-first`: a esteira completa roda no GitHub com o PR em rascunho, e no local ficam a checagem do que mudou e o que depende do Floci.
+- **Opções**: 1) manter a esteira local completa já planejada; 2) seguir a rule nova a partir do rebase.
+- **Escolhida**: 2. A #113 e a #114 foram rebaseadas só no local, sem conflito e com o mesmo código. A suíte inteira, o build e o `spotlessCheck` da #113 já tinham passado de manhã, com este mesmo código sobre a base anterior.
+- **Ordem**: o roteiro real passa primeiro; depois as checagens, o push e o PR em rascunho. O `gh pr ready` só sai com todos os checks verdes.
+- **Force push**: a rule nova o autoriza na branch do próprio PR. Fica como último recurso: a ordem de merge combinada (#113, #127 e #123) evita a necessidade na #113.
+- **Fonte**: `.agents/rules/local-ci-first.md` em `f43b489ed` e `l113.status`.
+
+### 12.15 (23/12 11:43): o roteiro real esgotou a memória da máquina
+
+- **O que aconteceu**: entre 11:38 e 11:39 a máquina ficou sem memória, e o kernel encerrou o navegador do roteiro, o Serena e, duas vezes, o `mcp-hub`. Os dois serviços voltaram sozinhos.
+- **Causa**: havia 61 processos Java, quase 7 GB, em boa parte Lambdas do Floci. O aquecimento em paralelo, escolhido pelo assistente às 10:53, repetia cada pedido que caía depois de 10 segundos, e cada repetição criava mais uma instância. Na mesma hora rodava outra validação, fora da trava.
+- **Opções**: 1) desistir do roteiro e ficar só com o e2e simulado: o fluxo contra os serviços de verdade ficaria sem prova; 2) repetir o roteiro com limites.
+- **Escolhida**: 2. Uma instância por serviço, uma de cada vez, com 25 segundos antes de repetir. O roteiro só começa com 5 GB livres e se interrompe abaixo de 1,5 GB.
+- **O que a rodada já tinha mostrado**: a pessoa física respondeu sem o CNPJ, e a execução terminou sem gravar o campo oculto.
+- **Fonte**: `journalctl -k` de 11:38 a 11:40 e `p113-real6.log`.
+
+### 12.15 (23/12 12:00): o piso de memória do roteiro real
+
+- **O que aconteceu**: a sétima rodada esperou 10 minutos por 5 GB livres e não começou. Em repouso, com o Floci e as duas sessões abertas, a máquina oferece cerca de 4,3 GB.
+- **Opções**: 1) parar serviços para liberar memória: são da outra frente ou do mantenedor; 2) piso de 4 GB, acima dos 3,5 GB que o `heavy-run` exige, com a interrupção em 1,5 GB mantida.
+- **Escolhida**: 2. Sem as repetições em paralelo, o roteiro não multiplica as Lambdas.
+- **Fonte**: `p113-real7.log` e `free -m` às 12:00.
+
+### 12.15 (23/12 12:11): acordar as Lambdas por fora do navegador
+
+- **O que aconteceu**: a oitava rodada parou às 12:05, pelo limite de memória do próprio roteiro, sem derrubar nada. Cada "Tentar de novo" da tela abria mais cinco pedidos antes de as Lambdas anteriores subirem, e o Floci criava uma instância para cada um.
+- **Opções**: 1) aquecer pelo painel, como antes: o BFF desiste em 10 segundos e a repetição cria instâncias; 2) chamar cada API direto, sem login, com o número de pedidos simultâneos que as telas fazem: a função acorda e responde `401`, sem o limite do BFF e sem repetição.
+- **Escolhida**: 2, só no roteiro local, que o git ignora. A espera antes de "Tentar de novo" subiu para 30 segundos, e o piso de interrupção desceu de 1,5 GB para 1 GB.
+- **Conferido**: a chamada direta ao `process` respondeu `401` em 10,6 segundos na partida fria.
+- **Fonte**: `p113-real8.log` e `warm-lambdas.sh`.
+
+### 12.15 (23/12 12:27): a etapa que não carrega na partida fria do `task`
+
+- **O que aconteceu**: a nona rodada passou pelo construtor, pela prévia, pela publicação e pelo início da execução. Ela parou ao abrir a decisão, porque a etapa mostrava "O servidor encontrou um problema".
+- **Causa**: o BFF desistiu do `task` aos 10,0 segundos, e a Lambda, que acabara de subir, respondeu `200` 20 milissegundos depois. Na mesma rodada, o `process` devolveu um `500` por esperar 5 segundos pelo `access`, também em partida fria. Nenhum dos dois casos passa pelo código da #113.
+- **Opções**: 1) subir os limites do BFF e do `process`: muda o comportamento da plataforma, fora do escopo da #113; 2) o roteiro reabrir o cartão quando a etapa não carrega, como o aviso da tela pede.
+- **Escolhida**: 2. A espera da partida fria fica como achado para o relato final.
+- **Fonte**: log do `backoffice-bff` e do `task-local-handler` às 12:24:34, e do `process-local-handler` às 12:22:21.
+
+### 12.15 (23/12 12:38): aceitar a prova da décima rodada
+
+- **O que passou, contra os serviços no Floci**: o construtor, a prévia, a publicação e as duas respostas. A pessoa física concluiu sem ver o CNPJ, e a execução gravou só o tipo. A empresa foi cobrada pelo CNPJ, e a execução gravou os dois valores.
+- **O que falhou**: a última conferência. O cartão da empresa continuou em "Aguardando sua decisão" por 60 segundos, porque a troca de rede da máquina derrubou a releitura (`net::ERR_NETWORK_CHANGED`). A execução já estava encerrada no `run`, e no cartão da pessoa física a mesma tela mostrou "O processo terminou".
+- **Opções**: 1) uma décima primeira rodada, de cerca de 10 minutos, com a mesma chance de queda; 2) aceitar a prova e dizer no PR o que ficou de fora.
+- **Escolhida**: 2. A linha que falhou confere o cartão, que a #113 não muda, e o e2e simulado cobre esse trecho.
+- **Fonte**: `p113-real10.log` e as capturas `113-1` a `113-5`.
+
+### 12.24 (23/12 12:38): as três correções finais do agente do `task`
+
+- **Lockfile de container**: a dependência do S3 entrou no `task`, e o `gradle-container.lockfile` foi regravado; o diff só acrescenta 9 linhas. O do `board` não mudou, e o `task/consumer` não tem esse arquivo. Opções: não registradas na fonte.
+- **Conflito `409` ao guardar o arquivo**: o S3 devolve `409` quando dois envios da mesma chave se cruzam. Opções: 1) repetir a cada falha: esconderia erro de verdade; 2) repetir só no `409`, até duas vezes. **Escolhida**: 2. O `412` continua valendo como envio já feito.
+- **Falha ao soltar um arquivo**: sai em WARN (`task_file_not_released`), com o bucket e a chave e sem o nome do arquivo, e a falha segue adiante. Com a chave, dá para soltar o objeto à mão. Opções: não registradas na fonte.
+- **Validação**: `resolveAndLockAll` do `task` e do `board`, `spotlessApply` e `S3TaskFileContentsTest`, 10 de 10.
+- **Fonte**: retorno do agente e `g115-task-validate6.log`. O agente foi encerrado depois da leitura.

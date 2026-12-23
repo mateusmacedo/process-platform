@@ -24,9 +24,9 @@ O [ADR 0036](./0036-anexos-do-cartao-no-s3-pelo-bff.md) já resolveu o caso do c
 
 **As expressões e as regras de exibição leem só o nome**, como texto: `etapas.pedido.contrato.endsWith('.pdf')` e `has(formulario.contrato)`.
 
-**O arquivo sem uso vence sozinho.** O envio grava o objeto com a etiqueta `status=pending`, e uma regra de ciclo de vida do S3 apaga o que continua com ela. Ao decidir, o `task` troca a etiqueta dos usados para `kept` **antes** da transação do DynamoDB. S3 e DynamoDB não são transacionais: etiquetar depois faria uma queda apagar, dias depois, um arquivo que a execução usa; etiquetar antes só pode deixar um arquivo sem uso guardado.
+**O arquivo sem uso vence sozinho.** O envio grava o objeto com a etiqueta `status=pending`, e uma regra de ciclo de vida do S3 apaga o que continua com ela. Ao decidir, o `task` troca a etiqueta dos usados para `kept` **antes** da transação do DynamoDB. S3 e DynamoDB não são transacionais: etiquetar depois faria uma queda apagar, dias depois, um arquivo que a execução usa; etiquetar antes só pode deixar um arquivo sem uso guardado. Os envios que a decisão não usou só voltam a `pending` depois de ela gravar; quando a gravação falha, nada é solto, porque outra decisão pode estar usando o mesmo arquivo.
 
-**O envio é idempotente.** O id do arquivo sai da tarefa, do autor e da `Idempotency-Key`: a repetição devolve o mesmo arquivo, e a mesma chave com outro conteúdo recebe `idempotency_key_reused`. O registro do envio vence em 7 dias, e a tarefa aceita até 50 envios.
+**O envio é idempotente.** O id do arquivo sai da tarefa, do autor e da `Idempotency-Key`: a repetição devolve o mesmo arquivo, e a mesma chave com outro conteúdo recebe `idempotency_key_reused`. O objeto só é gravado quando ainda não existe (`If-None-Match: *`): uma repetição que chega depois da decisão não troca a etiqueta de um arquivo já usado. O registro do envio vence em 7 dias, e a tarefa aceita até 50 envios.
 
 **Permissões**: envia quem pode concluir a tarefa (`tasks:complete` e as regras de decidir). Baixa quem vê a tarefa (`tasks:read`) ou quem acompanha a execução (`executions:read`), que já lê todos os dados dela. Só o arquivo que está na decisão pode ser baixado; o pendente responde `404`.
 
