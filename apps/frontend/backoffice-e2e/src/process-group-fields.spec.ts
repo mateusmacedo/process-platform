@@ -261,7 +261,7 @@ test.describe('grupo de campos: tarefa', () => {
     expect(decidedValues(runs)).toEqual({
       'f-socios': [
         { 's-nome': 'Ana', 's-doc': '111', 's-adm': true },
-        { 's-nome': 'Bia', 's-doc': '222' },
+        { 's-nome': 'Bia', 's-doc': '222', 's-adm': false },
       ],
     });
     await section
