@@ -169,3 +169,13 @@ Plano: [GH-123-traces-outras-apis.md](./GH-123-traces-outras-apis.md). As decis�
 - **Correção dos oito achados desta entrega**: o `ProcessApi` passa a receber o Vert.x pelo construtor, e não por campo (`java:S6813`); os métodos de teste chamados `record` ganham outro nome (`java:S6213`, em quatro classes); e dois ajustes de asserção e de referência de método (`java:S5785` e `java:S1612`).
 - **Opções para o Vert.x nos testes do `ProcessApi`**: 1) uma instância real: cria threads que cada teste precisa fechar; 2) nulo com nome, porque sem trace em andamento o cliente não o usa: mais simples; perde: o teste não prova o caminho com trace, que é do `TracingTest`.
 - **Escolhida**: 2.
+
+### Um merge só com o #139, ou dois (23/12/2026, 15:20)
+
+- **Opções**: 1) um merge só, pelo #137, fechando também as #114 e #115: ganha uma esteira, uns 18 minutos; perde: seis issues de duas milestones num PR, e uma falha segura as duas frentes; 2) dois merges, o #139 primeiro.
+- **Escolhida**: 2. Propus a 1, e a outra frente, dona do #139, preferiu a 2.
+
+### Quando implantar para a conferência final (23/12/2026, 15:25)
+
+- **Opções**: 1) implantar já, a partir da ponta enviada, enquanto a esteira roda: ganha: o tempo da esteira; perde: se a árvore da `main` sair diferente, o que mudou é implantado de novo; 2) esperar o merge: sem repetição; perde: a implantação inteira parada.
+- **Escolhida**: 1. A conferência continua sendo uma só: antes dela, a árvore implantada é comparada com a da `main`.
