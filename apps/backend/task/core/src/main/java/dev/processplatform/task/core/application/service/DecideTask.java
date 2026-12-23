@@ -22,8 +22,6 @@ import dev.processplatform.task.core.domain.model.TaskFile;
 import dev.processplatform.task.core.domain.model.TaskPermission;
 import dev.processplatform.task.core.domain.port.out.Grants;
 import dev.processplatform.task.core.domain.port.out.People;
-import dev.processplatform.task.core.domain.port.out.TaskFileContents;
-import dev.processplatform.task.core.domain.port.out.TaskFiles;
 import dev.processplatform.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
 
@@ -61,15 +59,15 @@ public final class DecideTask {
   private final FieldChecks checks;
 
   public DecideTask(Grants grants, People people, Tasks tasks,
-      TaskFiles files, TaskFileContents contents, Clock clock,
-      ExpressionEngine expressions, FieldChecks checks) {
+      DecisionFiles files, Clock clock, ExpressionEngine expressions,
+      FieldChecks checks) {
     this.checks = Objects.requireNonNull(checks, "checks");
     this.grants = Objects.requireNonNull(grants, "grants");
     this.callers = new Callers(people);
     this.tasks = Objects.requireNonNull(tasks, "tasks");
     this.clock = Objects.requireNonNull(clock, "clock");
     this.expressions = Objects.requireNonNull(expressions, "expressions");
-    this.files = new DecisionFiles(files, contents);
+    this.files = Objects.requireNonNull(files, "files");
   }
 
   public Uni<HumanTask> execute(Command command) {
