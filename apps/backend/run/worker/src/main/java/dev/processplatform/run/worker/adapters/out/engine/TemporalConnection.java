@@ -12,6 +12,7 @@ import io.temporal.client.schedules.ScheduleClientOptions;
 import io.temporal.serviceclient.WorkflowServiceStubs;
 import io.temporal.serviceclient.WorkflowServiceStubsOptions;
 import io.temporal.worker.WorkerFactory;
+import io.temporal.worker.WorkerFactoryOptions;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Produces;
@@ -57,9 +58,10 @@ public class TemporalConnection {
   @Produces
   @ApplicationScoped
   WorkflowClient workflowClient(WorkflowServiceStubs stubs,
-      TemporalSettings settings) {
+      TemporalSettings settings, WorkflowTracing tracing) {
     WorkflowClientOptions options = WorkflowClientOptions.newBuilder()
-        .setNamespace(settings.namespace()).build();
+        .setNamespace(settings.namespace())
+        .setInterceptors(tracing.clientInterceptors()).build();
     return WorkflowClient.newInstance(stubs, options);
   }
 
@@ -70,8 +72,10 @@ public class TemporalConnection {
    */
   @Produces
   @Singleton
-  WorkerFactory workerFactory(WorkflowClient client) {
-    return WorkerFactory.newInstance(client);
+  WorkerFactory workerFactory(WorkflowClient client,
+      WorkflowTracing tracing) {
+    return WorkerFactory.newInstance(client, WorkerFactoryOptions.newBuilder()
+        .setWorkerInterceptors(tracing.workerInterceptors()).build());
   }
 
   @Produces
