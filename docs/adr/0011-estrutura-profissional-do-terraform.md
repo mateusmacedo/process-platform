@@ -36,6 +36,8 @@ Nada disso era exercitado: código que não roda contra nada apodrece. O custo e
 | Mais de uma conta     | Organizations e SCPs                                    |
 | Serviço em produção   | Alarmes e observabilidade                               |
 
+A pilha local de observabilidade (Collector, Tempo e Grafana no Floci) é a exceção ao último gatilho ([ADR 0051](./0051-pilha-local-de-observabilidade.md)): alarmes, retenção e AWS real continuam nele.
+
 O material enterprise removido (módulos, stacks, ambientes, políticas do checkov, plugin Nx e runbook de bootstrap de conta) não foi mantido no repositório: ao implementar um gatilho, refaça-o a partir da tabela acima, com a conta e os ambientes reais em mãos.
 
 Alternativas descartadas:

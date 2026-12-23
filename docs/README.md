@@ -26,6 +26,7 @@ Ponto de partida da documentação do monorepo. Tudo aqui é em PT-BR; o código
 | Documentar uma operação de rotina ou de incidente                            | [Modelo de runbook](./runbooks/TEMPLATE.md)                                                                                                                            |
 | Reprocessar a DLQ, os lotes do Streams e as entregas de webhook que falharam | [Runbook: reprocessar a DLQ e as falhas de lote](./runbooks/reprocessar-dlq-e-falhas-de-lote.md)                                                                       |
 | Entender as integrações e os webhooks de saída                               | [ADR 0048: serviço de integrações](./adr/0048-servico-de-integracoes-webhooks-e-entrada-externa.md) e [README do `integration`](../apps/backend/integration/README.md) |
+| Ver os traces no ambiente local                                              | [Observabilidade local](./guides/observabilidade-local.md) e [ADR 0051](./adr/0051-pilha-local-de-observabilidade.md)                                                  |
 
 ## Estrutura
 
