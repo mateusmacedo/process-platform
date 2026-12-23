@@ -21,6 +21,8 @@ import (
 // o /health do processo que está no ar.
 const healthCommand = "health"
 
+const healthPath = "/health"
+
 // WHY: o orquestrador espera 30 s entre o SIGTERM e o SIGKILL (stopTimeout da
 // task do ECS); a drenagem termina antes disso.
 const drainTimeout = 25 * time.Second
@@ -41,13 +43,22 @@ const (
 // no uso errado da linha de comando.
 func run(ctx context.Context, args []string, lookup lookupFunc, stdout io.Writer) int {
 	if len(args) == 0 {
-		return runWorkerProcess(ctx, lookup, stdout)
+		return start(ctx, lookup, stdout)
 	}
 	if len(args) == 1 && args[0] == healthCommand {
 		return runHealthCheck(ctx, lookup, stdout)
 	}
 	newLogger(stdout, slog.LevelInfo).Error("unknown_command", "command", strings.Join(args, " "))
 	return exitUsage
+}
+
+// start escolhe o modo do processo: a conferência na Lambda, onde o runtime
+// sempre define AWS_LAMBDA_RUNTIME_API, ou o worker do Temporal.
+func start(ctx context.Context, lookup lookupFunc, stdout io.Writer) int {
+	if _, onLambda := lookup("AWS_LAMBDA_RUNTIME_API"); onLambda {
+		return runFunction(ctx, lookup, stdout)
+	}
+	return runWorkerProcess(ctx, lookup, stdout)
 }
 
 func runWorkerProcess(ctx context.Context, lookup lookupFunc, stdout io.Writer) int {
@@ -127,7 +138,7 @@ func shutdownServer(ctx context.Context, server *http.Server) error {
 
 func newHealthServer() *http.Server {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", health)
+	mux.HandleFunc("GET "+healthPath, health)
 	return &http.Server{Handler: mux, ReadHeaderTimeout: readHeaderTimeout}
 }
 
@@ -142,7 +153,7 @@ func runHealthCheck(ctx context.Context, lookup lookupFunc, stdout io.Writer) in
 		logger.Error("health_check_failed", "error", err)
 		return exitError
 	}
-	if err := checkHealth(ctx, "http://127.0.0.1:"+port+"/health"); err != nil {
+	if err := checkHealth(ctx, "http://127.0.0.1:"+port+healthPath); err != nil {
 		logger.Error("health_check_failed", "error", err)
 		return exitError
 	}
@@ -191,6 +202,10 @@ var safeKeys = map[string]bool{
 	"workspaceId":  true,
 	"runId":        true,
 	"activationId": true,
+	"connectionId": true,
+	"personId":     true,
+	"requestId":    true,
+	"result":       true,
 
 	"activity":   true,
 	"effectKey":  true,

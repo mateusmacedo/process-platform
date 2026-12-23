@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"time"
 
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -26,7 +28,8 @@ const (
 	traceFlushTimeout = 3 * time.Second
 )
 
-// tracing instrumenta as atividades; nil é o tracing desligado.
+// tracing instrumenta as atividades e a conferência de campo; nil é o tracing
+// desligado.
 type tracing struct {
 	provider *sdktrace.TracerProvider
 }
@@ -141,4 +144,32 @@ func (h traceHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
 
 func (h traceHandler) WithGroup(name string) slog.Handler {
 	return traceHandler{h.Handler.WithGroup(name)}
+}
+
+// handler continua o trace do task na conferência de campo; o health fica sem
+// span, porque chega a cada poucos segundos.
+func (t *tracing) handler(next http.Handler) http.Handler {
+	if t == nil {
+		return next
+	}
+	return otelhttp.NewHandler(next, serviceName,
+		otelhttp.WithTracerProvider(t.provider),
+		otelhttp.WithPropagators(propagation.TraceContext{}),
+		otelhttp.WithFilter(func(r *http.Request) bool { return r.URL.Path != healthPath }),
+		otelhttp.WithRouteTracking(),
+	)
+}
+
+// serviceTransport repassa o trace a outro serviço da plataforma.
+//
+// WHY: o cliente da API externa e o do provedor de identidade não passam por
+// aqui: quem é de fora não recebe contexto de trace.
+func (t *tracing) serviceTransport() http.RoundTripper {
+	if t == nil {
+		return http.DefaultTransport
+	}
+	return otelhttp.NewTransport(http.DefaultTransport,
+		otelhttp.WithTracerProvider(t.provider),
+		otelhttp.WithPropagators(propagation.TraceContext{}),
+	)
 }

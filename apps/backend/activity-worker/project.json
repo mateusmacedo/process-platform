@@ -64,8 +64,6 @@
       ]
     },
     "build": {
-      "executor": "nx:run-commands",
-      "cache": true,
       "inputs": [
         "{projectRoot}/**/*.go",
         "!{projectRoot}/**/*_test.go",
@@ -76,18 +74,8 @@
         },
         "{workspaceRoot}/packages/contracts/activities/*.json"
       ],
-      "outputs": ["{projectRoot}/.bin"],
-      "metadata": {
-        "description": "Compila o binário estático do worker"
-      },
-      "options": {
-        "cwd": "apps/backend/activity-worker",
-        "command": "go build -trimpath -buildvcs=false -ldflags \"-s -w\" -o .bin/activity-worker ./cmd/activity-worker",
-        "env": {
-          "CGO_ENABLED": "0"
-        }
-      },
       "dependsOn": [
+        "^build",
         {
           "projects": ["contracts"],
           "target": "sync-go"

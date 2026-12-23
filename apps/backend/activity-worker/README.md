@@ -1,6 +1,6 @@
 # activity-worker
 
-Worker de atividades do Temporal em Go, só de container (ECS, EKS ou EC2), sem Lambda e sem `serverless.yml` ([ADR 0008](../../../docs/adr/0008-adapters-de-runtime.md), [ADR 0044](../../../docs/adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)): executa as atividades automáticas do catálogo (`http.request.v1`, `email.send.v1`) na fila `activity-standard`, com o registro de efeitos e as vagas por conexão. O núcleo puro fica em `internal/core` e o entrypoint em `cmd/activity-worker`; a imagem segue o [guia de imagens de container](../../../docs/guides/imagens-de-container.md).
+Worker de atividades do Temporal em Go ([ADR 0008](../../../docs/adr/0008-adapters-de-runtime.md), [ADR 0044](../../../docs/adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)): executa as atividades automáticas do catálogo (`http.request.v1`, `email.send.v1`) na fila `activity-standard`, com o registro de efeitos e as vagas por conexão. O mesmo módulo tem uma entrada HTTP em Lambda, a conferência de um campo do formulário por API ([ADR 0054](../../../docs/adr/0054-conferencia-de-campo-por-api-externa.md)). O núcleo puro fica em `internal/core` e o entrypoint em `cmd/activity-worker`, que atende HTTP quando existe `AWS_LAMBDA_RUNTIME_API` e roda o worker quando não existe; a imagem do worker segue o [guia de imagens de container](../../../docs/guides/imagens-de-container.md).
 
 O worker atende a fila `activity-standard` do Temporal, sem Worker Versioning: cada versão do catálogo do perfil `standard` é uma atividade com o nome `<name>.v<version>`. A falha sai como `ApplicationError` do tipo `ActivityTransient` (repete), `ActivityFailed` (não repete, detalhe `{code, message}`) ou `UncertainEffect` (não repete, detalhe `{message}`); a causa fica só no log da tentativa.
 
@@ -15,19 +15,47 @@ O worker atende a fila `activity-standard` do Temporal, sem Worker Versioning: c
 
 ## Configuração
 
-| Variável                      | Origem (SSM do stage)                    | Uso                                                                                                                                       |
-| ----------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `TEMPORAL_ADDRESS`            | `temporal/frontend/address`              | Servidor do Temporal                                                                                                                      |
-| `TEMPORAL_NAMESPACE`          | `temporal/namespace/name`                | Namespace do Temporal                                                                                                                     |
-| `ACTIVITY_TABLE_NAME`         | `activity-worker/table/name`             | Tabela de efeitos e vagas                                                                                                                 |
-| `CONNECTION_SECRET_PREFIX`    | `process/connections-secret-prefix/name` | Prefixo dos segredos das conexões (`<prefixo><workspaceId>/<connectionId>`)                                                               |
-| `SES_SENDER_ADDRESS`          | `platform/ses/sender-address`            | Remetente fixo da plataforma no `email.send`; o destino da conexão vai no `Reply-To`                                                      |
-| `HTTP_PRIVATE_ALLOWLIST`      | só no local                              | `host:porta` internos que o conector HTTP pode chamar; recusada sem `STAGE=local` e sem `AWS_ENDPOINT_URL` do Floci (loopback ou `floci`) |
-| `STAGE`                       | só no local (`local`)                    | Libera a `HTTP_PRIVATE_ALLOWLIST`                                                                                                         |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | `observability/otlp/endpoint` (opcional) | Collector dos traces; sem ele, o worker sobe sem tracing                                                                                  |
-| `AWS_ENDPOINT_URL`            | só no local                              | O Floci; o SDK da AWS a lê sozinho                                                                                                        |
+| Variável                      | Origem (SSM do stage)                    | Uso                                                                                                                                                             |
+| ----------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TEMPORAL_ADDRESS`            | `temporal/frontend/address`              | Servidor do Temporal                                                                                                                                            |
+| `TEMPORAL_NAMESPACE`          | `temporal/namespace/name`                | Namespace do Temporal                                                                                                                                           |
+| `ACTIVITY_TABLE_NAME`         | `activity-worker/table/name`             | Tabela de efeitos e vagas                                                                                                                                       |
+| `CONNECTION_SECRET_PREFIX`    | `process/connections-secret-prefix/name` | Prefixo dos segredos das conexões (`<prefixo><workspaceId>/<connectionId>`)                                                                                     |
+| `SES_SENDER_ADDRESS`          | `platform/ses/sender-address`            | Remetente fixo da plataforma no `email.send`; o destino da conexão vai no `Reply-To`                                                                            |
+| `HTTP_PRIVATE_ALLOWLIST`      | só no local                              | `host:porta` internos que o conector HTTP pode chamar; recusada sem `STAGE=local` e sem `AWS_ENDPOINT_URL` do Floci (loopback, `floci` ou `localhost.floci.io`) |
+| `STAGE`                       | só no local (`local`)                    | Libera a `HTTP_PRIVATE_ALLOWLIST`                                                                                                                               |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `observability/otlp/endpoint` (opcional) | Collector dos traces; sem ele, o worker sobe sem tracing                                                                                                        |
+| `AWS_ENDPOINT_URL`            | só no local                              | O Floci; o SDK da AWS a lê sozinho                                                                                                                              |
 
 A atividade continua o trace que veio no cabeçalho do Temporal e nunca começa um. Os spans saem sem id nem mensagem de erro, o conector HTTP não manda contexto de trace ao destino, e o log ganha `traceId` e `spanId` quando o trace é amostrado ([ADR 0056](../../../docs/adr/0056-traces-no-temporal.md)).
+
+## Conferência de campo (Lambda)
+
+`POST /v1/workspaces/{workspaceId}/field-checks`, com o token de máquina do `task` e o escopo `process-platform-services/connections.check`:
+
+```json
+{
+  "connectionId": "c1",
+  "path": "/cnpj/v1/{valor}",
+  "value": "12345678000190",
+  "personId": "p1",
+  "purpose": "typing"
+}
+```
+
+| Resposta                                                   | Quando                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `200 {"result": "accepted" \| "refused" \| "unavailable"}` | 2xx aceita; 400, 404, 410 e 422 recusam; o resto, o prazo, o destino bloqueado e o segredo ou a conexão ausentes são indisponível. O valor com `..`, caractere de controle ou, num segmento do caminho, barra solta é recusado sem chamada |
+| `400 invalid_input`                                        | Pedido incompleto, id fora do formato, valor acima de 200 caracteres ou caminho inválido                                                                                                                                                   |
+| `401 unauthenticated`, `403 forbidden`                     | Token inválido; outro client ou sem o escopo                                                                                                                                                                                               |
+| `503 keys_unavailable`                                     | O provedor não entregou as chaves que conferem o token                                                                                                                                                                                     |
+| `429 rate_limited`                                         | 20 conferências por minuto da pessoa, ou a taxa ou as vagas da conexão                                                                                                                                                                     |
+
+O `GET /health` responde 204. A ordem da conferência é: limite da pessoa, leitura da conexão no `process` (com o client de máquina do `activity-worker`), vaga, taxa e chamada `GET` pelo mesmo cliente protegido das atividades, sem seguir redirecionamento e sem ler o corpo. Ao preencher (`typing`), usa o resultado guardado por 5 minutos e só metade das vagas e da taxa (no mínimo 1); ao concluir (`deciding`), sempre chama a API e usa o guardado só se ela falhar. O prazo é de 3 s na API e 7,5 s na função. O log leva workspace, conexão, pessoa (o id interno), resultado, código do passo que falhou e duração, nunca o valor, o endereço nem o segredo; o pedido recusado antes da conferência deixa a linha `field_check_denied`, com o código.
+
+Variáveis da função (o `serverless.yml` as lê do SSM): `OIDC_ISSUER`, `OIDC_URL`, `OAUTH_BASE_URL`, `TASK_CLIENT_ID`, `WORKER_CLIENT_ID`, `WORKER_CLIENT_SECRET_ARN`, `PROCESS_BASE_URL`, `ACTIVITY_TABLE_NAME`, `CONNECTION_SECRET_PREFIX`, `LOG_LEVEL` e, opcional, `OTEL_EXPORTER_OTLP_ENDPOINT`. A URL base é publicada em `activity-worker/api/base-url`. Na tabela do worker, o cache é `CHECK#<workspaceId>#<connectionId>`, com o HMAC-SHA-256 do destino, do caminho e do valor (a chave sai do segredo do client de máquina), e o limite por pessoa é `RATE#PERSON#<personId>`, os dois com TTL. O deploy é `pnpm nx deploy activity-worker`, depois do `process`.
+
+Com o Collector configurado, a conferência continua o trace do `task` e o repassa ao `process`, e nunca à API externa nem ao provedor de identidade ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)).
 
 ## Estrutura
 
@@ -65,7 +93,8 @@ pnpm nx test activity-worker
 # integração com o Floci no ar (DynamoDB e SES em localhost:4566), depois do contracts:sync-go
 (cd apps/backend/activity-worker && go test -race -tags integration ./...)
 pnpm nx lint activity-worker
-pnpm nx build activity-worker              # .bin/activity-worker, binário estático
+pnpm nx build activity-worker              # .bin/bootstrap.zip da Lambda da conferência
+pnpm nx deploy activity-worker             # a conferência na Lambda do Floci
 pnpm nx docker:build activity-worker       # imagem process-platform/activity-worker:<tag>
 pnpm nx docker:run activity-worker         # publica a imagem e aplica o infra-local-services (o worker no ECS do Floci)
 pnpm nx docker:push-floci activity-worker  # publica no ECR do Floci (process-platform-activity-worker)

@@ -39,20 +39,24 @@ func NewRates(client Client, table string) *Rates {
 // WHY: a retentativa interna do SDK, depois de uma escrita que passou, conta
 // a chamada duas vezes; o erro aperta a janela, nunca a abre.
 func (r *Rates) Take(ctx context.Context, claim core.RateClaim) (bool, error) {
+	return r.take(ctx, ratePrefix+claim.WorkspaceID+"#"+claim.ConnectionID, claim.Window, claim.Limit)
+}
+
+func (r *Rates) take(ctx context.Context, partition string, start time.Time, limit int) (bool, error) {
 	ctx, cancel := withTimeout(ctx)
 	defer cancel()
-	window := strconv.FormatInt(claim.Window.Unix(), 10)
+	window := strconv.FormatInt(start.Unix(), 10)
 	_, err := r.client.UpdateItem(ctx, &dynamodb.UpdateItemInput{
 		TableName:                aws.String(r.table),
-		Key:                      key(ratePrefix+claim.WorkspaceID+"#"+claim.ConnectionID, window),
+		Key:                      key(partition, window),
 		UpdateExpression:         aws.String("SET #count = if_not_exists(#count, :zero) + :one, #expiresAt = :expiresAt"),
 		ConditionExpression:      aws.String("attribute_not_exists(" + attrPK + ") OR #count < :limit"),
 		ExpressionAttributeNames: map[string]string{"#count": attrCount, "#expiresAt": attrExpiresAt},
 		ExpressionAttributeValues: map[string]types.AttributeValue{
 			":zero":      numberValue(0),
 			":one":       numberValue(1),
-			":limit":     numberValue(claim.Limit),
-			":expiresAt": epochValue(claim.Window.Add(rateRetention)),
+			":limit":     numberValue(limit),
+			":expiresAt": epochValue(start.Add(rateRetention)),
 		},
 	})
 	if conditionFailed(err) {

@@ -122,7 +122,7 @@ func TestAllowlistFromSoValeNoAmbienteLocal(t *testing.T) {
 }
 
 func TestAllowlistFromAceitaOFlociEmLoopbackOuNaRedeLocal(t *testing.T) {
-	for _, endpoint := range []string{"http://floci:4566", "http://FLOCI:4566", "http://localhost:4566", "http://127.0.0.1:4566", "http://[::1]:4566"} {
+	for _, endpoint := range []string{"http://floci:4566", "http://FLOCI:4566", "http://localhost.floci.io:4566", "http://localhost:4566", "http://127.0.0.1:4566", "http://[::1]:4566"} {
 		t.Run(endpoint, func(t *testing.T) {
 			entries, err := allowlistFrom(env(map[string]string{"STAGE": "local", "AWS_ENDPOINT_URL": endpoint, "HTTP_PRIVATE_ALLOWLIST": "mock-api:8080"}))
 
