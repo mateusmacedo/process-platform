@@ -120,7 +120,7 @@ As regras estão no [ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expresso
 
 ## Parte 3: campos repetíveis ([#114](https://github.com/mateusmacedo/process-platform/issues/114))
 
-Estado: não iniciada | Depende de: #113
+Estado: em andamento desde 23/12/2026 | Depende de: #113
 
 Um grupo de subcampos que se repete em linhas, como a lista de sócios com nome e documento.
 
@@ -138,17 +138,17 @@ Grupo com subcampos, um nível só, com teto de linhas. Grupo dentro de grupo fi
 
 ### Passos da parte 3
 
-- [ ] 12.16 Refazer o levantamento contra a `main`, calcular os tetos e escrever aqui os passos definitivos.
-- [ ] 12.17 Revisão do ADR 0041 (e do gatilho do ADR 0035): formato do valor, tetos, leitura pelas expressões e uso no "para cada".
-- [ ] 12.18 Contratos e núcleo: tipo novo no grafo, validação do rascunho, conformidade e versões antigas.
-- [ ] 12.19 `task` e `run`: conferência por linha e por subcampo, projeção e histórico.
-- [ ] 12.20 Painel: grupo no construtor, linhas na tarefa e na simulação, histórico.
+- [x] 12.16 Levantamento refeito sobre a branch da #113, com os tetos: 50 linhas e 10 subcampos.
+- [x] 12.17 Revisão do ADR 0041, com notas no 0019 e no 0035: formato do valor, tetos, conferência por linha, leitura pelas expressões e os lugares em que o grupo não entra.
+- [ ] 12.18 Contratos e núcleo: `group` e `fields` no `task.dispatched.v1`, linhas no `task.decided.v1`, exemplos e casos de conformidade; `StepField`, a leitura das linhas, o compilador e o documento na `process-graph` e na `process-document`; validação e resumo da versão no `process`. O desenho sem grupo mantém o mesmo resumo, e os históricos gravados continuam passando.
+- [ ] 12.19 `task` e `run`: a API e o consumidor leem os subcampos e conferem cada linha; o interpretador grava as linhas pela chave; projeção, resposta da API e intervenção.
+- [ ] 12.20 Painel: grupo e subcampos no construtor; linhas na tarefa, na intervenção, na simulação e na prévia, com o erro na linha e no subcampo; histórico em linhas.
 - [ ] 12.21 E2E, documentação, conferência no navegador e esteira completa.
 
-### Perguntas em aberto para o 12.16
+### Perguntas do 12.16, respondidas
 
-- Quais tipos um subcampo aceita, e a condição da parte 2 vale dentro da linha?
-- O "para cada" pode iterar sobre um grupo?
+- Subcampo aceita texto, número, data, escolha e caixa. A condição da parte 2 vale para o grupo inteiro, e não dentro da linha.
+- O "para cada" não itera sobre um grupo: o item do contrato é um valor simples.
 
 ## Parte 4: arquivos no formulário ([#115](https://github.com/mateusmacedo/process-platform/issues/115))
 

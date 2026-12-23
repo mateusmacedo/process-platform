@@ -34,4 +34,4 @@ Alternativas que ficaram de fora: um formato próprio de campos (mais simples ag
 
 - **Ganhos**: um só formato de descrição para campos de cartão e mensagens e, adiante, para formulários; a regra de validação mora no backend.
 - **Custos e riscos**: o `board` mantém duas conferências, a do recorte no tipo e a dos valores no cartão. Se o painel passar a validar antes de enviar, com o Ajv, é preciso provar antes que o Ajv e o `networknt` dão o mesmo resultado para o recorte.
-- **Gatilho de revisão**: necessidade de um tipo de campo fora do recorte (lista de valores, pessoa, arquivo, objeto aninhado) ou a adoção de um gerador de formulários por esquema que peça outro formato.
+- **Gatilho de revisão**: necessidade de um tipo de campo fora do recorte (lista de valores, pessoa, arquivo, objeto aninhado; o grupo de linhas do formulário da etapa, do [ADR 0041](./0041-listas-laco-declarado-e-para-cada.md), não passa por aqui, porque o formulário não usa o recorte) ou a adoção de um gerador de formulários por esquema que peça outro formato.
