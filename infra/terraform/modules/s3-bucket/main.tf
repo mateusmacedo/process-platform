@@ -79,8 +79,12 @@ resource "aws_s3_bucket_versioning" "this" {
   }
 }
 
-# NOTE: o objeto atual nunca expira; a versão substituída ou apagada continua
-# recuperável pelo prazo de `noncurrent_version_retention_days`.
+# NOTE: o objeto atual só expira com a etiqueta de `expiring_tag`, quando o env
+# a declara; a versão substituída ou apagada continua recuperável pelo prazo de
+# `noncurrent_version_retention_days`.
+# WHY: num bucket versionado, expirar só cria um marcador de exclusão. A versão
+# que ele esconde sai um dia depois, e não no prazo comum: o serviço marcou o
+# objeto como sem uso.
 resource "aws_s3_bucket_lifecycle_configuration" "this" {
   bucket = aws_s3_bucket.this.id
 
@@ -92,6 +96,30 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
 
     noncurrent_version_expiration {
       noncurrent_days = var.noncurrent_version_retention_days
+    }
+  }
+
+  dynamic "rule" {
+    for_each = var.expiring_tag == null ? [] : [var.expiring_tag]
+
+    content {
+      id     = "expire-tagged-objects"
+      status = "Enabled"
+
+      filter {
+        tag {
+          key   = rule.value.key
+          value = rule.value.value
+        }
+      }
+
+      expiration {
+        days = rule.value.days
+      }
+
+      noncurrent_version_expiration {
+        noncurrent_days = 1
+      }
     }
   }
 

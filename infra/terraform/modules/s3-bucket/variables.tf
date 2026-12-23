@@ -25,6 +25,26 @@ variable "noncurrent_version_retention_days" {
   }
 }
 
+variable "expiring_tag" {
+  description = "Etiqueta dos objetos que expiram sozinhos, e em quantos dias desde a criação; null não expira nenhum objeto atual."
+  type = object({
+    key   = string
+    value = string
+    days  = number
+  })
+  default = null
+
+  validation {
+    condition     = var.expiring_tag == null ? true : var.expiring_tag.days >= 1
+    error_message = "O objeto etiquetado fica pelo menos 1 dia."
+  }
+
+  validation {
+    condition     = var.expiring_tag == null ? true : var.expiring_tag.key != "" && var.expiring_tag.value != ""
+    error_message = "A etiqueta de expiração precisa de chave e valor: sem eles, a regra valeria para o bucket inteiro."
+  }
+}
+
 variable "access_logs_retention_days" {
   description = "Dias de retenção do registro de acesso ao bucket."
   type        = number

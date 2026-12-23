@@ -84,6 +84,46 @@ run "keeps_current_objects_and_expires_old_versions" {
   }
 }
 
+run "expires_only_the_tagged_objects" {
+  command = plan
+
+  variables {
+    expiring_tag = { key = "status", value = "pending", days = 8 }
+  }
+
+  assert {
+    condition = one([
+      for rule in aws_s3_bucket_lifecycle_configuration.this.rule :
+      rule.expiration[0].days if rule.id == "expire-tagged-objects"
+    ]) == 8
+    error_message = "O objeto etiquetado expira no prazo da etiqueta."
+  }
+
+  assert {
+    condition = one([
+      for rule in aws_s3_bucket_lifecycle_configuration.this.rule :
+      "${rule.filter[0].tag[0].key}=${rule.filter[0].tag[0].value}" if rule.id == "expire-tagged-objects"
+    ]) == "status=pending"
+    error_message = "A regra vale só para a etiqueta declarada."
+  }
+
+  assert {
+    condition = one([
+      for rule in aws_s3_bucket_lifecycle_configuration.this.rule :
+      rule.noncurrent_version_expiration[0].noncurrent_days if rule.id == "expire-tagged-objects"
+    ]) == 1
+    error_message = "A versão que o marcador de exclusão esconde sai um dia depois."
+  }
+
+  assert {
+    condition = one([
+      for rule in aws_s3_bucket_lifecycle_configuration.this.rule :
+      length(rule.expiration) if rule.id == "expire-noncurrent-versions"
+    ]) == 0
+    error_message = "O objeto sem a etiqueta continua sem expirar."
+  }
+}
+
 run "disposable_environment" {
   command = plan
 
@@ -115,6 +155,26 @@ run "rejects_name_too_long_for_the_logs_bucket" {
   }
 
   expect_failures = [var.name]
+}
+
+run "rejects_expiring_tag_without_days" {
+  command = plan
+
+  variables {
+    expiring_tag = { key = "status", value = "pending", days = 0 }
+  }
+
+  expect_failures = [var.expiring_tag]
+}
+
+run "rejects_expiring_tag_without_value" {
+  command = plan
+
+  variables {
+    expiring_tag = { key = "status", value = "", days = 8 }
+  }
+
+  expect_failures = [var.expiring_tag]
 }
 
 run "rejects_zero_retention" {

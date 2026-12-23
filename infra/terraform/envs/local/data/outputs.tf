@@ -18,6 +18,11 @@ output "board_attachments_bucket_name" {
   value       = module.board_attachments.name
 }
 
+output "task_files_bucket_name" {
+  description = "Nome do bucket dos arquivos do formulário, do serviço task."
+  value       = module.task_files.name
+}
+
 output "process_table_name" {
   description = "Nome da tabela do serviço process."
   value       = module.process_table.name
