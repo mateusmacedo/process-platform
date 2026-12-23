@@ -58,8 +58,9 @@ Medido em 22/12/2026, com as seis APIs e os dois consumidores implantados a part
 - **Um id só, a operação inteira**: um cartão criado pelo BFF aparece no BFF, no `board`, no `access`, no stream do `board` e na entrada do `integration`. Um evento externo aparece do `integration` até o `board` e de volta.
 - **Nada sensível na linha**: as 1.028 linhas trazem só método, modelo da rota (47 rotas), status e duração.
 - **Custo**: o `process` da `main` e o desta branch, em funções provisórias com sete partidas a frio intercaladas, ficaram em 4,9 s cada; o pedido quente não mudou.
-- **O que não foi provado**: o executável nativo, que nenhum ambiente usa ainda, e o `runtime.go` novo do BFF, porque o env `backoffice` estava em uso por outra entrega. O BFF no ar era o da `main`, que aceita os mesmos ids; o formato novo está nos testes.
-- **Falhas vistas logo depois do deploy**: entre 22:07 e 22:13, e às 22:35, pedidos do painel estouraram o limite de 10 s do BFF. A inferência é a partida a frio de todas as funções com a máquina carregada: a `main` e a branch partem no mesmo tempo, e o smoke do BFF passou inteiro com as funções quentes. A contagem de 5xx por minuto que provaria a causa se perdeu, porque o Floci só guarda os últimos eventos de log.
+- **BFF novo**: o env `backoffice` foi devolvido às 23:25, e o smoke de 00:02 já rodou com o BFF desta branch: o id conhecido e o gerado aparecem nas linhas dele.
+- **O que não foi provado**: o executável nativo, que nenhum ambiente usa ainda.
+- **502 logo depois do deploy**: a partida a frio sob carga passa do limite de 10 s do BFF. Repetido às 23:58 com a carga da máquina em 20, o smoke do BFF teve quatro 502, e cada um coincide com a partida de uma função que levou de 9,8 a 10,6 s. Na rodada seguinte, com as funções quentes, passaram as 69 verificações e nenhuma API respondeu 5xx. A `main` tem o mesmo tempo de partida, então não é efeito desta mudança.
 
 ## Riscos
 

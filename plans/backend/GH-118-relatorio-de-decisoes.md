@@ -102,3 +102,15 @@ Decisões da [correlação dos logs](./GH-118-correlacao-dos-logs.md), na ordem 
 - **Questão**: o `backoffice-e2e` é afetado, e o painel do Floci está montado a partir da worktree de outra entrega.
 - **Opções**: 1) aplicar o env por cima; 2) dispensar o e2e; 3) abrir o PR em rascunho e rodar o e2e quando o env for devolvido.
 - **Escolhida**: 3. **Por quê**: a rule `local-ci-first` não deixa marcar o PR como pronto com item que não rodou, e aplicar por cima estragaria o trabalho da outra entrega. **Fonte**: `pnpm nx show projects --affected --withTarget=e2e`.
+
+### Causa dos 502 depois do deploy (23/12/2026, 00:05)
+
+- **Questão**: a entrada das 22:35 deixou a partida a frio como inferência.
+- **Opções**: 1) manter a inferência; 2) repetir o smoke logo depois de implantar e ler o log antes de ele expirar.
+- **Escolhida**: 2. **Por quê**: o Floci guarda poucos eventos, e só a leitura imediata liga o 502 à função. As linhas de partida do Quarkus (9,8 a 10,6 s) coincidem com os quatro 502, e a rodada quente não teve nenhum 5xx. **Fonte**: logs do BFF, do `access` e do `board` às 23:58.
+
+### BFF desta branch no Floci (22/12/2026, 23:55)
+
+- **Questão**: a prova tinha usado o BFF da `main`, porque o env `backoffice` estava em uso.
+- **Opções**: 1) manter o limite declarado; 2) aplicar o env depois de ele ser devolvido, com o state do checkout principal.
+- **Escolhida**: 2, por `-state`, sem copiar o arquivo. **Por quê**: o e2e exige o painel de qualquer forma, e o state continua num lugar só. **Fonte**: `terraform plan`, que só trocava imagens e a pasta montada.
