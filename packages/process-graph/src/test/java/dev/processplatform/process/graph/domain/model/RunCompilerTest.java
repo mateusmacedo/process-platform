@@ -44,6 +44,19 @@ class RunCompilerTest {
   }
 
   @Test
+  void carriesTheRuleThatShowsAFieldWithoutTheSpacesAround() {
+    Node form = RunGraphs.withFields(task("t"),
+        StepField.of("a", "Nome", "text")
+            .withVisibleWhen(" formulario.tipo == \"PJ\" "),
+        StepField.of("b", "Setor", "text").withVisibleWhen("  "));
+
+    List<StepField> fields = step(around(form), "t").fields();
+
+    assertEquals("formulario.tipo == \"PJ\"", fields.get(0).visibleWhen());
+    assertNull(fields.get(1).visibleWhen());
+  }
+
+  @Test
   void keepsTheListsWithAKnownItemType() {
     Node form = RunGraphs.withFields(task("t"), RunGraphs.list("a", "number"),
         RunGraphs.list("b", "color"), RunGraphs.field("c", StepField.LIST),

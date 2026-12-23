@@ -66,11 +66,15 @@ class RunIncidentsResourceTest extends ResourceTestBase {
 
   /** A aprovação vencida que abriu um incidente. */
   private ProcessRun storeTaskIncident() {
+    return storeTaskIncident(approvalForm());
+  }
+
+  private ProcessRun storeTaskIncident(TaskForm form) {
     ProcessRun stopped = store("r-1", "c-1", 0)
         .project(new InterpreterEffect.IncidentOpened(
             new IncidentId("incident-1"), new ActivationId("token-1"),
             "n-ok", "Aprovar", Incident.Cause.TASK_EXPIRED, Optional.empty(),
-            Optional.of(approvalForm())), bySystem("evt-expired"))
+            Optional.of(form)), bySystem("evt-expired"))
         .state();
     runs.put(WORKSPACE, stopped);
     return stopped;
@@ -115,12 +119,33 @@ class RunIncidentsResourceTest extends ResourceTestBase {
         .body("items[0].fields[0].required", is(true))
         .body("items[0].fields[0].itemType", nullValue())
         .body("items[0].fields[0].options", nullValue())
+        .body("items[0].fields[0].key", nullValue())
+        .body("items[0].fields[0].visibleWhen", nullValue())
         .body("items[0].initialValues.nota", is("rascunho"))
         .body("items[0].cardId", is("c-1"))
         .body("items[0].boardId", is("b-1"))
         .body("items[0].processId", is("p-buy"))
         .body("items[0].processVersion", is(2))
         .body("items[0].processName", is("Compras"));
+  }
+
+  @Test
+  void theFormOfTheIncidentTellsWhichFieldShowsAndWhen() {
+    storeTaskIncident(new TaskForm(TaskForm.StepKind.TASK,
+        TaskForm.Resolution.COMPLETE, List.of(), List.of(),
+        List.of(
+            new TaskForm.FormField("f-1", "Novo",
+                TaskForm.FieldType.CHECKBOX, false, List.of(),
+                Optional.empty(), Optional.of("novo"), Optional.empty()),
+            new TaskForm.FormField("f-2", "Nome", TaskForm.FieldType.TEXT,
+                true, List.of(), Optional.empty(), Optional.of("nome"),
+                Optional.of("formulario.novo"))),
+        Map.of()));
+
+    given().when().get(INCIDENTS).then().statusCode(200)
+        .body("items[0].fields.key", contains("novo", "nome"))
+        .body("items[0].fields[0].visibleWhen", nullValue())
+        .body("items[0].fields[1].visibleWhen", is("formulario.novo"));
   }
 
   @Test

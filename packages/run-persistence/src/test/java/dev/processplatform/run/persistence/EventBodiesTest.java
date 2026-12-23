@@ -125,6 +125,33 @@ class EventBodiesTest {
   }
 
   @Test
+  void writesTheKeyAndTheVisibilityRuleOfTheFieldsThatHaveThem()
+      throws JsonProcessingException {
+    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(
+            new FormField("f-new", "Novo", FieldType.CHECKBOX, false,
+                List.of(), Optional.empty(), Optional.of("novo"),
+                Optional.empty()),
+            new FormField("f-name", "Nome", FieldType.TEXT, true, List.of(),
+                Optional.empty(), Optional.of("nome"),
+                Optional.of("formulario.novo"))),
+        Map.of("f-name", "Papelaria"));
+
+    JsonNode body = JSON.readTree(EventBodies.of(new TaskDispatched(BY_SYSTEM,
+        "r-1.token-1", "token-1", "c-1", "b-1", "p-buy", 2, "register",
+        "Cadastrar", form, Optional.empty(), Optional.empty())));
+
+    assertEquals(JSON.readTree("[{\"id\":\"f-new\",\"label\":\"Novo\","
+        + "\"type\":\"checkbox\",\"required\":false,\"key\":\"novo\"},"
+        + "{\"id\":\"f-name\",\"label\":\"Nome\",\"type\":\"text\","
+        + "\"required\":true,\"key\":\"nome\","
+        + "\"visibleWhen\":\"formulario.novo\"}]"),
+        body.get("fields"));
+    assertEquals("Papelaria", body.at("/initialValues/f-name").asText());
+  }
+
+  @Test
   void writesTheItemOfTheTaskOfAForEach() throws JsonProcessingException {
     for (Object value : List.of("Gráfica Sul", 2.5)) {
       TaskForm form = new TaskForm(StepKind.FOR_EACH, Resolution.COMPLETE,

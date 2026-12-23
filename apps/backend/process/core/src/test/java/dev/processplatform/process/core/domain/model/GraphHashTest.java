@@ -126,6 +126,43 @@ class GraphHashTest {
         + "\"label\":\"F\",\"required\":false,\"type\":\"list\"}");
   }
 
+  /**
+   * O texto e o resumo foram escritos à mão a partir da forma anterior à
+   * regra de exibição: as versões já publicadas continuam com o mesmo resumo.
+   */
+  @Test
+  void aFieldWithoutARuleKeepsTheTextAndTheHashOfBeforeTheRuleExisted() {
+    StepField field = new StepField("f", "F", "text", true, null, "tipo",
+        null);
+
+    for (StepField same : List.of(field, field.withVisibleWhen(" "))) {
+      Graph graph = graph(List.of(node("n", NodeKind.TASK)
+          .with(NodeField.FIELDS, List.of(same))), List.of());
+
+      assertEquals("{\"edges\":[],\"format\":1,\"lanes\":[],\"nodes\":[{"
+          + "\"data\":{\"fields\":[{\"id\":\"f\",\"key\":\"tipo\","
+          + "\"label\":\"F\",\"required\":true,\"type\":\"text\"}]},"
+          + "\"id\":\"n\",\"kind\":\"task\",\"label\":\"n\"}]}",
+          CanonicalGraph.text(graph));
+      assertEquals(
+          "784b2f68399d2475bebc558f2162dbaf8b83b620e1f85bc39c05b09e39e0d2b9",
+          GraphHash.of(graph).value());
+    }
+  }
+
+  @Test
+  void theRuleThatShowsAFieldEntersTheTextAndTheHash() {
+    StepField field = StepField.of("f", "F", "text");
+    Graph without = graph(List.of(node("n", NodeKind.TASK)
+        .with(NodeField.FIELDS, List.of(field))), List.of());
+    Graph with = graph(List.of(node("n", NodeKind.TASK).with(NodeField.FIELDS,
+        List.of(field.withVisibleWhen("has(formulario.tipo)")))), List.of());
+
+    assertContains(CanonicalGraph.text(with), "\"type\":\"text\","
+        + "\"visibleWhen\":\"has(formulario.tipo)\"}");
+    assertNotEquals(GraphHash.of(without), GraphHash.of(with));
+  }
+
   @Test
   void escapesQuotesBackslashesAndControlCharacters() {
     Node node = Node.of("n", NodeKind.TASK,

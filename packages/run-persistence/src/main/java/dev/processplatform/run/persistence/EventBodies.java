@@ -304,6 +304,8 @@ final class EventBodies {
       }
       field.itemType()
           .ifPresent(itemType -> entry.put("itemType", itemType.value()));
+      field.key().ifPresent(key -> entry.put("key", key));
+      field.visibleWhen().ifPresent(rule -> entry.put("visibleWhen", rule));
     }
     initials(body.putObject("initialValues"), form.initialValues());
     form.item().ifPresent(item -> item(body.putObject("item"), item));

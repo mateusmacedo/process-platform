@@ -2,6 +2,7 @@ package dev.processplatform.process.core.domain.model;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 import dev.processplatform.process.graph.domain.model.OfferedStep;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
@@ -17,16 +18,23 @@ record ExpressionFinding(Severity severity, String text) {
 
   private static final String STEPS = ExpressionEngine.STEPS_ROOT;
   private static final String INPUT = ExpressionEngine.INPUT_ROOT;
+  private static final String FORM = ExpressionEngine.FORM_ROOT;
 
   static Optional<ExpressionFinding> of(ExpressionEngine engine,
       String expression, DataContext context) {
-    Check check = engine.check(expression);
+    return of(engine.check(expression),
+        path -> referenceFinding(path, context));
+  }
+
+  /** {@code reference} confere cada dado lido, na ordem da expressão. */
+  static Optional<ExpressionFinding> of(Check check,
+      Function<List<String>, Optional<ExpressionFinding>> reference) {
     if (check instanceof Broken broken) {
       return error(withoutFinalPeriod(broken.message()));
     }
     Optional<ExpressionFinding> warning = Optional.empty();
     for (List<String> path : ((Checked) check).references()) {
-      Optional<ExpressionFinding> finding = referenceFinding(path, context);
+      Optional<ExpressionFinding> finding = reference.apply(path);
       if (finding.isPresent() && finding.get().severity() == Severity.ERROR) {
         return finding;
       }
@@ -45,6 +53,10 @@ record ExpressionFinding(Severity severity, String text) {
     }
     if (INPUT.equals(root)) {
       return inputFinding(path, context);
+    }
+    if (FORM.equals(root)) {
+      return error("\"" + FORM + "\" só existe na regra de exibição de um "
+          + "campo; use " + STEPS + ".<bloco>.<dado>");
     }
     return error("\"" + root + "\" não é um dado conhecido; use " + STEPS
         + ".<bloco>.<dado>");
@@ -88,7 +100,7 @@ record ExpressionFinding(Severity severity, String text) {
     return Optional.empty();
   }
 
-  private static Optional<ExpressionFinding> error(String text) {
+  static Optional<ExpressionFinding> error(String text) {
     return Optional.of(new ExpressionFinding(Severity.ERROR, text));
   }
 

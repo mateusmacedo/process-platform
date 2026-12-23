@@ -6,8 +6,8 @@ import java.util.Objects;
 
 /**
  * A linguagem das expressões do processo (CEL, no dialeto do ADR 0019): a
- * condição de um ramo, o valor inicial de um campo e as entradas e saídas de
- * um subprocesso.
+ * condição de um ramo, o valor inicial de um campo, a regra que mostra um
+ * campo e as entradas e saídas de um subprocesso.
  *
  * <p>
  * NOTE: os valores que uma expressão enxerga são {@link Double} (qualquer
@@ -27,22 +27,74 @@ public interface ExpressionEngine {
   /** Nome, nas expressões, do grupo com as entradas do subprocesso. */
   String INPUT_ROOT = "entrada";
 
+  /**
+   * Nome, na regra que mostra um campo, do grupo com as respostas do mesmo
+   * formulário; não existe nas outras expressões.
+   */
+  String FORM_ROOT = "formulario";
+
+  /**
+   * O teto da regra que mostra um campo, em caracteres e em iterações.
+   *
+   * <p>
+   * INVARIANT: todo adaptador aplica os dois a toda avaliação de
+   * {@link Scope#ofForm}, qualquer que seja o limite dele nas outras
+   * expressões: com tetos diferentes, um serviço mostraria o campo que o
+   * outro oculta.
+   */
+  int MAX_FORM_RULE_LENGTH = 500;
+  int MAX_FORM_RULE_ITERATIONS = 10_000;
+
   Evaluation evaluate(String expression, Scope scope);
 
   Check check(String expression);
 
   /**
+   * Confere a regra que mostra um campo, que aceita menos da linguagem: só o
+   * que o painel e o backend calculam igual (ADR 0019).
+   *
+   * <p>
+   * NOTE: a linguagem sem essa diferença confere a regra como as outras
+   * expressões.
+   */
+  default Check checkFormRule(String rule) {
+    return check(rule);
+  }
+
+  /**
    * Os dados que uma expressão enxerga: as etapas do mesmo nível, pela chave
-   * da etapa, e as entradas do subprocesso.
+   * da etapa, e as entradas do subprocesso; ou, na regra que mostra um campo,
+   * só as respostas do mesmo formulário, pela chave do campo.
+   *
+   * <p>
+   * NOTE: {@code form} é {@code null} fora da regra que mostra um campo, e
+   * vazio no formulário que ainda não tem resposta.
    */
   record Scope(Map<String, Map<String, Object>> steps,
-      Map<String, Object> input) {
+      Map<String, Object> input, Map<String, Object> form) {
 
     public static final Scope EMPTY = new Scope(Map.of(), Map.of());
 
     public Scope {
       steps = Map.copyOf(Objects.requireNonNull(steps, "steps"));
       input = Map.copyOf(Objects.requireNonNull(input, "input"));
+      form = form == null ? null : Map.copyOf(form);
+    }
+
+    /** O escopo das etapas e das entradas, sem formulário. */
+    public Scope(Map<String, Map<String, Object>> steps,
+        Map<String, Object> input) {
+      this(steps, input, null);
+    }
+
+    /** O escopo da regra que mostra um campo: só as respostas dadas. */
+    public static Scope ofForm(Map<String, Object> answers) {
+      return new Scope(Map.of(), Map.of(),
+          Objects.requireNonNull(answers, "answers"));
+    }
+
+    public boolean readsForm() {
+      return form != null;
     }
   }
 

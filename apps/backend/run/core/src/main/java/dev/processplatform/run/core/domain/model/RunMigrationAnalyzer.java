@@ -14,6 +14,7 @@ import dev.processplatform.process.graph.domain.model.Interpreter;
 import dev.processplatform.process.graph.domain.model.InterpreterResult;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
 import dev.processplatform.process.graph.domain.model.RunLevel;
+import dev.processplatform.process.graph.domain.model.RunMigrationData;
 import dev.processplatform.process.graph.domain.model.RunRefusal;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.RunStepData;
@@ -189,9 +190,15 @@ public final class RunMigrationAnalyzer {
             && !entry.getKey().equals(activation.step()));
   }
 
-  private record Remapped(Map<String, RunStepData> data,
+  private record Remapped(Map<String, RunMigrationData.Carried> steps,
       List<String> takenExits, Map<String, Integer> passes,
       List<String> warnings) {
+
+    Map<String, RunStepData> data() {
+      Map<String, RunStepData> data = new TreeMap<>();
+      steps.forEach((target, step) -> data.put(target, step.data()));
+      return data;
+    }
   }
 
   private RunMigrationVerdict migratable(Input input, Activation activation) {
@@ -203,7 +210,8 @@ public final class RunMigrationAnalyzer {
       return new RunMigrationVerdict.NotMigratable(
           List.of(MigrationBlock.TARGET_NOT_RESUMABLE));
     }
-    Optional<MigrationBlock> dataBlock = dataCheck.refusal(input.to(), entry);
+    Optional<MigrationBlock> dataBlock = dataCheck.refusal(input.to(),
+        remapped.steps());
     if (dataBlock.isPresent()) {
       return new RunMigrationVerdict.NotMigratable(List.of(dataBlock.get()));
     }
@@ -233,7 +241,7 @@ public final class RunMigrationAnalyzer {
         new TreeMap<>(), new ArrayList<>());
     StepStates states = input.run().steps().orElse(null);
     if (states != null) {
-      remapData(input, states, remapped.data(), remapped.warnings());
+      remapData(input, states, remapped.steps(), remapped.warnings());
       remapExits(input, states, remapped.takenExits(), remapped.warnings());
       remapPasses(input, states, remapped.passes());
     }
@@ -249,7 +257,7 @@ public final class RunMigrationAnalyzer {
   }
 
   private void remapData(Input input, StepStates states,
-      Map<String, RunStepData> data, List<String> warnings) {
+      Map<String, RunMigrationData.Carried> steps, List<String> warnings) {
     for (Map.Entry<String, StepStates.StepData> entry : states.data()
         .entrySet()) {
       Optional<String> target = mappedAddress(input, entry.getKey());
@@ -259,9 +267,11 @@ public final class RunMigrationAnalyzer {
         continue;
       }
       StepStates.StepData value = entry.getValue();
-      data.put(target.get(), new RunStepData(value.values(),
-          value.exit().orElse(null), value.note().orElse(null),
-          value.inputs()));
+      RunStep origin = input.from().step(entry.getKey()).orElseThrow();
+      steps.put(target.get(),
+          new RunMigrationData.Carried(origin, new RunStepData(value.values(),
+              value.exit().orElse(null), value.note().orElse(null),
+              value.inputs())));
     }
   }
 

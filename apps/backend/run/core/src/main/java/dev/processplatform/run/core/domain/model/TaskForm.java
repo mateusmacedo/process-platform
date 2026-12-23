@@ -164,9 +164,15 @@ public record TaskForm(StepKind kind, Resolution resolution,
    * Um campo da etapa. O rótulo pode ser vazio (a tela mostra "Campo N"), só
    * a lista de opções ({@code choice}) tem opções, e só a lista
    * ({@code list}), e sempre, tem o tipo dos itens.
+   *
+   * <p>
+   * NOTE: {@code visibleWhen} é a regra que mostra o campo (ADR 0019), e
+   * {@code key}, o nome pelo qual as regras do formulário o citam; os dois só
+   * vêm no formulário em que algum campo tem regra.
    */
   public record FormField(String id, String label, FieldType type,
-      boolean required, List<String> options, Optional<ItemType> itemType) {
+      boolean required, List<String> options, Optional<ItemType> itemType,
+      Optional<String> key, Optional<String> visibleWhen) {
 
     public FormField {
       Texts.require(id, "o id do campo");
@@ -182,6 +188,15 @@ public record TaskForm(StepKind kind, Resolution resolution,
         throw new IllegalArgumentException(
             "só o campo de lista, e sempre, tem o tipo dos itens: " + id);
       }
+      key = Texts.optional(key);
+      visibleWhen = Texts.optional(visibleWhen);
+    }
+
+    /** O campo do formulário sem regra de exibição. */
+    public FormField(String id, String label, FieldType type, boolean required,
+        List<String> options, Optional<ItemType> itemType) {
+      this(id, label, type, required, options, itemType, Optional.empty(),
+          Optional.empty());
     }
 
     /** O campo que não é lista, sem tipo dos itens. */

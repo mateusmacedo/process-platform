@@ -151,6 +151,65 @@ class CelExpressionEngineTest {
   }
 
   @Test
+  void theFormRuleReadsTheAnswersAndNothingElse() {
+    Scope form = Scope.ofForm(Map.of("tipo", "PJ", "valor", 1500.0));
+
+    assertEquals(new Evaluated(true), engine.evaluate(
+        "formulario.tipo == \"PJ\" && formulario.valor > 1000", form));
+    assertInstanceOf(NotEvaluated.class,
+        engine.evaluate("!has(etapas.pedido)", form));
+    assertInstanceOf(NotEvaluated.class,
+        engine.evaluate("!has(entrada.limite)", form));
+  }
+
+  @Test
+  void theOtherExpressionsDoNotKnowTheForm() {
+    assertEquals(FailureMessages.NOT_COMPUTED,
+        failureOf("!has(formulario.tipo)"));
+  }
+
+  @Test
+  void listsTheAnswersThatARuleReads() {
+    assertEquals(
+        List.of(List.of("formulario", "tipo"), List.of("formulario", "valor")),
+        referencesOf("has(formulario.tipo) && formulario.valor > 10"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("whatARuleDoesNotAccept")
+  void theFormRuleRefusesWhatThePanelComputesDifferently(String rule,
+      String name) {
+    String message = "A expressão usa \"" + name
+        + "\", que a regra de exibição não aceita.";
+    Scope form = Scope
+        .ofForm(Map.of("valor", 10.0, "itens", List.of(1.0)));
+
+    assertEquals(new Broken(message, 0), engine.checkFormRule(rule));
+    assertEquals(new NotEvaluated(message), engine.evaluate(rule, form));
+    assertInstanceOf(Checked.class, engine.check(rule));
+  }
+
+  static Stream<Arguments> whatARuleDoesNotAccept() {
+    return Stream.of(
+        Arguments.of("string(formulario.valor) == \"10\"", "string"),
+        Arguments.of("double(\"5\") == 5", "double"),
+        Arguments.of("formulario.itens[0] == 1", "[ ]"),
+        Arguments.of("formulario.valor % 2 == 0", "%"),
+        Arguments.of("formulario.itens.exists(i, int(i) == 1)", "int"),
+        Arguments.of("google.protobuf.Duration{} == 1",
+            "google.protobuf.Duration"));
+  }
+
+  @Test
+  void checksTheWritingAndTheLengthOfAFormRule() {
+    assertEquals(new Checked(List.of(List.of("formulario", "itens"))),
+        engine.checkFormRule("formulario.itens.all(i, i > 0)"));
+    assertInstanceOf(Broken.class, engine.checkFormRule("formulario.tipo =="));
+    assertEquals(new Broken("A expressão passa de 500 caracteres.", 0),
+        engine.checkFormRule(" ".repeat(501)));
+  }
+
+  @Test
   void answersTheSameFromManyThreads() {
     List<Evaluation> evaluations = IntStream.range(0, 200).parallel()
         .mapToObj(

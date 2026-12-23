@@ -128,6 +128,7 @@ final class DocumentValueWriter {
     DocumentWriter.putOrRemove(written, "key", field.key());
     DocumentWriter.putOrRemove(written, "initial", field.initial());
     DocumentWriter.putOrRemove(written, "itemType", field.itemType());
+    DocumentWriter.putOrRemove(written, "visibleWhen", field.visibleWhen());
     return written;
   }
 

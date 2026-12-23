@@ -1,0 +1,40 @@
+package dev.processplatform.process.graph.domain.port.out;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Scope;
+
+class ExpressionScopeTest {
+
+  @Test
+  void theScopeOfStepsAndInputsHasNoForm() {
+    Scope scope = new Scope(Map.of("pedido", Map.of("valor", 10.0)),
+        Map.of("limite", 5.0));
+
+    assertFalse(scope.readsForm());
+    assertNull(scope.form());
+    assertFalse(Scope.EMPTY.readsForm());
+  }
+
+  @Test
+  void theScopeOfAFormHasOnlyTheAnswersEvenWithoutAny() {
+    Map<String, Object> answers = new HashMap<>(Map.of("tipo", "PJ"));
+
+    Scope scope = Scope.ofForm(answers);
+    answers.clear();
+
+    assertTrue(scope.readsForm());
+    assertEquals(Map.of("tipo", "PJ"), scope.form());
+    assertEquals(Map.of(), scope.steps());
+    assertEquals(Map.of(), scope.input());
+    assertTrue(Scope.ofForm(answers).readsForm());
+  }
+}

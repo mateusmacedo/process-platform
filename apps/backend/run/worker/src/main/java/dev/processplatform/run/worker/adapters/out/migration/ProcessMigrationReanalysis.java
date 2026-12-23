@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.graph.domain.model.Interpreter;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.run.core.domain.model.MigrationPlan;
 import dev.processplatform.run.core.domain.model.ProcessGraphDataCheck;
 import dev.processplatform.run.core.domain.model.ProcessRun;
@@ -44,8 +45,9 @@ public class ProcessMigrationReanalysis implements MigrationReanalysis {
   private final ProcessVersions versions;
   private final MigrationVersions levels;
   private final RunTimeline timeline;
+  private final ExpressionEngine expressions = new CelExpressionEngine();
   private final RunMigrationAnalyzer analyzer = new RunMigrationAnalyzer(
-      new Interpreter(new CelExpressionEngine()), new ProcessGraphDataCheck());
+      new Interpreter(expressions), new ProcessGraphDataCheck(expressions));
 
   public ProcessMigrationReanalysis(ProcessVersions versions,
       MigrationVersions levels, RunTimeline timeline) {

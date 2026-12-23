@@ -105,7 +105,7 @@ class EngineActivitiesTest {
         List.of(new OptionView("approved", "Aprovado")),
         List.of(new ExceptionView("x", "Desistir", true)),
         List.of(new FieldView("f", "", "choice", true, List.of("A", "B"),
-            null)),
+            null, null, null)),
         Map.of("f", "A"), null, null);
   }
 

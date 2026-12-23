@@ -29,7 +29,7 @@ final class RunActions {
     }
     RunStep step = target.step();
     RunFieldValues.Check check = RunFieldValues.check(step.formFields(),
-        values);
+        values, target.expressions());
     if (!check.ok()) {
       return refused(check.refusal());
     }
@@ -91,7 +91,8 @@ final class RunActions {
     if (rejects(chosen) && cleanNote == null) {
       return refused(RunRefusal.NOTE_REQUIRED);
     }
-    RunFieldValues.Check check = RunFieldValues.check(step.fields(), values);
+    RunFieldValues.Check check = RunFieldValues.check(step.fields(), values,
+        target.expressions());
     if (!check.ok()) {
       return refused(check.refusal());
     }

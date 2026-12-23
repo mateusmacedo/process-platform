@@ -3,6 +3,7 @@ package dev.processplatform.process.cel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import dev.cel.common.CelAbstractSyntaxTree;
 import dev.cel.common.CelException;
@@ -12,6 +13,7 @@ import dev.cel.common.types.CelType;
 import dev.cel.common.types.MapType;
 import dev.cel.common.types.SimpleType;
 import dev.cel.compiler.CelCompiler;
+import dev.cel.compiler.CelCompilerBuilder;
 import dev.cel.compiler.CelCompilerFactory;
 import dev.cel.parser.CelStandardMacro;
 import dev.cel.runtime.CelRuntime;
@@ -22,7 +24,8 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
  * Adaptador do {@link ExpressionEngine} com a biblioteca CEL do Java
  * ({@code dev.cel:cel}), no dialeto do ADR 0019: os grupos {@code etapas} e
  * {@code entrada}, cada inteiro escrito e cada tamanho tratados como decimal,
- * a data como texto e a lista de um campo de lista como lista (ADR 0041).
+ * a data como texto e a lista de um campo de lista como lista (ADR 0041). A
+ * regra que mostra um campo lê só o grupo {@code formulario}.
  *
  * <p>
  * WHY: a versão é a 0.13.1 porque a 0.14 e a 0.15 falham na carga com
@@ -40,22 +43,89 @@ public class CelExpressionEngine implements ExpressionEngine {
 
   private static final CelType DATA_GROUP = MapType.create(SimpleType.STRING,
       SimpleType.DYN);
-  private static final CelExpressionEngine DEFAULT = new CelExpressionEngine(
-      CelOptions.current().build(), 0);
+  private static final Dialect UNLIMITED = Dialect.of(
+      CelOptions.current().build(), 0, false);
+
+  /**
+   * WHY: a regra que mostra um campo tem o próprio dialeto, igual em toda
+   * instância: o teto não depende de quem cria o motor, e os grupos das
+   * etapas e do formulário nunca se misturam numa expressão.
+   *
+   * <p>
+   * NOTE: a biblioteca para uma volta depois do teto, para a contagem saber
+   * que ele passou ({@link LoopCount}).
+   */
+  private static final Dialect FORM_RULE = Dialect.of(
+      CelOptions.current()
+          .comprehensionMaxIterations(MAX_FORM_RULE_ITERATIONS + 1).build(),
+      MAX_FORM_RULE_LENGTH, true);
 
   /** Tamanho máximo da expressão no limite opt-in; sem limite, zero. */
   public static final int MAX_EXPRESSION_LENGTH = 500;
 
-  private final CelCompiler compiler;
-  private final CelRuntime runtime;
-  private final int maxExpressionLength;
+  private final Dialect data;
+
+  /**
+   * O que uma expressão pode ler e até onde ela vai: {@code maxLength} zero
+   * não limita o tamanho, e {@code formRule} é o dialeto da regra que mostra um
+   * campo, com menos funções e as voltas contadas por fora da biblioteca.
+   */
+  private record Dialect(CelCompiler compiler, CelRuntime runtime,
+      int maxLength, boolean formRule) {
+
+    static Dialect of(CelOptions options, int maxLength, boolean formRule) {
+      List<String> roots = formRule
+          ? List.of(FORM_ROOT)
+          : List.of(STEPS_ROOT, INPUT_ROOT);
+      CelCompilerBuilder compiler = CelCompilerFactory
+          .standardCelCompilerBuilder().setOptions(options)
+          .setStandardMacros(CelStandardMacro.STANDARD_MACROS);
+      for (String root : roots) {
+        compiler.addVar(root, DATA_GROUP);
+      }
+      CelRuntime runtime = CelRuntimeFactory.standardCelRuntimeBuilder()
+          .setOptions(options).build();
+      return new Dialect(compiler.build(), runtime, maxLength, formRule);
+    }
+
+    boolean refusesLengthOf(String expression) {
+      return maxLength > 0 && expression.length() > maxLength;
+    }
+
+    CelAbstractSyntaxTree parse(String expression)
+        throws CelValidationException {
+      return compiler.parse(expression).getAst();
+    }
+
+    Optional<String> refusedIn(CelAbstractSyntaxTree parsed) {
+      return formRule
+          ? FormRuleFunctions.refusedIn(parsed)
+          : Optional.empty();
+    }
+
+    Evaluation compute(CelAbstractSyntaxTree parsed,
+        Map<String, Object> variables) throws CelException {
+      CelAbstractSyntaxTree decimal = DecimalSizes
+          .of(DecimalLiterals.of(parsed));
+      CelAbstractSyntaxTree checked = compiler.check(decimal).getAst();
+      CelRuntime.Program program = runtime.createProgram(checked);
+      if (!formRule) {
+        return new Evaluated(plain(program.eval(variables)));
+      }
+      LoopCount loops = LoopCount.of(checked);
+      Object result = program.trace(variables, loops);
+      return loops.passed(MAX_FORM_RULE_ITERATIONS)
+          ? new NotEvaluated(FailureMessages.ITERATION_LIMIT)
+          : new Evaluated(plain(result));
+    }
+  }
 
   /**
    * NOTE: sem limite de iterações, como o {@code process} e o {@code run-worker}
    * já usam. O limite é opt-in pelo construtor com {@code maxIterations}.
    */
   public CelExpressionEngine() {
-    this(DEFAULT.compiler, DEFAULT.runtime, 0);
+    this(UNLIMITED);
   }
 
   /**
@@ -67,83 +137,80 @@ public class CelExpressionEngine implements ExpressionEngine {
    * WHY: a 0.13.1 não tem limite de custo em tempo de execução; o limite de
    * iterações é o único teto que a biblioteca aplica dentro da avaliação. Um
    * prazo de parede fica com quem chama, e ele não interrompe a thread do CEL.
+   *
+   * <p>
+   * NOTE: a regra que mostra um campo não segue este limite, e sim o da porta
+   * ({@link ExpressionEngine#MAX_FORM_RULE_ITERATIONS}).
    */
   public CelExpressionEngine(int maxIterations) {
-    this(CelOptions.current().comprehensionMaxIterations(maxIterations).build(),
-        MAX_EXPRESSION_LENGTH);
+    this(Dialect.of(
+        CelOptions.current().comprehensionMaxIterations(maxIterations).build(),
+        MAX_EXPRESSION_LENGTH, false));
   }
 
-  private CelExpressionEngine(CelOptions options, int maxExpressionLength) {
-    this(buildCompiler(options), buildRuntime(options), maxExpressionLength);
-  }
-
-  private CelExpressionEngine(CelCompiler compiler, CelRuntime runtime,
-      int maxExpressionLength) {
-    this.compiler = compiler;
-    this.runtime = runtime;
-    this.maxExpressionLength = maxExpressionLength;
-  }
-
-  private static CelCompiler buildCompiler(CelOptions options) {
-    return CelCompilerFactory.standardCelCompilerBuilder().setOptions(options)
-        .setStandardMacros(CelStandardMacro.STANDARD_MACROS)
-        .addVar(STEPS_ROOT, DATA_GROUP).addVar(INPUT_ROOT, DATA_GROUP).build();
-  }
-
-  private static CelRuntime buildRuntime(CelOptions options) {
-    return CelRuntimeFactory.standardCelRuntimeBuilder().setOptions(options)
-        .build();
+  private CelExpressionEngine(Dialect data) {
+    this.data = data;
   }
 
   @Override
   public Evaluation evaluate(String expression, Scope scope) {
-    if (tooLong(expression)) {
-      return new NotEvaluated(FailureMessages.tooLong(maxExpressionLength));
+    Dialect dialect = scope.readsForm() ? FORM_RULE : data;
+    if (dialect.refusesLengthOf(expression)) {
+      return new NotEvaluated(FailureMessages.tooLong(dialect.maxLength()));
     }
     CelAbstractSyntaxTree parsed;
     try {
-      parsed = parse(expression);
+      parsed = dialect.parse(expression);
     } catch (CelValidationException e) {
       return new NotEvaluated(FailureMessages.badlyWritten(columnOf(e)));
     }
-    return run(parsed, scope);
+    Optional<String> refused = dialect.refusedIn(parsed);
+    if (refused.isPresent()) {
+      return new NotEvaluated(FailureMessages.outsideFormRule(refused.get()));
+    }
+    return run(dialect, parsed, scope);
   }
 
   @Override
   public Check check(String expression) {
-    if (tooLong(expression)) {
-      return new Broken(FailureMessages.tooLong(maxExpressionLength), 0);
+    return check(data, expression);
+  }
+
+  @Override
+  public Check checkFormRule(String rule) {
+    return check(FORM_RULE, rule);
+  }
+
+  private static Check check(Dialect dialect, String expression) {
+    if (dialect.refusesLengthOf(expression)) {
+      return new Broken(FailureMessages.tooLong(dialect.maxLength()), 0);
     }
     try {
-      return new Checked(DataReferences.of(parse(expression)));
+      CelAbstractSyntaxTree parsed = dialect.parse(expression);
+      Optional<String> refused = dialect.refusedIn(parsed);
+      if (refused.isPresent()) {
+        return new Broken(FailureMessages.outsideFormRule(refused.get()), 0);
+      }
+      return new Checked(DataReferences.of(parsed));
     } catch (CelValidationException e) {
       int column = columnOf(e);
       return new Broken(FailureMessages.badlyWritten(column), column);
     }
   }
 
-  private boolean tooLong(String expression) {
-    return maxExpressionLength > 0 && expression.length() > maxExpressionLength;
-  }
-
-  private Evaluation run(CelAbstractSyntaxTree parsed, Scope scope) {
+  private static Evaluation run(Dialect dialect, CelAbstractSyntaxTree parsed,
+      Scope scope) {
     try {
-      CelAbstractSyntaxTree decimal = DecimalSizes
-          .of(DecimalLiterals.of(parsed));
-      CelAbstractSyntaxTree checked = compiler.check(decimal).getAst();
-      Object result = runtime.createProgram(checked).eval(variables(scope));
-      return new Evaluated(plain(result));
+      return dialect.compute(parsed, variables(scope));
     } catch (CelException e) {
       return new NotEvaluated(FailureMessages.notComputed(e));
     }
   }
 
-  private CelAbstractSyntaxTree parse(String expression)
-      throws CelValidationException {
-    return compiler.parse(expression).getAst();
-  }
-
   private static Map<String, Object> variables(Scope scope) {
+    if (scope.readsForm()) {
+      return Map.of(FORM_ROOT, scope.form());
+    }
     return Map.of(STEPS_ROOT, scope.steps(), INPUT_ROOT, scope.input());
   }
 

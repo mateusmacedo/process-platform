@@ -3,8 +3,6 @@ package dev.processplatform.process.cel;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -16,7 +14,6 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Broken;
@@ -29,14 +26,13 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Scope;
 
 /**
  * Roda os casos de conformidade do dialeto contra o {@code
- * CelExpressionEngine}; o painel não avalia CEL. O arquivo vem de {@code
- * packages/contracts}, copiado para o classpath de teste pelo {@code
- * build.gradle}. Uma lista do arquivo vira {@link List}.
+ * CelExpressionEngine}; o painel só avalia a regra que mostra um campo, com
+ * os casos do {@link FormVisibilityConformanceTest}.
  */
 class CelExpressionEngineConformanceTest {
 
-  private static final String CASES_FILE = "/conformance/expression-cases.json";
-  private static final JsonNode CASES = readCases();
+  private static final JsonNode CASES = ConformanceCases
+      .read("expression-cases.json");
   private static final Scope SCOPE = scopeOf(CASES.get("scope"));
 
   private final ExpressionEngine engine = new CelExpressionEngine();
@@ -112,9 +108,7 @@ class CelExpressionEngineConformanceTest {
   private static List<List<String>> referencesOf(JsonNode references) {
     List<List<String>> paths = new ArrayList<>();
     for (JsonNode reference : references) {
-      List<String> path = new ArrayList<>();
-      reference.forEach(name -> path.add(name.asText()));
-      paths.add(path);
+      paths.add(ConformanceCases.textsOf(reference));
     }
     return paths;
   }
@@ -122,38 +116,9 @@ class CelExpressionEngineConformanceTest {
   private static Scope scopeOf(JsonNode scope) {
     Map<String, Map<String, Object>> steps = new HashMap<>();
     scope.get(ExpressionEngine.STEPS_ROOT).properties()
-        .forEach(step -> steps.put(step.getKey(), valuesOf(step.getValue())));
-    return new Scope(steps, valuesOf(scope.get(ExpressionEngine.INPUT_ROOT)));
-  }
-
-  private static Map<String, Object> valuesOf(JsonNode values) {
-    Map<String, Object> data = new HashMap<>();
-    values.properties()
-        .forEach(field -> data.put(field.getKey(), valueOf(field.getValue())));
-    return data;
-  }
-
-  private static Object valueOf(JsonNode value) {
-    if (value.isArray()) {
-      List<Object> items = new ArrayList<>();
-      value.forEach(item -> items.add(valueOf(item)));
-      return items;
-    }
-    if (value.isNumber()) {
-      return value.doubleValue();
-    }
-    if (value.isBoolean()) {
-      return value.booleanValue();
-    }
-    return value.textValue();
-  }
-
-  private static JsonNode readCases() {
-    try (InputStream file = CelExpressionEngineConformanceTest.class
-        .getResourceAsStream(CASES_FILE)) {
-      return new ObjectMapper().readTree(file);
-    } catch (IOException e) {
-      throw new IllegalStateException(e);
-    }
+        .forEach(step -> steps.put(step.getKey(),
+            ConformanceCases.valuesOf(step.getValue())));
+    return new Scope(steps, ConformanceCases
+        .valuesOf(scope.get(ExpressionEngine.INPUT_ROOT)));
   }
 }

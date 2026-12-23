@@ -35,6 +35,16 @@ class GraphDocumentTest {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
+  private static final String WITH_RULE = """
+      {"version":2,"lanes":[],
+       "graph":{"nodes":[
+        {"id":"h","type":"human-task","position":{"x":0,"y":0},
+         "data":{"label":"Revisar","fields":[{"id":"f1","label":"CNPJ",
+          "type":"text","required":true,
+          "visibleWhen":"formulario.tipo == \\"PJ\\""}]}}],
+        "edges":[]}}
+      """;
+
   private static final String DOCUMENT = """
       {"version":2,"extra":"fica",
        "lanes":[{"id":"l1","name":"Compras","width":320}],
@@ -127,6 +137,45 @@ class GraphDocumentTest {
     ObjectNode written = document.toJson(document.graph());
 
     assertEquals(original, written);
+  }
+
+  @Test
+  void readsAndWritesTheRuleThatShowsAField() throws Exception {
+    JsonNode original = JSON.readTree(WITH_RULE);
+    GraphDocument document = GraphDocument.read(original);
+
+    StepField field = fieldOf(document.graph());
+
+    assertEquals("formulario.tipo == \"PJ\"", field.visibleWhen());
+    assertEquals(original, document.toJson(document.graph()));
+  }
+
+  @Test
+  void writesTheRuleOnlyOnTheFieldThatHasOne() throws Exception {
+    GraphDocument document = GraphDocument.read(JSON.readTree(WITH_RULE));
+    Node node = document.graph().node("h").orElseThrow();
+    StepField cleared = fieldOf(document.graph()).withVisibleWhen(" ");
+    Graph changed = Graph.of(List.of(node.with(NodeField.FIELDS,
+        List.of(cleared, cleared.withVisibleWhen("true")))), List.of());
+
+    JsonNode fields = document.toJson(changed)
+        .at("/graph/nodes/0/data/fields");
+
+    assertFalse(fields.get(0).has("visibleWhen"));
+    assertEquals("true", fields.get(1).get("visibleWhen").asText());
+  }
+
+  @Test
+  void refusesARuleThatIsNotAText() throws Exception {
+    ObjectNode wrong = (ObjectNode) JSON.readTree(WITH_RULE);
+    ((ObjectNode) wrong.at("/graph/nodes/0/data/fields/0"))
+        .put("visibleWhen", true);
+
+    assertThrows(InvalidDocument.class, () -> GraphDocument.read(wrong));
+  }
+
+  private static StepField fieldOf(Graph graph) {
+    return graph.node("h").orElseThrow().data().fields().get(0);
   }
 
   @Test

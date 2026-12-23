@@ -20,11 +20,19 @@ final class FakeExpressions implements ExpressionEngine {
   private static final Pattern QUOTED = Pattern.compile("\"[^\"]*\"");
   private static final Pattern PATH = Pattern
       .compile("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*");
+  private static final String REFUSED_IN_A_FORM_RULE = "string(";
   private static final Set<String> LITERALS = Set.of("true", "false", "null");
 
   @Override
   public Evaluation evaluate(String expression, Scope scope) {
     return new NotEvaluated("O falso não calcula.");
+  }
+
+  @Override
+  public Check checkFormRule(String rule) {
+    return rule.contains(REFUSED_IN_A_FORM_RULE)
+        ? new Broken("A regra não aceita a conversão.", 0)
+        : check(rule);
   }
 
   @Override

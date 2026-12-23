@@ -56,14 +56,16 @@ public record SimulationOpenStepResponse(String token, String step,
 
   /**
    * Um campo a preencher; {@code options} só existe na lista de opções
-   * ({@code choice}), e {@code itemType}, o tipo dos itens, só na lista
-   * ({@code list}).
+   * ({@code choice}), {@code itemType}, o tipo dos itens, só na lista
+   * ({@code list}), e {@code visibleWhen}, a regra que mostra o campo, só no
+   * campo que tem uma. A regra lê as respostas pela {@code key} de cada campo.
    */
   @JsonInclude(JsonInclude.Include.NON_NULL)
   public record Field(String id, String label, String type, boolean required,
       String key, List<String> options,
       @Schema(enumeration = {
-          "text", "number", "date"}) String itemType) {
+          "text", "number", "date"}) String itemType,
+      String visibleWhen) {
   }
 
   public record Span(long amount, String unit) {
@@ -111,6 +113,7 @@ public record SimulationOpenStepResponse(String token, String step,
 
   private static Field field(StepField field) {
     return new Field(field.id(), field.label(), field.type(),
-        field.required(), field.key(), field.options(), field.itemType());
+        field.required(), field.key(), field.options(), field.itemType(),
+        field.visibleWhen());
   }
 }

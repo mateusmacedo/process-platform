@@ -75,10 +75,28 @@ class IncidentItemsTest {
         Optional.of("Conferir o contrato"));
   }
 
+  /** O formulário em que um campo só aparece pela regra. */
+  private static TaskForm conditionalForm() {
+    return new TaskForm(TaskForm.StepKind.TASK, TaskForm.Resolution.COMPLETE,
+        List.of(), List.of(),
+        List.of(
+            new TaskForm.FormField("f-1", "Novo", TaskForm.FieldType.CHECKBOX,
+                false, List.of(), Optional.empty(), Optional.of("novo"),
+                Optional.empty()),
+            new TaskForm.FormField("f-2", "Nome", TaskForm.FieldType.TEXT,
+                true, List.of(), Optional.empty(), Optional.of("nome"),
+                Optional.of("formulario.novo"))),
+        Map.of());
+  }
+
   private static Incident openTask() {
+    return openTask(form());
+  }
+
+  private static Incident openTask(TaskForm form) {
     return new Incident(TASK, new ActivationId("token-1"), "approve",
         "Aprovar", Incident.Cause.TASK_EXPIRED, Incident.State.OPEN, OPENED,
-        Optional.empty(), Optional.of(form()), Optional.empty());
+        Optional.empty(), Optional.of(form), Optional.empty());
   }
 
   private static Incident closedTask() {
@@ -149,6 +167,20 @@ class IncidentItemsTest {
     assertEquals("Compras", item.get("processName").s());
     assertEquals("hash-evt-1", dynamo.puts().get(2).item()
         .get("requestHash").s());
+  }
+
+  @Test
+  void keepsTheKeyAndTheVisibilityRuleOnlyInTheFormThatHasThem() {
+    Incident conditional = openTask(conditionalForm());
+    ProcessRun run = withIncidents(Lifecycle.ACTIVE, Optional.empty(),
+        conditional);
+
+    assertEquals(List.of(conditional),
+        RunItem.toRun(RunItem.of(WORKSPACE, run, STORED)).incidents());
+    String plain = RunItem.of(WORKSPACE, withIncidents(Lifecycle.ACTIVE,
+        Optional.empty(), openTask()), STORED).toString();
+    assertFalse(plain.contains("visibleWhen"));
+    assertFalse(plain.contains("\"key\""));
   }
 
   @Test

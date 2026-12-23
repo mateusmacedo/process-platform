@@ -1,10 +1,15 @@
 package dev.processplatform.process.graph.domain.model;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * Confere os dados que uma execução migrada leva contra a versão de destino:
@@ -32,31 +37,151 @@ public final class RunMigrationData {
     }
   }
 
+  /** Uma etapa levada: como ela é na versão de origem e o que deixou. */
+  public record Carried(RunStep origin, RunStepData data) {
+
+    public Carried {
+      Objects.requireNonNull(origin, "origin");
+      Objects.requireNonNull(data, "data");
+    }
+  }
+
+  /** Os nomes dos campos recusados de uma etapa, sem repetição. */
+  private record Findings(Set<String> invalid, Set<String> missing) {
+  }
+
   private RunMigrationData() {
   }
 
   /**
    * Os problemas dos dados levados. Etapa levada que não existe no destino
-   * não entra aqui: quem mapeia os nós já a descartou com aviso.
+   * não entra aqui: quem mapeia os nós já a descartou com aviso. O campo que
+   * a regra dele oculta no destino não é conferido nem cobrado. No "para
+   * cada", cada item é conferido como um formulário, e o campo sai uma vez no
+   * problema, seja qual for o número de itens.
+   *
+   * <p>
+   * NOTE: a conferência usa os campos desenhados, e não os do formulário da
+   * execução filha ({@link RunStep#formFields()}): a saída calculada da filha
+   * pode ser número ou verdadeiro ou falso, e aqueles campos são de texto.
    */
   public static List<Problem> check(RunLevel target,
-      Map<String, RunStepData> carried) {
+      Map<String, Carried> carried, ExpressionEngine expressions) {
     Objects.requireNonNull(target, "target");
     List<Problem> problems = new ArrayList<>();
-    for (Map.Entry<String, RunStepData> entry : carried.entrySet()) {
+    for (Map.Entry<String, Carried> entry : carried.entrySet()) {
       Optional<RunStep> step = target.step(entry.getKey());
       if (step.isEmpty()) {
         continue;
       }
-      RunFieldValues.Check check = RunFieldValues.check(
-          step.get().formFields(), entry.getValue().values());
-      if (!check.invalid().isEmpty()) {
-        problems.add(new Problem(entry.getKey(), INVALID, check.invalid()));
-      }
-      if (!check.missing().isEmpty()) {
-        problems.add(new Problem(entry.getKey(), MISSING, check.missing()));
-      }
+      RunStep origin = entry.getValue().origin();
+      Map<String, Object> values = entry.getValue().data().values();
+      Findings found = findingsOf(step.get(), values, expressions);
+      boolean unanswered = endedWithoutForm(origin, values, expressions);
+      problems.addAll(problemsOf(entry.getKey(), found.invalid(),
+          unanswered ? Set.of() : found.missing()));
     }
     return List.copyOf(problems);
+  }
+
+  /**
+   * A etapa terminou sem ninguém preencher o formulário dela: falta um campo
+   * que a própria versão de origem exige.
+   *
+   * <p>
+   * WHY: o prazo vencido e a resolução de um incidente seguem sem os valores;
+   * cobrá-los na migração prenderia a execução até numa versão igual.
+   */
+  private static boolean endedWithoutForm(RunStep origin,
+      Map<String, Object> values, ExpressionEngine expressions) {
+    return !findingsOf(origin, values, expressions).missing().isEmpty();
+  }
+
+  private static Findings findingsOf(RunStep step, Map<String, Object> values,
+      ExpressionEngine expressions) {
+    Findings found = new Findings(new LinkedHashSet<>(),
+        new LinkedHashSet<>());
+    for (Map<String, Object> form : formsOf(step, values)) {
+      RunFieldValues.Check check = RunFieldValues.check(step.fields(), form,
+          expressions);
+      found.invalid().addAll(check.invalid());
+      found.missing().addAll(check.missing());
+    }
+    return found;
+  }
+
+  /** Os formulários que a etapa levou: um ou, no "para cada", um por item. */
+  private static List<Map<String, Object>> formsOf(RunStep step,
+      Map<String, Object> values) {
+    if (!step.isForEach()) {
+      return List.of(answersOf(step, values));
+    }
+    List<Map<String, Object>> items = new ArrayList<>();
+    int count = itemCount(values);
+    for (int index = 0; index < count; index++) {
+      items.add(answersOf(step, itemOf(values, index)));
+    }
+    return items;
+  }
+
+  /**
+   * Os valores pelo id do campo.
+   *
+   * <p>
+   * WHY: a execução guarda os valores pela chave do campo, e a leitura do
+   * formulário os procura pelo id.
+   */
+  private static Map<String, Object> answersOf(RunStep step,
+      Map<String, Object> values) {
+    Map<String, Object> answers = new LinkedHashMap<>();
+    for (StepField field : step.fields()) {
+      Object value = values.get(RunFieldValues.keyOf(field));
+      if (value != null) {
+        answers.put(field.id(), value);
+      }
+    }
+    return answers;
+  }
+
+  /**
+   * Quantos itens o "para cada" concluiu, por todos os valores levados: o
+   * campo que saiu do desenho ainda diz quantos eram.
+   *
+   * <p>
+   * NOTE: sem nenhum valor não há item a conferir, porque a execução guarda
+   * do mesmo jeito a coleção vazia e a que ninguém preencheu.
+   */
+  private static int itemCount(Map<String, Object> values) {
+    int count = 0;
+    for (Object value : values.values()) {
+      count = Math.max(count,
+          value instanceof List<?> column ? column.size() : 1);
+    }
+    return count;
+  }
+
+  /** O que não é lista vale para todos os itens. */
+  private static Map<String, Object> itemOf(Map<String, Object> values,
+      int index) {
+    Map<String, Object> item = new LinkedHashMap<>();
+    values.forEach((key, value) -> item.put(key,
+        value instanceof List<?> column ? valueAt(column, index) : value));
+    return item;
+  }
+
+  private static Object valueAt(List<?> column, int index) {
+    return index < column.size() ? column.get(index) : null;
+  }
+
+  private static List<Problem> problemsOf(String step, Set<String> invalid,
+      Set<String> missing) {
+    List<Problem> problems = new ArrayList<>();
+    if (!invalid.isEmpty()) {
+      problems.add(new Problem(step, INVALID, List.copyOf(invalid)));
+    }
+    if (!missing.isEmpty()) {
+      problems.add(new Problem(step, MISSING, List.copyOf(missing)));
+    }
+    return problems;
   }
 }

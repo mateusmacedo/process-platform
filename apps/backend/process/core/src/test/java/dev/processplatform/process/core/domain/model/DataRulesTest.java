@@ -272,6 +272,19 @@ class DataRulesTest {
         + "use etapas.<bloco>.<dado>."));
   }
 
+  @Test
+  void checksTheRuleThatShowsAFieldOnlyWhereAPersonFillsTheForm() {
+    List<StepField> fields = List.of(StepField.of("f", "Nome", "text")
+        .withVisibleWhen("formulario.nada"));
+    Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.FIELDS,
+        fields);
+    Node event = node("w", NodeKind.WAIT_EVENT).with(NodeField.FIELDS,
+        fields);
+
+    assertEquals(List.of("field-visibility:h:f"),
+        keys(rules.of(flow(human, event), null)));
+  }
+
   private static Node automatic(List<Branch> branches, String defaultBranch) {
     Node decision = node("d", NodeKind.DECISION)
         .with(NodeField.AUTOMATIC, true).with(NodeField.BRANCHES, branches);

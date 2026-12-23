@@ -27,7 +27,7 @@ class InterpreterChildRunsTest {
       "Pagamento", 3);
 
   /** O subprocesso "sp" chama a versão e declara a entrada e a saída. */
-  private static Node called() {
+  static Node called() {
     Graph copy = around(task("inner"));
     return RunGraphs.subprocess("sp", copy).with(NodeField.CALLED, CALLED)
         .with(NodeField.DATA_INPUTS,

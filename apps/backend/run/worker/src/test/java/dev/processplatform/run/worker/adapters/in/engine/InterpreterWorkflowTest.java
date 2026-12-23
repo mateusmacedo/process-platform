@@ -87,7 +87,7 @@ class InterpreterWorkflowTest {
       assertEquals("task", opened.form().kind());
       assertEquals("complete", opened.form().resolution());
       assertEquals(List.of(new FieldView("f", "Campo f", "text", true,
-          List.of(), null)), opened.form().fields());
+          List.of(), null, null, null)), opened.form().fields());
     }
   }
 

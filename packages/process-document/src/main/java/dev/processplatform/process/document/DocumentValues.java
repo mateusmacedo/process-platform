@@ -24,6 +24,7 @@ final class DocumentValues {
   private static final String LAST_DAY_OF_MONTH = "last";
   private static final String LABEL = "label";
   private static final String ITEM_TYPE = "itemType";
+  private static final String VISIBLE_WHEN = "visibleWhen";
 
   private DocumentValues() {
   }
@@ -100,7 +101,8 @@ final class DocumentValues {
         options(field.get("options"), path.member("options")).orElse(null),
         path.member("key").optionalText(field.get("key")),
         path.member("initial").optionalText(field.get("initial")),
-        path.member(ITEM_TYPE).optionalText(field.get(ITEM_TYPE)));
+        path.member(ITEM_TYPE).optionalText(field.get(ITEM_TYPE)),
+        path.member(VISIBLE_WHEN).optionalText(field.get(VISIBLE_WHEN)));
   }
 
   /**

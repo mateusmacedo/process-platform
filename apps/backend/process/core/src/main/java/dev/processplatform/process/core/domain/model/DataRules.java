@@ -46,6 +46,7 @@ final class DataRules {
 
   private final ExpressionEngine expressions;
   private final ActivityTypes activities;
+  private final FieldVisibilityRules visibility;
 
   /** Sem catálogo de atividades. */
   DataRules(ExpressionEngine expressions) {
@@ -55,6 +56,7 @@ final class DataRules {
   DataRules(ExpressionEngine expressions, ActivityTypes activities) {
     this.expressions = Objects.requireNonNull(expressions, "expressions");
     this.activities = Objects.requireNonNull(activities, "activities");
+    this.visibility = new FieldVisibilityRules(expressions);
   }
 
   /** {@code owner} é o subprocesso dono do canvas, ou {@code null}. */
@@ -173,8 +175,9 @@ final class DataRules {
   }
 
   /**
-   * As chaves e os valores iniciais dos campos a preencher desenhados; o
-   * bloco que executa a atividade não os usa, e o editor não os mostra.
+   * As chaves, os valores iniciais e as regras de exibição dos campos a
+   * preencher desenhados; o bloco que executa a atividade não os usa, e o
+   * editor não os mostra.
    */
   private List<ValidationIssue> drawnFieldIssues(Node node,
       DataContext context) {
@@ -183,6 +186,7 @@ final class DataRules {
     }
     List<ValidationIssue> issues = new ArrayList<>(fieldKeyIssues(node));
     issues.addAll(initialIssues(node, context));
+    issues.addAll(visibility.of(node));
     return issues;
   }
 

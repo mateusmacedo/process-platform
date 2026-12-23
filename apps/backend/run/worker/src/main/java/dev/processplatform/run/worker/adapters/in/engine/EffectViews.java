@@ -221,16 +221,32 @@ final class EffectViews {
       exceptions.add(new ExceptionView(boundary.id(),
           nameOr(boundary.name(), boundary.id()), boundary.interrupting()));
     }
-    List<FieldView> fields = new ArrayList<>();
-    for (StepField field : open.fields()) {
-      fields.add(new FieldView(field.id(), field.label(), field.type(),
-          field.required(), optionsOf(field), field.itemType()));
-    }
     RunOpenStep.Item item = open.item();
     return new FormView(open.kind().value(),
         open.resolution().name().toLowerCase(Locale.ROOT), choices,
-        exceptions, fields, open.initialValues(),
+        exceptions, fieldsOf(open.fields()), open.initialValues(),
         item == null ? null : new ItemView(item.index(), item.value()), null);
+  }
+
+  /**
+   * Os campos do formulário, com a chave de cada um só quando algum tem regra
+   * de exibição (ADR 0019).
+   *
+   * <p>
+   * WHY: toda versão compilada dá chave aos campos; levá-la sempre mudaria o
+   * evento do formulário sem regra e o hash da projeção que uma execução já
+   * aberta pede de novo.
+   */
+  private static List<FieldView> fieldsOf(List<StepField> fields) {
+    boolean conditional = fields.stream()
+        .anyMatch(StepField::hasVisibilityRule);
+    List<FieldView> views = new ArrayList<>();
+    for (StepField field : fields) {
+      views.add(new FieldView(field.id(), field.label(), field.type(),
+          field.required(), optionsOf(field), field.itemType(),
+          conditional ? field.key() : null, field.visibleWhen()));
+    }
+    return views;
   }
 
   private static List<String> optionsOf(StepField field) {

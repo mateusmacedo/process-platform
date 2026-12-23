@@ -54,6 +54,15 @@ final class MigrationTestGraphs {
         new StepField("q", "Campo q", "number", true, null, null, null))));
   }
 
+  /** O mesmo formulário com um texto obrigatório que só aparece pela regra. */
+  static Graph conditionalForm() {
+    return line(task("t1").with(NodeField.FIELDS, List.of(
+        new StepField("q", "Campo q", "number", true, null, "quantidade",
+            null),
+        new StepField("m", "Motivo", "text", true, null, "motivo", null)
+            .withVisibleWhen("formulario.quantidade > 10"))));
+  }
+
   /** Início, um temporizador de duas horas, Fim. */
   static Graph timer() {
     return line(Node.of("t1", NodeKind.TIMER, "Espera")

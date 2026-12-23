@@ -194,6 +194,7 @@ public final class CanonicalGraph {
     }
     members.put("required", String.valueOf(field.required()));
     members.put("type", string(field.type()));
+    putText(members, "visibleWhen", field.visibleWhen());
     return object(members);
   }
 
