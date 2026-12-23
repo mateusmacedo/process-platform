@@ -39,6 +39,8 @@ custom:
 # cross-compile: o executável tem a arquitetura da máquina do build.
 # NOTE: os parâmetros dos contratos da plataforma (L1) e dos dados (L2) não têm
 # valor padrão: o deploy falha se eles ainda não estiverem no SSM.
+# NOTE: o endereço do Collector é opcional (ADR 0052): sem o parâmetro, a
+# variável fica vazia e o SDK do OpenTelemetry nasce desligado.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
@@ -60,6 +62,7 @@ provider:
     ACCESS_JWT_TOKEN_USE: access
     ACCESS_OIDC_URL: ${param:oidcUrl}
     ACCESS_OIDC_USERINFO_URL: ${param:userInfoUrl}
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:${self:custom.ssm}/observability/otlp/endpoint, ''}
   iam:
     role:
       statements:
