@@ -92,3 +92,8 @@ loki_lines() {
   loki_get "query_range?limit=5000&query=$(jq -rn --arg q "${query}" '$q | @uri')" |
     jq -r '.data.result[].values[][1]'
 }
+
+prometheus_get() {
+  local path="$1"
+  grafana_get "${floci_alb_url}/api/datasources/proxy/uid/prometheus/api/v1/${path}"
+}

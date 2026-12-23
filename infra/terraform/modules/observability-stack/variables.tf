@@ -35,10 +35,11 @@ variable "service_discovery_namespace" {
 variable "images" {
   description = "Imagens dos componentes, no ECR."
   type = object({
-    collector = string
-    tempo     = string
-    loki      = string
-    grafana   = string
+    collector  = string
+    tempo      = string
+    loki       = string
+    prometheus = string
+    grafana    = string
   })
 }
 
@@ -113,6 +114,12 @@ variable "loki_memory" {
   default     = 256
 }
 
+variable "prometheus_memory" {
+  description = "Teto do container do Prometheus, em MiB."
+  type        = number
+  default     = 256
+}
+
 variable "log_group_prefixes" {
   description = "Grupos de log que o Collector lê, um prefixo por nome curto. Cada entrada vira um receiver."
   type        = map(string)
@@ -131,7 +138,7 @@ variable "log_group_prefixes" {
   validation {
     condition = alltrue([
       for prefix in values(var.log_group_prefixes) : !anytrue([
-        for component in ["otel-collector", "tempo", "loki", "grafana"] :
+        for component in ["otel-collector", "tempo", "loki", "prometheus", "grafana"] :
         startswith("/ecs/${component}", prefix) || startswith(prefix, "/ecs/${component}")
       ])
     ])

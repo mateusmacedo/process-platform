@@ -57,6 +57,16 @@ variable "loki_image" {
   }
 }
 
+variable "prometheus_image" {
+  description = "Imagem oficial do Prometheus, fixada por <imagem>:<tag>@sha256:<digest>; a tarefa usa o espelho dela no ECR do Floci, com a mesma tag."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z0-9./_-]+:[A-Za-z0-9._-]+@sha256:[a-f0-9]{64}$", var.prometheus_image))
+    error_message = "Use <imagem>:<tag>@sha256:<digest>."
+  }
+}
+
 variable "grafana_image" {
   description = "Imagem oficial do Grafana, fixada por <imagem>:<tag>@sha256:<digest>; a tarefa usa o espelho dela no ECR do Floci, com a mesma tag."
   type        = string

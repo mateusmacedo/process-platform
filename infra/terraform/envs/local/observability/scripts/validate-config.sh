@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Valida a configuração do Collector e a do Loki com as imagens fixadas e passa
-# o trace e o log de teste pelo Collector, sempre em containers descartáveis e sem
+# Valida a configuração do Collector, a do Loki e a do Prometheus com as imagens
+# fixadas e passa o trace e o log de teste pelo Collector, sempre em containers descartáveis e sem
 # rede. Não precisa do Floci.
 set -euo pipefail
 
@@ -21,6 +21,7 @@ pinned_image() {
 
 image="$(pinned_image collector_image)"
 loki_image="$(pinned_image loki_image)"
+prometheus_image="$(pinned_image prometheus_image)"
 
 work_dir="$(mktemp -d)"
 trap 'trash "${work_dir}" 2>/dev/null || true' EXIT
@@ -31,11 +32,15 @@ printf 'templatefile("%s", { region = "us-east-1", sources = { lambda = "/aws/la
   "${module_dir}/config/log-sources.yaml.tftpl" |
   terraform -chdir="${work_dir}" console | sed '1{/^<<EOT$/d}; ${/^EOT$/d}' >"${work_dir}/log-sources.yaml"
 chmod 755 "${work_dir}"
-chmod 644 "${work_dir}/log-sources.yaml"
+printf 'templatefile("%s", { scrape_targets = { tempo = "tempo:3200", loki = "loki:3100" } })\n' \
+  "${module_dir}/config/prometheus.yaml.tftpl" |
+  terraform -chdir="${work_dir}" console | sed '1{/^<<EOT$/d}; ${/^EOT$/d}' >"${work_dir}/prometheus.yaml"
+chmod 644 "${work_dir}/log-sources.yaml" "${work_dir}/prometheus.yaml"
 
 docker run --rm --network none \
   -e TEMPO_OTLP_ENDPOINT=http://127.0.0.1:1 \
   -e LOKI_OTLP_ENDPOINT=http://127.0.0.1:1 \
+  -e PROMETHEUS_OTLP_ENDPOINT=http://127.0.0.1:1 \
   -v "${module_dir}/config/collector.yaml:/etc/collector.yaml:ro" \
   -v "${work_dir}/log-sources.yaml:/etc/log-sources.yaml:ro" \
   "${image}" validate --config=/etc/collector.yaml --config=/etc/log-sources.yaml
@@ -46,5 +51,11 @@ docker run --rm --network none \
   "${loki_image}" -config.file=/etc/loki.yaml -verify-config
 echo "ok     configuração do Loki válida"
 
+docker run --rm --network none --entrypoint /bin/promtool \
+  -v "${work_dir}/prometheus.yaml:/etc/prometheus.yaml:ro" \
+  "${prometheus_image}" check config /etc/prometheus.yaml
+echo "ok     configuração do Prometheus válida"
+
 bash "${module_dir}/scripts/test-redaction.sh" "${image}"
 bash "${module_dir}/scripts/test-log-redaction.sh" "${image}"
+bash "${module_dir}/scripts/test-span-metrics.sh" "${image}" "${prometheus_image}"

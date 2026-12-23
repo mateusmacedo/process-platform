@@ -1,0 +1,31 @@
+# Recebe por OTLP as medidas derivadas dos spans e as do Collector, e coleta o
+# estado do Tempo e do Loki (ADR 0051).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+otlp:
+  translation_strategy: UnderscoreEscapingWithSuffixes
+  promote_resource_attributes: [service.name]
+
+storage:
+  tsdb:
+    # NOTE: a entrega por OTLP vem em lotes e pode chegar fora de ordem.
+    out_of_order_time_window: 10m
+  exemplars:
+    max_exemplars: 10000
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+%{ for name, target in scrape_targets ~}
+  - job_name: ${name}
+    static_configs:
+      - targets: ["${target}"]
+    # NOTE: do componente só interessa o `up`; as séries dele são descartadas.
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: .*
+        action: drop
+%{ endfor ~}

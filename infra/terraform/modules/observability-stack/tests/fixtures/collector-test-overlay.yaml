@@ -13,4 +13,5 @@ service:
   pipelines:
     traces:
       receivers: [otlp_json_file]
+    traces/tempo:
       exporters: [debug]

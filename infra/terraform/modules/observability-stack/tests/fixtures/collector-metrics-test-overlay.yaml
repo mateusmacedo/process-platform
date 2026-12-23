@@ -1,0 +1,16 @@
+# Só para o teste das medidas: lê o trace de um arquivo e escreve o ramo do
+# Tempo no stderr, que assim conta os envios como o exportador da pilha. A pilha nunca usa este arquivo.
+receivers:
+  otlp_json_file:
+    include: [/fixtures/trace.json]
+    start_at: beginning
+
+exporters:
+  debug: {}
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp_json_file]
+    traces/tempo:
+      exporters: [debug]

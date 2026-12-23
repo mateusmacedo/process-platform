@@ -1,0 +1,296 @@
+{
+  "uid": "servico",
+  "title": "Serviço",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "label": "Serviço",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "query": {
+          "query": "label_values(traces_span_metrics_calls_total, service_name)",
+          "refId": "A"
+        }
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Logs do serviço",
+      "url": "/grafana/d/logs?var-service=${service}",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "title": "Todos os serviços",
+      "url": "/grafana/d/servicos",
+      "keepTime": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Rotas no período",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (http_request_method, http_route) (max_over_time(traces_span_metrics_calls_total{service_name=\"$service\"}[$__range]) - min_over_time(traces_span_metrics_calls_total{service_name=\"$service\"}[$__range]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (http_request_method, http_route) (max_over_time(traces_span_metrics_calls_total{service_name=\"$service\",http_response_status_class=\"4xx\"}[$__range]) - min_over_time(traces_span_metrics_calls_total{service_name=\"$service\",http_response_status_class=\"4xx\"}[$__range]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (http_request_method, http_route) (max_over_time(traces_span_metrics_calls_total{service_name=\"$service\",http_response_status_class=\"5xx\"}[$__range]) - min_over_time(traces_span_metrics_calls_total{service_name=\"$service\",http_response_status_class=\"5xx\"}[$__range]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "D",
+          "expr": "histogram_quantile(0.50, sum by (http_request_method, http_route, le) (max_over_time(traces_span_metrics_duration_seconds_bucket{service_name=\"$service\"}[$__range]) - (traces_span_metrics_duration_seconds_bucket{service_name=\"$service\"} offset $__range or max_over_time(traces_span_metrics_duration_seconds_bucket{service_name=\"$service\"}[$__range]) * 0)))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "E",
+          "expr": "histogram_quantile(0.95, sum by (http_request_method, http_route, le) (max_over_time(traces_span_metrics_duration_seconds_bucket{service_name=\"$service\"}[$__range]) - (traces_span_metrics_duration_seconds_bucket{service_name=\"$service\"} offset $__range or max_over_time(traces_span_metrics_duration_seconds_bucket{service_name=\"$service\"}[$__range]) * 0)))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "F",
+          "expr": "histogram_quantile(0.99, sum by (http_request_method, http_route, le) (max_over_time(traces_span_metrics_duration_seconds_bucket{service_name=\"$service\"}[$__range]) - (traces_span_metrics_duration_seconds_bucket{service_name=\"$service\"} offset $__range or max_over_time(traces_span_metrics_duration_seconds_bucket{service_name=\"$service\"}[$__range]) * 0)))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "format": "table",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p50"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p99"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "Pedidos",
+              "Value #B": "Erros 4xx",
+              "Value #C": "Erros 5xx",
+              "Value #D": "p50",
+              "Value #E": "p95",
+              "Value #F": "p99",
+              "http_request_method": "Método",
+              "http_route": "Rota"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Pedidos por segundo, por rota",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (http_request_method, http_route) (rate(traces_span_metrics_calls_total{service_name=\"$service\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "range": true,
+          "legendFormat": "{{http_request_method}} {{http_route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Erros por segundo, por classe",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (http_response_status_class) (rate(traces_span_metrics_calls_total{service_name=\"$service\",http_response_status_class=~\"4xx|5xx\"}[$__rate_interval]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "range": true,
+          "legendFormat": "{{http_response_status_class}}",
+          "exemplar": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "p95 por rota",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (http_request_method, http_route, le) (rate(traces_span_metrics_duration_seconds_bucket{service_name=\"$service\"}[$__rate_interval])))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "range": true,
+          "legendFormat": "{{http_request_method}} {{http_route}}",
+          "exemplar": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

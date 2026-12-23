@@ -22,6 +22,8 @@ locals {
     "tempo/ecr-repository/arn",
     "loki/ecr-repository/url",
     "loki/ecr-repository/arn",
+    "prometheus/ecr-repository/url",
+    "prometheus/ecr-repository/arn",
     "grafana/ecr-repository/url",
     "grafana/ecr-repository/arn",
   ])
@@ -64,6 +66,7 @@ locals {
     "otel-collector" = var.collector_image
     "tempo"          = var.tempo_image
     "loki"           = var.loki_image
+    "prometheus"     = var.prometheus_image
     "grafana"        = var.grafana_image
   }
 
@@ -89,10 +92,11 @@ module "observability" {
   listener_arn       = local.contract["platform/alb/https-listener-arn"]
 
   images = {
-    collector = local.mirrored["otel-collector"]
-    tempo     = local.mirrored["tempo"]
-    loki      = local.mirrored["loki"]
-    grafana   = local.mirrored["grafana"]
+    collector  = local.mirrored["otel-collector"]
+    tempo      = local.mirrored["tempo"]
+    loki       = local.mirrored["loki"]
+    prometheus = local.mirrored["prometheus"]
+    grafana    = local.mirrored["grafana"]
   }
   ecr_repository_arns = [for name in keys(local.images) : local.contract["${name}/ecr-repository/arn"]]
 

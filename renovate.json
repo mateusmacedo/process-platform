@@ -94,7 +94,7 @@
     },
     {
       "customType": "regex",
-      "description": "Imagens oficiais espelhadas no ECR do Floci, fixadas por tag e digest nos envs temporal (o Temporal), backoffice (o Node do painel em desenvolvimento) e observability (Collector, Tempo, Loki e Grafana), cada uma marcada com `# renovate:` na linha de cima.",
+      "description": "Imagens oficiais espelhadas no ECR do Floci, fixadas por tag e digest nos envs temporal (o Temporal), backoffice (o Node do painel em desenvolvimento) e observability (Collector, Tempo, Loki, Prometheus e Grafana), cada uma marcada com `# renovate:` na linha de cima.",
       "managerFilePatterns": [
         "/^infra/terraform/envs/local/temporal/images\\.auto\\.tfvars$/",
         "/^infra/terraform/envs/local/backoffice/images\\.auto\\.tfvars$/",
