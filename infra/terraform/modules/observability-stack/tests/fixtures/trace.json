@@ -1,0 +1,171 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": { "stringValue": "smoke-observabilidade" }
+          },
+          {
+            "key": "process.command_line",
+            "value": { "stringValue": "MARCA-RECURSO" }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "smoke",
+            "attributes": [
+              { "key": "escopo", "value": { "stringValue": "MARCA-ESCOPO" } }
+            ]
+          },
+          "spans": [
+            {
+              "traceId": "__TRACE_ID__",
+              "spanId": "aaaaaaaaaaaaaaaa",
+              "name": "GET /v1/workspaces/MARCA-ID-NO-NOME/boards",
+              "kind": 2,
+              "startTimeUnixNano": "__START_NANOS__",
+              "endTimeUnixNano": "__END_NANOS__",
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": { "stringValue": "GET" }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/v1/workspaces/{workspaceId}/boards"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": { "intValue": "500" }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/v1/workspaces/MARCA-ID-DE-CAMINHO/boards"
+                  }
+                },
+                {
+                  "key": "url.query",
+                  "value": { "stringValue": "busca=MARCA-QUERY" }
+                },
+                {
+                  "key": "url.full",
+                  "value": {
+                    "stringValue": "http://api/v1/workspaces/MARCA-ID-DE-CAMINHO/boards?busca=MARCA-QUERY"
+                  }
+                },
+                {
+                  "key": "http.request.header.authorization",
+                  "value": { "stringValue": "Bearer MARCA-TOKEN" }
+                },
+                {
+                  "key": "http.request.body",
+                  "value": { "stringValue": "MARCA-CORPO" }
+                },
+                {
+                  "key": "messaging.message.id",
+                  "value": { "stringValue": "MARCA-ID-DE-MENSAGEM" }
+                }
+              ],
+              "traceState": "chave=MARCA-TRACESTATE",
+              "status": { "code": 2, "message": "MARCA-STATUS" },
+              "events": [
+                {
+                  "timeUnixNano": "__START_NANOS__",
+                  "name": "exception",
+                  "attributes": [
+                    {
+                      "key": "exception.type",
+                      "value": {
+                        "stringValue": "java.lang.IllegalStateException"
+                      }
+                    },
+                    {
+                      "key": "exception.message",
+                      "value": { "stringValue": "MARCA-MENSAGEM-DE-EXCECAO" }
+                    },
+                    {
+                      "key": "exception.stacktrace",
+                      "value": { "stringValue": "MARCA-STACKTRACE" }
+                    }
+                  ]
+                },
+                {
+                  "timeUnixNano": "__START_NANOS__",
+                  "name": "MARCA-NOME-DE-EVENTO",
+                  "attributes": [
+                    {
+                      "key": "detalhe",
+                      "value": { "stringValue": "MARCA-DETALHE-DE-EVENTO" }
+                    }
+                  ]
+                }
+              ],
+              "links": [
+                { "traceId": "__TRACE_ID__", "spanId": "dddddddddddddddd" }
+              ]
+            },
+            {
+              "traceId": "__TRACE_ID__",
+              "spanId": "bbbbbbbbbbbbbbbb",
+              "name": "GET /q/health",
+              "kind": 2,
+              "startTimeUnixNano": "__START_NANOS__",
+              "endTimeUnixNano": "__END_NANOS__",
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": { "stringValue": "GET" }
+                },
+                {
+                  "key": "http.route",
+                  "value": { "stringValue": "/q/health/ready" }
+                }
+              ]
+            },
+            {
+              "traceId": "__TRACE_ID__",
+              "spanId": "cccccccccccccccc",
+              "name": "GET",
+              "kind": 2,
+              "startTimeUnixNano": "__START_NANOS__",
+              "endTimeUnixNano": "__END_NANOS__",
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": { "stringValue": "GET" }
+                },
+                {
+                  "key": "url.full",
+                  "value": {
+                    "stringValue": "http://board/v1/workspaces/11111111-2222-3333-4444-555555555555/changes?since=MARCA-CURSOR"
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "__TRACE_ID__",
+              "spanId": "eeeeeeeeeeeeeeee",
+              "name": "ler 11111111-2222-3333-4444-555555555555/42?x=MARCA-NOME-SEM-HTTP",
+              "kind": 2,
+              "startTimeUnixNano": "__START_NANOS__",
+              "endTimeUnixNano": "__END_NANOS__",
+              "attributes": [
+                {
+                  "key": "sql.statement",
+                  "value": { "stringValue": "MARCA-SQL" }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

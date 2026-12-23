@@ -1,0 +1,152 @@
+{
+  "name": "infra-local-observability",
+  "$schema": "../../../../../node_modules/nx/schemas/project-schema.json",
+  "projectType": "application",
+  "sourceRoot": "infra/terraform/envs/local/observability",
+  "tags": ["scope:infra", "type:tool"],
+  "implicitDependencies": ["infra-local-platform"],
+  "namedInputs": {
+    "terraform": [
+      "{projectRoot}/*.tf",
+      "{projectRoot}/*.tfvars",
+      "{projectRoot}/.terraform.lock.hcl",
+      "{workspaceRoot}/infra/terraform/modules/observability-stack/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/observability-stack/config/*.yaml",
+      "{workspaceRoot}/infra/terraform/modules/service-route/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/ssm-contract/*.tf",
+      {
+        "runtime": "terraform version -json"
+      }
+    ],
+    "terraformModuleTests": [
+      "{workspaceRoot}/infra/terraform/modules/observability-stack/*.tf",
+      "{workspaceRoot}/infra/terraform/modules/observability-stack/config/*.yaml",
+      "{workspaceRoot}/infra/terraform/modules/observability-stack/.terraform.lock.hcl",
+      "{workspaceRoot}/infra/terraform/modules/observability-stack/tests/*.tftest.hcl",
+      "{workspaceRoot}/infra/terraform/modules/service-route/*.tf",
+      {
+        "runtime": "terraform version -json"
+      }
+    ]
+  },
+  "targets": {
+    "init": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-observability"
+        },
+        "command": "terraform init -input=false"
+      }
+    },
+    "fmt": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["terraform"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "terraform fmt -check -recursive . ../../../modules/observability-stack"
+      }
+    },
+    "validate": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["terraform"],
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-observability"
+        },
+        "command": "terraform validate"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "terraform",
+        "{workspaceRoot}/.tflint.hcl",
+        {
+          "runtime": "tflint --version"
+        }
+      ],
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-observability"
+        },
+        "command": "tflint --config=../../../../../.tflint.hcl"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["terraformModuleTests"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "command": "export TF_DATA_DIR=../../../../tmp/terraform/infra-local-observability-module; terraform -chdir=../../../modules/observability-stack init -backend=false -input=false -lockfile=readonly && terraform -chdir=../../../modules/observability-stack test"
+      }
+    },
+    "plan": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-observability"
+        },
+        "command": "terraform plan -input=false"
+      }
+    },
+    "apply": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["init", "images:push-floci"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-observability"
+        },
+        "command": "terraform apply -input=false -auto-approve"
+      }
+    },
+    "destroy": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["init"],
+      "options": {
+        "cwd": "{projectRoot}",
+        "env": {
+          "TF_DATA_DIR": "../../../../../tmp/terraform/infra-local-observability"
+        },
+        "command": "terraform destroy -input=false -auto-approve"
+      }
+    },
+    "images:push-floci": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash infra/terraform/envs/local/observability/scripts/push-images-floci.sh"
+      }
+    },
+    "smoke": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash infra/terraform/envs/local/observability/scripts/smoke.sh"
+      }
+    },
+    "validate-config": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "bash infra/terraform/envs/local/observability/scripts/validate-config.sh"
+      }
+    }
+  }
+}

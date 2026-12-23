@@ -1,0 +1,16 @@
+# Só para o teste da lista de atributos: lê o trace de um arquivo e escreve o
+# resultado no stderr. A pilha nunca usa este arquivo.
+receivers:
+  otlp_json_file:
+    include: [/fixtures/trace.json]
+    start_at: beginning
+
+exporters:
+  debug:
+    verbosity: detailed
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp_json_file]
+      exporters: [debug]

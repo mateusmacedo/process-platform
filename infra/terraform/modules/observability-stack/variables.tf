@@ -1,0 +1,130 @@
+variable "cluster_arn" {
+  description = "Cluster ECS que recebe os três serviços."
+  type        = string
+}
+
+variable "vpc_id" {
+  description = "VPC do target group do Grafana."
+  type        = string
+}
+
+variable "subnet_ids" {
+  description = "Subnets das tarefas."
+  type        = list(string)
+}
+
+variable "security_group_ids" {
+  description = "Security groups das tarefas."
+  type        = list(string)
+}
+
+variable "assign_public_ip" {
+  description = "IP público nas tarefas (subnets públicas do ambiente local)."
+  type        = bool
+  default     = false
+}
+
+variable "service_discovery_namespace" {
+  description = "Namespace do Cloud Map onde cada componente se registra."
+  type = object({
+    id   = string
+    name = string
+  })
+}
+
+variable "images" {
+  description = "Imagens dos componentes, no ECR."
+  type = object({
+    collector = string
+    tempo     = string
+    grafana   = string
+  })
+}
+
+variable "ecr_repository_arns" {
+  description = "ARNs dos repositórios das três imagens, para a role de execução."
+  type        = list(string)
+}
+
+variable "listener_arn" {
+  description = "Listener HTTPS do ALB que recebe a regra do Grafana."
+  type        = string
+}
+
+variable "grafana_route_priority" {
+  description = "Prioridade da rota do Grafana no listener (a regra de caminho usa a seguinte), fora das faixas dos serviços."
+  type        = number
+  default     = 1000
+}
+
+variable "grafana_root_url" {
+  description = "Endereço do Grafana no navegador, com o sub-path."
+  type        = string
+
+  validation {
+    condition     = endswith(var.grafana_root_url, "/grafana/")
+    error_message = "O endereço termina em /grafana/, o sub-path da rota."
+  }
+}
+
+variable "trace_sampling_percentage" {
+  description = "Percentual dos traces que o Collector mantém."
+  type        = number
+  default     = 100
+
+  validation {
+    condition     = var.trace_sampling_percentage >= 0 && var.trace_sampling_percentage <= 100
+    error_message = "O percentual fica entre 0 e 100."
+  }
+}
+
+# WHY: o limite do processador fica abaixo do teto do container, para o
+# Collector recusar dado antes de o kernel encerrar o processo.
+variable "collector_memory" {
+  description = "Teto do container do Collector e limites do memory_limiter, em MiB."
+  type = object({
+    container = number
+    limit     = number
+    spike     = number
+  })
+  default = {
+    container = 256
+    limit     = 180
+    spike     = 40
+  }
+
+  validation {
+    condition     = var.collector_memory.limit < var.collector_memory.container && var.collector_memory.spike < var.collector_memory.limit
+    error_message = "spike < limit < container."
+  }
+}
+
+variable "tempo_memory" {
+  description = "Teto do container do Tempo, em MiB."
+  type        = number
+  default     = 512
+}
+
+# NOTE: o Grafana chega a 444 MiB nos primeiros minutos (prova da #117).
+variable "grafana_memory" {
+  description = "Teto do container do Grafana, em MiB."
+  type        = number
+  default     = 512
+
+  validation {
+    condition     = contains([512, 1024, 2048], var.grafana_memory)
+    error_message = "Com 256 de CPU, o Fargate aceita 512, 1024 ou 2048 MiB; abaixo de 512, o Grafana não tem folga para partir."
+  }
+}
+
+variable "log_retention_days" {
+  description = "Retenção dos log groups, em dias."
+  type        = number
+  default     = 7
+}
+
+variable "tags" {
+  description = "Tags adicionais."
+  type        = map(string)
+  default     = {}
+}

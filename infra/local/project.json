@@ -105,6 +105,7 @@
         "cwd": "{workspaceRoot}",
         "parallel": false,
         "commands": [
+          "pnpm nx run infra-local-observability:destroy",
           "pnpm nx run infra-local-backoffice:destroy",
           "pnpm nx run infra-local-services:destroy",
           "pnpm nx run infra-local-temporal:destroy",
