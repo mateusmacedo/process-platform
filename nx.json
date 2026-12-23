@@ -139,6 +139,22 @@
         "ultracache": { "mode": "off" }
       }
     ],
+    "quarkusGenerateAppModel": [
+      {
+        "filter": { "executor": "@nx/gradle:gradle" },
+        "cache": false,
+        "outputs": [],
+        "ultracache": { "mode": "off" }
+      }
+    ],
+    "quarkusGenerateTestAppModel": [
+      {
+        "filter": { "executor": "@nx/gradle:gradle" },
+        "cache": false,
+        "outputs": [],
+        "ultracache": { "mode": "off" }
+      }
+    ],
     "quarkusGenerateCode": [
       {
         "filter": { "executor": "@nx/gradle:gradle" },
