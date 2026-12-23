@@ -31,6 +31,24 @@ pnpm nx deploy backoffice-bff
 pnpm nx run infra-local-backoffice:apply
 ```
 
+### Seguir as mensagens pelo link
+
+Cada publicador e consumidor abre um trace próprio, ligado por link ao de quem gravou o fato ([ADR 0055](../adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)). O clique direto só existe na volta, do consumidor para a origem. Para ir da origem (o pedido de mover um cartão, por exemplo) aos consumidores, pegue o id do trace dela e consulte:
+
+```text
+{ link:traceID = "<id do trace de origem>" }
+```
+
+Os spans têm o nome `publish <tipo>`, `process <tipo>` ou `process webhook delivery`. Geram trace os cinco consumidores; o endereço é lido no deploy de cada um:
+
+```bash
+pnpm nx deploy access-consumer
+pnpm nx deploy board-consumer
+pnpm nx deploy integration-consumer
+pnpm nx deploy run-consumer
+pnpm nx deploy task-consumer
+```
+
 ## Consultar os logs
 
 No Grafana, abra o dashboard **Logs**:
