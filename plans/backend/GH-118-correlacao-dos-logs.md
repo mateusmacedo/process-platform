@@ -43,6 +43,24 @@ O ramo `AWSRequestId` de `ErrorReplies.requestId` nunca vale num pedido HTTP: o 
 - No Floci: a mesma jornada com ids conhecidos, e a busca por um deles em todos os grupos de log.
 - A esteira da rule `local-ci-first`, um alvo por vez.
 
+## Resultado no Floci
+
+Medido em 22/12/2026, com as seis APIs e os dois consumidores implantados a partir desta branch. A jornada do `run`, o smoke do BFF e o do `integration` rodaram com ids conhecidos no `X-Request-Id`, e os três passaram.
+
+| Linhas                                      | Antes       | Depois              |
+| ------------------------------------------- | ----------- | ------------------- |
+| `Inbox message fanned out` com o id         | 0 de 44     | 44 de 44            |
+| `Automations ran` com o id                  | 0 de 22     | 22 de 22            |
+| `Capacity waits admitted` com o id          | 0 de 2      | 2 de 2              |
+| `Inbox message handled` do `board` com o id | 24 de 24    | 24 de 24            |
+| `request_completed` das APIs Java           | não existia | 1.028, todas com id |
+
+- **Um id só, a operação inteira**: um cartão criado pelo BFF aparece no BFF, no `board`, no `access`, no stream do `board` e na entrada do `integration`. Um evento externo aparece do `integration` até o `board` e de volta.
+- **Nada sensível na linha**: as 1.028 linhas trazem só método, modelo da rota (47 rotas), status e duração.
+- **Custo**: o `process` da `main` e o desta branch, em funções provisórias com sete partidas a frio intercaladas, ficaram em 4,9 s cada; o pedido quente não mudou.
+- **O que não foi provado**: o executável nativo, que nenhum ambiente usa ainda, e o `runtime.go` novo do BFF, porque o env `backoffice` estava em uso por outra entrega. O BFF no ar era o da `main`, que aceita os mesmos ids; o formato novo está nos testes.
+- **Falhas vistas e explicadas**: logo depois do deploy, pedidos do painel estouraram o limite de 10 s do BFF, com todas as funções partindo a frio e a máquina carregada. Repetido com as funções quentes, o smoke do BFF passou inteiro.
+
 ## Riscos
 
 - Uma mudança na lib atinge as seis APIs de uma vez. O retorno é reverter o PR.
