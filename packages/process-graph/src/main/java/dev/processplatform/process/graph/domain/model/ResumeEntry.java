@@ -30,7 +30,7 @@ public record ResumeEntry(String step, String activationId, int nextToken,
     Map<String, Integer> passes, StepAssignee assignee, Instant dueAt,
     String eventName, Map<String, List<String>> uncheckedFields) {
 
-  /** A entrada em que todo campo foi conferido. */
+  /** A entrada sem campo que passou sem a conferência. */
   public ResumeEntry(String step, String activationId, int nextToken,
       List<String> takenExits, Map<String, RunStepData> data,
       Map<String, Integer> passes, StepAssignee assignee, Instant dueAt,
