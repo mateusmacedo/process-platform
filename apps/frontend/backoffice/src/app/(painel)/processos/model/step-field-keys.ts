@@ -1,0 +1,87 @@
+import {
+  isDataKey,
+  STEP_DATA_KEYS,
+  suggestDataKey,
+  uniqueDataKey,
+} from '@/shared/process/data-keys';
+import { fieldKeys } from '@/shared/process/field-keys';
+import type { StepField } from '@/shared/process/fields';
+
+/**
+ * A chave de cada campo que tem nome ou chave escrita, pelo id do campo.
+ *
+ * WHY: a chave do campo sem nome é a posição dele, e o motor nunca a lê, porque ele não pode ser publicado. Na conta,
+ * ela tomaria a chave de um vizinho enquanto o campo espera um nome, e a troca ficaria gravada no vizinho.
+ */
+export function lastingKeys(
+  fields: readonly StepField[],
+): ReadonlyMap<string, string> {
+  return fieldKeys(
+    fields.filter(
+      ({ label, key }) => label.trim() !== '' || isDataKey(key?.trim()),
+    ),
+  );
+}
+
+export interface KeepKeysParams {
+  readonly fields: readonly StepField[];
+  /** A chave que cada campo precisa manter, pelo id do campo. */
+  readonly previous: ReadonlyMap<string, string>;
+}
+
+/**
+ * Os campos, cada um lido pela chave que tinha antes da mudança.
+ *
+ * WHY: a chave que o painel sugere depende da ordem (o segundo campo com a mesma sugestão ganha `_2`), e a expressão
+ * que cita a chave passaria a ler outro campo, sem erro. A chave que mudaria fica escrita no campo. É um campo por vez,
+ * recalculando a lista, porque escrever uma chave pode mudar a sugerida dos campos seguintes.
+ */
+export function withKeptKeys({
+  fields,
+  previous,
+}: KeepKeysParams): readonly StepField[] {
+  let kept = fields;
+  for (const { id } of fields) {
+    const key = previous.get(id);
+    if (key !== undefined && lastingKeys(kept).get(id) !== key) {
+      kept = kept.map((field) => (field.id === id ? { ...field, key } : field));
+    }
+  }
+  return kept;
+}
+
+export interface RenamedFieldParams {
+  readonly before: readonly StepField[];
+  /** Os mesmos campos, com o nome novo em um deles. */
+  readonly after: readonly StepField[];
+  readonly fieldId: string;
+}
+
+/**
+ * Os campos depois de um deles mudar de nome, com a chave dos outros como estava.
+ *
+ * WHY: a chave repetida fica com quem vem antes na lista. O nome novo que sugere a chave de um campo de baixo a tomaria,
+ * e escrevê-la no campo de baixo não a devolveria; por isso quem mudou de nome é que recebe outra chave.
+ */
+export function withRenamedField({
+  before,
+  after,
+  fieldId,
+}: RenamedFieldParams): readonly StepField[] {
+  const previous = new Map(lastingKeys(before));
+  previous.delete(fieldId);
+  const taken = new Set([...STEP_DATA_KEYS, ...previous.values()]);
+  const wanted = lastingKeys(after).get(fieldId);
+  if (wanted === undefined || !taken.has(wanted)) {
+    return withKeptKeys({ fields: after, previous });
+  }
+  const fields = after.map((field) =>
+    field.id === fieldId
+      ? {
+          ...field,
+          key: uniqueDataKey({ base: suggestDataKey(field.label), taken }),
+        }
+      : field,
+  );
+  return withKeptKeys({ fields, previous });
+}

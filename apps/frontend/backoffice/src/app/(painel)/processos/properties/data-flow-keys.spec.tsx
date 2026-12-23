@@ -1,5 +1,4 @@
 import { fireEvent, screen } from '@testing-library/react';
-import type { StepField } from '@/shared/process/fields';
 import { block } from '../model/test-graph';
 import { decision, flowWith, renderBlock } from './data-flow-test-kit';
 
@@ -69,65 +68,5 @@ describe('chave do bloco', () => {
     renderBlock({ graph: flowWith(timer), nodeId: 't' });
 
     expect(screen.queryByLabelText('Chave nas expressões')).toBeNull();
-  });
-});
-
-describe('chave e valor inicial dos campos', () => {
-  const total: StepField = {
-    id: 'f-total',
-    label: 'Total',
-    type: 'number',
-    required: false,
-    initial: 'etapas.pedido.desconto',
-  };
-  const review = block({
-    id: 'revisar',
-    type: 'task',
-    data: { label: 'Revisar', fields: [total] },
-  });
-
-  it('mostra a chave sugerida e grava a escrita e o valor inicial', () => {
-    const commands = renderBlock({
-      graph: flowWith(review),
-      nodeId: 'revisar',
-    });
-    const key = screen.getByLabelText('Chave do campo Total');
-
-    expect(key.getAttribute('placeholder')).toBe('total');
-    fireEvent.change(key, { target: { value: 'soma' } });
-    expect(commands.updateStepField).toHaveBeenLastCalledWith({
-      nodeId: 'revisar',
-      fieldId: 'f-total',
-      patch: { key: 'soma' },
-    });
-
-    fireEvent.change(screen.getByLabelText('Valor inicial do campo Total'), {
-      target: { value: 'etapas.pedido.valor * 2' },
-    });
-    expect(commands.updateStepField).toHaveBeenLastCalledWith({
-      nodeId: 'revisar',
-      fieldId: 'f-total',
-      patch: { initial: 'etapas.pedido.valor * 2' },
-    });
-  });
-
-  it('mostra junto do campo o problema do valor inicial que a validação do serviço devolveu', () => {
-    renderBlock({
-      graph: flowWith(review),
-      nodeId: 'revisar',
-      issues: [
-        {
-          key: 'field-initial:revisar:f-total',
-          nodeId: 'revisar',
-          severity: 'error',
-          message:
-            'Revisar: o valor inicial do campo Total: o bloco Pedido não tem o dado "desconto".',
-        },
-      ],
-    });
-
-    const input = screen.getByLabelText('Valor inicial do campo Total');
-
-    expect(input.getAttribute('aria-invalid')).toBe('true');
   });
 });

@@ -1,0 +1,62 @@
+import { cilPencil } from '@coreui/icons';
+import CIcon from '@coreui/icons-react';
+import { CButton } from '@coreui/react';
+
+import { stepFieldName } from '@/shared/process/field-keys';
+
+import { kindOf } from '../model/block-specs';
+import { fieldLabel } from '../model/conversion';
+import type { ProcessIssue } from '../model/issues';
+import { reviewStepFields } from '../model/step-field-review';
+import { fieldDetails } from '../model/step-fields';
+import type { ProcessNode } from '../process-graph';
+import { FieldReviewNote } from './field-review-note';
+
+export interface StepFieldsSummaryProps {
+  readonly node: ProcessNode;
+  /** Problemas do bloco, para marcar os campos que precisam de correção. */
+  readonly issues: readonly ProcessIssue[];
+  readonly onOpen: () => void;
+}
+
+/** Resumo dos campos que a pessoa preenche ao resolver a etapa, com a entrada para o construtor, onde eles mudam. */
+export function StepFieldsSummary({
+  node,
+  issues,
+  onOpen,
+}: Readonly<StepFieldsSummaryProps>) {
+  const reviews = reviewStepFields({
+    fields: node.data.fields ?? [],
+    issues,
+    nodeId: node.id,
+  });
+  const legend = fieldLabel({ kind: kindOf(node), field: 'fields' });
+  return (
+    <fieldset className="mb-3">
+      <legend className="fs-6 fw-semibold">{legend}</legend>
+      {reviews.length === 0 ? (
+        <p className="small text-body-secondary mb-2">
+          Nenhum campo: a etapa é resolvida sem preencher nada.
+        </p>
+      ) : (
+        <ol className="list-unstyled d-grid gap-1 mb-2 small">
+          {reviews.map(({ field, position, needsReview }) => (
+            <li key={field.id}>
+              <span className="fw-semibold">
+                {stepFieldName({ field, position })}
+              </span>
+              <span className="text-body-secondary">
+                {` (${fieldDetails(field)})`}
+              </span>
+              {needsReview ? <FieldReviewNote /> : null}
+            </li>
+          ))}
+        </ol>
+      )}
+      <CButton color="secondary" variant="outline" size="sm" onClick={onOpen}>
+        <CIcon icon={cilPencil} aria-hidden="true" className="me-1" />
+        Abrir o construtor
+      </CButton>
+    </fieldset>
+  );
+}

@@ -1,3 +1,5 @@
+import type { FieldType } from '@/shared/process/fields';
+
 import type { BlockData, Branch } from '../model/blocks';
 import type { MappingList, MappingPatch } from '../model/data-mappings';
 import type { ProcessIssue } from '../model/issues';
@@ -35,6 +37,20 @@ export interface SetDefaultBranchChange {
 export interface RemoveBranchChange {
   readonly nodeId: string;
   readonly branchId: string;
+}
+
+export interface InsertStepFieldChange {
+  readonly nodeId: string;
+  readonly type: FieldType;
+  /** Posição do campo novo, a partir de 0. */
+  readonly index: number;
+}
+
+export interface MoveStepFieldChange {
+  readonly nodeId: string;
+  readonly fieldId: string;
+  /** Posição do campo depois do movimento, a partir de 0. */
+  readonly toIndex: number;
 }
 
 export interface UpdateStepFieldChange {
@@ -81,18 +97,26 @@ export interface LaneCommands {
   readonly resizeLane: (change: ResizeLaneChange) => void;
 }
 
+/** O que o construtor de formulário pede ao editor, sobre os campos de um bloco. */
+export interface StepFieldCommands {
+  /** Cria o campo e devolve o id dele. */
+  readonly insertStepField: (change: InsertStepFieldChange) => string;
+  readonly moveStepField: (change: MoveStepFieldChange) => void;
+  readonly updateStepField: (change: UpdateStepFieldChange) => void;
+  readonly removeStepField: (change: RemoveStepFieldChange) => void;
+}
+
 /** O que o painel de propriedades pede ao editor; o estado do `useProcessEditor` já tem esse formato. */
-export interface PanelCommands {
+export interface PanelCommands
+  extends Pick<StepFieldCommands, 'updateStepField'> {
   readonly updateBlock: (change: UpdateBlockChange) => void;
   readonly addBranch: (nodeId: string) => void;
   readonly renameBranch: (change: RenameBranchChange) => void;
   readonly updateBranch: (change: UpdateBranchChange) => void;
   readonly setDefaultBranch: (change: SetDefaultBranchChange) => void;
   readonly removeBranch: (change: RemoveBranchChange) => void;
-  /** Campo a preencher novo no fim da lista do bloco. */
-  readonly addStepField: (nodeId: string) => void;
-  readonly updateStepField: (change: UpdateStepFieldChange) => void;
-  readonly removeStepField: (change: RemoveStepFieldChange) => void;
+  /** Abre o construtor do formulário do bloco. */
+  readonly openFormBuilder: (nodeId: string) => void;
   /** Entrada ou saída de dados nova no fim da lista do subprocesso. */
   readonly addMapping: (change: AddMappingChange) => void;
   readonly updateMapping: (change: UpdateMappingChange) => void;
@@ -123,10 +147,4 @@ export type MappingCommands = Pick<
 export type ActivityCommands = Pick<
   PanelCommands,
   'updateBlock' | 'setActivityInput'
->;
-
-/** A parte dos comandos que o editor de campos a preencher usa. */
-export type StepFieldCommands = Pick<
-  PanelCommands,
-  'addStepField' | 'updateStepField' | 'removeStepField'
 >;

@@ -4,6 +4,9 @@ import {
   type FinalConnectionState,
   NodeChangeset,
 } from '@xyflow/react';
+import { StrictMode } from 'react';
+
+import type { StepField } from '@/shared/process/fields';
 
 import type { Graph } from './model/blocks';
 import { LANE_WIDTH, type Lane } from './model/document';
@@ -728,14 +731,50 @@ describe('useProcessEditor nas recusas de conexão', () => {
 });
 
 describe('useProcessEditor nos campos a preencher', () => {
+  const amount: StepField = {
+    id: 'f-valor',
+    label: 'Valor',
+    type: 'number',
+    required: true,
+  };
+  const origin: StepField = {
+    id: 'f-origem',
+    label: 'Origem',
+    type: 'text',
+    required: false,
+  };
+  const withFields: Graph = {
+    ...sampleProcess,
+    nodes: sampleProcess.nodes.map((node) =>
+      node.id === 'task-1'
+        ? { ...node, data: { ...node.data, fields: [amount, origin] } }
+        : node,
+    ),
+  };
+
   function fieldsOfTask(result: Editor) {
     return result.current.graph.nodes[1]?.data.fields;
+  }
+
+  function fieldIds(result: Editor) {
+    return fieldsOfTask(result)?.map((field) => field.id);
+  }
+
+  interface AddFieldParams {
+    readonly result: Editor;
+    readonly index: number;
+  }
+
+  function addTextField({ result, index }: Readonly<AddFieldParams>) {
+    act(() => {
+      result.current.insertStepField({ nodeId: 'task-1', type: 'text', index });
+    });
   }
 
   it('cria, edita e remove campo da etapa, cada ação num passo', () => {
     const { result } = setup();
 
-    act(() => result.current.addStepField('task-1'));
+    addTextField({ result, index: 0 });
     act(() =>
       result.current.updateStepField({
         nodeId: 'task-1',
@@ -743,7 +782,7 @@ describe('useProcessEditor nos campos a preencher', () => {
         patch: { type: 'choice' },
       }),
     );
-    act(() => result.current.addStepField('task-1'));
+    addTextField({ result, index: 1 });
 
     expect(fieldsOfTask(result)).toEqual([
       {
@@ -759,7 +798,7 @@ describe('useProcessEditor nos campos a preencher', () => {
     act(() =>
       result.current.removeStepField({ nodeId: 'task-1', fieldId: 'new-1' }),
     );
-    expect(fieldsOfTask(result)?.map((field) => field.id)).toEqual(['new-2']);
+    expect(fieldIds(result)).toEqual(['new-2']);
 
     act(() => result.current.undo());
     expect(fieldsOfTask(result)).toHaveLength(2);
@@ -770,9 +809,46 @@ describe('useProcessEditor nos campos a preencher', () => {
     expect(result.current.canUndo).toBe(false);
   });
 
+  it('devolve o id do campo que ficou no documento, mesmo com o React repetindo a atualização', () => {
+    const createId = sequentialIds();
+    const { result } = renderHook(
+      () => useProcessEditor({ initial: withFields, createId }),
+      { wrapper: StrictMode },
+    );
+    let fieldId = '';
+
+    act(() => {
+      fieldId = result.current.insertStepField({
+        nodeId: 'task-1',
+        type: 'date',
+        index: 1,
+      });
+    });
+
+    expect(fieldIds(result)).toEqual(['f-valor', fieldId, 'f-origem']);
+    expect(fieldsOfTask(result)?.[1]?.type).toBe('date');
+  });
+
+  it('move o campo como um passo do desfazer', () => {
+    const { result } = setup(withFields);
+
+    act(() =>
+      result.current.moveStepField({
+        nodeId: 'task-1',
+        fieldId: 'f-origem',
+        toIndex: 0,
+      }),
+    );
+    expect(fieldIds(result)).toEqual(['f-origem', 'f-valor']);
+    act(() => result.current.undo());
+
+    expect(fieldIds(result)).toEqual(['f-valor', 'f-origem']);
+    expect(result.current.canUndo).toBe(false);
+  });
+
   it('junta a digitação seguida no nome do mesmo campo num passo', () => {
     const { result } = setup();
-    act(() => result.current.addStepField('task-1'));
+    addTextField({ result, index: 0 });
     const rename = (label: string) =>
       act(() =>
         result.current.updateStepField({

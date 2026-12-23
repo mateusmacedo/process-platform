@@ -1,9 +1,11 @@
 import { CFormSelect } from '@coreui/react';
+import { useId } from 'react';
 
 import type { StepField } from '@/shared/process/fields';
 
 import type { ProcessIssue } from '../model/issues';
 import { ITEM_TYPE_OPTIONS, type StepFieldPatch } from '../model/step-fields';
+import { problemProps } from './problem-props';
 
 /** Valor do tipo dos itens que falta: a lista de valores sem tipo dos itens, que a validação aponta. */
 const NO_ITEM_TYPE = '';
@@ -53,6 +55,7 @@ export function ItemTypeSelect({
   issues,
   onChange,
 }: Readonly<ItemTypeSelectProps>) {
+  const id = useId();
   const value = field.itemType ?? NO_ITEM_TYPE;
   const issue = fieldRuleIssue({
     issues,
@@ -62,11 +65,11 @@ export function ItemTypeSelect({
   });
   return (
     <CFormSelect
+      id={id}
+      label="Tipo dos itens"
       size="sm"
-      className="mt-1"
       aria-label={`Tipo dos itens do campo ${name}`}
-      invalid={issue !== undefined}
-      feedbackInvalid={issue?.message}
+      {...problemProps({ controlId: id, message: issue?.message })}
       value={value}
       onChange={(event) => {
         const chosen = ITEM_TYPE_OPTIONS.find(

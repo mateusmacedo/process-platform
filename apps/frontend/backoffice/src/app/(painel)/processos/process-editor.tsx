@@ -142,8 +142,8 @@ function EditorLayout({
   const { screenToFlowPosition, fitView } = useReactFlow();
   const canvasRef = useRef<HTMLDivElement>(null);
   const insertions = useRef(0);
-  const dialogs = useEditorDialogs();
   const { graph } = editor;
+  const dialogs = useEditorDialogs(graph);
   const focus = useEditorFocus({ graph, selectOnly: editor.selectOnly });
   const commands = {
     ...editor,
@@ -151,8 +151,13 @@ function EditorLayout({
     focusBlock: focus.focusNode,
     requestInsertOnEdge: (edgeId: string) =>
       dialogs.requestPick({ purpose: 'edge', edgeId }),
+    openFormBuilder: dialogs.openForm,
   };
-  useEditorShortcuts({ canvasRef, commands: editor });
+  useEditorShortcuts({
+    canvasRef,
+    commands: editor,
+    scope: dialogs.formNode === undefined ? 'canvas' : 'history',
+  });
 
   function insertAtCenter(kind: BlockKind) {
     const canvas = canvasRef.current;
@@ -230,7 +235,7 @@ function EditorLayout({
           />
         </div>
       </div>
-      <EditorDialogs editor={editor} dialogs={dialogs} />
+      <EditorDialogs editor={editor} dialogs={dialogs} canSave={canSave} />
     </div>
   );
 }

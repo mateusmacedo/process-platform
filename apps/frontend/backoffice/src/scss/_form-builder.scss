@@ -1,0 +1,89 @@
+// Construtor do formulário de uma etapa: os tipos de campo, o formulário e as propriedades do campo selecionado.
+.form-builder__columns {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr) 20rem;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.form-builder__columns--read-only {
+  grid-template-columns: minmax(0, 1fr) 20rem;
+}
+
+// WHY: abaixo do breakpoint `lg` as colunas não cabem lado a lado, como no editor de processos.
+@media (max-width: 991.98px) {
+  .form-builder__columns,
+  .form-builder__columns--read-only {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Uma coluna ao lado do formulário e duas ou mais quando a tela é estreita, para o formulário não ficar longe.
+.form-builder__types {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.5rem;
+}
+
+.form-builder__history {
+  margin-bottom: 0.75rem;
+}
+
+.form-builder__form {
+  min-height: 16rem;
+  padding: 1rem;
+  border: 1px dashed var(--cui-border-color);
+  border-radius: var(--cui-border-radius);
+}
+
+.form-builder__form--receiving {
+  border-color: var(--cui-primary);
+}
+
+.form-builder__empty {
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+// WHY: sem a largura mínima zerada, o cartão não encolhe com a tela e passa da borda do formulário.
+.form-builder__field {
+  display: flex;
+  min-width: 0;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.5rem;
+  border: 1px solid var(--cui-border-color);
+  border-radius: var(--cui-border-radius);
+  background: var(--cui-body-bg);
+}
+
+.form-builder__field[draggable='true'] {
+  cursor: grab;
+}
+
+.form-builder__field--selected {
+  border-color: var(--cui-primary);
+}
+
+// O vão em que o campo cairia: uma linha na borda, sem empurrar a lista, para o destino não mudar sob o ponteiro.
+.form-builder__field--drop-before {
+  box-shadow: 0 -0.25rem 0 0 var(--cui-primary);
+}
+
+.form-builder__field--drop-after {
+  box-shadow: 0 0.25rem 0 0 var(--cui-primary);
+}
+
+.form-builder__select {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+
+.form-builder__preview {
+  max-width: 40rem;
+}

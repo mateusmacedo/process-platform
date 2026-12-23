@@ -1,15 +1,15 @@
-import type { StepField } from '@/shared/process/fields';
+import type { FieldType, StepField } from '@/shared/process/fields';
 
 import type { Graph } from './blocks';
 import {
-  addStepField,
   FIELD_TYPE_OPTIONS,
+  fieldDetails,
   fieldTypeOptions,
+  newStepField,
   readStepFields,
-  removeStepField,
   updateStepField,
 } from './step-fields';
-import { block, link, sequentialIds } from './test-graph';
+import { block, link } from './test-graph';
 
 const amount: StepField = {
   id: 'amount',
@@ -155,56 +155,32 @@ describe('readStepFields', () => {
   });
 });
 
-describe('addStepField', () => {
-  it('cria um campo de texto curto, opcional, no fim da lista', () => {
-    const result = addStepField({
-      graph,
-      nodeId: 'step',
-      createId: sequentialIds('field'),
-    });
+describe('newStepField', () => {
+  it.each<[FieldType, Partial<StepField>]>([
+    ['text', {}],
+    ['checkbox', {}],
+    ['choice', { options: [] }],
+    ['list', { itemType: 'text' }],
+  ])('cria o campo %s opcional, com o que o tipo pede', (type, extra) => {
+    const field = newStepField({ id: 'f', label: 'Campo 1', type });
 
-    expect(fieldsOf(result, 'step')).toEqual([
-      amount,
-      origin,
-      { id: 'field-1', label: 'Campo 3', type: 'text', required: false },
-    ]);
-    expect(result.edges).toBe(graph.edges);
+    expect(field).toEqual({
+      id: 'f',
+      label: 'Campo 1',
+      type,
+      required: false,
+      ...extra,
+    });
+  });
+});
+
+describe('fieldDetails', () => {
+  it('diz o tipo do campo opcional pelo nome que a tela mostra', () => {
+    expect(fieldDetails(origin)).toBe('Lista de opções');
   });
 
-  it('cria o primeiro campo do bloco que ainda não tem nenhum', () => {
-    const result = addStepField({
-      graph,
-      nodeId: 'plain',
-      createId: sequentialIds('field'),
-    });
-
-    expect(fieldsOf(result, 'plain')).toEqual([
-      { id: 'field-1', label: 'Campo 1', type: 'text', required: false },
-    ]);
-  });
-
-  it('sugere um nome que nenhum campo do bloco usa', () => {
-    const createId = sequentialIds('field');
-    const first = addStepField({ graph, nodeId: 'plain', createId });
-    const second = addStepField({ graph: first, nodeId: 'plain', createId });
-    const removed = removeStepField({
-      graph: second,
-      nodeId: 'plain',
-      fieldId: 'field-1',
-    });
-
-    const result = addStepField({ graph: removed, nodeId: 'plain', createId });
-
-    expect(fieldsOf(result, 'plain')?.map((field) => field.label)).toEqual([
-      'Campo 2',
-      'Campo 3',
-    ]);
-  });
-
-  it('devolve o mesmo grafo para bloco que não existe', () => {
-    const createId = sequentialIds('field');
-
-    expect(addStepField({ graph, nodeId: 'ghost', createId })).toBe(graph);
+  it('acrescenta que o campo é obrigatório', () => {
+    expect(fieldDetails(amount)).toBe('Número, obrigatório');
   });
 });
 
@@ -315,24 +291,6 @@ describe('updateStepField', () => {
     expect(
       updateStepField({ graph, nodeId: 'ghost', fieldId: 'amount', patch }),
     ).toBe(graph);
-  });
-});
-
-describe('removeStepField', () => {
-  it('tira só o campo pedido', () => {
-    const result = removeStepField({
-      graph,
-      nodeId: 'step',
-      fieldId: 'amount',
-    });
-
-    expect(fieldsOf(result, 'step')).toEqual([origin]);
-  });
-
-  it('devolve o mesmo grafo para campo que não existe', () => {
-    expect(removeStepField({ graph, nodeId: 'step', fieldId: 'ghost' })).toBe(
-      graph,
-    );
   });
 });
 

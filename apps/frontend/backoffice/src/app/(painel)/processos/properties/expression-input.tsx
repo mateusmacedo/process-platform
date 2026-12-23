@@ -22,6 +22,8 @@ export function itemIssue(params: ItemIssueParams): ProcessIssue | undefined {
 export interface ExpressionInputProps {
   /** Nome do campo para leitor de tela. */
   readonly name: string;
+  /** Rótulo visível, quando a tela tem espaço para ele. */
+  readonly label?: string;
   readonly value: string;
   readonly placeholder?: string;
   readonly issue?: ProcessIssue;
@@ -31,16 +33,20 @@ export interface ExpressionInputProps {
 /** Campo de uma expressão, com o problema dela logo abaixo: o erro em vermelho e o aviso em texto comum. */
 export function ExpressionInput({
   name,
+  label,
   value,
   placeholder,
   issue,
   onChange,
 }: Readonly<ExpressionInputProps>) {
+  const inputId = useId();
   const noteId = useId();
   const failed = issue?.severity === 'error';
   return (
     <div className="mt-1">
       <CFormInput
+        id={inputId}
+        label={label}
         size="sm"
         className="font-monospace"
         aria-label={name}
