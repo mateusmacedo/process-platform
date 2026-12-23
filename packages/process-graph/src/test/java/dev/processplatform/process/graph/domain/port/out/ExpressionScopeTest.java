@@ -10,6 +10,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.ScriptedExpressions;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Scope;
 
 class ExpressionScopeTest {
@@ -36,5 +37,13 @@ class ExpressionScopeTest {
     assertEquals(Map.of(), scope.steps());
     assertEquals(Map.of(), scope.input());
     assertTrue(Scope.ofForm(answers).readsForm());
+  }
+
+  @Test
+  void aLanguageWithoutADialectForTheFormChecksTheRuleAsTheOthers() {
+    ExpressionEngine engine = new ScriptedExpressions();
+    String rule = "formulario.tipo";
+
+    assertEquals(engine.check(rule), engine.checkFormRule(rule));
   }
 }
