@@ -9,7 +9,7 @@ São dois projetos Gradle, que viram dois projetos do Nx:
 - `<%= coreProject %>` (`core/`): o domínio e os casos de uso em Java puro, sem Quarkus no classpath. O compilador barra qualquer import do runtime.
 - `<%= serviceName %>` (`src/`): a aplicação Quarkus. O recurso JAX-RS traduz a requisição e chama o caso de uso; `UseCases` entrega os casos de uso do núcleo ao CDI.
 
-Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`.
+Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`. Os traces HTTP vêm da lib `packages/tracing` e ficam desligados enquanto o Collector não publicar o endereço dele no SSM.
 
 ## Adapter de runtime
 

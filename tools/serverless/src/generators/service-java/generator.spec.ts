@@ -125,6 +125,14 @@ describe('serviceJavaGenerator', () => {
     );
   });
 
+  it('dá à aplicação HTTP a lib de traces', async () => {
+    await generate();
+
+    expect(read(`${ROOT}/build.gradle`)).toContain(
+      "implementation project(':tracing')",
+    );
+  });
+
   it('escolhe o adapter de runtime no build, com um lock por runtime', async () => {
     await generate();
 
@@ -185,6 +193,9 @@ describe('serviceJavaGenerator', () => {
     });
     expect(raw).toContain(
       "${ssm:/process-platform/${sls:stage}/${aws:region}/access/config/log-level, 'info'}",
+    );
+    expect(raw).toContain(
+      "${ssm:/process-platform/${sls:stage}/${aws:region}/observability/otlp/endpoint, ''}",
     );
     expect(raw).toContain('artifact: build/function.zip');
     expect(raw).toContain('path: /access');

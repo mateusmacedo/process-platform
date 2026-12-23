@@ -24,6 +24,8 @@ custom:
 # WHY: em provider.architecture, o native-image não faz cross-compile; o
 # executável tem a arquitetura da máquina do build, x86_64 nos runners e nas
 # máquinas de hoje.
+# NOTE: o endereço do Collector é opcional (ADR 0052): sem o parâmetro, a
+# variável fica vazia e o SDK do OpenTelemetry nasce desligado.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
@@ -35,6 +37,7 @@ provider:
   logRetentionInDays: ${self:custom.logRetentionInDays.${sls:stage}, 7}
   environment:
     LOG_LEVEL: ${ssm:<%= ssmPrefix %>/${sls:stage}/${aws:region}/<%= serviceName %>/config/log-level, 'info'}
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${ssm:<%= ssmPrefix %>/${sls:stage}/${aws:region}/observability/otlp/endpoint, ''}
 
 package:
   individually: true
