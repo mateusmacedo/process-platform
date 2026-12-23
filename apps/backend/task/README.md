@@ -57,7 +57,7 @@ O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` (o BFF conf
 | `TASK_S3_PATH_STYLE`                                                       | `true` no Floci, que endereça o bucket por caminho                                               |
 | `TASK_ACCESS_URL`                                                          | Endereço do `access`, consultado a cada pedido                                                   |
 | `LOG_LEVEL`                                                                | Nível do log (padrão `INFO`)                                                                     |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Opcional: endereço do Collector (OTLP sobre HTTP); vazio desliga o trace |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`                                              | Opcional: endereço do Collector (OTLP sobre HTTP); vazio desliga o trace                         |
 
 A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, o repassa ao `access` e ao `activity-worker`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span.
 
