@@ -1468,3 +1468,10 @@ A revisão não achou falha alta. A decisão de cada achado:
 - **Opções para o envio**: 1) esperar o #143 entrar e enviar tudo junto, descobrindo os achados do Sonar só depois; 2) enviar já as duas correções, para a análise rodar no GitHub enquanto o #143 não entra, e levar o que ela apontar no push do rebase.
 - **Escolhida**: 2. O número de pushes é o mesmo se o Sonar apontar algo, e ele apontou na primeira passada do PR #139.
 - **Fonte**: logs dos três jobs, `git diff --name-status` dos contratos.
+
+### 12.33 (18:12): os dez achados do Sonar na segunda esteira do PR #142
+
+- **Questão**: na ponta `d17dc593b`, `Checks`, `E2E` e `Format` passaram, e o gate ficou em `OK`, com 97,7% de cobertura nova. A `Análise` reprovou, porque a regra é nenhum achado aberto, e havia dez. Oito têm uma correção só: um nome, uma constante que já existia, um padrão de record, um encadeamento opcional, um comentário e três funções divididas por papel. Dois pediam escolha de desenho.
+- **O `InterpreterWorkflow` com 21 dependências, uma acima do teto** (`java:S6539`): a que passou do teto é o `UncheckedMarks`, desta branch. Opções: 1) trocar a forma de citar um tipo antigo, para a ferramenta contar 20; 2) tirar do workflow outra responsabilidade, sem relação com a #116; 3) passar as marcas para o `RunActivityCalls`. **Escolhida**: 3. As marcas só servem à projeção, e quem monta o pedido da projeção é o `RunActivityCalls`, que já recebe a entrada da execução, com as marcas da migração dentro. O workflow só avisa a decisão aceita. A 1 calaria a ferramenta, e a 2 mexeria em código que os históricos gravados repetem.
+- **O `DecideTask` com oito parâmetros** (`java:S107`, também no `UseCases`): opções: 1) um objeto só para juntar parâmetros; 2) receber pronto o `DecisionFiles`, que o construtor já montava com dois deles. **Escolhida**: 2. O `FieldChecks` já é um bean assim, e nenhum tipo novo aparece.
+- **Fonte**: API de achados do SonarCloud, que lista cada uso contado no S6539.
