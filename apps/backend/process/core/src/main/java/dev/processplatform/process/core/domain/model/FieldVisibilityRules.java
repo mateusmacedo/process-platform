@@ -20,7 +20,7 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
  * máximo.
  *
  * <p>
- * WHY: todo problema aqui é erro, e não aviso: na execução, a regra que falha
+ * WHY: cada problema aqui é erro, e não aviso: na execução, a regra que falha
  * só oculta o campo, sem avisar ninguém.
  */
 final class FieldVisibilityRules {
