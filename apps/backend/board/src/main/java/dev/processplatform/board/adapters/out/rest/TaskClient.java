@@ -2,6 +2,7 @@ package dev.processplatform.board.adapters.out.rest;
 
 import java.util.List;
 
+import org.eclipse.microprofile.rest.client.annotation.RegisterClientHeaders;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 
 import io.smallrye.mutiny.Uni;
@@ -19,6 +20,7 @@ import jakarta.ws.rs.core.MediaType;
  * campos que o board usa; o resto da resposta é ignorado.
  */
 @RegisterRestClient(configKey = "task")
+@RegisterClientHeaders
 public interface TaskClient {
 
   @GET
