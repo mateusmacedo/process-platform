@@ -19,6 +19,7 @@ record ExpressionFinding(Severity severity, String text) {
   private static final String STEPS = ExpressionEngine.STEPS_ROOT;
   private static final String INPUT = ExpressionEngine.INPUT_ROOT;
   private static final String FORM = ExpressionEngine.FORM_ROOT;
+  private static final String STEP_DATA = STEPS + ".<bloco>.<dado>";
 
   static Optional<ExpressionFinding> of(ExpressionEngine engine,
       String expression, DataContext context) {
@@ -56,10 +57,10 @@ record ExpressionFinding(Severity severity, String text) {
     }
     if (FORM.equals(root)) {
       return error("\"" + FORM + "\" só existe na regra de exibição de um "
-          + "campo; use " + STEPS + ".<bloco>.<dado>");
+          + "campo; use " + STEP_DATA);
     }
-    return error("\"" + root + "\" não é um dado conhecido; use " + STEPS
-        + ".<bloco>.<dado>");
+    return error("\"" + root + "\" não é um dado conhecido; use "
+        + STEP_DATA);
   }
 
   private static Optional<ExpressionFinding> inputFinding(List<String> path,
@@ -80,7 +81,7 @@ record ExpressionFinding(Severity severity, String text) {
   private static Optional<ExpressionFinding> stepFinding(List<String> path,
       DataContext context) {
     if (path.size() < 3) {
-      return error("leia um dado como " + STEPS + ".<bloco>.<dado>");
+      return error("leia um dado como " + STEP_DATA);
     }
     String stepKey = path.get(1);
     String dataKey = path.get(2);
