@@ -1090,13 +1090,6 @@ O agente `security` leu a entrega inteira e trouxe quatro achados, todos por lei
 - **Escolhida**: 2, pelo mesmo motivo da revisão de segurança, que já terminou e liberou a vaga. A revisão do backend espera, porque o `task` está sendo corrigido.
 - **Fonte**: `run2.log` do agente `g115-panel` e a fila das 07:35.
 
-### 12.15 (23/12 08:14): a implantação da #113 segura a trava uma vez só
-
-- **Questão**: a implantação no Floci tem nove passos, e cada um entrava no fim da fila de validação, hoje com seis pedidos na frente.
-- **Opções**: 1) uma vez na fila por passo: intercala com as outras validações e leva horas, com o ambiente a meio caminho entre duas versões; 2) uma vez na fila para os nove passos, ainda um por vez e com o limite de memória de cada um.
-- **Escolhida**: 2. O Floci fica menos tempo com serviços de versões diferentes, e a máquina continua com uma tarefa pesada por vez.
-- **Fonte**: `deploy-lane.sh` e a fila das 08:14.
-
 ### 12.28 (23/12 08:59): os achados da revisão do painel dos arquivos
 
 O agente `g115-rev-panel` trouxe sete achados, por leitura. Conferi no código os que mudam comportamento.
@@ -1128,36 +1121,12 @@ Tiradas do retorno do agente `g115-panel` (569 testes verdes nos 59 arquivos de 
 - **Cobertura**: 94,3% de linhas e 88,8% de ramos nos arquivos alterados, com código antigo junto. A meta de 90% vale para o projeto inteiro e para o código novo no Sonar, e é conferida lá.
 - **Fonte**: retorno do agente e `run4.log`.
 
-### 12.15 (23/12 09:01): o primeiro roteiro no navegador parou num nome repetido
-
-- **Questão**: logo depois da implantação, a criação do processo pelo roteiro recebeu `502` do BFF, e a repetição com a mesma `Idempotency-Key` recebeu `409 name_taken`.
-- **Causa**: a partida fria passou do prazo do BFF, e a primeira criação ainda rodava quando a repetição chegou. O registro da chave só é gravado na transação do comando, e o nome é lido antes dela: a repetição não achou a chave e achou o nome. O `CreateProcess` já era assim antes desta entrega.
-- **Opções**: 1) corrigir no `process` agora: muda a idempotência de um serviço inteiro dentro de uma parte de outro assunto; 2) aquecer os serviços no roteiro e relatar o defeito.
-- **Escolhida**: 2. O campo condicional não depende disso, e o defeito vai na lista do Escoteiro.
-- **Fonte**: `p113-real.log`, `CreateProcess.java` e `DynamoTransactions.java`.
-
 ### 12.28 (23/12 09:04): a revisão do backend dos arquivos começa antes da validação do `task`
 
 - **Questão**: o código do `task` está escrito, com os achados de segurança aplicados, e a rodada de testes dele espera na fila.
 - **Opções**: 1) abrir a revisão depois dos testes: ela lê a versão final, e a fila atrasa tudo; 2) abrir agora, avisando que o arquivo pode mudar por erro de compilação.
 - **Escolhida**: 2, como já foi feito no painel. A revisão é só de leitura e não disputa a máquina com os testes.
 - **Fonte**: estado da fila e o histórico do agente `g115-task`.
-
-### 12.15 (23/12 09:13): a causa das falhas do e2e ao abrir a página
-
-- **Questão**: três casos do e2e falharam ao abrir a tela (`access-admin`, `automations-access` e `automations-history`), como os três da #112, que tinham ficado sem causa conhecida.
-- **Causa**: o painel do Floci roda em modo de desenvolvimento e compila cada rota na primeira visita. O log do contêiner recém-criado mostra 5,5 s em `/administracao/espacos`, 5,4 s em `/quadro/automacoes` e 17,9 s em `/quadro`, e o teste espera 5 s pela tela.
-- **Opções**: 1) aumentar o tempo de espera do teste: a rule `testing-conventions` proíbe; 2) um aquecimento no próprio projeto do e2e: resolve para todos, mas muda a ferramenta de teste fora do assunto da #113; 3) visitar as rotas uma vez antes da rodada, no roteiro da validação, e repetir só os três casos.
-- **Escolhida**: 3 agora, e a 2 vai para a lista do Escoteiro. No CI o painel é compilado antes (`backoffice:start`), e isso não acontece.
-- **Fonte**: `error-context.md` dos três casos e `docker logs` do contêiner do painel.
-
-### 12.15 (23/12 09:26): o resultado do e2e da #113
-
-- **Questão**: o roteiro da prova anotou `e2e exit 0`, e o Nx diz que a tarefa falhou.
-- **Causa**: o script lia o código de saída do `date`, e não o do e2e. O da esteira (`lane.sh`) e o da implantação (`deploy-lane.sh`) guardam o código antes e estão certos.
-- **Resultado**: 344 de 347 casos passaram, com os 8 de campo condicional e os da intervenção. As 3 falhas são as da primeira compilação da rota, da entrada anterior.
-- **Escolhida**: corrigir o script, aquecer as rotas e repetir só os 3 casos, antes do roteiro no navegador.
-- **Fonte**: `.last-run.json` do Playwright e o log da tarefa no Nx.
 
 ### 12.29 (23/12 09:26): os erros da conferência, no rascunho do briefing da #116
 
@@ -1166,14 +1135,6 @@ Tiradas do retorno do agente `g115-panel` (569 testes verdes nos 59 arquivos de 
 - **Escolhida**: 2. Junto dela, `409 field_check_unavailable` quando o campo é `block` e a API não respondeu, e `429 too_many_checks` para os limites.
 - **Por quê**: cada caso pede um texto e uma ação diferentes da pessoa: corrigir, esperar a API ou esperar um minuto.
 - **Fonte**: `TaskError.java`, o `ErrorMapper` do `task` e o desenho da parte 5.
-
-### 12.15 (23/12 09:44): e2e da #113 completo, e o roteiro segue os avisos da tela
-
-- **Resultado**: os 3 casos repetidos passaram com as rotas aquecidas. O e2e da #113 fecha em 347 de 347.
-- **Questão**: o roteiro no navegador parou no editor, que mostrou "O serviço de processos não respondeu a tempo" e "Tentar de novo". O editor abre vários pedidos de uma vez, e cada um acorda uma Lambda fria.
-- **Opções**: 1) esperar mais: o aviso não some sozinho; 2) clicar em "Tentar de novo" quando ele aparecer, como a pessoa faria, e acordar as instâncias antes com pedidos simultâneos.
-- **Escolhida**: 2. A tela se comportou como devia, e o tempo da partida fria é do Floci, já conhecido desde a #112.
-- **Fonte**: `p113-real2.log`, a captura da falha e o `error-context.md`.
 
 ### 12.24 (23/12 09:44): retorno do agente do `task`
 
@@ -1192,14 +1153,6 @@ Tiradas do retorno do agente `g115-panel` (569 testes verdes nos 59 arquivos de 
 - **Dúvidas aceitas, sem mudança**: a soltura atrasada que alcança uma decisão posterior pede S3 lento e janela de segundos; até 49 solturas em sequência podem estourar o prazo da resposta, e a repetição com a mesma chave cai no recibo; o arquivo de uma etapa reaberta por exceção, só pela API, pode responder `404`.
 - **Fonte**: relatório do `g115-rev-back`, por mensagem.
 
-### 12.15 (23/12 10:54): o roteiro da #113 parou pela terceira vez no editor
-
-- **O que os logs mostram**: 1) o aquecimento "em paralelo" saiu em série, porque o Chrome põe em fila os GETs iguais, e o editor abriu 5 pedidos no `process` com uma instância acordada: os 5 passaram dos 10 s do BFF; 2) depois de "Tentar de novo", nenhum pedido chegou ao BFF, e a tela mostrou "Não foi possível falar com o servidor".
-- **Hipótese para o 2**: o Floci sobe um contêiner por instância, e a interface de rede nova faz o Chrome derrubar os pedidos em curso (`ERR_NETWORK_CHANGED`). Não está provada.
-- **Opções**: 1) aceitar a prova sem o roteiro: o fluxo inteiro contra os serviços de verdade ficaria sem conferência; 2) acordar as instâncias com URLs diferentes, repetir o clique enquanto o aviso estiver na tela e registrar o motivo de cada pedido que cai.
-- **Escolhida**: 2. O painel fez o certo nas duas vezes: avisou e ofereceu a repetição.
-- **Fonte**: log do BFF (13:50 a 13:53 UTC), `p113-real3.log` e o `http-client.ts`.
-
 ### 12.28 (23/12 11:00): as escolhas do agente nas sete correções da revisão do painel
 
 - **Recusa do arquivo na própria tela** (tipo ou tamanho errado). Opções: 1) usar o mesmo estado do envio: a recusa apagaria um envio em curso; 2) um estado à parte. **Escolhida**: 2, para o envio em curso continuar visível.
@@ -1211,79 +1164,6 @@ Tiradas do retorno do agente `g115-panel` (569 testes verdes nos 59 arquivos de 
 - **Validação do agente**: Biome e `tsc` limpos e 31 de 31 testes, antes de os dois comentários mudarem de lugar.
 - **Fonte**: retorno do `g115-panel` e `g115-panel/run6.log`.
 
-### 12.15 (23/12 11:01): esperar o PR que encurta as validações antes de abrir o da #113
-
-- **Contexto**: a outra frente relata que o mantenedor aprovou, na sessão dela, rodar a esteira no GitHub já com o PR em rascunho e deixar no local só o que mudou. A mudança vai num PR próprio, pequeno, de workflows e rules.
-- **Opções**: 1) abrir a #113 já, com a esteira local inteira (cerca de 55 minutos) e a análise local do Sonar (cerca de 20), mais a fila; 2) deixar o PR dos workflows entrar antes e rebasear a #113, que ainda não tem push.
-- **Escolhida**: 2, até 12:15. Sem o PR na `main` até lá, a esteira completa da #113 roda pela regra atual.
-- **Por quê**: poupa a mesma repetição na #113, na #114 e na #115. A regra atual vale até a nova estar na `main`, e force push segue sem autorização nesta sessão.
-- **Enquanto isso**: rodam o roteiro real no Floci e a parte curta da esteira (formatação, `sync:check`, checagens, lint e typecheck).
-- **Fonte**: mensagens da outra frente às 10:52, 10:59 e 11:01; tempos em `l113.status`.
-
-### 12.15 (23/12 11:12): a causa da queda dos pedidos no roteiro real
-
-- **Resultado**: a quarta rodada montou o formulário, publicou e respondeu a tarefa sem o campo condicional. Parou na consulta do próprio roteiro que espera o fim da execução.
-- **Causa provada**: o log mostra `net::ERR_NETWORK_CHANGED`. O Floci sobe um contêiner, a rede da máquina muda, e o Chrome derruba os pedidos em curso. É do ambiente local, e não do painel.
-- **Opções**: 1) repetir a rodada como está: volta a cair quando um contêiner subir no meio; 2) o roteiro repetir o pedido derrubado, como já faz com o `502`.
-- **Escolhida**: 2. O comando repetido leva a mesma `Idempotency-Key`, então não cria nada em dobro.
-- **Fonte**: `p113-real4.log`, linha `pedido caiu`.
-
-### 12.15 (23/12 11:25): a página que não monta no roteiro real
-
-- **O que aconteceu**: na quinta rodada, o quadro ficou no esqueleto de carregamento, e nenhum pedido dele chegou ao BFF. O JavaScript da página não subiu. A leitura é que a mesma troca de rede derrubou um arquivo dela; o log do roteiro só registra os pedidos da API, então isso não está provado.
-- **Opções**: 1) rodar no Firefox, que não derruba os pedidos em curso: não está instalado, e baixar um navegador pede autorização; 2) uma opção do Chromium para ignorar a troca de rede: não achei nenhuma no binário; 3) recarregar a tela que não montou, como a pessoa faria.
-- **Escolhida**: 3, só no roteiro local, que fica fora do repositório. O tempo total dele subiu de 7 para 15 minutos, porque o aquecimento com a máquina carregada gastou 2.
-- **Fonte**: `p113-real5.log`, a captura da falha e o log do BFF entre 14:20 e 14:24 UTC.
-
-### 12.15 (23/12 11:29): a #113 segue a rule nova da esteira
-
-- **Contexto**: a issue #133 entrou na `main` às 11:28 (PR #135, `f43b489ed`) e mudou a rule `local-ci-first`: a esteira completa roda no GitHub com o PR em rascunho, e no local ficam a checagem do que mudou e o que depende do Floci.
-- **Opções**: 1) manter a esteira local completa já planejada; 2) seguir a rule nova a partir do rebase.
-- **Escolhida**: 2. A #113 e a #114 foram rebaseadas só no local, sem conflito e com o mesmo código. A suíte inteira, o build e o `spotlessCheck` da #113 já tinham passado de manhã, com este mesmo código sobre a base anterior.
-- **Ordem**: o roteiro real passa primeiro; depois as checagens, o push e o PR em rascunho. O `gh pr ready` só sai com todos os checks verdes.
-- **Force push**: a rule nova o autoriza na branch do próprio PR. Fica como último recurso: a ordem de merge combinada (#113, #127 e #123) evita a necessidade na #113.
-- **Fonte**: `.agents/rules/local-ci-first.md` em `f43b489ed` e `l113.status`.
-
-### 12.15 (23/12 11:43): o roteiro real esgotou a memória da máquina
-
-- **O que aconteceu**: entre 11:38 e 11:39 a máquina ficou sem memória, e o kernel encerrou o navegador do roteiro, o Serena e, duas vezes, o `mcp-hub`. Os dois serviços voltaram sozinhos.
-- **Causa**: havia 61 processos Java, quase 7 GB, em boa parte Lambdas do Floci. O aquecimento em paralelo, escolhido pelo assistente às 10:53, repetia cada pedido que caía depois de 10 segundos, e cada repetição criava mais uma instância. Na mesma hora rodava outra validação, fora da trava.
-- **Opções**: 1) desistir do roteiro e ficar só com o e2e simulado: o fluxo contra os serviços de verdade ficaria sem prova; 2) repetir o roteiro com limites.
-- **Escolhida**: 2. Uma instância por serviço, uma de cada vez, com 25 segundos antes de repetir. O roteiro só começa com 5 GB livres e se interrompe abaixo de 1,5 GB.
-- **O que a rodada já tinha mostrado**: a pessoa física respondeu sem o CNPJ, e a execução terminou sem gravar o campo oculto.
-- **Fonte**: `journalctl -k` de 11:38 a 11:40 e `p113-real6.log`.
-
-### 12.15 (23/12 12:00): o piso de memória do roteiro real
-
-- **O que aconteceu**: a sétima rodada esperou 10 minutos por 5 GB livres e não começou. Em repouso, com o Floci e as duas sessões abertas, a máquina oferece cerca de 4,3 GB.
-- **Opções**: 1) parar serviços para liberar memória: são da outra frente ou do mantenedor; 2) piso de 4 GB, acima dos 3,5 GB que o `heavy-run` exige, com a interrupção em 1,5 GB mantida.
-- **Escolhida**: 2. Sem as repetições em paralelo, o roteiro não multiplica as Lambdas.
-- **Fonte**: `p113-real7.log` e `free -m` às 12:00.
-
-### 12.15 (23/12 12:11): acordar as Lambdas por fora do navegador
-
-- **O que aconteceu**: a oitava rodada parou às 12:05, pelo limite de memória do próprio roteiro, sem derrubar nada. Cada "Tentar de novo" da tela abria mais cinco pedidos antes de as Lambdas anteriores subirem, e o Floci criava uma instância para cada um.
-- **Opções**: 1) aquecer pelo painel, como antes: o BFF desiste em 10 segundos e a repetição cria instâncias; 2) chamar cada API direto, sem login, com o número de pedidos simultâneos que as telas fazem: a função acorda e responde `401`, sem o limite do BFF e sem repetição.
-- **Escolhida**: 2, só no roteiro local, que o git ignora. A espera antes de "Tentar de novo" subiu para 30 segundos, e o piso de interrupção desceu de 1,5 GB para 1 GB.
-- **Conferido**: a chamada direta ao `process` respondeu `401` em 10,6 segundos na partida fria.
-- **Fonte**: `p113-real8.log` e `warm-lambdas.sh`.
-
-### 12.15 (23/12 12:27): a etapa que não carrega na partida fria do `task`
-
-- **O que aconteceu**: a nona rodada passou pelo construtor, pela prévia, pela publicação e pelo início da execução. Ela parou ao abrir a decisão, porque a etapa mostrava "O servidor encontrou um problema".
-- **Causa**: o BFF desistiu do `task` aos 10,0 segundos, e a Lambda, que acabara de subir, respondeu `200` 20 milissegundos depois. Na mesma rodada, o `process` devolveu um `500` por esperar 5 segundos pelo `access`, também em partida fria. Nenhum dos dois casos passa pelo código da #113.
-- **Opções**: 1) subir os limites do BFF e do `process`: muda o comportamento da plataforma, fora do escopo da #113; 2) o roteiro reabrir o cartão quando a etapa não carrega, como o aviso da tela pede.
-- **Escolhida**: 2. A espera da partida fria fica como achado para o relato final.
-- **Fonte**: log do `backoffice-bff` e do `task-local-handler` às 12:24:34, e do `process-local-handler` às 12:22:21.
-
-### 12.15 (23/12 12:38): aceitar a prova da décima rodada
-
-- **O que passou, contra os serviços no Floci**: o construtor, a prévia, a publicação e as duas respostas. A pessoa física concluiu sem ver o CNPJ, e a execução gravou só o tipo. A empresa foi cobrada pelo CNPJ, e a execução gravou os dois valores.
-- **O que falhou**: a última conferência. O cartão da empresa continuou em "Aguardando sua decisão" por 60 segundos, porque a troca de rede da máquina derrubou a releitura (`net::ERR_NETWORK_CHANGED`). A execução já estava encerrada no `run`, e no cartão da pessoa física a mesma tela mostrou "O processo terminou".
-- **Opções**: 1) uma décima primeira rodada, de cerca de 10 minutos, com a mesma chance de queda; 2) aceitar a prova e dizer no PR o que ficou de fora.
-- **Escolhida**: 2. A linha que falhou confere o cartão, que a #113 não muda, e o e2e simulado cobre esse trecho.
-- **Fonte**: `p113-real10.log` e as capturas `113-1` a `113-5`.
-
 ### 12.24 (23/12 12:38): as três correções finais do agente do `task`
 
 - **Lockfile de container**: a dependência do S3 entrou no `task`, e o `gradle-container.lockfile` foi regravado; o diff só acrescenta 9 linhas. O do `board` não mudou, e o `task/consumer` não tem esse arquivo. Opções: não registradas na fonte.
@@ -1291,3 +1171,45 @@ Tiradas do retorno do agente `g115-panel` (569 testes verdes nos 59 arquivos de 
 - **Falha ao soltar um arquivo**: sai em WARN (`task_file_not_released`), com o bucket e a chave e sem o nome do arquivo, e a falha segue adiante. Com a chave, dá para soltar o objeto à mão. Opções: não registradas na fonte.
 - **Validação**: `resolveAndLockAll` do `task` e do `board`, `spotlessApply` e `S3TaskFileContentsTest`, 10 de 10.
 - **Fonte**: retorno do agente e `g115-task-validate6.log`. O agente foi encerrado depois da leitura.
+
+### 12.21 (23/12 12:50): a #123 usa o Floci antes da #114
+
+- **Contexto**: o Floci é um só, e as duas frentes precisam dele. A #123 já tem o PR verde e só espera a #113 e a prova; a #114 ainda não tem PR.
+- **Opções**: 1) a #114 primeiro, enquanto o CI da #113 roda: seguraria um PR pronto por cerca de 20 minutos; 2) a #123 primeiro, sobre a ponta da #113, e a #114 logo depois, já rebaseada sobre a #123.
+- **Escolhida**: 2, proposta pela outra frente. A #114 teria de ser rebaseada sobre a #123 de todo jeito, porque as duas mexem nos lockfiles do `task`, e assim a prova dela já sai sobre a base final.
+- **Rebase da #115**: feito sobre a #114, com conflito só no índice de ADRs, no `settings.gradle`, no `README.md` e no guia de implantação; ficaram os dois lados. As linhas acrescentadas e removidas no código são as mesmas de antes.
+- **Fonte**: mensagens entre as sessões e a comparação de `f7166ec48..992ce08fb` com o diff atual.
+
+### 12.21 (23/12 13:29): corrigir antes do PR o que o Sonar apontaria na #114
+
+- **Questão**: a `Análise` da #113 reprovou por achados pequenos, e cada volta do CI custa cerca de 20 minutos. A #114 tem os mesmos padrões?
+- **O que a leitura achou**: três textos escritos três vezes no mesmo arquivo de produção (`DataRules`, `DocumentValueWriter` e `StepField`) e quatro `assertEquals` com `true` ou `false` em `GroupFieldRunTest`.
+- **Opções**: 1) abrir o PR e corrigir o que o CI apontar; 2) rodar a análise do Sonar na máquina: a rule `local-ci-first` a reserva para investigar um achado do CI; 3) corrigir agora o que a leitura achou, com constantes e com `assertTrue` e `assertFalse`.
+- **Escolhida**: 3. Não muda o comportamento e poupa uma volta do CI. A leitura procurou só alguns padrões, e o CI ainda pode apontar outros.
+- **Fonte**: `sonar114.py` e os achados do PR #138.
+
+### 12.21 (23/12 13:36): abrir o PR da #114 antes do roteiro real
+
+- **Questão**: a implantação e o roteiro real da #114 levam cerca de 50 minutos, e o CI, cerca de 20. A branch local está sobre a #123, que ainda não entrou na `main` e que o ambiente local precisa ter para o `task` manter os traces.
+- **Opções**: 1) enviar só depois do roteiro: o e2e e o Sonar da #114, que nunca rodaram, só dariam retorno no fim; 2) enviar a branch como está: o PR levaria os commits e as labels da #123; 3) enviar uma cópia dos commits da #114 aplicada direto sobre a `main`, com `git replay`, e implantar a partir da worktree.
+- **Escolhida**: 3, assim que a #113 entrar. O PR fica em rascunho até o roteiro real passar. Quando a #123 entrar, a branch é rebaseada e reenviada com `--force-with-lease`, como a rule `local-ci-first` autoriza, e a esteira roda de novo sobre a `main` atual.
+- **Fonte**: rule `local-ci-first` ("O PR em rascunho" e "Force push na branch do PR") e o combinado com a outra sessão às 13:28.
+
+### 12.21 (23/12 13:42): o mantenedor pede o código na `main` e as verificações no fim
+
+- **Definição do mantenedor (23/12, 13:38, dada na outra sessão para as duas)**: o processo ainda está lento; colocar todo o código na `main`, fazer as verificações só no fim e corrigir de uma vez.
+- **Questão**: como cumprir, se a `main` só aceita PR com os checks verdes e a #116 ainda não tem código?
+- **Opções**: 1) um PR único com a #114, a #115 e a #116: uma esteira só, mas as duas prontas esperariam horas pela #116; 2) um PR com a #114 e a #115 agora, e outro com a #116; 3) seguir um PR por parte: uma esteira e um rebase a mais.
+- **Escolhida**: 2. A proteção da `main` continua como está. Na máquina ficam só a compilação do que mudou, as checagens curtas e o hook do push. A implantação e o roteiro no navegador saem do caminho de cada parte e rodam uma vez, no fim, com as cinco partes juntas.
+- **O que muda no que já estava decidido**: a implantação da #114 antes do PR e o envio por `git replay` (entrada das 13:36) deixam de valer.
+- **Risco aceito**: um defeito que só aparece no Floci é achado depois do merge e corrigido num PR de fechamento.
+- **Fonte**: mensagem do mantenedor na outra sessão, conferida no registro dela.
+
+### 12.28 (23/12 13:46): a #114 e a #115 num PR só
+
+- **Contexto**: a definição do mantenedor das 13:38 (código na `main`, verificações no fim). A #115 já estava sobre a #114, e o rebase das duas sobre a `main` não teve conflito.
+- **Opções**: 1) dois PRs em sequência: duas esteiras de 20 minutos e um rebase entre elas; 2) um PR com as duas issues, pela branch da #115, com um `Closes` para cada.
+- **Escolhida**: 2. O título leva a #115, que é a branch, e o corpo fecha as duas. O conferidor do PR só exige que a issue do título esteja entre as que o corpo fecha.
+- **Junto foram**: as constantes da entrada das 13:29, com o texto do valor inicial de `StepFieldRules`, que a #115 repetia três vezes, e a ordem dos imports em 16 arquivos Java. O comportamento não muda.
+- **O que roda antes do envio**: a compilação dos projetos Java alterados, com os testes compilados e não executados, a formatação, as checagens de texto e o hook do push.
+- **Fonte**: `check-pr.mjs`, `rb115.log` e a varredura do diff contra a `main`.
