@@ -94,6 +94,9 @@ O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` ([ADR 0031]
 | `PROCESS_ACCESS_URL`                | Endereço do `access`, consultado a cada pedido                                                                        |
 | `PROCESS_CONNECTIONS_SECRET_PREFIX` | Prefixo dos segredos das conexões no Secrets Manager, terminado em `/` (SSM `process/connections-secret-prefix/name`) |
 | `LOG_LEVEL`                         | Nível do log (padrão `INFO`)                                                                                          |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`       | Opcional: endereço do Collector (OTLP sobre HTTP); vazio desliga o trace                                              |
+
+A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, o repassa ao `access`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span.
 
 ## Dados
 

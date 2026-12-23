@@ -31,6 +31,7 @@ dependencies {
   implementation project(':process-cel')
   implementation project(':process-document')
   implementation project(':rest-errors')
+  implementation project(':tracing')
   implementation 'io.quarkus:quarkus-oidc'
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb'
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-s3'
@@ -51,6 +52,7 @@ dependencies {
   testImplementation 'io.quarkus:quarkus-junit'
   testImplementation 'io.quarkus:quarkus-junit-mockito'
   testImplementation 'io.quarkus:quarkus-test-security-oidc'
+  testImplementation testFixtures(project(':tracing'))
   testImplementation 'io.rest-assured:rest-assured'
   testImplementation 'com.networknt:json-schema-validator:2.0.8'
 }
