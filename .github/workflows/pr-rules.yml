@@ -17,9 +17,12 @@ on:
       - assigned
       - unassigned
 
+# WHY: a abertura do PR dispara uma rajada de eventos. O check cancelado no meio
+# continua no commit e bloqueia o merge mesmo com um sucesso depois; a execução
+# que ainda espera a vez sai sem deixar check. A que roda lê o estado atual do PR.
 concurrency:
   group: pr-rules-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
