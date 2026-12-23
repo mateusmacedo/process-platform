@@ -130,7 +130,7 @@ export function useFieldChecks({
   ): FieldCheckState | undefined {
     const value = checkableValue({ field, values });
     const state = states[field.id];
-    return state !== undefined && state.value === value ? state : undefined;
+    return state?.value === value ? state : undefined;
   }
 
   async function ask(id: string, value: string) {
