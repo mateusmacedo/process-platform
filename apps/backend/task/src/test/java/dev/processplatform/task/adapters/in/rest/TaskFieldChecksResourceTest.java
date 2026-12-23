@@ -9,21 +9,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.task.adapters.out.rest.HttpFieldChecker;
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.domain.model.FieldVerdict;
-import dev.processplatform.task.core.domain.model.TaskAssignee;
-import dev.processplatform.task.core.domain.model.TaskForm;
-import dev.processplatform.task.core.domain.model.TaskForm.FieldType;
-import dev.processplatform.task.core.domain.model.TaskForm.FormField;
-import dev.processplatform.task.core.domain.model.TaskForm.Resolution;
-import dev.processplatform.task.core.domain.model.TaskForm.StepKind;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
@@ -40,26 +31,13 @@ import io.smallrye.mutiny.Uni;
 class TaskFieldChecksResourceTest extends ResourceTestBase {
 
   private static final String TASK = TASKS + "/r-1.token-1";
-  private static final String MESSAGE = "CNPJ não encontrado";
 
   @InjectMock
   HttpFieldChecker checker;
 
   @BeforeEach
   void openATaskWithACheckedField() {
-    TaskForm form = new TaskForm(StepKind.TASK, Resolution.COMPLETE, List.of(),
-        List.of(),
-        List.of(new FormField("f-cnpj", "CNPJ", FieldType.TEXT, true,
-            List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
-            List.of(), Optional.empty(),
-            Optional.of(new FieldCheck("c-1", "/v1/{valor}", MESSAGE,
-                FieldCheck.ALLOW))),
-            new FormField("f-code", "Código", FieldType.TEXT, false, List.of(),
-                Optional.empty(), Optional.empty(), Optional.empty(),
-                List.of(), Optional.empty(), Optional.of(new FieldCheck("c-1",
-                    "/v1/{valor}", "Código inexistente", FieldCheck.BLOCK)))),
-        Map.of());
-    store("token-1", "b-1", form, 0, TaskAssignee.anyone(), Optional.empty());
+    store("token-1", "b-1", checkedForm(), 0);
   }
 
   private void answer(FieldVerdict verdict) {
@@ -82,7 +60,7 @@ class TaskFieldChecksResourceTest extends ResourceTestBase {
   @Test
   void showsTheCheckOfTheField() {
     given().when().get(TASK).then().statusCode(200)
-        .body("fields[0].check.message", equalTo(MESSAGE))
+        .body("fields[0].check.message", equalTo(CHECK_MESSAGE))
         .body("fields[0].check.whenUnavailable", equalTo("allow"));
   }
 
@@ -90,7 +68,7 @@ class TaskFieldChecksResourceTest extends ResourceTestBase {
   void answersTheDesignedMessageOnlyWhenTheValueIsRefused() {
     answer(FieldVerdict.REFUSED);
     check("11").then().statusCode(200).body("result", equalTo("refused"))
-        .body("message", equalTo(MESSAGE));
+        .body("message", equalTo(CHECK_MESSAGE));
 
     answer(FieldVerdict.UNAVAILABLE);
     check("11").then().statusCode(200).body("result", equalTo("unavailable"))
@@ -111,9 +89,9 @@ class TaskFieldChecksResourceTest extends ResourceTestBase {
 
     decide().then().statusCode(422)
         .body("error.code", equalTo("field_check_refused"))
-        .body("error.message", equalTo(MESSAGE))
+        .body("error.message", equalTo(CHECK_MESSAGE))
         .body("error.fields[0].name", equalTo("f-cnpj"))
-        .body("error.fields[0].message", equalTo(MESSAGE));
+        .body("error.fields[0].message", equalTo(CHECK_MESSAGE));
   }
 
   @Test

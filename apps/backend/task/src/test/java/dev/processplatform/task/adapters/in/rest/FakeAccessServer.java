@@ -63,7 +63,7 @@ final class FakeAccessServer {
     reply(exchange, "text/plain", ids);
   }
 
-  private static void reply(HttpExchange exchange, String type, String body)
+  static void reply(HttpExchange exchange, String type, String body)
       throws IOException {
     byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
     exchange.getResponseHeaders().set("Content-Type", type);
