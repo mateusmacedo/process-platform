@@ -42,23 +42,26 @@ variable "services" {
     role da task as ações sobre os ARNs de chaves do contrato, com conditions
     opcionais (operador, chave de condição e os valores de chaves do
     contrato);
+    optional_environment_parameters faz o mesmo com chaves que podem não ter
+    sido publicadas: sem a chave, a variável não vai ao container.
     image_tag_variable é a variável do container que recebe a tag da imagem
     (o build id do Worker Versioning do run-worker).
   EOT
   type = map(object({
-    stages                 = map(number)
-    priority               = optional(number)
-    load_balancer          = optional(bool, true)
-    port                   = optional(number, 8080)
-    health_check_path      = optional(string, "/health")
-    health_check_command   = optional(list(string))
-    image_tag              = optional(string)
-    image_tag_variable     = optional(string)
-    node_port              = optional(number)
-    cpu                    = optional(number, 256)
-    memory                 = optional(number, 512)
-    environment            = optional(map(string), {})
-    environment_parameters = optional(map(string), {})
+    stages                          = map(number)
+    priority                        = optional(number)
+    load_balancer                   = optional(bool, true)
+    port                            = optional(number, 8080)
+    health_check_path               = optional(string, "/health")
+    health_check_command            = optional(list(string))
+    image_tag                       = optional(string)
+    image_tag_variable              = optional(string)
+    node_port                       = optional(number)
+    cpu                             = optional(number, 256)
+    memory                          = optional(number, 512)
+    environment                     = optional(map(string), {})
+    environment_parameters          = optional(map(string), {})
+    optional_environment_parameters = optional(map(string), {})
     parameter_host = optional(object({
       from = string
       to   = string

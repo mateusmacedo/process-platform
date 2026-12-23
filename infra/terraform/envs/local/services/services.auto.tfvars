@@ -46,6 +46,11 @@ services = {
       AWS_ACCESS_KEY_ID     = "test"
       AWS_SECRET_ACCESS_KEY = "test"
     }
+    # WHY: opcional (ADR 0052): sem a pilha de observabilidade, o worker sobe sem
+    # tracing.
+    optional_environment_parameters = {
+      OTEL_EXPORTER_OTLP_ENDPOINT = "observability/otlp/endpoint"
+    }
     environment_parameters = {
       TEMPORAL_ADDRESS       = "temporal/frontend/address"
       TEMPORAL_NAMESPACE     = "temporal/namespace/name"
@@ -91,6 +96,11 @@ services = {
       AWS_SECRET_ACCESS_KEY  = "test"
       STAGE                  = "local"
       HTTP_PRIVATE_ALLOWLIST = "floci:4566"
+    }
+    # WHY: opcional (ADR 0052): sem a pilha de observabilidade, o worker sobe sem
+    # tracing.
+    optional_environment_parameters = {
+      OTEL_EXPORTER_OTLP_ENDPOINT = "observability/otlp/endpoint"
     }
     environment_parameters = {
       TEMPORAL_ADDRESS         = "temporal/frontend/address"
