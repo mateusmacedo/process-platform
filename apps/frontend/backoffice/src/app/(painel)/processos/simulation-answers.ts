@@ -8,6 +8,7 @@ import {
   isRowList,
   type StepField,
 } from '@/shared/process/fields';
+import { isFileReference } from '@/shared/process/file-reference';
 import { filledGroupRows } from '@/shared/process/group-rows';
 import { filledLines } from '@/shared/process/item-values';
 
@@ -16,7 +17,7 @@ import { filledLines } from '@/shared/process/item-values';
  * preenchida).
  */
 function filledValue(value: FieldInputValue): FieldInputValue | undefined {
-  if (typeof value === 'boolean') {
+  if (typeof value === 'boolean' || isFileReference(value)) {
     return value;
   }
   if (typeof value === 'string') {

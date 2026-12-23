@@ -1,4 +1,6 @@
 import type { FieldType, StepField } from '@/shared/process/fields';
+import type { FileRules } from '@/shared/process/file-reference';
+import { MAX_FILE_BYTES } from '@/shared/process/file-types';
 import type { ListItemType } from '@/shared/process/item-values';
 
 import type { BlockKind, Graph, GraphEdge, GraphNode } from './blocks';
@@ -18,6 +20,7 @@ export const FIELD_TYPE_OPTIONS: readonly Option<FieldType>[] = [
   { value: 'list', label: 'Lista de valores' },
   { value: 'checkbox', label: 'Caixa de marcação' },
   { value: 'group', label: 'Grupo que se repete' },
+  { value: 'file', label: 'Arquivo' },
 ];
 
 export function fieldTypeLabel(type: FieldType): string {
@@ -51,6 +54,12 @@ export interface FieldTypeOptionsParams {
 /** Os tipos que o resultado de cada item do "para cada" não pode ter. */
 const NOT_IN_FOR_EACH: ReadonlySet<FieldType> = new Set(['list', 'group']);
 
+/** Os blocos sem pessoa, onde ninguém envia arquivo (ADR 0053). */
+const WITHOUT_A_PERSON: ReadonlySet<BlockKind> = new Set([
+  'automated-task',
+  'send-message',
+]);
+
 /**
  * Os tipos que o campo de um bloco pode ter. O resultado de cada item do "para cada" não pode ser lista nem grupo, que
  * dariam lista de listas (ADR 0041); o campo que já está no documento mantém a opção, e a validação o aponta.
@@ -59,12 +68,20 @@ export function fieldTypeOptions({
   kind,
   current,
 }: FieldTypeOptionsParams): readonly Option<FieldType>[] {
-  if (kind !== 'for-each') {
+  const refused = refusedTypes(kind);
+  if (refused.size === 0) {
     return FIELD_TYPE_OPTIONS;
   }
   return FIELD_TYPE_OPTIONS.filter(
-    ({ value }) => value === current || !NOT_IN_FOR_EACH.has(value),
+    ({ value }) => value === current || !refused.has(value),
   );
+}
+
+function refusedTypes(kind: BlockKind): ReadonlySet<FieldType> {
+  if (kind === 'for-each') {
+    return NOT_IN_FOR_EACH;
+  }
+  return WITHOUT_A_PERSON.has(kind) ? new Set(['file']) : new Set();
 }
 
 /** Tipos dos itens de uma lista de valores, com o nome que a tela mostra. */
@@ -76,6 +93,12 @@ export const ITEM_TYPE_OPTIONS: readonly Option<ListItemType>[] = [
 
 /** O tipo dos itens com que a lista de valores nasce. */
 const DEFAULT_ITEM_TYPE: ListItemType = 'text';
+
+/** O que o campo de arquivo novo aceita. */
+export const DEFAULT_FILE_RULES: FileRules = {
+  types: ['pdf', 'image'],
+  maxBytes: MAX_FILE_BYTES,
+};
 
 export interface BlockParams<N extends GraphNode, E extends GraphEdge> {
   readonly graph: Graph<N, E>;
@@ -145,6 +168,12 @@ function patchedField({ field, patch }: PatchedFieldParams): StepField {
   }
   if (changed.type === 'list') {
     return { ...base, itemType: changed.itemType ?? DEFAULT_ITEM_TYPE };
+  }
+  if (changed.type === 'file') {
+    return {
+      ...withoutInitial(base),
+      file: changed.file ?? DEFAULT_FILE_RULES,
+    };
   }
   return changed.type === 'choice'
     ? { ...base, options: changed.options ?? [] }

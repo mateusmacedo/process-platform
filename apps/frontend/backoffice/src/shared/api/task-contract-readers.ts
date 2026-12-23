@@ -1,5 +1,7 @@
 import { isDataKey } from '@/shared/process/data-keys';
+import { toFileRules } from '@/shared/process/field-parsing';
 import { SUBFIELD_TYPES } from '@/shared/process/fields';
+import { isFileReference } from '@/shared/process/file-reference';
 import { LIST_ITEM_TYPES } from '@/shared/process/item-values';
 import {
   isDataList,
@@ -55,6 +57,7 @@ const TASK_FIELD_TYPES: readonly TaskFieldType[] = [
   'checkbox',
   'list',
   'group',
+  'file',
 ];
 
 /** Lê um caminho da etapa; `null` quando sai do formato. */
@@ -132,6 +135,18 @@ function subfieldsOf({
   return fields === null || fields.length === 0 ? null : { fields };
 }
 
+/** As regras do campo de arquivo; o campo de outro tipo não tem, e o de arquivo sem elas fica fora do contrato. */
+function fileRulesOf({
+  type,
+  value,
+}: TypedValueParams): Pick<TaskField, 'file'> | null {
+  if (type !== 'file') {
+    return {};
+  }
+  const file = toFileRules(value);
+  return file === undefined ? null : { file };
+}
+
 /** Lê um campo da tarefa; `null` quando sai do formato. */
 export function toField(value: unknown): TaskField | null {
   if (!isRecord(value) || !isFilledText(value.id)) {
@@ -143,7 +158,8 @@ export function toField(value: unknown): TaskField | null {
   }
   const items = itemTypeOf({ type, value: value.itemType });
   const subfields = subfieldsOf({ type, value: value.fields });
-  if (items === null || subfields === null) {
+  const rules = fileRulesOf({ type, value: value.file });
+  if (items === null || subfields === null || rules === null) {
     return null;
   }
   const options = listOf(value.options ?? [], toOptionText);
@@ -155,6 +171,7 @@ export function toField(value: unknown): TaskField | null {
     ...(type === 'choice' ? { options: options ?? [] } : {}),
     ...items,
     ...subfields,
+    ...rules,
     ...ruleOf(value),
   };
 }
@@ -165,6 +182,7 @@ function toValue(value: unknown): TaskValue | undefined {
   }
   const known =
     value === null ||
+    isFileReference(value) ||
     typeof value === 'string' ||
     typeof value === 'number' ||
     typeof value === 'boolean';

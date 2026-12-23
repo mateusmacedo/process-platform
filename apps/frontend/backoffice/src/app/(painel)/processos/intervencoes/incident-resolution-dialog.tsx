@@ -9,6 +9,7 @@ import {
   incidentKeyOf,
   type ResolutionReceipt,
 } from '@/shared/api/run-incident-contract';
+import type { TaskField } from '@/shared/api/task-contract';
 import { AssigneeFields } from '@/shared/process/assignee-fields';
 import { FormRuleStatus } from '@/shared/process/form-rule-status';
 import {
@@ -98,6 +99,35 @@ function ExitChoice({ incident, form }: Readonly<ResolutionPartProps>) {
   );
 }
 
+interface FileNoticeProps {
+  /** Os campos de arquivo que aparecem. */
+  readonly fields: readonly TaskField[];
+}
+
+// NOTE: a confirmação não recebe arquivo (ADR 0053); com um obrigatório, o caminho é reabrir a tarefa.
+function FileNotice({ fields }: Readonly<FileNoticeProps>) {
+  if (fields.length === 0) {
+    return null;
+  }
+  const required = fields.filter((field) => field.required);
+  if (required.length === 0) {
+    const names = fields.map((field) => field.label).join(', ');
+    return (
+      <p className="small text-body-secondary mb-0">
+        O arquivo de {names} não é pedido aqui: a confirmação não recebe
+        arquivo.
+      </p>
+    );
+  }
+  const names = required.map((field) => field.label).join(', ');
+  return (
+    <p role="alert" className="small text-danger mb-0">
+      O arquivo de {names} é obrigatório, e a confirmação não recebe arquivo.
+      Use "Repetir etapa" para reabrir a tarefa e enviar o arquivo nela.
+    </p>
+  );
+}
+
 function ConfirmFields({ incident, form }: Readonly<ResolutionPartProps>) {
   if (incident.fields.length === 0) {
     return (
@@ -109,21 +139,25 @@ function ConfirmFields({ incident, form }: Readonly<ResolutionPartProps>) {
       </>
     );
   }
+  const fileFields = form.fields.filter((field) => field.type === 'file');
   return (
     <>
-      {form.fields.map((field) => (
-        <TaskFieldInput
-          key={field.id}
-          field={field}
-          checked={form.checked}
-          value={
-            Object.hasOwn(form.values, field.id)
-              ? form.values[field.id]
-              : undefined
-          }
-          onChange={(value) => form.setValue({ fieldId: field.id, value })}
-        />
-      ))}
+      <FileNotice fields={fileFields} />
+      {form.fields
+        .filter((field) => field.type !== 'file')
+        .map((field) => (
+          <TaskFieldInput
+            key={field.id}
+            field={field}
+            checked={form.checked}
+            value={
+              Object.hasOwn(form.values, field.id)
+                ? form.values[field.id]
+                : undefined
+            }
+            onChange={(value) => form.setValue({ fieldId: field.id, value })}
+          />
+        ))}
       <FormRuleStatus
         status={form.rules.status}
         fields={incident.fields}
@@ -178,6 +212,10 @@ interface ResolutionModalProps
   readonly incident: IncidentData;
 }
 
+function requiresFile(fields: readonly TaskField[]): boolean {
+  return fields.some((field) => field.type === 'file' && field.required);
+}
+
 function ResolutionModal({
   incident,
   workspaceId,
@@ -203,7 +241,8 @@ function ResolutionModal({
       confirmDisabled={
         form.kind === null ||
         (form.needsRepeatAck && !form.repeatAcknowledged) ||
-        (form.kind === 'confirm' && form.rules.status !== 'ready')
+        (form.kind === 'confirm' &&
+          (form.rules.status !== 'ready' || requiresFile(form.fields)))
       }
       onConfirm={confirm}
       onCancel={onClose}

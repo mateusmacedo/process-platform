@@ -13,14 +13,19 @@ import { ExpressionInput, itemIssue } from '../properties/expression-input';
 import { fieldRuleIssue, ItemTypeSelect } from '../properties/item-type-select';
 import { KeySetting, NameSetting } from './field-identity-settings';
 import { OptionsSetting, TypeSetting } from './field-type-settings';
+import { FileSettings } from './file-settings';
 import { type GroupChangeMerge, GroupSettings } from './group-settings';
 import {
   type FieldRuleChange,
   VisibilitySettings,
 } from './visibility-settings';
 
-/** O campo que o resultado do "para cada" não aceita, apontado pela validação do `process`. */
-const LIST_IN_FOR_EACH = 'for-each-list-field';
+/** O que a validação do `process` aponta no tipo do campo. */
+const TYPE_ISSUES = [
+  'for-each-list-field',
+  'file-without-person',
+  'file-initial',
+] as const;
 
 export interface FieldSettingsProps {
   readonly nodeId: string;
@@ -60,12 +65,9 @@ export function FieldSettings({
   const name = stepFieldName({ field, position });
   const setting = { nodeId, field, name, issues, onChange };
   const isGroup = field.type === 'group';
-  const typeIssue = fieldRuleIssue({
-    issues,
-    code: LIST_IN_FOR_EACH,
-    nodeId,
-    fieldId: field.id,
-  });
+  const typeIssue = TYPE_ISSUES.map((code) =>
+    fieldRuleIssue({ issues, code, nodeId, fieldId: field.id }),
+  ).find((issue) => issue !== undefined);
 
   function changeType(patch: StepFieldPatch) {
     onChange(
@@ -97,6 +99,13 @@ export function FieldSettings({
           <ItemTypeSelect {...setting} />
         </div>
       ) : null}
+      {field.type === 'file' ? (
+        <FileSettings
+          {...setting}
+          lacksTypes={review.lacksFileTypes}
+          badSize={review.badFileSize}
+        />
+      ) : null}
       {review.group === undefined ? null : (
         <GroupSettings
           {...setting}
@@ -125,7 +134,7 @@ export function FieldSettings({
       <div>
         <KeySetting {...setting} currentKey={currentKey} />
       </div>
-      {isGroup ? null : (
+      {isGroup || field.type === 'file' ? null : (
         <ExpressionInput
           name={`Valor inicial do campo ${name}`}
           label="Valor inicial"

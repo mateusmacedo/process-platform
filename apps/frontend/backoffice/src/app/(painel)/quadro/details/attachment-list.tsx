@@ -2,7 +2,7 @@ import { cilFile, cilLink } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 import { CButton } from '@coreui/react';
 
-import { formatBytes } from '../model/attachments';
+import { formatBytes } from '@/shared/process/file-size';
 
 /** Um anexo na tela: um arquivo ou um link. */
 export interface AttachmentItem {

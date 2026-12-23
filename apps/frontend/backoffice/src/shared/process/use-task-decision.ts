@@ -6,10 +6,19 @@ import type {
   DecisionReceipt,
   TaskData,
   TaskField,
+  TaskValue,
 } from '@/shared/api/task-contract';
 import { taskErrorMessage } from '@/shared/api/task-errors';
 import { refusedValuesText, validateValues } from './field-validation';
-import { type FieldInputValue, type FieldValues, fieldId } from './fields';
+import {
+  type DataValues,
+  type FieldInputValue,
+  type FieldValues,
+  fieldId,
+} from './fields';
+import { isFileReference } from './file-reference';
+import type { FileSender } from './file-sender';
+import { taskFileSender } from './task-file-sender';
 import { type FormRules, useFormRules } from './use-form-rules';
 
 /** Resolver a etapa (concluir ou escolher o caminho) ou acionar uma exceção dela. */
@@ -18,6 +27,11 @@ export type DecisionMode = 'resolve' | 'raise';
 export interface FieldChange {
   readonly fieldId: string;
   readonly value: FieldInputValue;
+}
+
+export interface PendingChange {
+  readonly fieldId: string;
+  readonly pending: boolean;
 }
 
 export interface ExitChange {
@@ -39,6 +53,10 @@ export interface TaskDecisionForm {
   readonly busy: boolean;
   /** A decisão já foi recusada pela conferência dos campos. */
   readonly checked: boolean;
+  /** Há arquivo em envio: concluir espera. */
+  readonly sending: boolean;
+  readonly sendFile: FileSender;
+  readonly setPending: (change: PendingChange) => void;
   readonly setMode: (mode: DecisionMode) => void;
   readonly setValue: (change: FieldChange) => void;
   /** Marca ou desmarca o caminho; fora da decisão inclusiva, escolher um troca o anterior. */
@@ -79,6 +97,15 @@ function noteOf(note: string): string | undefined {
   return trimmed === '' ? undefined : trimmed;
 }
 
+// NOTE: do arquivo vai só o id; o `task` troca pela referência que ele mesmo monta (ADR 0053).
+function sentValues(data: DataValues): Record<string, TaskValue> {
+  const sent: Record<string, TaskValue> = {};
+  for (const [id, value] of Object.entries(data)) {
+    sent[id] = isFileReference(value) ? value.fileId : value;
+  }
+  return sent;
+}
+
 /** A decisão que o formulário descreve, ou o que falta nela, antes de ir ao serviço. */
 function draftDecision(params: DraftParams): Drafted {
   const { task, fields, mode, values, exits, exception } = params;
@@ -93,7 +120,10 @@ function draftDecision(params: DraftParams): Drafted {
     return { ok: false, problem: refusedValuesText(check) };
   }
   if (task.resolution === 'complete') {
-    return { ok: true, body: { action: 'complete', values: check.data, note } };
+    return {
+      ok: true,
+      body: { action: 'complete', values: sentValues(check.data), note },
+    };
   }
   if (exits.length === 0) {
     return {
@@ -103,7 +133,7 @@ function draftDecision(params: DraftParams): Drafted {
   }
   return {
     ok: true,
-    body: { action: 'choose', exits, values: check.data, note },
+    body: { action: 'choose', exits, values: sentValues(check.data), note },
   };
 }
 
@@ -126,6 +156,7 @@ export function useTaskDecision(
   const [problem, setProblem] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState(false);
+  const [uploading, setUploading] = useState<readonly string[]>([]);
   const many = task.nodeKind === 'inclusive-split';
   const rules = useFormRules(task.fields);
   const fields = rules.visible(values);
@@ -161,7 +192,17 @@ export function useTaskDecision(
     });
   }
 
+  function setPending({ fieldId: id, pending }: PendingChange) {
+    setUploading((current) => {
+      const others = current.filter((other) => other !== id);
+      return pending ? [...others, id] : others;
+    });
+  }
+
   async function submit(): Promise<DecisionReceipt | null> {
+    if (mode === 'resolve' && uploading.length > 0) {
+      return null;
+    }
     const drafted = draftDecision({
       task,
       fields,
@@ -204,6 +245,9 @@ export function useTaskDecision(
     problem,
     busy,
     checked,
+    sending: uploading.length > 0,
+    sendFile: taskFileSender({ tasks, workspaceId, taskId: task.taskId }),
+    setPending,
     setMode: changeMode,
     setValue: ({ fieldId, value }) => {
       changed();

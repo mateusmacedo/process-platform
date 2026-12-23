@@ -3,18 +3,29 @@
 import { CButton } from '@coreui/react';
 import { useId, useState } from 'react';
 
-import { MultilineText } from '@/shared/process/multiline-text';
+import { FileDownloadButton } from './file-download-button';
+import { MultilineText } from './multiline-text';
 import type { StepDataView } from './process-data';
+import type { DataEntry } from './step-marks';
+
+// WHY: cada arquivo já mostra o nome junto do botão dele.
+function isOnlyFileNames({ value, files }: DataEntry): boolean {
+  return value === files?.map((file) => file.name).join(', ');
+}
 
 export interface ProcessDataListProps {
   readonly steps: readonly StepDataView[];
+  readonly workspaceId: string;
 }
 
 /**
  * O que cada etapa do processo deixou até aqui, na ordem em que deixou: é o que as etapas seguintes leem nas condições
  * e nos valores iniciais. Fica recolhido até a pessoa abrir.
  */
-export function ProcessDataList({ steps }: Readonly<ProcessDataListProps>) {
+export function ProcessDataList({
+  steps,
+  workspaceId,
+}: Readonly<ProcessDataListProps>) {
   const listId = useId();
   const [expanded, setExpanded] = useState(false);
   if (steps.length === 0) {
@@ -48,7 +59,16 @@ export function ProcessDataList({ steps }: Readonly<ProcessDataListProps>) {
                   <div key={entry.label}>
                     <dt>{entry.label}</dt>
                     <dd>
-                      <MultilineText text={entry.value} />
+                      {isOnlyFileNames(entry) ? null : (
+                        <MultilineText text={entry.value} />
+                      )}
+                      {entry.files?.map((file) => (
+                        <FileDownloadButton
+                          key={`${file.taskId}/${file.fileId}`}
+                          workspaceId={workspaceId}
+                          file={file}
+                        />
+                      ))}
                     </dd>
                   </div>
                 ))}

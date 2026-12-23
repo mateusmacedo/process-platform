@@ -1,4 +1,5 @@
 import type { DataValue, FieldInputValue, StepField } from './fields';
+import { acceptsFile, isFileReference } from './file-reference';
 import { readItem } from './item-values';
 
 /** Texto da caixa marcada no histórico. */
@@ -80,6 +81,20 @@ function readText(params: FieldText): Reading {
     field.type === 'number' || field.type === 'date' ? field.type : 'text';
   const item = readItem({ type, text });
   return item === undefined ? INVALID : filled(item);
+}
+
+// NOTE: o texto vazio é o arquivo tirado ou ainda não enviado.
+export function readFile(params: FieldValue): Reading {
+  const { field, value } = params;
+  if (value === undefined || value === '') {
+    return EMPTY;
+  }
+  if (!isFileReference(value) || field.file === undefined) {
+    return INVALID;
+  }
+  return acceptsFile({ rules: field.file, file: value })
+    ? filled({ text: value.name, data: value })
+    : INVALID;
 }
 
 /** Lê o valor de um campo simples: caixa, texto, texto longo, número, data ou opção. */

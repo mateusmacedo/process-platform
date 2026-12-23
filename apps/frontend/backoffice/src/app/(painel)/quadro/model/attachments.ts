@@ -23,17 +23,6 @@ export function isStoredFile(attachment: CardAttachment): boolean {
   return attachment.url.startsWith('data:');
 }
 
-const sizeFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-
-export function formatBytes(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  return bytes < 1024 * 1024
-    ? `${sizeFormat.format(bytes / 1024)} KB`
-    : `${sizeFormat.format(bytes / (1024 * 1024))} MB`;
-}
-
 export interface AddAttachmentParams {
   readonly lanes: readonly BoardLane[];
   readonly cardId: string;

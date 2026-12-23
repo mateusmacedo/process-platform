@@ -159,8 +159,17 @@ function ResolveFields({ task, form }: Readonly<DecisionPartProps>) {
               : undefined
           }
           onChange={(value) => form.setValue({ fieldId: field.id, value })}
+          sendFile={form.sendFile}
+          onPendingChange={(pending) =>
+            form.setPending({ fieldId: field.id, pending })
+          }
         />
       ))}
+      {form.sending ? (
+        <p className="small text-body-secondary mb-0">
+          Aguarde o envio do arquivo terminar para concluir.
+        </p>
+      ) : null}
       <FormRuleStatus
         status={form.rules.status}
         fields={task.fields}
@@ -207,7 +216,10 @@ function DecisionModal({
       title={titleOf(task)}
       confirmLabel={confirmLabelOf({ task, form })}
       busy={form.busy}
-      confirmDisabled={form.mode === 'resolve' && form.rules.status !== 'ready'}
+      confirmDisabled={
+        form.mode === 'resolve' &&
+        (form.sending || form.rules.status !== 'ready')
+      }
       onConfirm={confirm}
       onCancel={onClose}
     >

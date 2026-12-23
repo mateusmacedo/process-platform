@@ -1,6 +1,8 @@
 import type { TaskField } from '@/shared/api/task-contract';
 
 import type { FieldInputValue } from './fields';
+import { FileFieldInput } from './file-field-input';
+import { type FileSender, sampleFile } from './file-sender';
 import { GroupFieldInput, groupRows } from './group-field-input';
 import { ListFieldInput, listLines } from './list-field-input';
 import { REQUIRED_HELP, ScalarFieldInput } from './scalar-field-input';
@@ -12,12 +14,27 @@ export interface TaskFieldInputProps {
   readonly onChange: (value: FieldInputValue) => void;
   /** A decisão já foi recusada: o grupo mostra o que falta em cada linha. */
   readonly checked?: boolean;
+  /** Envio do campo de arquivo; sem ele, nada é enviado (simulação e prévia). */
+  readonly sendFile?: FileSender;
+  readonly onPendingChange?: (pending: boolean) => void;
 }
 
-/** O controle de um campo da tarefa, conforme o tipo dele: grupo em linhas, lista de valores ou campo simples. */
+/** O controle de um campo da tarefa, conforme o tipo dele: grupo em linhas, lista de valores, arquivo ou campo
+ * simples. */
 export function TaskFieldInput(props: Readonly<TaskFieldInputProps>) {
   const { field, value, onChange, checked } = props;
   const help = field.required ? REQUIRED_HELP : undefined;
+  if (field.type === 'file') {
+    return (
+      <FileFieldInput
+        field={field}
+        value={value}
+        onChange={onChange}
+        send={props.sendFile ?? sampleFile}
+        onPendingChange={props.onPendingChange}
+      />
+    );
+  }
   if (field.type === 'group') {
     return (
       <GroupFieldInput

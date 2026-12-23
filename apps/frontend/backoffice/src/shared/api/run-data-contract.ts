@@ -3,6 +3,7 @@ import type {
   StepValue,
   StepValues,
 } from '@/shared/process/fields';
+import { isFileReference } from '@/shared/process/file-reference';
 import {
   isDataItem,
   isDataRow,
@@ -27,14 +28,21 @@ export type RunProcessData = ReadonlyMap<string, RunStepData>;
 
 /** Um item de lista: o de uma lista de valores ou, no resultado do "para cada", também a marca e o item sem valor. */
 function isResultItem(value: unknown): value is ResultItem {
-  return isDataItem(value) || typeof value === 'boolean' || value === null;
+  return (
+    isDataItem(value) ||
+    typeof value === 'boolean' ||
+    value === null ||
+    isFileReference(value)
+  );
 }
 
 function isStepValue(value: unknown): value is StepValue {
   if (Array.isArray(value)) {
     return value.every(isResultItem) || value.every(isDataRow);
   }
-  return isDataItem(value) || typeof value === 'boolean';
+  return (
+    isDataItem(value) || typeof value === 'boolean' || isFileReference(value)
+  );
 }
 
 function valuesOf(value: unknown): StepValues {

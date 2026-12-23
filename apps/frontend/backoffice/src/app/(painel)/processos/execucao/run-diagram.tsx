@@ -14,6 +14,7 @@ import {
 import { RealtimeNote } from '@/shared/ui/realtime-note';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
+import { RunDataList } from './run-data';
 import { RunSituation } from './run-situation';
 import {
   type OlderTimeline,
@@ -103,6 +104,11 @@ function RunReading({
           setNotice(text);
           reload();
         }}
+      />
+      <RunDataList
+        run={reading.view.run}
+        documentText={reading.view.documentText}
+        workspaceId={workspaceId}
       />
     </>
   );

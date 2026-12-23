@@ -6,9 +6,12 @@ import {
   type StepField,
   SUBFIELD_TYPES,
 } from './fields';
+import type { FileRules } from './file-reference';
+import { FILE_TYPES, MAX_FILE_BYTES } from './file-types';
 import { LIST_ITEM_TYPES } from './item-values';
 import {
   isFilledText,
+  isPositiveInteger,
   isRecord,
   keepValid,
   knownOption,
@@ -21,6 +24,25 @@ function toOptions(value: unknown): string[] | undefined {
     parse: (item) => (isFilledText(item) ? item.trim() : null),
   });
   return options ? [...new Set(options)] : undefined;
+}
+
+// WHY: sem tipo conhecido ou com tamanho fora do limite o `task` não aceita arquivo, e o campo fica fora do contrato.
+export function toFileRules(value: unknown): FileRules | undefined {
+  if (!isRecord(value) || !Array.isArray(value.types)) {
+    return undefined;
+  }
+  const types = FILE_TYPES.filter((type) =>
+    (value.types as readonly unknown[]).includes(type),
+  );
+  const { maxBytes } = value;
+  if (types.length === 0 || !isFileSize(maxBytes)) {
+    return undefined;
+  }
+  return { types, maxBytes };
+}
+
+function isFileSize(value: unknown): value is number {
+  return isPositiveInteger(value) && value <= MAX_FILE_BYTES;
 }
 
 /**
@@ -48,6 +70,10 @@ function toField(value: unknown): StepField | null {
     initial: optionalText(value.initial)?.trim(),
     visibleWhen: optionalText(value.visibleWhen)?.trim(),
   };
+  if (type === 'file') {
+    const file = toFileRules(value.file);
+    return file ? { ...field, initial: undefined, file } : null;
+  }
   if (type === 'group') {
     const fields = toSubfields(value.fields);
     return fields ? { ...field, initial: undefined, fields } : null;

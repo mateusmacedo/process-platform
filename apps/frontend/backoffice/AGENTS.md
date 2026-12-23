@@ -34,7 +34,7 @@ src/
   layout/                    shell, nav.ts e routes.ts
   shared/ui, shared/hooks    componentes e hooks reutilizáveis
   shared/api                 cliente HTTP da API do painel, tipos do contrato e `usePanelApi`
-  shared/process             o que quadro e processos dividem: catálogo, decisão de tarefa, pedidos à execução e tipos do diagrama, sem React Flow
+  shared/process             o que quadro e processos dividem: catálogo, decisão de tarefa, arquivos do formulário, dados do processo, pedidos à execução e tipos do diagrama, sem React Flow
   core/                      configuração pública e sessão
   proxy.ts                   barreira de login no servidor (o `proxy` do Next 16)
 ```

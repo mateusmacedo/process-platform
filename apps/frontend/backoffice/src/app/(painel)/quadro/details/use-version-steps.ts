@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { usePanelApi } from '@/shared/api/panel-api-context';
-
-import { type VersionStep, versionSteps } from './version-steps';
+import { type VersionStep, versionSteps } from '@/shared/process/version-steps';
 
 /** As etapas da versão da execução, ou a leitura ainda em curso. */
 export type VersionStepsReading =

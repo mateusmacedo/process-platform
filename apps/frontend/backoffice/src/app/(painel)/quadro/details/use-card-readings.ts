@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { useOptionalSession } from '@/core/session/session-context';
+import { saveFile } from '@/shared/process/save-file';
 
 import { useBoardReadings } from '../board-readings-context';
 import type { BoardCard, BoardPerson } from '../model/board';
@@ -13,7 +14,6 @@ import type {
 } from '../store/board-store';
 import { type PageReader, singlePage, useReadPages } from '../use-read-pages';
 import type { AttachmentItem } from './attachment-list';
-import { saveFile } from './save-file';
 
 export interface CardCommentsView {
   readonly comments: readonly CardComment[];

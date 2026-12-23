@@ -139,6 +139,7 @@ const PROPERTY_TYPE_LABEL: Readonly<Record<FieldType, string>> = {
   checkbox: 'sim ou não',
   list: 'lista',
   group: 'linhas',
+  file: 'arquivo',
 };
 
 /** O tipo da propriedade como a tela o descreve ao lado do nome. */

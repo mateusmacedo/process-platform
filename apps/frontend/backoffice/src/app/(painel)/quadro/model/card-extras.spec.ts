@@ -1,6 +1,5 @@
 import {
   addAttachment,
-  formatBytes,
   isStoredFile,
   isWebLink,
   MAX_ATTACHMENT_BYTES,
@@ -237,12 +236,6 @@ describe('anexos', () => {
     expect(
       removeAttachment({ lanes: link, cardId: 'a', attachmentId: 'nenhum' }),
     ).toBe(link);
-  });
-
-  it('formata o tamanho do arquivo', () => {
-    expect(formatBytes(512)).toBe('512 B');
-    expect(formatBytes(1536)).toBe('1,5 KB');
-    expect(formatBytes(2 * 1024 * 1024)).toBe('2 MB');
   });
 });
 

@@ -20,8 +20,22 @@ describe('stepFieldProblems', () => {
     };
 
     expect(stepFieldProblems([amount, origin])).toEqual([
-      { field: amount, position: 1, name: null, lacksOptions: false },
-      { field: origin, position: 2, name: null, lacksOptions: false },
+      {
+        field: amount,
+        position: 1,
+        name: null,
+        lacksOptions: false,
+        lacksFileTypes: false,
+        badFileSize: false,
+      },
+      {
+        field: origin,
+        position: 2,
+        name: null,
+        lacksOptions: false,
+        lacksFileTypes: false,
+        badFileSize: false,
+      },
     ]);
   });
 

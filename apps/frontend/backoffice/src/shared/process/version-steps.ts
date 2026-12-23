@@ -1,8 +1,8 @@
 import type { ProcessDocumentPayload } from '@/shared/api/process-contract';
-import { parseFields } from '@/shared/process/field-parsing';
-import type { StepField } from '@/shared/process/fields';
-import { stepRefOf } from '@/shared/process/step-marks';
-import { isRecord } from '@/shared/process/stored-values';
+import { parseFields } from './field-parsing';
+import type { StepField } from './fields';
+import { stepRefOf } from './step-marks';
+import { isRecord } from './stored-values';
 
 /** Uma etapa do desenho da versão, pelo que a lista dos dados precisa: o nome escrito, o tipo do bloco e os campos. */
 export interface VersionStep {

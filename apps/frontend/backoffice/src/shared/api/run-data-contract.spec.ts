@@ -95,3 +95,21 @@ describe('toRunProcessData: grupo', () => {
     });
   });
 });
+
+describe('toRunProcessData: arquivo', () => {
+  const file = {
+    fileId: 'f-1',
+    taskId: 'r.t',
+    name: 'a.pdf',
+    mediaType: 'application/pdf',
+    size: 1,
+  };
+
+  it('mantém a referência e a lista do "para cada"', () => {
+    const data = toRunProcessData({
+      s1: { values: { a: file, b: [file, null], c: { fileId: 'x' } } },
+    });
+
+    expect(data?.get('s1')?.values).toEqual({ a: file, b: [file, null] });
+  });
+});

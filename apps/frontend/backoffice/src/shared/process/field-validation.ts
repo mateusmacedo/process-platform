@@ -4,6 +4,7 @@ import {
   filled,
   INVALID,
   type Reading,
+  readFile,
   readScalar,
 } from './field-reading';
 import {
@@ -48,6 +49,9 @@ function readValue(params: FieldValue): Reading {
   const { field } = params;
   if (field.type === 'group') {
     return readGroup(params);
+  }
+  if (field.type === 'file') {
+    return readFile(params);
   }
   return field.type === 'list' ? readList(params) : readScalar(params);
 }

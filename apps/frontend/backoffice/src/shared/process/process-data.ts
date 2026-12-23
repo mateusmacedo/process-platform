@@ -2,17 +2,18 @@ import type {
   RunProcessData,
   RunStepData,
 } from '@/shared/api/run-data-contract';
-import { fieldKeys, subfieldKeys } from '@/shared/process/field-keys';
+import { fieldKeys, subfieldKeys } from './field-keys';
 import type {
   DataRow,
   ResultItem,
   StepField,
   StepValue,
   StepValues,
-} from '@/shared/process/fields';
-import { rowsText } from '@/shared/process/group-rows';
-import type { DataEntry } from '@/shared/process/step-marks';
-import { isDataRow } from '@/shared/process/stored-values';
+} from './fields';
+import { type FileReference, isFileReference } from './file-reference';
+import { rowsText } from './group-rows';
+import type { DataEntry } from './step-marks';
+import { isDataRow } from './stored-values';
 
 import type { VersionStep } from './version-steps';
 
@@ -43,6 +44,9 @@ interface ItemTextParams {
 function itemText({ item, date }: ItemTextParams): string {
   if (item === null) {
     return NO_VALUE_TEXT;
+  }
+  if (isFileReference(item)) {
+    return item.name;
   }
   if (typeof item === 'boolean') {
     return item ? CHECKED_TEXT : UNCHECKED_TEXT;
@@ -93,7 +97,10 @@ function rowText({ row, subfields }: RowTextParams): string {
 
 /** O valor é a lista de linhas de um grupo, e não a de itens. */
 function isRows(value: StepValue): value is readonly DataRow[] {
-  return Array.isArray(value) && value.some(isDataRow);
+  return (
+    Array.isArray(value) &&
+    value.some((item) => !isFileReference(item) && isDataRow(item))
+  );
 }
 
 interface ValueTextParams {
@@ -109,6 +116,9 @@ interface ValueTextParams {
 function valueText({ value, field }: ValueTextParams): string {
   if (typeof value === 'boolean') {
     return itemText({ item: value, date: false });
+  }
+  if (isFileReference(value)) {
+    return value.name;
   }
   if (typeof value === 'string' || typeof value === 'number') {
     return itemText({ item: value, date: field?.type === 'date' });
@@ -145,6 +155,23 @@ function fieldsByKey(fields: readonly StepField[]): Map<string, StepField> {
   return byKey;
 }
 
+/** Os arquivos de um valor: o do campo ou, no "para cada", o de cada item que o tem. */
+function filesOf(value: StepValue): FileReference[] {
+  if (isFileReference(value)) {
+    return [value];
+  }
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const files: FileReference[] = [];
+  for (const item of value) {
+    if (isFileReference(item)) {
+      files.push(item);
+    }
+  }
+  return files;
+}
+
 /** Cada valor com o rótulo do campo que o produziu; sem o campo, a própria chave. */
 function valueEntries({
   values,
@@ -155,9 +182,11 @@ function valueEntries({
   const entries: DataEntry[] = [];
   for (const [key, value] of Object.entries(values)) {
     const field = byKey.get(key);
+    const files = filesOf(value);
     entries.push({
       label: `${prefix}${field?.label || key}`,
       value: valueText({ value, field }),
+      ...(files.length > 0 ? { files } : {}),
     });
   }
   return entries;

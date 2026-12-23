@@ -92,3 +92,17 @@ describe('groupsProblem', () => {
     ).toBeUndefined();
   });
 });
+
+describe('filledValues: arquivo', () => {
+  it('mantém a referência e tira o arquivo removido', () => {
+    const file = {
+      fileId: 'f-1',
+      taskId: 'r.t',
+      name: 'a.pdf',
+      mediaType: 'application/pdf',
+      size: 1,
+    };
+
+    expect(filledValues({ a: file, b: '' })).toEqual({ a: file });
+  });
+});
