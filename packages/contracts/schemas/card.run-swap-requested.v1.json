@@ -77,6 +77,10 @@
       "type": "string",
       "minLength": 1
     },
+    "traceparent": {
+      "description": "Contexto W3C do trace que gravou o fato, para o consumidor apontar para ele por link. Ausente quando não há trace amostrado; um valor inválido é ignorado.",
+      "type": "string"
+    },
     "body": {
       "description": "O pedido de troca: a reserva do cartão sai da execução antiga e vai para a nova, com os marcos que a versão de destino exige.",
       "type": "object",
