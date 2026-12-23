@@ -31,6 +31,8 @@ export interface InsertStepFieldParams<N extends GraphNode, E extends GraphEdge>
   extends BlockParams<N, E> {
   readonly fieldId: string;
   readonly type: FieldType;
+  /** Id do primeiro subcampo, quando o campo é um grupo. */
+  readonly subfieldId?: string;
   /** Posição do campo novo, a partir de 0; igual à quantidade de campos, ele vai para o fim. */
   readonly index: number;
 }
@@ -58,13 +60,13 @@ function namesAfterInsert({
 export function insertStepField<N extends GraphNode, E extends GraphEdge>(
   params: InsertStepFieldParams<N, E>,
 ): Graph<N, E> {
-  const { fieldId, type, index } = params;
+  const { fieldId, type, index, subfieldId } = params;
   return withStepFields({
     ...params,
     change: (fields) => {
       const taken = namesAfterInsert({ fields, index });
       const label = suggestedName({ prefix: FIELD_PREFIX, taken });
-      const created = newStepField({ id: fieldId, label, type });
+      const created = newStepField({ id: fieldId, label, type, subfieldId });
       return placed({ fields: [...fields, created], fieldId, toIndex: index });
     },
   });

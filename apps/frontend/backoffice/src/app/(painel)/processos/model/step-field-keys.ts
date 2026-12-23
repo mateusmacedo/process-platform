@@ -4,8 +4,20 @@ import {
   suggestDataKey,
   uniqueDataKey,
 } from '@/shared/process/data-keys';
-import { fieldKeys } from '@/shared/process/field-keys';
+import { fieldKeys, subfieldKeys } from '@/shared/process/field-keys';
 import type { StepField } from '@/shared/process/fields';
+
+/** Onde as chaves valem: os campos de uma etapa ou os subcampos de um grupo. */
+export interface KeyScope {
+  readonly keysOf: (
+    fields: readonly StepField[],
+  ) => ReadonlyMap<string, string>;
+  readonly reserved: readonly string[];
+}
+
+const STEP_SCOPE: KeyScope = { keysOf: fieldKeys, reserved: STEP_DATA_KEYS };
+
+export const GROUP_SCOPE: KeyScope = { keysOf: subfieldKeys, reserved: [] };
 
 /**
  * A chave de cada campo que tem nome ou chave escrita, pelo id do campo.
@@ -15,8 +27,9 @@ import type { StepField } from '@/shared/process/fields';
  */
 export function lastingKeys(
   fields: readonly StepField[],
+  scope: KeyScope = STEP_SCOPE,
 ): ReadonlyMap<string, string> {
-  return fieldKeys(
+  return scope.keysOf(
     fields.filter(
       ({ label, key }) => label.trim() !== '' || isDataKey(key?.trim()),
     ),
@@ -27,6 +40,8 @@ export interface KeepKeysParams {
   readonly fields: readonly StepField[];
   /** A chave que cada campo precisa manter, pelo id do campo. */
   readonly previous: ReadonlyMap<string, string>;
+  /** Sem ele, os campos de uma etapa. */
+  readonly scope?: KeyScope;
 }
 
 /**
@@ -39,11 +54,12 @@ export interface KeepKeysParams {
 export function withKeptKeys({
   fields,
   previous,
+  scope,
 }: KeepKeysParams): readonly StepField[] {
   let kept = fields;
   for (const { id } of fields) {
     const key = previous.get(id);
-    if (key !== undefined && lastingKeys(kept).get(id) !== key) {
+    if (key !== undefined && lastingKeys(kept, scope).get(id) !== key) {
       kept = kept.map((field) => (field.id === id ? { ...field, key } : field));
     }
   }
@@ -55,6 +71,8 @@ export interface RenamedFieldParams {
   /** Os mesmos campos, com o nome novo em um deles. */
   readonly after: readonly StepField[];
   readonly fieldId: string;
+  /** Sem ele, os campos de uma etapa. */
+  readonly scope?: KeyScope;
 }
 
 /**
@@ -67,13 +85,14 @@ export function withRenamedField({
   before,
   after,
   fieldId,
+  scope = STEP_SCOPE,
 }: RenamedFieldParams): readonly StepField[] {
-  const previous = new Map(lastingKeys(before));
+  const previous = new Map(lastingKeys(before, scope));
   previous.delete(fieldId);
-  const taken = new Set([...STEP_DATA_KEYS, ...previous.values()]);
-  const wanted = lastingKeys(after).get(fieldId);
+  const taken = new Set([...scope.reserved, ...previous.values()]);
+  const wanted = lastingKeys(after, scope).get(fieldId);
   if (wanted === undefined || !taken.has(wanted)) {
-    return withKeptKeys({ fields: after, previous });
+    return withKeptKeys({ fields: after, previous, scope });
   }
   const fields = after.map((field) =>
     field.id === fieldId
@@ -83,5 +102,5 @@ export function withRenamedField({
         }
       : field,
   );
-  return withKeptKeys({ fields, previous });
+  return withKeptKeys({ fields, previous, scope });
 }

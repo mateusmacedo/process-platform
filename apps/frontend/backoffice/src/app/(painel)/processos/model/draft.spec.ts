@@ -126,6 +126,23 @@ describe('ciclo salvar e reabrir das atividades feitas por uma pessoa', () => {
       required: false,
       initial: 'etapas.pedido.itens',
     },
+    {
+      id: 'partners',
+      label: 'Sócios',
+      type: 'group',
+      required: true,
+      fields: [
+        { id: 'name', label: 'Nome', type: 'text', required: true },
+        {
+          id: 'role',
+          label: 'Perfil',
+          type: 'choice',
+          required: false,
+          key: 'perfil',
+          options: ['Admin'],
+        },
+      ],
+    },
   ] as const;
 
   const people: ProcessDocument = {

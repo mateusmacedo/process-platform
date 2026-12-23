@@ -70,3 +70,27 @@ describe('regra de exibição simples', () => {
     expect(rule && comparisonOf({ rule, type })).toBeUndefined();
   });
 });
+
+describe('regra sobre um grupo', () => {
+  it('pergunta se há alguma linha', () => {
+    expect(comparisonsFor('group').map(({ label }) => label)).toEqual([
+      'tem alguma linha',
+      'não tem nenhuma linha',
+    ]);
+  });
+
+  it.each([
+    ['filled', 'has(formulario.socios)'],
+    ['empty', '!has(formulario.socios)'],
+  ] as const)('escreve e relê %s', (comparison, expression) => {
+    const rule = ruleFor({
+      name: 'socios',
+      type: 'group',
+      comparison,
+      text: '',
+    });
+
+    expect(rule && writeFieldRule(rule)).toBe(expression);
+    expect(readFieldRule(expression)).toEqual(rule);
+  });
+});

@@ -52,6 +52,19 @@ export function StepFieldsSummary({
                 {` (${fieldDetails(field)})`}
               </span>
               {needsReview ? <FieldReviewNote /> : null}
+              {field.type === 'group' ? (
+                <ul className="text-body-secondary mb-0">
+                  {(field.fields ?? []).map((subfield, index) => (
+                    <li key={subfield.id}>
+                      {stepFieldName({
+                        field: subfield,
+                        position: index + 1,
+                      })}
+                      {` (${fieldDetails(subfield)})`}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <span className="d-block text-body-secondary">
                 <FieldRuleNote
                   state={ruleState({ fields, fieldId: field.id })}

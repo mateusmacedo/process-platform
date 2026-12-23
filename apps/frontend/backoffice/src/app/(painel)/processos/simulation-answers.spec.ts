@@ -1,4 +1,9 @@
-import { filledValues, noteOf, withoutHidden } from './simulation-answers';
+import {
+  filledValues,
+  groupsProblem,
+  noteOf,
+  withoutHidden,
+} from './simulation-answers';
 
 describe('filledValues', () => {
   it('deixa de fora o texto apagado e mantém a marca da caixa, desmarcada ou não', () => {
@@ -43,5 +48,47 @@ describe('withoutHidden', () => {
         visible: [fields[0]],
       }),
     ).toEqual({ a: '1', outro: '3' });
+  });
+});
+
+describe('filledValues: grupo', () => {
+  it('manda as linhas sem os textos apagados e sem a linha em que nada foi preenchido', () => {
+    expect(
+      filledValues({
+        socios: [{ s1: 'Ana', s2: '' }, { s1: '', s3: false }, { s3: true }],
+        vazio: [{}],
+      }),
+    ).toEqual({ socios: [{ s1: 'Ana' }, { s3: true }] });
+  });
+});
+
+describe('groupsProblem', () => {
+  const name = {
+    id: 's1',
+    label: 'Nome',
+    type: 'text' as const,
+    required: true,
+  };
+  const fields = [
+    { id: 'obs', label: 'Obs', type: 'text' as const, required: true },
+    {
+      id: 'g',
+      label: 'Sócios',
+      type: 'group' as const,
+      required: false,
+      fields: [name, { ...name, id: 's2', label: 'Cota', required: false }],
+    },
+  ];
+
+  it('aponta a linha pela posição na tela, contando a em branco', () => {
+    expect(groupsProblem({ fields, values: { g: [{}, { s2: '10' }] } })).toBe(
+      'Preencha: Sócios, linha 2: Nome.',
+    );
+  });
+
+  it('deixa os campos simples para o servidor', () => {
+    expect(
+      groupsProblem({ fields, values: { g: [{ s1: 'Ana' }] } }),
+    ).toBeUndefined();
   });
 });

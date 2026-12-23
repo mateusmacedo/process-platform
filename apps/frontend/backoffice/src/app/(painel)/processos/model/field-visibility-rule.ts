@@ -3,16 +3,21 @@ import type { FieldType } from '@/shared/process/fields';
 import {
   type ConditionOperator,
   type ConditionValue,
+  GROUP_COMPARISONS,
+  isPresence,
   operatorsFor,
+  type PresenceComparison,
   readLiteral,
+  readPresence,
   toOperator,
   typedValue,
   writeLiteral,
+  writePresence,
 } from './condition-builder';
 import { FORM_ROOT } from './expression-roots';
 import type { Option } from './fields';
 
-export type ValuelessComparison = 'checked' | 'unchecked' | 'filled' | 'empty';
+export type ValuelessComparison = 'checked' | 'unchecked' | PresenceComparison;
 
 export type RuleComparison = ConditionOperator | ValuelessComparison;
 
@@ -34,15 +39,12 @@ const COMPARISON = new RegExp(
   String.raw`^${FORM_ROOT}\.([^=!<>]+)(==|!=|>=|<=|>|<)(.+)$`,
 );
 
-const PRESENCE = new RegExp(String.raw`^(!?)has\(${FORM_ROOT}\.([^()]+)\)$`);
-
 /** Lê a regra no formato que o menu monta; `undefined` para outra expressão. */
 export function readFieldRule(expression: string): FieldRule | undefined {
   const text = expression.trim();
-  const presence = PRESENCE.exec(text);
-  if (presence !== null) {
-    const [, negation = '', name = ''] = presence;
-    return { kind: 'presence', name, filled: negation === '' };
+  const presence = readPresence({ expression: text, root: FORM_ROOT });
+  if (presence !== undefined) {
+    return { kind: 'presence', name: presence.path, filled: presence.filled };
   }
   const match = COMPARISON.exec(text);
   if (match === null) {
@@ -61,7 +63,7 @@ export function readFieldRule(expression: string): FieldRule | undefined {
 export function writeFieldRule(rule: FieldRule): string {
   const reference = `${FORM_ROOT}.${rule.name}`;
   if (rule.kind === 'presence') {
-    return `${rule.filled ? '' : '!'}has(${reference})`;
+    return writePresence({ reference, filled: rule.filled });
   }
   return `${reference} ${rule.operator} ${writeLiteral(rule.value)}`;
 }
@@ -82,8 +84,8 @@ const LONG_TEXT_COMPARISONS: readonly Option<RuleComparison>[] = [
 ];
 
 /**
- * WHY: texto longo e lista de valores não se comparam com um valor só, e a lista vazia conta como sem resposta, então
- * a pergunta que o menu faz a eles é se há resposta.
+ * WHY: texto longo, lista de valores e grupo não se comparam com um valor só, e a lista ou o grupo vazio conta como sem
+ * resposta, então a pergunta que o menu faz a eles é se há resposta.
  */
 export function comparisonsFor(
   type: FieldType,
@@ -93,6 +95,9 @@ export function comparisonsFor(
   }
   if (type === 'list') {
     return LIST_COMPARISONS;
+  }
+  if (type === 'group') {
+    return GROUP_COMPARISONS;
   }
   return type === 'long-text' ? LONG_TEXT_COMPARISONS : operatorsFor(type);
 }
@@ -113,7 +118,7 @@ export interface RuleForParams {
 /** A regra da escolha feita no menu; `undefined` enquanto falta um valor que sirva. */
 export function ruleFor(params: RuleForParams): FieldRule | undefined {
   const { name, type, comparison, text } = params;
-  if (comparison === 'filled' || comparison === 'empty') {
+  if (isPresence(comparison)) {
     return { kind: 'presence', name, filled: comparison === 'filled' };
   }
   if (comparison === 'checked' || comparison === 'unchecked') {
@@ -148,7 +153,7 @@ export interface ValueSuitsParams {
   readonly type: FieldType;
 }
 
-/** Se o valor da regra é do tipo que o campo citado responde; o texto longo e a lista não se comparam pelo menu. */
+/** Se o valor da regra é do tipo que o campo citado responde; texto longo, lista e grupo não se comparam pelo menu. */
 export function valueSuits({ rule, type }: ValueSuitsParams): boolean {
   const expected = VALUE_TYPES[type];
   return expected === undefined || typeof rule.value === expected;

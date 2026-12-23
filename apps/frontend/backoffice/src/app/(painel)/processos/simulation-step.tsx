@@ -5,11 +5,17 @@ import type {
   SimulationAnswer,
 } from '@/shared/api/process-simulation-contract';
 import { collectionItemText } from '@/shared/process/collection-item';
-import type { FieldValues } from '@/shared/process/fields';
+import type { FieldValues, StepField } from '@/shared/process/fields';
 import { FormRuleStatus } from '@/shared/process/form-rule-status';
-import { useFormRules } from '@/shared/process/use-form-rules';
+import { type FormRules, useFormRules } from '@/shared/process/use-form-rules';
+import type { FieldChange } from '@/shared/process/use-task-decision';
 import { CheckField } from '@/shared/ui/check-field';
-import { filledValues, noteOf, withoutHidden } from './simulation-answers';
+import {
+  filledValues,
+  groupsProblem,
+  noteOf,
+  withoutHidden,
+} from './simulation-answers';
 import { FieldInput } from './simulation-field-input';
 
 export interface SimulationStepProps {
@@ -261,6 +267,47 @@ function ManyChoices({
   );
 }
 
+interface StepFieldsProps {
+  readonly fields: readonly StepField[];
+  /** Os campos que aparecem com o que está preenchido. */
+  readonly visible: readonly StepField[];
+  readonly values: FieldValues;
+  readonly checked: boolean;
+  readonly rules: FormRules<StepField>;
+  readonly onChange: (change: FieldChange) => void;
+}
+
+function StepFields({
+  fields,
+  visible,
+  values,
+  checked,
+  rules,
+  onChange,
+}: Readonly<StepFieldsProps>) {
+  const id = useId();
+  return (
+    <>
+      {visible.map((field) => (
+        <FieldInput
+          key={field.id}
+          field={field}
+          id={`${id}-${field.id}`}
+          value={values[field.id]}
+          checked={checked}
+          onChange={(value) => onChange({ fieldId: field.id, value })}
+        />
+      ))}
+      <FormRuleStatus
+        status={rules.status}
+        fields={fields}
+        visible={visible}
+        onRetry={rules.retry}
+      />
+    </>
+  );
+}
+
 /** Uma etapa aberta da simulação: os campos dela e as ações que o serviço aceita ali. */
 export function SimulationStep({
   open,
@@ -271,8 +318,10 @@ export function SimulationStep({
   const id = useId();
   const [values, setValues] = useState<FieldValues>(open.initialValues);
   const [note, setNote] = useState('');
+  const [checked, setChecked] = useState(false);
   const rules = useFormRules(open.fields);
   const fields = rules.visible(values);
+  const problem = groupsProblem({ fields, values });
   const titleId = `${id}-title`;
   const itemId = `${id}-item`;
   const labelledBy = open.item === undefined ? titleId : `${titleId} ${itemId}`;
@@ -288,10 +337,18 @@ export function SimulationStep({
     );
   }
 
+  function act(answer: SimulationAnswer) {
+    const refused = 'values' in answer && problem !== undefined;
+    setChecked(refused);
+    if (!refused) {
+      onAct(answer);
+    }
+  }
+
   const actions = {
     open,
     busy,
-    onAct,
+    onAct: act,
     expiresByExit,
     values: withoutHidden({ values, fields: open.fields, visible: fields }),
     blocked: rules.status !== 'ready',
@@ -311,22 +368,15 @@ export function SimulationStep({
             {collectionItemText(open.item)}
           </p>
         )}
-        {fields.map((field) => (
-          <FieldInput
-            key={field.id}
-            field={field}
-            id={`${id}-${field.id}`}
-            value={values[field.id]}
-            onChange={(value) =>
-              setValues((current) => ({ ...current, [field.id]: value }))
-            }
-          />
-        ))}
-        <FormRuleStatus
-          status={rules.status}
+        <StepFields
           fields={open.fields}
           visible={fields}
-          onRetry={rules.retry}
+          values={values}
+          checked={checked}
+          rules={rules}
+          onChange={({ fieldId, value }) =>
+            setValues((current) => ({ ...current, [fieldId]: value }))
+          }
         />
         <CFormInput
           id={`${id}-note`}
@@ -335,6 +385,11 @@ export function SimulationStep({
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
+        {checked && problem !== undefined ? (
+          <p role="alert" className="small text-danger mb-0">
+            {problem}
+          </p>
+        ) : null}
         <StepActions {...actions} />
         {open.waiting === 'person' &&
         open.resolution === 'choose' &&

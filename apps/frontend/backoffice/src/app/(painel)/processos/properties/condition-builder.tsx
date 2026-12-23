@@ -3,13 +3,23 @@ import { useState } from 'react';
 
 import {
   type ConditionOperator,
+  GROUP_COMPARISONS,
+  isPresence,
   operatorsFor,
+  type PresenceComparison,
   readCondition,
-  type SimpleCondition,
+  readPresence,
   typedValue,
   writeCondition,
+  writePresence,
 } from '../model/condition-builder';
-import type { OfferedData, OfferedStep } from '../model/data-catalog';
+import type {
+  OfferedData,
+  OfferedStep,
+  OfferedType,
+} from '../model/data-catalog';
+import { STEPS_ROOT } from '../model/expression-roots';
+import type { Option } from '../model/fields';
 import { ConditionValueControl } from './condition-value';
 
 /** Um dado escolhido no construtor, com o bloco e o campo de onde ele vem. */
@@ -20,19 +30,31 @@ export interface DataPick {
   readonly fieldId?: string;
 }
 
+type Comparison = ConditionOperator | PresenceComparison;
+
 /** O que está escolhido no construtor, ainda como a pessoa escolheu ou digitou. */
 interface Draft {
   /** `<chave do bloco>.<chave do dado>`; vazio enquanto nenhum dado foi escolhido. */
   readonly reference: string;
-  readonly operator: ConditionOperator;
+  readonly operator: Comparison;
   readonly text: string;
 }
 
 const EMPTY_DRAFT: Draft = { reference: '', operator: '==', text: '' };
 
-function draftOf(condition: SimpleCondition | undefined): Draft {
+function presenceDraft(expression: string): Draft | undefined {
+  const presence = readPresence({ expression, root: STEPS_ROOT });
+  if (presence === undefined) {
+    return undefined;
+  }
+  const operator = presence.filled ? 'filled' : 'empty';
+  return { reference: presence.path, operator, text: '' };
+}
+
+function draftOf(expression: string): Draft {
+  const condition = readCondition(expression);
   if (condition === undefined) {
-    return EMPTY_DRAFT;
+    return presenceDraft(expression) ?? EMPTY_DRAFT;
   }
   return {
     reference: `${condition.stepKey}.${condition.dataKey}`,
@@ -46,6 +68,39 @@ interface Choice {
   readonly label: string;
   readonly step: OfferedStep;
   readonly data: OfferedData;
+}
+
+/** O grupo não se compara com um valor: a condição pergunta se há alguma linha. */
+function comparisonsOf(type: OfferedType): readonly Option<Comparison>[] {
+  return type === 'group' ? GROUP_COMPARISONS : operatorsFor(type);
+}
+
+/** A presença só serve ao grupo, e ele só se pergunta assim: o resto fica no modo de texto. */
+function fits(draft: Draft, choice: Choice): boolean {
+  return isPresence(draft.operator) === (choice.data.type === 'group');
+}
+
+interface ExpressionOfParams {
+  readonly draft: Draft;
+  readonly choice: Choice;
+}
+
+/** A expressão da escolha; `undefined` enquanto falta um valor que sirva. */
+function expressionOf({
+  draft,
+  choice,
+}: ExpressionOfParams): string | undefined {
+  const stepKey = choice.step.key;
+  const dataKey = choice.data.key;
+  const { operator } = draft;
+  if (isPresence(operator)) {
+    const reference = `${STEPS_ROOT}.${stepKey}.${dataKey}`;
+    return writePresence({ reference, filled: operator === 'filled' });
+  }
+  const value = typedValue({ type: choice.data.type, text: draft.text });
+  return value === undefined
+    ? undefined
+    : writeCondition({ stepKey, dataKey, operator, value });
 }
 
 /**
@@ -113,33 +168,28 @@ export function ConditionBuilder({
       </p>
     );
   }
-  const draft = pending ?? draftOf(readCondition(expression));
-  const choice = choices.find((item) => item.reference === draft.reference);
-  const operators = choice ? operatorsFor(choice.data.type) : [];
+  const draft = pending ?? draftOf(expression);
+  const choice = choices.find(
+    (item) => item.reference === draft.reference && fits(draft, item),
+  );
+  const operators = choice ? comparisonsOf(choice.data.type) : [];
 
   function apply(next: Draft, chosen: Choice | undefined) {
-    const value =
+    const written =
       chosen === undefined
         ? undefined
-        : typedValue({ type: chosen.data.type, text: next.text });
-    if (chosen === undefined || value === undefined) {
+        : expressionOf({ draft: next, choice: chosen });
+    if (written === undefined) {
       setPending(next);
       return;
     }
     setPending(null);
-    onChange(
-      writeCondition({
-        stepKey: chosen.step.key,
-        dataKey: chosen.data.key,
-        operator: next.operator,
-        value,
-      }),
-    );
+    onChange(written);
   }
 
   function pickReference(reference: string) {
     const chosen = choices.find((item) => item.reference === reference);
-    const first = chosen ? operatorsFor(chosen.data.type).at(0) : undefined;
+    const first = chosen ? comparisonsOf(chosen.data.type).at(0) : undefined;
     const text = chosen?.data.type === 'checkbox' ? 'true' : '';
     if (chosen) {
       onPick({
@@ -188,13 +238,15 @@ export function ConditionBuilder({
               </option>
             ))}
           </CFormSelect>
-          <ConditionValueControl
-            label={`Valor da condição do ramo ${name}`}
-            type={choice.data.type}
-            options={optionsOf(choice.data.fieldId)}
-            text={draft.text}
-            onChange={(text) => apply({ ...draft, text }, choice)}
-          />
+          {isPresence(draft.operator) ? null : (
+            <ConditionValueControl
+              label={`Valor da condição do ramo ${name}`}
+              type={choice.data.type}
+              options={optionsOf(choice.data.fieldId)}
+              text={draft.text}
+              onChange={(text) => apply({ ...draft, text }, choice)}
+            />
+          )}
         </div>
       ) : null}
     </div>

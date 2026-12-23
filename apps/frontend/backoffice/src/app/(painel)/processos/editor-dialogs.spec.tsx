@@ -64,6 +64,7 @@ function editorMock(issues: readonly ProcessIssue[]) {
     redo: vi.fn(),
     insertStepField: vi.fn(),
     moveStepField: vi.fn(),
+    createFieldId: vi.fn(),
     updateStepField: vi.fn(),
     removeStepField: vi.fn(),
   };

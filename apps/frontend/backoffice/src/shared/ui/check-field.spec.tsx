@@ -46,6 +46,14 @@ describe('CheckField', () => {
     expect(document.activeElement).toBe(box);
   });
 
+  it('marca a caixa recusada para a tela e para o leitor de tela', () => {
+    render(<Harness invalid describedBy="ajuda" />);
+    const box = screen.getByRole('checkbox', { name: 'Aceito os termos' });
+
+    expect(box.getAttribute('aria-invalid')).toBe('true');
+    expect(box.classList.contains('is-invalid')).toBe(true);
+  });
+
   it('expõe a obrigatoriedade, a explicação e o nome próprio para leitor de tela', () => {
     render(
       <Harness

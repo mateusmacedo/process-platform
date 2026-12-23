@@ -1,5 +1,5 @@
 import type { CollectionItem } from '@/shared/process/collection-item';
-import type { FieldValues } from '@/shared/process/fields';
+import type { DataRow, FieldValues } from '@/shared/process/fields';
 import type { DataItem, ListItemType } from '@/shared/process/item-values';
 
 /**
@@ -54,7 +54,8 @@ export type TaskFieldType =
   | 'date'
   | 'choice'
   | 'checkbox'
-  | 'list';
+  | 'list'
+  | 'group';
 
 /** Um caminho que a etapa oferece. */
 export interface TaskOption {
@@ -77,14 +78,22 @@ export interface TaskField {
   readonly options?: readonly string[];
   /** Tipo dos itens; só o tipo `list` tem. */
   readonly itemType?: ListItemType;
+  /** Subcampos que se repetem em cada linha; só o tipo `group` tem (ADR 0041). */
+  readonly fields?: readonly TaskField[];
   /** Nome do campo na regra de exibição; só vem no formulário com regra. */
   readonly key?: string;
   /** Regra em CEL que diz se o campo aparece (ADR 0019); só vem quando o campo tem uma. */
   readonly visibleWhen?: string;
 }
 
-/** Valor de um campo na decisão: texto, número, caixa marcada, nada ou os itens da lista de valores. */
-export type TaskValue = string | number | boolean | null | readonly DataItem[];
+/** Valor de um campo na decisão: texto, número, caixa marcada, nada, os itens da lista de valores ou as linhas do grupo. */
+export type TaskValue =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly DataItem[]
+  | readonly DataRow[];
 
 export interface TaskDecisionData {
   readonly action: DecisionAction;

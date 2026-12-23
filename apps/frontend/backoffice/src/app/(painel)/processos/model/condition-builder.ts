@@ -44,6 +44,59 @@ export function operatorsFor(
   return ORDERED_TYPES.has(type) ? [...EQUALITY, ...ORDER] : EQUALITY;
 }
 
+/** A pergunta a um dado que não se compara com um valor só: se há resposta. */
+export type PresenceComparison = 'filled' | 'empty';
+
+export const GROUP_COMPARISONS: readonly Option<PresenceComparison>[] = [
+  { value: 'filled', label: 'tem alguma linha' },
+  { value: 'empty', label: 'não tem nenhuma linha' },
+];
+
+export function isPresence(
+  comparison: string,
+): comparison is PresenceComparison {
+  return comparison === 'filled' || comparison === 'empty';
+}
+
+export interface ReadPresenceParams {
+  readonly expression: string;
+  /** A raiz do dado: a das etapas ou a do formulário. */
+  readonly root: string;
+}
+
+export interface Presence {
+  /** O caminho do dado depois da raiz. */
+  readonly path: string;
+  readonly filled: boolean;
+}
+
+/** Lê `has(<raiz>.<caminho>)` e a negação; `undefined` para outra expressão. */
+export function readPresence({
+  expression,
+  root,
+}: ReadPresenceParams): Presence | undefined {
+  const pattern = new RegExp(String.raw`^(!?)has\(${root}\.([^()]+)\)$`);
+  const match = pattern.exec(expression.trim());
+  if (match === null) {
+    return undefined;
+  }
+  const [, negation = '', path = ''] = match;
+  return { path, filled: negation === '' };
+}
+
+export interface WritePresenceParams {
+  /** O dado com a raiz: `etapas.<bloco>.<dado>` ou `formulario.<chave>`. */
+  readonly reference: string;
+  readonly filled: boolean;
+}
+
+export function writePresence({
+  reference,
+  filled,
+}: WritePresenceParams): string {
+  return `${filled ? '' : '!'}has(${reference})`;
+}
+
 /** O valor como a linguagem de expressão o escreve. */
 export function writeLiteral(value: ConditionValue): string {
   return typeof value === 'string' ? JSON.stringify(value) : String(value);

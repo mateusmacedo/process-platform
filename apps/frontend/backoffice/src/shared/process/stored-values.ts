@@ -1,3 +1,6 @@
+import type { DataRow } from './fields';
+import type { DataItem } from './item-values';
+
 /** Objeto lido do armazenamento, ainda sem formato garantido. */
 export type UnknownRecord = Readonly<Record<string, unknown>>;
 
@@ -91,4 +94,26 @@ export function allValid<T extends Identified>(
     items.push(parsed);
   }
   return items;
+}
+
+export function isDataItem(value: unknown): value is DataItem {
+  return typeof value === 'string' || typeof value === 'number';
+}
+
+/** Uma linha de um grupo nos dados: ao menos um valor, e cada um é um texto, um número ou a marca de uma caixa. */
+export function isDataRow(value: unknown): value is DataRow {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length > 0 &&
+    Object.values(value).every(
+      (cell) => isDataItem(cell) || typeof cell === 'boolean',
+    )
+  );
+}
+
+/** A lista de itens ou de linhas de um grupo, sem misturar as duas. */
+export function isDataList(
+  value: readonly unknown[],
+): value is readonly DataItem[] | readonly DataRow[] {
+  return value.every(isDataItem) || value.every(isDataRow);
 }

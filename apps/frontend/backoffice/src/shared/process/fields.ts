@@ -1,10 +1,18 @@
 import type { DataItem, ListItemType } from './item-values';
 
+/** Uma linha de um grupo nos dados: os valores pela chave do subcampo; o subcampo sem valor fica ausente. */
+export type DataRow = Readonly<Record<string, DataItem | boolean>>;
+
 /**
- * Valor que um campo guarda: texto (a data vai como `AAAA-MM-DD`), número, caixa marcada ou, no campo de lista, os
- * itens na ordem da tela.
+ * Valor que um campo guarda: texto (a data vai como `AAAA-MM-DD`), número, caixa marcada, os itens de um campo de
+ * lista ou as linhas de um grupo, na ordem da tela.
  */
-export type DataValue = string | number | boolean | readonly DataItem[];
+export type DataValue =
+  | string
+  | number
+  | boolean
+  | readonly DataItem[]
+  | readonly DataRow[];
 
 /** Uma posição do resultado do "para cada": o valor do campo naquele item, ou `null` no item que ficou sem ele. */
 export type ResultItem = DataItem | boolean | null;
@@ -28,7 +36,8 @@ export type FieldType =
   | 'date'
   | 'choice'
   | 'checkbox'
-  | 'list';
+  | 'list'
+  | 'group';
 
 /** Tipos de campo que o painel conhece. */
 export const FIELD_TYPES: readonly FieldType[] = [
@@ -39,7 +48,28 @@ export const FIELD_TYPES: readonly FieldType[] = [
   'choice',
   'checkbox',
   'list',
+  'group',
 ];
+
+/** Tipos que um subcampo de um grupo aceita (ADR 0041). */
+export const SUBFIELD_TYPES = [
+  'text',
+  'number',
+  'date',
+  'choice',
+  'checkbox',
+] as const satisfies readonly FieldType[];
+
+export type SubfieldType = (typeof SUBFIELD_TYPES)[number];
+
+/** O máximo de subcampos de um grupo, como o processo aceita (ADR 0041). */
+export const MAX_GROUP_FIELDS = 10;
+
+/** O máximo de linhas de um grupo, como o processo aceita (ADR 0041). */
+export const MAX_GROUP_ROWS = 50;
+
+/** Quantos caracteres um texto da linha de um grupo aceita (ADR 0041). */
+export const MAX_ROW_TEXT = 200;
 
 /** Campo que a pessoa preenche ao resolver uma etapa. */
 export interface StepField {
@@ -51,6 +81,8 @@ export interface StepField {
   readonly options?: readonly string[];
   /** Tipo dos itens; só o tipo `list` tem. */
   readonly itemType?: ListItemType;
+  /** Subcampos que se repetem em cada linha; só o tipo `group` tem, e num nível só (ADR 0041). */
+  readonly fields?: readonly StepField[];
   /** Nome do campo nas expressões (`etapas.<etapa>.<chave>`); sem ele, vale o id. */
   readonly key?: string;
   /** Expressão que calcula o valor com que o campo começa; a pessoa pode alterar. */
@@ -69,8 +101,31 @@ export function fieldId(field: StepField): string {
   return field.id;
 }
 
-/** O que a pessoa preencheu num campo: o texto digitado, a marca da caixa ou as linhas da lista. */
-export type FieldInputValue = string | boolean | readonly string[];
+/** O que a pessoa preencheu numa linha de um grupo, pelo id do subcampo. */
+export type GroupRow = Readonly<Record<string, string | boolean>>;
+
+/** O que a pessoa preencheu num campo: o texto digitado, a marca da caixa, as linhas da lista ou as do grupo. */
+export type FieldInputValue =
+  | string
+  | boolean
+  | readonly string[]
+  | readonly GroupRow[];
+
+/** O valor preenchido são linhas de texto, como as da lista de valores; a lista vazia também vale. */
+export function isTextList(
+  value: FieldInputValue | undefined,
+): value is readonly string[] {
+  return (
+    Array.isArray(value) && value.every((line) => typeof line === 'string')
+  );
+}
+
+/** O valor preenchido são linhas de um grupo; a lista vazia também vale. */
+export function isRowList(
+  value: FieldInputValue | undefined,
+): value is readonly GroupRow[] {
+  return Array.isArray(value) && value.every((row) => typeof row === 'object');
+}
 
 /** Valores preenchidos, pelo id do campo. */
 export type FieldValues = Readonly<Record<string, FieldInputValue>>;

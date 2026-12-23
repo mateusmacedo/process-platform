@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { MultilineText } from '@/shared/process/multiline-text';
 import type { RunEvent } from '@/shared/process/step-marks';
 import type { StepDetails } from './step-details';
 
@@ -103,7 +104,9 @@ export function RunStepRecords({ details }: Readonly<RunStepRecordsProps>) {
             {entries.map((entry) => (
               <div key={entry.label}>
                 <dt>{entry.label}</dt>
-                <dd>{entry.value}</dd>
+                <dd>
+                  <MultilineText text={entry.value} />
+                </dd>
               </div>
             ))}
           </dl>

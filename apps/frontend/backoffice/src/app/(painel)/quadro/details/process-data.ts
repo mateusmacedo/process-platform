@@ -2,14 +2,17 @@ import type {
   RunProcessData,
   RunStepData,
 } from '@/shared/api/run-data-contract';
-import { fieldKeys } from '@/shared/process/field-keys';
+import { fieldKeys, subfieldKeys } from '@/shared/process/field-keys';
 import type {
+  DataRow,
   ResultItem,
   StepField,
   StepValue,
   StepValues,
 } from '@/shared/process/fields';
+import { rowsText } from '@/shared/process/group-rows';
 import type { DataEntry } from '@/shared/process/step-marks';
+import { isDataRow } from '@/shared/process/stored-values';
 
 import type { VersionStep } from './version-steps';
 
@@ -64,6 +67,35 @@ function holdsDates(field: StepField | undefined): boolean {
   );
 }
 
+interface RowTextParams {
+  readonly row: DataRow;
+  /** Os subcampos do grupo; sem eles, vale a chave. */
+  readonly subfields: readonly StepField[];
+}
+
+/** Uma linha de um grupo, na ordem dos subcampos: `Nome: Ana, Documento: 111`. */
+function rowText({ row, subfields }: RowTextParams): string {
+  const order = [...subfieldKeys(subfields).values()];
+  const position = (key: string) => {
+    const found = order.indexOf(key);
+    return found === -1 ? order.length : found;
+  };
+  const cells = Object.entries(row);
+  cells.sort(([left], [right]) => position(left) - position(right));
+  const texts: string[] = [];
+  for (const [key, cell] of cells) {
+    const sub = subfields[position(key)];
+    const text = itemText({ item: cell, date: holdsDates(sub) });
+    texts.push(`${sub?.label ?? key}: ${text}`);
+  }
+  return texts.join(ITEM_SEPARATOR);
+}
+
+/** O valor é a lista de linhas de um grupo, e não a de itens. */
+function isRows(value: StepValue): value is readonly DataRow[] {
+  return Array.isArray(value) && value.some(isDataRow);
+}
+
 interface ValueTextParams {
   readonly value: StepValue;
   /** Campo que produziu o valor; a saída de subprocesso e a entrada não têm. */
@@ -72,7 +104,7 @@ interface ValueTextParams {
 
 /**
  * O valor como a pessoa lê: a caixa vira "Sim" ou "Não", a data, `DD/MM/AAAA`, e a lista (a de valores ou o resultado
- * do "para cada"), os itens separados por vírgula, como a trilha da simulação mostra.
+ * do "para cada"), os itens separados por vírgula, como a trilha da simulação mostra; o grupo, uma linha por linha.
  */
 function valueText({ value, field }: ValueTextParams): string {
   if (typeof value === 'boolean') {
@@ -80,6 +112,10 @@ function valueText({ value, field }: ValueTextParams): string {
   }
   if (typeof value === 'string' || typeof value === 'number') {
     return itemText({ item: value, date: field?.type === 'date' });
+  }
+  if (isRows(value)) {
+    const subfields = field?.fields ?? [];
+    return rowsText(value.map((row) => rowText({ row, subfields })));
   }
   const date = holdsDates(field);
   const texts: string[] = [];

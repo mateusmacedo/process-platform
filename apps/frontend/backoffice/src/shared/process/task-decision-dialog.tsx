@@ -152,6 +152,7 @@ function ResolveFields({ task, form }: Readonly<DecisionPartProps>) {
         <TaskFieldInput
           key={field.id}
           field={field}
+          checked={form.checked}
           value={
             Object.hasOwn(form.values, field.id)
               ? form.values[field.id]

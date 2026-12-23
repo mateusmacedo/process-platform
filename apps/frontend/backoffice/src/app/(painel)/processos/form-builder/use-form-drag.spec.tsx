@@ -27,6 +27,7 @@ function editorMock() {
   return {
     insertStepField: vi.fn(() => 'new-field'),
     moveStepField: vi.fn(),
+    createFieldId: vi.fn(),
     updateStepField: vi.fn(),
     removeStepField: vi.fn(),
     canUndo: false,

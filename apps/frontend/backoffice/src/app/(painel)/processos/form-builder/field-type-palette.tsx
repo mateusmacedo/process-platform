@@ -17,6 +17,7 @@ const TYPE_HINT: Readonly<Record<FieldType, string>> = {
   choice: 'Uma opção entre as que você escrever',
   list: 'Vários valores do mesmo tipo',
   checkbox: 'Marcado ou desmarcado',
+  group: 'Várias linhas com os mesmos campos, como os sócios de uma empresa',
 };
 
 export interface FieldTypePaletteProps {

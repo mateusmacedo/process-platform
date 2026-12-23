@@ -239,9 +239,10 @@
   min-width: 1.75rem;
 }
 
-// Comentários e descrição do arquivado mantêm as quebras de linha digitadas.
+// Comentários, descrição do arquivado e linhas de um grupo mantêm as quebras de linha.
 .kanban-comment__text,
-.kanban-archived__description {
+.kanban-archived__description,
+.multiline-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

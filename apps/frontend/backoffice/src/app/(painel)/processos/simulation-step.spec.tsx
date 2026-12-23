@@ -458,3 +458,46 @@ describe('SimulationStep com regra de exibição', () => {
     await waitFor(() => expect(button('Concluir').disabled).toBe(false));
   });
 });
+
+describe('SimulationStep com grupo', () => {
+  it('mostra o que falta na linha antes de enviar e envia depois de corrigida', () => {
+    const onAct = renderStep(
+      openStep({
+        fields: [
+          {
+            id: 'g',
+            label: 'Sócios',
+            type: 'group',
+            required: true,
+            fields: [
+              { id: 's1', label: 'Nome', type: 'text', required: true },
+              { id: 's2', label: 'Cota', type: 'number', required: false },
+            ],
+          },
+        ],
+        initialValues: { g: [{}, { s2: '10' }] },
+      }),
+    );
+
+    fireEvent.click(button('Concluir'));
+
+    expect(onAct).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Preencha: Sócios, linha 2: Nome.',
+    );
+    expect(screen.getByText('Preencha este campo.')).toBeDefined();
+
+    const second = screen.getAllByRole('textbox', { name: 'Nome' })[1];
+    fireEvent.change(second as HTMLElement, { target: { value: 'Ana' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(button('Concluir'));
+
+    expect(onAct).toHaveBeenCalledWith({
+      type: 'complete',
+      step: 'a',
+      token: 't1',
+      values: { g: [{ s1: 'Ana', s2: '10' }] },
+      note: undefined,
+    });
+  });
+});

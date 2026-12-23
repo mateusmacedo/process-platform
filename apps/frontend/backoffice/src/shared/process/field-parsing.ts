@@ -4,6 +4,7 @@ import {
   type FieldEntry,
   fieldKey,
   type StepField,
+  SUBFIELD_TYPES,
 } from './fields';
 import { LIST_ITEM_TYPES } from './item-values';
 import {
@@ -24,7 +25,7 @@ function toOptions(value: unknown): string[] | undefined {
 
 /**
  * WHY: lista sem opção nunca recebe valor, e obrigatória travaria a etapa para sempre; a lista de valores sem o tipo
- * dos itens sai, como o `run` a descarta.
+ * dos itens sai, como o `run` a descarta, e o grupo sem subcampo legível não tem o que preencher.
  */
 function toField(value: unknown): StepField | null {
   if (
@@ -47,6 +48,10 @@ function toField(value: unknown): StepField | null {
     initial: optionalText(value.initial)?.trim(),
     visibleWhen: optionalText(value.visibleWhen)?.trim(),
   };
+  if (type === 'group') {
+    const fields = toSubfields(value.fields);
+    return fields ? { ...field, initial: undefined, fields } : null;
+  }
   if (type === 'list') {
     const itemType = knownOption({
       value: value.itemType,
@@ -61,16 +66,25 @@ function toField(value: unknown): StepField | null {
   return options ? { ...field, options } : null;
 }
 
-/**
- * Campos de uma etapa lidos do armazenamento. O campo ilegível, a lista sem opção, a lista de valores sem o tipo dos
- * itens e o id repetido (fica o primeiro) saem, sem derrubar os outros; `undefined` quando não sobra nenhum. A chave repetida sai do segundo campo, que
- * passa a valer pelo id: dois campos com o mesmo nome gravariam um por cima do outro nos dados da execução.
- */
-export function parseFields(value: unknown): StepField[] | undefined {
-  const fields = keepValid({ value, parse: toField });
-  if (!fields) {
-    return undefined;
+// NOTE: o subcampo não tem valor inicial nem regra de exibição, e o grupo tem um nível só (ADR 0041).
+function toSubfield(value: unknown): StepField | null {
+  if (
+    !isRecord(value) ||
+    knownOption({ value: value.type, options: SUBFIELD_TYPES }) === undefined
+  ) {
+    return null;
   }
+  const field = toField(value);
+  return field && { ...field, initial: undefined, visibleWhen: undefined };
+}
+
+function toSubfields(value: unknown): StepField[] | undefined {
+  const fields = keepValid({ value, parse: toSubfield });
+  return fields && withoutRepeated(fields);
+}
+
+/** Tira o id repetido (fica o primeiro) e a chave repetida, que passa a valer pelo id. */
+function withoutRepeated(fields: readonly StepField[]): StepField[] {
   const ids = new Set<string>();
   const keys = new Set<string>();
   const unique: StepField[] = [];
@@ -85,6 +99,17 @@ export function parseFields(value: unknown): StepField[] | undefined {
     unique.push(kept);
   }
   return unique;
+}
+
+/**
+ * Campos de uma etapa lidos do armazenamento. O campo ilegível, a lista sem opção, a lista de valores sem o tipo dos
+ * itens e o id repetido (fica o primeiro) saem, sem derrubar os outros; `undefined` quando não sobra nenhum. A chave
+ * repetida sai do segundo campo, que passa a valer pelo id: dois campos com o mesmo nome gravariam um por cima do outro
+ * nos dados da execução.
+ */
+export function parseFields(value: unknown): StepField[] | undefined {
+  const fields = keepValid({ value, parse: toField });
+  return fields && withoutRepeated(fields);
 }
 
 function toEntry(value: unknown): FieldEntry | null {

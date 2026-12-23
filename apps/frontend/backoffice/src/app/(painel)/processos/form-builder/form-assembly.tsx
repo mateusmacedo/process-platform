@@ -20,6 +20,8 @@ export interface FormAssemblyProps {
   readonly builder: FormBuilder;
   readonly readOnly: boolean;
   readonly onChangeField: (change: UpdateStepFieldChange) => void;
+  /** Id novo para um subcampo de um grupo. */
+  readonly createId: () => string;
 }
 
 /** A montagem: os tipos de campo, o formulário e as propriedades do campo selecionado. */
@@ -29,6 +31,7 @@ export function FormAssembly({
   builder,
   readOnly,
   onChangeField,
+  createId,
 }: Readonly<FormAssemblyProps>) {
   const settingsId = useId();
   const drag = useFormDrag({ onInsert: builder.insert, onMove: builder.move });
@@ -76,9 +79,15 @@ export function FormAssembly({
             currentKey={fieldKeys(fields).get(selected.field.id) ?? ''}
             issues={issues}
             readOnly={readOnly}
-            onChange={(patch) =>
-              onChangeField({ nodeId, fieldId: selected.field.id, patch })
+            onChange={(patch, merge) =>
+              onChangeField({
+                nodeId,
+                fieldId: selected.field.id,
+                patch,
+                ...merge,
+              })
             }
+            createId={createId}
             fields={fields}
             onRuleChange={({ visibleWhen, pinned, discrete }) =>
               onChangeField({

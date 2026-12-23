@@ -109,3 +109,27 @@ describe('previewFields', () => {
     });
   });
 });
+
+describe('previewFields com grupo', () => {
+  const group: StepField = {
+    id: 'g',
+    label: 'Sócios',
+    type: 'group',
+    required: false,
+    fields: [
+      { id: 's', label: 'Participação', type: 'number', required: false },
+    ],
+  };
+
+  it('mostra o grupo com a chave sugerida de cada subcampo', () => {
+    const { shown } = previewFields({ fields: [group], kind: 'human-task' });
+
+    expect(shown[0].fields?.[0].key).toBe('participacao');
+  });
+
+  it('deixa o grupo de fora no "para cada"', () => {
+    const { omitted } = previewFields({ fields: [group], kind: 'for-each' });
+
+    expect(omitted).toEqual(['Sócios']);
+  });
+});
