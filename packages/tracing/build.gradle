@@ -6,11 +6,14 @@ plugins {
 }
 
 // WHY: a extensão é o que a lib entrega à API que a usa, por isso entra como
-// api; o exportador em memória dos testes usa o SDK que vem com ela.
+// api; o exportador em memória dos testes usa o SDK que vem com ela. O Awaitility
+// vai com as fixtures, para o teste de uma API esperar o span sem dormir.
 dependencies {
   api enforcedPlatform(
       "${quarkusPlatformGroupId}:${quarkusPlatformArtifactId}:${quarkusPlatformVersion}")
   api 'io.quarkus:quarkus-opentelemetry'
+
+  testFixturesApi 'org.awaitility:awaitility'
 }
 
 tasks.named('test') {

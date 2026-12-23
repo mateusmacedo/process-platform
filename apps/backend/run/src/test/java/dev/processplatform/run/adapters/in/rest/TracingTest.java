@@ -1,6 +1,7 @@
 package dev.processplatform.run.adapters.in.rest;
 
 import static io.restassured.RestAssured.given;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.lessThan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -93,10 +94,10 @@ class TracingTest {
         .get(RUNS).then()
         .statusCode(200);
 
-    SpanData server = spanOfKind(traceId, SpanKind.SERVER);
+    SpanData server = recorded.await(traceId, SpanKind.SERVER);
     assertEquals(PARENT_ID, server.getParentSpanId());
     assertTrue(server.getParentSpanContext().getTraceState().isEmpty());
-    SpanData client = spanOfKind(traceId, SpanKind.CLIENT);
+    SpanData client = recorded.await(traceId, SpanKind.CLIENT);
     assertEquals(
         "00-" + traceId + "-" + client.getSpanId() + "-01|null|null",
         receivedByTheAccess(traceId));
@@ -124,7 +125,7 @@ class TracingTest {
         .then().statusCode(200);
 
     assertTrue(receivedByTheAccess(traceId).startsWith("00-" + traceId));
-    pause();
+    waitForTheSpanOfALaterRequest();
     assertEquals(List.of(), recorded.ofTrace(traceId));
   }
 
@@ -135,7 +136,7 @@ class TracingTest {
     given().header("traceparent", traceparent(traceId, "01")).when()
         .get("/health/ready");
 
-    pause();
+    waitForTheSpanOfALaterRequest();
     assertEquals(List.of(), recorded.ofTrace(traceId));
   }
 
@@ -150,7 +151,7 @@ class TracingTest {
         .contentType("application/json")
         .body("{\"cardId\":\"segredo-no-corpo\"}").when().post(RUNS);
 
-    spanOfKind(traceId, SpanKind.SERVER);
+    recorded.await(traceId, SpanKind.SERVER);
     for (SpanData span : recorded.ofTrace(traceId)) {
       String content = span.getName() + span.getAttributes() + span.getEvents()
           + span.getStatus();
@@ -167,36 +168,20 @@ class TracingTest {
   }
 
   private void waitForAnExport() {
-    long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-    while (System.nanoTime() < deadline) {
-      if (!"0".equals(
-          given().when().get(URI.create(accessUrl + "/exports")).asString())) {
-        return;
-      }
-      pause();
-    }
-    throw new AssertionError("nenhum envio chegou ao Collector");
+    await("o envio ao Collector").atMost(Duration.ofSeconds(5))
+        .until(() -> given().when().get(URI.create(accessUrl + "/exports"))
+            .asString(), exports -> !"0".equals(exports));
   }
 
-  private SpanData spanOfKind(String traceId, SpanKind kind) {
-    long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-    while (System.nanoTime() < deadline) {
-      for (SpanData span : recorded.ofTrace(traceId)) {
-        if (span.getKind() == kind) {
-          return span;
-        }
-      }
-      pause();
-    }
-    throw new AssertionError("sem span " + kind + " em " + recorded.all());
-  }
-
-  private static void pause() {
-    try {
-      Thread.sleep(300);
-    } catch (InterruptedException interrupted) {
-      Thread.currentThread().interrupt();
-    }
+  /**
+   * WHY: o span de um pedido posterior já gravado mostra que o anterior, se
+   * gravasse um, também já o teria gravado.
+   */
+  private void waitForTheSpanOfALaterRequest() {
+    String traceId = newTraceId();
+    given().header("traceparent", traceparent(traceId, "01")).when().get(RUNS)
+        .then().statusCode(200);
+    recorded.await(traceId, SpanKind.SERVER);
   }
 
   private String receivedByTheAccess(String traceId) {

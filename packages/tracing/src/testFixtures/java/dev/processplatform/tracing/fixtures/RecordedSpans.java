@@ -1,13 +1,17 @@
 package dev.processplatform.tracing.fixtures;
 
+import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.context.Context;
 import io.opentelemetry.sdk.trace.ReadWriteSpan;
 import io.opentelemetry.sdk.trace.ReadableSpan;
 import io.opentelemetry.sdk.trace.SpanProcessor;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import jakarta.enterprise.context.ApplicationScoped;
+import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.awaitility.Awaitility;
 
 /**
  * Guarda em memória cada span encerrado, para o teste de uma API os ler.
@@ -18,6 +22,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 @ApplicationScoped
 public class RecordedSpans implements SpanProcessor {
+
+  private static final Duration ARRIVAL_LIMIT = Duration.ofSeconds(5);
 
   private final List<SpanData> spans = new CopyOnWriteArrayList<>();
 
@@ -39,6 +45,19 @@ public class RecordedSpans implements SpanProcessor {
   @Override
   public boolean isEndRequired() {
     return true;
+  }
+
+  /** Espera até 5 s o span encerrado do trace e do tipo pedidos. */
+  public SpanData await(String traceId, SpanKind kind) {
+    return Awaitility.await("o span " + kind + " do trace " + traceId)
+        .atMost(ARRIVAL_LIMIT)
+        .until(() -> find(traceId, kind), Optional::isPresent)
+        .orElseThrow();
+  }
+
+  private Optional<SpanData> find(String traceId, SpanKind kind) {
+    return ofTrace(traceId).stream().filter(span -> span.getKind() == kind)
+        .findFirst();
   }
 
   public List<SpanData> ofTrace(String traceId) {
