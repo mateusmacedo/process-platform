@@ -114,3 +114,16 @@ Decisões da [correlação dos logs](./GH-118-correlacao-dos-logs.md), na ordem 
 - **Questão**: a prova tinha usado o BFF da `main`, porque o env `backoffice` estava em uso.
 - **Opções**: 1) manter o limite declarado; 2) aplicar o env depois de ele ser devolvido, com o state do checkout principal.
 - **Escolhida**: 2, por `-state`, sem copiar o arquivo. **Por quê**: o e2e exige o painel de qualquer forma, e o state continua num lugar só. **Fonte**: `terraform plan`, que só trocava imagens e a pasta montada.
+
+### Jornada parada depois da troca do `run-worker` (23/12/2026, 00:14)
+
+- **Questão**: a jornada repetida parou com a execução reservada e sem tarefa por mais de 90 s.
+- **Opções**: 1) tratar como regressão do código novo; 2) ler o histórico no Temporal antes de mexer no código.
+- **Escolhida**: 2. **Por quê**: o histórico só tinha a tarefa agendada, sem ninguém para atendê-la. A versão corrente ainda era a antiga, porque o `pnpm nx promote run-worker`, que o README do worker pede depois do `apply`, não tinha sido rodado. **Fonte**: `temporal workflow show` e `worker deployment describe`.
+- **Consequência reparada**: uma execução aberta desde as 15:52, anterior a este trabalho, ficou presa à versão antiga. Foi movida para a nova com `temporal workflow update-options`, o caminho do README, que se desfaz com `--versioning-override-behavior unspecified`.
+
+### Push com o cache quente (23/12/2026, 00:40)
+
+- **Questão**: o GitHub fechou a conexão durante o `pre-push`, que levou mais de 8 minutos, e nada chegou ao remoto.
+- **Opções**: 1) pular o hook: proibido no repositório; 2) deixar o hook terminar e repetir o push, que então usa o cache das tarefas; 3) aumentar o tempo da conexão: perde: o limite é do servidor.
+- **Escolhida**: 2. **Por quê**: mantém a barreira do hook e encurta a segunda rodada para segundos. **Fonte**: `Connection to github.com closed by remote host` no log do push, com o hook ainda rodando.

@@ -59,6 +59,7 @@ Medido em 22/12/2026, com as seis APIs e os dois consumidores implantados a part
 - **Nada sensível na linha**: as 1.028 linhas trazem só método, modelo da rota (47 rotas), status e duração.
 - **Custo**: o `process` da `main` e o desta branch, em funções provisórias com sete partidas a frio intercaladas, ficaram em 4,9 s cada; o pedido quente não mudou.
 - **BFF novo**: o env `backoffice` foi devolvido às 23:25, e o smoke de 00:02 já rodou com o BFF desta branch: o id conhecido e o gerado aparecem nas linhas dele.
+- **`run-worker`**: a jornada repetida em 23/12/2026, às 00:20, com o worker desta branch como versão corrente, passou inteira. As 8 linhas `Workflow iniciado` levam o id, e um mesmo id liga `access`, `board`, os dois consumidores do `board`, o `integration` e o `run-worker`. São 568 linhas de API, todas com id, sem nenhuma resposta 5xx. As três rotas da `run-inbox` que ganharam as chaves (workspace apagado, troca de execução e sinal externo) têm só teste automatizado.
 - **O que não foi provado**: o executável nativo, que nenhum ambiente usa ainda.
 - **502 logo depois do deploy**: a partida a frio sob carga passa do limite de 10 s do BFF. Repetido às 23:58 com a carga da máquina em 20, o smoke do BFF teve quatro 502, e cada um coincide com a partida de uma função que levou de 9,8 a 10,6 s. Na rodada seguinte, com as funções quentes, passaram as 69 verificações e nenhuma API respondeu 5xx. A `main` tem o mesmo tempo de partida, então não é efeito desta mudança.
 
