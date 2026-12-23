@@ -1,0 +1,73 @@
+# GH-118: relatório de decisões
+
+Decisões da [correlação dos logs](./GH-118-correlacao-dos-logs.md), na ordem em que aconteceram. As da abertura do tema estão no [relatório da GH-117](./GH-117-relatorio-de-decisoes.md).
+
+## Decididas pelo mantenedor
+
+| Quando           | Questão     | Decisão                                                                                                                    |
+| ---------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 22/12/2026 20:13 | Como seguir | Seguir até todas as issues entrarem na `main`, pelos caminhos recomendados, registrando tudo como manda a regra do projeto |
+
+## Escolhidas pelo caminho recomendado
+
+### Medir antes de mudar o código (22/12/2026, 20:22)
+
+- **Questão**: a issue dizia que na Lambda o id da invocação tomava o lugar do id do BFF, mas um log do `process` trazia o id do BFF.
+- **Opções**: 1) seguir a issue; 2) chamar as APIs no Floci com um id conhecido.
+- **Escolhida**: 2. **Resultado**: nas cinco APIs o id enviado voltou no erro, e na jornada ele chegou ao `board-consumer`. O diagnóstico estava errado nesse ponto; a issue, o plano e o escopo foram refeitos. **Fonte**: sonda e smoke da jornada com `X-Request-Id` fixo.
+
+### Onde mora o código comum (22/12/2026, 20:31)
+
+- **Opções**: 1) ampliar a `rest-errors`; 2) lib nova só para o pedido; 3) usar a `outbox`; 4) copiar em cada API.
+- **Escolhida**: 1. **Por quê**: o ADR 0034 já deu à `rest-errors` a resolução do `requestId`, e as seis APIs dependem dela. A lib nova teria os mesmos consumidores; a `outbox` levaria mensageria ao `process`; a cópia estoura a duplicação do Sonar. Perde: o nome da lib fica mais estreito que o conteúdo. **Fonte**: parecer do agente `architecture`.
+
+### `LogContext` fica na `outbox` (22/12/2026, 20:32)
+
+- **Opções**: 1) extrair o `LogContext` para uma lib nova e unificar o `RequestCapture`, como sugeriu o parecer; 2) pôr o `requestId` no MDC pela `rest-errors` e deixar o resto como está.
+- **Escolhida**: 2. **Por quê**: com o `requestId` em toda linha do pedido, a busca por um id já funciona nas seis APIs; o workspace e o cartão estão na linha do BFF com o mesmo id. A extração tocaria em mais projetos sem mudar o resultado.
+
+### Log de acesso do Quarkus, e não um filtro próprio (22/12/2026, 20:32)
+
+- **Opções**: 1) o log de acesso embutido, por configuração; 2) um filtro REST que escreve a linha.
+- **Escolhida**: 1. **Por quê**: já existe na plataforma e cobre o 401 da autenticação e a rota inexistente, que um filtro REST não vê. A configuração fica na lib, porque usa chaves que a lib grava; o `application.properties` do serviço ainda vence. **Fonte**: guia HTTP do Quarkus 3.40 (atributos do log de acesso).
+
+### Rota como modelo (22/12/2026, 20:33)
+
+- **Opções**: 1) o caminho cru; 2) o caminho com os valores trocados pelos nomes dos parâmetros; 3) ler as anotações por reflexão.
+- **Escolhida**: 2. **Por quê**: o caminho cru leva ids de pessoa e foge do que o BFF já faz (`routeOf`); a reflexão pede registro no executável nativo. Sem rota casada, sai `unmatched`, como no BFF.
+
+### Repasse pelo padrão do MicroProfile (22/12/2026, 20:33)
+
+- **Opções**: 1) `@RegisterClientHeaders` em cada cliente; 2) um filtro global da lib; 3) um `@HeaderParam` a mais em cada método.
+- **Escolhida**: 1. **Por quê**: é explícito em cada cliente e não envia o id a um cliente externo que venha a existir, como o filtro global faria; o parâmetro a mais mudaria os métodos, os adaptadores e os testes. O filtro do pedido grava o id no cabeçalho antes do REST, então o gerado também é repassado.
+
+### Formato aceito (22/12/2026, 20:34)
+
+- **Opções**: 1) só limitar o tamanho; 2) até 64 caracteres entre letras, números, ponto, hífen e sublinhado.
+- **Escolhida**: 2, no Java, no BFF e no gerador Go. **Por quê**: o valor vai para o log e para os fatos gravados, e o `integration` o recebe de fora; UUID, ULID e os ids gerados pelo BFF cabem. Com regras diferentes, um lado trocaria o id que o outro aceitou.
+
+### Rota lida da rota casada, e não do caminho (22/12/2026, 20:36)
+
+- **Questão**: trocar cada valor do caminho pelo nome do parâmetro, a escolha das 20:33, erra quando um id é igual a um trecho fixo e deixa passar um valor com `/` codificado.
+- **Opções**: 1) manter a troca de valores; 2) ler o modelo da rota que o RESTEasy Reactive casou.
+- **Escolhida**: 2; substitui a escolha das 20:33. **Por quê**: o modelo é exato e nenhum valor do caminho chega ao log. Perde: `CurrentRequestManager` não é API pública do Quarkus, e uma atualização pode mudá-lo; o teste com o serviço no ar acusa. **Fonte**: `javap` do `resteasy-reactive` 3.40.1.2.
+
+### Onde testar a lib com o serviço no ar (22/12/2026, 20:36)
+
+- **Opções**: 1) subir o Quarkus dentro da `rest-errors`, com uma dependência de teste nova; 2) testar no `task`, que já tem o Quarkus de teste e um cliente REST.
+- **Escolhida**: 2. **Por quê**: não traz dependência e exercita o cliente de verdade contra um servidor HTTP. A lib mantém os testes unitários. O teste pegou um erro que o mock escondia: o filtro de resposta recebe um invólucro do pedido, e a primeira versão respondia 500 a tudo. **Fonte**: `RequestCorrelationTest`.
+
+### Linhas de resultado do stream do `board` (22/12/2026, 20:48)
+
+- **Questão**: a jornada mostrou duas linhas do `board-consumer` sem o id, fora da lista da issue.
+- **Opções**: 1) deixar para a parte das mensagens; 2) corrigir aqui.
+- **Escolhida**: 2. **Por quê**: são linhas por mensagem de um consumidor, que o critério de aceite cobre, e o `LogContext` já documenta que a continuação reabre o contexto. **Fonte**: `LogContext.within` e a busca nos logs da jornada.
+
+### Achados da revisão do diff (22/12/2026, 21:26)
+
+- **Questão**: a revisão por dois ângulos, com cada achado conferido no código por outro revisor, trouxe cinco pontos, todos de severidade baixa.
+- **Aviso de admissão disputada sem as chaves**: 1) deixar; 2) reabrir o `LogContext` também nele. Escolhida: 2, com teste das três linhas de resultado (`OutboxFactsLogContextTest`), porque só uma delas era conferida.
+- **Contrato do `integration` antigo**: 1) editar à mão; 2) regenerar pelo build. Escolhida: 2, como o README do serviço manda.
+- **Guia sem as exceções da busca**: 1) deixar só no plano; 2) dizer no guia. Escolhida: 2, porque quem investiga lê o guia.
+- **API nova do gerador sem a `rest-errors`**: 1) pôr a lib no gerador; 2) dizer no `AGENTS.md` que ela é acrescentada à mão. Escolhida: 2. **Por quê**: a falta é anterior à #118, e o gerador muda lockfiles e testes próprios; fica como oportunidade a relatar.
+- **Fonte**: retorno dos revisores e `DeliveriesHandler.java`, `OutboxFacts.java` e `files/http/build.gradle__tmpl__`.
