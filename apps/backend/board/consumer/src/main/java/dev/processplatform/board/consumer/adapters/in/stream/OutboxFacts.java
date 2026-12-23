@@ -218,15 +218,9 @@ public class OutboxFacts implements StreamChanges {
         && DISPUTES.contains(error.code());
   }
 
-  /**
-   * WHY: a linha do resultado sai na continuação do cliente assíncrono, em outra
-   * thread, onde as chaves que o lote pôs no MDC não chegam.
-   */
   private static void loggedWithKeysOf(OutboxFact fact, Runnable line) {
-    try (LogContext scope = LogContext.open(LogContext.ofMessage(
-        fact.workspaceId(), fact.correlationId(), fact.body()))) {
-      line.run();
-    }
+    LogContext.during(LogContext.ofMessage(fact.workspaceId(),
+        fact.correlationId(), fact.body()), line);
   }
 
   private static void admissionLogged(OutboxFact fact, String column,
