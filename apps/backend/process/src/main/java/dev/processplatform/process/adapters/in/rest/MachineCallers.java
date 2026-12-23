@@ -1,5 +1,6 @@
 package dev.processplatform.process.adapters.in.rest;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.Method;
 
 import org.eclipse.microprofile.jwt.JsonWebToken;
@@ -11,9 +12,10 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 
 /**
- * Deixa o client de máquina do {@code run} chamar só as rotas marcadas com
- * {@link OpenToMachine}; nas outras, o token dele recusa com 403, antes de a
- * rota rodar. O token da pessoa passa como antes.
+ * Deixa cada client de máquina chamar só as rotas dele, o do {@code run} as
+ * marcadas com {@link OpenToMachine} e o do {@code activity-worker} as marcadas
+ * com {@link OpenToActivityWorker}; nas outras, o token recusa com 403, antes de
+ * a rota rodar. O token da pessoa passa como antes.
  */
 public class MachineCallers {
 
@@ -37,7 +39,10 @@ public class MachineCallers {
     return ErrorReplies.reply(FORBIDDEN, "forbidden", CLOSED, headers);
   }
 
-  private static boolean isOpen(Method method) {
-    return method != null && method.isAnnotationPresent(OpenToMachine.class);
+  private boolean isOpen(Method method) {
+    Class<? extends Annotation> opening = clients.isActivityWorker(token)
+        ? OpenToActivityWorker.class
+        : OpenToMachine.class;
+    return method != null && method.isAnnotationPresent(opening);
   }
 }

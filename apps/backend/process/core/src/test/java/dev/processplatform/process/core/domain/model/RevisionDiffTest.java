@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.Lane;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeData;
@@ -150,5 +151,19 @@ class RevisionDiffTest {
     List<Node> all = new ArrayList<>(nodes);
     all.add(extra);
     return all;
+  }
+
+  @Test
+  void findsAChangeInTheCheckOfAFieldAlone() {
+    StepField plain = StepField.of("f", "CNPJ", StepField.TEXT);
+    Graph before = around(node("t", NodeKind.TASK).with(NodeField.FIELDS,
+        List.of(plain)));
+    Graph after = around(node("t", NodeKind.TASK).with(NodeField.FIELDS,
+        List.of(plain.withCheck(
+            new FieldCheck("c-1", "/{valor}", "Recusado", null)))));
+
+    RevisionDiff diff = RevisionDiff.between(before, after);
+
+    assertEquals(List.of("campos"), diff.nodes().get(0).fields());
   }
 }

@@ -263,6 +263,24 @@ class ConnectionsResourceTest extends ResourceTestBase {
   }
 
   @Test
+  @TestSecurity(user = "worker-client")
+  @OidcSecurity(claims = {@Claim(key = "client_id", value = "worker-test"),
+      @Claim(key = "scope",
+          value = "process-platform-services/processes.read")})
+  void letsTheActivityWorkerReadTheConnectionOfACheck() {
+    String id = "c-worker";
+    connections.add(Connection.create(new ConnectionId(id), WORKSPACE,
+        new ConnectionSettings("Cadastro", ConnectionType.HTTP, API, 5, null,
+            null, 120, RecipientDomains.none()),
+        false, Instant.parse("2026-12-23T10:00:00Z"))).await().indefinitely();
+
+    given().get(CONNECTIONS + "/" + id).then().statusCode(200)
+        .body("destination", equalTo(API));
+    given().header("If-Match", "\"1\"").delete(CONNECTIONS + "/" + id)
+        .then().statusCode(403);
+  }
+
+  @Test
   @TestSecurity(user = "run-client")
   @OidcSecurity(claims = {@Claim(key = "client_id", value = "machine-test"),
       @Claim(key = "scope",

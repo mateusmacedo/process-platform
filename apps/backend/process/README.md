@@ -87,7 +87,8 @@ O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` ([ADR 0031]
 | `PROCESS_OIDC_URL`                  | Endereço pelo qual o serviço alcança o emissor                                                                        |
 | `PROCESS_JWT_ISSUER`                | Emissor esperado no `iss` do token                                                                                    |
 | `PROCESS_JWT_CLIENT_ID`             | `client_id` do painel aceito no token                                                                                 |
-| `PROCESS_MACHINE_CLIENT_ID`         | `client_id` do client de máquina do `run`, aceito só na leitura de versões (SSM `run/cognito-client/id`)              |
+| `PROCESS_MACHINE_CLIENT_ID`         | `client_id` do client de máquina do `run`, que lê versões e conexões (SSM `run/cognito-client/id`)                    |
+| `PROCESS_WORKER_CLIENT_ID`          | `client_id` do client do `activity-worker`, que só lê conexões (SSM `activity-worker/cognito-client/id`)              |
 | `PROCESS_TABLE_NAME`                | Tabela do serviço (L2, pelo SSM)                                                                                      |
 | `PROCESS_DRAFTS_BUCKET`             | Bucket dos rascunhos (L2, pelo SSM)                                                                                   |
 | `PROCESS_S3_PATH_STYLE`             | Endereço do bucket por caminho (Floci)                                                                                |

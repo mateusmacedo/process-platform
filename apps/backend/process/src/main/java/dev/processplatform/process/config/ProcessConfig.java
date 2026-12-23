@@ -35,8 +35,8 @@ public interface ProcessConfig {
 
   /**
    * Os clients aceitos no {@code client_id} do token (ADR 0033): o do painel,
-   * com o token da pessoa, e o de máquina do {@code run}, sem pessoa, que só
-   * lê versões publicadas com o escopo dele.
+   * com o token da pessoa, e os de máquina, sem pessoa e com o escopo de
+   * leitura: o do {@code run} e o do {@code activity-worker}.
    */
   interface Token {
 
@@ -44,6 +44,9 @@ public interface ProcessConfig {
 
     /** Vazio quando nenhum client de máquina é aceito. */
     Optional<String> machineClientId();
+
+    /** Vazio quando o client do {@code activity-worker} não é aceito. */
+    Optional<String> workerClientId();
 
     String machineScope();
   }

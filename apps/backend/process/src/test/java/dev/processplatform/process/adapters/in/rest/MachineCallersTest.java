@@ -44,6 +44,9 @@ class MachineCallersTest extends ResourceTestBase {
   private static final String PROCESS = "p-buy";
   private static final String VERSIONS = PROCESSES + "/" + PROCESS
       + "/versions";
+  private static final String CONNECTIONS = PROCESSES.replace("/processes",
+      "/connections");
+  private static final String CONNECTION = CONNECTIONS + "/c-absent";
   private static final Instant NOW = Instant.parse("2026-12-10T12:00:00Z");
 
   @BeforeEach
@@ -94,6 +97,22 @@ class MachineCallersTest extends ResourceTestBase {
         .body(Map.of("name", "Outro", "document",
             ProcessDocuments.toJson(Documents.VALID)))
         .post(PROCESSES).then().statusCode(403)
+        .body("error.code", equalTo("forbidden"));
+
+    verify(access, never()).me(anyString());
+  }
+
+  @Test
+  @TestSecurity(user = "worker-client")
+  @OidcSecurity(claims = {@Claim(key = "client_id", value = "worker-test"),
+      @Claim(key = "scope",
+          value = "process-platform-services/processes.read")})
+  void letsTheActivityWorkerReadOnlyAConnection() {
+    given().get(CONNECTION).then().statusCode(404)
+        .body("error.code", equalTo("connection_not_found"));
+    given().get(CONNECTIONS).then().statusCode(403);
+    given().get(VERSIONS).then().statusCode(403);
+    given().get(VERSIONS + "/1").then().statusCode(403)
         .body("error.code", equalTo("forbidden"));
 
     verify(access, never()).me(anyString());

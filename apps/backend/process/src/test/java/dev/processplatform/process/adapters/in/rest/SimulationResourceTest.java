@@ -525,4 +525,17 @@ class SimulationResourceTest extends ResourceTestBase {
         List.of(complete("task-1", Map.of("f-contrato", pdf(2001))))))
         .statusCode(200).body("applied", equalTo(0));
   }
+
+  @Test
+  void marksTheFieldThatTheSimulationDoesNotCheck() {
+    String id = createdId("Cadastro conferido");
+    String checked = WITH_FILE.replace("\"type\":\"file\"",
+        "\"type\":\"text\",\"check\":{\"connectionId\":\"c-1\","
+            + "\"path\":\"/cnpj/{valor}\",\"message\":\"Recusado\"}");
+
+    simulate(id, request(checked, Map.of(), List.of())).statusCode(200)
+        .body("open[0].fields[0].unchecked", equalTo(true));
+    simulate(id, request(WITH_FILE, Map.of(), List.of())).statusCode(200)
+        .body("open[0].fields[0].unchecked", nullValue());
+  }
 }

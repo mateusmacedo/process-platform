@@ -34,7 +34,9 @@ import dev.processplatform.process.core.domain.model.VersionConnections;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.Node;
+import dev.processplatform.process.graph.domain.model.StepField;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.TestActivities;
@@ -108,6 +110,25 @@ class ConnectionUsageTest {
             new RemoveConnection.Command(WS, orders.id(), orders.revision()))));
     await(remove.execute(
         new RemoveConnection.Command(WS, unused.id(), unused.revision())));
+  }
+
+  @Test
+  void theConnectionOfACheckedFieldIsUsedSoItCannotBeRemoved() {
+    Connection registry = connection("c-registry", "Cadastro");
+    StepField checked = StepField.of("f", "CNPJ", StepField.TEXT)
+        .withCheck(new FieldCheck(registry.id().value(), "/cnpj/{valor}",
+            "CNPJ não encontrado.", null));
+    Node form = node("t", NodeKind.TASK).with(NodeField.FIELDS,
+        List.of(checked));
+    ProcessSummary created = scenario.create("Cadastro", chain(form));
+
+    await(scenario.publishVersion().execute(publication(created)));
+
+    RemoveConnection remove = new RemoveConnection(scenario.grants,
+        scenario.connections, scenario.secrets);
+    assertEquals(ProcessError.Code.CONNECTION_IN_USE, failureOf(remove
+        .execute(new RemoveConnection.Command(WS, registry.id(),
+            registry.revision()))));
   }
 
   @Test
