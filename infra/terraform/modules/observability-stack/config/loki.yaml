@@ -37,8 +37,14 @@ compactor:
 # mais nova do mesmo serviço, e na partida o Collector lê o passado de várias
 # funções juntas. 48 h cobrem as 24 h de retenção; a consulta então precisa ir
 # sempre à memória, onde a linha antiga pode estar.
+#
+# WHY: o Loki para de gravar quando o disco da máquina inteira, e não o que ele
+# ocupa, passa do limite, que é 90% por padrão. Em 95% o ext4 já não tem espaço
+# livre para o usuário, por causa da reserva do root.
 ingester:
   max_chunk_age: 48h
+  wal:
+    disk_full_threshold: 0.95
 
 querier:
   query_ingesters_within: 0

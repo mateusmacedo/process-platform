@@ -98,6 +98,17 @@ AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test aws --endpoint-url http://loca
   ecs update-service --cluster process-platform-local --service otel-collector --force-new-deployment
 ```
 
+### Quando os logs param
+
+O Loki para de gravar quando o disco da máquina, e não o volume dele, passa de 95% de uso (`disk_full_threshold` em `config/loki.yaml` do módulo). Os traces e as medidas continuam. O sinal é o aviso no log do próprio Loki:
+
+```bash
+AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test aws --endpoint-url http://localhost:4566 --region us-east-1 \
+  logs filter-log-events --log-group-name /ecs/loki --filter-pattern '"disk usage exceeded threshold"'
+```
+
+Libere espaço no disco e recrie a tarefa, com o comando da seção anterior e `--service loki`. As linhas gravadas nesse intervalo ficam só no CloudWatch.
+
 ## Conferir
 
 O smoke envia um trace com marcas falsas ao endereço publicado no SSM, lê o trace no Tempo e a rota com erro no Prometheus pelo Grafana, grava uma linha de log com credencial falsa num grupo de teste, busca no Loki pelo `requestId` e confere a recusa ao anônimo. A consulta autenticada roda dentro do container do Grafana, com a senha que ele já tem:
