@@ -175,12 +175,14 @@ describe('BlockProperties: atividades', () => {
         nodeId: 'step',
       });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Adicionar campo' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Abrir o construtor' }),
+      );
 
       expect(
         screen.getByRole('group', { name: 'Campos a preencher' }),
       ).toBeTruthy();
-      expect(commands.addStepField).toHaveBeenCalledWith('step');
+      expect(commands.openFormBuilder).toHaveBeenCalledWith('step');
     },
   );
 
@@ -194,7 +196,7 @@ describe('BlockProperties: atividades', () => {
     });
 
     expect(
-      screen.queryByRole('button', { name: 'Adicionar campo' }),
+      screen.queryByRole('button', { name: 'Abrir o construtor' }),
     ).toBeNull();
   });
 
@@ -209,7 +211,7 @@ describe('BlockProperties: atividades', () => {
 
     expect(screen.getByLabelText('Atividade')).toBeTruthy();
     expect(
-      screen.queryByRole('button', { name: 'Adicionar campo' }),
+      screen.queryByRole('button', { name: 'Abrir o construtor' }),
     ).toBeNull();
   });
 });

@@ -27,7 +27,7 @@ import { ForEachFields } from './for-each-fields';
 import { IssueList } from './issue-list';
 import type { PanelCommands } from './panel-commands';
 import { SelectionActions } from './selection-actions';
-import { StepFieldsEditor } from './step-fields-editor';
+import { StepFieldsSummary } from './step-fields-summary';
 import { SubprocessCallField } from './subprocess-call-field';
 
 export interface BlockPropertiesProps {
@@ -151,7 +151,11 @@ export function BlockProperties({
         />
       ) : null}
       {hasStepFields(kind) ? (
-        <StepFieldsEditor node={node} issues={issues} commands={commands} />
+        <StepFieldsSummary
+          node={node}
+          issues={issues}
+          onOpen={() => commands.openFormBuilder(node.id)}
+        />
       ) : null}
       {kind === 'subprocess' ? (
         <>

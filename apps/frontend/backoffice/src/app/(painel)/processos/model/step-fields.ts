@@ -1,4 +1,3 @@
-import { FIELD_PREFIX } from '@/shared/process/field-keys';
 import {
   FIELD_TYPES,
   type FieldType,
@@ -18,7 +17,7 @@ import {
 import type { BlockKind, Graph, GraphEdge, GraphNode } from './blocks';
 import { updateBlockData } from './editing';
 import type { Option } from './fields';
-import { suggestedName } from './names';
+import { withRenamedField } from './step-field-keys';
 
 /** Tipos de campo com o nome que a tela mostra, na ordem da lista. */
 export const FIELD_TYPE_OPTIONS: readonly Option<FieldType>[] = [
@@ -30,6 +29,16 @@ export const FIELD_TYPE_OPTIONS: readonly Option<FieldType>[] = [
   { value: 'list', label: 'Lista de valores' },
   { value: 'checkbox', label: 'Caixa de marcação' },
 ];
+
+export function fieldTypeLabel(type: FieldType): string {
+  return FIELD_TYPE_OPTIONS.find(({ value }) => value === type)?.label ?? type;
+}
+
+/** Tipo e obrigatoriedade do campo em texto, como "Número, obrigatório". */
+export function fieldDetails(field: StepField): string {
+  const type = fieldTypeLabel(field.type);
+  return field.required ? `${type}, obrigatório` : type;
+}
 
 export interface FieldTypeOptionsParams {
   readonly kind: BlockKind;
@@ -140,17 +149,18 @@ export function readStepFields(items: readonly unknown[]): StepField[] {
   return fields;
 }
 
-interface BlockParams<N extends GraphNode, E extends GraphEdge> {
+export interface BlockParams<N extends GraphNode, E extends GraphEdge> {
   readonly graph: Graph<N, E>;
   readonly nodeId: string;
 }
 
-interface ChangeFieldsParams<N extends GraphNode, E extends GraphEdge>
+export interface ChangeFieldsParams<N extends GraphNode, E extends GraphEdge>
   extends BlockParams<N, E> {
   readonly change: (fields: readonly StepField[]) => readonly StepField[];
 }
 
-function withStepFields<N extends GraphNode, E extends GraphEdge>(
+/** O grafo com os campos do bloco trocados; o mesmo grafo quando o bloco não existe ou nada mudou. */
+export function withStepFields<N extends GraphNode, E extends GraphEdge>(
   params: ChangeFieldsParams<N, E>,
 ): Graph<N, E> {
   const { graph, nodeId, change } = params;
@@ -166,32 +176,6 @@ function withStepFields<N extends GraphNode, E extends GraphEdge>(
   return unchanged
     ? graph
     : updateBlockData({ graph, nodeId, patch: { fields } });
-}
-
-export interface AddStepFieldParams<N extends GraphNode, E extends GraphEdge>
-  extends BlockParams<N, E> {
-  readonly createId: () => string;
-}
-
-/** Campo novo no fim da lista: texto curto, opcional, com um nome provisório que nenhum outro campo do bloco usa. */
-export function addStepField<N extends GraphNode, E extends GraphEdge>(
-  params: AddStepFieldParams<N, E>,
-): Graph<N, E> {
-  const { createId } = params;
-  return withStepFields({
-    ...params,
-    change: (fields) => {
-      const taken = fields.map((field) => field.label);
-      const label = suggestedName({ prefix: FIELD_PREFIX, taken });
-      const field: StepField = {
-        id: createId(),
-        label,
-        type: 'text',
-        required: false,
-      };
-      return [...fields, field];
-    },
-  });
 }
 
 /** O que dá para mudar num campo; o id, que identifica o valor preenchido, não muda. */
@@ -230,36 +214,42 @@ function patchedField({ field, patch }: PatchedFieldParams): StepField {
     : base;
 }
 
+export interface NewStepFieldParams {
+  readonly id: string;
+  readonly label: string;
+  readonly type: FieldType;
+}
+
+/** Campo novo, opcional, já com o que o tipo pede: a lista de opções vazia ou o tipo dos itens padrão. */
+export function newStepField({
+  id,
+  label,
+  type,
+}: NewStepFieldParams): StepField {
+  const field: StepField = { id, label, type: 'text', required: false };
+  return patchedField({ field, patch: { type } });
+}
+
 export interface UpdateStepFieldParams<N extends GraphNode, E extends GraphEdge>
   extends BlockParams<N, E> {
   readonly fieldId: string;
   readonly patch: StepFieldPatch;
 }
 
+/** O campo alterado; o nome novo não muda a chave dos outros campos do bloco. */
 export function updateStepField<N extends GraphNode, E extends GraphEdge>(
   params: UpdateStepFieldParams<N, E>,
 ): Graph<N, E> {
   const { fieldId, patch } = params;
   return withStepFields({
     ...params,
-    change: (fields) =>
-      fields.map((field) =>
+    change: (before) => {
+      const after = before.map((field) =>
         field.id === fieldId ? patchedField({ field, patch }) : field,
-      ),
-  });
-}
-
-export interface RemoveStepFieldParams<N extends GraphNode, E extends GraphEdge>
-  extends BlockParams<N, E> {
-  readonly fieldId: string;
-}
-
-export function removeStepField<N extends GraphNode, E extends GraphEdge>(
-  params: RemoveStepFieldParams<N, E>,
-): Graph<N, E> {
-  const { fieldId } = params;
-  return withStepFields({
-    ...params,
-    change: (fields) => fields.filter((field) => field.id !== fieldId),
+      );
+      return patch.label === undefined
+        ? after
+        : withRenamedField({ before, after, fieldId });
+    },
   });
 }

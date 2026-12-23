@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 
 import type { StepField } from '@/shared/process/fields';
 
@@ -130,7 +130,7 @@ describe('BlockProperties: "para cada"', () => {
     });
   });
 
-  it('não oferece lista de valores nos campos do resultado e aponta o campo de lista que a validação recusa', () => {
+  it('resume os campos do resultado de cada item e pede para conferir o de lista que a validação recusa', () => {
     const message =
       'Conferir: o resultado de cada item não pode ser uma lista ("Itens").';
     renderBlock({
@@ -147,12 +147,16 @@ describe('BlockProperties: "para cada"', () => {
         },
       ],
     });
-    const weightType = screen.getByLabelText('Tipo do campo Peso');
-    const itemsType = screen.getByLabelText('Tipo do campo Itens');
 
-    expect(weightType.textContent).not.toContain('Lista de valores');
-    expect(itemsType.textContent).toContain('Lista de valores');
+    const summary = screen.getByRole('group', {
+      name: 'Campos do resultado de cada item',
+    });
+    const items = within(summary).getAllByRole('listitem');
+
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Peso (Número)',
+      'Itens (Lista de valores, obrigatório)Confira este campo',
+    ]);
     expect(screen.getAllByText(message).length).toBeGreaterThan(0);
-    expect(screen.getByText('Campos do resultado de cada item')).toBeTruthy();
   });
 });

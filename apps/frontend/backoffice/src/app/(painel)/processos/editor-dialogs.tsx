@@ -3,13 +3,27 @@ import { useCallback, useState } from 'react';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
 import { BlockPicker, type PickerRequest } from './block-picker';
+import { FormBuilderDialog } from './form-builder/form-builder-dialog';
+import { hasStepFields, kindOf } from './model/block-specs';
 import type { BlockKind } from './model/blocks';
+import type { ProcessGraph } from './process-graph';
 import type { ProcessEditorState } from './use-process-editor';
 
-/** Os dois diálogos do editor: o seletor de bloco filtrado e a confirmação do Limpar. */
-export function useEditorDialogs() {
+/**
+ * Os diálogos do editor: o seletor de bloco filtrado, a confirmação do Limpar e o construtor do formulário de um bloco.
+ *
+ * NOTE: o construtor fecha quando o bloco dele sai do canvas ou deixa de ter campos, como ao desfazer a criação do bloco.
+ */
+export function useEditorDialogs(graph: ProcessGraph) {
   const [pickRequest, setPickRequest] = useState<PickerRequest | null>(null);
   const [confirmingClear, setConfirmingClear] = useState(false);
+  const [formNodeId, setFormNodeId] = useState<string | null>(null);
+  const formNode = graph.nodes.find(
+    (node) => node.id === formNodeId && hasStepFields(kindOf(node)),
+  );
+  if (formNodeId !== null && formNode === undefined) {
+    setFormNodeId(null);
+  }
   const requestPick = useCallback(
     (request: PickerRequest) => setPickRequest(request),
     [],
@@ -21,6 +35,9 @@ export function useEditorDialogs() {
     confirmingClear,
     askClear: () => setConfirmingClear(true),
     closeClear: () => setConfirmingClear(false),
+    formNode,
+    openForm: setFormNodeId,
+    closeForm: () => setFormNodeId(null),
   };
 }
 
@@ -49,12 +66,16 @@ function pickBlock({ editor, request, kind }: PickBlockParams) {
 export interface EditorDialogsProps {
   readonly editor: ProcessEditorState;
   readonly dialogs: EditorDialogsState;
+  /** A pessoa pode gravar o processo; sem isso, o construtor abre só para leitura. */
+  readonly canSave: boolean;
 }
 
 export function EditorDialogs({
   editor,
   dialogs,
+  canSave,
 }: Readonly<EditorDialogsProps>) {
+  const { formNode } = dialogs;
   return (
     <>
       <BlockPicker
@@ -79,6 +100,16 @@ export function EditorDialogs({
         Todos os blocos e conexões deste canvas serão removidos. Use Desfazer
         para recuperar o conteúdo.
       </ConfirmModal>
+      {formNode === undefined ? null : (
+        <FormBuilderDialog
+          key={formNode.id}
+          node={formNode}
+          issues={editor.issues.filter((issue) => issue.nodeId === formNode.id)}
+          editor={editor}
+          readOnly={!canSave}
+          onClose={dialogs.closeForm}
+        />
+      )}
     </>
   );
 }

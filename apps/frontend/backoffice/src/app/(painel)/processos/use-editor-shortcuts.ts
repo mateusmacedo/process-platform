@@ -15,9 +15,18 @@ export interface ShortcutCommands {
   readonly deleteSelected: () => void;
 }
 
+/** `history` deixa só desfazer e refazer, para quando uma janela do editor cobre o canvas. */
+export type ShortcutScope = 'canvas' | 'history';
+
+const HISTORY_SHORTCUTS: ReadonlySet<EditorShortcut> = new Set([
+  'undo',
+  'redo',
+]);
+
 export interface UseEditorShortcutsParams {
   readonly canvasRef: RefObject<HTMLDivElement | null>;
   readonly commands: ShortcutCommands;
+  readonly scope: ShortcutScope;
 }
 
 interface FocusInCanvasParams {
@@ -69,10 +78,14 @@ function commandFor({
 export function useEditorShortcuts({
   canvasRef,
   commands,
+  scope,
 }: Readonly<UseEditorShortcutsParams>) {
   const runShortcut = useEffectEvent((event: KeyboardEvent) => {
     const shortcut = shortcutFor(event);
     if (!shortcut || isEditableTarget(event.target)) {
+      return;
+    }
+    if (scope === 'history' && !HISTORY_SHORTCUTS.has(shortcut)) {
       return;
     }
     const inCanvas = isFocusInCanvas({

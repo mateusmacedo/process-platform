@@ -1,10 +1,14 @@
 import {
-  addStepField,
+  insertStepField,
+  moveStepField,
   removeStepField,
-  updateStepField,
-} from './model/step-fields';
+} from './model/step-field-order';
+import { updateStepField } from './model/step-fields';
 import type {
+  InsertStepFieldChange,
+  MoveStepFieldChange,
   RemoveStepFieldChange,
+  StepFieldCommands,
   UpdateStepFieldChange,
 } from './properties/panel-commands';
 import type { GraphChange } from './use-document-history';
@@ -15,16 +19,37 @@ export interface StepFieldCommandsParams {
 }
 
 /**
- * Campos a preencher de uma etapa: criar, editar e remover, cada um como um passo do histórico. A `key` junta a
+ * Campos a preencher de uma etapa: criar, editar, mover e remover, cada um como um passo do histórico. A `key` junta a
  * digitação seguida na mesma propriedade do mesmo campo num passo só.
+ *
+ * WHY: o id do campo novo nasce antes do `change`: o React pode rodar a atualização duas vezes, e quem criou precisa do
+ * id que ficou no documento.
  */
 export function createStepFieldCommands({
   change,
   createId,
-}: Readonly<StepFieldCommandsParams>) {
-  function addField(nodeId: string) {
+}: Readonly<StepFieldCommandsParams>): StepFieldCommands {
+  function insertField({
+    nodeId,
+    type,
+    index,
+  }: Readonly<InsertStepFieldChange>) {
+    const fieldId = createId();
     change({
-      update: (current) => addStepField({ graph: current, nodeId, createId }),
+      update: (current) =>
+        insertStepField({ graph: current, nodeId, fieldId, type, index }),
+    });
+    return fieldId;
+  }
+
+  function moveField({
+    nodeId,
+    fieldId,
+    toIndex,
+  }: Readonly<MoveStepFieldChange>) {
+    change({
+      update: (current) =>
+        moveStepField({ graph: current, nodeId, fieldId, toIndex }),
     });
   }
 
@@ -48,7 +73,8 @@ export function createStepFieldCommands({
   }
 
   return {
-    addStepField: addField,
+    insertStepField: insertField,
+    moveStepField: moveField,
     updateStepField: updateField,
     removeStepField: removeField,
   };

@@ -83,12 +83,17 @@ function ActionGroup({ label, actions }: Readonly<ActionGroupProps>) {
   );
 }
 
+export type HistoryActionsProps = Pick<
+  EditorToolbarProps,
+  'canUndo' | 'canRedo' | 'onUndo' | 'onRedo'
+>;
+
 function historyActions({
   canUndo,
   canRedo,
   onUndo,
   onRedo,
-}: Readonly<EditorToolbarProps>): ToolbarAction[] {
+}: Readonly<HistoryActionsProps>): ToolbarAction[] {
   return [
     {
       label: 'Desfazer',
@@ -105,6 +110,11 @@ function historyActions({
       shortcut: 'Control+Shift+Z Control+Y Meta+Shift+Z',
     },
   ];
+}
+
+/** Desfazer e refazer do editor, para a barra de ações e para as janelas que a cobrem. */
+export function HistoryActions(props: Readonly<HistoryActionsProps>) {
+  return <ActionGroup label="Histórico" actions={historyActions(props)} />;
 }
 
 // NOTE: a duplicação copia blocos; conexões sozinhas não têm o que duplicar, então "Duplicar" fica desligado sem bloco
@@ -211,7 +221,7 @@ export function EditorToolbar(props: Readonly<EditorToolbarProps>) {
       aria-label="Ações do editor"
       className="d-flex flex-wrap align-items-center gap-2 mb-3"
     >
-      <ActionGroup label="Histórico" actions={historyActions(props)} />
+      <HistoryActions {...props} />
       <ActionGroup label="Seleção" actions={selectionActions(props)} />
       <ArrangeGroup {...props} />
       <ActionGroup label="Canvas" actions={canvasActions(props)} />
