@@ -242,7 +242,7 @@ Origem: verificador independente das correções, lido às 04:13. Os sete itens 
 
 ### 13.8 (24/12 04:47): com que pessoa entrar no painel do Floci
 
-- **Fato**: o painel foi reaplicado do checkout principal (`pnpm nx dev backoffice`, pela trava, 1 min 6 s), e o container novo monta `/home/mateus/work/Projects/estudos/playground`. O Cognito local só tem uma pessoa, `gh112-form@example.test`, dado de teste da entrega 12, cuja senha esta sessão não conhece.
+- **Fato**: o painel foi reaplicado do checkout principal (`pnpm nx dev backoffice`, pela trava, 1 min 6 s), e o container novo monta a pasta do checkout principal. O Cognito local só tem uma pessoa, `gh112-form@example.test`, dado de teste da entrega 12, cuja senha esta sessão não conhece.
 - **Opções**: 1) trocar a senha dessa pessoa pelo administrador do provedor: altera um dado de teste de outra entrega; 2) criar uma pessoa só para esta conferência, `gh149-check@example.test`, no grupo `platform-admins`, pelo comando da seção "Usuário local" do README do BFF, e removê-la do grupo e do Cognito no fim; 3) conferir só pelo e2e da esteira, sem navegador: a rule `frontend-delivery` pede a conferência pela tela.
 - **Escolhida**: 2. **Por quê**: não mexe no dado de teste que já existe, usa o caminho documentado e é desfeita no fim. O Floci é local, com credenciais fictícias.
 - **Fonte**: `aws cognito-idp list-users` no Floci (24/12 04:46); `apps/backend/backoffice-bff/README.md` ("Usuário local").
@@ -269,3 +269,10 @@ Origem: verificador independente das correções, lido às 04:13. Os sete itens 
 - **Esteira da `main` no commit do merge (`ce1ff6a62`)**: `CI`, `Push on main` e `SonarQube` verdes. No Sonar da `main`: quality gate `OK`, as quatro notas em A, cobertura de linhas em 98,1% e de ramos em 94,4%, duplicação em 1,1%.
 - **Ordem do fechamento**, depois que o PR da #149 entrar na `main`: fechar a milestone `13 Catálogo de nós BPMN` com o prazo no dia do último fechamento (24/12); gravar o `Target date` da #149; publicar o status update `COMPLETE` no Project; mandar a worktree `GH-149` para a lixeira e apagar a branch local. A worktree `GH-116` e a alteração local de `.serena/project.yml` do checkout principal ficam como estão.
 - **Achados do Escoteiro, sem issue aberta**: o arranjo automático supõe blocos de 180 px e poderia usar a largura medida; a normalização de texto repetida em `processos/model/draft-legacy.ts` e em `quadro/model/search.ts`; a âncora `#processos` quebrada na linha 23 do README do painel; o ADR 0016 ainda diz que a validação do processo fica em `processos/model`.
+
+### 13.8 (24/12 05:16): check `Format` vermelho no PR do fechamento
+
+- **Fato**: no PR [#150](https://github.com/mateusmacedo/process-platform/pull/150), 11 dos 12 checks passaram, e o `Format` falhou no passo "Nome do projeto" (`check-legacy-name`): a entrada de 04:47 deste relatório trazia o caminho absoluto do checkout principal, cuja pasta ainda leva o nome do template de origem.
+- **Causa**: o registro foi enviado só com a formatação conferida, sem as três checagens de texto que a rule `local-ci-first` manda rodar antes de todo push.
+- **Opções**: 1) pôr o arquivo na lista de exceções da checagem: exceção nova é decisão do mantenedor, e o caminho não acrescenta nada ao registro; 2) tirar o caminho do texto. **Escolhida**: 2, com `check-instructions`, `check-floci-only`, `check-legacy-name` e `format:check` rodados antes do novo push.
+- **Fonte**: registro do job `Format` (execução 51541811835); `node tools/ai/check-legacy-name.mjs` na worktree.
