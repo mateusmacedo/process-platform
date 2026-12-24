@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 
 import { E2E_PERSON } from './support/board-service/baseline';
 import { seedBinding } from './support/board-setup';
+import { assignCandidates } from './support/execution/task-claims';
 import { MAIN_PROCESS_ID } from './support/process-documents';
 import { test } from './support/session-test';
 
@@ -59,5 +60,45 @@ test.describe('processos: histórico da tarefa em "Minhas tarefas"', () => {
       /^Tarefa aberta por Sistema,/,
     ]);
     expectReadsOnlyOf({ reads: historyReads, taskId });
+  });
+
+  test('diz para quantos candidatos a tarefa ficou em cada reatribuição', async ({
+    page,
+    board,
+    runs,
+  }) => {
+    seedBinding({
+      board,
+      binding: { triggerColumnId: 'todo', processId: MAIN_PROCESS_ID },
+    });
+    runs.startOnCard({ cardId: CARD_ID, bindingKey: MAIN_PROCESS_ID });
+    const taskId = runs.taskIdOf({ cardId: CARD_ID, stepName: STEP_NAME });
+    const { world } = runs;
+    assignCandidates({
+      world,
+      taskId,
+      candidates: [
+        { kind: 'person', id: E2E_PERSON.personId },
+        { kind: 'group', id: 'group-tax' },
+      ],
+    });
+    assignCandidates({
+      world,
+      taskId,
+      candidates: [{ kind: 'anyone', id: null }],
+    });
+
+    await page.goto('/processos/tarefas');
+    const row = page
+      .getByRole('table', { name: 'Minhas tarefas' })
+      .getByRole('row')
+      .filter({ hasText: STEP_NAME });
+    await row.getByText('Histórico', { exact: true }).click();
+
+    await expect(row.getByRole('listitem')).toHaveText([
+      /^Responsável definido: qualquer membro por Você,/,
+      /^Responsável definido: 2 candidatos por Você,/,
+      /^Tarefa aberta por Sistema,/,
+    ]);
   });
 });
