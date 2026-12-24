@@ -1,4 +1,5 @@
 import type { TaskRecord } from '../execution/records';
+import type { TaskInWorld } from '../execution/task-candidates';
 import { requireNotFinal } from '../execution/task-rules';
 import type { ExecutionWorld } from '../execution/world';
 
@@ -26,11 +27,6 @@ function changesIn(world: ExecutionWorld): ChangesByTask {
   const changes: ChangesByTask = new Map();
   CHANGES.set(world, changes);
   return changes;
-}
-
-export interface TaskInWorld {
-  readonly world: ExecutionWorld;
-  readonly task: TaskRecord;
 }
 
 /** As mudanças de prioridade da tarefa, da mais antiga à mais nova. */

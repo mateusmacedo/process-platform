@@ -1,11 +1,15 @@
 import { checkField, fieldCheckAskedOf } from '../execution/field-checks';
 import type {
-  AssigneeRecord,
   DecisionRecord,
   JsonObject,
   TaskRecord,
 } from '../execution/records';
-import { assignTask, claimTask, releaseTask } from '../execution/task-claims';
+import { candidatesOf, type TaskInWorld } from '../execution/task-candidates';
+import {
+  assignCandidates,
+  claimTask,
+  releaseTask,
+} from '../execution/task-claims';
 import { decideTask, decisionAskedOf } from '../execution/task-decisions';
 import {
   decidedFileOf,
@@ -20,27 +24,22 @@ import {
   READ_RUNS,
   READ_TASKS,
   requirePermission,
+  requireResponsible,
 } from '../execution/task-rules';
 import type { ExecutionWorld } from '../execution/world';
-import { notFound, ServiceRefusal } from '../service-refusal';
+import { notFound } from '../service-refusal';
 import type {
   ServiceAnswer,
   ServiceHandlers,
   ServiceRequest,
 } from '../service-types';
 import { taskActivityOf } from './task-activity';
-import {
-  prioritizeTask,
-  priorityOf,
-  type TaskInWorld,
-} from './task-priorities';
+import { prioritizeTask, priorityOf } from './task-priorities';
+import { candidatesAskedOf, priorityAskedOf } from './task-request';
 
 const OK = 200;
 const CREATED = 201;
 const ACCEPTED = 202;
-const BAD_REQUEST = 400;
-const HIGHEST_PRIORITY = 0;
-const LOWEST_PRIORITY = 10;
 
 /** O estado do ciclo de vida da atividade, que o `task` tira do estado da tarefa. */
 const ACTIVITY_STATES: Readonly<Record<TaskRecord['state'], string>> = {
@@ -69,8 +68,9 @@ function decisionView(decision: DecisionRecord): JsonObject {
   };
 }
 
-/** A tarefa no formato do `TaskResponse` do `task`. */
+/** A tarefa no formato do `TaskResponse` do `task`, com a conta de se quem pede responde por ela. */
 export function taskView({ world, task }: TaskInWorld): JsonObject {
+  const candidates = candidatesOf({ world, task });
   return {
     taskId: task.taskId,
     runId: task.runId,
@@ -93,7 +93,8 @@ export function taskView({ world, task }: TaskInWorld): JsonObject {
     decision: task.decision === null ? null : decisionView(task.decision),
     openedAt: task.openedAt,
     rejection: task.rejection,
-    assignee: { ...task.assignee },
+    candidates: candidates.map(({ kind, id }) => ({ kind, id })),
+    eligible: isEligible({ world, task, caller: world.caller }),
     claim: task.claim === null ? null : { ...task.claim },
     dueAt: task.dueAt,
     item: task.item === undefined ? null : { ...task.item },
@@ -121,7 +122,7 @@ function listTasks({ world, query }: TaskRequest): ServiceAnswer {
       state: textParam(query, 'state'),
       boardId: textParam(query, 'boardId'),
     })
-    .filter((task) => isVisible(task, caller));
+    .filter((task) => isVisible({ world, task, caller }));
   return {
     status: OK,
     body: {
@@ -131,13 +132,13 @@ function listTasks({ world, query }: TaskRequest): ServiceAnswer {
   };
 }
 
-/** A caixa de quem pede: as tarefas dela, as de cada papel que ela tem agora e as sem responsável, numa página só. */
+/** A caixa de quem pede: cada tarefa de que a pessoa é candidata agora, uma vez só, numa página só. */
 function listMyTasks({ world, query }: TaskRequest): ServiceAnswer {
   const { caller } = world;
   requirePermission(caller, READ_TASKS);
   const tasks = world
     .listTasks({ state: textParam(query, 'state') })
-    .filter((task) => isEligible(task, caller));
+    .filter((task) => isEligible({ world, task, caller }));
   return {
     status: OK,
     body: {
@@ -152,7 +153,7 @@ function viewTask({ world, params }: TaskRequest): ServiceAnswer {
   const { caller } = world;
   requirePermission(caller, READ_TASKS);
   const task = world.task(params.taskId);
-  if (!isVisible(task, caller)) {
+  if (!isVisible({ world, task, caller })) {
     throw notFound('Tarefa não encontrada.');
   }
   return { status: OK, body: taskView({ world, task }) };
@@ -163,7 +164,7 @@ function listActivity({ world, params }: TaskRequest): ServiceAnswer {
   const { caller } = world;
   requirePermission(caller, READ_TASKS);
   const task = world.task(params.taskId);
-  if (!isVisible(task, caller)) {
+  if (!isVisible({ world, task, caller })) {
     throw notFound('Tarefa não encontrada.');
   }
   return {
@@ -188,54 +189,15 @@ function release({ world, params }: TaskRequest): ServiceAnswer {
   return { status: OK, body: taskView({ world, task }) };
 }
 
-function refuseInput(message: string): never {
-  throw new ServiceRefusal({
-    status: BAD_REQUEST,
-    code: 'invalid_input',
-    message,
-  });
-}
-
-/** Lê o responsável do corpo; o contrato já conferiu o `kind`, e o `id` é conferido aqui, como no `task`. */
-function assigneeOf(body: unknown): AssigneeRecord {
-  const fields = (body ?? {}) as JsonObject;
-  const id =
-    typeof fields.id === 'string' && fields.id.trim() !== '' ? fields.id : null;
-  if (fields.kind === 'anyone') {
-    if (id !== null) {
-      refuseInput('A tarefa de qualquer membro não leva id.');
-    }
-    return { kind: 'anyone', id: null };
-  }
-  if (id === null) {
-    refuseInput('Informe o id da pessoa ou do papel.');
-  }
-  return { kind: fields.kind === 'person' ? 'person' : 'role', id };
-}
-
-/** Quem distribui as tarefas troca o responsável e solta a tarefa: `200` com a tarefa como ficou. */
+/** Quem distribui as tarefas troca os candidatos e solta a tarefa: `200` com a tarefa como ficou. */
 function assign({ world, params, body }: TaskRequest): ServiceAnswer {
   requirePermission(world.caller, ASSIGN_TASKS);
-  const task = assignTask({
+  const task = assignCandidates({
     world,
     taskId: params.taskId,
-    assignee: assigneeOf(body),
+    candidates: candidatesAskedOf(body),
   });
   return { status: OK, body: taskView({ world, task }) };
-}
-
-/** Lê a prioridade do corpo; a ausente ou fora da escala recusa, como no `task`. */
-function priorityAskedOf(body: unknown): number {
-  const { priority } = (body ?? {}) as JsonObject;
-  const known =
-    typeof priority === 'number' &&
-    Number.isInteger(priority) &&
-    priority >= HIGHEST_PRIORITY &&
-    priority <= LOWEST_PRIORITY;
-  if (!known) {
-    refuseInput('Informe a prioridade, de 0 a 10.');
-  }
-  return priority;
 }
 
 /** Quem distribui as tarefas altera a prioridade: `200` com a tarefa como ficou. */
@@ -252,13 +214,11 @@ function prioritize({ world, params, body }: TaskRequest): ServiceAnswer {
 /** A decisão: `202` com o recibo; a tarefa e a execução já mudaram quando o painel lê de novo. */
 function decide({ world, params, body }: TaskRequest): ServiceAnswer {
   const { caller } = world;
+  const { taskId } = params;
   requirePermission(caller, COMPLETE_TASKS);
-  const receipt = decideTask({
-    world,
-    taskId: params.taskId,
-    asked: decisionAskedOf(body),
-    by: caller,
-  });
+  const asked = decisionAskedOf(body);
+  requireResponsible({ world, task: world.task(taskId), caller });
+  const receipt = decideTask({ world, taskId, asked, by: caller });
   return {
     status: ACCEPTED,
     body: { ...receipt, decision: decisionView(receipt.decision) },
@@ -268,24 +228,25 @@ function decide({ world, params, body }: TaskRequest): ServiceAnswer {
 /** Confere o valor de um campo na API do workspace: `200` com o veredito, inclusive a recusa. */
 function checkFieldValue({ world, params, body }: TaskRequest): ServiceAnswer {
   const { caller } = world;
+  const { taskId } = params;
   requirePermission(caller, COMPLETE_TASKS);
-  const verdict = checkField({
-    world,
-    taskId: params.taskId,
-    asked: fieldCheckAskedOf(body),
-    by: caller,
-  });
+  const asked = fieldCheckAskedOf(body);
+  requireResponsible({ world, task: world.task(taskId), caller });
+  const verdict = checkField({ world, taskId, asked, by: caller });
   return { status: OK, body: { ...verdict } };
 }
 
 /** Envia um arquivo de um campo da tarefa: `201` com o que a decisão vai citar. */
 function sendFile({ world, params, body }: TaskRequest): ServiceAnswer {
   const { caller } = world;
+  const { taskId } = params;
   requirePermission(caller, COMPLETE_TASKS);
+  const asked = sendFileAskedOf(body);
+  requireResponsible({ world, task: world.task(taskId), caller });
   const { fileId, fieldId, name, mediaType, size } = sendTaskFile({
     world,
-    taskId: params.taskId,
-    asked: sendFileAskedOf(body),
+    taskId,
+    asked,
     by: caller,
   });
   return {
@@ -300,7 +261,7 @@ function downloadFile({ world, params }: TaskRequest): ServiceAnswer {
   const task = world.task(params.taskId);
   if (!caller.permissions.has(READ_RUNS)) {
     requirePermission(caller, READ_TASKS);
-    if (!isVisible(task, caller)) {
+    if (!isVisible({ world, task, caller })) {
       throw notFound('Tarefa não encontrada.');
     }
   }

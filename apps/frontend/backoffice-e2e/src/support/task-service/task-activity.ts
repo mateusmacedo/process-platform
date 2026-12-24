@@ -1,5 +1,10 @@
 import type { DecisionRecord, JsonObject } from '../execution/records';
-import { priorityChangesOf, type TaskInWorld } from './task-priorities';
+import {
+  candidateChangesOf,
+  candidateKeyOf,
+  type TaskInWorld,
+} from '../execution/task-candidates';
+import { priorityChangesOf } from './task-priorities';
 
 const SYSTEM_ACTOR = 'system';
 
@@ -16,6 +21,20 @@ function decidedBodyOf({ uncheckedFields }: DecisionRecord): JsonObject {
   return uncheckedFields === undefined
     ? {}
     : { uncheckedFields: [...uncheckedFields] };
+}
+
+/** O fato de cada troca de candidatos leva a lista das chaves deles. */
+function assignmentFactsOf(on: TaskInWorld): ActivityFact[] {
+  return candidateChangesOf(on).map((change, index) => ({
+    suffix: `assigned-${index + 1}`,
+    type: 'task.assigned.v1',
+    actor: change.changedBy,
+    occurredAt: change.changedAt,
+    body: {
+      taskId: on.task.taskId,
+      candidates: change.candidates.map(candidateKeyOf),
+    },
+  }));
 }
 
 function priorityFactsOf(on: TaskInWorld): ActivityFact[] {
@@ -37,6 +56,7 @@ function factsOf({ world, task }: TaskInWorld): ActivityFact[] {
       actor: SYSTEM_ACTOR,
       occurredAt: task.openedAt,
     },
+    ...assignmentFactsOf({ world, task }),
   ];
   if (task.claim !== null) {
     facts.push({
@@ -64,8 +84,9 @@ function factsOf({ world, task }: TaskInWorld): ActivityFact[] {
 
 /**
  * O histórico da tarefa no formato do `TaskActivityResponse` do `task`, do registro mais recente ao mais antigo: os
- * fatos que o estado da tarefa simulada guarda (a abertura, a tomada, a decisão e cada mudança de prioridade). O
- * `task` grava cada fato na mesma transação da mudança; o falso não repete essa regra, que tem teste no serviço.
+ * fatos que o estado da tarefa simulada guarda (a abertura, cada troca de candidatos, a tomada, a decisão e cada
+ * mudança de prioridade). O `task` grava cada fato na mesma transação da mudança; o falso não repete essa regra, que tem
+ * teste no serviço.
  */
 export function taskActivityOf(on: TaskInWorld): JsonObject[] {
   const { task } = on;

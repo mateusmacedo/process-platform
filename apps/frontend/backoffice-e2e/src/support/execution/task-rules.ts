@@ -1,5 +1,11 @@
 import { ServiceRefusal } from '../service-refusal';
 import type { TaskRecord } from './records';
+import {
+  type CandidateRecord,
+  candidatesOf,
+  type TaskInWorld,
+} from './task-candidates';
+import type { ExecutionWorld } from './world';
 
 const FORBIDDEN = 403;
 const CONFLICT = 409;
@@ -33,21 +39,43 @@ export function requirePermission(
   }
 }
 
-/** Responde pela tarefa quem é a pessoa dela, quem tem o papel dela agora ou qualquer membro, na sem responsável. */
-export function isEligible(task: TaskRecord, caller: TaskCaller): boolean {
-  const { assignee } = task;
-  if (assignee.kind === 'person') {
-    return assignee.id === caller.personId;
+/** A tarefa que alguém pede ao `task`, no workspace em que estão os candidatos dela e o diretório. */
+export interface TaskAccess extends TaskInWorld {
+  readonly caller: TaskCaller;
+}
+
+interface Admission {
+  readonly world: ExecutionWorld;
+  readonly candidate: CandidateRecord;
+  readonly caller: TaskCaller;
+}
+
+/** Quem pede é a pessoa indicada, tem o papel ou está no agrupamento agora, ou o candidato é qualquer membro. */
+function admits({ world, candidate, caller }: Admission): boolean {
+  if (candidate.kind === 'anyone') {
+    return true;
   }
-  if (assignee.kind === 'role') {
-    return caller.roles.has(assignee.id);
+  if (candidate.kind === 'person') {
+    return candidate.id === caller.personId;
   }
-  return true;
+  if (candidate.kind === 'role') {
+    return caller.roles.has(candidate.id);
+  }
+  return world.board
+    .groupsOf(caller.personId)
+    .some(({ kind, id }) => kind === candidate.kind && id === candidate.id);
+}
+
+/** Responde pela tarefa quem é um dos candidatos dela agora. */
+export function isEligible({ world, task, caller }: TaskAccess): boolean {
+  return candidatesOf({ world, task }).some((candidate) =>
+    admits({ world, candidate, caller }),
+  );
 }
 
 /** Vê a tarefa quem responde por ela ou quem distribui as tarefas (`tasks:assign`). */
-export function isVisible(task: TaskRecord, caller: TaskCaller): boolean {
-  return caller.permissions.has(ASSIGN_TASKS) || isEligible(task, caller);
+export function isVisible(access: TaskAccess): boolean {
+  return access.caller.permissions.has(ASSIGN_TASKS) || isEligible(access);
 }
 
 /** O prazo já venceu: o `dueAt` chegou. */
@@ -114,25 +142,29 @@ function refuseNotAssignee(message: string): never {
   });
 }
 
-/** Quem age responde pela tarefa, livre ou assumida por ele. */
-function requireAssignee(task: TaskRecord, by: TaskCaller): void {
-  if (!isEligible(task, by)) {
+/** Quem pede pela API responde pela tarefa, conferido depois do estado e do prazo, como no serviço. */
+export function requireResponsible(access: TaskAccess): void {
+  requireActionable(access.task);
+  requireNotDue(access.task);
+  if (!isEligible(access)) {
     refuseNotAssignee('Você não responde por esta tarefa.');
-  }
-  if (task.claim !== null && task.claim.personId !== by.personId) {
-    refuseNotAssignee('Outra pessoa já assumiu esta tarefa.');
   }
 }
 
 /**
  * A tarefa recebe agora a decisão ou o arquivo dela, na ordem do serviço: o estado final ou decidido, o prazo vencido,
- * quem responde por ela (sem `by`, o `board` já conferiu) e a pausa.
+ * com quem ela está (sem `by`, o `board` já conferiu) e a pausa.
+ *
+ * NOTE: se quem pede responde pela tarefa é conferido antes, no `requireResponsible`, que recebe o workspace com os
+ * candidatos e o diretório.
  */
 export function requireAccepting(task: TaskRecord, by?: TaskCaller): void {
   requireActionable(task);
   requireNotDue(task);
-  if (by !== undefined) {
-    requireAssignee(task, by);
+  const heldByOther =
+    task.claim !== null && task.claim.personId !== by?.personId;
+  if (by !== undefined && heldByOther) {
+    refuseNotAssignee('Outra pessoa já assumiu esta tarefa.');
   }
   if (task.state === 'blocked') {
     throw new ServiceRefusal({
