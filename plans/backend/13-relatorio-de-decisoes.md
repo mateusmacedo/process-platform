@@ -532,3 +532,214 @@ Escolhas erradas, corrigidas pelo mantenedor no mesmo dia. Ficam como registro d
 - **Não testado**: e2e e navegador; as larguras de 214 e 194 px são as do levantamento da primeira passagem.
 - **Achado fora do escopo**: `processos/model/document.ts:442` normaliza de outro jeito (com acento).
 - **Fonte**: retorno do agente, com as 7 decisões.
+
+## Sessão friday (24/12/2026): partes 8, 9 e 15
+
+A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
+
+### Decididas pelo mantenedor na sessão friday
+
+#### Friday (24/12 14:52): a sessão friday divide a entrega 13 com a sessão jarvis
+
+- **Definição**: "vc deve ser parceiro da sessão jarvis no trabalho que ela tem objetivo de cumprir, a partir de agora vcs vão dividir o trabalho para acelerar a entrega; notifique e peça para ela confirmar".
+- **Fonte**: mensagem do mantenedor na sessão friday, 14:52. A jarvis informou que ele confirmou na sessão dela às 14:53 ("jarvis friday vai te ajudar"); esse trecho vem da mensagem da jarvis, e não foi visto por esta sessão.
+
+#### Friday (24/12 15:41): as autorizações dadas à jarvis valem para a friday
+
+- **Pergunta**: se as autorizações da jarvis (criar as issues das fatias, commit, push, PR em rascunho e merge com a esteira verde) valem para a sessão friday.
+- **Opções**: mesmas da jarvis (recomendada); até o PR em rascunho; só código local.
+- **Resposta**: "Mesmas da jarvis": issues das fatias pelo `issue-create.mjs`, worktree e branch próprias, commit, push, PR em rascunho e merge por rebase só com todos os checks verdes e o Sonar em A; force push só com `--force-with-lease` na branch do próprio PR.
+
+#### Friday (24/12 15:42): meta da sessão
+
+- **Definição**: "seguir ate finalizar a entrega todas issues na main adotando os caminhos recomendados registrando tudo como manda a regra do projeto; não deve interromper mais a entrega." É o mesmo texto que ele fixou para a jarvis às 11:10 (confirmado com ela às 15:46).
+
+#### Friday (24/12 15:43): o material da friday fica no repositório
+
+- **Pergunta**: onde ficam os desenhos das partes 9 e 15 e o rascunho das decisões, depois de o gancho do plugin recusar a gravação em `tmp/bpmn-13/` na `main`.
+- **Opções**: no repositório, em `plans/backend/13-partes/`, na worktree do primeiro pacote (recomendada); em `tmp/bpmn-13/` por comando; só no scratchpad.
+- **Resposta**: "No repositório".
+
+#### Friday (24/12 15:44): só as duas issues do primeiro pacote
+
+- **Pergunta**: como registrar no GitHub o primeiro pacote (fatia 9.1 e F1 da parte 15), dado que ele reclamou às 14:43 de as issues crescerem mais rápido que a entrega.
+- **Opções**: abrir só essas duas (recomendada); nenhuma issue nova; esperar a jarvis.
+- **Resposta**: "Abrir só essas duas". Criadas a #224 (filha de #164) e a #225 (filha de #170).
+
+### Escolhidas pela sessão friday
+
+#### Friday (24/12 14:57): divisão do trabalho entre as duas sessões
+
+- **Questão**: que partes ficam com cada sessão.
+- **Opções**:
+  1. A divisão proposta pela jarvis: ela fica com a trilha de eventos (partes 1 a 5, #156 a #160) e a friday com as partes 9 (#164), 15 (#170) e 8 (#163), nessa ordem. Ganha: as partes da friday mexem em `apps/backend/task`, `packages/task-persistence` e nas raias, longe dos arquivos que o primeiro pacote da jarvis altera. Perde: no plano, a parte 9 depende da 8 e a 15 depende da 9, e a ordem proposta começa pela 9.
+  2. As partes sem dependência no plano (6, fluxos de sequência, e 19, artefatos e notação). Ganha: nenhuma espera por outra parte. Perde: a parte 6 mexe na ligação e no interpretador, os mesmos arquivos do primeiro pacote da jarvis.
+- **Escolhida**: 1, com a dependência do plano conferida no desenho de cada parte, antes de qualquer implementação.
+- **Por quê**: quem conhece o estado real do trabalho em andamento é a jarvis, e o primeiro passo de uma parte é só leitura: ele mede a dependência com fonte antes de alguém escrever código.
+- **Fonte**: mensagem da jarvis de 14:55; tabela "Partes" de `plans/backend/13-catalogo-de-nos-bpmn.md` (colunas "Depende de" das partes 8, 9 e 15).
+
+#### Friday (24/12 15:00): como fazer o primeiro passo das partes 9 e 15
+
+- **Questão**: como conferir os requisitos e escrever o desenho das duas partes.
+- **Opções**:
+  1. Um agente por parte, em duas etapas seguidas (conferência de cada requisito na `main`, depois o desenho), no máximo dois agentes ao mesmo tempo, sem agente de revisão; as citações são conferidas pelo `tmp/bpmn-13/tools/check_citations.py` e a cobertura dos requisitos por script. Ganha: respeita o limite combinado de agentes e a definição de 24/12 de não usar agentes de conferência. Perde: mais lento que dividir cada parte em lotes.
+  2. Vários agentes por parte, em lotes de requisitos. Ganha: tempo. Perde: passa do limite de agentes com a máquina carregada (carga 13,5 em 8 CPUs às 14:56).
+- **Escolhida**: 1.
+- **Por quê**: a máquina estava acima do limite de carga e a jarvis já tinha três agentes escrevendo.
+- **Fonte**: `uptime` de 14:56; mensagem da jarvis de 14:55 (limite de agentes); plano, seção "O que o mantenedor definiu".
+- **Execução**: workflow `wf_519b9182-a05`.
+
+#### Friday (24/12 15:03): onde ficam os arquivos de trabalho desta sessão
+
+- **Questão**: a jarvis pediu o rascunho e os desenhos em `tmp/bpmn-13/` do checkout principal, gravados por script, porque o hook do plugin bloqueia Write e Edit na `main`, mesmo em pasta que o git ignora.
+- **Opções**:
+  1. Gravar em `tmp/bpmn-13/` por script. Ganha: tudo num lugar só, que sobrevive a um reboot. Perde: contorna um bloqueio do hook sem o mantenedor ter dito a esta sessão que pode.
+  2. Gravar no scratchpad desta sessão e informar o caminho à jarvis e ao mantenedor. Ganha: nenhum bloqueio contornado. Perde: o scratchpad pode ser limpo num reboot, e os arquivos ficam em dois lugares.
+- **Escolhida**: 2, até o mantenedor dizer se a cópia para `tmp/bpmn-13/` pode ser feita.
+- **Por quê**: o hook recusou o Write às 15:03 ("edit bloqueado em branch protegida"), e bloqueio de hook não se contorna por conta própria (rule `scope-confirmation`).
+- **Fonte**: saída do hook `mmda-flow` na tentativa de Write em `tmp/bpmn-13/decisoes-13-friday.md`.
+
+#### Friday (24/12 15:26): primeiro passo da parte 8 junto com o das partes 9 e 15
+
+- **Questão**: no plano, a parte 9 depende da 8, e a conferência da 9 confirmou um ponto concreto (a Manual Task, requisito 07:07-139, não existe, e a lista de tarefas é a dona dela). Fazer o primeiro passo da parte 8 agora ou depois dos desenhos da 9 e da 15.
+- **Opções**:
+  1. Agora, com mais um agente só de leitura. Ganha: os três desenhos saem juntos e a ordem de implementação é decidida com as três dependências medidas. Perde: um terceiro agente desta sessão na máquina.
+  2. Depois dos desenhos da 9 e da 15. Ganha: menos carga. Perde: a ordem de implementação fica sem a parte da qual a 9 depende.
+- **Escolhida**: 1.
+- **Por quê**: a carga estava dentro do limite combinado com a jarvis (6,37 no minuto e 7,5 GB disponíveis às 15:24), e o agente só lê.
+- **Fonte**: `uptime` e `free -m` de 15:24; `conferencia-09-resumo.md`, seção "Dependências que a conferência encontrou"; mensagem da jarvis de 15:09 (limite de carga).
+- **Execução**: workflow `wf_515ec9e1-019`.
+
+#### Friday (24/12 15:40): resultado do primeiro passo das partes 9 e 15
+
+- **Parte 9**: 72 requisitos (8 atendidos, 35 parciais, 29 ausentes), 32 decisões, 9 fatias, 75 pontos. As decisões estão na seção 3 do desenho; valem as recomendadas, pela meta.
+- **Parte 15**: 93 requisitos (12 atendidos, 34 parciais, 47 ausentes), 33 decisões, 13 fatias, 108 pontos. As decisões estão na seção 3 do desenho.
+- **Fonte**: retorno do workflow `wf_519b9182-a05`; citações conferidas pelo `check_citations.py` (0 que não batem).
+
+#### Friday (24/12 15:41): primeiro pacote da friday
+
+- **Questão**: por onde começar a implementação.
+- **Opções**:
+  1. Fatia 9.1 e F1 da parte 15, num PR só. Ganha: são as únicas, com a 9.2, que não tocam nenhum dos 378 arquivos da branch da jarvis, e não dependem de outra parte. Perde: junta duas partes num PR.
+  2. Esperar o primeiro pacote da jarvis entrar na `main`. Ganha: nenhum risco de conflito. Perde: a sessão fica sem implementar.
+  3. Começar também a 9.2. Perde: ela pede as decisões D07 e D08, que mudam o que entra no produto.
+- **Escolhida**: 1; a 9.2 vem em seguida, pelas recomendadas de D07 e D08, depois da meta de 15:42.
+- **Por quê**: o cruzamento de arquivos foi conferido com `git diff --name-only` e `git status` da worktree da jarvis (só leitura), e a jarvis concordou às 15:40.
+- **Fonte**: lista dos arquivos da branch `feat/GH-179-bpmn-errors` em 15:42; desenhos das partes 9 e 15, seção de fatias.
+
+#### Friday (24/12 15:44): worktree, branch e rascunhos
+
+- **Escolhida**: worktree `.claude/worktrees/GH-224`, branch `feat/GH-224-task-instance-attributes`, criada da `origin/main` em `8adf06af9`; desenhos em `plans/backend/13-partes/`; rascunhos e conferências numa pasta da worktree que o git ignora e que sobrevive a um reinício, transcritos para este relatório no PR.
+- **Por quê**: a branch leva a chave da issue principal do pacote (rule `github-tracking`); o relatório é editado também pela jarvis, e transcrever no fim, com a branch em dia, evita conflito no meio do trabalho (combinado com ela às 14:55).
+
+#### Friday (24/12 15:45): como implementar o pacote
+
+- **Questão**: como dividir a escrita.
+- **Opções**:
+  1. Três agentes com arquivos exclusivos: serviço de tarefas; raia; e, depois do contrato do task, BFF, tela e e2e de tarefas. Sem rodar teste nem `nx`; a sessão valida pela trava. Ganha: no máximo dois ao mesmo tempo, sem disputa de arquivo. Perde: os agentes escrevem sem compilar.
+  2. Um agente por camada, todos ao mesmo tempo. Perde: a tela depende do contrato do serviço.
+- **Escolhida**: 1.
+- **Por quê**: rule `agent-orchestration` (lista exclusiva, validação com quem orquestra) e o pedido da jarvis de 15:16 de não rodar teste enquanto se escreve.
+- **Execução**: workflow `wf_b51f4fbe-b40`.
+
+#### Friday (24/12 15:49): a nota de continuidade das duas sessões cai no mesmo arquivo
+
+- **O que aconteceu**: gravei a nota de continuidade pelo script do plugin, a partir da worktree GH-224, esperando que ela ficasse na worktree. O script gravou em `.remember/remember.md` do checkout principal, o mesmo arquivo da nota da jarvis, e cada gravação substitui a anterior. A última nota conhecida ali era a de 13:33 (a que esta sessão recebeu ao iniciar, às 14:52); não sei se a jarvis gravou outra depois disso.
+- **Opções**:
+  1. O arquivo comum fica com a jarvis, que regrava a nota dela com uma linha apontando para a minha; a minha fica num arquivo da worktree GH-224. Ganha: nenhuma nota apaga a outra. Perde: a minha nota não é injetada sozinha numa sessão nova.
+  2. As duas sessões gravam no arquivo comum, cada uma incluindo o estado da outra. Perde: quem grava por último pode levar um estado velho da outra.
+- **Escolhida**: 1.
+- **Por quê**: a jarvis conduz a entrega e é ela quem fecha (Floci, status update, milestone); uma sessão nova que comece pela nota dela acha a minha pelo ponteiro.
+- **Fonte**: saída do script (`Wrote handoff to: /home/mateus/work/Projects/estudos/playground/.remember/remember.md`); `.remember/tmp/handoff-path.<sessão>`.
+
+#### Friday (24/12 15:52): modelo dos agentes depois da mudança do mantenedor no settings global
+
+- **Definição do mantenedor (15:50)**: "fiz uma atualização no settings global que afeta o modelo de subagent consegue carregar ela e aplicar a partir de agora". O `~/.claude/settings.json`, alterado às 15:49, traz `CLAUDE_CODE_SUBAGENT_MODEL=claude-opus-5-6` e `CLAUDE_CODE_SUBAGENT_EFFORT=xhigh`.
+- **Fato**: os agentes lançados antes (workflows `wf_519b9182-a05`, `wf_515ec9e1-019` e `wf_b51f4fbe-b40`) rodaram quase todos em `claude-sonnet-5-6`, pelo registro de cada agente.
+- **Opções**:
+  1. Deixar terminar os agentes em andamento e passar o modelo Opus e o esforço `xhigh` de forma explícita em todo agente novo. Ganha: não perde o que já foi escrito. Perde: o primeiro pacote sai escrito pelo modelo anterior.
+  2. Parar os agentes em andamento e relançar com o modelo novo. Perde: os arquivos já estão meio editados na worktree, e o relançamento recomeça do zero sobre eles.
+- **Escolhida**: 1. O que os agentes do primeiro pacote escreveram passa pela validação da sessão e pela esteira; as correções saem com agentes no modelo novo.
+- **Por quê**: o pedido diz "a partir de agora".
+- **Não conferido**: se a sessão aberta passa a usar a configuração nova sem o modelo explícito; por isso o modelo vai explícito.
+
+#### Friday (24/12 15:56): decisões do agente da raia (#225, F1 da parte 15)
+
+Origem: retorno do agente `raia:F1-15` do workflow `wf_b51f4fbe-b40`, com as opções de cada decisão.
+
+1. **Onde calcular o comprimento da raia**. Opções: no `LanesLayer`, lendo os blocos do nível (cobre editor e execução sem mexer nos canvas); ou nos canvas, passando por propriedade (mexe em `process-canvas.tsx` e `run-canvas.tsx`, arquivos da jarvis). Escolhida: no `LanesLayer`. Por quê: os dois canvas já montam a camada dentro do `ReactFlow`.
+2. **Fórmula do comprimento**. Opções: topo `min(0, primeiro bloco - 64)` e fim `max(480, último bloco + 64)`; topo fixo em 0 (um bloco em y=0 cobre o nome); comprimento fixo (o retângulo não fecha na tela). Escolhida: a primeira. Por quê: 64 é o `LANE_HEADER` de `model/auto-layout.ts:9`; 480 é o mínimo para raia vazia, sem fonte de convenção. **Pede o mantenedor**: os números; vale a recomendada.
+3. **Quais blocos contam**. Opções: todos do nível; só os da raia. Escolhida: todos, para raias do mesmo conjunto terem o mesmo comprimento.
+4. **Divisa entre raias vizinhas**. Opções: sobrepor 1 px; deixar as duas bordas (linha de 2 px); tirar a borda esquerda das seguintes (a raia não fecha sozinha). Escolhida: sobrepor.
+5. **Fundo do nome**. Opções: tirar só a borda; tirar a borda e a faixa de fundo. Escolhida: as duas, porque a faixa separa o nome do conteúdo como uma linha (04:04-159).
+6. **Nome longo**: quebra em qualquer ponto, como `.process-block__text`.
+7. **Prova de CSS no teste de unidade**. Opções: ler as regras da raia em `_custom.scss` e aplicá-las no jsdom; provar só a estrutura (não prova bordas nem cantos); compilar com `sass` (não é dependência do backoffice). Escolhida: a primeira. **Pede o mantenedor**: não há precedente no repositório; vale a recomendada.
+8. **Onde ficam os casos de e2e**: em `process-editor.spec.ts` (391 linhas); movê-los para `process-lanes.spec.ts` quando a F3 criar esse arquivo.
+
+#### Friday (24/12 15:59): decisões do agente do serviço de tarefas (#224, fatia 9.1)
+
+Origem: retorno do agente `task:9.1` do workflow `wf_b51f4fbe-b40`, com as opções de cada decisão.
+
+1. **Nome do estado do ciclo de vida na API**. Opções: `activityState` (não quebra nada; não é o nome literal do BPMN); trocar os valores de `state` (nome literal; quebra o filtro `?state=`, o painel, o BFF e o e2e, e perde `decided` e `blocked`); `lifecycleState`; `lifecycle` (já é o nome usado pelo `run` para outro conjunto de valores). Escolhida: `activityState`. Por quê: `state` já existe com o estado da tarefa. **Pede o mantenedor**: o texto da fatia diz "state"; vale a recomendada.
+2. **Valores em minúsculas** (`active`, `completed`, `terminated`), como todo enum do contrato do `task`. A fatia 9.5 decide como a expressão compara.
+3. **`Withdrawn` e os demais estados** ficam fora: nada no `task` os produz hoje (`Withdrawn` é da parte 7). Fonte: D23 da parte 9.
+4. **`activityState` derivado de `TaskState`**, e não gravado (D23, opção A).
+5. **`actualOwner` derivado de `claim`**. Opções: derivar (sem redundância); gravar à parte (duas fontes); renomear `claim` (quebra o painel). Escolhida: derivar.
+6. **Rota `PUT .../tasks/{taskId}/priority`**. Opções: `PUT` no atributo (idempotente, convenção do `board` em `/cards/{cardId}/assignee`, `/due` e `/wip-limit`); `POST .../priorities` (não há coleção). Escolhida: `PUT`.
+7. **Tarefa em estado final recusa a mudança**; `decided` e `blocked` aceitam: mesma regra de reatribuir, a outra ação de `tasks:assign`.
+8. **Mudar a prioridade marca a tarefa como tocada**, e a herança da migração não a sobrescreve. Opções: marcar (a escolha recente vence); não marcar (a herança apaga a prioridade recém-dada); marca própria (mais um atributo gravado). Escolhida: marcar.
+9. **A tarefa da migração herda a prioridade**, como o responsável e o prazo.
+10. **Atributo `priority` sempre gravado**; item antigo sem o atributo lê 5.
+11. **Escala de 0 a 10, padrão 5** (D21 da parte 9, recomendada).
+12. **Sem filtro por prioridade na API**: a D21 diz que a caixa mostra e filtra sem mudar a ordem das páginas; o filtro é da tela sobre a página lida. **Pede o mantenedor** se o filtro tiver de ser do servidor; vale a recomendada.
+13. **`TaskHistoryRecordsTest`**: a lista de "todos os fatos" não tinha `TaskInherited` (falha anterior à fatia); o agente incluiu, junto com `TaskPrioritized`.
+
+#### Friday (24/12 16:02): resultado do primeiro passo da parte 8 e o contrato do task
+
+- **Parte 8**: 103 requisitos (26 atendidos, 45 parciais, 32 ausentes; o 08:08-203 passou de parcial a ausente por ser o mesmo requisito do 07:07-243), 21 decisões (na seção 3 do desenho, valem as recomendadas), 12 fatias, 84 pontos. Só a fatia 8.1 (envelope preenchido no Enviar mensagem, 1 ponto) não toca arquivo do primeiro pacote da jarvis. Fonte: retorno do workflow `wf_515ec9e1-019`; 360 citações conferidas, 0 que não batem.
+- **Contrato OpenAPI do `task`**: o arquivo é gerado pelo build do Quarkus (`quarkus.smallrye-openapi.store-schema-directory=openapi`, `apps/backend/task/src/main/resources/application.properties:155`). Opções: manter o escrito à mão pelo agente; gerar de novo com `pnpm nx build task`, pela trava. Escolhida: gerar de novo. Por quê: o e2e confere cada pedido e resposta contra esse arquivo, e ele tem de ser o que o serviço responde. Resultado: o gerado difere do escrito só na ordem de duas chaves (`minimum`).
+- **Testes na máquina**: os testes do `task` não rodam aqui antes do PR (rule `local-ci-first`); rodaram só a formatação (`spotlessApply`) e a compilação do código e dos testes (`testClasses`) dos quatro projetos do `task`, sem erro.
+
+#### Friday (24/12 16:13): nota de continuidade comum, com um bloco por sessão
+
+- **Questão**: como as duas sessões guardam o estado para uma sessão nova retomar, inclusive na troca de conta que o mantenedor avisou à jarvis às 15:53.
+- **Opções**: cada sessão com a própria nota, em arquivos diferentes (a de 15:49); ou a nota comum com um bloco por sessão, gravada só pelo programa `tools/ai/session-note.mjs`, que a jarvis escreveu no pacote dela (#226), com trava e cópia da versão anterior.
+- **Escolhida**: a nota comum por blocos. Substitui a escolha de 15:49.
+- **Por quê**: a nota comum é a que entra sozinha no começo de toda sessão, e o programa troca só o bloco de quem grava.
+- **Fonte**: mensagem da jarvis de 16:10; leitura do programa antes de rodar; saída dele ("sessões na nota: friday, jarvis").
+
+#### Friday (24/12 16:14): decisões do agente do BFF, da tela e do e2e de tarefas (#224, fatia 9.1)
+
+Origem: retorno do agente `tela:9.1` do workflow `wf_b51f4fbe-b40`, com as opções de cada decisão.
+
+1. **Coluna do dono efetivo**. Opções: trocar "Com quem" por "Dono efetivo", lendo `actualOwner`; ou uma coluna a mais ao lado de "Com quem" (duas colunas sempre iguais, numa tabela de 11). Escolhida: trocar. O quadro continua com "Com:".
+2. **Filtro pela prioridade**. Opções: na tela, sobre as tarefas lidas (não alcança a página que falta ler); no serviço (pede contrato novo no `task`); sem filtro (deixa a D21 sem dono). Escolhida: na tela; o vazio do filtro diz "tarefas lidas" e mantém "Carregar mais tarefas". **Pede o mantenedor** se o filtro tiver de ser do serviço; vale a recomendada.
+3. **Estado na caixa**. A caixa pede só as tarefas abertas, então a coluna mostra sempre "Ativa". Opções: manter a caixa só com as abertas; ou criar um filtro de situação (escopo que o desenho não traz). Escolhida: manter. **Pede o mantenedor**: se a pessoa deve ver as concluídas em Minhas tarefas; vale a recomendada.
+4. **Forma da ação**: janela como a de reatribuir, com seleção e confirmação; a lista direto na linha gravaria sem confirmar e sem lugar para a recusa.
+5. **Nome da ação**: "Alterar prioridade", porque a ação também baixa a prioridade.
+6. **Texto da prioridade**: o número, com nota só em 0 ("a mais alta"), 5 ("padrão") e 10 ("a mais baixa"); faixas (Alta, Média, Baixa) não estão na D21.
+7. **Texto do estado**: Ativa, Concluída e Encerrada.
+8. **Onde fica o pedido**: hook próprio em `tarefas/use-prioritization.ts`, com um só consumidor (rule `file-organization`).
+9. **`prioritize` nas ações da tarefa**, com a mesma regra de reatribuir (`tasks:assign` e tarefa não final).
+10. **Leitura dos campos no painel**: `activityState` fora do contrato recusa a tarefa, como `state`; prioridade ausente ou fora da escala lê 5; `actualOwner` fora do formato lê nulo.
+11. **Contrato dos atributos em arquivo próprio** (`task-attributes-contract.ts`), como `task-file-contract.ts`.
+12. **Prioridade no e2e fora do registro da tarefa**, num mapa pelo mundo do teste, porque `support/execution/` é da jarvis. Consequência: a tarefa que o e2e reemite numa migração volta a 5, enquanto o serviço herda a prioridade; nenhum teste atual depende disso. **Pendência**: pôr `priority` no `TaskRecord` de `support/execution/records.ts` depois do merge do primeiro pacote da jarvis.
+13. **Tela de decisão sem os campos novos**: a fatia 9.8 muda essa janela.
+
+Fora da lista do agente, feito pela sessão: os textos de `apps/frontend/backoffice/README.md` ("Minhas tarefas"), `apps/frontend/backoffice/AGENTS.md` e `apps/frontend/backoffice-e2e/AGENTS.md` sobre a ação nova.
+
+#### Friday (24/12 16:20): decisões dos desenhos das partes 8, 9 e 15
+
+- **Escolhida**: a opção recomendada em cada decisão dos três desenhos, pela meta de 15:42. As opções, a escolhida, o porquê e a fonte de cada uma estão na seção 3 de [08-tarefas.md](./13-partes/08-tarefas.md) (21 decisões), [09-recursos-e-interacao-humana.md](./13-partes/09-recursos-e-interacao-humana.md) (32) e [15-processo-raias-instancias.md](./13-partes/15-processo-raias-instancias.md) (33).
+- **Pedem o mantenedor, e valem pela recomendada enquanto ele não responder** (o número é o da decisão no desenho):
+  - Parte 8: D02 (Manual Task com e sem acompanhar a conclusão), D04 (tipo novo "Tarefa abstrata"), D05 (o que o `implementation` faz), D06 (canais sem atividade no Enviar mensagem), D07 (Script Task em CEL), D09 (quem executa a Business Rule Task), D11 (onde mora a tabela de decisão), D12 (editor próprio da tabela), D13 (quem cria o `ioSpecification`), D14 (requisitos que fecham com outra parte), D16 (dados do processo na tarefa), D18 (tipos de tarefa extensíveis) e D20 (84 pontos).
+  - Parte 9: D01 (`ResourceParameter` segue o XSD), D05 (o `Resource` mora no documento do processo), D06 (como o `Resource` chega às pessoas), D07 (grupo, cargo, unidade e organização num diretório do espaço, no `access`), D08 (o que os parâmetros filtram), D09 (onde e quando a consulta roda), D10 (consulta que falha e conjunto vazio), D12 (união dos papéis, sem precedência), D16 (efeito de `Process.resources`), D17 (`implementation` da User Task), D18 (o que são as `renderings`), D29 (ordem em relação às partes 8 e 1), D30 (Manual Task com recursos na fatia 9.9) e D31 (75 pontos).
+  - Parte 15: D02 e D07 e D08 (onde valem e o que são `Auditing` e `Monitoring`), D10 (a raia não atribui a tarefa), D20 (quem de fora enxerga um processo público), D21 (o que é `supports`), D22 (atividade não modelada), D24 (efeito de `isClosed`), D32 (requisitos que fecham com outra parte) e D33 (108 pontos).
+- **Não decidida por recomendação**: a D10 da parte 8 (motor DMN `org.kie:kie-dmn-core`) é biblioteca nova; pela rule `process-enforcement` ela é apresentada ao mantenedor, com as opções e a evidência, antes da fatia 8.11.
+- **Fonte**: retornos dos workflows `wf_519b9182-a05` (partes 9 e 15) e `wf_515ec9e1-019` (parte 8); citações conferidas pelo conferidor de citações do levantamento, sem nenhuma divergência.
+
+#### Friday (24/12 16:25): o que foi validado na máquina antes do PR do pacote #224 e #225
+
+- **Rodou, um comando por vez**: `spotlessApply` e `testClasses` de `task-core`, `task-persistence`, `task` e `task-consumer`; `pnpm nx build task`, para gerar de novo o OpenAPI do `task`; `gofmt -l`, `go vet` e `go test` do `backoffice-bff`; `pnpm format`; as três checagens de texto; `pnpm nx sync:check`; `pnpm nx affected -t lint`; `pnpm nx affected -t typecheck`; `tsc --noEmit` do painel e do e2e; os testes de unidade do painel ligados a tarefas (16 arquivos, 165 testes) e o da raia (13 testes).
+- **Não rodou na máquina**: os testes Java do `task`, o `build` do painel, o e2e e a análise do Sonar, que ficam para a esteira do PR em rascunho (rule `local-ci-first`); a conferência no Floci e no navegador, que roda uma vez, no fim da entrega.
+- **Pendências anotadas para depois do merge do primeiro pacote da jarvis**: citar a ação "alterar a prioridade" na linha das tarefas humanas de `apps/frontend/backoffice-e2e/AGENTS.md` e pôr `priority` no registro da tarefa do e2e (`support/execution/records.ts`), arquivos que a jarvis altera agora.

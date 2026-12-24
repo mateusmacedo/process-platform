@@ -55,14 +55,14 @@ Cada parte é uma sub-issue da [#151](https://github.com/mateusmacedo/process-pl
 | 5   | [Eventos de fim e término da instância](./13-requisitos/eventos-de-fim.md)                                     | [#160](https://github.com/mateusmacedo/process-platform/issues/160) | 81         | 66            | 2                | 13         | 1, 2       | não iniciada |
 | 6   | [Fluxos de sequência: condicional, padrão e regras de conexão](./13-requisitos/fluxos-de-sequencia.md)         | [#161](https://github.com/mateusmacedo/process-platform/issues/161) | 156        | 88            | 7                | 13         | -          | não iniciada |
 | 7   | [Gateways: exclusivo, inclusivo, paralelo, baseado em eventos e complexo](./13-requisitos/gateways.md)         | [#162](https://github.com/mateusmacedo/process-platform/issues/162) | 188        | 133           | 19               | 21         | 4, 6       | não iniciada |
-| 8   | [Tarefas: serviço, envio, recebimento, usuário, manual, script e regra de negócio](./13-requisitos/tarefas.md) | [#163](https://github.com/mateusmacedo/process-platform/issues/163) | 103        | 77            | 9                | 13         | 1          | não iniciada |
-| 9   | [Recursos e interação humana](./13-requisitos/recursos-e-interacao-humana.md)                                  | [#164](https://github.com/mateusmacedo/process-platform/issues/164) | 72         | 62            | 1                | 13         | 8          | não iniciada |
+| 8   | [Tarefas: serviço, envio, recebimento, usuário, manual, script e regra de negócio](./13-requisitos/tarefas.md) | [#163](https://github.com/mateusmacedo/process-platform/issues/163) | 103        | 77            | 9                | 84         | 1          | em andamento |
+| 9   | [Recursos e interação humana](./13-requisitos/recursos-e-interacao-humana.md)                                  | [#164](https://github.com/mateusmacedo/process-platform/issues/164) | 72         | 62            | 1                | 75         | 1          | em andamento |
 | 10  | [Laço padrão e multi-instância em qualquer atividade](./13-requisitos/lacos-e-multi-instancia.md)              | [#165](https://github.com/mateusmacedo/process-platform/issues/165) | 115        | 104           | 11               | 13         | 8          | não iniciada |
 | 11  | [Subprocessos: embutido, de evento e ad hoc](./13-requisitos/subprocessos.md)                                  | [#166](https://github.com/mateusmacedo/process-platform/issues/166) | 144        | 124           | 7                | 21         | 2, 3, 5    | não iniciada |
 | 12  | [Atividade de chamada e tarefas globais](./13-requisitos/chamada-e-globais.md)                                 | [#167](https://github.com/mateusmacedo/process-platform/issues/167) | 63         | 52            | 2                | 8          | 11         | não iniciada |
 | 13  | [Compensação e transação](./13-requisitos/compensacao-e-transacao.md)                                          | [#168](https://github.com/mateusmacedo/process-platform/issues/168) | 159        | 155           | 7                | 21         | 2, 5, 11   | não iniciada |
 | 14  | [Dados: objetos, depósitos, entradas, saídas e associações](./13-requisitos/dados.md)                          | [#169](https://github.com/mateusmacedo/process-platform/issues/169) | 314        | 310           | 36               | 55         | 8          | não iniciada |
-| 15  | [Processo, raias e instâncias](./13-requisitos/processo-raias-instancias.md)                                   | [#170](https://github.com/mateusmacedo/process-platform/issues/170) | 93         | 81            | 10               | 13         | 9          | não iniciada |
+| 15  | [Processo, raias e instâncias](./13-requisitos/processo-raias-instancias.md)                                   | [#170](https://github.com/mateusmacedo/process-platform/issues/170) | 93         | 81            | 10               | 108        | 1          | em andamento |
 | 16  | [Colaboração: pools, participantes e fluxo de mensagem](./13-requisitos/colaboracao.md)                        | [#171](https://github.com/mateusmacedo/process-platform/issues/171) | 168        | 168           | 3                | 21         | 1, 14      | não iniciada |
 | 17  | [Conversações](./13-requisitos/conversacoes.md)                                                                | [#172](https://github.com/mateusmacedo/process-platform/issues/172) | 90         | 90            | 2                | 13         | 16         | não iniciada |
 | 18  | [Coreografia](./13-requisitos/coreografia.md)                                                                  | [#173](https://github.com/mateusmacedo/process-platform/issues/173) | 381        | 379           | 22               | 55         | 16         | não iniciada |
@@ -125,14 +125,16 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 - [ ] 13.19 Parte 5 (#160): eventos de fim.
 - [ ] 13.20 Parte 6 (#161): fluxos de sequência.
 - [ ] 13.21 Parte 7 (#162): gateways.
-- [ ] 13.22 Parte 8 (#163): tarefas.
-- [ ] 13.23 Parte 9 (#164): recursos e interação humana.
+- [ ] 13.22 Parte 8 (#163): tarefas, em doze fatias (84 pontos). Desenho: [13-partes/08-tarefas.md](./13-partes/08-tarefas.md). A dependência medida no desenho: a parte 1; o fecho dos 103 requisitos pede também as partes 2, 6, 9, 10, 13, 14 e 18 (fatia 8.12).
+- [ ] 13.23 Parte 9 (#164): recursos e interação humana, em nove fatias (75 pontos). Desenho: [13-partes/09-recursos-e-interacao-humana.md](./13-partes/09-recursos-e-interacao-humana.md). A dependência medida no desenho: a parte 1; a parte 8 só na fatia 9.9.
+  - [x] 9.1 ([#224](https://github.com/mateusmacedo/process-platform/issues/224), 5 pontos): atributos de instância e ciclo de vida da tarefa.
 - [ ] 13.24 Parte 10 (#165): laço padrão e multi-instância.
 - [ ] 13.25 Parte 11 (#166): subprocessos.
 - [ ] 13.26 Parte 12 (#167): atividade de chamada e tarefas globais.
 - [ ] 13.27 Parte 13 (#168): compensação e transação.
 - [ ] 13.28 Parte 14 (#169): dados.
-- [ ] 13.29 Parte 15 (#170): processo, raias e instâncias.
+- [ ] 13.29 Parte 15 (#170): processo, raias e instâncias, em treze fatias (108 pontos). Desenho: [13-partes/15-processo-raias-instancias.md](./13-partes/15-processo-raias-instancias.md). A dependência medida no desenho: a parte 1; a parte 9 só na fatia F5.
+  - [x] F1 ([#225](https://github.com/mateusmacedo/process-platform/issues/225), 2 pontos): raia na forma do BPMN.
 - [ ] 13.30 Parte 16 (#171): colaboração.
 - [ ] 13.31 Parte 17 (#172): conversações.
 - [ ] 13.32 Parte 18 (#173): coreografia.
