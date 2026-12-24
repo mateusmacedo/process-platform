@@ -6,9 +6,12 @@ import {
   CModalHeader,
   CModalTitle,
 } from '@coreui/react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import { useBlockCatalog } from './block-catalog-context';
+import { BlockCatalogEntry } from './block-catalog-entry';
+import { BlockCatalogSearch } from './block-catalog-search';
+import { searchBlockSpecs } from './model/block-search';
 import { BLOCK_CATEGORIES, BLOCK_SPECS } from './model/block-specs';
 import type { BlockKind, BlockSpec } from './model/blocks';
 
@@ -36,6 +39,97 @@ export function compatibleSpecs(
   });
 }
 
+interface PickerOptionProps {
+  readonly spec: BlockSpec;
+  readonly onPick: (kind: BlockKind) => void;
+}
+
+/** A legenda em BPMN fica na descrição, para o nome do botão seguir sendo o nome e a dica do bloco. */
+function PickerOption({ spec, onPick }: Readonly<PickerOptionProps>) {
+  const id = useId();
+  const ids = {
+    label: `${id}label`,
+    hint: `${id}hint`,
+    caption: `${id}caption`,
+  };
+  return (
+    <CButton
+      color="secondary"
+      variant="outline"
+      className={`d-flex align-items-center gap-2 text-start process-palette-item--${spec.kind} process-picker-item`}
+      aria-labelledby={`${ids.label} ${ids.hint}`}
+      aria-describedby={ids.caption}
+      onClick={() => onPick(spec.kind)}
+    >
+      <BlockCatalogEntry spec={spec} ids={ids} />
+    </CButton>
+  );
+}
+
+interface PickerGroupsProps {
+  readonly specs: readonly BlockSpec[];
+  readonly onPick: (kind: BlockKind) => void;
+}
+
+function PickerGroups({ specs, onPick }: Readonly<PickerGroupsProps>) {
+  return BLOCK_CATEGORIES.map(({ category, label }) => {
+    const inCategory = specs.filter((spec) => spec.category === category);
+    if (inCategory.length === 0) {
+      return null;
+    }
+    return (
+      <section key={category} aria-label={label} className="mb-3">
+        <h3 className="h6">{label}</h3>
+        <div className="d-grid gap-2">
+          {inCategory.map((spec) => (
+            <PickerOption key={spec.kind} spec={spec} onPick={onPick} />
+          ))}
+        </div>
+      </section>
+    );
+  });
+}
+
+interface PickerSearch {
+  readonly request: PickerRequest | null;
+  readonly query: string;
+}
+
+interface PickerCatalogProps {
+  readonly request: PickerRequest | null;
+  readonly specs: readonly BlockSpec[];
+  readonly onPick: (kind: BlockKind) => void;
+}
+
+/**
+ * A busca e os grupos dos tipos que cabem no pedido.
+ *
+ * NOTE: o texto digitado vale só para o pedido em que foi digitado, e o diálogo aberto de novo começa sem busca.
+ */
+function PickerCatalog({
+  request,
+  specs,
+  onPick,
+}: Readonly<PickerCatalogProps>) {
+  const [search, setSearch] = useState<PickerSearch>({
+    request: null,
+    query: '',
+  });
+  const query = search.request === request ? search.query : '';
+  const compatible = request === null ? [] : compatibleSpecs(request, specs);
+  const matches = searchBlockSpecs({ specs: compatible, query });
+  return (
+    <>
+      <BlockCatalogSearch
+        query={query}
+        matchCount={matches.length}
+        onChange={(text) => setSearch({ request, query: text })}
+      />
+      <PickerGroups specs={matches} onPick={onPick} />
+    </>
+  );
+}
+
 export interface BlockPickerProps {
   readonly request: PickerRequest | null;
   readonly onPick: (kind: BlockKind) => void;
@@ -50,10 +144,6 @@ export function BlockPicker({
 }: Readonly<BlockPickerProps>) {
   const titleId = useId();
   const catalog = useBlockCatalog();
-  const specs =
-    request === null || catalog.kind !== 'ready'
-      ? []
-      : compatibleSpecs(request, catalog.specs);
   const title =
     request?.purpose === 'edge'
       ? 'Inserir bloco na conexão'
@@ -79,33 +169,13 @@ export function BlockPicker({
             {`Não foi possível carregar os blocos. ${catalog.message}`}
           </p>
         ) : null}
-        {BLOCK_CATEGORIES.map(({ category, label }) => {
-          const inCategory = specs.filter((spec) => spec.category === category);
-          if (inCategory.length === 0) {
-            return null;
-          }
-          return (
-            <section key={category} aria-label={label} className="mb-3">
-              <h3 className="h6">{label}</h3>
-              <div className="d-grid gap-2">
-                {inCategory.map((spec) => (
-                  <CButton
-                    key={spec.kind}
-                    color="secondary"
-                    variant="outline"
-                    className={`text-start process-palette-item--${spec.kind} process-picker-item`}
-                    onClick={() => onPick(spec.kind)}
-                  >
-                    <span className="d-block fw-semibold">{spec.label}</span>
-                    <span className="d-block small text-body-secondary">
-                      {spec.hint}
-                    </span>
-                  </CButton>
-                ))}
-              </div>
-            </section>
-          );
-        })}
+        {catalog.kind === 'ready' ? (
+          <PickerCatalog
+            request={request}
+            specs={catalog.specs}
+            onPick={onPick}
+          />
+        ) : null}
       </CModalBody>
       <CModalFooter>
         <CButton color="secondary" onClick={onCancel}>
