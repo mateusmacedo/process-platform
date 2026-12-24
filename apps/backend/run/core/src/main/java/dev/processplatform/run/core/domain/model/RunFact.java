@@ -165,6 +165,58 @@ public sealed interface RunFact {
   }
 
   /**
+   * A etapa lançou a escalação ou a recebeu da filha, com a origem
+   * ({@code event} ou {@code child}).
+   */
+  record EscalationThrown(Occurrence occurrence, String step, String stepName,
+      Optional<String> escalationCode, String escalationName, String origin)
+      implements
+        RunFact {
+
+    @Override
+    public String type() {
+      return "run.escalation-thrown.v1";
+    }
+  }
+
+  /**
+   * A exceção da borda da etapa capturou a escalação;
+   * {@code interrupting} diz se a atividade saiu.
+   */
+  record EscalationCaught(Occurrence occurrence, String step, String stepName,
+      String exception, String exceptionName, Optional<String> escalationCode,
+      boolean interrupting) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.escalation-caught.v1";
+    }
+  }
+
+  /** A escalação que ninguém capturou; o caminho que a lançou segue. */
+  record EscalationUnresolved(Occurrence occurrence, String step,
+      String stepName, Optional<String> escalationCode, String escalationName,
+      String origin) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.escalation-unresolved.v1";
+    }
+  }
+
+  /** A escalação sem captura na filha, entregue a quem a chamou. */
+  record EscalationPropagated(Occurrence occurrence,
+      Optional<String> escalationCode, String escalationName)
+      implements
+        RunFact {
+
+    @Override
+    public String type() {
+      return "run.escalation-propagated.v1";
+    }
+  }
+
+  /**
    * A etapa de subprocesso iniciou a execução filha da versão chamada
    * (ADR 0043).
    */

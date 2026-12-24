@@ -21,6 +21,10 @@ import dev.processplatform.run.core.domain.model.InterpreterEffect.DecisionTaken
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ErrorCaught;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ErrorPropagated;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ErrorThrown;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.EscalationCaught;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.EscalationPropagated;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.EscalationThrown;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.EscalationUnresolved;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.Finished;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.IncidentOpened;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.IncidentResolved;
@@ -310,6 +314,10 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case ErrorThrown thrown -> recordError(thrown, by);
       case ErrorCaught caught -> recordError(caught, by);
       case ErrorPropagated propagated -> recordError(propagated, by);
+      case EscalationThrown thrown -> recordEscalation(thrown, by);
+      case EscalationCaught caught -> recordEscalation(caught, by);
+      case EscalationUnresolved unresolved -> recordEscalation(unresolved, by);
+      case EscalationPropagated propagated -> recordEscalation(propagated, by);
       case Finished(Outcome outcome) -> close(Closing.Cause.COMPLETED,
           Optional.of(outcome), Optional.empty(), by);
     };
@@ -1005,6 +1013,36 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
           occurrence(by), propagated.errorCode(), propagated.errorName());
       default -> throw new IllegalArgumentException(
           "o efeito não é de erro: " + effect);
+    };
+  }
+
+  private Change<ProcessRun> recordEscalation(InterpreterEffect effect,
+      Authorship by) {
+    if (isClosed()) {
+      return Change.none(this);
+    }
+    return Change.of(this, escalationFact(effect, by));
+  }
+
+  private RunFact escalationFact(InterpreterEffect effect, Authorship by) {
+    return switch (effect) {
+      case EscalationThrown thrown -> new RunFact.EscalationThrown(
+          occurrence(by), thrown.step(), thrown.stepName(),
+          thrown.escalationCode(), thrown.escalationName(),
+          thrown.origin().value());
+      case EscalationCaught caught -> new RunFact.EscalationCaught(
+          occurrence(by), caught.step(), caught.stepName(), caught.exception(),
+          caught.exceptionName(), caught.escalationCode(),
+          caught.interrupting());
+      case EscalationUnresolved unresolved -> new RunFact.EscalationUnresolved(
+          occurrence(by), unresolved.step(), unresolved.stepName(),
+          unresolved.escalationCode(), unresolved.escalationName(),
+          unresolved.origin().value());
+      case EscalationPropagated propagated -> new RunFact.EscalationPropagated(
+          occurrence(by), propagated.escalationCode(),
+          propagated.escalationName());
+      default -> throw new IllegalArgumentException(
+          "o efeito não é de escalação: " + effect);
     };
   }
 
