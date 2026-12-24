@@ -106,6 +106,8 @@ components:
           $ref: "#/components/schemas/GroupEdgeEntry"
         lanes:
           $ref: "#/components/schemas/GroupLaneEntry"
+        declarations:
+          $ref: "#/components/schemas/GroupDeclarationEntry"
     ConnectionResponse:
       type: object
       properties:
@@ -234,6 +236,15 @@ components:
         byDefault:
           type: boolean
       type: object
+    DeclarationEntry:
+      type: object
+      properties:
+        declarationId:
+          type: string
+        name:
+          type: string
+        kindLabel:
+          type: string
     Detail:
       type: object
       properties:
@@ -288,11 +299,169 @@ components:
           type: string
         text:
           type: string
+    ErrorCaught:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: error-caught
+        step:
+          type: string
+        name:
+          type: string
+        exception:
+          type: string
+        exceptionName:
+          type: string
+        errorCode:
+          type:
+          - string
+          - "null"
+      type: object
+    ErrorPropagated:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: error-propagated
+        errorCode:
+          type:
+          - string
+          - "null"
+        errorName:
+          type: string
+        values:
+          type: object
+          additionalProperties: {}
+      type: object
     ErrorResponse:
       type: object
       properties:
         error:
           $ref: "#/components/schemas/Detail"
+    ErrorThrown:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: error-thrown
+        step:
+          type: string
+        name:
+          type: string
+        errorCode:
+          type:
+          - string
+          - "null"
+        errorName:
+          type: string
+        origin:
+          type: string
+      type: object
+    ErrorUnresolved:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: error-unresolved
+        step:
+          type: string
+        name:
+          type: string
+        token:
+          type: string
+        errorCode:
+          type:
+          - string
+          - "null"
+        errorName:
+          type: string
+        origin:
+          type: string
+      type: object
+    EscalationCaught:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: escalation-caught
+        step:
+          type: string
+        name:
+          type: string
+        exception:
+          type: string
+        exceptionName:
+          type: string
+        escalationCode:
+          type:
+          - string
+          - "null"
+        interrupting:
+          type: boolean
+      type: object
+    EscalationPropagated:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: escalation-propagated
+        escalationCode:
+          type:
+          - string
+          - "null"
+        escalationName:
+          type: string
+        values:
+          type: object
+          additionalProperties: {}
+      type: object
+    EscalationThrown:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: escalation-thrown
+        step:
+          type: string
+        name:
+          type: string
+        escalationCode:
+          type:
+          - string
+          - "null"
+        escalationName:
+          type: string
+        origin:
+          type: string
+      type: object
+    EscalationUnresolved:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: escalation-unresolved
+        step:
+          type: string
+        name:
+          type: string
+        escalationCode:
+          type:
+          - string
+          - "null"
+        escalationName:
+          type: string
+        origin:
+          type: string
+      type: object
     ExceptionRaised:
       required:
       - type
@@ -387,6 +556,21 @@ components:
         maxBytes:
           type: integer
           format: int32
+    GroupDeclarationEntry:
+      type: object
+      properties:
+        added:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeclarationEntry"
+        removed:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeclarationEntry"
+        changed:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeclarationEntry"
     GroupEdgeEntry:
       type: object
       properties:
@@ -532,6 +716,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Field1"
+        eventDefinitionTypes:
+          type: array
+          items:
+            type: string
     Item2:
       type: object
       properties:
@@ -782,6 +970,14 @@ components:
       - $ref: "#/components/schemas/ProcessFinished"
       - $ref: "#/components/schemas/NodeProblem"
       - $ref: "#/components/schemas/LoopPassed"
+      - $ref: "#/components/schemas/ErrorThrown"
+      - $ref: "#/components/schemas/ErrorCaught"
+      - $ref: "#/components/schemas/ErrorUnresolved"
+      - $ref: "#/components/schemas/ErrorPropagated"
+      - $ref: "#/components/schemas/EscalationThrown"
+      - $ref: "#/components/schemas/EscalationCaught"
+      - $ref: "#/components/schemas/EscalationUnresolved"
+      - $ref: "#/components/schemas/EscalationPropagated"
       type: object
     SimulationOpenStepResponse:
       type: object

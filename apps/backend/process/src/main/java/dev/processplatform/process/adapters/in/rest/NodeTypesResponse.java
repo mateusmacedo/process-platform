@@ -7,6 +7,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
+import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.FieldSpec;
 import dev.processplatform.process.graph.domain.model.InputLimit;
 import dev.processplatform.process.graph.domain.model.NodeType;
@@ -22,13 +23,16 @@ import dev.processplatform.process.graph.domain.model.Requirement;
  * <p>
  * NOTE: {@code inputLimit} é o número de ligações que a entrada aceita, e
  * {@code null} quando não há limite; {@code requirement} diz se o campo é
- * obrigatório, esperado (aviso), condicional ou opcional.
+ * obrigatório, esperado (aviso), condicional ou opcional;
+ * {@code eventDefinitionTypes} são os tipos de definição de evento que a
+ * posição aceita, vazio nos tipos que não lançam nem capturam definição.
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record NodeTypesResponse(List<Item> items) {
 
   public record Item(String kind, @Schema(nullable = true) Integer inputLimit,
-      String outputMode, List<Port> ports, List<Field> fields) {
+      String outputMode, List<Port> ports, List<Field> fields,
+      List<String> eventDefinitionTypes) {
   }
 
   public record Port(String id, String direction) {
@@ -46,7 +50,9 @@ public record NodeTypesResponse(List<Item> items) {
   private static Item item(NodeType type) {
     return new Item(type.kind().value(), limitOf(type.input()),
         type.output().value(), portsOf(type),
-        type.fields().stream().map(NodeTypesResponse::field).toList());
+        type.fields().stream().map(NodeTypesResponse::field).toList(),
+        type.eventDefinitionTypes().stream()
+            .map(EventDefinition.Type::value).toList());
   }
 
   private static Integer limitOf(InputLimit input) {

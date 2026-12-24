@@ -7,17 +7,20 @@ import java.util.function.Function;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import dev.processplatform.process.core.application.service.CompareRevisions;
+import dev.processplatform.process.core.domain.model.DeclarationChange;
 import dev.processplatform.process.core.domain.model.EdgeChange;
 import dev.processplatform.process.core.domain.model.LaneChange;
 import dev.processplatform.process.core.domain.model.NodeChange;
 import dev.processplatform.process.core.domain.model.RevisionChange;
 
 /**
- * O que mudou entre dois lados da comparação, por nó, ligação e raia:
- * acrescentados, removidos e alterados (com os campos que mudaram, nos nós).
+ * O que mudou entre dois lados da comparação, por nó, ligação, raia e definição
+ * do processo: acrescentados, removidos e alterados (com os campos que mudaram,
+ * nos nós).
  */
 public record ComparisonResponse(String from, String to, Group<NodeEntry> nodes,
-    Group<EdgeEntry> edges, Group<LaneEntry> lanes) {
+    Group<EdgeEntry> edges, Group<LaneEntry> lanes,
+    Group<DeclarationEntry> declarations) {
 
   public record Group<T>(List<T> added, List<T> removed, List<T> changed) {
   }
@@ -33,6 +36,10 @@ public record ComparisonResponse(String from, String to, Group<NodeEntry> nodes,
   public record LaneEntry(String laneId, String name, String previousName) {
   }
 
+  public record DeclarationEntry(String declarationId, String name,
+      String kindLabel) {
+  }
+
   static ComparisonResponse of(CompareRevisions.Result result) {
     return new ComparisonResponse(result.from(), result.to(),
         group(result.diff().nodes(), NodeChange::change,
@@ -42,7 +49,10 @@ public record ComparisonResponse(String from, String to, Group<NodeEntry> nodes,
             change -> new EdgeEntry(change.edgeId(), change.description())),
         group(result.diff().lanes(), LaneChange::change,
             change -> new LaneEntry(change.laneId(), change.name(),
-                change.previousName())));
+                change.previousName())),
+        group(result.diff().declarations(), DeclarationChange::change,
+            change -> new DeclarationEntry(change.declarationId(),
+                change.name(), change.kindLabel())));
   }
 
   private static <C, T> Group<T> group(List<C> changes,

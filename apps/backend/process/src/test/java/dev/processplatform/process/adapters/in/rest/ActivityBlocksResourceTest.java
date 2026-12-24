@@ -82,7 +82,7 @@ class ActivityBlocksResourceTest extends ResourceTestBase {
     String id = createdWith(withRequest("c-erp", METHOD + "," + PATH));
 
     publish(id, draftRevisionOf(id), "k-1").then().statusCode(201)
-        .body("number", equalTo(1)).body("semantics", equalTo(3));
+        .body("number", equalTo(1)).body("semantics", equalTo(4));
 
     assertTrue(connections.isUsed(WORKSPACE, new ConnectionId("c-erp")));
     assertTrue(versions.publishedConnections()

@@ -89,6 +89,31 @@ class SimulationResponseTest {
   }
 
   @Test
+  void writesTheErrorEffectsWithTheCodeAndTheOrigin() {
+    List<RunEffect> effects = List.of(
+        new RunEffect.ErrorThrown("sp/x", "Falhou", "NO_STOCK", "SemEstoque",
+            RunEffect.ErrorOrigin.EVENT),
+        new RunEffect.ErrorCaught("sp", "Pedido", "b", "Sem estoque",
+            "NO_STOCK"),
+        new RunEffect.ErrorUnresolved("a", "Cobrar", "token-2", null,
+            "Outro", RunEffect.ErrorOrigin.ACTIVITY),
+        new RunEffect.ErrorPropagated("NO_STOCK", "SemEstoque",
+            Map.of("valor", 10.0)));
+
+    JsonNode trail = json.valueToTree(effects.stream()
+        .map(SimulationEffectResponse::of)
+        .toArray(SimulationEffectResponse[]::new));
+
+    assertEquals(List.of("error-thrown", "error-caught", "error-unresolved",
+        "error-propagated"), trail.findValuesAsText("type"));
+    assertEquals("event", trail.get(0).get("origin").asText());
+    assertEquals("b", trail.get(1).get("exception").asText());
+    assertEquals("activity", trail.get(2).get("origin").asText());
+    assertTrue(trail.get(2).get("errorCode").isNull());
+    assertEquals(10, trail.get(3).get("values").get("valor").asLong());
+  }
+
+  @Test
   void writesWholeNumbersWithoutTheDecimalPart() {
     JsonNode entered = json.valueToTree(SimulationEffectResponse
         .of(new RunEffect.SubprocessEntered("p", "Pagamento",
@@ -158,4 +183,29 @@ class SimulationResponseTest {
     assertTrue(shown.get("resolution").isNull());
     assertTrue(shown.get("role").isNull());
   }
+  @Test
+  void writesEveryEffectOfAnEscalation() {
+    List<RunEffect> effects = List.of(
+        new RunEffect.EscalationThrown("x", "Avisar", "LATE", "Atraso",
+            RunEffect.EscalationOrigin.EVENT),
+        new RunEffect.EscalationCaught("sp", "Cobrar", "b", "Atrasou",
+            "LATE", false),
+        new RunEffect.EscalationUnresolved("x", "Avisar", null, "Outro",
+            RunEffect.EscalationOrigin.CHILD),
+        new RunEffect.EscalationPropagated("LATE", "Atraso",
+            Map.of("valor", 10.0)));
+
+    JsonNode trail = json.valueToTree(effects.stream()
+        .map(SimulationEffectResponse::of)
+        .toArray(SimulationEffectResponse[]::new));
+
+    assertEquals(List.of("escalation-thrown", "escalation-caught",
+        "escalation-unresolved", "escalation-propagated"),
+        trail.findValuesAsText("type"));
+    assertEquals("event", trail.get(0).get("origin").asText());
+    assertFalse(trail.get(1).get("interrupting").asBoolean());
+    assertEquals("child", trail.get(2).get("origin").asText());
+    assertEquals(10, trail.get(3).get("values").get("valor").asLong());
+  }
+
 }

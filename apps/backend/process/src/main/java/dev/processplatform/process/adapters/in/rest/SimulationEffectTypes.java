@@ -19,6 +19,14 @@ final class SimulationEffectTypes {
   static final String PROCESS_FINISHED = "process-finished";
   static final String NODE_PROBLEM = "node-problem";
   static final String LOOP_PASSED = "loop-passed";
+  static final String ERROR_THROWN = "error-thrown";
+  static final String ERROR_CAUGHT = "error-caught";
+  static final String ERROR_UNRESOLVED = "error-unresolved";
+  static final String ERROR_PROPAGATED = "error-propagated";
+  static final String ESCALATION_THROWN = "escalation-thrown";
+  static final String ESCALATION_CAUGHT = "escalation-caught";
+  static final String ESCALATION_UNRESOLVED = "escalation-unresolved";
+  static final String ESCALATION_PROPAGATED = "escalation-propagated";
 
   private SimulationEffectTypes() {
   }
