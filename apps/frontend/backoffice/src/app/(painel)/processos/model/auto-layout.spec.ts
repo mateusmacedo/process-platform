@@ -16,6 +16,38 @@ function nodeOf(graph: Graph, id: string): GraphNode {
   return node;
 }
 
+interface SizedParams {
+  readonly node: GraphNode;
+  readonly width: number;
+}
+
+function sized({ node, width }: SizedParams): GraphNode {
+  const measured = { ...node, measured: { width, height: BLOCK_SIZE.height } };
+  return measured;
+}
+
+/** Início, paralelo e duas tarefas lado a lado, a primeira com a largura pedida. */
+function sideBySide(width?: number): Graph {
+  const first = block({ id: 'a', type: 'task' });
+  return {
+    nodes: [
+      block({ id: 'start', type: 'start' }),
+      block({
+        id: 'split',
+        type: 'parallel-split',
+        data: { branches: decisionBranches },
+      }),
+      width === undefined ? first : sized({ node: first, width }),
+      block({ id: 'b', type: 'task' }),
+    ],
+    edges: [
+      link({ source: 'start', target: 'split' }),
+      link({ source: 'split', target: 'a', sourceHandle: 'yes' }),
+      link({ source: 'split', target: 'b', sourceHandle: 'no' }),
+    ],
+  };
+}
+
 const lanes: Lane[] = [
   { id: 'sales', name: 'Vendas', width: LANE_WIDTH },
   { id: 'finance', name: 'Financeiro', width: LANE_WIDTH },
@@ -163,5 +195,44 @@ describe('autoLayout', () => {
     expect(Math.abs(done.x - refused.x)).toBeGreaterThanOrEqual(
       BLOCK_SIZE.width,
     );
+  });
+
+  it('mantém o vão entre as colunas quando um bloco é mais largo que o padrão', () => {
+    const laidOut = autoLayout({ graph: sideBySide(240), lanes: [] }).graph;
+
+    const gap =
+      nodeOf(laidOut, 'b').position.x - (nodeOf(laidOut, 'a').position.x + 240);
+
+    expect(gap).toBeGreaterThanOrEqual(32);
+  });
+
+  it('põe os blocos sem medida como os de largura padrão', () => {
+    const unmeasured = autoLayout({ graph: sideBySide(), lanes: [] }).graph;
+    const standard = autoLayout({
+      graph: sideBySide(BLOCK_SIZE.width),
+      lanes: [],
+    }).graph;
+
+    expect(unmeasured.nodes.map((node) => node.position)).toEqual(
+      standard.nodes.map((node) => node.position),
+    );
+    expect(unmeasured.nodes.map((node) => node.position.x)).toEqual([
+      160, 160, 48, 272,
+    ]);
+  });
+
+  it('alarga a raia para caber as colunas medidas', () => {
+    const graph = sideBySide(240);
+    const inSales: Graph = {
+      nodes: graph.nodes.map((node) => ({
+        ...node,
+        data: { ...node.data, laneId: 'sales' },
+      })),
+      edges: graph.edges,
+    };
+
+    const arranged = autoLayout({ graph: inSales, lanes });
+
+    expect(arranged.lanes[0]?.width).toBe(560);
   });
 });
