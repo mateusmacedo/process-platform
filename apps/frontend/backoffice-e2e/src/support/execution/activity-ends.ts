@@ -40,6 +40,8 @@ export interface ActivityFailure extends ActivityAt {
   /** `activity-failed`: o worker desistiu; `uncertain-effect`: não se sabe se o efeito aconteceu. */
   readonly cause: ActivityIncidentCause;
   readonly detail: IncidentDetailRecord;
+  /** A versão tem eventos de erro: o efeito incerto ganha a resolução `fail`. */
+  readonly acceptsFailure?: boolean;
 }
 
 /** Por que a etapa da atividade saiu: foi interrompida, ou o caminho dela terminou. */
@@ -150,7 +152,7 @@ export function completeActivity(
 export function failActivity(
   failure: ActivityFailure & WorldAt,
 ): IncidentRecord {
-  const { world, runId, cause, detail } = failure;
+  const { world, runId, cause, detail, acceptsFailure } = failure;
   const activation = runningActivity(failure);
   const run = world.run(runId);
   const { type } = activityOfBlock({
@@ -163,6 +165,7 @@ export function failActivity(
     activation,
     cause,
     detail,
+    acceptsFailure,
     form: {
       resolution: 'complete',
       choices: [],

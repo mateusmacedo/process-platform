@@ -11,10 +11,11 @@ import type {
   ResolutionAssignee,
   ResolutionRequest,
 } from './incident-resolution-rules';
-import { reopenTask } from './incidents';
+import { type IncidentForm, openIncident, reopenTask } from './incidents';
 import type {
   ActivationRecord,
   AssigneeRecord,
+  IncidentDetailRecord,
   IncidentRecord,
   RunRecord,
 } from './records';
@@ -199,6 +200,33 @@ function follow(applying: Applying): void {
   });
 }
 
+/** A falha que a pessoa registra no efeito incerto sem borda que a capture, como o `run` a grava. */
+const REGISTERED_FAILURE: IncidentDetailRecord = {
+  code: 'effect_uncertain',
+  message: 'O efeito da atividade ficou incerto e foi registrado como falha.',
+};
+
+/** O formulário que o incidente levava; o que nasceu sem formulário segue sem ele. */
+function formOf(incident: IncidentRecord): IncidentForm | undefined {
+  const { resolution, choices, fields, initialValues } = incident;
+  if (resolution === null) {
+    return undefined;
+  }
+  return { resolution, choices, fields, initialValues };
+}
+
+/** `fail`: sem captura, a mesma ativação passa a esperar o incidente da atividade que falhou. */
+function registerFailure({ world, run, incident }: Applying): void {
+  openIncident({
+    world,
+    run,
+    activation: activationOf(run, incident),
+    cause: 'activity-failed',
+    detail: REGISTERED_FAILURE,
+    form: formOf(incident),
+  });
+}
+
 /** O motor aplica a resolução: o incidente sai do agregado (`run.incident-resolved.v1`) e a etapa reage ao tipo. */
 export function applyResolution(applying: Applying): void {
   const { world, run, incident, request } = applying;
@@ -217,5 +245,15 @@ export function applyResolution(applying: Applying): void {
     reopen(applying);
     return;
   }
-  follow({ ...applying, run: world.run(run.runId) });
+  const current = world.run(run.runId);
+  if (request.kind === 'fail') {
+    registerFailure({ ...applying, run: current });
+    return;
+  }
+  if (incident.cause === 'unhandled-error') {
+    const { activationId } = incident;
+    leaveActivation({ world, run: current, activationId });
+    return;
+  }
+  follow({ ...applying, run: current });
 }

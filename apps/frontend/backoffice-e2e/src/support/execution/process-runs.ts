@@ -7,6 +7,7 @@ import type {
   RunReservation,
 } from '../board-service/execution-port';
 import { completeChild, failChild } from './child-runs';
+import { throwUncaughtError, type UncaughtError } from './error-events';
 import { requestResolution } from './incident-resolution';
 import type { ResolutionRequest } from './incident-resolution-rules';
 import { expireCapacityWaitWithIncident } from './incidents';
@@ -139,6 +140,11 @@ export class ProcessRuns implements ExecutionPort {
   readonly settleMilestone = (settlement: MilestoneSettlement): void => {
     settleWaitingMilestone({ world: this.world, ...settlement });
   };
+
+  /** O caminho chega a um Fim de erro que nenhuma borda captura: a etapa espera em "Intervenções". */
+  throwUncaughtError(error: UncaughtError): IncidentRecord {
+    return throwUncaughtError({ ...error, world: this.world });
+  }
 
   /** Define o caminho das execuções do processo (veja `RunScript`); vale para as que começarem depois. */
   script(script: RunScript): void {

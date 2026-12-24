@@ -21,6 +21,7 @@ const ALLOWED_BY_CAUSE: Readonly<
   'child-failed': ['retry', 'skip', 'confirm'],
   'activity-failed': ['retry', 'skip', 'confirm'],
   'uncertain-effect': ['confirm', 'retry'],
+  'unhandled-error': ['confirm'],
 };
 
 /** O responsável que a reatribuição pede: `anyone` sem `id`, pessoa e papel com `id`. */
@@ -42,7 +43,11 @@ export interface ResolutionRequest {
 export function allowedResolutionsOf(
   incident: IncidentRecord,
 ): readonly ResolutionKind[] {
-  return incident.state === 'open' ? ALLOWED_BY_CAUSE[incident.cause] : [];
+  if (incident.state !== 'open') {
+    return [];
+  }
+  const allowed = ALLOWED_BY_CAUSE[incident.cause];
+  return incident.acceptsFailure ? [...allowed, 'fail'] : allowed;
 }
 
 interface Refusal {
@@ -117,6 +122,9 @@ export function requireFits(
   const hasValues = Object.keys(request.values ?? {}).length > 0;
   if (kind !== 'confirm' && hasValues) {
     invalidInput('Só a confirmação leva valores.');
+  }
+  if (incident.cause === 'unhandled-error' && hasValues) {
+    invalidInput('A confirmação do erro sem captura não leva valores.');
   }
   if (sendsFile(incident, request)) {
     invalidInput(

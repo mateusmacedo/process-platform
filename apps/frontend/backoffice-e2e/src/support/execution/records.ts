@@ -354,9 +354,10 @@ export type IncidentCause =
   | 'capacity-expired'
   | 'child-failed'
   | 'activity-failed'
-  | 'uncertain-effect';
+  | 'uncertain-effect'
+  | 'unhandled-error';
 
-/** As origens que vêm da atividade automática: as únicas com `detail`. */
+/** As origens que vêm da atividade automática, que o worker executa. */
 export type ActivityIncidentCause = Extract<
   IncidentCause,
   'activity-failed' | 'uncertain-effect'
@@ -373,7 +374,7 @@ export interface IncidentDetailRecord {
 
 export type IncidentState = 'open' | 'resolved' | 'closed';
 
-export type ResolutionKind = 'retry' | 'skip' | 'confirm' | 'reassign';
+export type ResolutionKind = 'retry' | 'skip' | 'confirm' | 'reassign' | 'fail';
 
 /**
  * A etapa que parou e espera uma pessoa resolver, como o `run` a guarda: de onde veio, e o formulário da tarefa
@@ -402,6 +403,8 @@ export interface IncidentRecord {
   readonly processId: string;
   readonly processVersion: number;
   readonly processName: string | null;
-  /** O motivo da parada da atividade, só em `activity-failed` e `uncertain-effect`; `null` nas outras origens. */
+  /** O motivo da parada da atividade e do erro sem captura; `null` nas outras origens. */
   readonly detail: IncidentDetailRecord | null;
+  /** O efeito incerto de uma versão com eventos de erro, que a pessoa pode registrar como falha. */
+  readonly acceptsFailure?: boolean;
 }
