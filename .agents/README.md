@@ -36,6 +36,7 @@ O `CLAUDE.md` existe porque, quando ele está presente, o Claude Code ignora o `
 | `file-organization`   | Colocalização, sem barrel, dependência para dentro                       |
 | `file-size-limits`    | Tamanho de arquivo e função em TypeScript                                |
 | `frontend-delivery`   | Recurso operado por pessoas é entregue com a tela, na mesma entrega; sem `paths:`, vale sempre |
+| `observability-delivery` | Recurso novo ou alterado é planejado e entregue com a observabilidade dele (log, medida, trace), na mesma entrega; sem `paths:`, vale sempre |
 | `login-required`      | Nenhum acesso ao painel sem login, e o painel só fala com os serviços pelo BFF; sem `paths:`, vale sempre |
 | `instruction-scope`   | O que o mantenedor define vale só no projeto, salvo pedido explícito de global; sem `paths:`, vale sempre |
 | `agent-orchestration` | Até 3 agentes, arquivos exclusivos, validação só por quem orquestra com o cache do Nx, espera sem `pgrep`, retorno em arquivo; sem `paths:`, vale sempre || `github-tracking`     | Todo trabalho nasce de uma issue no Project do GitHub, com a chave `GH-<n>` na branch e no PR; sem `paths:`, vale sempre |
