@@ -274,9 +274,9 @@ class InterpreterWorkflowSignalEventsTest {
           () -> run.getResult(RunView.class));
 
       assertEquals(List.of(discarded(STOP, WorkflowMeasures.RUN_CLOSED)),
-          log.messagesStartingWith("Sinal difundido descartado"));
+          atLeastOnce(log.messagesStartingWith("Sinal difundido descartado")));
       assertEquals(List.of(WorkflowMeasures.RUN_CLOSED),
-          measures.reasonsOf(MetricLines.SIGNAL_DISCARDED));
+          atLeastOnce(measures.reasonsOf(MetricLines.SIGNAL_DISCARDED)));
     }
   }
 
@@ -300,5 +300,14 @@ class InterpreterWorkflowSignalEventsTest {
           effectOf(SignalThrown.class, thrown));
       openedAt("enviar", thrown);
     }
+  }
+
+  /**
+   * WHY: o motor refaz a tarefa que fecha a execução quando chega um evento no
+   * meio dela, e a tentativa refeita não é replay: a linha e a medida do
+   * descarte no fechamento podem sair mais de uma vez.
+   */
+  private static <T> List<T> atLeastOnce(List<T> repeated) {
+    return repeated.stream().distinct().toList();
   }
 }

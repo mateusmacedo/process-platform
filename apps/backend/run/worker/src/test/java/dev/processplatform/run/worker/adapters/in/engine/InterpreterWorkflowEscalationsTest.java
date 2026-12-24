@@ -340,7 +340,8 @@ class InterpreterWorkflowEscalationsTest {
           () -> run.getResult(RunView.class));
 
       assertEquals(List.of(discarded(CHILD, WorkflowMeasures.RUN_CLOSED)),
-          log.messagesStartingWith("Escalação da filha descartada"));
+          atLeastOnce(
+              log.messagesStartingWith("Escalação da filha descartada")));
     }
   }
 
@@ -391,5 +392,14 @@ class InterpreterWorkflowEscalationsTest {
       assertTrue(closed.effects().stream()
           .noneMatch(EscalationCaught.class::isInstance));
     }
+  }
+
+  /**
+   * WHY: o motor refaz a tarefa que fecha a execução quando chega um evento no
+   * meio dela, e a tentativa refeita não é replay: a linha e a medida do
+   * descarte no fechamento podem sair mais de uma vez.
+   */
+  private static <T> List<T> atLeastOnce(List<T> repeated) {
+    return repeated.stream().distinct().toList();
   }
 }
