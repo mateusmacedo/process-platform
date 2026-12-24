@@ -37,6 +37,18 @@ dependencies {
 
 Os test fixtures têm os montadores de grafo (`TestGraphs`, `RunGraphs`), o condutor de execução (`RunDriver`), o falso da linguagem de expressão (`ScriptedExpressions`) e as duas atividades iniciais do catálogo com os blocos que as executam (`TestActivities`), que os testes do `process-core` e do `run` reaproveitam.
 
+## Conformidade BPMN 2.0
+
+A suíte em `src/test/java/dev/processplatform/process/graph/conformance` prova, no interpretador puro, requisitos de execução da especificação BPMN 2.0 (formal/2011-01-03). O índice dos requisitos é o `src/test/resources/conformance/requirements.tsv`, um por linha. O `ConformanceSuiteTest` roda cada caso como um teste dinâmico, com o identificador do requisito no nome, e o `ConformanceRegistryTest` confere que todo caso aponta para um identificador do índice e que nenhum identificador tem dois casos com o mesmo título.
+
+Para acrescentar um caso:
+
+1. Ache o identificador do requisito no índice.
+2. No grupo do assunto (`FlowCases`, `EventCases` e os demais `*Cases`), escreva um método com um só comportamento, com os montadores dos test fixtures, e registre-o no `all()` do grupo: `new ConformanceCase(id, título em PT-BR, Grupo::método)`. Grupo novo entra em `ConformanceCases.all()`.
+3. Requisito que a plataforma atende e que o interpretador sozinho não prova fica em `ConformanceCases.withoutCase()`, com o motivo.
+
+Quando a suíte roda, o relatório de cobertura sai em `build/reports/conformance/coverage.md`, na pasta da lib: quantos requisitos de cada parte têm caso e quantos não têm, a lista dos que têm e a dos registrados sem caso. Requisito sem caso não reprova a suíte. O arquivo só é escrito quando os testes de fato executam: um resultado reaproveitado do cache não o recria.
+
 ## Comandos
 
 ```bash
