@@ -157,16 +157,18 @@ function toNodeType(value: unknown): NodeType | null {
   const inputLimit = toInputLimit(value.inputLimit);
   const ports = listOf(value.ports ?? [], toNodePort);
   const fields = listOf(value.fields ?? [], toNodeField);
+  const eventDefinitionTypes = listOf(value.eventDefinitionTypes ?? [], text);
   if (
     !isFilledText(kind) ||
     !isFilledText(outputMode) ||
     inputLimit === undefined ||
     ports === null ||
-    fields === null
+    fields === null ||
+    eventDefinitionTypes === null
   ) {
     return null;
   }
-  return { kind, inputLimit, outputMode, ports, fields };
+  return { kind, inputLimit, outputMode, ports, fields, eventDefinitionTypes };
 }
 
 export function toNodeTypes(value: unknown): readonly NodeType[] | null {

@@ -1,7 +1,7 @@
 import type { NodeProps } from '@xyflow/react';
 
 import { BlockSymbol } from '../block-symbol';
-import { nodeNotation } from '../model/block-notation';
+import { nodeNotation } from '../model/node-notation';
 import type { ProcessNode } from '../process-graph';
 
 /** Anotação: nota livre no canvas, sem pontos de conexão, com o colchete da notação à esquerda. */

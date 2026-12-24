@@ -1,5 +1,6 @@
 import type { RunActivation, RunData } from '@/shared/api/run-contract';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
+import type { RunSignalSubscription } from '@/shared/api/run-signals-contract';
 import {
   type ActivityWait,
   activityWaitOf,
@@ -20,6 +21,8 @@ export interface WaitMarks {
   readonly timerDueAts: Map<string, string[]>;
   /** As esperas por sinal em curso. */
   readonly signalWaits: Map<string, SignalWait[]>;
+  /** Os sinais que cada etapa escuta, pela espera dela ou por uma borda. */
+  readonly signalSubscriptions: Map<string, RunSignalSubscription[]>;
   /** As esperas por intervenção em curso. */
   readonly incidentWaits: Map<string, IncidentWait[]>;
   /** As filhas esperadas. */
@@ -35,6 +38,7 @@ export function emptyWaitMarks(): WaitMarks {
   return {
     timerDueAts: new Map(),
     signalWaits: new Map(),
+    signalSubscriptions: new Map(),
     incidentWaits: new Map(),
     childWaits: new Map(),
     activityWaits: new Map(),
@@ -136,6 +140,16 @@ export function addWaitMarks({
   addIncidentWait({ marks, activation, incidents });
   addChildWait({ marks, activation, children });
   addActivityWait(marks, activation);
+}
+
+/** Leva o sinal escutado para a etapa que o escuta. */
+export function addSignalSubscription(
+  marks: WaitMarks,
+  subscription: RunSignalSubscription,
+) {
+  const subscriptions = marks.signalSubscriptions.get(subscription.step) ?? [];
+  subscriptions.push(subscription);
+  marks.signalSubscriptions.set(subscription.step, subscriptions);
 }
 
 /** Leva a compensação em curso para a etapa concluída que ela desfaz. */

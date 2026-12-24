@@ -9,6 +9,7 @@ function type(overrides: Partial<NodeType> & Pick<NodeType, 'kind'>): NodeType {
     outputMode: 'single',
     ports: [],
     fields: [],
+    eventDefinitionTypes: [],
     ...overrides,
   };
 }
@@ -61,6 +62,50 @@ describe('specsOfNodeTypes', () => {
     ]);
 
     expect(task?.output).toBe('single');
+  });
+
+  it('lê do serviço os eventos que o bloco lança', () => {
+    const [end] = specsOfNodeTypes([
+      type({
+        kind: 'end',
+        fields: [
+          { name: 'eventInputs', type: 'event-inputs', required: false },
+        ],
+        eventDefinitionTypes: ['signal', 'error'],
+      }),
+    ]);
+
+    expect(end?.event).toEqual({ role: 'throw', types: ['error', 'signal'] });
+  });
+
+  it('lê do serviço os eventos que o bloco captura', () => {
+    const [wait] = specsOfNodeTypes([
+      type({
+        kind: 'wait-event',
+        fields: [
+          { name: 'eventOutputs', type: 'event-outputs', required: false },
+        ],
+        eventDefinitionTypes: ['signal'],
+      }),
+    ]);
+
+    expect(wait?.event).toEqual({ role: 'catch', types: ['signal'] });
+  });
+
+  it.each([
+    ['não tem os dados do evento', [], ['signal']],
+    ['não aceita definição nenhuma', ['eventInputs'], []],
+    ['só aceita um tipo que o painel não conhece', ['eventInputs'], ['novo']],
+  ])('não oferece eventos no bloco que %s', (_, names, types) => {
+    const [end] = specsOfNodeTypes([
+      type({
+        kind: 'end',
+        fields: names.map((name) => ({ name, type: name, required: false })),
+        eventDefinitionTypes: types,
+      }),
+    ]);
+
+    expect(end?.event).toBeUndefined();
   });
 
   it('ignora o tipo que o painel não sabe desenhar', () => {

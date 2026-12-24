@@ -199,6 +199,40 @@ describe('runMarks', () => {
     expect(marks.details.get('review')?.signalWaits).toBeUndefined();
   });
 
+  it('leva à etapa os sinais que ela escuta, e ao subprocesso embutido os das bordas dele', () => {
+    const own = {
+      activationId: 'token-3',
+      step: 'review',
+      stepName: 'Analisar',
+      signalName: 'parada.geral',
+      exception: null,
+    };
+    const boundary = {
+      ...own,
+      signalName: null,
+      exception: { id: 'x-any', name: 'Aviso', interrupting: false },
+    };
+    const embedded = {
+      ...boundary,
+      activationId: 'token-1',
+      step: 'n-sub',
+      stepName: 'Separar pedido',
+    };
+    const run = fakeRun({
+      activations: [fakeSignalActivation({ step: 'review' })],
+      signalSubscriptions: [embedded, own, boundary],
+    });
+
+    const { details, states } = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(details.get('review')?.signalSubscriptions).toEqual([own, boundary]);
+    expect(details.get('n-sub')).toMatchObject({
+      name: 'Separar pedido',
+      signalSubscriptions: [embedded],
+    });
+    expect(states.get('n-sub')).toBeUndefined();
+  });
+
   it('leva ao detalhe da etapa a espera por intervenção, com o incidente lido dela', () => {
     const run = fakeRun({
       activations: [

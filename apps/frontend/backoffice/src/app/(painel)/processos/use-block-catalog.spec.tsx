@@ -2,8 +2,8 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 
 import { failed } from '@/shared/api/api-result';
 import { fakeProcessApi } from '@/shared/api/process-api-fake';
+import { panelNodeTypes } from './block-catalog-test-kit';
 import { useBlockCatalogReading } from './use-block-catalog';
-import { panelNodeTypes } from './workspace-test-kit';
 
 const WORKSPACE_ID = 'w-1';
 

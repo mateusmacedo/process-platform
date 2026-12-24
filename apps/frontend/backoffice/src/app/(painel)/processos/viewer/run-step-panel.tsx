@@ -130,6 +130,7 @@ export function RunStepPanel({
       <RunStepTimers dueAts={details?.timerDueAts ?? []} />
       <RunStepSignals
         waits={details?.signalWaits ?? []}
+        subscriptions={details?.signalSubscriptions ?? []}
         onRegister={onRegisterSignal}
       />
       <RunStepIncidents waits={details?.incidentWaits ?? []} />

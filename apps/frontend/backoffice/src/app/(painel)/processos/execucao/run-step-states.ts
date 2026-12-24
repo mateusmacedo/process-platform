@@ -14,6 +14,7 @@ import { type StepDetails, UNNAMED_STEP } from '../viewer/step-details';
 import { eventRecords } from './run-event-records';
 import {
   addCompensation,
+  addSignalSubscription,
   addWaitMarks,
   emptyWaitMarks,
   type WaitMarks,
@@ -106,6 +107,17 @@ function applyStepStates(draft: MarksDraft, stepStates: StepStates) {
   }
 }
 
+// WHY: o subprocesso embutido escuta pelas bordas sem estar entre as etapas em curso; sem o nome aqui, ele ficaria sem
+// detalhes no painel do bloco.
+function addSignalSubscriptions(draft: MarksDraft, run: RunData) {
+  for (const subscription of run.signalSubscriptions) {
+    addSignalSubscription(draft, subscription);
+    if (!draft.names.has(subscription.step)) {
+      draft.names.set(subscription.step, subscription.stepName);
+    }
+  }
+}
+
 interface NameStepsParams {
   readonly draft: MarksDraft;
   readonly steps: readonly DocumentStep[];
@@ -142,6 +154,7 @@ function detailsOf(draft: MarksDraft): ReadonlyMap<string, StepDetails> {
       openItems: draft.items.get(stepRef),
       timerDueAts: nearestFirst(draft.timerDueAts.get(stepRef)),
       signalWaits: draft.signalWaits.get(stepRef),
+      signalSubscriptions: draft.signalSubscriptions.get(stepRef),
       incidentWaits: draft.incidentWaits.get(stepRef),
       childWaits: draft.childWaits.get(stepRef),
       activityWaits: draft.activityWaits.get(stepRef),
@@ -203,6 +216,7 @@ export function runMarks({
       children,
     });
   }
+  addSignalSubscriptions(draft, run);
   nameMarkedSteps({ draft, steps });
   return {
     states: draft.states,

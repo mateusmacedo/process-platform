@@ -64,6 +64,8 @@ export interface NodeType {
   readonly outputMode: string;
   readonly ports: readonly NodePort[];
   readonly fields: readonly NodeField[];
+  /** Os tipos de definição de evento que o nó aceita; vazio no que não lança nem captura definição. */
+  readonly eventDefinitionTypes: readonly string[];
 }
 
 export type IssueSeverity = 'error' | 'warning';

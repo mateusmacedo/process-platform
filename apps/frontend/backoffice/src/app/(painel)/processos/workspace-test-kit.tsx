@@ -5,13 +5,12 @@ import {
   type FakeProcessSeed,
   fakeProcessApi,
 } from '@/shared/api/process-api-fake';
-import type { NodeType } from '@/shared/api/process-contract';
 import { ProcessProviders } from '@/shared/process/process-providers-test-kit';
 import type { WorkspaceDetailsReader } from '@/shared/process/workspace-directory';
 import type { ActiveProcessStore } from './active-process-store';
+import { panelNodeTypes } from './block-catalog-test-kit';
 import { payloadOfText, sampleDocument } from './document-payload';
-import { BLOCK_SPECS } from './model/block-specs';
-import type { Graph, InputLimit } from './model/blocks';
+import type { Graph } from './model/blocks';
 import { DOCUMENT_VERSION } from './model/document';
 import { serializeDocument } from './model/draft';
 import { sampleProcess } from './model/sample-process';
@@ -29,23 +28,6 @@ export const purchaseGraph: Graph = {
       : node,
   ),
 };
-
-const INPUT_LIMITS: Readonly<Record<InputLimit, number | null>> = {
-  none: 0,
-  one: 1,
-  many: null,
-};
-
-/** O catálogo de nós que o serviço devolve, com os mesmos tipos e limites que o painel conhece. */
-export function panelNodeTypes(): NodeType[] {
-  return BLOCK_SPECS.map((spec) => ({
-    kind: spec.kind,
-    inputLimit: INPUT_LIMITS[spec.input],
-    outputMode: spec.output,
-    ports: [],
-    fields: [],
-  }));
-}
 
 export function documentText(graph: Graph): string {
   return serializeDocument({ version: DOCUMENT_VERSION, lanes: [], graph });

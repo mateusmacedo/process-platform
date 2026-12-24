@@ -1,6 +1,6 @@
 import type { StepField } from '@/shared/process/fields';
 
-import type { EventDefinition } from './declarations';
+import type { EventCapability, EventDefinition } from './declarations';
 
 export type BlockKind =
   | 'start'
@@ -286,6 +286,8 @@ export interface BlockSpec {
   readonly category: BlockCategory;
   readonly input: InputLimit;
   readonly output: OutputMode;
+  /** Só no catálogo lido do serviço, e só nos blocos que lançam ou capturam definições de evento. */
+  readonly event?: EventCapability;
 }
 
 /** Id do ponto de entrada de todo bloco que aceita conexão. */

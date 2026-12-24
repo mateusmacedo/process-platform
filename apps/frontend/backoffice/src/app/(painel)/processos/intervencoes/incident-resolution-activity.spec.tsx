@@ -184,7 +184,7 @@ describe('IncidentResolutionDialog: efeito incerto', () => {
 describe('IncidentResolutionDialog: erros', () => {
   it('registra a falha do efeito incerto', async () => {
     const incident = fakeUncertainEffectIncident({
-      allowedResolutions: ['retry', 'confirm', 'fail'],
+      allowedResolutions: ['confirm', 'retry', 'fail'],
     });
     const { runs, onResolved, dialog } = await renderDialog(incident);
 

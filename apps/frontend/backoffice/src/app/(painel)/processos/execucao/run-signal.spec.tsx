@@ -101,6 +101,37 @@ describe('RunDiagram: etapa que espera um sinal', () => {
     ]);
   });
 
+  it('mostra no painel do bloco cada sinal que a etapa escuta', async () => {
+    const listening = {
+      ...SIGNAL_STEP,
+      activationId: 'token-3',
+      signalName: 'parada.geral',
+    };
+    await renderWaitingRun(
+      waitingRun({
+        signalSubscriptions: [
+          { ...listening, exception: null },
+          {
+            ...listening,
+            signalName: null,
+            exception: { id: 'x-any', name: 'Aviso', interrupting: false },
+          },
+        ],
+      }),
+    );
+
+    const section = await screen.findByRole('region', { name: 'Sinal' });
+
+    expect(
+      within(section).getByText('Aguarda o sinal "parada.geral".'),
+    ).toBeTruthy();
+    expect(
+      within(section).getByText(
+        'Aguarda qualquer sinal pela borda "Aviso", sem interromper a atividade.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('sem executions:manage, mostra a espera e não oferece o registro', async () => {
     await renderWaitingRun(waitingRun(), ['executions:read']);
 

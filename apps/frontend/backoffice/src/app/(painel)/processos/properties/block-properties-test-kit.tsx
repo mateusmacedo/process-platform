@@ -1,6 +1,8 @@
 import { render } from '@testing-library/react';
 import { type ActivityChoices, NO_ACTIVITY_CHOICES } from '../activity-choices';
 import { ActivityChoicesProvider } from '../activity-choices-context';
+import { BlockCatalogProvider } from '../block-catalog-context';
+import { SERVICE_BLOCK_CATALOG } from '../block-catalog-test-kit';
 import type { Graph } from '../model/blocks';
 import { LANE_WIDTH, type Lane } from '../model/document';
 import type { ProcessIssue } from '../model/issues';
@@ -39,15 +41,17 @@ export function renderBlock(params: RenderParams): PanelCommandsMock {
   ) as ProcessNode;
   const commands = panelCommandsMock();
   render(
-    <ActivityChoicesProvider value={choices}>
-      <BlockProperties
-        node={node}
-        graph={processGraph}
-        lanes={lanes}
-        issues={issues}
-        commands={commands}
-      />
-    </ActivityChoicesProvider>,
+    <BlockCatalogProvider value={SERVICE_BLOCK_CATALOG}>
+      <ActivityChoicesProvider value={choices}>
+        <BlockProperties
+          node={node}
+          graph={processGraph}
+          lanes={lanes}
+          issues={issues}
+          commands={commands}
+        />
+      </ActivityChoicesProvider>
+    </BlockCatalogProvider>,
   );
   return commands;
 }
