@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import org.jboss.logmanager.ExtHandler;
@@ -209,6 +210,10 @@ class DynamoInboundAcceptancesTest {
         () -> awaitResult(pending));
   }
 
+  /**
+   * WHY: fora do Quarkus o registrador não tem nível configurado, e a linha
+   * de nível INFO não chega ao coletor do teste sem o nível ligado aqui.
+   */
   private static List<ExtLogRecord> linesDuring(Runnable work) {
     List<ExtLogRecord> lines = new ArrayList<>();
     ExtHandler handler = new ExtHandler() {
@@ -220,11 +225,14 @@ class DynamoInboundAcceptancesTest {
       }
     };
     Logger logger = Logger.getLogger(DynamoInboundAcceptances.class.getName());
+    Level before = logger.getLevel();
+    logger.setLevel(Level.INFO);
     logger.addHandler(handler);
     try {
       work.run();
     } finally {
       logger.removeHandler(handler);
+      logger.setLevel(before);
     }
     return lines;
   }
