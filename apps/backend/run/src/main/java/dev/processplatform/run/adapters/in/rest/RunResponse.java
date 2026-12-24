@@ -15,6 +15,8 @@ import dev.processplatform.run.core.domain.model.IncidentId;
 import dev.processplatform.run.core.domain.model.Intervention;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunId;
+import dev.processplatform.run.core.domain.model.SignalListener;
+import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.TaskId;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -31,6 +33,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * workflow e nas execuções gravadas antes deles. {@code parentRunId} e
  * {@code parentActivationId}, a execução mãe e a ativação que iniciou a
  * filha (ADR 0043), são {@code null} na execução que não é filha.
+ * {@code signalSubscriptions} são os sinais que a execução escuta, vazia sem
+ * escuta e nas execuções gravadas antes dela.
  */
 public record RunResponse(String runId, String cardId, String boardId,
     String processId, int processVersion,
@@ -42,6 +46,7 @@ public record RunResponse(String runId, String cardId, String boardId,
     @Schema(enumeration = {"active", "paused", "cancelling",
         "closed"}) String lifecycle,
     List<RunActivation> activations,
+    List<RunSignalSubscription> signalSubscriptions,
     @Schema(nullable = true) RunStepStates stepStates,
     @Schema(nullable = true) Map<String, RunStepData> data,
     @Schema(nullable = true) RunPending pending,
@@ -115,6 +120,32 @@ public record RunResponse(String runId, String cardId, String boardId,
   public record RunItem(int index, Object value) {
   }
 
+  /**
+   * Um sinal que uma ativação escuta: a espera da própria etapa ou, com
+   * {@code exception}, a borda presa a ela; sem {@code signalName}, qualquer
+   * sinal.
+   *
+   * <p>
+   * NOTE: fica na execução, e não em {@link RunActivation}, porque o
+   * subprocesso embutido escuta pelas bordas e não é uma etapa em curso da
+   * leitura; {@code step} é o endereço da etapa no desenho nos dois casos.
+   */
+  public record RunSignalSubscription(String activationId, String step,
+      String stepName,
+      @Schema(nullable = true,
+          description = "O nome do sinal; nulo na captura de qualquer"
+              + " sinal") String signalName,
+      @Schema(nullable = true) RunStepException exception) {
+  }
+
+  /**
+   * A borda presa à etapa: o id do nó, o nome e se acioná-la interrompe a
+   * etapa.
+   */
+  public record RunStepException(String id, String name,
+      boolean interrupting) {
+  }
+
   /** O pedido de cancelar, pausar ou retomar que o motor ainda não cumpriu. */
   public record RunPending(
       @Schema(enumeration = {
@@ -146,7 +177,7 @@ public record RunResponse(String runId, String cardId, String boardId,
         run.binding().key(), run.binding().version(), run.milestones(),
         run.trigger().value(), run.startedBy().value(),
         run.startedAt().toString(), run.lifecycle().value(),
-        activationsOf(run),
+        activationsOf(run), signalSubscriptionsOf(run),
         run.steps().map(RunResponse::stepStatesOf).orElse(null),
         run.steps().map(RunResponse::dataOf).orElse(null),
         run.pending().map(RunResponse::pendingOf).orElse(null),
@@ -178,6 +209,21 @@ public record RunResponse(String runId, String cardId, String boardId,
           activation.activityTitle().orElse(null)));
     }
     return activations;
+  }
+
+  private static List<RunSignalSubscription> signalSubscriptionsOf(
+      ProcessRun run) {
+    List<RunSignalSubscription> subscriptions = new ArrayList<>();
+    for (SignalListener listener : run.listening().current()) {
+      SignalSubscription subscription = listener.subscription();
+      subscriptions.add(new RunSignalSubscription(subscription.token(),
+          subscription.step(), listener.stepName(), subscription.signal(),
+          listener.exception()
+              .map(exception -> new RunStepException(exception.id(),
+                  exception.name(), exception.interrupting()))
+              .orElse(null)));
+    }
+    return subscriptions;
   }
 
   private static RunStepStates stepStatesOf(StepStates steps) {
