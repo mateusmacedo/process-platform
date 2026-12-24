@@ -16,6 +16,7 @@ import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
 import dev.processplatform.process.graph.domain.model.EscalationDeclaration;
 import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
+import dev.processplatform.process.graph.domain.model.SignalDeclaration;
 
 /**
  * Escreve as definições do processo e as definições de evento por cima das que
@@ -55,6 +56,7 @@ final class DeclarationWriter {
           .add(eventDefinition(definition, events.get(definition.id())));
     }
     writeEscalations(written, declarations.escalations());
+    writeSignals(written, declarations.signals());
     return written;
   }
 
@@ -76,6 +78,22 @@ final class DeclarationWriter {
     }
   }
 
+  /**
+   * WHY: sem sinais, o membro não é criado, para o documento que não o trazia
+   * voltar igual.
+   */
+  private static void writeSignals(ObjectNode written,
+      List<SignalDeclaration> signals) {
+    Map<String, JsonNode> old = DocumentWriter.byId(written.get("signals"));
+    if (signals.isEmpty() && !written.has("signals")) {
+      return;
+    }
+    ArrayNode signalsWritten = written.putArray("signals");
+    for (SignalDeclaration signal : signals) {
+      signalsWritten.add(signal(signal, old.get(signal.id())));
+    }
+  }
+
   static ObjectNode eventDefinition(EventDefinition definition,
       JsonNode source) {
     ObjectNode written = DocumentWriter.copyOf(source);
@@ -86,6 +104,8 @@ final class DeclarationWriter {
         DocumentWriter.putOrRemove(written, "errorRef", error.errorRef());
       case EventDefinition.EscalationDefinition escalation -> DocumentWriter
           .putOrRemove(written, "escalationRef", escalation.escalationRef());
+      case EventDefinition.SignalDefinition signal -> DocumentWriter
+          .putOrRemove(written, "signalRef", signal.signalRef());
     }
     baseElement(written, definition);
     return written;
@@ -157,6 +177,16 @@ final class DeclarationWriter {
     DocumentWriter.putOrRemove(written, "errorCode", error.errorCode());
     DocumentWriter.putOrRemove(written, "structureRef", error.structureRef());
     baseElement(written, error);
+    return written;
+  }
+
+  private static ObjectNode signal(SignalDeclaration signal,
+      JsonNode source) {
+    ObjectNode written = DocumentWriter.copyOf(source);
+    written.put("id", signal.id());
+    written.put("name", signal.name());
+    DocumentWriter.putOrRemove(written, "structureRef", signal.structureRef());
+    baseElement(written, signal);
     return written;
   }
 
