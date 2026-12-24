@@ -63,19 +63,24 @@ final class RunParts {
   }
 
   /**
-   * NOTE: {@code milestone} só existe na espera por vaga vencida,
-   * {@code form}, no incidente de uma tarefa, {@code resolution}, no
-   * incidente resolvido, e {@code detail}, no incidente da atividade.
+   * NOTE: {@code milestone} só existe na vaga vencida, {@code form}, na
+   * tarefa, {@code resolution}, no resolvido, {@code detail}, na atividade e
+   * no erro sem captura, e {@code acceptsFailure}, no efeito incerto que pode
+   * virar falha.
    */
   record IncidentEntry(String id, String activationId, String step,
       String stepName, String cause, String state, String openedAt,
       @JsonInclude(JsonInclude.Include.NON_NULL) String milestone,
       @JsonInclude(JsonInclude.Include.NON_NULL) FormEntry form,
       @JsonInclude(JsonInclude.Include.NON_NULL) ResolutionEntry resolution,
-      @JsonInclude(JsonInclude.Include.NON_NULL) DetailEntry detail) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) DetailEntry detail,
+      @JsonInclude(JsonInclude.Include.NON_NULL) Boolean acceptsFailure) {
   }
 
-  /** NOTE: {@code code} falta no efeito incerto informado sem código. */
+  /**
+   * NOTE: {@code code} falta no efeito incerto e no erro informados sem
+   * código.
+   */
   record DetailEntry(
       @JsonInclude(JsonInclude.Include.NON_NULL) String code,
       String message) {
@@ -233,7 +238,8 @@ final class RunParts {
         incident.form().map(RunParts::formEntry).orElse(null),
         incident.resolution().map(RunParts::resolutionEntry).orElse(null),
         incident.detail().map(detail -> new DetailEntry(
-            detail.code().orElse(null), detail.message())).orElse(null));
+            detail.code().orElse(null), detail.message())).orElse(null),
+        incident.acceptsFailure() ? Boolean.TRUE : null);
   }
 
   private static Incident incidentOf(IncidentEntry entry) {
@@ -250,7 +256,8 @@ final class RunParts {
         Optional.ofNullable(entry.resolution()).map(RunParts::resolutionOf),
         Optional.ofNullable(entry.detail())
             .map(detail -> new Incident.Detail(
-                Optional.ofNullable(detail.code()), detail.message())));
+                Optional.ofNullable(detail.code()), detail.message())),
+        Boolean.TRUE.equals(entry.acceptsFailure()));
   }
 
   private static FormEntry formEntry(TaskForm form) {
