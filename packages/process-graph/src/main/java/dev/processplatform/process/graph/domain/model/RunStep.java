@@ -28,7 +28,8 @@ import java.util.Set;
 public record RunStep(Node node, String key, String role, List<Exit> exits,
     List<Boundary> boundaries, List<StepField> fields,
     List<Mapping> dataInputs, List<Mapping> dataOutputs, RunLevel inner,
-    List<String> innerLoops, CalledProcess child) {
+    List<String> innerLoops, CalledProcess child, List<Thrown> thrown,
+    List<ThrownEscalation> escalations) {
 
   /** Como uma etapa que pede ação é resolvida. */
   public enum Resolution {
@@ -69,11 +70,22 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     dataInputs = List.copyOf(dataInputs);
     dataOutputs = List.copyOf(dataOutputs);
     innerLoops = List.copyOf(innerLoops);
+    thrown = List.copyOf(thrown);
+    escalations = List.copyOf(escalations);
+  }
+
+  /** A etapa que não lança escalação. */
+  public RunStep(Node node, String key, String role, List<Exit> exits,
+      List<Boundary> boundaries, List<StepField> fields,
+      List<Mapping> dataInputs, List<Mapping> dataOutputs, RunLevel inner,
+      List<String> innerLoops, CalledProcess child, List<Thrown> thrown) {
+    this(node, key, role, exits, boundaries, fields, dataInputs, dataOutputs,
+        inner, innerLoops, child, thrown, List.of());
   }
 
   RunStep withInnerLoops(List<String> loops) {
     return new RunStep(node, key, role, exits, boundaries, fields, dataInputs,
-        dataOutputs, inner, loops, child);
+        dataOutputs, inner, loops, child, thrown, escalations);
   }
 
   public String id() {
@@ -461,10 +473,13 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
   /**
    * Um evento de exceção preso à etapa: um desvio que só vale enquanto ela
    * está ativa. {@code trigger} é {@code error} ou {@code timeout}, e
-   * {@code timeout} só existe no gatilho por tempo, quando é válido.
+   * {@code timeout} só existe no gatilho por tempo, quando é válido;
+   * {@code catches} são os erros e {@code escalationCatches} as escalações que
+   * ela captura, nas semânticas que os lançam.
    */
   public record Boundary(String id, String name, String trigger,
-      boolean interrupting, Duration timeout, String target) implements Way {
+      boolean interrupting, Duration timeout, String target,
+      List<Catch> catches, List<Catch> escalationCatches) implements Way {
 
     public static final String TIMEOUT_TRIGGER = "timeout";
 
@@ -472,10 +487,84 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
       Objects.requireNonNull(id, "id");
       Objects.requireNonNull(name, "name");
       Objects.requireNonNull(trigger, "trigger");
+      catches = List.copyOf(catches);
+      escalationCatches = List.copyOf(escalationCatches);
+    }
+
+    /** A exceção que não captura escalação. */
+    public Boundary(String id, String name, String trigger,
+        boolean interrupting, Duration timeout, String target,
+        List<Catch> catches) {
+      this(id, name, trigger, interrupting, timeout, target, catches,
+          List.of());
+    }
+
+    /** A exceção que não captura erro. */
+    public Boundary(String id, String name, String trigger,
+        boolean interrupting, Duration timeout, String target) {
+      this(id, name, trigger, interrupting, timeout, target, List.of());
     }
 
     public boolean byTime() {
       return TIMEOUT_TRIGGER.equals(trigger);
+    }
+
+    /**
+     * A borda com definição de erro ou de escalação, que só o lançamento
+     * aciona: ninguém a aciona à mão.
+     */
+    public boolean thrownOnly() {
+      return !escalationCatches.isEmpty() || catches.stream()
+          .anyMatch(caught -> caught.definitionId() != null);
+    }
+  }
+
+  /**
+   * Um erro ou uma escalação que a borda captura. Sem {@code code}, qualquer
+   * um; sem
+   * {@code definitionId}, é a exceção de erro sem definição, que também pode
+   * ser acionada à mão; sem {@code key}, a carga não é guardada.
+   */
+  public record Catch(String definitionId, String code, String key,
+      List<ActivityField> payload) {
+
+    public Catch {
+      payload = List.copyOf(payload);
+    }
+
+    /** A captura que pega qualquer erro, sem definição. */
+    static Catch any() {
+      return new Catch(null, null, null, List.of());
+    }
+  }
+
+  /**
+   * Um erro que o fim lança: o código e o nome do Error, os campos da
+   * estrutura dele e a expressão de cada um.
+   */
+  public record Thrown(String definitionId, String errorCode, String errorName,
+      List<ActivityField> payload, List<Mapping> mappings) {
+
+    public Thrown {
+      Objects.requireNonNull(definitionId, "definitionId");
+      Objects.requireNonNull(errorName, "errorName");
+      payload = List.copyOf(payload);
+      mappings = List.copyOf(mappings);
+    }
+  }
+
+  /**
+   * Uma escalação que o fim ou o evento intermediário lança: o código e o nome
+   * da Escalation, os campos da estrutura dela e a expressão de cada um.
+   */
+  public record ThrownEscalation(String definitionId, String code, String name,
+      List<ActivityField> payload, List<Mapping> mappings) {
+
+    public ThrownEscalation {
+      Objects.requireNonNull(definitionId, "definitionId");
+      Objects.requireNonNull(name, "name");
+      payload = List.copyOf(payload);
+      mappings = List.copyOf(mappings);
     }
   }
 

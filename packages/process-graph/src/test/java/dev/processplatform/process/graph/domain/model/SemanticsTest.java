@@ -31,11 +31,18 @@ class SemanticsTest {
 
   @Test
   void theActivityBlocksRunTheCatalogFromTheThirdSemanticsOn() {
-    assertEquals(new Semantics(3), Semantics.CURRENT);
     assertFalse(Semantics.FIRST.runsCatalogActivities());
     assertFalse(new Semantics(2).runsCatalogActivities());
     assertTrue(Semantics.CURRENT.runsCatalogActivities());
     assertTrue(new Semantics(2).subprocessRunsAsChild());
+  }
+
+  @Test
+  void theErrorEventsRunFromTheFourthSemanticsOn() {
+    assertEquals(new Semantics(4), Semantics.CURRENT);
+    assertFalse(Semantics.FIRST.runsErrorEvents());
+    assertFalse(new Semantics(3).runsErrorEvents());
+    assertTrue(Semantics.CURRENT.runsErrorEvents());
   }
 
   @Test

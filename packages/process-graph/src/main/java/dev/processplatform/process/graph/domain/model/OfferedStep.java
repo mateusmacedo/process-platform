@@ -51,8 +51,47 @@ public record OfferedStep(String nodeId, String key, String name,
         steps.add(new OfferedStep(node.id(), key, node.name(),
             offeredData(node, results)));
       }
+      if (semantics.runsErrorEvents()) {
+        steps.addAll(capturedData(node, graph.declarations()));
+      }
     }
     return steps;
+  }
+
+  /**
+   * O que um evento de captura entrega: um bloco por saída declarada, com os
+   * campos da estrutura capturada.
+   */
+  private static List<OfferedStep> capturedData(Node node,
+      Declarations declarations) {
+    List<OfferedStep> captured = new ArrayList<>();
+    List<EventDefinition> definitions = EventDefinitions.of(node,
+        declarations);
+    for (EventOutput output : node.data().eventOutputs()) {
+      String key = Names.trim(output.key());
+      if (!DataKeys.isDataKey(key)) {
+        continue;
+      }
+      for (EventDefinition definition : definitions) {
+        if (definition.id().equals(output.definitionId())) {
+          captured.add(new OfferedStep(node.id(), key, node.name(),
+              propertyNames(declarations, definition)));
+          break;
+        }
+      }
+    }
+    return captured;
+  }
+
+  private static List<String> propertyNames(Declarations declarations,
+      EventDefinition definition) {
+    List<String> names = new ArrayList<>();
+    declarations.structureOf(definition).ifPresent(item -> {
+      for (ActivityField field : item.properties()) {
+        names.add(field.name());
+      }
+    });
+    return names;
   }
 
   public boolean offers(String dataKey) {
@@ -62,10 +101,11 @@ public record OfferedStep(String nodeId, String key, String name,
   /**
    * A chave de cada nó com chave, pelo id: a escrita, quando serve, ou a
    * sugerida pelo título; a repetida ganha um número, na ordem do desenho.
+   * As chaves escritas nas saídas dos eventos de captura ficam reservadas.
    */
   private static Map<String, String> stepKeys(Graph graph) {
     Map<String, String> keys = new LinkedHashMap<>();
-    Set<String> taken = new HashSet<>();
+    Set<String> taken = capturedKeys(graph);
     for (Node node : graph.nodes()) {
       if (!node.type().hasDataKey()) {
         continue;
@@ -77,6 +117,19 @@ public record OfferedStep(String nodeId, String key, String name,
       String key = DataKeys.unique(base, taken);
       taken.add(key);
       keys.put(node.id(), key);
+    }
+    return keys;
+  }
+
+  private static Set<String> capturedKeys(Graph graph) {
+    Set<String> keys = new HashSet<>();
+    for (Node node : graph.nodes()) {
+      for (EventOutput output : node.data().eventOutputs()) {
+        String key = Names.trim(output.key());
+        if (DataKeys.isDataKey(key)) {
+          keys.add(key);
+        }
+      }
     }
     return keys;
   }

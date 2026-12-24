@@ -65,6 +65,15 @@ final class RunSettle {
   private static void arrive(RunFlow flow, RunPlace place) {
     RunStep step = place.step();
     flow.reachMilestone(place);
+    boolean interrupted = !step.escalations().isEmpty() && RunEscalations
+        .throwAt(flow, place, !step.thrown().isEmpty());
+    if (!step.thrown().isEmpty()) {
+      RunErrors.throwAtEnd(flow, place);
+      return;
+    }
+    if (interrupted) {
+      return;
+    }
     if (step.kind() == NodeKind.END) {
       RunStep.Outcome outcome = step.outcome();
       flow.endPath(place,

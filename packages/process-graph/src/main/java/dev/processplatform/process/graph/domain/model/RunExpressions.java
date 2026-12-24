@@ -57,10 +57,40 @@ final class RunExpressions {
       if (stepData != null) {
         steps.put(step.dataKey(), stepData.offered());
       }
+      for (RunStep.Boundary boundary : step.boundaries()) {
+        addCaptured(steps, boundary,
+            data.get(RunRefs.of(scope, boundary.id())));
+      }
     }
     RunStepData owner = scope == null ? null : data.get(scope);
     Map<String, Object> input = owner == null ? Map.of() : owner.inputs();
     return new Scope(steps, input);
+  }
+
+  /**
+   * O que a borda capturou, guardado como {@code <chave>.<campo>}, lido como
+   * {@code etapas.<chave>.<campo>}.
+   */
+  private static void addCaptured(Map<String, Map<String, Object>> steps,
+      RunStep.Boundary boundary, RunStepData captured) {
+    if (captured == null) {
+      return;
+    }
+    for (RunStep.Catch caught : boundary.catches()) {
+      if (caught.key() == null) {
+        continue;
+      }
+      String prefix = caught.key() + ".";
+      Map<String, Object> values = new LinkedHashMap<>();
+      captured.values().forEach((name, value) -> {
+        if (name.startsWith(prefix)) {
+          values.put(name.substring(prefix.length()), value);
+        }
+      });
+      if (!values.isEmpty()) {
+        steps.put(caught.key(), values);
+      }
+    }
   }
 
   /** Uma condição: só verdadeiro ou falso servem de resultado. */

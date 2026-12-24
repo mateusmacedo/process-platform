@@ -19,9 +19,16 @@ final class RunActions {
   private RunActions() {
   }
 
-  /** Conclui a etapa e segue pela primeira saída. */
+  /**
+   * Conclui a etapa e segue pela primeira saída; na ficha falha, confirma o
+   * erro sem captura.
+   */
   static InterpreterResult complete(RunTarget target,
       Map<String, Object> values, String note, RunEffect.ResolvedBy by) {
+    boolean failed = target.token().state() == RunToken.State.FAILED;
+    if (failed && by == RunEffect.ResolvedBy.PERSON) {
+      return RunErrors.confirm(target, cleanText(note));
+    }
     RunRefusal refusal = resolutionRefusal(target,
         RunStep.Resolution.COMPLETE);
     if (refusal != null) {
@@ -48,10 +55,11 @@ final class RunActions {
   /**
    * A execução filha da etapa terminou (ADR 0043): as saídas declaradas são
    * calculadas com o que as expressões da filha leem, e a etapa segue pela
-   * primeira saída.
+   * primeira saída. Com {@code error}, a filha terminou com um erro sem
+   * captura, que sobe por esta etapa.
    */
   static InterpreterResult childFinished(RunTarget target,
-      Map<String, Map<String, Object>> offered) {
+      Map<String, Map<String, Object>> offered, RunError error) {
     boolean pending = target.token().state() == RunToken.State.PENDING;
     if (!pending || !target.step().runsAsChild()) {
       return refused(RunRefusal.NOT_ACTIONABLE);
@@ -61,6 +69,10 @@ final class RunActions {
     RunPlace place = target.place();
     String finished = target.token().id();
     flow.removeTokens(item -> item.id().equals(finished));
+    if (error != null) {
+      RunErrors.childFailed(flow, place, error);
+      return RunSettle.conclude(flow);
+    }
     RunRules.leaveChild(flow, place, offered);
     flow.depart(place, place.step().firstExit());
     return RunSettle.conclude(flow);
@@ -202,14 +214,19 @@ final class RunActions {
    */
   static InterpreterResult raise(RunTarget target, String boundaryId,
       String note) {
-    boolean waiting = target.token().state() == RunToken.State.WAITING;
-    if (waiting || target.step().runsAsChild()) {
+    RunToken.State state = target.token().state();
+    boolean idle = state == RunToken.State.WAITING
+        || state == RunToken.State.FAILED;
+    if (idle || target.step().runsAsChild()) {
       return refused(RunRefusal.NOT_ACTIONABLE);
     }
     RunStep step = target.step();
     RunStep.Boundary boundary = step.boundary(boundaryId);
     if (boundary == null) {
       return refused(RunRefusal.UNKNOWN_EVENT);
+    }
+    if (boundary.thrownOnly()) {
+      return refused(RunRefusal.THROWN_ONLY);
     }
     RunEffect effect = new RunEffect.ExceptionRaised(target.place().ref(),
         step.name(), boundary.id(), boundary.name(), boundary.interrupting(),

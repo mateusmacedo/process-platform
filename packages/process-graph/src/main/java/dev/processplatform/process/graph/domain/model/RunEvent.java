@@ -68,6 +68,21 @@ public sealed interface RunEvent {
   }
 
   /**
+   * A atividade falhou de vez: sem mais tentativas, ou registrada como falha
+   * por uma pessoa. {@code code} é o {@code errorCode} do erro que a falha
+   * vira, e {@code values}, o que o conector informou.
+   */
+  record ActivityFailed(String step, String token, String code,
+      Map<String, Object> values) implements RunEvent {
+
+    public ActivityFailed {
+      Objects.requireNonNull(step, "step");
+      Objects.requireNonNull(code, "code");
+      values = copy(values);
+    }
+  }
+
+  /**
    * Um prazo da etapa venceu: o do temporizador, o da espera por evento ou o
    * de uma exceção por tempo; {@code exception} escolhe a exceção e pode
    * faltar.
@@ -117,16 +132,41 @@ public sealed interface RunEvent {
   /**
    * A execução filha da etapa terminou (ADR 0043): {@code offered} é o que as
    * expressões dela leem, pela chave do bloco ({@code etapas.<chave>.<dado>}),
-   * de onde saem as saídas declaradas no subprocesso.
+   * de onde saem as saídas declaradas no subprocesso. {@code error} é o erro
+   * sem captura que a encerrou, ou {@code null} quando ela terminou sem erro.
    */
   record ChildFinished(String step, String token,
-      Map<String, Map<String, Object>> offered) implements RunEvent {
+      Map<String, Map<String, Object>> offered, RunError error)
+      implements
+        RunEvent {
 
     public ChildFinished {
       Objects.requireNonNull(step, "step");
       offered = offered == null
           ? Map.of()
           : Collections.unmodifiableMap(new LinkedHashMap<>(offered));
+    }
+
+    /** A filha que terminou sem erro. */
+    public ChildFinished(String step, String token,
+        Map<String, Map<String, Object>> offered) {
+      this(step, token, offered, null);
+    }
+  }
+
+  /**
+   * A execução filha da etapa lançou uma escalação que ela não captura (o
+   * efeito {@link RunEffect.EscalationPropagated} dela). Vale enquanto a etapa
+   * espera a filha: quem executa aplica na ordem dos lançamentos, antes do
+   * {@link ChildFinished}.
+   */
+  record ChildEscalated(String step, String token, RunEscalation escalation)
+      implements
+        RunEvent {
+
+    public ChildEscalated {
+      Objects.requireNonNull(step, "step");
+      Objects.requireNonNull(escalation, "escalation");
     }
   }
 

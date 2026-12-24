@@ -174,6 +174,11 @@ final class RunFieldValues {
     return DATE_ONLY.matcher(text).matches();
   }
 
+  /** {@code AAAA-MM-DD} de um dia que existe no calendário. */
+  static boolean isRealDate(String text) {
+    return calendarDate(text) != null;
+  }
+
   static Reading read(StepField field, Map<String, Object> values) {
     boolean present = values.containsKey(field.id());
     Object value = values.get(field.id());

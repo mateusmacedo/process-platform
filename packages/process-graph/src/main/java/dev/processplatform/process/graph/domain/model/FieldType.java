@@ -29,7 +29,12 @@ public enum FieldType {
   DATA_MAPPINGS("data-mappings", List.class, DataMapping.class),
   GRAPH("graph", Graph.class, null),
   CALLED_PROCESS("called-process", CalledProcess.class, null),
-  ASSIGNEE("assignee", Assignee.class, null);
+  ASSIGNEE("assignee", Assignee.class, null),
+  EVENT_DEFINITIONS("event-definitions", List.class, EventDefinition.class),
+  EVENT_DEFINITION_REFERENCES("event-definition-references", List.class,
+      String.class),
+  EVENT_INPUTS("event-inputs", List.class, EventInput.class),
+  EVENT_OUTPUTS("event-outputs", List.class, EventOutput.class);
 
   private final String value;
   private final Class<?> valueType;

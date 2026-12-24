@@ -15,7 +15,7 @@ Os mesmos da rule `services-java` de `apps/backend`, sob `dev.processplatform.pr
 
 ## Atividades do catálogo (semântica 3)
 
-A partir da semântica 3 (`Semantics.CURRENT`), a tarefa automatizada e o envio de mensagem executam uma atividade do catálogo no worker de atividades, em vez de abrir uma etapa para uma pessoa; a versão publicada antes guarda a semântica dela, e as etapas continuam concluídas por pessoa ([ADR 0044](../../docs/adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)). A lib não lê arquivo nem esquema: quem a usa traduz `packages/contracts/activities` para a porta `ActivityTypes` (`find(ActivityRef)`, `none()` e `of(...)`, que recusa versão repetida), e prazo, heartbeat e tentativa ficam fora dela, com o `run-worker`.
+A partir da semântica 3, a tarefa automatizada e o envio de mensagem executam uma atividade do catálogo no worker de atividades, em vez de abrir uma etapa para uma pessoa; a versão publicada antes guarda a semântica dela, e as etapas continuam concluídas por pessoa ([ADR 0044](../../docs/adr/0044-atividades-automaticas-e-conectores-no-worker-go.md)). A lib não lê arquivo nem esquema: quem a usa traduz `packages/contracts/activities` para a porta `ActivityTypes` (`find(ActivityRef)`, `none()` e `of(...)`, que recusa versão repetida), e prazo, heartbeat e tentativa ficam fora dela, com o `run-worker`.
 
 - **Catálogo de nós, versão 5**: os dois tipos ganham `activityType` (`<nome>.v<versão>`), `connectionId` e `inputMappings`, uma expressão por campo da entrada (`{ id, key, expression }`, o mesmo formato dos dados de entrada do subprocesso). `fields` continua opcional nos dois, porque as versões das semânticas 1 e 2 ainda abrem o formulário.
 - **`ActivityBlocks.runsActivity(node, semantics)`**: a regra única de quem executa a atividade (semântica 3, tipo `automated-task` ou `send-message` e `activityType` preenchido). O desvio do workflow, os campos do resultado e as ações `reopen` e `skip` da etapa usam o mesmo predicado, para não divergirem.
@@ -23,6 +23,27 @@ A partir da semântica 3 (`Semantics.CURRENT`), a tarefa automatizada e o envio 
 - **`ActivityBlocks.inputOf(plan, state, ref, expressions)`**: calcula a entrada da atividade de uma etapa (`ActivityInput`: `values` pelo nome do campo, e `problems` com o campo e o motivo do que não se calcula). A expressão em branco não entra, e o endereço que não é de um bloco de atividade dá `ActivityInput.EMPTY`.
 - **`ActivityRules.of(level, activities)`**: as regras que a validação e a publicação conferem no bloco (atividade escrita, no catálogo e, no envio de mensagem, de mensagem; conexão escrita; um campo obrigatório da entrada sem expressão; campo que a atividade não tem; campo repetido). Devolve `ActivityProblem`, com o código, o bloco, o campo da entrada em `itemId` e o campo do bloco em `field`; o serviço o traduz para o problema dele.
 - **`ActivityRules.connectionUses(graph, activities)`**: as conexões que os blocos usam, também nos canvas internos, em `ConnectionUse`. Quem tem as conexões do workspace chama `use.check(tipoNoWorkspace)` para conferir a existência e o tipo, e a mesma lista dá o índice de uso gravado na publicação.
+
+## Erros (semântica 4)
+
+A partir da semântica 4 (`Semantics.CURRENT`), o Error do BPMN 2.0 é declarado, lançado e capturado; a versão publicada antes guarda a semântica dela, e o Fim e a borda se comportam como antes ([ADR 0043](../../docs/adr/0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)).
+
+- **Declarações** (`Declarations`, no `Graph`): `ItemDeclaration` (a estrutura da carga, com os campos de `ActivityField`), `ErrorDeclaration` (nome, `errorCode` e `structureRef`) e `EventDefinition` (a definição contida no nó ou referida por id).
+- **Nós**: o Fim lança as definições de erro dele, na ordem; a borda com gatilho `error` que interrompe captura os erros das definições dela ou, sem definição, qualquer um. Os dados lançados são uma expressão por campo (`eventInputs`), e a carga capturada fica na chave de `eventOutputs`, lida em `etapas.<chave>.<campo>`.
+- **Propagação**: o erro sobe do escopo mais interno para o de fora e, no mesmo escopo, o código igual vale antes da captura sem código. A captura interrompe a atividade inteira, inclusive o subprocesso e os itens do "para cada", e segue pela borda (`ErrorThrown` e `ErrorCaught`).
+- **Falha de atividade**: `RunEvent.ActivityFailed` lança o erro com o código recebido; sem captura, o estado não muda (`ErrorUnresolved`), e quem executa abre o incidente.
+- **Sem captura**: a ficha fica `FAILED` no lugar do lançamento até uma pessoa confirmar (`RunEvent.Complete`), o que encerra o caminho. Na execução filha (`RunLevel.asCalled()`), a execução termina e o erro sobe (`ErrorPropagated`, e depois `ChildFinished` com o `RunError`).
+- A borda com definição de erro não se aciona à mão: a recusa é `thrown-only`.
+
+## Escalações (semântica 4)
+
+A Escalation do BPMN 2.0 entra na mesma semântica: sinaliza uma situação sem parar o caminho que a lançou.
+
+- **Declarações**: `EscalationDeclaration` (nome, `escalationCode` e `structureRef`) e `EventDefinition.EscalationDefinition`.
+- **Nós**: o Fim e o evento "Lançar evento" (`throw-event`) lançam as definições de escalação, na ordem; a borda com gatilho `error` captura as das definições dela, interrompendo ou não.
+- **Captura**: do escopo mais interno para o de fora, o código igual antes da captura sem código. As capturas que não interrompem abrem um caminho a mais; a que interrompe tira a atividade. No mesmo Fim com erro, o erro prevalece sobre a captura que interromperia.
+- **Sem captura**: fica registrada (`EscalationUnresolved`) e o caminho segue. Na execução filha, sai `EscalationPropagated` no momento do lançamento, e quem executa a entrega à etapa que chamou com `RunEvent.ChildEscalated`.
+- A borda com definição de escalação não se aciona à mão: a recusa é `thrown-only`.
 
 ## Uso
 
@@ -35,7 +56,7 @@ dependencies {
 }
 ```
 
-Os test fixtures têm os montadores de grafo (`TestGraphs`, `RunGraphs`), o condutor de execução (`RunDriver`), o falso da linguagem de expressão (`ScriptedExpressions`) e as duas atividades iniciais do catálogo com os blocos que as executam (`TestActivities`), que os testes do `process-core` e do `run` reaproveitam.
+Os test fixtures têm os montadores de grafo (`TestGraphs`, `RunGraphs`), o condutor de execução (`RunDriver`), o falso da linguagem de expressão (`ScriptedExpressions`), os erros declarados com o Fim que os lança e a borda que os captura (`ErrorGraphs`) e as duas atividades iniciais do catálogo com os blocos que as executam (`TestActivities`), que os testes do `process-core` e do `run` reaproveitam.
 
 ## Conformidade BPMN 2.0
 

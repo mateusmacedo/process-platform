@@ -16,7 +16,12 @@ public record RunToken(String id, String ref, State state) {
     /** Espera, numa junção, os outros caminhos chegarem. */
     WAITING,
     /** Marca o subprocesso em andamento; só recebe exceção. */
-    SCOPE
+    SCOPE,
+    /**
+     * Parou num fim cujo erro nenhuma borda capturou; uma pessoa confirma o
+     * fim do caminho.
+     */
+    FAILED
   }
 
   public RunToken {

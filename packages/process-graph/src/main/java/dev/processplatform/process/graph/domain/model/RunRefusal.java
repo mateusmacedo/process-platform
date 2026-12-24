@@ -43,6 +43,8 @@ public record RunRefusal(String code, String message) {
       "unknown-event", "Esta exceção não existe nesta etapa.");
   public static final RunRefusal NOT_BY_TIME = new RunRefusal(
       "unknown-event", "Esta exceção não vence por tempo.");
+  public static final RunRefusal THROWN_ONLY = new RunRefusal("thrown-only",
+      "Esta exceção só é acionada quando o erro dela é lançado.");
   public static final RunRefusal RESUME_KIND = new RunRefusal("resume-kind",
       "Só tarefa humana, aprovação, espera por evento e temporizador aceitam "
           + "receber uma execução migrada.");

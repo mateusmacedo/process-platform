@@ -217,7 +217,7 @@ public final class RunRules {
     return new Mapped(values, problems);
   }
 
-  private static void notice(RunFlow flow, RunPlace place, String code,
+  static void notice(RunFlow flow, RunPlace place, String code,
       String summary, List<String> problems) {
     if (problems.isEmpty()) {
       return;
