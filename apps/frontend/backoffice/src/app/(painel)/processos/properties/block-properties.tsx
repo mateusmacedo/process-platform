@@ -5,6 +5,7 @@ import { isDataKey } from '@/shared/process/data-keys';
 
 import { activityResultOf } from '../activity-choices';
 import { useActivityChoicesContext } from '../activity-choices-context';
+import { nodeNotation, notationCaption } from '../model/block-notation';
 import {
   hasBranches,
   hasStepFields,
@@ -114,6 +115,7 @@ export function BlockProperties({
     <>
       <p className="small text-body-secondary">
         <span className="fw-semibold">{spec.label}</span>: {spec.hint}
+        <span className="d-block">{notationCaption(nodeNotation(node))}</span>
       </p>
       {kind === 'annotation' ? (
         <CFormTextarea

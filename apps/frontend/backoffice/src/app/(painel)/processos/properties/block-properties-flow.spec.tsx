@@ -247,3 +247,37 @@ describe('BlockProperties nos campos que dependem do modo', () => {
     ).toBe('30');
   });
 });
+
+describe('BlockProperties: legenda da notação', () => {
+  it.each([
+    ['o Início manual', 'start', {}, 'BPMN: Evento de início'],
+    [
+      'o Início por mensagem',
+      'start',
+      { trigger: 'message' },
+      'BPMN: Evento de início por mensagem',
+    ],
+    [
+      'a exceção por erro que não interrompe',
+      'exception',
+      { interrupting: false },
+      'Próprio da plataforma; no BPMN, o mais próximo é Evento de borda de erro',
+    ],
+    [
+      'o Laço',
+      'loop',
+      {},
+      'Próprio da plataforma; no BPMN, o mais próximo é Atividade em laço',
+    ],
+  ] as const)(
+    'mostra o nome em BPMN conforme o bloco: %s',
+    (_name, type, data, caption) => {
+      renderBlock({
+        graph: { nodes: [block({ id: 'n', type, data })], edges: [] },
+        nodeId: 'n',
+      });
+
+      expect(screen.getByText(caption)).toBeTruthy();
+    },
+  );
+});
