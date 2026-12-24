@@ -8,6 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -21,14 +25,21 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.task.core.TaskError;
+import dev.processplatform.task.core.domain.model.Authorship;
+import dev.processplatform.task.core.domain.model.GroupId;
+import dev.processplatform.task.core.domain.model.GroupKind;
+import dev.processplatform.task.core.domain.model.GroupRef;
 import dev.processplatform.task.core.domain.model.HumanTask;
+import dev.processplatform.task.core.domain.model.IdempotencyKey;
 import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.RoleId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskId;
 import dev.processplatform.task.core.domain.model.TaskState;
 import dev.processplatform.task.core.domain.port.out.Tasks;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 
@@ -39,9 +50,14 @@ class DynamoTaskInboxTest {
   private static final TaskAssignee BUYERS = TaskAssignee
       .role(new RoleId("role-buyers"));
   private static final TaskAssignee ANYONE = TaskAssignee.anyone();
+  private static final TaskAssignee LEGAL = TaskAssignee
+      .group(new GroupRef(GroupKind.GROUP, new GroupId("g-legal")));
+  private static final Authorship BY_ANA = new Authorship(WORKSPACE,
+      TaskSamples.ANA, new IdempotencyKey("k-1"), TaskSamples.OPENED);
   private static final String OF_ANA = "WS#w-1#ASSIGNEE#PERSON#p-ana";
   private static final String OF_BUYERS = "WS#w-1#ASSIGNEE#ROLE#role-buyers";
   private static final String OF_ANYONE = "WS#w-1#ASSIGNEE#ANYONE";
+  private static final String OF_LEGAL = "WS#w-1#ASSIGNEE#GROUP#g-legal";
 
   private final MockedDynamo dynamo = new MockedDynamo();
   private final DynamoTasks tasks = dynamo.tasks();
@@ -51,6 +67,16 @@ class DynamoTaskInboxTest {
     return TaskItem.of(WORKSPACE, TaskSamples
         .claimedTask(new TaskId("r-1.token-" + minute), assignee, minute),
         READ);
+  }
+
+  /** A tarefa do grupo, o primeiro candidato, e do papel. */
+  private static HumanTask shared(int minute) {
+    return TaskSamples.claimedTask(new TaskId("r-1.token-" + minute),
+        new TaskCandidates(List.of(LEGAL, BUYERS)), minute);
+  }
+
+  private static Map<String, AttributeValue> placeOfBuyers(HumanTask shared) {
+    return CandidateItem.of(WORKSPACE, shared).get(0);
   }
 
   private static String sortKeyOf(int minute) {
@@ -158,7 +184,7 @@ class DynamoTaskInboxTest {
 
     assertEquals(List.of("r-1.token-1", "r-1.token-2", "r-1.token-3",
         "r-1.token-4"), ids(results));
-    assertEquals(ANA, results.tasks().get(0).assignee());
+    assertEquals(TaskCandidates.of(ANA), results.tasks().get(0).candidates());
     assertNull(results.nextCursor());
   }
 
@@ -242,7 +268,97 @@ class DynamoTaskInboxTest {
   }
 
   @Test
+  void readsTheTaskInThePlaceOfACandidate() {
+    HumanTask shared = shared(1);
+    dynamo.answersByPartition(
+        Map.of(OF_BUYERS, page(List.of(placeOfBuyers(shared)))));
+    dynamo.readsEach(List.of(TaskItem.of(WORKSPACE, shared, READ)));
+
+    Tasks.Results results = await(
+        tasks.assigned(WORKSPACE, listing(Set.of(BUYERS), null, 20)));
+
+    assertEquals(List.of(TaskSamples.revised(shared, READ)), results.tasks());
+    assertTrue(dynamo.get().consistentRead());
+    assertNull(results.nextCursor());
+  }
+
+  @Test
+  void deliversOnceTheTaskReachedByMoreThanOneCandidate() {
+    HumanTask shared = shared(1);
+    dynamo.answersByPartition(Map.of(OF_BUYERS,
+        page(List.of(placeOfBuyers(shared), item(2, BUYERS))), OF_LEGAL,
+        page(List.of(TaskItem.of(WORKSPACE, shared, READ)))));
+
+    Tasks.Results results = await(
+        tasks.assigned(WORKSPACE, listing(Set.of(BUYERS, LEGAL), null, 20)));
+
+    assertEquals(List.of("r-1.token-1", "r-1.token-2"), ids(results));
+    verify(dynamo.client, never()).getItem(any(GetItemRequest.class));
+  }
+
+  @Test
+  void theRepeatedTaskDoesNotComeBackInTheNextPage() {
+    HumanTask shared = shared(1);
+    dynamo.answersByPartition(Map.of(OF_BUYERS,
+        page(List.of(placeOfBuyers(shared), item(2, BUYERS))), OF_LEGAL,
+        page(List.of(TaskItem.of(WORKSPACE, shared, READ)))));
+    Tasks.Results first = await(
+        tasks.assigned(WORKSPACE, listing(Set.of(BUYERS, LEGAL), null, 1)));
+
+    await(tasks.assigned(WORKSPACE,
+        listing(Set.of(BUYERS, LEGAL), first.nextCursor(), 1)));
+
+    assertEquals(List.of("r-1.token-1"), ids(first));
+    assertEquals(Map.of("pk", AttributeValue.fromS("WS#w-1#TASK#r-1.token-1"),
+        "sk", AttributeValue.fromS("CANDIDATE#ROLE#role-buyers"), "gsi4pk",
+        AttributeValue.fromS(OF_BUYERS), "gsi4sk",
+        AttributeValue.fromS(sortKeyOf(1))), startOf(OF_BUYERS));
+    assertEquals("TASK", startOf(OF_LEGAL).get("sk").s());
+  }
+
+  @Test
+  void prefersTheTaskOverAPlaceTheIndexBringsLate() {
+    HumanTask shared = shared(1);
+    HumanTask superseded = shared
+        .supersededByMigration(new TaskId("r-2.token-1"), BY_ANA).state();
+    dynamo.answersByPartition(
+        Map.of(OF_BUYERS, page(List.of(placeOfBuyers(shared))), OF_LEGAL,
+            page(List.of(TaskItem.of(WORKSPACE, superseded, READ)))));
+
+    Tasks.Results results = await(tasks.assigned(WORKSPACE,
+        new Tasks.AssigneeListing(Set.of(BUYERS, LEGAL), Optional.empty(),
+            null, 20)));
+
+    assertEquals(List.of(superseded), results.tasks());
+    verify(dynamo.client, never()).getItem(any(GetItemRequest.class));
+  }
+
+  @Test
+  void leavesOutThePlaceTheTaskIsNoLongerIn() {
+    HumanTask closed = shared(1);
+    HumanTask reassigned = shared(2);
+    HumanTask missing = shared(3);
+    dynamo.answersByPartition(
+        Map.of(OF_BUYERS, page(List.of(placeOfBuyers(closed),
+            placeOfBuyers(reassigned), placeOfBuyers(missing)))));
+    dynamo.readsEach(List.of(
+        TaskItem.of(WORKSPACE, closed.close(BY_ANA).state(), READ),
+        TaskItem.of(WORKSPACE,
+            reassigned.reassign(TaskCandidates.of(LEGAL), BY_ANA).state(),
+            READ)));
+
+    Tasks.Results results = await(
+        tasks.assigned(WORKSPACE, listing(Set.of(BUYERS), null, 20)));
+
+    assertEquals(List.of(), results.tasks());
+    assertNull(results.nextCursor());
+  }
+
+  @Test
   void refusesACursorItDidNotEmit() {
+    assertInvalid(cursor(OF_ANA + "\t" + sortKeyOf(1) + "\tCANDIDATE#ANYONE"));
+    assertInvalid(cursor(OF_ANA + "\t" + sortKeyOf(1)
+        + "\tCANDIDATE#PERSON#p-ana\tmore"));
     assertInvalid("%%%");
     assertInvalid(cursor("WS#w-2#ASSIGNEE#ANYONE\t" + sortKeyOf(1)));
     assertInvalid(cursor(OF_ANA + "\tclosed#2026#r-1.token-1"));

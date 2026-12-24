@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
 import org.mockito.ArgumentCaptor;
@@ -22,6 +23,7 @@ import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
+import software.amazon.awssdk.services.dynamodb.model.Delete;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.Put;
@@ -139,12 +141,23 @@ final class MockedDynamo {
     return sent.getValue();
   }
 
-  /** As gravações da transação enviada, na ordem. */
-  List<Put> puts() {
+  /** As ações da transação enviada, na ordem. */
+  List<TransactWriteItem> actions() {
     ArgumentCaptor<TransactWriteItemsRequest> sent = ArgumentCaptor
         .forClass(TransactWriteItemsRequest.class);
     verify(client).transactWriteItems(sent.capture());
-    return sent.getValue().transactItems().stream().map(TransactWriteItem::put)
-        .toList();
+    return sent.getValue().transactItems();
+  }
+
+  /** As gravações da transação enviada, na ordem. */
+  List<Put> puts() {
+    return actions().stream().map(TransactWriteItem::put)
+        .filter(Objects::nonNull).toList();
+  }
+
+  /** As remoções da transação enviada, na ordem. */
+  List<Delete> deletes() {
+    return actions().stream().map(TransactWriteItem::delete)
+        .filter(Objects::nonNull).toList();
   }
 }

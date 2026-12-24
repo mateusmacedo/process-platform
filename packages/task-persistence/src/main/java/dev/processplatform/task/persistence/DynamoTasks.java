@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.outbox.TransactionActions;
@@ -27,13 +28,15 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 
 /**
  * NOTE: as tarefas na tabela do serviço. Toda gravação passa pelo
- * {@link CommandRecords}, que junta à transação o recibo e a outbox; o
- * {@code ofRun} lê o índice da execução com leitura forte e depois cada
- * tarefa, uma de cada vez. O registro do controle da execução fica na
- * partição dela.
+ * {@link CommandRecords}, que junta à transação o recibo e a outbox, e regrava
+ * o lugar da tarefa na caixa de cada candidato ({@link CandidateItem}), porque
+ * o estado dela é o começo da ordem da caixa; o {@code ofRun} lê o índice da
+ * execução com leitura forte e depois cada tarefa, uma de cada vez. O registro
+ * do controle da execução fica na partição dela.
  */
 @ApplicationScoped
 public class DynamoTasks implements Tasks {
@@ -45,7 +48,8 @@ public class DynamoTasks implements Tasks {
       + " desde a leitura. Recarregue e tente de novo.";
 
   /**
-   * WHY: a caixa de quem tem muitos papéis lê uma partição por papel; o
+   * WHY: a caixa de quem tem muitos papéis e agrupamentos lê uma partição por
+   * papel e por agrupamento, e depois a tarefa de cada lugar de candidato; o
    * limite evita abrir todas as leituras de uma vez.
    */
   static final int PARTITION_READS = 4;
@@ -108,7 +112,8 @@ public class DynamoTasks implements Tasks {
 
   /**
    * Grava a tarefa, que ainda não pode existir, o item que a põe na partição
-   * da execução e a guarda do controle da execução lido.
+   * da execução, os lugares dela na caixa dos candidatos e a guarda do
+   * controle da execução lido.
    */
   @Override
   public Uni<HumanTask> create(WorkspaceId workspace,
@@ -116,9 +121,11 @@ public class DynamoTasks implements Tasks {
     HumanTask task = creation.state();
     Revision stored = task.revision().next();
     Map<String, AttributeValue> image = TaskItem.of(workspace, task, stored);
-    return records.commit(
-        List.of(TransactionActions.putIfAbsent(table, image),
-            TaskTable.put(table, TaskItem.inRun(workspace, task))),
+    List<TransactWriteItem> writes = new ArrayList<>();
+    writes.add(TransactionActions.putIfAbsent(table, image));
+    writes.add(TaskTable.put(table, TaskItem.inRun(workspace, task)));
+    writes.addAll(places(workspace, task));
+    return records.commit(writes,
         new CommandRecords.Written(workspace, task.id(), context,
             creation.facts(), stored, Outcome.CREATED, image),
         List.of(unchanged(workspace, runSeen)),
@@ -127,8 +134,8 @@ public class DynamoTasks implements Tasks {
 
   /**
    * WHY: a guarda regrava o registro lido, sem mudança, com a condição da
-   * revisão lida, e não usa uma {@code ConditionCheck}: a função só grava a
-   * tabela com Put com condição (a role não tem {@code ConditionCheckItem}).
+   * revisão lida, e não usa uma {@code ConditionCheck}: a role da função não
+   * tem {@code ConditionCheckItem}.
    * Sem registro, ela grava o de nenhum controle, na revisão zero.
    */
   private CommandRecords.Guard unchanged(WorkspaceId workspace,
@@ -140,20 +147,74 @@ public class DynamoTasks implements Tasks {
         () -> TaskError.conflict(RUN_CHANGED));
   }
 
-  /** Grava a tarefa inteira, sobre a revisão lida. */
+  /**
+   * Grava a tarefa inteira e os lugares dela na caixa dos candidatos, sobre a
+   * revisão lida.
+   */
   @Override
   public Uni<HumanTask> save(WorkspaceId workspace, Change<HumanTask> change,
       CommandContext context) {
+    return placesLeft(workspace, change)
+        .flatMap(left -> save(workspace, change, left, context))
+        .invoke(() -> measureWait(change));
+  }
+
+  private Uni<HumanTask> save(WorkspaceId workspace, Change<HumanTask> change,
+      List<TransactWriteItem> placesLeft, CommandContext context) {
     HumanTask task = change.state();
     Revision stored = task.revision().next();
     Map<String, AttributeValue> image = TaskItem.of(workspace, task, stored);
-    return records.commit(
-        List.of(TransactionActions.putOverRevision(table, image,
-            task.revision().value())),
+    List<TransactWriteItem> writes = new ArrayList<>();
+    writes.add(TransactionActions.putOverRevision(table, image,
+        task.revision().value()));
+    writes.addAll(places(workspace, task));
+    writes.addAll(placesLeft);
+    return records.commit(writes,
         new CommandRecords.Written(workspace, task.id(), context,
             change.facts(), stored, Outcome.CHANGED, image),
-        () -> TaskError.conflict(CHANGED))
-        .invoke(() -> measureWait(change));
+        () -> TaskError.conflict(CHANGED));
+  }
+
+  private List<TransactWriteItem> places(WorkspaceId workspace,
+      HumanTask task) {
+    List<TransactWriteItem> places = new ArrayList<>();
+    for (Map<String, AttributeValue> place : CandidateItem.of(workspace,
+        task)) {
+      places.add(TaskTable.put(table, place));
+    }
+    return places;
+  }
+
+  /**
+   * As remoções dos lugares da caixa que a mudança de candidatos deixa para
+   * trás.
+   *
+   * <p>
+   * WHY: os lugares gravados não estão no estado da mudança, que é o novo, e
+   * são lidos só quando os candidatos mudam. Eles só mudam na transação que
+   * muda a revisão da tarefa; se outra gravação passar entre a leitura da
+   * tarefa e esta, a condição da revisão recusa esta.
+   */
+  private Uni<List<TransactWriteItem>> placesLeft(WorkspaceId workspace,
+      Change<HumanTask> change) {
+    if (!changesCandidates(change)) {
+      return Uni.createFrom().item(List.of());
+    }
+    HumanTask task = change.state();
+    QueryRequest request = CandidateItem.query(table, workspace, task.id());
+    return Uni.createFrom().completionStage(() -> dynamo.query(request))
+        .map(response -> CandidateItem.removals(table, response.items(),
+            workspace, task));
+  }
+
+  private static boolean changesCandidates(Change<HumanTask> change) {
+    for (TaskFact fact : change.facts()) {
+      if (fact instanceof TaskFact.TaskAssigned
+          || fact instanceof TaskFact.TaskInherited) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -202,7 +263,8 @@ public class DynamoTasks implements Tasks {
 
   /**
    * Lê uma página de cada partição do índice por responsável, até
-   * {@link #PARTITION_READS} de cada vez, e as junta na ordem do índice.
+   * {@link #PARTITION_READS} de cada vez, junta-as na ordem do índice e lê a
+   * tarefa de cada lugar de candidato.
    */
   @Override
   public Uni<Results> assigned(WorkspaceId workspace,
@@ -214,8 +276,38 @@ public class DynamoTasks implements Tasks {
         reads.add(Uni.createFrom().completionStage(() -> dynamo.query(query)));
       }
       return Uni.join().all(reads).usingConcurrencyOf(PARTITION_READS)
-          .andFailFast().map(inbox::page);
+          .andFailFast().map(inbox::page)
+          .flatMap(page -> tasksOf(workspace, page));
     });
+  }
+
+  private Uni<Results> tasksOf(WorkspaceId workspace, TaskInbox.Page page) {
+    List<Uni<Optional<HumanTask>>> reads = new ArrayList<>();
+    for (Map<String, AttributeValue> item : page.items()) {
+      reads.add(taskOf(workspace, item));
+    }
+    return Uni.join().all(reads).usingConcurrencyOf(PARTITION_READS)
+        .andFailFast()
+        .map(found -> new Results(presentOf(found), page.nextCursor()));
+  }
+
+  /** Vazio quando a tarefa já não está nesse lugar da caixa. */
+  private Uni<Optional<HumanTask>> taskOf(WorkspaceId workspace,
+      Map<String, AttributeValue> item) {
+    if (!CandidateItem.isPlace(item)) {
+      return Uni.createFrom().item(Optional.of(TaskItem.toTask(item)));
+    }
+    return find(workspace, new TaskId(item.get(TaskItem.TASK).s()))
+        .map(task -> Optional.ofNullable(task)
+            .filter(found -> CandidateItem.holds(item, found)));
+  }
+
+  private static List<HumanTask> presentOf(List<Optional<HumanTask>> found) {
+    List<HumanTask> tasks = new ArrayList<>();
+    for (Optional<HumanTask> task : found) {
+      task.ifPresent(tasks::add);
+    }
+    return tasks;
   }
 
   private Uni<List<TaskId>> idsOf(WorkspaceId workspace, RunId run) {

@@ -179,9 +179,13 @@ class EventBodiesTest {
   }
 
   @Test
-  void writesTheKeyOfTheNewAssignee() throws JsonProcessingException {
-    assertBody("{'taskId':'r-1.token-1','assignee':'ROLE#role-buyers'}",
-        new TaskAssigned(BY_ANA, "ROLE#role-buyers"));
+  void writesTheKeysOfTheNewCandidates() throws JsonProcessingException {
+    assertBody("{'taskId':'r-1.token-1','candidates':['ROLE#role-buyers']}",
+        new TaskAssigned(BY_ANA, List.of("ROLE#role-buyers")));
+    assertBody("{'taskId':'r-1.token-1','candidates':['GROUP#g-legal',"
+        + "'PERSON#p-bruno','POSITION#pos-1','UNIT#u-1']}",
+        new TaskAssigned(BY_ANA, List.of("GROUP#g-legal", "PERSON#p-bruno",
+            "POSITION#pos-1", "UNIT#u-1")));
   }
 
   @Test
@@ -194,7 +198,8 @@ class EventBodiesTest {
   void writesWhatTheTaskInheritsFromTheOldOne()
       throws JsonProcessingException {
     assertBody("{'taskId':'r-1.token-1','predecessorId':'r-0.token-1',"
-        + "'assignee':'ROLE#role-buyers','priority':1}",
-        new TaskInherited(BY_ANA, "r-0.token-1", "ROLE#role-buyers", 1));
+        + "'candidates':['GROUP#g-legal','ROLE#role-buyers'],'priority':1}",
+        new TaskInherited(BY_ANA, "r-0.token-1",
+            List.of("GROUP#g-legal", "ROLE#role-buyers"), 1));
   }
 }

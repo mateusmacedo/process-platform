@@ -1,5 +1,7 @@
 package dev.processplatform.task.persistence;
 
+import java.util.List;
+
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
@@ -45,15 +47,12 @@ final class EventBodies {
           released.runVersion());
       case TaskReopened reopened -> reopened(reopened);
       case TaskSuperseded superseded -> superseded(superseded);
-      case TaskInherited inherited -> task(inherited)
-          .put("predecessorId", inherited.predecessor())
-          .put("assignee", inherited.assignee())
-          .put("priority", inherited.priority());
+      case TaskInherited inherited -> inherited(inherited);
       case TaskClosed closed -> task(closed);
       case TaskClaimed claimed -> task(claimed);
       case TaskUnclaimed unclaimed -> task(unclaimed);
-      case TaskAssigned assigned -> task(assigned).put("assignee",
-          assigned.assignee());
+      case TaskAssigned assigned -> withCandidates(task(assigned),
+          assigned.candidates());
       case TaskPrioritized prioritized -> task(prioritized).put("priority",
           prioritized.priority());
       case TaskExpired expired -> task(expired);
@@ -73,6 +72,26 @@ final class EventBodies {
         .put("processId", opened.processId())
         .put("processVersion", opened.processVersion())
         .put(STEP, opened.step()).put("stepName", opened.stepName());
+  }
+
+  private static ObjectNode inherited(TaskInherited inherited) {
+    ObjectNode body = task(inherited).put("predecessorId",
+        inherited.predecessor());
+    return withCandidates(body, inherited.candidates()).put("priority",
+        inherited.priority());
+  }
+
+  /**
+   * NOTE: as chaves dos candidatos ({@code PERSON#<id>}, {@code ROLE#<id>},
+   * {@code GROUP#<id>}, {@code POSITION#<id>}, {@code UNIT#<id>} ou
+   * {@code ANYONE}). Os fatos gravados antes dos vários candidatos têm
+   * {@code assignee}, com a única chave, no lugar da lista.
+   */
+  private static ObjectNode withCandidates(ObjectNode body,
+      List<String> candidates) {
+    ArrayNode keys = body.putArray("candidates");
+    candidates.forEach(keys::add);
+    return body;
   }
 
   private static ObjectNode superseded(TaskSuperseded superseded) {
