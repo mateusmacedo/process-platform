@@ -17,6 +17,9 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.task.core.application.service.ListTasks;
+import dev.processplatform.task.core.domain.model.GroupId;
+import dev.processplatform.task.core.domain.model.GroupKind;
+import dev.processplatform.task.core.domain.model.GroupRef;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.RoleId;
@@ -220,8 +223,9 @@ class TasksResourceTest extends ResourceTestBase {
         .body("$", not(hasKey("activationId")))
         .body("$", not(hasKey("runVersion")))
         .body("$", not(hasKey("revision")))
-        .body("assignee.kind", equalTo("anyone"))
-        .body("assignee.id", nullValue()).body("claim", nullValue())
+        .body("candidates.kind", contains("anyone"))
+        .body("candidates[0].id", nullValue())
+        .body("eligible", equalTo(true)).body("claim", nullValue())
         .body("dueAt", nullValue());
   }
 
@@ -233,8 +237,9 @@ class TasksResourceTest extends ResourceTestBase {
     roles("p-ana", "role-buyers");
 
     given().when().get(TASKS + "/r-1.token-1").then().statusCode(200)
-        .body("assignee.kind", equalTo("role"))
-        .body("assignee.id", equalTo("role-buyers"))
+        .body("candidates.kind", contains("role"))
+        .body("candidates.id", contains("role-buyers"))
+        .body("eligible", equalTo(true))
         .body("claim.personId", equalTo("p-ana"))
         .body("claim.claimedAt", equalTo("2026-12-10T12:00:00Z"))
         .body("dueAt", equalTo("2026-12-20T18:00:00Z"));
@@ -260,7 +265,25 @@ class TasksResourceTest extends ResourceTestBase {
     grant(List.of("tasks:read", "tasks:assign"));
 
     given().when().get(TASKS).then().statusCode(200)
-        .body("items.taskId", contains("r-1.token-1", "r-1.token-2"));
+        .body("items.taskId", contains("r-1.token-1", "r-1.token-2"))
+        .body("items.eligible", contains(false, true));
+  }
+
+  @Test
+  void tellsWhoAssignsTheTasksWhetherTheyAnswerForTheTask() {
+    storeFor("token-1", TaskAssignee.person(new PersonId("p-bruno")),
+        TaskAssignee.group(
+            new GroupRef(GroupKind.UNIT, new GroupId("u-1"))));
+    grant(List.of("tasks:read", "tasks:assign"));
+
+    given().when().get(TASKS + "/r-1.token-1").then().statusCode(200)
+        .body("candidates.kind", contains("person", "unit"))
+        .body("candidates.id", contains("p-bruno", "u-1"))
+        .body("eligible", equalTo(false));
+
+    group("p-ana", "unit", "u-1");
+    given().when().get(TASKS + "/r-1.token-1").then().statusCode(200)
+        .body("eligible", equalTo(true));
   }
 
   @Test

@@ -11,7 +11,11 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.task.core.domain.model.GroupId;
+import dev.processplatform.task.core.domain.model.GroupKind;
+import dev.processplatform.task.core.domain.model.GroupRef;
 import dev.processplatform.task.core.domain.model.HumanTask;
+import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.RoleId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskClaimed;
@@ -119,6 +123,22 @@ class TaskClaimsResourceTest extends ResourceTestBase {
     roles("p-ana", "role-buyers");
     claim("k-2").then().statusCode(200)
         .body("claim.personId", equalTo("p-ana"));
+  }
+
+  @Test
+  void aCandidateByGroupClaimsTheTaskOfSeveralCandidates() {
+    storeFor("token-1", TaskAssignee.person(new PersonId("p-bruno")),
+        TaskAssignee.group(
+            new GroupRef(GroupKind.GROUP, new GroupId("g-1"))));
+
+    claim("k-1").then().statusCode(403)
+        .body("error.code", equalTo("not_eligible"));
+
+    group("p-ana", "group", "g-1");
+    claim("k-2").then().statusCode(200)
+        .body("claim.personId", equalTo("p-ana"))
+        .body("actualOwner", equalTo("p-ana"))
+        .body("eligible", equalTo(true));
   }
 
   @Test

@@ -27,6 +27,7 @@ import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.ProcessRef;
 import dev.processplatform.task.core.domain.model.RunId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskClaim;
 import dev.processplatform.task.core.domain.model.TaskDispatch;
 import dev.processplatform.task.core.domain.model.TaskForm;
@@ -44,9 +45,10 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.WebApplicationException;
 
 /**
- * O que os testes das rotas dividem: a pessoa logada, as permissões e os
- * papéis que o {@code access} responde (por padrão, toda pessoa é membro sem
- * papel), as tarefas guardadas e os fakes em memória, esvaziados a cada teste.
+ * O que os testes das rotas dividem: a pessoa logada, as permissões, os papéis
+ * e os agrupamentos que o {@code access} responde (por padrão, toda pessoa é
+ * membro sem nenhum), as tarefas guardadas e os fakes em memória, esvaziados a
+ * cada teste.
  */
 abstract class ResourceTestBase {
 
@@ -77,7 +79,7 @@ abstract class ResourceTestBase {
     grant(ALL);
     when(access.member(anyString(), anyString(), anyString()))
         .thenAnswer(call -> Uni.createFrom()
-            .item(new AccessClient.Member(call.getArgument(2), List.of())));
+            .item(member(call.getArgument(2), List.of(), List.of())));
   }
 
   void grant(List<String> permissions) {
@@ -96,7 +98,19 @@ abstract class ResourceTestBase {
   void roles(String someone, String... roles) {
     when(access.member(anyString(), eq("w-1"), eq(someone)))
         .thenReturn(Uni.createFrom()
-            .item(new AccessClient.Member(someone, List.of(roles))));
+            .item(member(someone, List.of(roles), List.of())));
+  }
+
+  /** A pessoa participa do workspace só com esse agrupamento, sem papel. */
+  void group(String someone, String kind, String id) {
+    when(access.member(anyString(), eq("w-1"), eq(someone)))
+        .thenReturn(Uni.createFrom().item(member(someone, List.of(),
+            List.of(new AccessClient.MemberGroup(kind, id)))));
+  }
+
+  private static AccessClient.Member member(String someone,
+      List<String> roles, List<AccessClient.MemberGroup> groups) {
+    return new AccessClient.Member(someone, roles, groups);
   }
 
   /** A pessoa não participa do workspace: o access responde 404. */
@@ -111,7 +125,7 @@ abstract class ResourceTestBase {
         task.activation(), task.card(), task.board(), task.process(),
         task.step(), task.stepName(), task.form(), task.state(),
         task.runPause(), task.decided(), task.openedAt(),
-        task.revision().next(), task.rejection(), task.assignee(),
+        task.revision().next(), task.rejection(), task.candidates(),
         Optional.of(new TaskClaim(new PersonId(someone), OPENED)),
         task.dueAt());
   }
@@ -204,6 +218,17 @@ abstract class ResourceTestBase {
   HumanTask store(String token, TaskAssignee assignee,
       Optional<Instant> dueAt) {
     return store(token, "b-1", approvalForm(), 0, assignee, dueAt);
+  }
+
+  /** A aprovação aberta no quadro b-1, com esses candidatos. */
+  HumanTask storeFor(String token, TaskAssignee... candidates) {
+    Authorship assigner = new Authorship(WORKSPACE,
+        Actor.of(new PersonId("p-chefe")), new IdempotencyKey("k-" + token),
+        OPENED);
+    HumanTask shared = store(token, "b-1", approvalForm(), 0)
+        .reassign(new TaskCandidates(List.of(candidates)), assigner).state();
+    tasks.put(WORKSPACE, shared);
+    return shared;
   }
 
   HumanTask store(String token, String board, TaskForm form,

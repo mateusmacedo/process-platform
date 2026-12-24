@@ -16,6 +16,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.task.core.application.service.ListTasks;
+import dev.processplatform.task.core.domain.model.GroupId;
+import dev.processplatform.task.core.domain.model.GroupKind;
+import dev.processplatform.task.core.domain.model.GroupRef;
 import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.RoleId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
@@ -56,8 +59,24 @@ class MyTasksResourceTest extends ResourceTestBase {
         .statusCode(200)
         .body("items.taskId",
             contains("r-1.t-ana", "r-1.t-buyers", "r-1.t-anyone"))
-        .body("items[1].assignee.kind", equalTo("role"))
+        .body("items[1].candidates.kind", contains("role"))
+        .body("items.eligible", contains(true, true, true))
         .body("nextCursor", nullValue());
+  }
+
+  @Test
+  void listsOnceTheTaskThatReachesThePersonByMoreThanOneCandidate() {
+    storeFor("t-shared", TaskAssignee.person(new PersonId("p-ana")),
+        TaskAssignee.group(
+            new GroupRef(GroupKind.GROUP, new GroupId("g-1"))));
+    storeFor("t-group", TaskAssignee.person(new PersonId("p-bruno")),
+        TaskAssignee.group(
+            new GroupRef(GroupKind.GROUP, new GroupId("g-1"))));
+    group("p-ana", "group", "g-1");
+
+    given().when().get(MINE).then().statusCode(200).body("items.taskId",
+        contains("r-1.t-group", "r-1.t-shared", "r-1.t-ana",
+            "r-1.t-anyone"));
   }
 
   @Test

@@ -1,7 +1,18 @@
 ---
 components:
   schemas:
-    Assignee:
+    AssignmentRequest:
+      type: object
+      required:
+      - candidates
+      properties:
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/CandidateRequest"
+          minItems: 1
+          maxItems: 20
+    Candidate:
       type: object
       properties:
         kind:
@@ -9,12 +20,15 @@ components:
           enum:
           - person
           - role
+          - group
+          - position
+          - unit
           - anyone
         id:
           type:
           - string
           - "null"
-    AssignmentRequest:
+    CandidateRequest:
       type: object
       required:
       - kind
@@ -24,13 +38,16 @@ components:
           enum:
           - person
           - role
+          - group
+          - position
+          - unit
           - anyone
-          pattern: person|role|anyone
+          pattern: person|role|group|position|unit|anyone
         id:
           type:
           - string
           - "null"
-          description: O ID da pessoa ou do papel; ausente em anyone
+          description: "O ID da pessoa, do papel ou do agrupamento; ausente em anyone"
     ChangeEntryResponse:
       type: object
       properties:
@@ -451,8 +468,12 @@ components:
           type:
           - string
           - "null"
-        assignee:
-          $ref: "#/components/schemas/Assignee"
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/Candidate"
+        eligible:
+          type: boolean
         claim:
           anyOf:
           - $ref: "#/components/schemas/Claim"
@@ -862,7 +883,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "422":
-          description: A pessoa escolhida não participa do workspace (assignee_not_member)
+          description: Uma pessoa indicada não participa do workspace (assignee_not_member);
+            fields traz o ID de cada uma
           content:
             application/json:
               schema:

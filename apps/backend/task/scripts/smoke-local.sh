@@ -147,7 +147,7 @@ response="$(request "${missing_task}/claims" -X POST -H "${bearer}" -H "Idempote
 expect "assumir uma tarefa que não existe responde 404" "$(status_of "${response}")" 404
 expect "a recusa de assumir diz not_found" "$(body_of "${response}" | jq -r .error.code)" not_found
 response="$(request "${missing_task}/assignments" -X POST -H "${bearer}" -H "Idempotency-Key: ${smoke_key}-assign" \
-  -H 'Content-Type: application/json' --data '{"kind":"anyone"}')"
+  -H 'Content-Type: application/json' --data '{"candidates":[{"kind":"anyone"}]}')"
 expect "reatribuir uma tarefa que não existe responde 404" "$(status_of "${response}")" 404
 expect "a recusa de reatribuir diz not_found" "$(body_of "${response}" | jq -r .error.code)" not_found
 response="$(request "${missing_task}/priority" -X PUT -H "${bearer}" -H "Idempotency-Key: ${smoke_key}-priority" \

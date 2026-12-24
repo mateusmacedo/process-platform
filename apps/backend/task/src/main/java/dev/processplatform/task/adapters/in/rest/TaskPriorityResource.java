@@ -43,11 +43,13 @@ public class TaskPriorityResource {
 
   private final ChangeTaskPriority changeTaskPriority;
   private final Commands commands;
+  private final TaskReplies replies;
 
   TaskPriorityResource(ChangeTaskPriority changeTaskPriority,
-      Commands commands) {
+      Commands commands, TaskReplies replies) {
     this.changeTaskPriority = changeTaskPriority;
     this.commands = commands;
+    this.replies = replies;
   }
 
   @APIResponse(responseCode = "200",
@@ -78,7 +80,7 @@ public class TaskPriorityResource {
             .execute(new ChangeTaskPriority.Command(
                 new TaskTarget(workspace, task), request.toPriority(),
                 command))
-            .map(TaskResponse::of),
-        receipt -> Uni.createFrom().item(TaskResponse.of(receipt.result())));
+            .flatMap(replies::task),
+        receipt -> replies.task(receipt.result()));
   }
 }

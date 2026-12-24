@@ -40,7 +40,8 @@ final class FakeAccessServer {
               + "\"permissions\":[\"tasks:read\"]}]}"));
       server.createContext("/workspaces/w-1/members/p-ana",
           exchange -> access.answer(exchange,
-              "{\"personId\":\"p-ana\",\"roles\":[]}"));
+              "{\"personId\":\"p-ana\",\"roles\":[],\"groups\":[],"
+                  + "\"attributes\":{}}"));
       server.createContext("/received", access::tellAndForget);
       server.createContext("/.well-known/jwks.json", exchange -> reply(
           exchange, "application/json", "{\"keys\":[]}"));

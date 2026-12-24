@@ -32,7 +32,7 @@ class AuthenticationTest {
         .delete("/v1/workspaces/w-1/tasks/r-1.token-1/claims/current").then()
         .statusCode(401);
     given().header("Idempotency-Key", "k-1").contentType("application/json")
-        .body("{\"kind\":\"anyone\"}").when()
+        .body("{\"candidates\":[{\"kind\":\"anyone\"}]}").when()
         .post("/v1/workspaces/w-1/tasks/r-1.token-1/assignments").then()
         .statusCode(401);
   }

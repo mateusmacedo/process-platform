@@ -20,14 +20,17 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
 /**
- * A caixa de tarefas de quem pede no workspace: as tarefas da própria pessoa,
- * as de cada papel que ela tem agora (lidos do {@code access} a cada página) e
- * as sem responsável, na mesma ordem da lista do workspace.
+ * A caixa de tarefas de quem pede no workspace: as tarefas que têm entre os
+ * candidatos a própria pessoa, um papel ou um agrupamento que ela tem agora
+ * (lidos do {@code access} a cada página) ou qualquer membro, na mesma ordem
+ * da lista do workspace e cada uma uma vez só.
  *
  * <p>
- * NOTE: parâmetro vazio é o mesmo que ausente. O papel ganho entre duas
- * páginas entra na página seguinte a partir das tarefas mais antigas dele; o
- * perdido sai.
+ * NOTE: parâmetro vazio é o mesmo que ausente. O papel ou o agrupamento ganho
+ * entre duas páginas entra na página seguinte a partir das tarefas mais antigas
+ * dele, então uma tarefa já entregue por outro candidato pode voltar; o
+ * perdido sai. Uma página pode vir com menos tarefas, até nenhuma, e ainda ter
+ * a seguinte.
  */
 @APIResponse(responseCode = "403", description = "Sem permissão",
     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -40,9 +43,11 @@ import jakarta.ws.rs.core.MediaType;
 public class MyTasksResource {
 
   private final ListMyTasks listMyTasks;
+  private final TaskReplies replies;
 
-  MyTasksResource(ListMyTasks listMyTasks) {
+  MyTasksResource(ListMyTasks listMyTasks, TaskReplies replies) {
     this.listMyTasks = listMyTasks;
+    this.replies = replies;
   }
 
   @APIResponse(responseCode = "200",
@@ -63,10 +68,10 @@ public class MyTasksResource {
               "expired"})) @RestQuery String state,
       @Parameter(
           description = "O nextCursor da página anterior") @RestQuery String cursor) {
+    WorkspaceId workspace = new WorkspaceId(workspaceId);
     return Uni.createFrom()
-        .deferred(() -> listMyTasks.execute(new ListMyTasks.Command(
-            new WorkspaceId(workspaceId), ListQuery.stateOf(state),
-            ListQuery.given(cursor).orElse(null))))
-        .map(TasksResponse::of);
+        .deferred(() -> listMyTasks.execute(new ListMyTasks.Command(workspace,
+            ListQuery.stateOf(state), ListQuery.given(cursor).orElse(null))))
+        .flatMap(page -> replies.page(workspace, page));
   }
 }
