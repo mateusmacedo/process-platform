@@ -1,6 +1,6 @@
 # 13. Catálogo de nós com notação inspirada em BPMN
 
-Estado: em andamento | Issue da entrega: [#147](https://github.com/mateusmacedo/process-platform/issues/147) (milestone `13 Catálogo de nós BPMN`) | Depende de: 02, 12 | Relatório: [13-relatorio-de-decisoes.md](./13-relatorio-de-decisoes.md)
+Estado: concluída em 24/12/2026 | Issue da entrega: [#147](https://github.com/mateusmacedo/process-platform/issues/147) (milestone `13 Catálogo de nós BPMN`) | Depende de: 02, 12 | Relatório: [13-relatorio-de-decisoes.md](./13-relatorio-de-decisoes.md)
 
 ## Objetivo
 
@@ -54,8 +54,8 @@ O que falta:
 - [x] 13.4 Nós do canvas: símbolo e marcador por configuração; "Aguardar evento" e "Temporizador" como eventos, com testes.
 - [x] 13.5 E2E do catálogo (`backoffice-e2e`) e documentação (ADR 0016 e README do painel).
 - [x] 13.6 Revisão por dimensões, com conferência de cada achado, e correções.
-- [ ] 13.7 Checagens locais da rule `local-ci-first`, PR em rascunho, esteira verde, Sonar em A e merge.
-- [ ] 13.8 Conferência final no painel do Floci, com o código na `main`; issue e milestone fechadas, status update no Project e worktree removida.
+- [x] 13.7 Checagens locais da rule `local-ci-first`, PR em rascunho, esteira verde, Sonar em A e merge.
+- [x] 13.8 Conferência final no painel do Floci, com o código na `main`; issue e milestone fechadas, status update no Project e worktree removida.
 
 ## Riscos
 
@@ -82,3 +82,5 @@ Os da issue [#147](https://github.com/mateusmacedo/process-platform/issues/147).
 - 24/12/2026: 13.6 concluído. Revisão em três dimensões com conferência de cada achado: nove achados menores e um ponto extra, nenhum bloqueante. Corrigidos: busca por começo de palavra, termos das variações, legenda da notação no painel de propriedades, texto longo no bloco, contraste no seletor e auxiliares de teste; registrado que o modo do Temporizador não muda o marcador. As correções foram conferidas por um verificador independente (sete itens certos).
 - 24/12/2026: checagens locais do 13.7 passando (Biome no repositório inteiro, checagens de texto, `sync:check`, `affected -t lint` e `-t typecheck` e `tsc` do painel).
 - 24/12/2026: PR [#148](https://github.com/mateusmacedo/process-platform/pull/148) aberto em rascunho, com 8 commits. Os 12 checks passaram na primeira rodada, com o e2e novo; no Sonar do PR, quality gate `OK`, notas do código novo em A, cobertura do código novo em 99,3%, duplicação em 0%, sem achado aberto nem hotspot.
+- 24/12/2026: 13.7 concluído. A esteira do último commit passou nos 12 checks, e o PR #148 entrou na `main` por rebase às 04:41 (`4703312a2` a `ce1ff6a62`); a issue #147 fechou com ele.
+- 24/12/2026: 13.8 concluído pela issue [#149](https://github.com/mateusmacedo/process-platform/issues/149). O painel do Floci foi reaplicado do checkout principal, já na `main`, e a tela `/processos` foi conferida no navegador nos dois temas: biblioteca com símbolo, legenda e busca; os 20 tipos no canvas; legenda nas propriedades seguindo o gatilho; seletor da conexão com a busca e contraste de 4,56:1 no ponteiro. Divergência aceita: três atividades com o nome padrão ficam mais largas que os 180 px que o arranjo automático supõe, sem sobreposição. Detalhes e achados do Escoteiro no relatório de decisões.
