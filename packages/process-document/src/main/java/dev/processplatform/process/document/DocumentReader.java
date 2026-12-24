@@ -45,7 +45,9 @@ final class DocumentReader {
     List<Lane> lanes = lanes(document.get("lanes"), root.member("lanes"));
     DocumentPath graphPath = root.member("graph");
     return level(graphPath.object(document.get("graph")), graphPath)
-        .withLanes(lanes);
+        .withLanes(lanes)
+        .withDeclarations(DeclarationReader.read(document.get("declarations"),
+            root.member("declarations")));
   }
 
   /** Um nível do desenho: o principal ou o canvas interno de um subprocesso. */

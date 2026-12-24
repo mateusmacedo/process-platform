@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Lane;
@@ -45,7 +46,18 @@ final class DocumentWriter {
     ObjectNode level = copyOf(document.get("graph"));
     writeLevel(graph, level);
     document.set("graph", level);
+    writeDeclarations(graph.declarations(), document);
     return document;
+  }
+
+  private static void writeDeclarations(Declarations declarations,
+      ObjectNode document) {
+    if (declarations.isEmpty()) {
+      document.remove("declarations");
+    } else {
+      document.set("declarations", DeclarationWriter.write(declarations,
+          document.get("declarations")));
+    }
   }
 
   /** Reescreve os nós e as ligações do nível em {@code level}. */
