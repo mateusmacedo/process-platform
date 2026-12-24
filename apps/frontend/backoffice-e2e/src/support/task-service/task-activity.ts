@@ -1,8 +1,5 @@
-import type {
-  DecisionRecord,
-  JsonObject,
-  TaskRecord,
-} from '../execution/records';
+import type { DecisionRecord, JsonObject } from '../execution/records';
+import { priorityChangesOf, type TaskInWorld } from './task-priorities';
 
 const SYSTEM_ACTOR = 'system';
 
@@ -21,7 +18,18 @@ function decidedBodyOf({ uncheckedFields }: DecisionRecord): JsonObject {
     : { uncheckedFields: [...uncheckedFields] };
 }
 
-function factsOf(task: TaskRecord): ActivityFact[] {
+function priorityFactsOf(on: TaskInWorld): ActivityFact[] {
+  return priorityChangesOf(on).map((change, index) => ({
+    suffix: `prioritized-${index + 1}`,
+    type: 'task.prioritized.v1',
+    actor: change.changedBy,
+    occurredAt: change.changedAt,
+    body: { taskId: on.task.taskId, priority: change.priority },
+  }));
+}
+
+/** Os fatos da tarefa, do mais antigo ao mais novo. */
+function factsOf({ world, task }: TaskInWorld): ActivityFact[] {
   const facts: ActivityFact[] = [
     {
       suffix: 'opened',
@@ -47,17 +55,22 @@ function factsOf(task: TaskRecord): ActivityFact[] {
       body: decidedBodyOf(task.decision),
     });
   }
+  facts.push(...priorityFactsOf({ world, task }));
+  facts.sort(
+    (left, right) => Date.parse(left.occurredAt) - Date.parse(right.occurredAt),
+  );
   return facts;
 }
 
 /**
  * O histórico da tarefa no formato do `TaskActivityResponse` do `task`, do registro mais recente ao mais antigo: os
- * fatos que o estado da tarefa simulada guarda (a abertura, a tomada e a decisão). O `task` grava cada fato na mesma
- * transação da mudança; o falso não repete essa regra, que tem teste no serviço.
+ * fatos que o estado da tarefa simulada guarda (a abertura, a tomada, a decisão e cada mudança de prioridade). O
+ * `task` grava cada fato na mesma transação da mudança; o falso não repete essa regra, que tem teste no serviço.
  */
-export function taskActivityOf(task: TaskRecord): JsonObject[] {
+export function taskActivityOf(on: TaskInWorld): JsonObject[] {
+  const { task } = on;
   const entries: JsonObject[] = [];
-  for (const fact of factsOf(task)) {
+  for (const fact of factsOf(on)) {
     entries.unshift({
       eventId: `${task.taskId}-${fact.suffix}`,
       type: fact.type,
