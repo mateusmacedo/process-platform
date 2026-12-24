@@ -9,6 +9,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
+import dev.processplatform.run.core.domain.model.SignalSubscription;
+
 /**
  * Um efeito de um passo do interpretador, como o workflow o manda projetar:
  * a forma serializável, no histórico do Temporal, do
@@ -67,6 +69,12 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
         name = "escalation-unresolved"),
     @JsonSubTypes.Type(value = EffectView.EscalationPropagated.class,
         name = "escalation-propagated"),
+    @JsonSubTypes.Type(value = EffectView.SignalSubscriptions.class,
+        name = "signal-subscriptions"),
+    @JsonSubTypes.Type(value = EffectView.SignalThrown.class,
+        name = "signal-thrown"),
+    @JsonSubTypes.Type(value = EffectView.SignalCaught.class,
+        name = "signal-caught"),
     @JsonSubTypes.Type(value = EffectView.Finished.class, name = "finished")})
 public sealed interface EffectView {
 
@@ -223,6 +231,24 @@ public sealed interface EffectView {
   record EscalationPropagated(
       @JsonInclude(JsonInclude.Include.NON_NULL) String escalationCode,
       String escalationName) implements EffectView {
+  }
+
+  /** Os sinais que a execução escuta depois do passo, todos. */
+  record SignalSubscriptions(List<SignalSubscription> subscriptions)
+      implements
+        EffectView {
+  }
+
+  /** A etapa lançou o sinal, com os valores da carga. */
+  record SignalThrown(String step, String stepName, String signalName,
+      Map<String, Object> values) implements EffectView {
+  }
+
+  /** A borda da etapa capturou o sinal. */
+  record SignalCaught(String step, String stepName, String exception,
+      String exceptionName, String signalName, boolean interrupting)
+      implements
+        EffectView {
   }
 
   /**

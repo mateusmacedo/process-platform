@@ -396,4 +396,62 @@ class InterpreterWorkflowErrorsTest {
           "O erro \"SemEstoque\" não foi capturado."), incident.detail());
     }
   }
+
+  /** A mãe que chama a versão cuja requisição é recusada pelo destino. */
+  private static WorkflowRig failingChildRig(Graph mother,
+      FakeActivityWorker worker) {
+    worker.failPermanently("http_client_error", NOT_FOUND);
+    WorkflowRig rig = rigOf(mother, worker);
+    Graph called = requesting(TestActivities.request("registrar"));
+    rig.activities().version(CALLED.definitionId(), CALLED.version(),
+        new VersionDocuments(WorkflowRig.document(called), List.of(),
+            Semantics.CURRENT.number()));
+    return rig;
+  }
+
+  @Test
+  void theFailedActivityOfTheChildReachesTheBoundaryOfTheCall() {
+    Graph mother = ErrorGraphs.guarded(calling(),
+        ErrorGraphs.catching("b", "sp", null));
+    try (WorkflowRig rig = failingChildRig(mother,
+        new FakeActivityWorker())) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      rig.activities().nextProjectionOf(RUN);
+      rig.activities().nextProjectionOf(CHILD);
+      Projection propagated = rig.activities().nextProjectionOf(CHILD);
+      Projection caught = rig.activities().nextProjectionOf(RUN);
+      RunView child = rig.stub(CHILD).getResult(RunView.class);
+      workflow.decide(complete(RUN, effectOf(StepOpened.class, caught)));
+      RunView done = rig.stub(RUN).getResult(RunView.class);
+
+      assertEquals("http_client_error",
+          effectOf(ErrorPropagated.class, propagated).errorCode());
+      assertEquals("http_client_error", child.error().code());
+      assertEquals(new ErrorCaught("sp", "sp", "b", "b", "http_client_error"),
+          effectOf(ErrorCaught.class, caught));
+      assertEquals("r-b", effectOf(StepOpened.class, caught).step());
+      assertEquals(RunView.COMPLETED, done.status());
+    }
+  }
+
+  @Test
+  void theFailedActivityNobodyCatchesStaysInTheChildAndCanBeRetried() {
+    try (WorkflowRig rig = failingChildRig(plainMother(),
+        new FakeActivityWorker())) {
+      RunWorkflow mother = rig.start(RUN, List.of());
+      rig.activities().nextProjectionOf(RUN);
+      rig.activities().nextProjectionOf(CHILD);
+      IncidentOpened incident = effectOf(IncidentOpened.class,
+          rig.activities().nextProjectionOf(CHILD));
+      rig.client().newWorkflowStub(RunWorkflow.class, CHILD)
+          .resolveIncident(resolution("d-retry", incident.incident(),
+              incident.activation(), ResolutionInput.RETRY));
+      Projection retried = rig.activities().nextProjectionOf(CHILD);
+
+      assertEquals("activity-failed", incident.cause());
+      assertEquals("token-2",
+          effectOf(ActivityStarted.class, retried).activation());
+      assertEquals(RunView.RUNNING, mother.view().status());
+    }
+  }
 }

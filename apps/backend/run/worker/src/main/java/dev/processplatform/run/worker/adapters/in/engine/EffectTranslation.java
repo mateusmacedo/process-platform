@@ -181,6 +181,13 @@ final class EffectTranslation {
       case EffectView.CompensationCompleted(var activation, var compensationOf) ->
         new InterpreterEffect.CompensationCompleted(
             new ActivationId(activation), compensationOf);
+      case EffectView.SignalSubscriptions(var subscriptions) ->
+        new InterpreterEffect.SignalSubscriptions(subscriptions);
+      case EffectView.SignalThrown(var step, var stepName, var signalName, var values) ->
+        new InterpreterEffect.SignalThrown(step, stepName, signalName, values);
+      case EffectView.SignalCaught(var step, var stepName, var exception, var exceptionName, var signalName, var interrupting) ->
+        new InterpreterEffect.SignalCaught(step, stepName, exception,
+            exceptionName, signalName, interrupting);
       case EffectView.Finished(var outcomeKind, var outcomeLabel) ->
         new InterpreterEffect.Finished(new Outcome(byValue(
             Outcome.Kind.values(), Outcome.Kind::value, outcomeKind),

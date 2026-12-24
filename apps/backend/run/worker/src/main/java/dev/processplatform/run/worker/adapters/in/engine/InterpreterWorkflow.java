@@ -32,12 +32,17 @@ import dev.processplatform.process.graph.domain.model.RunLevel;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunState;
 import dev.processplatform.process.graph.domain.model.RunStep;
+import dev.processplatform.process.graph.domain.model.CaughtByCaller;
+import dev.processplatform.process.graph.domain.model.RunSubscription;
+import dev.processplatform.process.graph.domain.model.RunSubscriptions;
 import dev.processplatform.process.graph.domain.model.RunToken;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
 import dev.processplatform.process.graph.domain.model.SubprocessCalls;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.RunId;
+import dev.processplatform.run.core.domain.model.SignalBroadcast;
+import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.worker.adapters.out.rest.ConnectionDocument;
 import io.temporal.api.enums.v1.ParentClosePolicy;
 import io.temporal.api.enums.v1.WorkflowIdReusePolicy;
@@ -192,6 +197,14 @@ import io.temporal.workflow.Workflow;
  * {@link #BPMN_ESCALATIONS}, a escalação não é projetada nem entregue.
  *
  * <p>
+ * NOTE: nas versões com eventos de sinal, a execução projeta os sinais que
+ * escuta a cada passo em que eles mudam, e o sinal lançado vai à outbox para o
+ * worker difundi-lo às outras execuções. O sinal difundido chega pelo sinal
+ * {@code signalBroadcast}, aplicado uma vez por {@code deliveryId} a cada
+ * ativação à escuta naquele momento. No histórico gravado antes do
+ * {@link #BPMN_SIGNALS}, nada disso é projetado.
+ *
+ * <p>
  * INVARIANT: nada aqui lê o relógio do sistema, gera número aleatório ou faz
  * I/O fora das atividades; o replay de um histórico gravado tem de dar o
  * mesmo resultado. O vencimento de uma etapa usa o relógio do workflow
@@ -294,6 +307,13 @@ public class InterpreterWorkflow implements RunWorkflow {
   private static final int WITH_BPMN_ESCALATIONS = 1;
   private static final String CHILD_ESCALATED = "/child-escalated-";
 
+  // WHY: projetar a escuta e os fatos dos sinais muda os comandos do
+  // workflow; o histórico gravado antes (sem o marcador) segue sem eles no
+  // replay.
+  static final String BPMN_SIGNALS = "bpmn-signals";
+  private static final int WITH_BPMN_SIGNALS = 1;
+  private static final String SIGNAL_RECEIVED = "/signal-received-";
+
   private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);
   private final RunInterpreter interpreter = new RunInterpreter();
   private final Incidents openIncidents = new Incidents();
@@ -311,6 +331,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   private final List<Compensable> compensable = new ArrayList<>();
   private final Set<String> undone = new HashSet<>();
   private final ChildEscalations escalations = new ChildEscalations();
+  private final Set<String> broadcasts = new HashSet<>();
 
   private RunInput input;
   private RunActivityCalls calls;
@@ -322,6 +343,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   private int milestones;
   private int releases;
   private int compensations;
+  private int receptions;
+  private List<RunSubscription> subscribed = List.of();
   private boolean cancelling;
   private String undoing;
   private String failure;
@@ -367,6 +390,9 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   private record ChildThrew(ChildEscalation escalation) implements Pending {
+  }
+
+  private record Broadcasted(SignalBroadcast broadcast) implements Pending {
   }
 
   /**
@@ -644,6 +670,13 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   @Override
+  public void signalBroadcast(SignalBroadcast broadcast) {
+    if (broadcasts.add(broadcast.deliveryId())) {
+      queue.addLast(new Broadcasted(broadcast));
+    }
+  }
+
+  @Override
   public RunView view() {
     if (failure != null) {
       return new RunView(RunView.FAILED, false, null, null, failure, Map.of(),
@@ -685,7 +718,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       return fail(invalid.getMessage());
     }
     if (isChild() && errorsOn()) {
-      plan = plan.asCalled();
+      plan = plan.asCalled(input.caughtByCaller());
     }
     InterpreterResult first = input.resume() == null
         ? interpreter.start(plan)
@@ -734,6 +767,16 @@ public class InterpreterWorkflow implements RunWorkflow {
     return plan.semantics().runsEscalationEvents()
         && Workflow.getVersion(BPMN_ESCALATIONS, Workflow.DEFAULT_VERSION,
             WITH_BPMN_ESCALATIONS) >= WITH_BPMN_ESCALATIONS;
+  }
+
+  /**
+   * Se a execução escuta e projeta os sinais; o marcador só é consultado
+   * quando há o que fazer com um, para os demais históricos não o ganharem.
+   */
+  private boolean signalEventsOn() {
+    return plan.semantics().runsSignalEvents()
+        && Workflow.getVersion(BPMN_SIGNALS, Workflow.DEFAULT_VERSION,
+            WITH_BPMN_SIGNALS) >= WITH_BPMN_SIGNALS;
   }
 
   private boolean fail(String reason) {
@@ -1085,6 +1128,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       case Resolving(var resolution) -> resolve(resolution);
       case CapacityExpired(var expiry) -> capacityExpired(expiry);
       case ChildThrew(var escalation) -> childThrew(escalation);
+      case Broadcasted(var broadcast) -> receive(broadcast);
       case ChildEnded ended -> childEnded(ended);
       case ChildPaused(var childRunId) -> childPausedAtSafePoint(childRunId);
       case ActivityDone(var activation, var output, var summary) ->
@@ -1272,6 +1316,30 @@ public class InterpreterWorkflow implements RunWorkflow {
       return;
     }
     reject(signal, SignalInput.ACTIVATION_NOT_WAITING);
+  }
+
+  /**
+   * Entrega o sinal difundido às ativações que o escutam agora; a que um passo
+   * da própria entrega fechou antes recusa, e nada muda.
+   */
+  private void receive(SignalBroadcast broadcast) {
+    if (!isRunning() || !signalEventsOn()) {
+      return;
+    }
+    for (RunSubscription target : SignalTargets.of(plan, state,
+        broadcast.signalName())) {
+      if (!isRunning()) {
+        return;
+      }
+      InterpreterResult result = interpreter.apply(plan, state,
+          new RunEvent.SignalReceived(target.step(), target.token(),
+              broadcast.signalName(), broadcast.values()));
+      if (result instanceof InterpreterResult.Accepted accepted) {
+        advance(accepted,
+            input.runId() + SIGNAL_RECEIVED + (++receptions), null);
+      }
+    }
+    reportPauseAtSafePoint();
   }
 
   /**
@@ -1701,6 +1769,10 @@ public class InterpreterWorkflow implements RunWorkflow {
       case RunEffect.ErrorUnresolved unresolved when unresolved
           .origin() != RunEffect.ErrorOrigin.ACTIVITY ->
         unhandled(unresolved);
+      case RunEffect.SignalThrown thrown when signalEventsOn() ->
+        List.of(EffectViews.signalThrown(thrown));
+      case RunEffect.SignalCaught caught when signalEventsOn() ->
+        List.of(EffectViews.signalCaught(caught));
       case RunEffect.EscalationThrown thrown when escalationsOn() ->
         List.of(EffectViews.escalationThrown(thrown));
       case RunEffect.EscalationCaught caught when escalationsOn() ->
@@ -1790,7 +1862,8 @@ public class InterpreterWorkflow implements RunWorkflow {
     RunInput childInput = new RunInput(input.workspaceId(), childRunId,
         called.definitionId(), called.version(), List.of(),
         childRunId + CHILD_STARTED, input.correlationId(),
-        input.cardAssignee(), input.levels() + 1, input.startedBy());
+        input.cardAssignee(), input.levels() + 1, input.startedBy(), null,
+        CaughtByCaller.around(plan, step.step()));
     List<Promise<RunView>> started = new ArrayList<>(1);
     CancellationScope scope = Workflow.newCancellationScope(
         () -> started.add(Async.function(stub::run, childInput)));
@@ -2316,8 +2389,8 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * Por que as etapas saíram sem decisão: uma exceção interruptiva acionada no
-   * passo (a da etapa ou o prazo de uma exceção vencido), uma escalação
-   * capturada por borda que interrompe ou um erro capturado, ou entregue à
+   * passo (a da etapa ou o prazo de uma exceção vencido), uma escalação ou um
+   * sinal capturados por borda que interrompe ou um erro capturado, ou entregue à
    * mãe, as interrompeu; sem isso, o caminho delas terminou.
    */
   static String withdrawalOf(List<RunEffect> effects) {
@@ -2326,7 +2399,10 @@ public class InterpreterWorkflow implements RunWorkflow {
           && found.interrupting();
       boolean escalated = effect instanceof RunEffect.EscalationCaught caught
           && caught.interrupting();
-      if (raised || escalated || effect instanceof RunEffect.ErrorCaught
+      boolean signalExit = effect instanceof RunEffect.SignalCaught signal
+          && signal.interrupting();
+      if (raised || escalated || signalExit
+          || effect instanceof RunEffect.ErrorCaught
           || effect instanceof RunEffect.ErrorPropagated) {
         return INTERRUPTED;
       }
@@ -2411,7 +2487,25 @@ public class InterpreterWorkflow implements RunWorkflow {
    * só muda no laço principal, então o valor é o mesmo durante o passo.
    */
   private void project(List<EffectView> effects, String cause) {
-    calls.project(effects, cause, plan, state);
+    calls.project(withSubscriptions(effects), cause, plan, state);
+  }
+
+  /**
+   * Junta aos efeitos a escuta de sinais do estado, quando ela mudou desde a
+   * última projeção.
+   */
+  private List<EffectView> withSubscriptions(List<EffectView> effects) {
+    List<RunSubscription> listening = RunSubscriptions.of(plan, state);
+    if (listening.equals(subscribed) || !signalEventsOn()) {
+      return effects;
+    }
+    subscribed = listening;
+    List<EffectView> views = new ArrayList<>(effects);
+    views.add(new EffectView.SignalSubscriptions(listening.stream()
+        .map(one -> new SignalSubscription(one.step(), one.token(),
+            one.signal()))
+        .toList()));
+    return views;
   }
 
   private boolean isRunning() {

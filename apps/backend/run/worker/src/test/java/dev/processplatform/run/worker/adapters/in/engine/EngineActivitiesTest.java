@@ -48,6 +48,7 @@ import dev.processplatform.run.core.domain.model.ProcessRef;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.PublishedVersion;
 import dev.processplatform.run.core.domain.model.RunFact;
+import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.StartRequest;
 import dev.processplatform.run.core.domain.model.StepStates;
@@ -600,6 +601,26 @@ class EngineActivitiesTest {
         "run.escalation-caught.v1", "run.escalation-unresolved.v1",
         "run.escalation-propagated.v1"),
         runs.facts().stream().map(RunFact::type).toList());
+  }
+
+  @Test
+  void projectsTheSignalsAndTheirListening() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(
+            new EffectView.SignalThrown("reg", "Registrar", "parada",
+                Map.of("motivo", "chuva")),
+            new EffectView.SignalCaught("reg", "Registrar", "x", "Parada",
+                "parada", false),
+            new EffectView.SignalSubscriptions(List.of(
+                new SignalSubscription("reg", "token-1", "parada")))),
+        "evt-1", "corr-1", null));
+
+    assertEquals(List.of("run.signal-thrown.v1", "run.signal-caught.v1"),
+        runs.facts().stream().map(RunFact::type).toList());
+    assertEquals(List.of(new SignalSubscription("reg", "token-1", "parada")),
+        runs.get(WORKSPACE, RUN).listening().current());
   }
 
   @Test

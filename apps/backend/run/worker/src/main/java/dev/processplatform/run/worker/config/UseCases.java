@@ -5,6 +5,7 @@ import java.time.Clock;
 import dev.processplatform.run.core.application.service.AdvanceMigrationBatch;
 import dev.processplatform.run.core.application.service.AnalyzeMigrationPlan;
 import dev.processplatform.run.core.application.service.ApplyEngineResult;
+import dev.processplatform.run.core.application.service.BroadcastSignal;
 import dev.processplatform.run.core.application.service.CancelWorkspaceRuns;
 import dev.processplatform.run.core.application.service.ConfirmMilestone;
 import dev.processplatform.run.core.application.service.DeliverDecision;
@@ -23,6 +24,8 @@ import dev.processplatform.run.core.application.service.RejectResolution;
 import dev.processplatform.run.core.application.service.RejectSignal;
 import dev.processplatform.run.core.application.service.ReportCapacityExpiry;
 import dev.processplatform.run.core.domain.port.out.ExecutionEngine;
+import dev.processplatform.run.core.domain.port.out.SignalDelivery;
+import dev.processplatform.run.core.domain.port.out.SignalSubscribers;
 import dev.processplatform.run.core.domain.port.out.MigrationAnalyses;
 import dev.processplatform.run.core.domain.port.out.MigrationBatches;
 import dev.processplatform.run.core.domain.port.out.MigrationPlans;
@@ -87,6 +90,13 @@ public class UseCases {
   DeliverSignal deliverSignal(Runs runs, RunTimeline timeline,
       ExecutionEngine engine, Clock clock) {
     return new DeliverSignal(runs, timeline, engine, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  BroadcastSignal broadcastSignal(SignalSubscribers subscribers,
+      SignalDelivery delivery) {
+    return new BroadcastSignal(subscribers, delivery);
   }
 
   @Produces

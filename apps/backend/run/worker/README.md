@@ -94,6 +94,7 @@ RECORD_HISTORIES="$PWD/apps/backend/run/worker/src/test/resources/histories" ./g
 RECORD_HISTORIES="$PWD/apps/backend/run/worker/src/test/resources/histories" ./gradlew --no-daemon :run-worker:test --tests '*InterpreterWorkflowActivitiesTest.theActivityRunsInTheWorkerAndItsOutputReachesTheNextStep'
 RECORD_HISTORIES="$PWD/apps/backend/run/worker/src/test/resources/histories" ./gradlew --no-daemon :run-worker:test --tests '*InterpreterWorkflowErrorsTest.theBoundaryCatchesTheFailureOfTheActivityAndKeepsItsData'
 RECORD_HISTORIES="$PWD/apps/backend/run/worker/src/test/resources/histories" ./gradlew --no-daemon :run-worker:test --tests '*InterpreterWorkflowEscalationsTest.theChildTellsTheMotherWhenItThrowsAndIsCancelledByTheBoundary'
+RECORD_HISTORIES="$PWD/apps/backend/run/worker/src/test/resources/histories" ./gradlew --no-daemon :run-worker:test --tests '*InterpreterWorkflowSignalEventsTest.theInterruptingBoundaryCatchesTheBroadcastSignal'
 RECORD_HISTORIES="$PWD/apps/backend/run/worker/src/test/resources/histories" ./gradlew --no-daemon :run-worker:test --tests '*InterpreterWorkflowTest.aDecisionOnItsWayWhenTheRunEndsIsRejectedAsClosed'
 ```
 

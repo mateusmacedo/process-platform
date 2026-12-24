@@ -141,6 +141,19 @@ final class EffectViews {
         thrown.errorName(), thrown.origin().name().toLowerCase(Locale.ROOT));
   }
 
+  static EffectView.SignalThrown signalThrown(RunEffect.SignalThrown thrown) {
+    return new EffectView.SignalThrown(thrown.step(),
+        nameOr(thrown.name(), thrown.step()), thrown.signalName(),
+        thrown.values());
+  }
+
+  static EffectView.SignalCaught signalCaught(RunEffect.SignalCaught caught) {
+    return new EffectView.SignalCaught(caught.step(),
+        nameOr(caught.name(), caught.step()), caught.exception(),
+        nameOr(caught.exceptionName(), caught.exception()),
+        caught.signalName(), caught.interrupting());
+  }
+
   static EffectView.EscalationThrown escalationThrown(
       RunEffect.EscalationThrown thrown) {
     return new EffectView.EscalationThrown(thrown.step(),
