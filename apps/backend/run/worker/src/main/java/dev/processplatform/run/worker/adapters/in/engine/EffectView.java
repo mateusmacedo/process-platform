@@ -71,6 +71,8 @@ import dev.processplatform.run.core.domain.model.SignalSubscription;
         name = "escalation-propagated"),
     @JsonSubTypes.Type(value = EffectView.SignalSubscriptions.class,
         name = "signal-subscriptions"),
+    @JsonSubTypes.Type(value = EffectView.SignalListeners.class,
+        name = "signal-listeners"),
     @JsonSubTypes.Type(value = EffectView.SignalThrown.class,
         name = "signal-thrown"),
     @JsonSubTypes.Type(value = EffectView.SignalCaught.class,
@@ -233,10 +235,29 @@ public sealed interface EffectView {
       String escalationName) implements EffectView {
   }
 
-  /** Os sinais que a execução escuta depois do passo, todos. */
+  /**
+   * Os sinais que a execução escuta depois do passo, todos, como o
+   * interpretador os informa; a projeção leva quem escuta cada um
+   * ({@link SignalListeners}).
+   */
   record SignalSubscriptions(List<SignalSubscription> subscriptions)
       implements
         EffectView {
+  }
+
+  /** Quem escuta sinais na execução depois do passo, todos. */
+  record SignalListeners(List<SignalListenerView> listeners)
+      implements
+        EffectView {
+  }
+
+  /**
+   * Uma escuta: sem {@code signal}, de qualquer sinal; sem {@code exception},
+   * a espera da própria etapa.
+   */
+  record SignalListenerView(String step, String stepName, String activation,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String signal,
+      @JsonInclude(JsonInclude.Include.NON_NULL) ExceptionView exception) {
   }
 
   /** A etapa lançou o sinal, com os valores da carga. */

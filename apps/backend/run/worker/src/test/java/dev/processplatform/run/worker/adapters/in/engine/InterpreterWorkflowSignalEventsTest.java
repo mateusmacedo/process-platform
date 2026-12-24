@@ -26,10 +26,11 @@ import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.process.graph.domain.model.SignalGraphs;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
-import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.DecisionTaken;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.ExceptionView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalCaught;
-import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalSubscriptions;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalListenerView;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalListeners;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalThrown;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalWaitStarted;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepOpened;
@@ -83,14 +84,15 @@ class InterpreterWorkflowSignalEventsTest {
       Projection caught = rig.activities().nextProjection();
 
       assertEquals(
-          List.of(new SignalSubscription("pagar", pay.activation(), STOP)),
-          effectOf(SignalSubscriptions.class, started).subscriptions());
+          List.of(new SignalListenerView("pagar", "pagar", pay.activation(),
+              STOP, new ExceptionView("b", "b", true))),
+          effectOf(SignalListeners.class, started).listeners());
       assertEquals(
           new SignalCaught("pagar", "pagar", "b", "b", STOP, true),
           effectOf(SignalCaught.class, caught));
       StepOpened recovery = openedAt("r-b", caught);
       assertEquals(List.of(),
-          effectOf(SignalSubscriptions.class, caught).subscriptions());
+          effectOf(SignalListeners.class, caught).listeners());
       workflow.decide(complete(recovery));
       RunView done = rig.stub(RUN).getResult(RunView.class);
       assertEquals(RunView.COMPLETED, done.status());
@@ -105,12 +107,15 @@ class InterpreterWorkflowSignalEventsTest {
 
     try (WorkflowRig rig = WorkflowRig.of(drawn, Semantics.CURRENT)) {
       RunWorkflow workflow = rig.start(RUN, List.of());
-      SignalWaitStarted wait = effectOf(SignalWaitStarted.class,
-          rig.activities().nextProjection());
+      Projection started = rig.activities().nextProjection();
+      SignalWaitStarted wait = effectOf(SignalWaitStarted.class, started);
       workflow.signalBroadcast(broadcast("d-1", STOP));
       Projection caught = rig.activities().nextProjection();
 
       assertEquals("sp/w", wait.step());
+      assertEquals(List.of("sp", "sp/w"),
+          effectOf(SignalListeners.class, started).listeners().stream()
+              .map(SignalListenerView::step).toList());
       assertEquals(new StepWithdrawn(wait.activation(), "sp/w", "w",
           InterpreterWorkflow.INTERRUPTED),
           effectOf(StepWithdrawn.class, caught));

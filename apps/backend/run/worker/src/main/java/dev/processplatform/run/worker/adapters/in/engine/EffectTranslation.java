@@ -20,6 +20,8 @@ import dev.processplatform.run.core.domain.model.Outcome;
 import dev.processplatform.run.core.domain.model.ProcessRef;
 import dev.processplatform.run.core.domain.model.ResolutionKind;
 import dev.processplatform.run.core.domain.model.RunId;
+import dev.processplatform.run.core.domain.model.SignalListener;
+import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
 import dev.processplatform.run.core.domain.model.TaskForm;
@@ -182,7 +184,10 @@ final class EffectTranslation {
         new InterpreterEffect.CompensationCompleted(
             new ActivationId(activation), compensationOf);
       case EffectView.SignalSubscriptions(var subscriptions) ->
-        new InterpreterEffect.SignalSubscriptions(subscriptions);
+        new InterpreterEffect.SignalListeners(
+            subscriptions.stream().map(SignalListener::of).toList());
+      case EffectView.SignalListeners(var listeners) ->
+        new InterpreterEffect.SignalListeners(listenersOf(listeners));
       case EffectView.SignalThrown(var step, var stepName, var signalName, var values) ->
         new InterpreterEffect.SignalThrown(step, stepName, signalName, values);
       case EffectView.SignalCaught(var step, var stepName, var exception, var exceptionName, var signalName, var interrupting) ->
@@ -261,10 +266,27 @@ final class EffectTranslation {
       List<ExceptionView> views) {
     List<TaskForm.ExceptionOption> exceptions = new ArrayList<>();
     for (ExceptionView view : views) {
-      exceptions.add(new TaskForm.ExceptionOption(view.id(), view.name(),
-          view.interrupting()));
+      exceptions.add(exceptionOf(view));
     }
     return exceptions;
+  }
+
+  private static TaskForm.ExceptionOption exceptionOf(ExceptionView view) {
+    return new TaskForm.ExceptionOption(view.id(), view.name(),
+        view.interrupting());
+  }
+
+  private static List<SignalListener> listenersOf(
+      List<EffectView.SignalListenerView> views) {
+    List<SignalListener> listeners = new ArrayList<>();
+    for (EffectView.SignalListenerView view : views) {
+      listeners.add(new SignalListener(
+          new SignalSubscription(view.step(), view.activation(),
+              view.signal()),
+          view.stepName(), Optional.ofNullable(view.exception())
+              .map(EffectTranslation::exceptionOf)));
+    }
+    return listeners;
   }
 
   private static <E> E byValue(E[] values, Function<E, String> valueOf,

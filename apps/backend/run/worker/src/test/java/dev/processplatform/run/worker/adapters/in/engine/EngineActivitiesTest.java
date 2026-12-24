@@ -48,6 +48,7 @@ import dev.processplatform.run.core.domain.model.ProcessRef;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.PublishedVersion;
 import dev.processplatform.run.core.domain.model.RunFact;
+import dev.processplatform.run.core.domain.model.SignalListener;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.StartRequest;
@@ -619,8 +620,36 @@ class EngineActivitiesTest {
 
     assertEquals(List.of("run.signal-thrown.v1", "run.signal-caught.v1"),
         runs.facts().stream().map(RunFact::type).toList());
-    assertEquals(List.of(new SignalSubscription("reg", "token-1", "parada")),
+    assertEquals(
+        List.of(SignalListener
+            .of(new SignalSubscription("reg", "token-1", "parada"))),
         runs.get(WORKSPACE, RUN).listening().current());
+  }
+
+  @Test
+  void projectsWhoListensToEachSignal() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(new EffectView.SignalListeners(List.of(
+            new EffectView.SignalListenerView("esperar", "Esperar", "token-1",
+                null, null),
+            new EffectView.SignalListenerView("reg", "Registrar", "token-2",
+                "parada", new EffectView.ExceptionView("x", "Parada",
+                    false))))),
+        "evt-1", "corr-1", null));
+
+    assertEquals(
+        List.of(
+            new SignalListener(
+                new SignalSubscription("esperar", "token-1", null), "Esperar",
+                Optional.empty()),
+            new SignalListener(
+                new SignalSubscription("reg", "token-2", "parada"),
+                "Registrar", Optional.of(
+                    new TaskForm.ExceptionOption("x", "Parada", false)))),
+        runs.get(WORKSPACE, RUN).listening().current());
+    assertEquals(List.of(), runs.facts());
   }
 
   @Test

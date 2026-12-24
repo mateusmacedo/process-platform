@@ -77,8 +77,9 @@ final class RunActivityCalls {
   }
 
   /**
-   * Grava o passo na projeção, com o estado de cada etapa em {@code state};
-   * sem efeitos, não há o que gravar.
+   * Grava o passo na projeção, com o estado de cada etapa em {@code state} e
+   * quem escuta cada sinal ({@link SignalOrigins}); sem efeitos, não há o
+   * que gravar.
    */
   void project(List<EffectView> effects, String cause, RunLevel plan,
       RunState state) {
@@ -86,8 +87,8 @@ final class RunActivityCalls {
       return;
     }
     activities.project(new Projection(input.workspaceId(), input.runId(),
-        effects, cause, input.correlationId(),
-        StepStatesView.of(plan, state, unchecked)));
+        SignalOrigins.describedIn(plan, effects), cause,
+        input.correlationId(), StepStatesView.of(plan, state, unchecked)));
   }
 
   /** Encerra a execução com a causa e o motivo, se houver. */
