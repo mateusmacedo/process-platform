@@ -4,6 +4,7 @@ import java.time.Clock;
 import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.task.core.application.service.AssignTask;
+import dev.processplatform.task.core.application.service.ChangeTaskPriority;
 import dev.processplatform.task.core.application.service.CheckTaskField;
 import dev.processplatform.task.core.application.service.ClaimTask;
 import dev.processplatform.task.core.application.service.DecideTask;
@@ -151,5 +152,12 @@ public class UseCases {
   AssignTask assignTask(Grants grants, People people, Tasks tasks,
       Clock clock) {
     return new AssignTask(grants, people, tasks, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ChangeTaskPriority changeTaskPriority(Grants grants, Tasks tasks,
+      Clock clock) {
+    return new ChangeTaskPriority(grants, tasks, clock);
   }
 }

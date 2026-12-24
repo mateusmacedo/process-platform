@@ -81,6 +81,8 @@ class PermissionMatrixTest {
           .allOf(COMPLETE),
       Route.post(W + "/tasks/{taskId}/field-checks")
           .body("{\"fieldId\":\"f\",\"value\":\"1\"}").allOf(COMPLETE),
+      Route.put(W + "/tasks/{taskId}/priority").body("{\"priority\":1}")
+          .allOf(ASSIGN),
       Route.get(W + "/tasks/{taskId}/files/{fileId}/content").anyOf(READ,
           "executions:read"));
 
@@ -201,6 +203,11 @@ class PermissionMatrixTest {
 
     static Route post(String path) {
       return new Route("POST", path, null, Rule.ALL_OF, List.of(), 403,
+          "forbidden");
+    }
+
+    static Route put(String path) {
+      return new Route("PUT", path, null, Rule.ALL_OF, List.of(), 403,
           "forbidden");
     }
 

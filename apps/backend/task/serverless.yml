@@ -149,6 +149,9 @@ functions:
       - httpApi:
           path: /v1/workspaces/{workspaceId}/tasks/{taskId}/assignments
           method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/tasks/{taskId}/priority
+          method: put
 
 # WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o
 # contrato entre as camadas (ADR 0004); o id serve a quem monta o endereço por
