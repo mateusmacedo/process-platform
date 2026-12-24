@@ -221,3 +221,12 @@ Origem: verificador independente das correções, lido às 04:13. Os sete itens 
 ### 13.7 (24/12 04:18): divisão dos commits
 
 - **Opções**: 1) um commit só do painel; 2) commits por parte coesa do painel (modelo e símbolo; biblioteca e seletor; nós; propriedades), mais um do e2e e os de documentação. **Escolhida**: 2. **Por quê**: um commit por mudança, como pede o merge por rebase, sem misturar projetos do Nx.
+
+### 13.7 (24/12 04:31): PR em rascunho, esteira e o que vem antes do merge
+
+- **Fato**: PR [#148](https://github.com/mateusmacedo/process-platform/pull/148) aberto em rascunho pelo `pr-create.mjs` às 04:20, com 8 commits. A esteira terminou verde na primeira rodada, nos 12 checks: `Format`, `Checks`, `E2E` (com o `process-node-catalog.spec.ts` novo), `Análise`, `PR rules`, `Labels`, `actionlint` e os cinco do CodeQL. No Sonar do PR: quality gate `OK`; as quatro notas do código novo em A; cobertura do código novo em 99,3%; duplicação em 0%; nenhum achado aberto e nenhum hotspot a revisar.
+- **Questão**: como levar o registro deste passo ao PR sem repetir a esteira à toa, e quando marcar o PR como pronto e mesclar.
+- **Opções**: 1) mesclar já e registrar tudo no fechamento: o relatório entraria na `main` sem a decisão do merge, registrada depois do ato; 2) registrar agora, enviar, esperar a esteira do último commit, marcar como pronto e mesclar por rebase; custa uma rodada da esteira no GitHub (cerca de 9 minutos), sem ocupar a máquina; 3) parar no PR pronto e deixar o merge com o mantenedor: contraria a meta gravada na sessão.
+- **Escolhida**: 2. **Por quê**: a rule `decision-report` manda registrar a escolha antes da ação que depende dela, e o merge exige os checks verdes no último commit; o merge está autorizado pela meta do mantenedor (linha de 24/12 03:15).
+- **O que fica para depois do merge (13.8)**: a conferência da tela no painel do Floci, com o código na `main`; o fechamento (issue e milestone fechadas, datas e status update no Project, plano, relatório e índice em dia, worktree removida) entra por uma issue de documentação e um PR próprios, como no fechamento da entrega 12 (#145 e PR #146), porque a branch desta entrega é apagada no merge.
+- **Fonte**: `gh pr checks 148`; registro do job `Análise` (execução 51534862419).
