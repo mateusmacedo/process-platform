@@ -31,8 +31,9 @@ custom:
 # domínio, marcam o envio com UpdateItem na tabela e leem o índice esparso
 # gsi3 com Scan, porque a chave dele é por workspace. A fila de entrada do task
 # também é do Terraform (L2): a role a lê e apaga o que tratou, e as mensagens
-# leem a tarefa e as tarefas da execução e gravam numa TransactWriteItems só de
-# Put com condição.
+# leem a tarefa e as tarefas da execução e gravam numa TransactWriteItems, que
+# pede o PutItem para cada item gravado e o DeleteItem para o lugar da caixa do
+# candidato que a tarefa deixa ao herdar os da execução migrada.
 provider:
   name: aws
   stage: ${opt:stage, 'local'}
@@ -54,6 +55,7 @@ provider:
           Action:
             - dynamodb:GetItem
             - dynamodb:PutItem
+            - dynamodb:DeleteItem
             - dynamodb:Query
             - dynamodb:UpdateItem
           Resource:

@@ -54,6 +54,7 @@ import dev.processplatform.task.core.domain.model.IdempotencyKey;
 import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.RoleId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskDecision;
 import dev.processplatform.task.core.domain.model.TaskForm;
 import dev.processplatform.task.core.domain.model.TaskId;
@@ -228,8 +229,9 @@ class CommandsHandlerTest {
         "evt-1", 3, body))));
 
     HumanTask opened = tasks.get(WORKSPACE, TASK);
-    assertEquals(TaskAssignee.person(new PersonId("p-bruno")),
-        opened.assignee());
+    assertEquals(
+        TaskCandidates.of(TaskAssignee.person(new PersonId("p-bruno"))),
+        opened.candidates());
     assertEquals(Optional.of(Instant.parse("2026-12-11T09:30:00Z")),
         opened.dueAt());
   }
@@ -241,8 +243,9 @@ class CommandsHandlerTest {
 
     failedIn(batch(ofTheRun("task.dispatched.v1", "evt-1", 3, body)));
 
-    assertEquals(TaskAssignee.role(new RoleId("role-buyers")),
-        tasks.get(WORKSPACE, TASK).assignee());
+    assertEquals(
+        TaskCandidates.of(TaskAssignee.role(new RoleId("role-buyers"))),
+        tasks.get(WORKSPACE, TASK).candidates());
   }
 
   @Test
@@ -256,10 +259,10 @@ class CommandsHandlerTest {
         ofTheRun("task.dispatched.v1", "evt-2", 3, body)));
 
     HumanTask opened = tasks.get(WORKSPACE, TASK);
-    assertEquals(TaskAssignee.anyone(), opened.assignee());
+    assertEquals(TaskCandidates.anyone(), opened.candidates());
     assertEquals(Optional.empty(), opened.dueAt());
-    assertEquals(TaskAssignee.anyone(),
-        tasks.get(WORKSPACE, new TaskId("r-1.token-2")).assignee());
+    assertEquals(TaskCandidates.anyone(),
+        tasks.get(WORKSPACE, new TaskId("r-1.token-2")).candidates());
   }
 
   @Test
