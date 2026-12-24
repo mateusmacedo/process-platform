@@ -118,7 +118,7 @@ describe('contratos do projeto', () => {
 
     expect(report.problems).toEqual([]);
     expect(report.schemas).toBe(23);
-    expect(report.examples).toBe(298);
+    expect(report.examples).toBe(300);
   });
 
   it('mantém o mesmo envelope em todos os esquemas', () => {
@@ -343,7 +343,7 @@ describe('main', () => {
 
     expect(code).toBe(0);
     expect(log.info).toHaveBeenCalledWith(
-      'ok: 21 esquemas, 284 exemplos e 2 atividades conferidos',
+      'ok: 23 esquemas, 300 exemplos e 2 atividades conferidos',
     );
     expect(log.error).not.toHaveBeenCalled();
   });

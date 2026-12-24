@@ -116,7 +116,23 @@
           "type": "object",
           "description": "Valores da carga, pelo nome: texto, número, verdadeiro ou falso, nulo ou lista; vazio sem carga.",
           "additionalProperties": {
-            "type": ["string", "number", "boolean", "null", "array"]
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array"
+              }
+            ]
           }
         }
       }
