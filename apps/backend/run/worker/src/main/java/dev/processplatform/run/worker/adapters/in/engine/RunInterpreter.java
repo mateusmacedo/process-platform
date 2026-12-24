@@ -14,14 +14,15 @@ import dev.processplatform.process.graph.domain.model.RunLevel;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunOpenSteps;
 import dev.processplatform.process.graph.domain.model.RunOutputs;
+import dev.processplatform.process.graph.domain.model.RunSignal;
 import dev.processplatform.process.graph.domain.model.RunState;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
 /**
  * O interpretador puro do grafo com a CEL (ADR 0029), como o workflow o usa:
- * começar, aplicar um acontecimento, ler as etapas abertas, calcular a
- * entrada da atividade de uma etapa e ler as saídas que a execução oferece.
- * Concentra num lugar só a semântica do grafo, e o workflow
+ * começar, aplicar um acontecimento, receber um sinal difundido, ler as etapas
+ * abertas, calcular a entrada da atividade de uma etapa e ler as saídas que a
+ * execução oferece. Concentra num lugar só a semântica do grafo, e o workflow
  * fica com a orquestração do Temporal.
  *
  * <p>
@@ -43,6 +44,10 @@ final class RunInterpreter {
 
   InterpreterResult apply(RunLevel plan, RunState state, RunEvent event) {
     return interpreter.apply(plan, state, event);
+  }
+
+  InterpreterResult receive(RunLevel plan, RunState state, RunSignal signal) {
+    return interpreter.receive(plan, state, signal);
   }
 
   List<RunOpenStep> openSteps(RunLevel plan, RunState state) {
