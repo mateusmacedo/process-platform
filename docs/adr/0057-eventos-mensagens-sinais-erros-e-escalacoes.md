@@ -40,17 +40,26 @@ Quem lança preenche cada campo da carga com uma expressão. Quem captura guarda
 - **Borda de erro sem definição**: captura qualquer erro e continua acionável por pessoa. A borda com definição não se aciona à mão (`thrown-only`). A borda que não interrompe não captura erro.
 - **Escalação**: não para o caminho que a lançou. A borda pode interromper a atividade ou abrir um caminho a mais. Sem captura, só é registrada.
 - **Fim com mais de um tipo**: primeiro o sinal, depois a escalação e por fim o erro. Havendo erro, a captura de escalação que interromperia é descartada.
-- **Execução filha**: o erro sem captura encerra a filha e sobe pela etapa que a chamou; isso vale também para a falha de atividade, que na filha não abre incidente. A escalação sem captura chega à execução mãe no momento do lançamento, pelo sinal `childEscalated` do Temporal, e a filha segue; o resultado da filha repete as escalações, para a mãe aplicar a que o sinal não trouxe. A borda que interrompe retira a filha pela política `cancelPropagation` do bloco.
+- **Erro na execução filha**: o erro sem captura lançado por um Fim da filha, ou recebido de uma filha dela, sempre a encerra e sobe pela etapa que a chamou.
+- **Falha de atividade na execução filha**: sem captura na filha, só sobe quando a cadeia de chamada captura o código dela. Nos outros casos, abre o `activity-failed` na atividade da filha, com nova tentativa, como numa execução comum. Para isso, a mãe informa à filha, ao iniciá-la, o que a cadeia captura (`CaughtByCaller`, na entrada `RunInput`): qualquer erro ou uma lista de códigos. O resumo é calculado no plano da mãe e reúne as bordas de erro da etapa de chamada, as dos subprocessos que a envolvem e o que a mãe recebeu de quem a chamou.
+- **Escalação na execução filha**: sem captura, chega à execução mãe no momento do lançamento, pelo sinal `childEscalated` do Temporal, e a filha segue; o resultado da filha repete as escalações, para a mãe aplicar a que o sinal não trouxe. A borda que interrompe retira a filha pela política `cancelPropagation` do bloco.
 
-**Sinais dentro da execução.** O sinal é difundido pelo nome, sem alvo. O interpretador o entrega às capturas da própria execução depois das chegadas que já estavam a caminho: primeiro as bordas que não interrompem, depois as que interrompem, da atividade de fora para a de dentro, e por fim as esperas. O interpretador também informa quais sinais cada ativação escuta (`RunSubscriptions`).
+**Sinais dentro da execução.** O sinal é difundido pelo nome, sem alvo. O interpretador o entrega às capturas da própria execução depois das chegadas que já estavam a caminho: primeiro as bordas que não interrompem, depois as que interrompem, da atividade de fora para a de dentro, e por fim as esperas. Na mesma atividade, a captura do nome vale antes da captura de qualquer sinal.
 
-**Semântica 4.** A publicação grava a semântica 4, que liga o lançamento e a captura descritos acima ([ADR 0043](./0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)). Versão publicada antes não muda: o documento dela não tem `declarations`, o hash é o mesmo e o comportamento depende do número gravado. No workflow, os caminhos de erro e de escalação ficam atrás dos marcadores `bpmn-errors` e `bpmn-escalations` do `Workflow.getVersion`.
+**Sinais entre execuções.** O mesmo lançamento é difundido às outras execuções do workspace.
+
+- **Quem recebe**: as execuções inscritas no nome e as inscritas em qualquer sinal, no momento em que o worker difunde. Só a execução que lançou fica de fora, porque o interpretador já entregou o sinal às capturas dela. Sem inscritos, o sinal é descartado, sem retenção.
+- **Inscrições**: ficam no agregado `ProcessRun`. O interpretador informa os sinais que cada ativação escuta (`RunSubscriptions.of`); quando esse conjunto muda, o workflow o projeta inteiro, e a gravação cria e apaga só a diferença, na mesma transação da execução. Cada inscrição é um item na tabela do `run`, na partição `WS#<workspaceId>#SUB#signal#<nome>` ou, na captura de qualquer sinal, `WS#<workspaceId>#SUB#any-signal`. A execução que se encerra apaga as dela.
+- **Caminho**: o lançamento é o fato `run.signal-thrown.v1`, com o nome e os valores, que segue pela outbox e pelo barramento até a `run-inbox` ([ADR 0040](./0040-topologia-de-mensagens-da-execucao.md)). O `run-worker` lê os inscritos e entrega a cada execução. Se uma entrega falha, a mensagem inteira é reentregue.
+- **Entrega**: um sinal do Temporal por execução (`signalBroadcast`), com um identificador de entrega, que no sinal lançado é o `eventId` do fato. A execução ignora o identificador que já recebeu. Ela aplica o sinal às ativações que o escutam naquele momento, uma de cada vez, da mais interna para a mais externa; o que a própria entrega abre não o recebe.
+- **Linha do tempo**: o lançamento e a captura pela borda (`run.signal-caught.v1`, sem os valores).
+- **De fora**: um sistema externo publica o sinal pela entrada `PUBLISH_SIGNAL` do serviço de integrações ([ADR 0048](./0048-servico-de-integracoes-webhooks-e-entrada-externa.md)). Ele segue o mesmo caminho, sem execução a excluir.
+
+**Semântica 4.** A publicação grava a semântica 4, que liga o lançamento e a captura descritos acima ([ADR 0043](./0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)). Versão publicada antes não muda: o documento dela não tem `declarations`, o hash é o mesmo e o comportamento depende do número gravado. No workflow, os caminhos de erro, de escalação e de sinal ficam atrás dos marcadores `bpmn-errors`, `bpmn-escalations` e `bpmn-signals` do `Workflow.getVersion`.
 
 ### Decidido e ainda não implementado
 
 O que segue está decidido e não existe no código.
-
-**Sinal entre execuções.** Todas as capturas inscritas no workspace no momento do lançamento recebem o sinal; sem inscritos, ele é descartado, sem retenção. Cada ativação à escuta vira um item de inscrição na tabela do `run` (partição `WS#<workspaceId>#SUB#signal#<nome>`), e o sinal segue por outbox, barramento, `run-inbox` e `run-worker` ([ADR 0040](./0040-topologia-de-mensagens-da-execucao.md)). Sistema externo publica sinal pela entrada da integração ([ADR 0048](./0048-servico-de-integracoes-webhooks-e-entrada-externa.md)).
 
 **Mensagens.**
 
@@ -69,12 +78,15 @@ Alternativas que ficaram de fora:
 - Catálogo de definições por workspace: pede agregado, permissões, rotas e regra de cópia, e a versão deixaria de ser autossuficiente.
 - Identificador global gerado para casar lançamento e captura: um processo teria de copiar o id do outro.
 - Erro sem captura encerrando a execução: derrubaria caminhos paralelos sem uma pessoa decidir. Ignorá-lo esconderia um erro crítico.
+- Falha de atividade da filha subindo sempre: encerraria a filha e tiraria a nova tentativa mesmo sem ninguém para capturá-la. Nunca subindo: a borda da etapa de chamada não a capturaria.
 - Entregar a escalação da filha só no fim dela: a borda que não interrompe perderia o sentido.
 - Guardar o sinal para quem se inscrever depois: o sinal é um aviso do momento.
 - Um workflow sinalizar o outro direto para difundir o sinal: não há como achar os inscritos.
+- Inscrições gravadas à parte da execução: a gravação deixaria de ser atômica com ela.
+- Entregar o sinal difundido por um update do Temporal em cada ativação: na reentrega, o mesmo sinal alcançaria uma espera aberta depois da primeira.
 
 ## Consequências
 
 - **Ganhos**: o processo lança e captura erro e escalação sem pessoa no meio; a falha de atividade pode ter caminho próprio no desenho; a versão publicada leva as próprias definições; e a simulação percorre os mesmos caminhos da execução.
-- **Custos e riscos**: a mesma definição se repete entre processos, casada por nome ou código, e nomes iguais por engano se cruzam; o efeito incerto ainda pede uma pessoa; um ramo com vários passos automáticos pode ainda não estar escutando quando o sinal da própria execução é entregue; a borda que interrompe num bloco com `let-finish` deixa a filha seguir até o fim; cada mudança do workflow pede marcador e histórico de replay.
+- **Custos e riscos**: a mesma definição se repete entre processos, casada por nome ou código, e nomes iguais por engano se cruzam; o efeito incerto ainda pede uma pessoa; um ramo com vários passos automáticos pode ainda não estar escutando quando o sinal da própria execução é entregue; não há proteção contra laço de sinais entre processos; o sinal lançado com a pausa pedida só é difundido na retomada, e se perde se a execução for cancelada antes dela; a borda que interrompe num bloco com `let-finish` deixa a filha seguir até o fim; cada mudança do workflow pede marcador e histórico de replay.
 - **Gatilho de revisão**: a troca do recorte de JSON Schema por XSD ou de CEL por XPath, para o intercâmbio com XML.
