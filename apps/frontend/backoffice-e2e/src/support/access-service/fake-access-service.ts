@@ -71,7 +71,7 @@ export type AccessService = ServiceFake;
 
 /**
  * Liga o `access` simulado às rotas `/access/*` do BFF que o painel usa (perfil, pessoas, administração da plataforma,
- * espaços, papéis e convites), respondendo pelo estado de `world`.
+ * espaços, papéis, diretório e convites), respondendo pelo estado de `world`.
  */
 export function installAccessService({
   page,

@@ -11,8 +11,8 @@ export interface WorkspaceDetailsParams {
 /**
  * WHY: o quadro lê as pessoas do workspace ativo pelo `access` (`GET /access/workspaces/{id}`, pelo BFF) para o
  * responsável, as iniciais no card e o autor do comentário, e as tarefas leem os papéis para mostrar o nome do papel
- * responsável. Só esse caminho é respondido aqui, com os papéis e os membros do momento da leitura; o spec que simula
- * o `access` registra as próprias rotas depois, e elas valem sobre esta.
+ * responsável. Só esse caminho é respondido aqui, com os papéis, o diretório e os membros do momento da leitura; o spec
+ * que simula o `access` registra as próprias rotas depois, e elas valem sobre esta.
  */
 export async function installWorkspaceDetails({
   page,
@@ -34,7 +34,12 @@ export async function installWorkspaceDetails({
           name: workspaceName,
           permissions: [],
           roles: world.roles,
-          members: world.members,
+          groups: world.groups,
+          members: world.members.map((member) => ({
+            ...member,
+            groups: world.groupsOf(member.personId),
+            attributes: {},
+          })),
         },
       });
     },

@@ -1,12 +1,24 @@
 import { ServiceRefusal } from '../service-refusal';
 import type {
+  AttributesChange,
   ElsewhereRename,
+  GroupChanges,
+  GroupRecord,
   InjectedFailure,
   MemberRecord,
   MeRecord,
+  NewGroup,
   PersonRecord,
   WorkspaceRecord,
 } from './access-records';
+import {
+  groupOf,
+  memberOf,
+  memberWithAttributes,
+  withGroup,
+  withoutGroup,
+  withoutMember,
+} from './directory-rules';
 import { requireDeletableRole } from './role-rules';
 
 const FORBIDDEN = 403;
@@ -54,9 +66,10 @@ function sameText(left: string, right: string): boolean {
 
 /**
  * O estado do `access` simulado, novo em cada teste: as pessoas, quem administra a plataforma e os espaços com os
- * papéis e os membros. Aplica as regras de domínio que a tela exercita (papel em uso, último papel que administra
- * papéis, convite de quem já participa, e-mail que já existe, última pessoa que administra a plataforma). Não confere
- * a permissão de quem chama: a tela decide pelas `permissions` do espaço, que o teste semeia.
+ * papéis, o diretório e os membros. Aplica as regras de domínio que a tela exercita (papel em uso, último papel que
+ * administra papéis, nome de agrupamento repetido, convite de quem já participa, e-mail que já existe, última pessoa
+ * que administra a plataforma). Não confere a permissão de quem chama: a tela decide pelas `permissions` do espaço,
+ * que o teste semeia.
  */
 export class AccessWorld {
   me: MeRecord;
@@ -253,6 +266,42 @@ export class AccessWorld {
     });
   }
 
+  createGroup(workspaceId: string, draft: NewGroup): GroupRecord {
+    const group = { ...draft, id: this.nextId('group') };
+    this.save(withGroup(this.workspace(workspaceId), group));
+    return group;
+  }
+
+  changeGroup(changes: GroupChanges): GroupRecord {
+    const { workspaceId, groupId, name, members } = changes;
+    const workspace = this.workspace(workspaceId);
+    const group = { ...groupOf(workspace, groupId), name, members };
+    this.save(withGroup(workspace, group));
+    return group;
+  }
+
+  deleteGroup(workspaceId: string, groupId: string): void {
+    this.save(withoutGroup(this.workspace(workspaceId), groupId));
+  }
+
+  changeAttributes(change: AttributesChange): MemberRecord {
+    const { workspaceId, personId, attributes } = change;
+    const workspace = this.workspace(workspaceId);
+    const current = memberOf(workspace, personId);
+    const changed = memberWithAttributes(current, attributes);
+    this.save({
+      ...workspace,
+      members: workspace.members.map((member) =>
+        member.personId === personId ? changed : member,
+      ),
+    });
+    return changed;
+  }
+
+  removeMember(workspaceId: string, personId: string): void {
+    this.save(withoutMember(this.workspace(workspaceId), personId));
+  }
+
   invite(invitation: {
     workspaceId: string;
     email: string;
@@ -289,12 +338,17 @@ export class AccessWorld {
       email: person.email,
       roles: [invitation.roleId],
       status: known === undefined ? 'pending' : 'active',
+      attributes: {},
     };
     this.workspacesById.set(workspace.id, {
       ...workspace,
       members: [...workspace.members, member],
     });
     return member;
+  }
+
+  private save(workspace: WorkspaceRecord): void {
+    this.workspacesById.set(workspace.id, workspace);
   }
 
   private workspaceToWrite(workspaceId: string): WorkspaceRecord {

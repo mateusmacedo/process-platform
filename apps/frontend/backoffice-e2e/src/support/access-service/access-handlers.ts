@@ -1,6 +1,9 @@
 import type { ServiceHandlers, ServiceRequest } from '../service-types';
 import type {
+  AttributesRecord,
+  GroupRecord,
   MemberRecord,
+  NewGroup,
   PersonRecord,
   RoleRecord,
   WorkspaceRecord,
@@ -49,13 +52,32 @@ function roleView(role: RoleRecord): RoleRecord {
   return { id: role.id, name: role.name, permissions: [...role.permissions] };
 }
 
-function memberView(member: MemberRecord) {
+/** NOTE: o `access` devolve as pessoas do agrupamento em ordem de id. */
+function groupView(group: GroupRecord): GroupRecord {
+  return {
+    id: group.id,
+    kind: group.kind,
+    name: group.name,
+    members: [...group.members].sort(),
+  };
+}
+
+/** Os agrupamentos em que a pessoa está, só com o tipo e o id. */
+function groupReferences(workspace: WorkspaceRecord, personId: string) {
+  return workspace.groups
+    .filter((group) => group.members.includes(personId))
+    .map((group) => ({ kind: group.kind, id: group.id }));
+}
+
+function memberView(workspace: WorkspaceRecord, member: MemberRecord) {
   const base = {
     personId: member.personId,
     name: member.name,
     email: member.email,
     roles: [...member.roles],
     status: member.status,
+    groups: groupReferences(workspace, member.personId),
+    attributes: { ...member.attributes },
   };
   return member.status === 'pending'
     ? { ...base, invitedAt: INVITED_AT }
@@ -66,7 +88,8 @@ function detailsView(workspace: WorkspaceRecord) {
   return {
     ...summaryView(workspace),
     roles: workspace.roles.map(roleView),
-    members: workspace.members.map(memberView),
+    groups: workspace.groups.map(groupView),
+    members: workspace.members.map((member) => memberView(workspace, member)),
   };
 }
 
@@ -152,11 +175,58 @@ interface InvitationBody extends Drafted {
 function inviteMember({ world, params, body }: AccessRequest) {
   const { email, name, roleId } = body as InvitationBody;
   const member = world.invite({ workspaceId: params.id, email, name, roleId });
-  return { status: CREATED, body: memberView(member) };
+  const workspace = world.workspace(params.id);
+  return { status: CREATED, body: memberView(workspace, member) };
+}
+
+function removeMember({ world, params }: AccessRequest) {
+  world.removeMember(params.id, params.personId);
+  return { status: NO_CONTENT };
+}
+
+interface AttributesBody {
+  readonly attributes: AttributesRecord;
+}
+
+function changeAttributes({ world, params, body }: AccessRequest) {
+  const member = world.changeAttributes({
+    workspaceId: params.id,
+    personId: params.personId,
+    attributes: (body as AttributesBody).attributes,
+  });
+  const workspace = world.workspace(params.id);
+  return { status: OK, body: memberView(workspace, member) };
+}
+
+function createGroup({ world, params, body }: AccessRequest) {
+  const { kind, name, members } = body as NewGroup;
+  const group = world.createGroup(params.id, {
+    kind,
+    name: name.trim(),
+    members,
+  });
+  return { status: CREATED, body: groupView(group) };
+}
+
+/** NOTE: o tipo não muda; se vier no corpo, o `access` o ignora. */
+function changeGroup({ world, params, body }: AccessRequest) {
+  const { name, members } = body as NewGroup;
+  const group = world.changeGroup({
+    workspaceId: params.id,
+    groupId: params.groupId,
+    name: name.trim(),
+    members,
+  });
+  return { status: OK, body: groupView(group) };
+}
+
+function deleteGroup({ world, params }: AccessRequest) {
+  world.deleteGroup(params.id, params.groupId);
+  return { status: NO_CONTENT };
 }
 
 /**
- * As 20 rotas do `access` que o BFF leva em `/access/*` e que o painel usa, pelo método e pelo caminho do contrato. A
+ * As rotas do `access` que o BFF leva em `/access/*` e que a tela exercita, pelo método e pelo caminho do contrato. A
  * consulta de um membro (`GET /workspaces/{id}/members/{personId}`) é dos serviços de domínio e não passa pelo BFF.
  */
 export const ACCESS_HANDLERS: ServiceHandlers<AccessWorld> = {
@@ -175,4 +245,9 @@ export const ACCESS_HANDLERS: ServiceHandlers<AccessWorld> = {
   'delete /workspaces/{id}': deleteWorkspace,
   'delete /workspaces/{id}/roles/{roleId}': deleteRole,
   'post /workspaces/{id}/invitations': inviteMember,
+  'delete /workspaces/{id}/members/{personId}': removeMember,
+  'put /workspaces/{id}/members/{personId}/attributes': changeAttributes,
+  'post /workspaces/{id}/groups': createGroup,
+  'put /workspaces/{id}/groups/{groupId}': changeGroup,
+  'delete /workspaces/{id}/groups/{groupId}': deleteGroup,
 };
