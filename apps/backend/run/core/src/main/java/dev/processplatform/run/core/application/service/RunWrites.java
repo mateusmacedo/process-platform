@@ -31,10 +31,10 @@ final class RunWrites {
         .retry().atMost(ATTEMPTS - 1L);
   }
 
-  /** Grava a mudança; sem fatos, devolve a execução como está. */
+  /** Grava a mudança; sem nada a gravar, devolve a execução como está. */
   static Uni<ProcessRun> save(Runs runs, WorkspaceId workspace,
       Change<ProcessRun> change, CommandContext context) {
-    if (change.isEmpty()) {
+    if (!Runs.hasSomethingToSave(change)) {
       return Uni.createFrom().item(change.state());
     }
     return runs.save(workspace, change, context);

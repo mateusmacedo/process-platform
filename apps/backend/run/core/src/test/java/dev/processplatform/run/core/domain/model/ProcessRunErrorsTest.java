@@ -125,9 +125,9 @@ class ProcessRunErrorsTest {
     ProcessRun offered = stopped(uncertain(true));
     ProcessRun plain = stopped(uncertain(false));
 
-    assertEquals(List.of(ResolutionKind.RETRY, ResolutionKind.CONFIRM,
+    assertEquals(List.of(ResolutionKind.CONFIRM, ResolutionKind.RETRY,
         ResolutionKind.FAIL), incidentOf(offered).allowedResolutions());
-    assertEquals(List.of(ResolutionKind.RETRY, ResolutionKind.CONFIRM),
+    assertEquals(List.of(ResolutionKind.CONFIRM, ResolutionKind.RETRY),
         incidentOf(plain).allowedResolutions());
     assertRefused(RunError.Code.RESOLUTION_NOT_ALLOWED,
         () -> plain.requestResolution(INCIDENT,

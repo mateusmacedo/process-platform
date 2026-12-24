@@ -21,10 +21,11 @@ import dev.processplatform.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
 
 /**
- * Segue o contrato da porta: a mudança nunca chega vazia, a criação recusa a
- * execução que já existe e a gravação confere a revisão, as duas com
- * {@code conflict}. Guarda os fatos e os contextos na ordem das gravações. A
- * lista segue a ordem dos índices, e o cursor é a posição da página seguinte.
+ * Segue o contrato da porta: a mudança nunca chega sem nada a gravar, a
+ * criação recusa a execução que já existe e a gravação confere a revisão, as
+ * duas com {@code conflict}. Guarda os fatos e os contextos na ordem das
+ * gravações. A lista segue a ordem dos índices, e o cursor é a posição da
+ * página seguinte.
  */
 public class InMemoryRuns implements Runs {
 
@@ -218,7 +219,7 @@ public class InMemoryRuns implements Runs {
   }
 
   private void begin(Change<ProcessRun> change) {
-    if (change.isEmpty()) {
+    if (!Runs.hasSomethingToSave(change)) {
       throw new IllegalStateException("a mudança chegou vazia à porta");
     }
     writes++;
