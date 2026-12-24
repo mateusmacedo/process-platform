@@ -24,6 +24,10 @@ import dev.processplatform.run.core.domain.model.RunFact.DecisionRejected;
 import dev.processplatform.run.core.domain.model.RunFact.ErrorCaught;
 import dev.processplatform.run.core.domain.model.RunFact.ErrorPropagated;
 import dev.processplatform.run.core.domain.model.RunFact.ErrorThrown;
+import dev.processplatform.run.core.domain.model.RunFact.EscalationCaught;
+import dev.processplatform.run.core.domain.model.RunFact.EscalationPropagated;
+import dev.processplatform.run.core.domain.model.RunFact.EscalationThrown;
+import dev.processplatform.run.core.domain.model.RunFact.EscalationUnresolved;
 import dev.processplatform.run.core.domain.model.RunFact.IncidentOpened;
 import dev.processplatform.run.core.domain.model.RunFact.IncidentResolutionRejected;
 import dev.processplatform.run.core.domain.model.RunFact.IncidentResolutionRequested;
@@ -85,6 +89,8 @@ final class EventBodies {
   private static final String MIGRATED_FROM = "migratedFrom";
   private static final String MIGRATED_TO = "migratedTo";
   private static final String ERROR_NAME = "errorName";
+  private static final String ESCALATION_NAME = "escalationName";
+  private static final String ORIGIN = "origin";
 
   private EventBodies() {
   }
@@ -175,6 +181,12 @@ final class EventBodies {
       case ErrorCaught caught -> caughtError(caught);
       case ErrorPropagated propagated -> errorIdentity(run(propagated),
           propagated.errorCode()).put(ERROR_NAME, propagated.errorName());
+      case EscalationThrown thrown -> thrownEscalation(thrown);
+      case EscalationCaught caught -> caughtEscalation(caught);
+      case EscalationUnresolved unresolved -> unresolvedEscalation(unresolved);
+      case EscalationPropagated propagated -> escalationIdentity(
+          run(propagated), propagated.escalationCode())
+          .put(ESCALATION_NAME, propagated.escalationName());
     };
     return JsonText.write(body);
   }
@@ -183,7 +195,7 @@ final class EventBodies {
     ObjectNode body = run(thrown).put(STEP, thrown.step())
         .put(STEP_NAME, thrown.stepName());
     return errorIdentity(body, thrown.errorCode())
-        .put(ERROR_NAME, thrown.errorName()).put("origin", thrown.origin());
+        .put(ERROR_NAME, thrown.errorName()).put(ORIGIN, thrown.origin());
   }
 
   private static ObjectNode caughtError(ErrorCaught caught) {
@@ -196,6 +208,37 @@ final class EventBodies {
   private static ObjectNode errorIdentity(ObjectNode body,
       Optional<String> errorCode) {
     errorCode.ifPresent(code -> body.put("errorCode", code));
+    return body;
+  }
+
+  private static ObjectNode thrownEscalation(EscalationThrown thrown) {
+    ObjectNode body = run(thrown).put(STEP, thrown.step())
+        .put(STEP_NAME, thrown.stepName());
+    return escalationIdentity(body, thrown.escalationCode())
+        .put(ESCALATION_NAME, thrown.escalationName())
+        .put(ORIGIN, thrown.origin());
+  }
+
+  private static ObjectNode caughtEscalation(EscalationCaught caught) {
+    ObjectNode body = run(caught).put(STEP, caught.step())
+        .put(STEP_NAME, caught.stepName()).put("exception", caught.exception())
+        .put("exceptionName", caught.exceptionName())
+        .put("interrupting", caught.interrupting());
+    return escalationIdentity(body, caught.escalationCode());
+  }
+
+  private static ObjectNode unresolvedEscalation(
+      EscalationUnresolved unresolved) {
+    ObjectNode body = run(unresolved).put(STEP, unresolved.step())
+        .put(STEP_NAME, unresolved.stepName());
+    return escalationIdentity(body, unresolved.escalationCode())
+        .put(ESCALATION_NAME, unresolved.escalationName())
+        .put(ORIGIN, unresolved.origin());
+  }
+
+  private static ObjectNode escalationIdentity(ObjectNode body,
+      Optional<String> escalationCode) {
+    escalationCode.ifPresent(code -> body.put("escalationCode", code));
     return body;
   }
 
