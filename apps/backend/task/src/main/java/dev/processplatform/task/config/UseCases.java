@@ -11,6 +11,7 @@ import dev.processplatform.task.core.application.service.DecideTask;
 import dev.processplatform.task.core.application.service.DecisionFiles;
 import dev.processplatform.task.core.application.service.DownloadTaskFile;
 import dev.processplatform.task.core.application.service.FieldChecks;
+import dev.processplatform.task.core.application.service.FindEligibleTasks;
 import dev.processplatform.task.core.application.service.ListChanges;
 import dev.processplatform.task.core.application.service.ListMyTasks;
 import dev.processplatform.task.core.application.service.ListTaskActivity;
@@ -70,6 +71,12 @@ public class UseCases {
   @ApplicationScoped
   ViewTask viewTask(Grants grants, People people, Tasks tasks) {
     return new ViewTask(grants, people, tasks);
+  }
+
+  @Produces
+  @ApplicationScoped
+  FindEligibleTasks findEligibleTasks(Grants grants, People people) {
+    return new FindEligibleTasks(grants, people);
   }
 
   @Produces

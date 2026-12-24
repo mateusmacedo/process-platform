@@ -48,8 +48,9 @@ custom:
 # cross-compile: o executável tem a arquitetura da máquina do build.
 # NOTE: os parâmetros dos contratos da plataforma (L1) e da tabela (L2) não têm
 # valor padrão: o deploy falha se eles ainda não estiverem no SSM. A tabela é do
-# Terraform (ADR 0004); a role lê a tarefa e os índices da lista e grava a
-# decisão numa TransactWriteItems só de Put com condição, que pede o PutItem.
+# Terraform (ADR 0004); a role lê a tarefa e os índices da lista e grava numa
+# TransactWriteItems, que pede o PutItem para cada item gravado e o DeleteItem
+# para o lugar da caixa do candidato que saiu da tarefa.
 # NOTE: o endereço do Collector é opcional (ADR 0052): sem o parâmetro, a
 # variável fica vazia e o SDK do OpenTelemetry nasce desligado.
 provider:
@@ -82,6 +83,7 @@ provider:
           Action:
             - dynamodb:GetItem
             - dynamodb:PutItem
+            - dynamodb:DeleteItem
             - dynamodb:Query
             - dynamodb:UpdateItem
           Resource:

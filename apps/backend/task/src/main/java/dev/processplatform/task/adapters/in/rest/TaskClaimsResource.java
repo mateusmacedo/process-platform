@@ -47,12 +47,14 @@ public class TaskClaimsResource {
   private final ClaimTask claimTask;
   private final ReleaseTask releaseTask;
   private final Commands commands;
+  private final TaskReplies replies;
 
   TaskClaimsResource(ClaimTask claimTask, ReleaseTask releaseTask,
-      Commands commands) {
+      Commands commands, TaskReplies replies) {
     this.claimTask = claimTask;
     this.releaseTask = releaseTask;
     this.commands = commands;
+    this.replies = replies;
   }
 
   @APIResponse(responseCode = "200", description = "A tarefa assumida",
@@ -82,8 +84,8 @@ public class TaskClaimsResource {
         idempotencyKey, command -> claimTask
             .execute(new ClaimTask.Command(new TaskTarget(workspace, task),
                 command))
-            .map(TaskResponse::of),
-        receipt -> Uni.createFrom().item(TaskResponse.of(receipt.result())));
+            .flatMap(replies::task),
+        receipt -> replies.task(receipt.result()));
   }
 
   @APIResponse(responseCode = "200", description = "A tarefa devolvida",
@@ -113,7 +115,7 @@ public class TaskClaimsResource {
         idempotencyKey, command -> releaseTask
             .execute(new ReleaseTask.Command(new TaskTarget(workspace, task),
                 command))
-            .map(TaskResponse::of),
-        receipt -> Uni.createFrom().item(TaskResponse.of(receipt.result())));
+            .flatMap(replies::task),
+        receipt -> replies.task(receipt.result()));
   }
 }

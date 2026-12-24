@@ -71,7 +71,7 @@ class PermissionMatrixTest {
       Route.get(W + "/tasks/{taskId}").allOf(READ),
       Route.get(W + "/tasks/{taskId}/activity").allOf(READ),
       Route.post(W + "/tasks/{taskId}/assignments")
-          .body("{\"kind\":\"anyone\"}").allOf(ASSIGN),
+          .body("{\"candidates\":[{\"kind\":\"anyone\"}]}").allOf(ASSIGN),
       Route.post(W + "/tasks/{taskId}/claims").allOf(COMPLETE),
       Route.delete(W + "/tasks/{taskId}/claims/current").allOf(COMPLETE),
       Route.post(W + "/tasks/{taskId}/decisions")
@@ -149,7 +149,8 @@ class PermissionMatrixTest {
     when(access.me(anyString())).thenReturn(Uni.createFrom().item(person));
     when(access.member(anyString(), anyString(), anyString()))
         .thenAnswer(call -> Uni.createFrom()
-            .item(new AccessClient.Member(call.getArgument(2), List.of())));
+            .item(new AccessClient.Member(call.getArgument(2), List.of(),
+                List.of())));
   }
 
   private static Route routeOf(String operation) {

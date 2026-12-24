@@ -12,6 +12,7 @@ import dev.processplatform.task.core.domain.model.Decided;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskClaim;
 import dev.processplatform.task.core.domain.model.TaskForm;
 import dev.processplatform.task.core.domain.model.TaskId;
@@ -23,7 +24,9 @@ import dev.processplatform.task.core.domain.model.TaskId;
  * do campo, a marca da caixa ou a lista dos textos dos itens, calculados pelo
  * interpretador), a última
  * decisão, quando houver, por que o processo a recusou ({@code rejection}),
- * até a pessoa decidir de novo, quem responde por ela ({@code assignee}), quem
+ * até a pessoa decidir de novo, quem pode assumi-la ({@code candidates}, de um
+ * a 20), se quem pede responde por ela ({@code eligible}, pela regra que assume
+ * e decide, sem dizer se ela está livre nem se a pessoa tem a permissão), quem
  * a assumiu ({@code claim}), quando ela vence ({@code dueAt}), na tarefa
  * de um item de um "para cada", o item ({@code item}) e, na tarefa com
  * descrição, como a de compensação (ADR 0043), o texto ({@code description}).
@@ -52,7 +55,8 @@ public record TaskResponse(String taskId, String runId, String cardId,
     List<StepField> fields, Map<String, Object> initialValues,
     @Schema(nullable = true) Decision decision,
     String openedAt, @Schema(nullable = true) String rejection,
-    Assignee assignee, @Schema(nullable = true) Claim claim,
+    List<Candidate> candidates, boolean eligible,
+    @Schema(nullable = true) Claim claim,
     @Schema(nullable = true) String dueAt,
     @Schema(nullable = true) String successor,
     @Schema(nullable = true) Item item,
@@ -74,23 +78,28 @@ public record TaskResponse(String taskId, String runId, String cardId,
   private static final String ANYONE = "anyone";
 
   /**
-   * Quem responde pela tarefa: uma pessoa ({@code person}, pelo ID interno),
-   * um papel do workspace ({@code role}, pelo ID) ou qualquer membro com a
-   * permissão ({@code anyone}, sem {@code id}).
+   * Quem pode assumir a tarefa: uma pessoa ({@code person}, pelo ID interno),
+   * um papel do workspace ({@code role}, pelo ID), um agrupamento do diretório
+   * ({@code group}, {@code position} ou {@code unit}, pelo ID) ou qualquer
+   * membro com a permissão ({@code anyone}, sem {@code id}).
    */
-  public record Assignee(
+  public record Candidate(
       @Schema(enumeration = {
-          "person", "role", "anyone"}) String kind,
+          "person", "role", "group", "position", "unit",
+          "anyone"}) String kind,
       @Schema(nullable = true) String id) {
 
-    static Assignee of(TaskAssignee assignee) {
-      if (assignee instanceof TaskAssignee.Person person) {
-        return new Assignee(PERSON, person.person().value());
-      }
-      if (assignee instanceof TaskAssignee.Role role) {
-        return new Assignee(ROLE, role.role().value());
-      }
-      return new Assignee(ANYONE, null);
+    static Candidate of(TaskAssignee assignee) {
+      return switch (assignee) {
+        case TaskAssignee.Person person ->
+          new Candidate(PERSON, person.person().value());
+        case TaskAssignee.Role role ->
+          new Candidate(ROLE, role.role().value());
+        case TaskAssignee.Group group ->
+          new Candidate(group.group().kind().value(),
+              group.group().id().value());
+        case TaskAssignee.Anyone anyone -> new Candidate(ANYONE, null);
+      };
     }
   }
 
@@ -171,7 +180,7 @@ public record TaskResponse(String taskId, String runId, String cardId,
     }
   }
 
-  static TaskResponse of(HumanTask task) {
+  static TaskResponse of(HumanTask task, boolean eligible) {
     TaskForm form = task.form();
     return new TaskResponse(task.id().value(), task.run().value(),
         task.card().value(), task.board().value(), task.process().processId(),
@@ -181,7 +190,8 @@ public record TaskResponse(String taskId, String runId, String cardId,
         fields(form.fields()), form.initialValues(),
         task.decided().map(Decision::of).orElse(null),
         task.openedAt().toString(), task.rejection().orElse(null),
-        Assignee.of(task.assignee()), task.claim().map(Claim::of).orElse(null),
+        candidates(task.candidates()), eligible,
+        task.claim().map(Claim::of).orElse(null),
         task.dueAt().map(Object::toString).orElse(null),
         task.successor().map(TaskId::value).orElse(null),
         form.item().map(item -> new Item(item.index(), item.value()))
@@ -189,6 +199,14 @@ public record TaskResponse(String taskId, String runId, String cardId,
         form.description().orElse(null), task.priority().value(),
         task.activityState().value(),
         task.actualOwner().map(PersonId::value).orElse(null));
+  }
+
+  private static List<Candidate> candidates(TaskCandidates candidates) {
+    List<Candidate> shown = new ArrayList<>();
+    for (TaskAssignee assignee : candidates.assignees()) {
+      shown.add(Candidate.of(assignee));
+    }
+    return shown;
   }
 
   private static List<StepException> exceptions(

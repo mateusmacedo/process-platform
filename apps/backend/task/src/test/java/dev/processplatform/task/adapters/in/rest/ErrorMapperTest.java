@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -50,8 +51,9 @@ class ErrorMapperTest {
         Arguments.of((Function<String, TaskError>) TaskError::taskSuperseded,
             409, "task_superseded"),
         Arguments.of(
-            (Function<String, TaskError>) TaskError::assigneeNotMember, 422,
-            "assignee_not_member"),
+            (Function<String, TaskError>) message -> TaskError
+                .assigneeNotMember(message, List.of()),
+            422, "assignee_not_member"),
         Arguments.of(
             (Function<String, TaskError>) TaskError::changesCursorExpired, 410,
             "changes_cursor_expired"),

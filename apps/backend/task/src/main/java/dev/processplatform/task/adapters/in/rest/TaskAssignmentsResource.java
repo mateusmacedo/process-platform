@@ -25,9 +25,10 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
 /**
- * Quem distribui as tarefas ({@code tasks:assign}) troca o responsável e solta
- * a tarefa de quem a tinha assumido. A pessoa escolhida precisa participar do
- * workspace; o papel não é conferido. Responde com a tarefa como ficou.
+ * Quem distribui as tarefas ({@code tasks:assign}) indica um ou vários
+ * candidatos, no lugar dos que a tarefa tinha, e a solta de quem a tinha
+ * assumido. Cada pessoa indicada precisa participar do workspace; o papel e o
+ * agrupamento não são conferidos. Responde com a tarefa como ficou.
  */
 @APIResponse(responseCode = "403", description = "Sem permissão",
     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -44,10 +45,13 @@ public class TaskAssignmentsResource {
 
   private final AssignTask assignTask;
   private final Commands commands;
+  private final TaskReplies replies;
 
-  TaskAssignmentsResource(AssignTask assignTask, Commands commands) {
+  TaskAssignmentsResource(AssignTask assignTask, Commands commands,
+      TaskReplies replies) {
     this.assignTask = assignTask;
     this.commands = commands;
+    this.replies = replies;
   }
 
   @APIResponse(responseCode = "200", description = "A tarefa reatribuída",
@@ -65,8 +69,8 @@ public class TaskAssignmentsResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "422",
-      description = "A pessoa escolhida não participa do workspace"
-          + " (assignee_not_member)",
+      description = "Uma pessoa indicada não participa do workspace"
+          + " (assignee_not_member); fields traz o ID de cada uma",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST
@@ -80,8 +84,8 @@ public class TaskAssignmentsResource {
     return commands.run(workspace, AssignTask.REQUIRED, task,
         idempotencyKey, command -> assignTask
             .execute(new AssignTask.Command(new TaskTarget(workspace, task),
-                request.toAssignee(), command))
-            .map(TaskResponse::of),
-        receipt -> Uni.createFrom().item(TaskResponse.of(receipt.result())));
+                request.toCandidates(), command))
+            .flatMap(replies::task),
+        receipt -> replies.task(receipt.result()));
   }
 }

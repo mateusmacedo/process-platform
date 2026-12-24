@@ -17,8 +17,8 @@ import jakarta.ws.rs.core.MediaType;
 /**
  * As consultas do task ao {@code access}: o {@code GET /me}, com a pessoa que
  * chama e as permissões dela por workspace, e o membro do workspace, com os
- * papéis dele, que responde {@code 404} quando a pessoa não participa. Só os
- * campos que o task usa; o resto da resposta é ignorado.
+ * papéis e os agrupamentos dele, que responde {@code 404} quando a pessoa não
+ * participa. Só os campos que o task usa; o resto da resposta é ignorado.
  */
 @RegisterRestClient(configKey = "access")
 @RegisterClientHeaders
@@ -40,8 +40,19 @@ public interface AccessClient {
   record Me(String id, List<JoinedWorkspace> workspaces) {
   }
 
-  /** NOTE: {@code roles} são os IDs dos papéis da pessoa no workspace. */
-  record Member(String personId, List<String> roles) {
+  /**
+   * NOTE: {@code roles} são os IDs dos papéis da pessoa no workspace, e
+   * {@code groups}, os agrupamentos do diretório de que ela faz parte.
+   */
+  record Member(String personId, List<String> roles,
+      List<MemberGroup> groups) {
+  }
+
+  /**
+   * Um agrupamento da pessoa: o tipo ({@code group}, {@code position} ou
+   * {@code unit}) e o ID.
+   */
+  record MemberGroup(String kind, String id) {
   }
 
   record JoinedWorkspace(String id, List<String> permissions) {

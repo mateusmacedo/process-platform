@@ -46,10 +46,12 @@ public class TasksResource {
 
   private final ListTasks listTasks;
   private final ViewTask viewTask;
+  private final TaskReplies replies;
 
-  TasksResource(ListTasks listTasks, ViewTask viewTask) {
+  TasksResource(ListTasks listTasks, ViewTask viewTask, TaskReplies replies) {
     this.listTasks = listTasks;
     this.viewTask = viewTask;
+    this.replies = replies;
   }
 
   @APIResponse(responseCode = "200",
@@ -72,12 +74,13 @@ public class TasksResource {
           + " inteiro") @RestQuery String boardId,
       @Parameter(
           description = "O nextCursor da página anterior") @RestQuery String cursor) {
+    WorkspaceId workspace = new WorkspaceId(workspaceId);
     return Uni.createFrom()
-        .deferred(() -> listTasks.execute(new ListTasks.Command(
-            new WorkspaceId(workspaceId), ListQuery.stateOf(state),
+        .deferred(() -> listTasks.execute(new ListTasks.Command(workspace,
+            ListQuery.stateOf(state),
             ListQuery.given(boardId).map(BoardId::new),
             ListQuery.given(cursor).orElse(null))))
-        .map(TasksResponse::of);
+        .flatMap(page -> replies.page(workspace, page));
   }
 
   @APIResponse(responseCode = "200", description = "A tarefa",
@@ -93,6 +96,6 @@ public class TasksResource {
     return viewTask
         .execute(new TaskTarget(new WorkspaceId(workspaceId),
             new TaskId(taskId)))
-        .map(TaskResponse::of);
+        .flatMap(replies::task);
   }
 }

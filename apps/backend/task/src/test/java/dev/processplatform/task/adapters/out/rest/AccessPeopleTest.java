@@ -18,6 +18,9 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.task.core.domain.model.GroupId;
+import dev.processplatform.task.core.domain.model.GroupKind;
+import dev.processplatform.task.core.domain.model.GroupRef;
 import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.RoleId;
 import dev.processplatform.task.core.domain.model.WorkspaceId;
@@ -51,27 +54,48 @@ class AccessPeopleTest {
   }
 
   @Test
-  void answersTheMemberWithTheRolesTheAccessKnows() {
+  void answersTheMemberWithTheRolesAndTheGroupsTheAccessKnows() {
     answer(Uni.createFrom().item(new AccessClient.Member("p-bruno",
-        List.of("role-buyers", "role-lawyers"))));
+        List.of("role-buyers", "role-lawyers"),
+        List.of(new AccessClient.MemberGroup("group", "g-1"),
+            new AccessClient.MemberGroup("position", "pos-1"),
+            new AccessClient.MemberGroup("unit", "u-1")))));
 
     WorkspaceMember found = await(people.member(LEGAL, BRUNO));
 
-    assertEquals(new WorkspaceMember(LEGAL, BRUNO, Set.of(
-        new RoleId("role-buyers"), new RoleId("role-lawyers"))), found);
+    assertEquals(new WorkspaceMember(LEGAL, BRUNO,
+        Set.of(new RoleId("role-buyers"), new RoleId("role-lawyers")),
+        Set.of(new GroupRef(GroupKind.GROUP, new GroupId("g-1")),
+            new GroupRef(GroupKind.POSITION, new GroupId("pos-1")),
+            new GroupRef(GroupKind.UNIT, new GroupId("u-1")))),
+        found);
   }
 
   @Test
-  void readsAMemberWithoutRolesAsAMemberWithNoRole() {
-    answer(Uni.createFrom().item(new AccessClient.Member("p-bruno", null)));
+  void readsAMemberWithoutRolesNorGroupsAsAMemberWithNone() {
+    answer(Uni.createFrom()
+        .item(new AccessClient.Member("p-bruno", null, null)));
 
-    assertEquals(Set.of(), await(people.member(LEGAL, BRUNO)).roles());
+    WorkspaceMember found = await(people.member(LEGAL, BRUNO));
+
+    assertEquals(Set.of(), found.roles());
+    assertEquals(Set.of(), found.groups());
+  }
+
+  @Test
+  void leavesOutTheKindOfGroupTheTaskDoesNotKnow() {
+    answer(Uni.createFrom().item(new AccessClient.Member("p-bruno",
+        List.of(), List.of(new AccessClient.MemberGroup("project", "x-1"),
+            new AccessClient.MemberGroup("unit", "u-1")))));
+
+    assertEquals(Set.of(new GroupRef(GroupKind.UNIT, new GroupId("u-1"))),
+        await(people.member(LEGAL, BRUNO)).groups());
   }
 
   @Test
   void asksWithTheBearerOfThePersonWhoCalledOncePerPerson() {
     answer(Uni.createFrom().item(new AccessClient.Member("p-bruno",
-        List.of())));
+        List.of(), List.of())));
 
     await(people.member(LEGAL, BRUNO));
     await(people.member(LEGAL, BRUNO));
