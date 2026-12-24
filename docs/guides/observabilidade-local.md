@@ -109,6 +109,10 @@ AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test aws --endpoint-url http://loca
 
 Libere espaço no disco e recrie a tarefa, com o comando da seção anterior e `--service loki`. As linhas gravadas nesse intervalo ficam só no CloudWatch.
 
+## Ver as medidas da execução
+
+O painel **Execução** conta as linhas de medida que o `run-worker` escreve no log e que o Loki guarda: erros, escalações e sinais do BPMN por tipo de fato, as difusões de sinal e as execuções alcançadas por sinal, e os descartes por motivo. É o único painel que lê medida de negócio; os outros leem as medidas por rota, calculadas dos spans. Não há alarme: o painel serve para acompanhar no ambiente local ([ADR 0051](../adr/0051-pilha-local-de-observabilidade.md)).
+
 ## Conferir
 
 O smoke envia um trace com marcas falsas ao endereço publicado no SSM, lê o trace no Tempo e a rota com erro no Prometheus pelo Grafana, grava uma linha de log com credencial falsa num grupo de teste, busca no Loki pelo `requestId` e confere a recusa ao anônimo. A consulta autenticada roda dentro do container do Grafana, com a senha que ele já tem:
