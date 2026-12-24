@@ -11,7 +11,7 @@ import dev.processplatform.run.core.domain.model.ResolutionReceipt;
 public record ResolutionReceiptResponse(String incidentId,
     @Schema(enumeration = {
         "retry", "skip", "confirm",
-        "reassign"}) String kind,
+        "reassign", "fail"}) String kind,
     @Schema(format = "date-time") String requestedAt) {
 
   static ResolutionReceiptResponse of(ResolutionReceipt receipt) {

@@ -23,8 +23,9 @@ import jakarta.validation.constraints.Size;
 /**
  * A resolução que a pessoa pede para um incidente (ADR 0043): repetir a etapa
  * ({@code retry}), seguir sem os valores ({@code skip}), concluir com os
- * valores ({@code confirm}) ou reabrir com outro responsável
- * ({@code reassign}); a saída escolhida ({@code exit}, uma das
+ * valores ({@code confirm}), reabrir com outro responsável
+ * ({@code reassign}) ou registrar o efeito incerto como falha
+ * ({@code fail}); a saída escolhida ({@code exit}, uma das
  * {@code choices} do incidente), os valores pelo id do campo, o responsável
  * da reatribuição e a observação.
  *
@@ -37,10 +38,10 @@ import jakarta.validation.constraints.Size;
  * interpretador, no worker.
  */
 public record ResolutionBody(
-    @NotNull @Pattern(regexp = "retry|skip|confirm|reassign") @Schema(
+    @NotNull @Pattern(regexp = "retry|skip|confirm|reassign|fail") @Schema(
         enumeration = {
             "retry", "skip", "confirm",
-            "reassign"}) String kind,
+            "reassign", "fail"}) String kind,
     @Schema(nullable = true) @Size(min = 1, max = 200) String exit,
     @Schema(nullable = true) Map<String, FieldValue> values,
     @Schema(nullable = true) @Valid ResolutionAssignee assignee,

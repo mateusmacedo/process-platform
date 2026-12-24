@@ -216,6 +216,47 @@ class RunIncidentsResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void theUncertainEffectCanBeRegisteredAsAFailureWhenItIsOffered() {
+    ProcessRun stopped = store("r-1", "c-1", 0)
+        .project(new InterpreterEffect.IncidentOpened(
+            new IncidentId("incident-1"), new ActivationId("token-1"),
+            "reg", "Registrar", Incident.Cause.UNCERTAIN_EFFECT,
+            Optional.empty(), Optional.empty(),
+            Optional.of(new Incident.Detail(Optional.empty(),
+                "A resposta não chegou.")),
+            true), bySystem("evt-lost"))
+        .state();
+    runs.put(WORKSPACE, stopped);
+
+    given().when().get(INCIDENTS).then().statusCode(200)
+        .body("items[0].allowedResolutions",
+            contains("confirm", "retry", "fail"));
+    post("k-fail", "{\"kind\":\"fail\"}").then().statusCode(202)
+        .body("kind", is("fail"));
+  }
+
+  @Test
+  void theUnhandledErrorIncidentOnlyAcceptsTheConfirmation() {
+    ProcessRun stopped = store("r-1", "c-1", 0)
+        .project(new InterpreterEffect.IncidentOpened(
+            new IncidentId("incident-1"), new ActivationId("token-1"),
+            "fim", "Fim", Incident.Cause.UNHANDLED_ERROR, Optional.empty(),
+            Optional.empty(),
+            Optional.of(new Incident.Detail(Optional.of("NO_STOCK"),
+                "O erro \"Sem estoque\" não foi capturado."))),
+            bySystem("evt-thrown"))
+        .state();
+    runs.put(WORKSPACE, stopped);
+
+    given().when().get(INCIDENTS).then().statusCode(200)
+        .body("items[0].cause", is("unhandled-error"))
+        .body("items[0].allowedResolutions", contains("confirm"))
+        .body("items[0].detail.code", is("NO_STOCK"));
+    post("k-fail", "{\"kind\":\"fail\"}").then().statusCode(422)
+        .body("error.code", is("resolution_not_allowed"));
+  }
+
+  @Test
   void theTaskIncidentHasNoDetail() {
     storeTaskIncident();
 

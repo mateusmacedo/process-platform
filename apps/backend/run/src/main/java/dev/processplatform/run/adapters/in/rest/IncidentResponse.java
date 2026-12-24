@@ -18,8 +18,8 @@ import dev.processplatform.run.core.domain.model.TaskForm;
  * NOTE: o incidente como a API o mostra (ADR 0043): a execução e a ativação
  * que parou, a etapa, a origem, o estado, o instante em que abriu, as
  * resoluções que ele aceita agora ({@code retry}, {@code skip},
- * {@code confirm} e {@code reassign}; nenhuma fora do aberto), o marco (só na
- * espera por vaga vencida) e,
+ * {@code confirm}, {@code reassign} e {@code fail}; nenhuma fora do aberto), o
+ * marco (só na espera por vaga vencida) e,
  * na tarefa vencida, o formulário dela no formato do {@code task}
  * ({@code resolution}, {@code choices}, {@code fields} e
  * {@code initialValues}), para o {@code confirm} e as saídas do
@@ -29,15 +29,17 @@ import dev.processplatform.run.core.domain.model.TaskForm;
  * formulário traz os campos do resultado da atividade, para o
  * {@code confirm}, e {@code detail} traz o motivo que o worker deu: o
  * código estável ({@code secret_missing}, {@code http_client_error}), que
- * pode faltar no efeito incerto, e a mensagem; nas outras origens,
- * {@code detail} é nulo. Mais o cartão, o quadro, o
- * processo e a versão de origem.
+ * pode faltar no efeito incerto, e a mensagem. No erro sem captura
+ * ({@code unhandled-error}), {@code detail} traz o erro lançado, e só o
+ * {@code confirm}, sem valores, encerra o caminho; nas outras origens,
+ * {@code detail} é nulo. Mais o cartão, o quadro, o processo e a versão de
+ * origem.
  */
 public record IncidentResponse(String incidentId, String runId,
     String activationId, String step, String stepName,
     @Schema(enumeration = {
         "task-expired", "capacity-expired", "child-failed",
-        "activity-failed", "uncertain-effect"}) String cause,
+        "activity-failed", "uncertain-effect", "unhandled-error"}) String cause,
     @Schema(enumeration = {"open", "resolved", "closed"}) String state,
     @Schema(format = "date-time") String openedAt,
     List<String> allowedResolutions,
