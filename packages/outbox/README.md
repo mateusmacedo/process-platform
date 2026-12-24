@@ -56,7 +56,7 @@ quarkus.index-dependency.outbox.group-id=dev.processplatform
 quarkus.index-dependency.outbox.artifact-id=outbox
 ```
 
-A raiz de composição produz o `OutboxSettings` (tabela e ARN do barramento) e o `Clock`; o `serverless.yml` declara as funções `publisher` (gatilho do stream da tabela) e `sweep` (`rate(1 minute)`), escolhidas por `QUARKUS_LAMBDA_HANDLER`. O SDK do EventBridge e a API de handler da Lambda entram na lib como `compileOnly`.
+A raiz de composição produz o `OutboxSettings` (tabela, ARN do barramento e, no serviço que tem comandos internos, as mensagens que ele publica, para o span levar o nome delas) e o `Clock`; o `serverless.yml` declara as funções `publisher` (gatilho do stream da tabela) e `sweep` (`rate(1 minute)`), escolhidas por `QUARKUS_LAMBDA_HANDLER`. O SDK do EventBridge e a API de handler da Lambda entram na lib como `compileOnly`.
 
 ## Comandos
 

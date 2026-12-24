@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -77,6 +78,26 @@ class MessageSpanTest {
 
     assertEquals("process unknown", traces.spans().get(0).getName());
     assertEquals("process webhook delivery", traces.spans().get(1).getName());
+  }
+
+  @Test
+  void namesTheCommandsTheServiceDeclares() {
+    Messages declared = Messages
+        .withSchemasAndCommands(Set.of("run.signal-requested.v1"));
+
+    MessageSpan.publish("run.signal-requested.v1", Optional.empty(), declared)
+        .close();
+    MessageSpan.process("run.signal-requested.v1", Optional.empty(), declared)
+        .close();
+    MessageSpan.process("run.other-requested.v1", Optional.empty(), declared)
+        .close();
+    MessageSpan.process("run.signal-requested.v1", Optional.empty()).close();
+
+    assertEquals(
+        List.of("publish run.signal-requested.v1",
+            "process run.signal-requested.v1", "process unknown",
+            "process unknown"),
+        traces.spans().stream().map(SpanData::getName).toList());
   }
 
   @Test

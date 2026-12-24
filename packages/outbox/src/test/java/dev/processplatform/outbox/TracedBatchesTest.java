@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,7 +82,7 @@ class TracedBatchesTest {
     clients.busFails();
     Map<String, AttributeValue> item = Samples.pending(Samples.start());
 
-    publish(clients, item);
+    publish(clients.publisher(), item);
 
     SpanData span = traces.spans().get(0);
     assertEquals("publish run.start-requested.v1", span.getName());
@@ -89,23 +90,39 @@ class TracedBatchesTest {
   }
 
   @Test
+  void namesThePublicationOfACommandTheServiceDeclares() throws IOException {
+    MockedClients clients = new MockedClients();
+    clients.busFails();
+    OutboxSettings declared = new OutboxSettings(Samples.SETTINGS.tableName(),
+        Samples.SETTINGS.busArn(), Messages
+            .withSchemasAndCommands(Set.of("run.cancel-requested.v1")));
+
+    publish(new OutboxPublisher(clients.dynamo, clients.events, declared,
+        Samples.CLOCK), Samples.pending(Samples.cancel()));
+
+    assertEquals("publish run.cancel-requested.v1",
+        traces.spans().get(0).getName());
+  }
+
+  @Test
   void marksTheRejectedEvent() throws IOException {
     MockedClients clients = new MockedClients();
     clients.tableAcceptsUpdates();
 
-    publish(clients, Samples.pending(Samples.start("{\"x\":1}")));
+    publish(clients.publisher(),
+        Samples.pending(Samples.start("{\"x\":1}")));
 
     assertEquals(StatusCode.ERROR,
         traces.spans().get(0).getStatus().getStatusCode());
   }
 
-  private void publish(MockedClients clients,
+  private void publish(OutboxPublisher publisher,
       Map<String, AttributeValue> item) throws IOException {
     ArrayNode records = JSON.createArrayNode();
     records.add(HandlersTest.streamRecordOf("1", "INSERT", item));
     ObjectNode event = JSON.createObjectNode();
     event.set("Records", records);
-    new PublisherHandler(JSON, clients.publisher()).handleRequest(
+    new PublisherHandler(JSON, publisher).handleRequest(
         new ByteArrayInputStream(JSON.writeValueAsBytes(event)),
         new ByteArrayOutputStream(), null);
   }
