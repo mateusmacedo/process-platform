@@ -1,8 +1,47 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { BlockCatalogProvider } from './block-catalog-context';
-import { BlockPicker, compatibleSpecs } from './block-picker';
+import {
+  BlockPicker,
+  compatibleSpecs,
+  type PickerRequest,
+} from './block-picker';
 import { specOf } from './model/block-specs';
+
+const EDGE_REQUEST: PickerRequest = { purpose: 'edge', edgeId: 'e' };
+
+const OUTPUT_REQUEST: PickerRequest = {
+  purpose: 'output',
+  source: 's',
+  sourceHandle: 'out',
+  position: { x: 0, y: 0 },
+};
+
+interface PickerProps {
+  readonly request: PickerRequest | null;
+  readonly onPick?: () => void;
+}
+
+function picker({ request, onPick = vi.fn() }: Readonly<PickerProps>) {
+  return <BlockPicker request={request} onPick={onPick} onCancel={vi.fn()} />;
+}
+
+function findPicker() {
+  return screen.findByRole('dialog');
+}
+
+function searchBox(dialog: HTMLElement) {
+  return within(dialog).getByRole('searchbox', { name: 'Buscar bloco' });
+}
+
+interface SearchForParams {
+  readonly dialog: HTMLElement;
+  readonly query: string;
+}
+
+function searchFor({ dialog, query }: Readonly<SearchForParams>) {
+  fireEvent.change(searchBox(dialog), { target: { value: query } });
+}
 
 describe('compatibleSpecs', () => {
   it('no meio da conexão, só blocos com entrada e saída', () => {
@@ -125,6 +164,103 @@ describe('BlockPicker', () => {
 
     expect(
       screen.getByText('Não foi possível carregar os blocos. Sem rede.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
+  it('põe o símbolo e o nome em BPMN em cada opção, sem mudar o nome do botão', async () => {
+    render(picker({ request: EDGE_REQUEST }));
+    const dialog = await findPicker();
+
+    const option = within(dialog).getByRole('button', {
+      name: `Temporizador ${specOf('timer').hint}`,
+      description: 'BPMN: Evento intermediário de timer',
+    });
+
+    const symbol = option.querySelector('.process-symbol');
+    expect(symbol?.getAttribute('aria-hidden')).toBe('true');
+    expect(
+      within(dialog).getByRole('button', {
+        name: /^Aprovação/,
+        description:
+          'Próprio da plataforma; no BPMN, o mais próximo é Tarefa de usuário',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('soma a busca ao que cabe no pedido', async () => {
+    render(picker({ request: EDGE_REQUEST }));
+    const dialog = await findPicker();
+
+    searchFor({ dialog, query: 'evento' });
+
+    expect(
+      within(dialog).getAllByRole('button', {
+        name: /^(Aguardar evento|Temporizador)/,
+      }),
+    ).toHaveLength(2);
+    expect(
+      within(dialog).queryByRole('button', {
+        name: /^(Início|Fim|Evento de exceção)/,
+      }),
+    ).toBeNull();
+    expect(within(dialog).getAllByRole('region')).toHaveLength(1);
+  });
+
+  it('avisa quando o bloco procurado não cabe no pedido', async () => {
+    const { rerender } = render(picker({ request: EDGE_REQUEST }));
+    const dialog = await findPicker();
+
+    searchFor({ dialog, query: 'evento de fim' });
+
+    expect(within(dialog).getByRole('status').textContent).toBe(
+      'Nenhum bloco encontrado.',
+    );
+    expect(within(dialog).queryByRole('region')).toBeNull();
+
+    rerender(picker({ request: OUTPUT_REQUEST }));
+    searchFor({ dialog, query: 'evento de fim' });
+
+    expect(within(dialog).getByRole('button', { name: /^Fim/ })).toBeTruthy();
+  });
+
+  it('escolhe o bloco achado pela busca', async () => {
+    const onPick = vi.fn();
+    render(picker({ request: EDGE_REQUEST, onPick }));
+    const dialog = await findPicker();
+    searchFor({ dialog, query: 'CONVERGENCIA' });
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: /^Convergência/ }),
+    );
+
+    expect(onPick).toHaveBeenCalledWith('merge');
+  });
+
+  it('começa sem busca quando o diálogo é aberto de novo', async () => {
+    const { rerender } = render(picker({ request: EDGE_REQUEST }));
+    searchFor({ dialog: await findPicker(), query: 'gateway' });
+
+    rerender(picker({ request: null }));
+    rerender(picker({ request: { purpose: 'edge', edgeId: 'e' } }));
+    const dialog = await findPicker();
+
+    expect((searchBox(dialog) as HTMLInputElement).value).toBe('');
+    expect(
+      within(dialog).getByRole('region', { name: 'Atividades' }),
+    ).toBeTruthy();
+  });
+
+  it('descarta a busca quando o pedido muda com o diálogo aberto', async () => {
+    const { rerender } = render(picker({ request: EDGE_REQUEST }));
+    const dialog = await findPicker();
+    searchFor({ dialog, query: 'gateway' });
+
+    rerender(picker({ request: OUTPUT_REQUEST }));
+
+    expect((searchBox(dialog) as HTMLInputElement).value).toBe('');
+    expect(
+      within(dialog).getByRole('region', { name: 'Atividades' }),
     ).toBeTruthy();
   });
 });

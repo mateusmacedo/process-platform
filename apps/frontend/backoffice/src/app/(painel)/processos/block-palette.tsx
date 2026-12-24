@@ -1,10 +1,13 @@
 import { cilPlus } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 import { CButton } from '@coreui/react';
-import { type DragEvent, useId } from 'react';
+import { type DragEvent, useId, useState } from 'react';
 
 import type { BlockCatalog } from './block-catalog';
 import { useBlockCatalog } from './block-catalog-context';
+import { BlockCatalogEntry } from './block-catalog-entry';
+import { BlockCatalogSearch } from './block-catalog-search';
+import { searchBlockSpecs } from './model/block-search';
 import { BLOCK_CATEGORIES } from './model/block-specs';
 import type { BlockKind, BlockSpec } from './model/blocks';
 
@@ -37,10 +40,7 @@ function PaletteItem({ spec, onAdd }: Readonly<PaletteItemProps>) {
       draggable
       onDragStart={(event) => startBlockDrag({ event, kind: spec.kind })}
     >
-      <span className="flex-grow-1">
-        <span className="d-block fw-semibold">{spec.label}</span>
-        <span className="d-block small text-body-secondary">{spec.hint}</span>
-      </span>
+      <BlockCatalogEntry spec={spec} />
       <button
         type="button"
         className="btn btn-sm btn-ghost-primary"
@@ -77,12 +77,28 @@ function PaletteGroups({ specs, onAdd }: Readonly<PaletteGroupsProps>) {
   });
 }
 
+/** A busca e os grupos dos blocos que casam com ela. */
+function PaletteCatalog({ specs, onAdd }: Readonly<PaletteGroupsProps>) {
+  const [query, setQuery] = useState('');
+  const matches = searchBlockSpecs({ specs, query });
+  return (
+    <>
+      <BlockCatalogSearch
+        query={query}
+        matchCount={matches.length}
+        onChange={setQuery}
+      />
+      <PaletteGroups specs={matches} onAdd={onAdd} />
+    </>
+  );
+}
+
 interface PaletteBodyProps {
   readonly catalog: BlockCatalog;
   readonly onAdd: (kind: BlockKind) => void;
 }
 
-/** Os grupos de blocos, ou o estado da leitura do catálogo de nós: carregando ou falha com nova tentativa. */
+/** A busca e os grupos de blocos, ou o estado da leitura do catálogo de nós: carregando ou falha com nova tentativa. */
 function PaletteBody({ catalog, onAdd }: Readonly<PaletteBodyProps>) {
   if (catalog.kind === 'loading') {
     return (
@@ -107,13 +123,13 @@ function PaletteBody({ catalog, onAdd }: Readonly<PaletteBodyProps>) {
       </div>
     );
   }
-  return <PaletteGroups specs={catalog.specs} onAdd={onAdd} />;
+  return <PaletteCatalog specs={catalog.specs} onAdd={onAdd} />;
 }
 
 /**
- * Biblioteca de blocos, agrupada por categoria, com os tipos que o serviço oferece. O item inteiro é arrastável, e o
- * botão "+" insere no centro do canvas, que é o caminho pelo teclado. O arraste fica no item, e não no botão, porque o
- * Firefox não arrasta elemento `button`.
+ * Biblioteca de blocos, agrupada por categoria, com os tipos que o serviço oferece e a busca entre eles. O item inteiro
+ * é arrastável, e o botão "+" insere no centro do canvas, que é o caminho pelo teclado. O arraste fica no item, e não no
+ * botão, porque o Firefox não arrasta elemento `button`.
  */
 export function BlockPalette({ onAdd }: Readonly<BlockPaletteProps>) {
   const headingId = useId();
