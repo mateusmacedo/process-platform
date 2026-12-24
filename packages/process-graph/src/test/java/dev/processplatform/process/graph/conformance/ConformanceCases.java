@@ -1,0 +1,43 @@
+package dev.processplatform.process.graph.conformance;
+
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+final class ConformanceCases {
+
+  private static final String TASK_LIFECYCLE = "O ciclo de vida e o claim "
+      + "da tarefa são do serviço task, fora do interpretador.";
+  private static final String COMPENSATION = "Quem registra o que desfazer "
+      + "e compensa é o workflow do serviço run, fora do interpretador.";
+
+  private ConformanceCases() {
+  }
+
+  static List<ConformanceCase> all() {
+    return Stream.of(
+        FlowCases.all(),
+        ExclusiveGatewayCases.all(),
+        InclusiveGatewayCases.all(),
+        ParallelGatewayCases.all(),
+        TaskCases.all(),
+        DataCases.all(),
+        HumanTaskCases.all(),
+        SubprocessCases.all(),
+        MultiInstanceCases.all(),
+        EventCases.all(),
+        ProcessCases.all())
+        .flatMap(List::stream)
+        .toList();
+  }
+
+  // WHY: o que o interpretador sozinho não prova fica registrado com o
+  // motivo, para não passar por requisito esquecido.
+  static Map<String, String> withoutCase() {
+    return Map.of(
+        "07:07-146", TASK_LIFECYCLE,
+        "07:07-163", TASK_LIFECYCLE,
+        "07:07-229", COMPENSATION,
+        "08:08-188", COMPENSATION);
+  }
+}
