@@ -20,6 +20,7 @@ import dev.processplatform.task.core.domain.model.RunPause;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
 import dev.processplatform.task.core.domain.model.TaskClaim;
 import dev.processplatform.task.core.domain.model.TaskId;
+import dev.processplatform.task.core.domain.model.TaskPriority;
 import dev.processplatform.task.core.domain.model.TaskState;
 import dev.processplatform.task.core.domain.model.WorkspaceId;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -31,7 +32,8 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  * o texto da recusa do processo ({@code rejection}), quem assumiu
  * ({@code claimedBy} e {@code claimedAt}) e o prazo ({@code dueAt}) só quando
  * há. O item gravado antes do responsável lê como a tarefa sem responsável,
- * sem quem a assumiu e sem prazo.
+ * sem quem a assumiu e sem prazo, e o gravado antes da prioridade, como o de
+ * prioridade padrão.
  */
 final class TaskItem {
 
@@ -59,6 +61,7 @@ final class TaskItem {
   private static final String DUE_AT = "dueAt";
   private static final String SUCCESSOR = "successorId";
   private static final String HANDED_OVER = "handedOver";
+  private static final String PRIORITY = "priority";
 
   private TaskItem() {
   }
@@ -105,6 +108,7 @@ final class TaskItem {
     task.successor().ifPresent(
         successor -> item.put(SUCCESSOR, text(successor.value())));
     item.put(HANDED_OVER, AttributeValue.fromBool(task.handedOver()));
+    item.put(PRIORITY, number(task.priority().value()));
     item.put(REVISION, number(stored.value()));
     return item;
   }
@@ -139,7 +143,16 @@ final class TaskItem {
         new Revision(Long.parseLong(item.get(REVISION).n())),
         Optional.ofNullable(item.get(REJECTION)).map(AttributeValue::s),
         assigneeOf(item), claimOf(item), dueOf(item), successorOf(item),
-        handedOverOf(item));
+        handedOverOf(item), priorityOf(item));
+  }
+
+  /** O item gravado antes deste campo lê com a prioridade padrão. */
+  private static TaskPriority priorityOf(Map<String, AttributeValue> item) {
+    AttributeValue stored = item.get(PRIORITY);
+    if (stored == null) {
+      return TaskPriority.DEFAULT;
+    }
+    return new TaskPriority(Integer.parseInt(stored.n()));
   }
 
   /**

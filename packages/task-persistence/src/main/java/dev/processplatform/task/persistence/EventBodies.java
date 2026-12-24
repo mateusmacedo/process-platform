@@ -12,6 +12,7 @@ import dev.processplatform.task.core.domain.model.TaskFact.TaskDecided;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskExpired;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskInherited;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskOpened;
+import dev.processplatform.task.core.domain.model.TaskFact.TaskPrioritized;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskReleased;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskReopened;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskSuperseded;
@@ -52,6 +53,8 @@ final class EventBodies {
       case TaskUnclaimed unclaimed -> task(unclaimed);
       case TaskAssigned assigned -> task(assigned).put("assignee",
           assigned.assignee());
+      case TaskPrioritized prioritized -> task(prioritized).put("priority",
+          prioritized.priority());
       case TaskExpired expired -> task(expired);
     };
     return JsonText.write(body);

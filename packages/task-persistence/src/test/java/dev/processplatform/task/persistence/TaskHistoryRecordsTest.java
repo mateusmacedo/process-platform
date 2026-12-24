@@ -26,7 +26,9 @@ import dev.processplatform.task.core.domain.model.TaskFact.TaskClaimed;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskClosed;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskDecided;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskExpired;
+import dev.processplatform.task.core.domain.model.TaskFact.TaskInherited;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskOpened;
+import dev.processplatform.task.core.domain.model.TaskFact.TaskPrioritized;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskReleased;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskReopened;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskSuperseded;
@@ -55,7 +57,9 @@ class TaskHistoryRecordsTest {
         new TaskReopened(BY_ANA, "blocked", "run_paused", Optional.empty()),
         new TaskSuperseded(BY_ANA, "run_closed"), new TaskClosed(BY_ANA),
         new TaskClaimed(BY_ANA), new TaskUnclaimed(BY_ANA),
-        new TaskAssigned(BY_ANA, "ROLE#role-buyers"), new TaskExpired(BY_ANA));
+        new TaskAssigned(BY_ANA, "ROLE#role-buyers"), new TaskExpired(BY_ANA),
+        new TaskInherited(BY_ANA, "r-0.token-1", "ANYONE"),
+        new TaskPrioritized(BY_ANA, 1));
   }
 
   private List<Put> saved(TaskFact... facts) {
@@ -66,8 +70,8 @@ class TaskHistoryRecordsTest {
   }
 
   @Test
-  void coversTheElevenFactsOfTheTask() {
-    assertEquals(11, everyFactOfTheTask().map(TaskFact::type).distinct()
+  void coversTheThirteenFactsOfTheTask() {
+    assertEquals(13, everyFactOfTheTask().map(TaskFact::type).distinct()
         .count());
   }
 

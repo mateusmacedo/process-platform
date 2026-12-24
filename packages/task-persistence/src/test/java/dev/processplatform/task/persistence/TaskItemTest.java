@@ -19,9 +19,12 @@ import org.junit.jupiter.api.Test;
 import dev.processplatform.process.graph.domain.model.FileReference;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
+import dev.processplatform.task.core.domain.model.ActivityState;
 import dev.processplatform.task.core.domain.model.Actor;
+import dev.processplatform.task.core.domain.model.Authorship;
 import dev.processplatform.task.core.domain.model.Decided;
 import dev.processplatform.task.core.domain.model.HumanTask;
+import dev.processplatform.task.core.domain.model.IdempotencyKey;
 import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.RoleId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
@@ -33,6 +36,7 @@ import dev.processplatform.task.core.domain.model.TaskForm.FormField;
 import dev.processplatform.task.core.domain.model.TaskForm.Resolution;
 import dev.processplatform.task.core.domain.model.TaskForm.StepKind;
 import dev.processplatform.task.core.domain.model.TaskId;
+import dev.processplatform.task.core.domain.model.TaskPriority;
 import dev.processplatform.task.core.domain.model.TaskState;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
@@ -293,6 +297,45 @@ class TaskItemTest {
     assertEquals(TaskSamples.revised(task, STORED), readBack(task));
     assertFalse(TaskItem.of(WORKSPACE, open, STORED).get("form").s()
         .contains("description"));
+  }
+
+  @Test
+  void keepsThePriorityAndReadsItBack() {
+    Authorship ana = new Authorship(WORKSPACE, TaskSamples.ANA,
+        new IdempotencyKey("k-priority"), TaskSamples.OPENED);
+    HumanTask urgent = TaskSamples.openTask()
+        .prioritize(new TaskPriority(1), ana).state();
+
+    Map<String, AttributeValue> item = TaskItem.of(WORKSPACE, urgent, STORED);
+
+    assertEquals("1", item.get("priority").n());
+    assertEquals(new TaskPriority(1), TaskItem.toTask(item).priority());
+    assertEquals(TaskSamples.revised(urgent, STORED), readBack(urgent));
+  }
+
+  @Test
+  void readsAnItemStoredBeforeThePriorityWithTheDefaultOne() {
+    Map<String, AttributeValue> item = new HashMap<>(
+        TaskItem.of(WORKSPACE, TaskSamples.openTask(), STORED));
+    assertEquals("5", item.get("priority").n());
+    item.remove("priority");
+
+    HumanTask task = TaskItem.toTask(item);
+
+    assertEquals(TaskPriority.DEFAULT, task.priority());
+    assertEquals(ActivityState.ACTIVE, task.activityState());
+    assertEquals(Optional.empty(), task.actualOwner());
+  }
+
+  @Test
+  void readsTheOwnerOfAClaimedTaskStoredBeforeThePriority() {
+    Map<String, AttributeValue> item = new HashMap<>(TaskItem.of(WORKSPACE,
+        TaskSamples.claimedTask(TaskSamples.TASK, TaskAssignee.anyone(), 0),
+        STORED));
+    item.remove("priority");
+
+    assertEquals(Optional.of(new PersonId("p-ana")),
+        TaskItem.toTask(item).actualOwner());
   }
 
   @Test
