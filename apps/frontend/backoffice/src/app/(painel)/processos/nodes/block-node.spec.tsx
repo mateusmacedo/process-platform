@@ -5,6 +5,7 @@ import { CanvasActionsProvider } from '../canvas-actions';
 import { IssuesProvider } from '../issues-context';
 import { mockReactFlow } from '../react-flow-test-setup';
 import { BlockNode } from './block-node';
+import { symbolClasses } from './symbol-test-kit';
 
 mockReactFlow();
 
@@ -17,7 +18,7 @@ interface RenderBlockParams {
 
 function renderBlock({ type, data }: RenderBlockParams) {
   const props = { id: 'block', type, data } as unknown as BlockNodeProps;
-  render(
+  return render(
     <ReactFlowProvider>
       <CanvasActionsProvider
         value={{
@@ -35,7 +36,7 @@ function renderBlock({ type, data }: RenderBlockParams) {
 }
 
 function renderSubprocess(data: BlockNodeProps['data']) {
-  renderBlock({ type: 'subprocess', data });
+  return renderBlock({ type: 'subprocess', data });
 }
 
 describe('BlockNode do subprocesso', () => {
@@ -119,5 +120,48 @@ describe('BlockNode com prazo de atendimento', () => {
       'Saída Rejeitado de Aprovar compra',
       'Saída Prazo expirado de Aprovar compra',
     ]);
+  });
+});
+
+describe('BlockNode com o símbolo da notação', () => {
+  it.each([
+    ['task', 'none'],
+    ['human-task', 'user'],
+    ['approval', 'approval'],
+    ['automated-task', 'service'],
+    ['send-message', 'send'],
+    ['for-each', 'multi-instance'],
+  ])('desenha %s como tarefa, com o marcador %s', (type, marker) => {
+    const { container } = renderBlock({ type, data: { label: '' } });
+
+    expect(symbolClasses(container)).toEqual([
+      'process-symbol',
+      'process-symbol--task',
+      `process-symbol--marker-${marker}`,
+    ]);
+  });
+
+  it('desenha o subprocesso sem chamada como subprocesso recolhido', () => {
+    const { container } = renderSubprocess({ label: 'Cobrança' });
+
+    expect(symbolClasses(container)).toEqual([
+      'process-symbol',
+      'process-symbol--subprocess',
+      'process-symbol--marker-collapsed',
+    ]);
+  });
+
+  it('desenha o subprocesso que chama outro processo como atividade de chamada', () => {
+    const { container } = renderSubprocess({
+      label: 'Cobrança',
+      called: { definitionId: 'billing', name: 'Faturamento', version: 2 },
+    });
+
+    expect(symbolClasses(container)).toEqual([
+      'process-symbol',
+      'process-symbol--call-activity',
+      'process-symbol--marker-collapsed',
+    ]);
+    expect(screen.getByRole('button', { name: 'Abrir Cobrança' })).toBeTruthy();
   });
 });

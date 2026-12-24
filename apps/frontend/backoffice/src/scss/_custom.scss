@@ -450,53 +450,37 @@ $process-kind-colors: (
   text-transform: uppercase;
 }
 
-// Desvios: o símbolo num losango à esquerda; as reuniões (convergência, junção, sincronização) têm traço duplo.
-.process-gateway {
+// Símbolo da notação à esquerda e o texto ao lado; as saídas com nome ficam fora desta linha, na base do bloco.
+.process-block__body {
   display: flex;
-  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
 }
 
-.process-gateway__symbol {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  background: var(--cui-secondary-bg);
-  font-weight: 700;
-  line-height: 1;
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+// WHY: sem o mínimo zero, entradas e saídas longas do subprocesso vazam do bloco em vez de ganhar reticências; e um
+// texto sem espaço, como um e-mail ou um endereço, só quebra com a quebra em qualquer ponto.
+.process-block__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
+// Desvios: as reuniões (convergência, junção, sincronização) têm traço duplo.
 .process-gateway--join {
   border-style: double;
   border-width: 3px 3px 3px 4px;
 }
 
-.process-gateway--join .process-gateway__symbol {
+.process-gateway--join .process-symbol {
   background: var(--cui-tertiary-bg);
-  outline: 2px solid var(--cui-border-color);
 }
 
-// Eventos: início e fim em pílula com ícone; o fim tem borda grossa, como no BPMN.
+// Eventos em pílula; o fim tem borda grossa, como no BPMN.
 .process-event {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
   border-radius: 2rem;
 }
 
 .process-block--end {
   border-width: 3px 3px 3px 4px;
-}
-
-.process-event__icon {
-  flex: 0 0 auto;
-  width: 1.25rem;
-  height: 1.25rem;
 }
 
 // Exceção: círculo pequeno preso à borda da tarefa; tracejado quando não interrompe a atividade.
@@ -515,6 +499,11 @@ $process-kind-colors: (
 
 .process-exception--non-interrupting {
   border-style: dashed;
+}
+
+// WHY: o círculo da exceção já é o primeiro traço do evento de borda; o símbolo de dentro desenha só o segundo.
+.process-exception .process-symbol {
+  border-width: 0;
 }
 
 // Nome e gatilho da exceção, à direita do círculo. WHY: as exceções da mesma etapa ficam a 40px uma da outra na borda;
@@ -721,12 +710,10 @@ $process-kind-colors: (
   text-align: center;
 }
 
-.process-gateway .process-branches {
-  flex: 1 0 100%;
-  margin-top: 0;
-}
-
 .process-annotation {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
   max-width: 15rem;
   padding: 0.5rem 0.75rem;
   border: 1px dashed var(--cui-warning-border-subtle);
@@ -735,6 +722,7 @@ $process-kind-colors: (
   color: var(--cui-body-color);
   font-size: 0.8rem;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 // WHY: o React Flow só desenha seleção e foco nos blocos padrão; os blocos do processo precisam dos próprios.

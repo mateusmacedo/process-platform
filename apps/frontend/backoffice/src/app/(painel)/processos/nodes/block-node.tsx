@@ -20,6 +20,7 @@ import {
   type PortNode,
 } from '../model/ports';
 import type { ProcessNode } from '../process-graph';
+import { BlockBody } from './block-body';
 import { blockClassName, IssueMarker } from './issue-marker';
 import { nodeDetail } from './node-details';
 
@@ -128,10 +129,9 @@ function SubprocessSummary({ data }: Readonly<SubprocessSummaryProps>) {
   );
 }
 
-/** Atividades, esperas e subprocesso: cor e nome do tipo, o detalhe principal e as saídas que o tipo tem. */
+/** Atividades e subprocesso: símbolo, cor e nome do tipo, o detalhe principal e as saídas que o tipo tem. */
 export function BlockNode({ id, type, data }: NodeProps<ProcessNode>) {
   const kind = kindOf({ type });
-  const spec = specOf(kind);
   const issues = useElementIssues(id);
   const { openSubprocess } = useCanvasActions();
   const node: PortNode = { type: kind, data };
@@ -140,24 +140,22 @@ export function BlockNode({ id, type, data }: NodeProps<ProcessNode>) {
 
   return (
     <div className={blockClassName({ kind, issues })}>
-      {name === spec.label ? null : (
-        <span className="process-block__kind">{spec.label}</span>
-      )}
-      <strong className="process-block__label">{name}</strong>
-      {detail ? (
-        <span className="process-block__description">{detail}</span>
-      ) : null}
-      {kind === 'subprocess' ? <SubprocessSummary data={data} /> : null}
-      {kind === 'subprocess' ? (
-        <button
-          type="button"
-          className="btn btn-link btn-sm p-0 nodrag process-block__open"
-          onClick={() => openSubprocess(id)}
-        >
-          <CIcon icon={cilExternalLink} aria-hidden="true" className="me-1" />
-          Abrir {name}
-        </button>
-      ) : null}
+      <BlockBody node={node}>
+        {detail ? (
+          <span className="process-block__description">{detail}</span>
+        ) : null}
+        {kind === 'subprocess' ? <SubprocessSummary data={data} /> : null}
+        {kind === 'subprocess' ? (
+          <button
+            type="button"
+            className="btn btn-link btn-sm p-0 nodrag process-block__open"
+            onClick={() => openSubprocess(id)}
+          >
+            <CIcon icon={cilExternalLink} aria-hidden="true" className="me-1" />
+            Abrir {name}
+          </button>
+        ) : null}
+      </BlockBody>
       <IssueMarker issues={issues} />
       <BlockPorts id={id} node={node} />
     </div>
