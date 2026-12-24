@@ -592,6 +592,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RunActivation"
+        signalSubscriptions:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunSignalSubscription"
         stepStates:
           anyOf:
           - $ref: "#/components/schemas/RunStepStates"
@@ -626,6 +630,24 @@ components:
           type:
           - string
           - "null"
+    RunSignalSubscription:
+      type: object
+      properties:
+        activationId:
+          type: string
+        step:
+          type: string
+        stepName:
+          type: string
+        signalName:
+          type:
+          - string
+          - "null"
+          description: O nome do sinal; nulo na captura de qualquer sinal
+        exception:
+          anyOf:
+          - $ref: "#/components/schemas/RunStepException"
+          - type: "null"
     RunStepData:
       type: object
       properties:
@@ -647,6 +669,15 @@ components:
           type: array
           items:
             type: string
+    RunStepException:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        interrupting:
+          type: boolean
     RunStepStates:
       type: object
       properties:

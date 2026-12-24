@@ -3,6 +3,7 @@ package dev.processplatform.run.adapters.in.rest;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
@@ -29,6 +30,8 @@ import dev.processplatform.run.core.domain.model.ParentRun;
 import dev.processplatform.run.core.domain.model.ProcessRef;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunId;
+import dev.processplatform.run.core.domain.model.SignalListener;
+import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.TaskForm;
 import dev.processplatform.run.core.domain.model.TimelineEntry;
@@ -221,6 +224,82 @@ class RunsResourceTest extends ResourceTestBase {
         .body("activations[0].taskId", nullValue())
         .body("activations[0].eventName", is("pagamento-confirmado"))
         .body("activations[0].dueAt", is("2026-12-11T12:00:00Z"));
+  }
+
+  private ProcessRun listeningTo(ProcessRun run, SignalListener... listeners) {
+    ProcessRun listening = run.project(
+        new InterpreterEffect.SignalListeners(List.of(listeners)),
+        bySystem("evt-listening")).state();
+    runs.put(WORKSPACE, listening);
+    return listening;
+  }
+
+  private static SignalListener boundary(SignalSubscription subscription,
+      String stepName, String id, String name, boolean interrupting) {
+    return new SignalListener(subscription, stepName,
+        Optional.of(new TaskForm.ExceptionOption(id, name, interrupting)));
+  }
+
+  @Test
+  void showsTheSignalThatTheWaitOfTheStepListensTo() {
+    listeningTo(waitingForAna(store("r-1", "c-1", 0)),
+        new SignalListener(
+            new SignalSubscription("n-wait", "token-2", "parada.geral"),
+            "Aguardar parada", Optional.empty()));
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("signalSubscriptions", hasSize(1))
+        .body("signalSubscriptions[0].activationId", is("token-2"))
+        .body("signalSubscriptions[0].step", is("n-wait"))
+        .body("signalSubscriptions[0].stepName", is("Aguardar parada"))
+        .body("signalSubscriptions[0].signalName", is("parada.geral"))
+        .body("signalSubscriptions[0]", hasKey("exception"))
+        .body("signalSubscriptions[0].exception", nullValue());
+  }
+
+  @Test
+  void showsTheBoundariesThatListenAndWhetherTheyInterruptTheStep() {
+    SignalSubscription named = new SignalSubscription("n-buy", "token-1",
+        "parada.geral");
+    SignalSubscription any = new SignalSubscription("n-buy", "token-1", null);
+    listeningTo(waitingForAna(store("r-1", "c-1", 0)),
+        boundary(named, "Comprar", "n-stop", "Parada", true),
+        boundary(any, "Comprar", "n-notice", "Aviso", false));
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("signalSubscriptions.activationId",
+            contains("token-1", "token-1"))
+        .body("signalSubscriptions[0].signalName", is("parada.geral"))
+        .body("signalSubscriptions[0].exception.id", is("n-stop"))
+        .body("signalSubscriptions[0].exception.name", is("Parada"))
+        .body("signalSubscriptions[0].exception.interrupting", is(true))
+        .body("signalSubscriptions[1]", hasKey("signalName"))
+        .body("signalSubscriptions[1].signalName", nullValue())
+        .body("signalSubscriptions[1].exception.id", is("n-notice"))
+        .body("signalSubscriptions[1].exception.interrupting", is(false));
+  }
+
+  @Test
+  void showsTheListeningOfTheSubprocessThatIsNotAnActivation() {
+    listeningTo(waitingForAna(store("r-1", "c-1", 0)),
+        boundary(new SignalSubscription("n-sub", "token-9", "parada.geral"),
+            "Conferir", "n-stop", "Parada", true));
+
+    given().when().get(RUNS).then().statusCode(200)
+        .body("items[0].activations.activationId",
+            contains("token-1", "milestone-1"))
+        .body("items[0].signalSubscriptions.activationId",
+            contains("token-9"))
+        .body("items[0].signalSubscriptions.step", contains("n-sub"));
+  }
+
+  @Test
+  void theRunThatListensToNoSignalAnswersAnEmptyList() {
+    waitingForAna(store("r-1", "c-1", 0));
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("$", hasKey("signalSubscriptions"))
+        .body("signalSubscriptions", empty());
   }
 
   @Test
