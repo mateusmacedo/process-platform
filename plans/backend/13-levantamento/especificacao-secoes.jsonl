@@ -1,0 +1,236 @@
+{"from": 1187, "section": "1", "title": "Scope", "to": 1211}
+{"from": 1212, "section": "2", "title": "Conformance", "to": 1235}
+{"from": 1236, "section": "2.1", "title": "Process Modeling Conformance", "to": 1238}
+{"from": 1239, "section": "2.1.1", "title": "BPMN Process Types", "to": 1268}
+{"from": 1269, "section": "2.1.2", "title": "BPMN Process Elements", "to": 1571}
+{"from": 1572, "section": "2.1.3", "title": "Visual Appearance", "to": 1593}
+{"from": 1594, "section": "2.1.4", "title": "Structural Conformance", "to": 1607}
+{"from": 1608, "section": "2.1.5", "title": "Process Semantics", "to": 1620}
+{"from": 1621, "section": "2.1.6", "title": "Attributes and Model Associations", "to": 1636}
+{"from": 1637, "section": "2.1.7", "title": "Extended and Optional Elements", "to": 1650}
+{"from": 1651, "section": "2.1.8", "title": "Visual Interchange", "to": 1658}
+{"from": 1659, "section": "2.2", "title": "Process Execution Conformance", "to": 1665}
+{"from": 1666, "section": "2.2.1", "title": "Execution Semantics", "to": 1678}
+{"from": 1679, "section": "2.2.2", "title": "Import of Process Diagrams", "to": 1684}
+{"from": 1685, "section": "2.3", "title": "BPEL Process Execution Conformance", "to": 1693}
+{"from": 1694, "section": "2.4", "title": "Choreography Modeling Conformance", "to": 1696}
+{"from": 1697, "section": "2.4.1", "title": "BPMN Choreography Types", "to": 1705}
+{"from": 1706, "section": "2.4.2", "title": "BPMN Choreography Elements", "to": 1717}
+{"from": 1718, "section": "2.4.3", "title": "Visual Appearance", "to": 1723}
+{"from": 1724, "section": "2.4.4", "title": "Choreography Semantics", "to": 1728}
+{"from": 1729, "section": "2.4.5", "title": "Visual Interchange", "to": 1739}
+{"from": 1740, "section": "2.5", "title": "Summary of BPMN Conformance Types", "to": 1781}
+{"from": 1782, "section": "3", "title": "Normative References", "to": 1782}
+{"from": 1783, "section": "3.1", "title": "Normative", "to": 1790}
+{"from": 1791, "section": "3.2", "title": "Non-Normative", "to": 1957}
+{"from": 1958, "section": "4", "title": "Terms and Definitions", "to": 1962}
+{"from": 1963, "section": "5", "title": "Symbols", "to": 1967}
+{"from": 1968, "section": "6", "title": "Additional Information", "to": 1968}
+{"from": 1969, "section": "6.1", "title": "Conventions", "to": 1972}
+{"from": 1973, "section": "6.1.1", "title": "Typographical and Linguistic Conventions and Style", "to": 2016}
+{"from": 2017, "section": "6.1.2", "title": "Abbreviations", "to": 2028}
+{"from": 2029, "section": "6.2", "title": "Structure of this Document", "to": 2044}
+{"from": 2045, "section": "6.3", "title": "Acknowledgements", "to": 2141}
+{"from": 2142, "section": "7", "title": "Overview", "to": 2192}
+{"from": 2193, "section": "7.1", "title": "BPMN Scope", "to": 2233}
+{"from": 2234, "section": "7.1.1", "title": "Uses of BPMN", "to": 2479}
+{"from": 2480, "section": "7.2", "title": "BPMN Elements", "to": 2532}
+{"from": 2533, "section": "7.2.1", "title": "Basic BPMN Modeling Elements", "to": 2640}
+{"from": 2641, "section": "7.2.2", "title": "Extended BPMN Modeling Elements", "to": 3187}
+{"from": 3188, "section": "7.3", "title": "BPMN Diagram Types", "to": 3212}
+{"from": 3213, "section": "7.4", "title": "Use of Text, Color, Size, and Lines in a Diagram", "to": 3241}
+{"from": 3242, "section": "7.5", "title": "Flow Object Connection Rules", "to": 3251}
+{"from": 3252, "section": "7.5.1", "title": "Sequence Flow Connections Rules", "to": 3298}
+{"from": 3299, "section": "7.5.2", "title": "Message Flow Connection Rules", "to": 3345}
+{"from": 3346, "section": "7.6", "title": "BPMN Extensibility", "to": 3360}
+{"from": 3361, "section": "7.7", "title": "BPMN Example", "to": 3452}
+{"from": 3453, "section": "8", "title": "BPMN Core Structure", "to": 3543}
+{"from": 3544, "section": "8.1", "title": "Infrastructure", "to": 3547}
+{"from": 3548, "section": "8.1.1", "title": "Definitions", "to": 3610}
+{"from": 3611, "section": "8.1.2", "title": "Import", "to": 3638}
+{"from": 3639, "section": "8.1.3", "title": "Infrastructure Package XML Schemas", "to": 3678}
+{"from": 3679, "section": "8.2", "title": "Foundation", "to": 3691}
+{"from": 3692, "section": "8.2.1", "title": "Base Element", "to": 3724}
+{"from": 3725, "section": "8.2.2", "title": "Documentation", "to": 3749}
+{"from": 3750, "section": "8.2.3", "title": "Extensibility", "to": 3952}
+{"from": 3953, "section": "8.2.4", "title": "External Relationships", "to": 4049}
+{"from": 4050, "section": "8.2.5", "title": "Root Element", "to": 4064}
+{"from": 4065, "section": "8.2.6", "title": "Foundation Package XML Schemas", "to": 4145}
+{"from": 4146, "section": "8.3", "title": "Common Elements", "to": 4149}
+{"from": 4150, "section": "8.3.1", "title": "Artifacts", "to": 4510}
+{"from": 4511, "section": "8.3.2", "title": "Correlation", "to": 4794}
+{"from": 4795, "section": "8.3.3", "title": "Error", "to": 4837}
+{"from": 4838, "section": "8.3.4", "title": "Escalation", "to": 4879}
+{"from": 4880, "section": "8.3.5", "title": "Events", "to": 4898}
+{"from": 4899, "section": "8.3.6", "title": "Expressions", "to": 4973}
+{"from": 4974, "section": "8.3.7", "title": "Flow Element", "to": 5009}
+{"from": 5010, "section": "8.3.8", "title": "Flow Elements Container", "to": 5049}
+{"from": 5050, "section": "8.3.9", "title": "Gateways", "to": 5100}
+{"from": 5101, "section": "8.3.10", "title": "Item Definition", "to": 5167}
+{"from": 5168, "section": "8.3.11", "title": "Message", "to": 5266}
+{"from": 5267, "section": "8.3.12", "title": "Resources", "to": 5322}
+{"from": 5323, "section": "8.3.13", "title": "Sequence Flow", "to": 5443}
+{"from": 5444, "section": "8.3.14", "title": "Common Package XML Schemas", "to": 5634}
+{"from": 5635, "section": "8.4", "title": "Services", "to": 5642}
+{"from": 5643, "section": "8.4.1", "title": "Interface", "to": 5669}
+{"from": 5670, "section": "8.4.2", "title": "EndPoint", "to": 5677}
+{"from": 5678, "section": "8.4.3", "title": "Operation", "to": 5707}
+{"from": 5708, "section": "8.4.4", "title": "Service Package XML Schemas", "to": 5759}
+{"from": 5760, "section": "9", "title": "Collaboration", "to": 5865}
+{"from": 5866, "section": "9.1", "title": "Basic Collaboration Concepts", "to": 5879}
+{"from": 5880, "section": "9.1.1", "title": "Use of BPMN Common Elements", "to": 5886}
+{"from": 5887, "section": "9.2", "title": "Pool and Participant", "to": 6009}
+{"from": 6010, "section": "9.2.1", "title": "Participants", "to": 6222}
+{"from": 6223, "section": "9.2.2", "title": "Lanes", "to": 6227}
+{"from": 6228, "section": "9.3", "title": "Message Flow", "to": 6339}
+{"from": 6340, "section": "9.3.1", "title": "Interaction Node", "to": 6351}
+{"from": 6352, "section": "9.3.2", "title": "Message Flow Associations", "to": 6401}
+{"from": 6402, "section": "9.4", "title": "Conversations", "to": 6621}
+{"from": 6622, "section": "9.4.1", "title": "Conversation Node", "to": 6656}
+{"from": 6657, "section": "9.4.2", "title": "Conversation", "to": 6671}
+{"from": 6672, "section": "9.4.3", "title": "Sub-Conversation", "to": 6700}
+{"from": 6701, "section": "9.4.4", "title": "Call Conversation", "to": 6741}
+{"from": 6742, "section": "9.4.5", "title": "Global Conversation", "to": 6757}
+{"from": 6758, "section": "9.4.6", "title": "Conversation Link", "to": 6891}
+{"from": 6892, "section": "9.4.7", "title": "Conversation Association", "to": 6926}
+{"from": 6927, "section": "9.4.8", "title": "Correlations", "to": 6961}
+{"from": 6962, "section": "9.5", "title": "Process within Collaboration", "to": 6969}
+{"from": 6970, "section": "9.6", "title": "Choreography within Collaboration", "to": 7043}
+{"from": 7044, "section": "9.7", "title": "Collaboration Package XML Schemas", "to": 7291}
+{"from": 7292, "section": "10", "title": "Process", "to": 7429}
+{"from": 7430, "section": "10.1", "title": "Basic Process Concepts", "to": 7431}
+{"from": 7432, "section": "10.1.1", "title": "Types of BPMN Processes", "to": 7507}
+{"from": 7508, "section": "10.1.2", "title": "Use of BPMN Common Elements", "to": 7518}
+{"from": 7519, "section": "10.2", "title": "Activities", "to": 7649}
+{"from": 7650, "section": "10.2.1", "title": "Resource Assignment", "to": 7726}
+{"from": 7727, "section": "10.2.2", "title": "Performer", "to": 7734}
+{"from": 7735, "section": "10.2.3", "title": "Tasks", "to": 8075}
+{"from": 8076, "section": "10.2.4", "title": "Human Interactions", "to": 8420}
+{"from": 8421, "section": "10.2.5", "title": "Sub-Processes", "to": 8941}
+{"from": 8942, "section": "10.2.6", "title": "Call Activity", "to": 9076}
+{"from": 9077, "section": "10.2.7", "title": "Global Task", "to": 9108}
+{"from": 9109, "section": "10.2.8", "title": "Loop Characteristics", "to": 9341}
+{"from": 9342, "section": "10.2.9", "title": "XML Schema for Activities", "to": 9695}
+{"from": 9696, "section": "10.3", "title": "Items and Data", "to": 9709}
+{"from": 9710, "section": "10.3.1", "title": "Data Modeling", "to": 10474}
+{"from": 10475, "section": "10.3.2", "title": "Execution Semantics for Data", "to": 10540}
+{"from": 10541, "section": "10.3.3", "title": "Usage of Data in XPath Expressions", "to": 10651}
+{"from": 10652, "section": "10.3.4", "title": "XML Schema for Data", "to": 10856}
+{"from": 10857, "section": "10.4", "title": "Events", "to": 10888}
+{"from": 10889, "section": "10.4.1", "title": "Concepts", "to": 11053}
+{"from": 11054, "section": "10.4.2", "title": "Start Event", "to": 11415}
+{"from": 11416, "section": "10.4.3", "title": "End Event", "to": 11587}
+{"from": 11588, "section": "10.4.4", "title": "Intermediate Event", "to": 12063}
+{"from": 12064, "section": "10.4.5", "title": "Event Definitions", "to": 12684}
+{"from": 12685, "section": "10.4.6", "title": "Handling Events", "to": 12997}
+{"from": 12998, "section": "10.4.7", "title": "Scopes", "to": 13060}
+{"from": 13061, "section": "10.4.8", "title": "Events Package XML Schemas", "to": 13331}
+{"from": 13332, "section": "10.5", "title": "Gateways", "to": 13395}
+{"from": 13396, "section": "10.5.1", "title": "Sequence Flow Considerations", "to": 13426}
+{"from": 13427, "section": "10.5.2", "title": "Exclusive Gateway", "to": 13512}
+{"from": 13513, "section": "10.5.3", "title": "Inclusive Gateway", "to": 13568}
+{"from": 13569, "section": "10.5.4", "title": "Parallel Gateway", "to": 13600}
+{"from": 13601, "section": "10.5.5", "title": "Complex Gateway", "to": 13678}
+{"from": 13679, "section": "10.5.6", "title": "Event-Based Gateway", "to": 13843}
+{"from": 13844, "section": "10.5.7", "title": "Gateway Package XML Schemas", "to": 13932}
+{"from": 13933, "section": "10.6", "title": "Compensation", "to": 13948}
+{"from": 13949, "section": "10.6.1", "title": "Compensation Handler", "to": 14024}
+{"from": 14025, "section": "10.6.2", "title": "Compensation Triggering", "to": 14048}
+{"from": 14049, "section": "10.6.3", "title": "Relationship between Error Handling and Compensation", "to": 14063}
+{"from": 14064, "section": "10.7", "title": "Lanes", "to": 14203}
+{"from": 14204, "section": "10.8", "title": "Process Instances, Unmodeled Activities, and Public Processes", "to": 14298}
+{"from": 14299, "section": "10.9", "title": "Auditing", "to": 14310}
+{"from": 14311, "section": "10.10", "title": "Monitoring", "to": 14323}
+{"from": 14324, "section": "10.11", "title": "Process Package XML Schemas", "to": 14442}
+{"from": 14443, "section": "11", "title": "Choreography", "to": 14508}
+{"from": 14509, "section": "11.1", "title": "Basic Choreography Concepts", "to": 14692}
+{"from": 14693, "section": "11.2", "title": "Data", "to": 14704}
+{"from": 14705, "section": "11.3", "title": "Use of BPMN Common Elements", "to": 14714}
+{"from": 14715, "section": "11.3.1", "title": "Sequence Flow", "to": 14780}
+{"from": 14781, "section": "11.3.2", "title": "Artifacts", "to": 14786}
+{"from": 14787, "section": "11.4", "title": "Choreography Activities", "to": 14828}
+{"from": 14829, "section": "11.4.1", "title": "Choreography Task", "to": 15099}
+{"from": 15100, "section": "11.4.2", "title": "Sub-Choreography", "to": 15303}
+{"from": 15304, "section": "11.4.3", "title": "Call Choreography", "to": 15360}
+{"from": 15361, "section": "11.4.4", "title": "Global Choreography Task", "to": 15385}
+{"from": 15386, "section": "11.4.5", "title": "Looping Activities", "to": 15390}
+{"from": 15391, "section": "11.4.6", "title": "The Sequencing of Activities", "to": 15605}
+{"from": 15606, "section": "11.5", "title": "Events", "to": 15607}
+{"from": 15608, "section": "11.5.1", "title": "Start Events", "to": 15656}
+{"from": 15657, "section": "11.5.2", "title": "Intermediate Events", "to": 15796}
+{"from": 15797, "section": "11.5.3", "title": "End Events", "to": 15848}
+{"from": 15849, "section": "11.6", "title": "Gateways", "to": 15862}
+{"from": 15863, "section": "11.6.1", "title": "Exclusive Gateway", "to": 16090}
+{"from": 16091, "section": "11.6.2", "title": "Event-Based Gateway", "to": 16194}
+{"from": 16195, "section": "11.6.3", "title": "Inclusive Gateway", "to": 16477}
+{"from": 16478, "section": "11.6.4", "title": "Parallel Gateway", "to": 16568}
+{"from": 16569, "section": "11.6.5", "title": "Complex Gateway", "to": 16661}
+{"from": 16662, "section": "11.6.6", "title": "Chaining Gateways", "to": 16668}
+{"from": 16669, "section": "11.7", "title": "Choreography within Collaboration", "to": 16670}
+{"from": 16671, "section": "11.7.1", "title": "Participants", "to": 16678}
+{"from": 16679, "section": "11.7.2", "title": "Swimlanes", "to": 16784}
+{"from": 16785, "section": "11.8", "title": "XML Schema for Choreography", "to": 16887}
+{"from": 16888, "section": "12", "title": "BPMN Notation and Diagrams", "to": 16888}
+{"from": 16889, "section": "12.1", "title": "BPMN Diagram Interchange (BPMN DI)", "to": 16890}
+{"from": 16891, "section": "12.1.1", "title": "Scope", "to": 16904}
+{"from": 16905, "section": "12.1.2", "title": "Diagram Definition and Interchange", "to": 16936}
+{"from": 16937, "section": "12.1.3", "title": "How to Read this Chapter", "to": 16945}
+{"from": 16946, "section": "12.2", "title": "BPMN Diagram Interchange (DI) Meta-model", "to": 16947}
+{"from": 16948, "section": "12.2.1", "title": "Overview", "to": 16975}
+{"from": 16976, "section": "12.2.2", "title": "Abstract Syntax", "to": 17005}
+{"from": 17006, "section": "12.2.3", "title": "Classifier Descriptions", "to": 17390}
+{"from": 17391, "section": "12.2.4", "title": "Complete BPMN DI XML Schema", "to": 17509}
+{"from": 17510, "section": "12.3", "title": "Notational Depiction Library and Abstract Element Resolutions", "to": 17532}
+{"from": 17533, "section": "12.3.1", "title": "Labels", "to": 17559}
+{"from": 17560, "section": "12.3.2", "title": "BPMNShape", "to": 19070}
+{"from": 19071, "section": "12.3.3", "title": "BPMNEdge", "to": 19163}
+{"from": 19164, "section": "12.4", "title": "Example(s)", "to": 19178}
+{"from": 19179, "section": "12.4.1", "title": "Depicting Content in a Sub-Process", "to": 19445}
+{"from": 19446, "section": "12.4.2", "title": "Multiple Lanes and Nested Lanes", "to": 19503}
+{"from": 19504, "section": "12.4.3", "title": "Vertical Collaboration", "to": 19574}
+{"from": 19575, "section": "12.4.4", "title": "Conversation", "to": 19675}
+{"from": 19676, "section": "12.4.5", "title": "Choreography", "to": 19795}
+{"from": 19796, "section": "13", "title": "BPMN Execution Semantics", "to": 19847}
+{"from": 19848, "section": "13.1", "title": "Process Instantiation and Termination", "to": 19887}
+{"from": 19888, "section": "13.2", "title": "Activities", "to": 19895}
+{"from": 19896, "section": "13.2.1", "title": "Sequence Flow Considerations", "to": 19943}
+{"from": 19944, "section": "13.2.2", "title": "Activity", "to": 20015}
+{"from": 20016, "section": "13.2.3", "title": "Task", "to": 20043}
+{"from": 20044, "section": "13.2.4", "title": "Sub-Process/Call Activity", "to": 20071}
+{"from": 20072, "section": "13.2.5", "title": "Ad-Hoc Sub-Process", "to": 20114}
+{"from": 20115, "section": "13.2.6", "title": "Loop Activity", "to": 20126}
+{"from": 20127, "section": "13.2.7", "title": "Multiple Instances Activity", "to": 20205}
+{"from": 20206, "section": "13.3", "title": "Gateways", "to": 20208}
+{"from": 20209, "section": "13.3.1", "title": "Parallel Gateway (Fork and Join)", "to": 20243}
+{"from": 20244, "section": "13.3.2", "title": "Exclusive Gateway (Exclusive Decision (data-based) and Exclusive Merge)", "to": 20283}
+{"from": 20284, "section": "13.3.3", "title": "Inclusive Gateway (Inclusive Decision and Inclusive Merge)", "to": 20344}
+{"from": 20345, "section": "13.3.4", "title": "Event-based Gateway (Exclusive Decision (event-based))", "to": 20374}
+{"from": 20375, "section": "13.3.5", "title": "Complex Gateway (related to Complex Condition and Complex Merge)", "to": 20471}
+{"from": 20472, "section": "13.4", "title": "Events", "to": 20474}
+{"from": 20475, "section": "13.4.1", "title": "Start Events", "to": 20496}
+{"from": 20497, "section": "13.4.2", "title": "Intermediate Events", "to": 20503}
+{"from": 20504, "section": "13.4.3", "title": "Intermediate Boundary Events", "to": 20512}
+{"from": 20513, "section": "13.4.4", "title": "Event Sub-Processes", "to": 20555}
+{"from": 20556, "section": "13.4.5", "title": "Compensation", "to": 20653}
+{"from": 20654, "section": "13.4.6", "title": "End Events", "to": 20688}
+{"from": 20689, "section": "14", "title": "Mapping BPMN Models to WS-BPEL", "to": 20732}
+{"from": 20733, "section": "14.1", "title": "Basic BPMN-BPEL Mapping", "to": 20773}
+{"from": 20774, "section": "14.1.1", "title": "Process", "to": 20825}
+{"from": 20826, "section": "14.1.2", "title": "Activities", "to": 21291}
+{"from": 21292, "section": "14.1.3", "title": "Events", "to": 21676}
+{"from": 21677, "section": "14.1.4", "title": "Gateways and Sequence Flows", "to": 21919}
+{"from": 21920, "section": "14.1.5", "title": "Handling Data", "to": 22126}
+{"from": 22127, "section": "14.2", "title": "Extended BPMN-BPEL Mapping", "to": 22138}
+{"from": 22139, "section": "14.2.1", "title": "End Events", "to": 22148}
+{"from": 22149, "section": "14.2.2", "title": "Loop/Switch Combinations From a Gateway", "to": 22171}
+{"from": 22172, "section": "14.2.3", "title": "Interleaved Loops", "to": 22237}
+{"from": 22238, "section": "14.2.4", "title": "Infinite Loops", "to": 22256}
+{"from": 22257, "section": "14.2.5", "title": "BPMN Elements that Span Multiple WSBPEL Sub-Elements", "to": 22295}
+{"from": 22296, "section": "15", "title": "Exchange Formats", "to": 22297}
+{"from": 22298, "section": "15.1", "title": "Interchanging Incomplete Models", "to": 22313}
+{"from": 22314, "section": "15.2", "title": "Machine Readable Files", "to": 22324}
+{"from": 22325, "section": "15.3", "title": "XSD", "to": 22326}
+{"from": 22327, "section": "15.3.1", "title": "Document Structure", "to": 22380}
+{"from": 22381, "section": "15.3.2", "title": "References within the BPMN XSD", "to": 22405}
+{"from": 22406, "section": "15.4", "title": "XMI", "to": 22418}
+{"from": 22419, "section": "15.5", "title": "XSLT Transformation between XSD and XMI", "to": 23578}
