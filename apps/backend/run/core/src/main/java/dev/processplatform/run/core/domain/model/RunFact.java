@@ -217,6 +217,37 @@ public sealed interface RunFact {
   }
 
   /**
+   * A etapa lançou o sinal. Vai ao barramento, para o worker difundi-lo às
+   * outras execuções que o escutam, com os valores da carga.
+   */
+  record SignalThrown(Occurrence occurrence, String step, String stepName,
+      String signalName, Map<String, Object> values) implements RunFact {
+
+    public SignalThrown {
+      values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
+    }
+
+    @Override
+    public String type() {
+      return "run.signal-thrown.v1";
+    }
+  }
+
+  /**
+   * A borda da etapa capturou o sinal; {@code interrupting} diz se a
+   * atividade saiu.
+   */
+  record SignalCaught(Occurrence occurrence, String step, String stepName,
+      String exception, String exceptionName, String signalName,
+      boolean interrupting) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.signal-caught.v1";
+    }
+  }
+
+  /**
    * A etapa de subprocesso iniciou a execução filha da versão chamada
    * (ADR 0043).
    */
