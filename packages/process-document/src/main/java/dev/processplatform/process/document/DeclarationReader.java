@@ -15,6 +15,7 @@ import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
 import dev.processplatform.process.graph.domain.model.EscalationDeclaration;
 import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
+import dev.processplatform.process.graph.domain.model.SignalDeclaration;
 
 /**
  * Lê as definições do processo ({@code declarations}) e as definições de
@@ -39,7 +40,8 @@ final class DeclarationReader {
   private static final String STRING = "string";
   private static final String DATE = "date";
   private static final Set<String> MEMBERS = Set.of("typeLanguage",
-      "itemDefinitions", "errors", "eventDefinitions", "escalations");
+      "itemDefinitions", "errors", "eventDefinitions", "escalations",
+      "signals");
   private static final Set<String> ITEM_MEMBERS = Set.of(ID, "kind",
       "collection", "structure", DOCUMENTATION, EXTENSIONS);
   private static final Set<String> ERROR_MEMBERS = Set.of(ID, NAME,
@@ -50,6 +52,10 @@ final class DeclarationReader {
       "escalationCode", "structureRef", DOCUMENTATION, EXTENSIONS);
   private static final Set<String> ESCALATION_DEFINITION_MEMBERS = Set.of(ID,
       TYPE, "escalationRef", DOCUMENTATION, EXTENSIONS);
+  private static final Set<String> SIGNAL_MEMBERS = Set.of(ID, NAME,
+      "structureRef", DOCUMENTATION, EXTENSIONS);
+  private static final Set<String> SIGNAL_DEFINITION_MEMBERS = Set.of(ID, TYPE,
+      "signalRef", DOCUMENTATION, EXTENSIONS);
   private static final Set<String> SCHEMA_MEMBERS = Set.of("$schema", TYPE,
       PROPERTIES, REQUIRED, "additionalProperties");
   private static final Set<String> PROPERTY_MEMBERS = Set.of(TYPE, "title",
@@ -73,7 +79,8 @@ final class DeclarationReader {
         eventDefinitions(declarations.get("eventDefinitions"),
             path.member("eventDefinitions")),
         escalations(declarations.get("escalations"),
-            path.member("escalations")));
+            path.member("escalations")),
+        signals(declarations.get("signals"), path.member("signals")));
   }
 
   /** A lista de definições de evento; ausente vale vazia. */
@@ -100,6 +107,7 @@ final class DeclarationReader {
     return switch (type) {
       case ERROR -> errorDefinition(written, path);
       case ESCALATION -> escalationDefinition(written, path);
+      case SIGNAL -> signalDefinition(written, path);
     };
   }
 
@@ -121,6 +129,17 @@ final class DeclarationReader {
         path.member(ID).text(definition.get(ID)),
         path.member("escalationRef")
             .optionalText(definition.get("escalationRef")),
+        documentation(definition.get(DOCUMENTATION),
+            path.member(DOCUMENTATION)),
+        extensions(definition.get(EXTENSIONS), path.member(EXTENSIONS)));
+  }
+
+  private static EventDefinition signalDefinition(JsonNode json,
+      DocumentPath path) {
+    JsonNode definition = closed(json, path, SIGNAL_DEFINITION_MEMBERS);
+    return new EventDefinition.SignalDefinition(
+        path.member(ID).text(definition.get(ID)),
+        path.member("signalRef").optionalText(definition.get("signalRef")),
         documentation(definition.get(DOCUMENTATION),
             path.member(DOCUMENTATION)),
         extensions(definition.get(EXTENSIONS), path.member(EXTENSIONS)));
@@ -264,6 +283,28 @@ final class DeclarationReader {
         path.member("structureRef").optionalText(error.get("structureRef")),
         documentation(error.get(DOCUMENTATION), path.member(DOCUMENTATION)),
         extensions(error.get(EXTENSIONS), path.member(EXTENSIONS)));
+  }
+
+  private static List<SignalDeclaration> signals(JsonNode json,
+      DocumentPath path) {
+    List<SignalDeclaration> declared = new ArrayList<>();
+    if (DocumentPath.isAbsent(json)) {
+      return declared;
+    }
+    JsonNode items = path.array(json);
+    for (int index = 0; index < items.size(); index++) {
+      declared.add(signal(items.get(index), path.item(index)));
+    }
+    return declared;
+  }
+
+  private static SignalDeclaration signal(JsonNode json, DocumentPath path) {
+    JsonNode signal = closed(json, path, SIGNAL_MEMBERS);
+    return new SignalDeclaration(path.member(ID).text(signal.get(ID)),
+        path.member(NAME).text(signal.get(NAME)),
+        path.member("structureRef").optionalText(signal.get("structureRef")),
+        documentation(signal.get(DOCUMENTATION), path.member(DOCUMENTATION)),
+        extensions(signal.get(EXTENSIONS), path.member(EXTENSIONS)));
   }
 
   private static List<EscalationDeclaration> escalations(JsonNode json,
