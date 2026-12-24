@@ -4,14 +4,16 @@ import java.util.Optional;
 
 /**
  * Como uma pessoa resolve um incidente (ADR 0043): repetir a etapa como
- * ativação nova, seguir sem os valores, concluir com os valores informados ou
- * reabrir a tarefa com outro responsável.
+ * ativação nova, seguir sem os valores, concluir com os valores informados,
+ * reabrir a tarefa com outro responsável ou registrar o efeito incerto como
+ * falha, que lança o erro do processo para a borda da etapa.
  */
 public enum ResolutionKind {
   RETRY("retry"),
   SKIP("skip"),
   CONFIRM("confirm"),
-  REASSIGN("reassign");
+  REASSIGN("reassign"),
+  FAIL("fail");
 
   private final String value;
 

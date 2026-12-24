@@ -44,9 +44,10 @@ public sealed interface RunFact {
    * A etapa parou e espera uma pessoa resolver (ADR 0043): a tarefa vencida
    * com a política de abrir incidente ({@code task-expired}), a espera por
    * vaga vencida ({@code capacity-expired}, com o marco), a execução filha
-   * que falhou ({@code child-failed}) ou a atividade que falhou
+   * que falhou ({@code child-failed}), a atividade que falhou
    * ({@code activity-failed}) ou ficou com o efeito incerto
-   * ({@code uncertain-effect}, ADR 0044), com o motivo do worker.
+   * ({@code uncertain-effect}, ADR 0044), com o motivo do worker, ou o erro
+   * que ninguém capturou ({@code unhandled-error}), com o erro lançado.
    */
   record IncidentOpened(Occurrence occurrence, String incidentId,
       String activationId, String step, String stepName, String cause,
@@ -123,6 +124,43 @@ public sealed interface RunFact {
     @Override
     public String type() {
       return "run.incident-withdrawn.v1";
+    }
+  }
+
+  /**
+   * A etapa lançou o erro do processo ou o recebeu da filha, com a origem
+   * ({@code event}, {@code activity} ou {@code child}).
+   */
+  record ErrorThrown(Occurrence occurrence, String step, String stepName,
+      Optional<String> errorCode, String errorName, String origin)
+      implements
+        RunFact {
+
+    @Override
+    public String type() {
+      return "run.error-thrown.v1";
+    }
+  }
+
+  /** A exceção de erro da borda da etapa capturou o erro lançado. */
+  record ErrorCaught(Occurrence occurrence, String step, String stepName,
+      String exception, String exceptionName, Optional<String> errorCode)
+      implements
+        RunFact {
+
+    @Override
+    public String type() {
+      return "run.error-caught.v1";
+    }
+  }
+
+  /** O erro sem captura na filha, que a termina e sobe para quem a chamou. */
+  record ErrorPropagated(Occurrence occurrence, Optional<String> errorCode,
+      String errorName) implements RunFact {
+
+    @Override
+    public String type() {
+      return "run.error-propagated.v1";
     }
   }
 

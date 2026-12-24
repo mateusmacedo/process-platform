@@ -23,6 +23,16 @@ final class MigrationTestGraphs {
     return line(task("t1"));
   }
 
+  /** A tarefa "t1" com a exceção de borda "b1", que leva à tarefa "r". */
+  static Graph guardedTask() {
+    Node boundary = Node.of("b1", NodeKind.EXCEPTION, "Falhou")
+        .attachedTo("t1");
+    return Graph.of(
+        List.of(start(), task("t1"), boundary, task("r"), end()),
+        List.of(link("s", "t1"), link("t1", "e"), link("b1", "r"),
+            link("r", "e")));
+  }
+
   /** Abertura paralela com duas tarefas que se juntam antes do Fim. */
   static Graph parallel() {
     Node split = Node.of("p", NodeKind.PARALLEL_SPLIT, "Abertura paralela")
