@@ -16,14 +16,25 @@ import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
  * ({@link #empty}), que não tem por onde começar. {@code semantics} é a da
  * versão executada, e o canvas interno de um subprocesso tem a do nível de
  * fora (ADR 0043). {@code called} marca o nível raiz de uma execução filha, em
- * que o erro sem captura sobe para quem a chamou.
+ * que o erro sem captura do evento de Fim ou de uma filha dela sobe para quem
+ * a chamou, e {@code caughtByCaller} diz quais falhas de atividade a cadeia de
+ * chamada captura, para também subirem.
  */
 public record RunLevel(String startId, List<RunStep> steps,
-    Semantics semantics, boolean called) {
+    Semantics semantics, boolean called, CaughtByCaller caughtByCaller) {
 
   public RunLevel {
     steps = List.copyOf(steps);
     Objects.requireNonNull(semantics, "semantics");
+    caughtByCaller = caughtByCaller == null
+        ? CaughtByCaller.NONE
+        : caughtByCaller;
+  }
+
+  /** O nível sem o resumo do que captura quem o chamou. */
+  public RunLevel(String startId, List<RunStep> steps, Semantics semantics,
+      boolean called) {
+    this(startId, steps, semantics, called, CaughtByCaller.NONE);
   }
 
   /** O nível de uma execução iniciada por uma pessoa ou de um canvas. */
@@ -31,9 +42,20 @@ public record RunLevel(String startId, List<RunStep> steps,
     this(startId, steps, semantics, false);
   }
 
-  /** O mesmo nível como o de uma execução filha (ADR 0043). */
+  /**
+   * O mesmo nível como o de uma execução filha (ADR 0043) cuja cadeia de
+   * chamada não captura erro nenhum.
+   */
   public RunLevel asCalled() {
-    return new RunLevel(startId, steps, semantics, true);
+    return asCalled(CaughtByCaller.NONE);
+  }
+
+  /**
+   * O mesmo nível como o de uma execução filha, com o que captura quem a
+   * chamou.
+   */
+  public RunLevel asCalled(CaughtByCaller caught) {
+    return new RunLevel(startId, steps, semantics, true, caught);
   }
 
   /** O desenho sem Início: nenhuma etapa, porque não há o que executar. */
