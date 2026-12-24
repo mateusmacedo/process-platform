@@ -318,6 +318,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);
   private final RunInterpreter interpreter = new RunInterpreter();
   private final Incidents openIncidents = new Incidents();
+  private static final String SIGNAL_REFUSAL_TYPE = "SIGNAL_EXTERNAL_WORKFLOW_EXECUTION_FAILED_CAUSE_";
+
   private final Deque<Pending> queue = new ArrayDeque<>();
   private final List<MilestoneAnswer> answers = new ArrayList<>();
   private final Set<String> answered = new HashSet<>();
@@ -1549,9 +1551,22 @@ public class InterpreterWorkflow implements RunWorkflow {
         mother.childEscalated(raised);
         sent++;
       }
-    } catch (SignalExternalWorkflowException closed) {
+    } catch (ApplicationFailure refused) {
+      if (!isSignalRefusal(refused)) {
+        throw refused;
+      }
       leaveWithoutMother(motherId, unsent.subList(sent, unsent.size()));
     }
+  }
+
+  /**
+   * WHY: o SDK entrega a recusa do sinal a um workflow que já fechou como
+   * falha de aplicação com este tipo, e não como
+   * {@code SignalExternalWorkflowException}.
+   */
+  private static boolean isSignalRefusal(ApplicationFailure failure) {
+    String type = failure.getType();
+    return type != null && type.startsWith(SIGNAL_REFUSAL_TYPE);
   }
 
   private void leaveWithoutMother(String motherId,
