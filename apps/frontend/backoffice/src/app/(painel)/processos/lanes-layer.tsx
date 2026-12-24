@@ -1,4 +1,4 @@
-import { useReactFlow, ViewportPortal } from '@xyflow/react';
+import { useNodes, useReactFlow, ViewportPortal } from '@xyflow/react';
 import { type KeyboardEvent, type PointerEvent, useRef } from 'react';
 
 import {
@@ -9,8 +9,36 @@ import {
 } from './model/document';
 import { GRID_STEP } from './model/geometry';
 
-/** Altura das colunas das raias no canvas; elas vão muito além do processo para não acabarem no meio dele. */
-const LANE_DEPTH = 8000;
+/** Folga da raia acima do primeiro bloco, onde fica o nome dela, e abaixo do último. */
+const LANE_MARGIN = 4 * GRID_STEP;
+
+/** Onde a raia termina quando os blocos acabam antes, para sobrar lugar onde soltar os próximos. */
+const LANE_MIN_BOTTOM = 30 * GRID_STEP;
+
+/** WHY: a raia vizinha começa sobre a borda direita desta; sem a sobreposição, as duas bordas viram uma linha grossa. */
+const SHARED_BORDER = 1;
+
+interface LaneExtent {
+  readonly top: number;
+  readonly height: number;
+}
+
+/**
+ * WHY: a raia é um retângulo fechado em volta do processo, então o comprimento vem dos blocos do nível mostrado. Um
+ * comprimento fixo deixa as bordas de cima e de baixo fora da tela ou no meio do desenho.
+ */
+function useLaneExtent(): LaneExtent {
+  const nodes = useNodes();
+  const { getNodesBounds } = useReactFlow();
+  if (nodes.length === 0) {
+    return { top: 0, height: LANE_MIN_BOTTOM };
+  }
+  const blocks = getNodesBounds(nodes);
+  const top = Math.min(0, blocks.y - LANE_MARGIN);
+  const blocksBottom = blocks.y + blocks.height;
+  const bottom = Math.max(LANE_MIN_BOTTOM, blocksBottom + LANE_MARGIN);
+  return { top, height: bottom - top };
+}
 
 export interface LaneResize {
   readonly laneId: string;
@@ -28,6 +56,7 @@ interface LaneResizerProps {
   readonly lane: Lane;
   /** Borda direita da raia no canvas. */
   readonly right: number;
+  readonly extent: LaneExtent;
   readonly onResize: (change: LaneResize) => void;
 }
 
@@ -39,7 +68,12 @@ interface LaneResizerProps {
  *
  * WHY: o ponteiro anda em pixels da tela, e a largura é do canvas, que pode estar com zoom.
  */
-function LaneResizer({ lane, right, onResize }: Readonly<LaneResizerProps>) {
+function LaneResizer({
+  lane,
+  right,
+  extent,
+  onResize,
+}: Readonly<LaneResizerProps>) {
   const { getZoom } = useReactFlow();
   const origin = useRef<DragOrigin | null>(null);
 
@@ -84,7 +118,7 @@ function LaneResizer({ lane, right, onResize }: Readonly<LaneResizerProps>) {
       aria-valuemin={MIN_LANE_WIDTH}
       aria-valuemax={MAX_LANE_WIDTH}
       className="process-lane-resizer nodrag nopan"
-      style={{ left: right, height: LANE_DEPTH }}
+      style={{ left: right, ...extent }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerEnd}
@@ -100,15 +134,8 @@ export interface LanesLayerProps {
   readonly onResizeLane?: (change: LaneResize) => void;
 }
 
-/**
- * As raias como colunas no fundo do canvas, com o nome do papel no topo; acompanham o zoom e a navegação. Quem
- * recebe o pedido de largura ganha, na borda direita de cada raia, a alça que a muda: o editor grava no desenho, e o
- * diagrama da execução só arruma a tela.
- */
-export function LanesLayer({ lanes, onResizeLane }: Readonly<LanesLayerProps>) {
-  if (lanes.length === 0) {
-    return null;
-  }
+function LaneShapes({ lanes, onResizeLane }: Readonly<LanesLayerProps>) {
+  const extent = useLaneExtent();
   const bands = laneBands(lanes);
   return (
     <ViewportPortal>
@@ -117,7 +144,7 @@ export function LanesLayer({ lanes, onResizeLane }: Readonly<LanesLayerProps>) {
           <div
             key={lane.id}
             className="process-lane"
-            style={{ left, width: lane.width, height: LANE_DEPTH }}
+            style={{ left, width: lane.width + SHARED_BORDER, ...extent }}
           >
             <span className="process-lane__name">{lane.name}</span>
           </div>
@@ -130,6 +157,7 @@ export function LanesLayer({ lanes, onResizeLane }: Readonly<LanesLayerProps>) {
               key={lane.id}
               lane={lane}
               right={left + lane.width}
+              extent={extent}
               onResize={onResizeLane}
             />
           ))}
@@ -137,4 +165,16 @@ export function LanesLayer({ lanes, onResizeLane }: Readonly<LanesLayerProps>) {
       ) : null}
     </ViewportPortal>
   );
+}
+
+/**
+ * As raias como retângulos fechados no fundo do canvas, com o nome do papel dentro, no topo; acompanham o zoom e a
+ * navegação. Quem recebe o pedido de largura ganha, na borda direita de cada raia, a alça que a muda: o editor grava no
+ * desenho, e o diagrama da execução só arruma a tela.
+ */
+export function LanesLayer(props: Readonly<LanesLayerProps>) {
+  if (props.lanes.length === 0) {
+    return null;
+  }
+  return <LaneShapes {...props} />;
 }
