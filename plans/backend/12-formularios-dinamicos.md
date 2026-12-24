@@ -1,6 +1,6 @@
 # 12. Formulários dinâmicos
 
-Estado: em andamento | Issue da entrega: [#120](https://github.com/mateusmacedo/process-platform/issues/120) (milestone `12 Formulários dinâmicos`) | Depende de: 02, 04 | Relatório: [12-relatorio-de-decisoes.md](./12-relatorio-de-decisoes.md)
+Estado: concluída em 23/12/2026 | Issue da entrega: [#120](https://github.com/mateusmacedo/process-platform/issues/120) (milestone `12 Formulários dinâmicos`) | Depende de: 02, 04 | Relatório: [12-relatorio-de-decisoes.md](./12-relatorio-de-decisoes.md)
 
 ## Objetivo
 
@@ -10,13 +10,13 @@ Quem administra um processo monta o formulário de uma etapa pela tela, sem depl
 
 Uma entrega e uma milestone. Cada parte é uma sub-issue da issue da entrega, com branch, worktree e PR próprios, para o trabalho entrar na `main` aos poucos e cada sessão caber numa parte. O plano e o relatório são um só, este e o [12-relatorio-de-decisoes.md](./12-relatorio-de-decisoes.md).
 
-| Parte | O quê                  | Issue                                                               | Bloqueada por | Estado                             |
-| ----- | ---------------------- | ------------------------------------------------------------------- | ------------- | ---------------------------------- |
-| 1     | Construtor visual      | [#112](https://github.com/mateusmacedo/process-platform/issues/112) | -             | concluída                          |
-| 2     | Campos condicionais    | [#113](https://github.com/mateusmacedo/process-platform/issues/113) | #112          | concluída                          |
-| 3     | Campos repetíveis      | [#114](https://github.com/mateusmacedo/process-platform/issues/114) | #113          | na `main`, falta conferir no Floci |
-| 4     | Arquivos no formulário | [#115](https://github.com/mateusmacedo/process-platform/issues/115) | #114          | na `main`, falta conferir no Floci |
-| 5     | Validação por API      | [#116](https://github.com/mateusmacedo/process-platform/issues/116) | #115          | em andamento                       |
+| Parte | O quê                  | Issue                                                               | Bloqueada por | Estado    |
+| ----- | ---------------------- | ------------------------------------------------------------------- | ------------- | --------- |
+| 1     | Construtor visual      | [#112](https://github.com/mateusmacedo/process-platform/issues/112) | -             | concluída |
+| 2     | Campos condicionais    | [#113](https://github.com/mateusmacedo/process-platform/issues/113) | #112          | concluída |
+| 3     | Campos repetíveis      | [#114](https://github.com/mateusmacedo/process-platform/issues/114) | #113          | concluída |
+| 4     | Arquivos no formulário | [#115](https://github.com/mateusmacedo/process-platform/issues/115) | #114          | concluída |
+| 5     | Validação por API      | [#116](https://github.com/mateusmacedo/process-platform/issues/116) | #115          | concluída |
 
 O formulário mora na etapa do processo e é versionado com ele, em todas as partes.
 
@@ -74,7 +74,7 @@ Só o painel (`apps/frontend/backoffice`) e o e2e. O formato gravado, os contrat
 
 ## Parte 2: campos condicionais ([#113](https://github.com/mateusmacedo/process-platform/issues/113))
 
-Estado: em andamento | Depende de: #112
+Estado: concluída | Depende de: #112
 
 O administrador diz quando um campo aparece, conforme o que a pessoa já respondeu no mesmo formulário. Exemplo: o CNPJ só aparece quando o tipo é pessoa jurídica.
 
@@ -120,7 +120,7 @@ As regras estão no [ADR 0019](../../docs/adr/0019-dados-entre-etapas-e-expresso
 
 ## Parte 3: campos repetíveis ([#114](https://github.com/mateusmacedo/process-platform/issues/114))
 
-Estado: em andamento desde 23/12/2026 | Depende de: #113
+Estado: concluída em 23/12/2026 | Depende de: #113
 
 Um grupo de subcampos que se repete em linhas, como a lista de sócios com nome e documento.
 
@@ -143,7 +143,7 @@ Grupo com subcampos, um nível só, com teto de linhas. Grupo dentro de grupo fi
 - [x] 12.18 Contratos e núcleo: `group` e `fields` no `task.dispatched.v1`, linhas no `task.decided.v1`, exemplos e casos de conformidade; `StepField`, a leitura das linhas, o compilador e o documento na `process-graph` e na `process-document`; validação e resumo da versão no `process`. O desenho sem grupo mantém o mesmo resumo, e os históricos gravados continuam passando.
 - [x] 12.19 `task` e `run`: a API e o consumidor leem os subcampos e conferem cada linha; o interpretador grava as linhas pela chave; projeção, resposta da API e intervenção.
 - [x] 12.20 Painel: grupo e subcampos no construtor; linhas na tarefa, na intervenção, na simulação e na prévia, com o erro na linha e no subcampo; histórico em linhas.
-- [ ] 12.21 E2E, documentação, conferência no navegador e esteira completa.
+- [x] 12.21 E2E, documentação, conferência no navegador e esteira completa.
 
 ### Perguntas do 12.16, respondidas
 
@@ -152,7 +152,7 @@ Grupo com subcampos, um nível só, com teto de linhas. Grupo dentro de grupo fi
 
 ## Parte 4: arquivos no formulário ([#115](https://github.com/mateusmacedo/process-platform/issues/115))
 
-Estado: em andamento desde 23/12/2026 | Depende de: #114
+Estado: concluída em 23/12/2026 | Depende de: #114
 
 A pessoa anexa um arquivo num campo da tarefa, e quem tem permissão o baixa depois pela execução.
 
@@ -176,7 +176,7 @@ Envio e download pelo BFF, até 500 KB por arquivo, como no ADR 0036, num bucket
 - [x] 12.25 Contratos, núcleo, `task` e `run`: tipo `file`, envio idempotente, conferência na decisão, etiqueta, download pela tarefa e pela execução, recusa na resolução de incidente. Lib `rest-files`, com o que o `board` e o `task` têm em comum no download e na leitura do base64.
 - [x] 12.26 BFF: rotas de envio e de leitura em `task_routes.go`.
 - [x] 12.27 Painel: tipo no construtor, envio na tarefa, download no histórico do cartão e na tela da execução, que passa a mostrar os dados das etapas.
-- [ ] 12.28 E2E, documentação, conferência no navegador e esteira completa.
+- [x] 12.28 E2E, documentação, conferência no navegador e esteira completa.
 
 ### Perguntas do 12.22, respondidas
 
@@ -185,7 +185,7 @@ Envio e download pelo BFF, até 500 KB por arquivo, como no ADR 0036, num bucket
 
 ## Parte 5: validação por API ([#116](https://github.com/mateusmacedo/process-platform/issues/116))
 
-Estado: em andamento | Depende de: #115
+Estado: concluída em 23/12/2026 | Depende de: #115
 
 Conferir o valor de um campo numa API externa enquanto a pessoa preenche, e de novo ao concluir a tarefa.
 
@@ -206,7 +206,7 @@ O campo aponta para uma conexão já cadastrada no workspace, e o `activity-work
 - [x] 12.30 [ADR 0054](../../docs/adr/0054-conferencia-de-campo-por-api-externa.md): caminho da chamada, prazo, cache, repetição, limite por pessoa e o que acontece com a API fora do ar.
 - [x] 12.31 Contratos e serviços: configuração da conferência no campo, pedido, resultado e nova conferência ao concluir.
 - [x] 12.32 Painel: configuração no construtor e estados "conferindo", aceito, recusado e indisponível.
-- [ ] 12.33 E2E, documentação, conferência no navegador e esteira completa.
+- [x] 12.33 E2E, documentação, conferência no navegador e esteira completa.
 
 ### Perguntas do 12.29, respondidas
 
@@ -232,3 +232,5 @@ Os da issue de cada parte. A entrega termina quando as cinco partes estão na `m
 - 22/12/2026, 23:55: parte 1 na `main` pelo PR [#119](https://github.com/mateusmacedo/process-platform/pull/119) (merge por rebase, `8201132a9`), com a esteira verde na primeira passada. #112 fechada. Parte 2 em andamento: 12.10 e 12.11 concluídos, e o código dividido entre três agentes.
 - 23/12/2026: partes 2, 3 e 4 na `main` pelo PR [#139](https://github.com/mateusmacedo/process-platform/pull/139), com um `Closes` por issue, no modo de trabalho novo (rule `local-ci-first`): o código entra primeiro, e a conferência no Floci fica para uma vez só, no fim da entrega.
 - 23/12/2026: código da parte 5 completo no PR [#142](https://github.com/mateusmacedo/process-platform/pull/142), que leva também a troca do Floci para a 2.7.0 ([#140](https://github.com/mateusmacedo/process-platform/issues/140)). Faltam a conferência no Floci (12.21, 12.28 e 12.33) e o fechamento.
+- 23/12/2026: parte 5 na `main` pelo PR [#142](https://github.com/mateusmacedo/process-platform/pull/142) (merge por rebase, `1b620ad31`).
+- 23/12/2026: conferência final no Floci. Um formulário com os cinco recursos foi montado, publicado e respondido pelo painel, e passaram também os roteiros dos campos condicionais e da conferência por API. Os dos campos repetíveis e dos arquivos foram trocados por uma checagem do download, por escolha do mantenedor (relatório, 12.21 e 12.28). A conferência achou um defeito que nenhum teste via: toda conferência de campo terminava em "A API não respondeu". A correção, com o teste que faltava, entra pelo PR [#144](https://github.com/mateusmacedo/process-platform/pull/144), que fecha a entrega.

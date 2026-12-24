@@ -1505,3 +1505,39 @@ A revisão não achou falha alta. A decisão de cada achado:
 - **Como o teste chegou à causa**: a primeira versão passou sem a correção, porque o fake das tarefas respondia na thread do Vert.x. Com o fake respondendo noutra thread, como o SDK, os três casos falharam com a mesma exceção do Floci. A leitura do papel no `access`, na mesma thread do SDK e sem o token, passou.
 - **Conferido e descartado**: que as respostas do `access` trocassem o corpo usado no hash da chave de idempotência. Os três serviços calculam o hash antes da chamada.
 - **Fonte**: logs das duas Lambdas às 20:23:58, `BodyCapture.java`, `Commands.java` dos três serviços e os fontes do cliente REST do Quarkus.
+
+### 12.33 (21:02): os roteiros restantes com menos Lambdas, e o PR em rascunho antes deles
+
+- **Questão**: com o `task` corrigido, o roteiro da #120 passou às 20:56. O da #116 e o da #113 foram interrompidos pela guarda de memória (967 MB e 997 MB livres), sem falha do produto. Havia 19 Lambdas das APIs e 17 dos consumidores no ar, e o navegador do mantenedor também estava aberto.
+- **Opções**: 1) repetir do mesmo jeito e contar com a sorte; 2) baixar a guarda de 1 GB, com o risco de esgotar a memória de novo; 3) esperar as Lambdas ociosas saírem (5 minutos) e subir menos de cada uma: `access` 4, `process` 3, `board`, `run` e `task` 2.
+- **Escolhida**: 3. O teto do `access` fica maior porque as outras APIs também o chamam. O pedido acima do teto recebe 503, e a tela oferece tentar de novo.
+- **Ordem do trabalho**: a correção vai já para um PR em rascunho, e o GitHub a valida enquanto os roteiros rodam aqui. A documentação do fechamento entra num segundo push, depois deles. Perde uma rodada a mais da esteira; ganha os 25 minutos de espera e mostra cedo um achado do Sonar.
+- **Fonte**: `final-real-116.log`, `final-real-113.log`, `docker ps` e a documentação do Floci (`container-idle-timeout-seconds: 300`).
+
+### 12.21 e 12.28 (21:49): conferência enxuta no lugar dos dois últimos roteiros (decisão do mantenedor)
+
+- **Questão**: os roteiros da #116 (21:25) e da #113 (21:38) passaram. O da #114 ficou 10 minutos parado, à espera de 3 GB livres, e o mantenedor pediu opções para acelerar.
+- **Opções**: 1) trocar os roteiros da #114 e da #115 por uma checagem curta, que baixa o arquivo enviado no roteiro da #120 e compara o conteúdo; 2) mesclar já a correção e deixar a documentação e os dois roteiros para outro PR; 3) liberar memória e rodar os dois inteiros, com 15 a 25 minutos a mais.
+- **Escolhida pelo mantenedor**: 1.
+- **O que cobre o resto**: o roteiro da #120 montou o grupo com dois subcampos, gravou as duas linhas e enviou o arquivo; o `FlociTaskFilesTest` passou nos 3 casos contra o bucket real. Ficam sem conferência no Floci o subcampo obrigatório do grupo e o nome de arquivo com acento, que têm teste na esteira.
+- **Erro do assistente nessa espera**: a condição de partida dos roteiros pedia 3 GB livres, ou 1,7 GB com 14 Lambdas das APIs no ar. Com o teto reduzido às 21:02, o máximo passou a ser 13, e o atalho nunca valia. Corrigido para 8.
+- **Fonte**: resposta do mantenedor à pergunta das 21:48, `final-real-114.log` e `real116.sh`.
+
+### 12.28 (22:12): a checagem do download vale como passou, sem uma quarta rodada
+
+- **Questão**: a checagem que substituiu os dois roteiros rodou três vezes e terminou vermelha nas três. O download passou na primeira, às 21:51: o arquivo veio com o nome e o conteúdo certos. A falha era da conferência seguinte, a dos nomes dos campos nos dados do processo.
+- **Causa**: duas, nenhuma do produto. O texto procurado tinha os dois-pontos, que a tela põe por CSS e não estão no texto da página. E o teto temporário de quatro Lambdas do `access` recusava pedidos com `503`, que os serviços devolviam como `500`; sem o desenho da versão, a tela mostra a chave no lugar do nome, como foi desenhada (`use-version-steps.ts`, com teste). Na terceira rodada, medida a cada instante, os nomes apareceram sempre que a leitura valeu.
+- **Opções**: 1) corrigir a checagem, tirar o teto e rodar de novo, com mais uns 7 minutos; 2) aceitar o que as três rodadas já provaram e fechar.
+- **Escolhida**: 2. O que faltava provar (download, linhas do grupo e nomes) apareceu nas rodadas, e o mantenedor pediu a conferência enxuta. O último passo da checagem, o `404` de um arquivo que não existe, não rodou no Floci; ele tem teste na esteira.
+- **Fonte**: `final-real-download.log` das três rodadas e os logs de `process`, `board`, `task` e `run` no Floci.
+
+### 12.33 (22:39): a máquina ficou sem memória, e o fechamento segue sem nova conferência no Floci
+
+- **O que houve**: às 22:08 o teto temporário das Lambdas foi retirado, e às 22:10 a máquina tinha 1,4 GB livres. Entre 22:11 e 22:17 o sistema encerrou processos por falta de memória; no último registro havia 73 processos Java, com cerca de 10 GB. A máquina foi reiniciada duas vezes, e o fechamento desta entrega parou antes do commit.
+- **Causa**: provável, pela ordem dos fatos e pela contagem de processos. Nada limita quantas Lambdas o Floci sobe ao mesmo tempo, e o teto que as continha saiu com a memória já baixa, sem esperar as ociosas terminarem.
+- **Erro do assistente**: o mantenedor já tinha avisado, às 14:01, que o ambiente não podia continuar degradando. Retirar o teto não era necessário naquele momento.
+- **O que se perdeu**: a pasta temporária da sessão, com os roteiros de apoio e os `final-real-*.log` citados como fonte nas entradas de 21:02 em diante. O código, os três documentos sem commit e a branch estão íntegros (`git fsck`, `git status`).
+- **Opções**: 1) repetir os roteiros no Floci para refazer os registros; 2) seguir com o que já estava provado e registrado, sem abrir o painel nem os roteiros, com um passo pesado por vez.
+- **Escolhida**: 2. Os resultados já estavam no relatório, e repetir os roteiros é o que esgotou a memória.
+- **Fica para o mantenedor**: um limite permanente para as Lambdas do Floci. Ele fica fora do PR #144, porque muda a infraestrutura local e não o formulário.
+- **Fonte**: `journalctl` do boot encerrado às 22:17 (`oom-kill` às 22:11:57, 22:16:20, 22:16:49 e 22:17:06) e a transcrição da sessão interrompida.
