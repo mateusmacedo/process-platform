@@ -22,7 +22,8 @@ import dev.processplatform.integration.core.IntegrationError.FieldRefusal;
  * e
  * do token. Por isso a carga aceita só o que o remetente controla.
  */
-public record InboundPayload(InboundKind kind, Map<String, String> fields) {
+public record InboundPayload(InboundKind kind, Map<String, String> fields,
+    Map<String, Object> values) {
 
   /** Limite do título, o mesmo do cartão no quadro (board). */
   static final int TITLE_MAX_LENGTH = 80;
@@ -34,6 +35,9 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields) {
   private static final String TITLE_FIELD = "title";
   private static final String RUN_ID_FIELD = "runId";
   private static final String EVENT_NAME_FIELD = "eventName";
+  private static final String SIGNAL_NAME_FIELD = "signalName";
+  private static final String VALUES_FIELD = "values";
+  private static final Set<String> PUBLISH_FIELDS = Set.of(SIGNAL_NAME_FIELD);
 
   private static final Set<String> CARD_FIELDS = Set.of(TITLE_FIELD,
       "description");
@@ -42,6 +46,12 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields) {
 
   public InboundPayload {
     fields = Collections.unmodifiableMap(new TreeMap<>(fields));
+    values = Collections.unmodifiableMap(new TreeMap<>(values));
+  }
+
+  /** A carga só de textos, sem valores de sinal. */
+  public InboundPayload(InboundKind kind, Map<String, String> fields) {
+    this(kind, fields, Map.of());
   }
 
   /**
@@ -53,11 +63,17 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields) {
   public static InboundPayload parse(InboundKind kind, Map<String, ?> raw) {
     List<FieldRefusal> refusals = new ArrayList<>();
     Map<String, String> fields = new LinkedHashMap<>();
-    Set<String> allowed = kind == InboundKind.CREATE_CARD
-        ? CARD_FIELDS
-        : SIGNAL_FIELDS;
+    Map<String, Object> values = new LinkedHashMap<>();
+    Set<String> allowed = switch (kind) {
+      case CREATE_CARD -> CARD_FIELDS;
+      case SIGNAL_RUN -> SIGNAL_FIELDS;
+      case PUBLISH_SIGNAL -> PUBLISH_FIELDS;
+    };
     for (Map.Entry<String, ?> entry : raw.entrySet()) {
-      if (!allowed.contains(entry.getKey())) {
+      if (kind == InboundKind.PUBLISH_SIGNAL
+          && VALUES_FIELD.equals(entry.getKey())) {
+        readValues(entry.getValue(), values, refusals);
+      } else if (!allowed.contains(entry.getKey())) {
         refusals.add(new FieldRefusal(entry.getKey(),
             "Campo desconhecido para esta integração."));
       } else if (!(entry.getValue() instanceof String text)) {
@@ -73,21 +89,25 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields) {
     if (!refusals.isEmpty()) {
       throw IntegrationError.inboundMessageInvalid(refusals);
     }
-    return new InboundPayload(kind, fields);
+    return new InboundPayload(kind, fields, values);
   }
 
   /** O tipo do esquema do contrato que a mensagem publica. */
   public String messageType() {
-    return kind == InboundKind.CREATE_CARD
-        ? "card.create-requested.v1"
-        : "run.external-signal-requested.v1";
+    return switch (kind) {
+      case CREATE_CARD -> "card.create-requested.v1";
+      case SIGNAL_RUN -> "run.external-signal-requested.v1";
+      case PUBLISH_SIGNAL -> "run.signal-publication-requested.v1";
+    };
   }
 
   /** O resumo curto que o painel mostra, sem o corpo inteiro. */
   public String summary() {
-    String text = fields.get(kind == InboundKind.CREATE_CARD
-        ? TITLE_FIELD
-        : EVENT_NAME_FIELD);
+    String text = fields.get(switch (kind) {
+      case CREATE_CARD -> TITLE_FIELD;
+      case SIGNAL_RUN -> EVENT_NAME_FIELD;
+      case PUBLISH_SIGNAL -> SIGNAL_NAME_FIELD;
+    });
     return text.length() <= SUMMARY_MAX_LENGTH
         ? text
         : text.substring(0, SUMMARY_MAX_LENGTH);
@@ -101,6 +121,9 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields) {
       parts.add(name);
       parts.add(value);
     });
+    if (!values.isEmpty()) {
+      describe(values, parts);
+    }
     return RequestFingerprint.of(parts.toArray(String[]::new));
   }
 
@@ -110,6 +133,10 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields) {
     if (kind == InboundKind.CREATE_CARD) {
       requireText(fields, TITLE_FIELD, TITLE_MAX_LENGTH, refusals);
       checkLength(fields, "description", DESCRIPTION_MAX_LENGTH, refusals);
+      return;
+    }
+    if (kind == InboundKind.PUBLISH_SIGNAL) {
+      requireText(fields, SIGNAL_NAME_FIELD, EVENT_NAME_MAX_LENGTH, refusals);
       return;
     }
     requireText(fields, RUN_ID_FIELD, RUN_ID_MAX_LENGTH, refusals);
@@ -139,7 +166,74 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields) {
     return switch (name) {
       case TITLE_FIELD -> "o título";
       case RUN_ID_FIELD -> "a execução";
+      case SIGNAL_NAME_FIELD -> "o sinal";
       default -> "o evento";
     };
+  }
+
+  /**
+   * Os valores do sinal, nas formas que a execução lê: texto, número,
+   * verdadeiro ou falso, nulo, lista de textos e números ou lista de linhas.
+   * Arquivo não entra por aqui, porque quem está de fora não tem a referência
+   * dele.
+   */
+  private static void readValues(Object raw, Map<String, Object> values,
+      List<FieldRefusal> refusals) {
+    if (!(raw instanceof Map<?, ?> entries)) {
+      refusals.add(new FieldRefusal(VALUES_FIELD,
+          "O campo precisa ser um objeto."));
+      return;
+    }
+    entries.forEach((name, value) -> {
+      if (isAccepted(value)) {
+        values.put(String.valueOf(name), value);
+      } else {
+        refusals.add(new FieldRefusal(VALUES_FIELD + "." + name,
+            "Este formato de valor não é aceito."));
+      }
+    });
+  }
+
+  private static boolean isAccepted(Object value) {
+    if (value == null || value instanceof Boolean || isItem(value)) {
+      return true;
+    }
+    if (!(value instanceof List<?> list)) {
+      return false;
+    }
+    if (!list.isEmpty() && list.get(0) instanceof Map<?, ?>) {
+      return list.stream().allMatch(InboundPayload::isRow);
+    }
+    return list.stream().allMatch(InboundPayload::isItem);
+  }
+
+  private static boolean isItem(Object value) {
+    return value instanceof String || value instanceof Number;
+  }
+
+  private static boolean isRow(Object row) {
+    return row instanceof Map<?, ?> cells && cells.values().stream()
+        .allMatch(cell -> cell instanceof Boolean || isItem(cell));
+  }
+
+  /**
+   * Os valores em partes com o tipo e o tamanho na frente, para duas cargas
+   * diferentes nunca darem o mesmo resumo.
+   */
+  private static void describe(Object value, List<String> parts) {
+    if (value instanceof Map<?, ?> map) {
+      parts.add("map:" + map.size());
+      new TreeMap<>(map).forEach((name, member) -> {
+        parts.add(String.valueOf(name));
+        describe(member, parts);
+      });
+    } else if (value instanceof List<?> list) {
+      parts.add("list:" + list.size());
+      list.forEach(member -> describe(member, parts));
+    } else {
+      String type = value == null ? "null" : value.getClass().getSimpleName();
+      parts.add(type);
+      parts.add(String.valueOf(value));
+    }
   }
 }

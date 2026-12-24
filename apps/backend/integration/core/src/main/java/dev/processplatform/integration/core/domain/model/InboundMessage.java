@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -20,7 +21,7 @@ import java.util.UUID;
  */
 public record InboundMessage(String eventId, String type, WorkspaceId workspace,
     String aggregateId, String requestId, Instant occurredAt,
-    Map<String, String> body) {
+    Map<String, String> body, Optional<Map<String, Object>> values) {
 
   public InboundMessage {
     Objects.requireNonNull(eventId, "eventId");
@@ -30,6 +31,16 @@ public record InboundMessage(String eventId, String type, WorkspaceId workspace,
     Objects.requireNonNull(requestId, "requestId");
     Objects.requireNonNull(occurredAt, "occurredAt");
     body = Collections.unmodifiableMap(new LinkedHashMap<>(body));
+    values = values.map(
+        found -> Collections.unmodifiableMap(new LinkedHashMap<>(found)));
+  }
+
+  /** A mensagem só de textos no corpo. */
+  public InboundMessage(String eventId, String type, WorkspaceId workspace,
+      String aggregateId, String requestId, Instant occurredAt,
+      Map<String, String> body) {
+    this(eventId, type, workspace, aggregateId, requestId, occurredAt, body,
+        Optional.empty());
   }
 
   /**
@@ -50,6 +61,8 @@ public record InboundMessage(String eventId, String type, WorkspaceId workspace,
       body.put("columnId", integration.target().columnId());
       body.put("title", payload.fields().get("title"));
       putIfPresent(body, "description", payload.fields().get("description"));
+    } else if (payload.kind() == InboundKind.PUBLISH_SIGNAL) {
+      body.put("signalName", payload.fields().get("signalName"));
     } else {
       aggregateId = payload.fields().get("runId");
       body.put("runId", aggregateId);
@@ -57,7 +70,10 @@ public record InboundMessage(String eventId, String type, WorkspaceId workspace,
     }
     return new InboundMessage(eventIdOf(integration.id(), senderKey),
         payload.messageType(), integration.workspace(), aggregateId, requestId,
-        occurredAt, body);
+        occurredAt, body,
+        payload.kind() == InboundKind.PUBLISH_SIGNAL
+            ? Optional.of(payload.values())
+            : Optional.empty());
   }
 
   /** O id determinístico da mensagem da chave de idempotência do remetente. */
