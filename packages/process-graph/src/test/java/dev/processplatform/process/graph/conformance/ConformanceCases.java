@@ -26,6 +26,8 @@ final class ConformanceCases {
         SubprocessCases.all(),
         MultiInstanceCases.all(),
         EventCases.all(),
+        ErrorCases.all(),
+        EscalationCases.all(),
         ProcessCases.all())
         .flatMap(List::stream)
         .toList();

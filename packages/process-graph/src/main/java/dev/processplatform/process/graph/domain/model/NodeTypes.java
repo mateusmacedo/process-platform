@@ -18,7 +18,11 @@ import static dev.processplatform.process.graph.domain.model.NodeField.DEFAULT_B
 import static dev.processplatform.process.graph.domain.model.NodeField.DESCRIPTION;
 import static dev.processplatform.process.graph.domain.model.NodeField.DUE_IN;
 import static dev.processplatform.process.graph.domain.model.NodeField.DURATION;
+import static dev.processplatform.process.graph.domain.model.NodeField.EVENT_DEFINITIONS;
+import static dev.processplatform.process.graph.domain.model.NodeField.EVENT_DEFINITION_REFS;
+import static dev.processplatform.process.graph.domain.model.NodeField.EVENT_INPUTS;
 import static dev.processplatform.process.graph.domain.model.NodeField.EVENT_NAME;
+import static dev.processplatform.process.graph.domain.model.NodeField.EVENT_OUTPUTS;
 import static dev.processplatform.process.graph.domain.model.NodeField.EXCEPTION_TRIGGER;
 import static dev.processplatform.process.graph.domain.model.NodeField.EXPECTED_RESULT;
 import static dev.processplatform.process.graph.domain.model.NodeField.EXPIRY_ASSIGNEE;
@@ -61,7 +65,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * O catálogo dos 20 tipos de nó, que o {@code GET /node-types} serve: portas,
+ * O catálogo dos 21 tipos de nó, que o {@code GET /node-types} serve: portas,
  * limite de entrada, modo de saída e campos de configuração de cada tipo, fiel
  * ao editor do painel ({@code blocks.ts}, {@code ports.ts} e
  * {@code conversion.ts}).
@@ -72,8 +76,12 @@ import java.util.Optional;
  */
 public final class NodeTypes {
 
-  public static final int VERSION = 5;
+  public static final int VERSION = 6;
 
+  private static final List<EventDefinition.Type> ENDING_DEFINITIONS = List
+      .of(EventDefinition.Type.ERROR, EventDefinition.Type.ESCALATION);
+  private static final List<EventDefinition.Type> THROWN_DEFINITIONS = List
+      .of(EventDefinition.Type.ESCALATION);
   private static final PortSpec SINGLE_OUTPUT = new PortSpec(
       Ports.SINGLE_OUTPUT, PortMeaning.NEXT, null, null);
   private static final PortSpec EXCEPTION_OUTPUT = new PortSpec(
@@ -94,10 +102,10 @@ public final class NodeTypes {
           null));
 
   private static final List<NodeType> LIBRARY = List.of(start(), waitEvent(),
-      timer(), exception(), end(), task(), humanTask(), approval(),
-      automatedTask(), sendMessage(), subprocess(), decision(), merge(),
-      inclusiveSplit(), inclusiveJoin(), parallelSplit(), parallelJoin(),
-      loop(), forEach(), annotation());
+      throwEvent(), timer(), exception(), end(), task(), humanTask(),
+      approval(), automatedTask(), sendMessage(), subprocess(), decision(),
+      merge(), inclusiveSplit(), inclusiveJoin(), parallelSplit(),
+      parallelJoin(), loop(), forEach(), annotation());
 
   private static final Map<NodeKind, NodeType> BY_KIND = byKind();
 
@@ -191,6 +199,19 @@ public final class NodeTypes {
         false, Optional.empty());
   }
 
+  /**
+   * O evento intermediário de lançamento: lança o que as definições dizem e
+   * segue pela saída, sem esperar.
+   */
+  private static NodeType throwEvent() {
+    return new NodeType(NodeKind.THROW_EVENT, NodeCategory.EVENTS,
+        InputLimit.ONE, OutputMode.SINGLE, List.of(SINGLE_OUTPUT),
+        fields(DESCRIPTION, OPTIONAL, EVENT_DEFINITIONS, OPTIONAL,
+            EVENT_DEFINITION_REFS, OPTIONAL, EVENT_INPUTS, OPTIONAL, MILESTONE,
+            OPTIONAL),
+        false, Optional.empty(), THROWN_DEFINITIONS);
+  }
+
   private static NodeType timer() {
     return new NodeType(NodeKind.TIMER, NodeCategory.EVENTS, InputLimit.ONE,
         OutputMode.SINGLE, List.of(SINGLE_OUTPUT),
@@ -264,8 +285,9 @@ public final class NodeTypes {
     return new NodeType(NodeKind.EXCEPTION, NodeCategory.EVENTS,
         InputLimit.NONE, OutputMode.SINGLE, List.of(EXCEPTION_OUTPUT),
         fields(EXCEPTION_TRIGGER, OPTIONAL, TIMEOUT, CONDITIONAL,
-            INTERRUPTING, OPTIONAL),
-        false, Optional.empty());
+            INTERRUPTING, OPTIONAL, EVENT_DEFINITIONS, OPTIONAL,
+            EVENT_DEFINITION_REFS, OPTIONAL, EVENT_OUTPUTS, OPTIONAL),
+        false, Optional.empty(), ENDING_DEFINITIONS);
   }
 
   private static NodeType subprocess() {
@@ -280,9 +302,10 @@ public final class NodeTypes {
   private static NodeType end() {
     return new NodeType(NodeKind.END, NodeCategory.EVENTS, InputLimit.MANY,
         OutputMode.NONE, List.of(),
-        fields(OUTCOME, EXPECTED, OUTCOME_LABEL, CONDITIONAL, MILESTONE,
-            OPTIONAL),
-        false, Optional.empty());
+        fields(OUTCOME, EXPECTED, OUTCOME_LABEL, CONDITIONAL,
+            EVENT_DEFINITIONS, OPTIONAL, EVENT_DEFINITION_REFS, OPTIONAL,
+            EVENT_INPUTS, OPTIONAL, MILESTONE, OPTIONAL),
+        false, Optional.empty(), ENDING_DEFINITIONS);
   }
 
   private static NodeType annotation() {

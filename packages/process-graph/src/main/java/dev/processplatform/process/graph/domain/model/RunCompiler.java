@@ -95,11 +95,12 @@ final class RunCompiler {
     CalledProcess child = subprocess ? childOf(level, node) : null;
     boolean embedded = subprocess && child == null;
     return new RunStep(node, key, roleOf(level, node),
-        exitsOf(level.graph(), node), boundariesOf(level.graph(), node),
+        exitsOf(level.graph(), node), boundariesOf(level, node),
         fieldsOf(level, node),
         subprocess ? mappingsOf(node.data().dataInputs()) : List.of(),
         subprocess ? mappingsOf(node.data().dataOutputs()) : List.of(),
-        embedded ? innerOf(level, node) : null, List.of(), child);
+        embedded ? innerOf(level, node) : null, List.of(), child,
+        thrownOf(level, node), escalationsOf(level, node));
   }
 
   /**
@@ -160,20 +161,21 @@ final class RunCompiler {
   }
 
   /** As exceções presas ao nó, na ordem do desenho. */
-  private static List<RunStep.Boundary> boundariesOf(Graph graph,
+  private static List<RunStep.Boundary> boundariesOf(Level level,
       Node node) {
     List<RunStep.Boundary> boundaries = new ArrayList<>();
-    for (Node candidate : graph.nodes()) {
+    for (Node candidate : level.graph().nodes()) {
       boolean attached = candidate.kind() == NodeKind.EXCEPTION
           && node.id().equals(candidate.parentId());
       if (attached) {
-        boundaries.add(boundaryOf(graph, candidate));
+        boundaries.add(boundaryOf(level, candidate));
       }
     }
     return boundaries;
   }
 
-  private static RunStep.Boundary boundaryOf(Graph graph, Node exception) {
+  private static RunStep.Boundary boundaryOf(Level level, Node exception) {
+    Graph graph = level.graph();
     NodeData data = exception.data();
     String written = data.text(NodeField.EXCEPTION_TRIGGER);
     String trigger = written == null ? DEFAULT_TRIGGER : written;
@@ -182,9 +184,156 @@ final class RunCompiler {
     Duration timeout = data.duration(NodeField.TIMEOUT);
     boolean timed = RunStep.Boundary.TIMEOUT_TRIGGER.equals(trigger)
         && timeout != null && timeout.isValid();
+    boolean catching = level.semantics().runsErrorEvents() && interrupting
+        && DEFAULT_TRIGGER.equals(trigger);
+    boolean escalating = level.semantics().runsEscalationEvents()
+        && DEFAULT_TRIGGER.equals(trigger);
     return new RunStep.Boundary(exception.id(), exception.name(), trigger,
         interrupting, timed ? timeout : null,
-        targetOf(graph, exception.id(), Ports.SINGLE_OUTPUT));
+        targetOf(graph, exception.id(), Ports.SINGLE_OUTPUT),
+        catching ? catchesOf(graph.declarations(), exception) : List.of(),
+        escalating
+            ? escalationCatchesOf(graph.declarations(), exception)
+            : List.of());
+  }
+
+  /**
+   * Os erros que a borda captura: os das definições dela ou, sem definição,
+   * qualquer um. A definição que refere um erro não declarado não captura.
+   */
+  private static List<RunStep.Catch> catchesOf(Declarations declarations,
+      Node exception) {
+    List<EventDefinition> definitions = EventDefinitions.of(exception,
+        declarations);
+    if (definitions.isEmpty()) {
+      return List.of(RunStep.Catch.any());
+    }
+    List<RunStep.Catch> catches = new ArrayList<>();
+    for (EventDefinition definition : definitions) {
+      switch (definition) {
+        case EventDefinition.ErrorDefinition error -> {
+          Optional<ErrorDeclaration> caught = declarations.errorOf(definition);
+          if (error.errorRef() == null || caught.isPresent()) {
+            String code = caught.map(ErrorDeclaration::errorCode)
+                .map(RunStep::filled).orElse(null);
+            catches.add(new RunStep.Catch(error.id(), code,
+                capturedKey(exception, error.id()),
+                payloadOf(declarations, definition)));
+          }
+        }
+        case EventDefinition.EscalationDefinition escalation -> {
+        }
+      }
+    }
+    return catches;
+  }
+
+  /**
+   * As escalações que a borda captura, as das definições dela; sem definição, a
+   * borda é a de erro ou a de prazo e não captura escalação.
+   */
+  private static List<RunStep.Catch> escalationCatchesOf(
+      Declarations declarations, Node exception) {
+    List<RunStep.Catch> catches = new ArrayList<>();
+    for (EventDefinition definition : EventDefinitions.of(exception,
+        declarations)) {
+      if (definition instanceof EventDefinition.EscalationDefinition caught) {
+        Optional<EscalationDeclaration> escalation = declarations
+            .escalationOf(definition);
+        if (caught.escalationRef() == null || escalation.isPresent()) {
+          String code = escalation.map(EscalationDeclaration::escalationCode)
+              .map(RunStep::filled).orElse(null);
+          catches.add(new RunStep.Catch(caught.id(), code,
+              capturedKey(exception, caught.id()),
+              payloadOf(declarations, definition)));
+        }
+      }
+    }
+    return catches;
+  }
+
+  /** As escalações que o fim ou o evento intermediário lança, na ordem. */
+  private static List<RunStep.ThrownEscalation> escalationsOf(Level level,
+      Node node) {
+    boolean throwing = node.kind() == NodeKind.END
+        || node.kind() == NodeKind.THROW_EVENT;
+    if (!throwing || !level.semantics().runsEscalationEvents()) {
+      return List.of();
+    }
+    Declarations declarations = level.graph().declarations();
+    List<RunStep.ThrownEscalation> thrown = new ArrayList<>();
+    for (EventDefinition definition : EventDefinitions.of(node,
+        declarations)) {
+      declarations.escalationOf(definition).ifPresent(escalation -> {
+        List<ActivityField> payload = payloadOf(declarations, definition);
+        thrown.add(new RunStep.ThrownEscalation(definition.id(),
+            RunStep.filled(escalation.escalationCode()), escalation.name(),
+            payload, payloadMappings(node, definition.id(), payload)));
+      });
+    }
+    return thrown;
+  }
+
+  /** A chave em que a saída da definição guarda a carga, quando serve. */
+  private static String capturedKey(Node exception, String definitionId) {
+    for (EventOutput output : exception.data().eventOutputs()) {
+      String key = Names.trim(output.key());
+      if (output.definitionId().equals(definitionId)
+          && DataKeys.isDataKey(key)) {
+        return key;
+      }
+    }
+    return null;
+  }
+
+  private static List<ActivityField> payloadOf(Declarations declarations,
+      EventDefinition definition) {
+    return declarations.structureOf(definition)
+        .map(ItemDeclaration::properties).orElse(List.of());
+  }
+
+  /** Os erros que o fim lança, na ordem das definições. */
+  private static List<RunStep.Thrown> thrownOf(Level level, Node node) {
+    if (node.kind() != NodeKind.END
+        || !level.semantics().runsErrorEvents()) {
+      return List.of();
+    }
+    Declarations declarations = level.graph().declarations();
+    List<RunStep.Thrown> thrown = new ArrayList<>();
+    for (EventDefinition definition : EventDefinitions.of(node,
+        declarations)) {
+      declarations.errorOf(definition).ifPresent(error -> {
+        List<ActivityField> payload = payloadOf(declarations, definition);
+        thrown.add(new RunStep.Thrown(definition.id(),
+            RunStep.filled(error.errorCode()), error.name(), payload,
+            payloadMappings(node, definition.id(), payload)));
+      });
+    }
+    return thrown;
+  }
+
+  /** As expressões dos campos da carga da definição, sem campo desconhecido. */
+  private static List<RunStep.Mapping> payloadMappings(Node node,
+      String definitionId, List<ActivityField> payload) {
+    Set<String> names = new HashSet<>();
+    for (ActivityField field : payload) {
+      names.add(field.name());
+    }
+    List<RunStep.Mapping> kept = new ArrayList<>();
+    Set<String> mapped = new HashSet<>();
+    for (EventInput input : node.data().eventInputs()) {
+      if (!input.definitionId().equals(definitionId)) {
+        continue;
+      }
+      for (DataMapping mapping : input.mappings()) {
+        String expression = Names.trim(mapping.expression());
+        if (names.contains(mapping.key()) && !expression.isEmpty()
+            && mapped.add(mapping.key())) {
+          kept.add(new RunStep.Mapping(mapping.key(), expression));
+        }
+      }
+    }
+    return kept;
   }
 
   /**
@@ -300,14 +449,15 @@ final class RunCompiler {
   }
 
   /**
-   * O canvas interno do subprocesso: a cópia que o nó traz ou, sem ela, o
-   * desenho da versão que ele chama; {@code null} sem canvas com Início.
+   * O canvas interno do subprocesso: a cópia que o nó traz, com as definições
+   * do processo, ou, sem ela, o desenho da versão que ele chama;
+   * {@code null} sem canvas com Início.
    */
   private static RunLevel innerOf(Level level, Node node) {
-    Graph process = node.data().process();
-    if (process == null) {
-      process = calledDrawing(level, node);
-    }
+    Graph drawn = node.data().process();
+    Graph process = drawn == null
+        ? calledDrawing(level, node)
+        : drawn.withDeclarations(level.graph().declarations());
     if (process == null) {
       return null;
     }

@@ -11,6 +11,7 @@ public record Semantics(int number) {
   private static final int FIRST_NUMBER = 1;
   private static final int SECOND_NUMBER = 2;
   private static final int THIRD_NUMBER = 3;
+  private static final int FOURTH_NUMBER = 4;
 
   /** A semântica das versões publicadas antes do atributo. */
   public static final Semantics FIRST = new Semantics(FIRST_NUMBER);
@@ -19,12 +20,12 @@ public record Semantics(int number) {
    * A semântica que toda publicação nova grava.
    *
    * <p>
-   * WHY: a terceira, porque a tarefa automatizada e o envio de mensagem
-   * deixaram de abrir tarefa de pessoa e passaram a executar a atividade do
-   * catálogo (ADR 0044); as versões publicadas antes seguem com a semântica
-   * gravada nelas, e as etapas delas continuam concluídas por pessoa.
+   * WHY: a quarta, porque o fim de erro passou a lançar o erro, o evento de
+   * borda passou a capturá-lo, a falha definitiva da atividade passou a ser um
+   * erro capturável e a escalação passou a ser lançada e capturada; as
+   * versões publicadas antes seguem com a semântica gravada nelas.
    */
-  public static final Semantics CURRENT = new Semantics(THIRD_NUMBER);
+  public static final Semantics CURRENT = new Semantics(FOURTH_NUMBER);
 
   public Semantics {
     if (number < FIRST_NUMBER) {
@@ -63,5 +64,22 @@ public record Semantics(int number) {
    */
   public boolean runsCatalogActivities() {
     return number >= THIRD_NUMBER;
+  }
+
+  /**
+   * O erro do BPMN é lançado, propagado entre os escopos e capturado na borda,
+   * pelo fim de erro e pela falha definitiva da atividade.
+   */
+  public boolean runsErrorEvents() {
+    return number >= FOURTH_NUMBER;
+  }
+
+  /**
+   * A escalação do BPMN é lançada pelo fim e pelo evento intermediário,
+   * propagada entre os escopos e capturada na borda, sem parar o caminho que a
+   * lançou.
+   */
+  public boolean runsEscalationEvents() {
+    return number >= FOURTH_NUMBER;
   }
 }

@@ -82,6 +82,86 @@ public sealed interface RunEffect {
         RunEffect {
   }
 
+  /** De onde o erro saiu. */
+  enum ErrorOrigin {
+    EVENT,
+    ACTIVITY,
+    CHILD
+  }
+
+  /** A etapa lançou um erro do BPMN. */
+  record ErrorThrown(String step, String name, String errorCode,
+      String errorName, ErrorOrigin origin) implements RunEffect {
+  }
+
+  /**
+   * A borda {@code exception} da etapa capturou o erro: a atividade é
+   * interrompida e a execução segue pela borda.
+   */
+  record ErrorCaught(String step, String name, String exception,
+      String exceptionName, String errorCode) implements RunEffect {
+  }
+
+  /**
+   * Nenhuma borda capturou o erro: a ficha {@code token} fica falha, ou a da
+   * atividade segue pendente, à espera de uma pessoa.
+   */
+  record ErrorUnresolved(String step, String name, String token,
+      String errorCode, String errorName, ErrorOrigin origin)
+      implements
+        RunEffect {
+  }
+
+  /**
+   * O erro sem captura numa execução filha: as fichas dela são encerradas e o
+   * erro sobe, com a carga, para a etapa que a chamou.
+   */
+  record ErrorPropagated(String errorCode, String errorName,
+      Map<String, Object> values) implements RunEffect {
+
+    public ErrorPropagated {
+      values = ordered(values);
+    }
+  }
+
+  /** De onde a escalação veio: de um evento ou da execução filha. */
+  enum EscalationOrigin {
+    EVENT,
+    CHILD
+  }
+
+  /** Uma escalação lançada na etapa. */
+  record EscalationThrown(String step, String name, String escalationCode,
+      String escalationName, EscalationOrigin origin) implements RunEffect {
+  }
+
+  /**
+   * A borda {@code exception} da etapa capturou a escalação;
+   * {@code interrupting} diz se a atividade saiu.
+   */
+  record EscalationCaught(String step, String name, String exception,
+      String exceptionName, String escalationCode, boolean interrupting)
+      implements
+        RunEffect {
+  }
+
+  /** Nenhuma borda capturou a escalação: ela fica só na trilha. */
+  record EscalationUnresolved(String step, String name, String escalationCode,
+      String escalationName, EscalationOrigin origin) implements RunEffect {
+  }
+
+  /**
+   * A escalação sem captura numa execução filha, que segue: quem executa a
+   * entrega à etapa que a chamou ({@link RunEvent.ChildEscalated}).
+   */
+  record EscalationPropagated(String escalationCode, String escalationName,
+      Map<String, Object> values) implements RunEffect {
+
+    public EscalationPropagated {
+      values = ordered(values);
+    }
+  }
+
   /** A execução entrou no canvas do subprocesso, com as entradas. */
   record SubprocessEntered(String step, String name,
       Map<String, Object> inputs) implements RunEffect {

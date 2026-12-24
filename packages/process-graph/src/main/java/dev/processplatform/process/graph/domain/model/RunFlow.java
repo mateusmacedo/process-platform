@@ -105,6 +105,12 @@ final class RunFlow {
     collections.remove(forEachRef);
   }
 
+  /** Descarta as coleções de dentro do escopo; sem escopo, todas. */
+  void dropCollectionsWithin(String scope) {
+    collections.keySet()
+        .removeIf(ref -> scope == null || RunRefs.isWithin(ref, scope));
+  }
+
   /** As passagens já contadas no Laço desde que o contador zerou. */
   int passes(String loopRef) {
     return passes.getOrDefault(loopRef, 0);
@@ -126,9 +132,32 @@ final class RunFlow {
     arrivals.addLast(place);
   }
 
+  /**
+   * Interrompe a etapa: saem a ficha dela e tudo o que está dentro, com as
+   * chegadas pendentes e os itens do "para cada".
+   */
+  void interrupt(String ref) {
+    removeTokens(token -> token.ref().equals(ref)
+        || RunRefs.isWithin(token.ref(), ref));
+    dropCollection(ref);
+    dropArrivalsWithin(ref);
+    dropCollectionsWithin(ref);
+  }
+
   /** A próxima etapa a que uma ficha chegou, ou {@code null} sem nenhuma. */
   RunPlace nextArrival() {
     return arrivals.pollFirst();
+  }
+
+  /** Descarta as chegadas pendentes de dentro do escopo; sem escopo, todas. */
+  void dropArrivalsWithin(String scope) {
+    arrivals.removeIf(
+        place -> scope == null || RunRefs.isWithin(place.ref(), scope));
+  }
+
+  /** O desfecho da execução que um erro sem captura encerrou. */
+  void finishWith(RunStep.Outcome ending) {
+    outcome = ending;
   }
 
   /** Marca o marco da etapa como o último alcançado. */

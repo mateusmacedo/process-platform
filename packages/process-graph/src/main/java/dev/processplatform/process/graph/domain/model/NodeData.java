@@ -99,6 +99,26 @@ public record NodeData(Map<NodeField, Object> values) {
     return listOf(NodeField.INPUT_MAPPINGS, DataMapping.class);
   }
 
+  /** As definições contidas no próprio evento, na ordem do documento. */
+  public List<EventDefinition> eventDefinitions() {
+    return listOf(NodeField.EVENT_DEFINITIONS, EventDefinition.class);
+  }
+
+  /** Os ids das definições declaradas no processo que o evento refere. */
+  public List<String> eventDefinitionRefs() {
+    return listOf(NodeField.EVENT_DEFINITION_REFS, String.class);
+  }
+
+  /** O dado que o evento de lançamento leva em cada definição. */
+  public List<EventInput> eventInputs() {
+    return listOf(NodeField.EVENT_INPUTS, EventInput.class);
+  }
+
+  /** O dado que o evento de captura entrega em cada definição. */
+  public List<EventOutput> eventOutputs() {
+    return listOf(NodeField.EVENT_OUTPUTS, EventOutput.class);
+  }
+
   /** O canvas interno do subprocesso, ou {@code null} sem ele. */
   public Graph process() {
     return (Graph) values.get(NodeField.PROCESS);

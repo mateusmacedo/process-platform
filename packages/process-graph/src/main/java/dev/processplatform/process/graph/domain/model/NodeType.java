@@ -7,7 +7,9 @@ import java.util.Optional;
 /**
  * O que um tipo de nó é no catálogo: grupo, limite de entrada, modo de saída,
  * portas de saída fixas, campos de configuração na ordem do painel, se aceita
- * evento de exceção preso e, nas junções, o tipo da abertura que forma par.
+ * evento de exceção preso, nas junções o tipo da abertura que forma par e, nos
+ * eventos, os tipos de definição que a posição aceita (BPMN, subconjuntos de
+ * EventDefinition por posição).
  *
  * <p>
  * NOTE: no modo {@link OutputMode#BRANCHES} as portas vêm dos ramos de cada
@@ -15,7 +17,8 @@ import java.util.Optional;
  */
 public record NodeType(NodeKind kind, NodeCategory category, InputLimit input,
     OutputMode output, List<PortSpec> outputPorts, List<FieldSpec> fields,
-    boolean acceptsExceptions, Optional<NodeKind> pairedSplit) {
+    boolean acceptsExceptions, Optional<NodeKind> pairedSplit,
+    List<EventDefinition.Type> eventDefinitionTypes) {
 
   public NodeType {
     Objects.requireNonNull(kind, "kind");
@@ -25,6 +28,15 @@ public record NodeType(NodeKind kind, NodeCategory category, InputLimit input,
     Objects.requireNonNull(pairedSplit, "pairedSplit");
     outputPorts = List.copyOf(outputPorts);
     fields = List.copyOf(fields);
+    eventDefinitionTypes = List.copyOf(eventDefinitionTypes);
+  }
+
+  /** O tipo cujo evento não aceita definição. */
+  public NodeType(NodeKind kind, NodeCategory category, InputLimit input,
+      OutputMode output, List<PortSpec> outputPorts, List<FieldSpec> fields,
+      boolean acceptsExceptions, Optional<NodeKind> pairedSplit) {
+    this(kind, category, input, output, outputPorts, fields,
+        acceptsExceptions, pairedSplit, List.of());
   }
 
   public boolean uses(NodeField field) {

@@ -86,6 +86,8 @@ public final class Interpreter {
           raise.note());
       case RunEvent.ActivityResult result -> RunSignals
           .activityResult(target, result.values());
+      case RunEvent.ActivityFailed failed -> RunErrors.activityFailed(target,
+          failed.code(), failed.values());
       case RunEvent.DeadlineReached deadline -> RunSignals.deadline(target,
           deadline.exception());
       case RunEvent.MessageReceived message -> RunSignals
@@ -94,7 +96,9 @@ public final class Interpreter {
       case RunEvent.Skip skip -> RunActions.skip(target, skip.exits(),
           skip.note());
       case RunEvent.ChildFinished finished -> RunActions.childFinished(target,
-          finished.offered());
+          finished.offered(), finished.error());
+      case RunEvent.ChildEscalated escalated -> RunEscalations
+          .childEscalated(target, escalated.escalation());
     };
   }
 

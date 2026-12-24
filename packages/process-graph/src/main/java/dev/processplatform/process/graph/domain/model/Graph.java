@@ -2,6 +2,7 @@ package dev.processplatform.process.graph.domain.model;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -15,7 +16,8 @@ import java.util.Optional;
  * sugerida sem número. Posição, tamanho e largura das raias são apresentação
  * e ficam fora do modelo.
  */
-public record Graph(List<Node> nodes, List<Edge> edges, List<Lane> lanes) {
+public record Graph(List<Node> nodes, List<Edge> edges, List<Lane> lanes,
+    Declarations declarations) {
 
   private static final Graph EMPTY = new Graph(List.of(), List.of(),
       List.of());
@@ -24,6 +26,12 @@ public record Graph(List<Node> nodes, List<Edge> edges, List<Lane> lanes) {
     nodes = List.copyOf(nodes);
     edges = List.copyOf(edges);
     lanes = List.copyOf(lanes);
+    Objects.requireNonNull(declarations, "declarations");
+  }
+
+  /** O desenho sem definições declaradas. */
+  public Graph(List<Node> nodes, List<Edge> edges, List<Lane> lanes) {
+    this(nodes, edges, lanes, Declarations.empty());
   }
 
   public static Graph empty() {
@@ -66,6 +74,14 @@ public record Graph(List<Node> nodes, List<Edge> edges, List<Lane> lanes) {
   }
 
   public Graph withLanes(List<Lane> newLanes) {
-    return new Graph(nodes, edges, newLanes);
+    return new Graph(nodes, edges, newLanes, declarations);
+  }
+
+  /**
+   * O desenho com as definições dadas. O canvas interno de um subprocesso não
+   * as grava: quem o valida ou compila leva as do processo.
+   */
+  public Graph withDeclarations(Declarations newDeclarations) {
+    return new Graph(nodes, edges, lanes, newDeclarations);
   }
 }

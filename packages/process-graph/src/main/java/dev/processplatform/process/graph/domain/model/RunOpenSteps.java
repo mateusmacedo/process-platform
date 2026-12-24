@@ -75,11 +75,24 @@ public final class RunOpenSteps {
     return new RunOpenStep(token.id(), place.ref(), step.kind(), step.name(),
         within, token.state(), pending ? step.waiting() : null, resolution,
         choicesOf(step, resolution), step.allowsManyChoices(),
-        step.boundaries(), step.formFields(), initial, step.role(),
+        raisable(step, token), step.formFields(), initial, step.role(),
         step.assignee(),
         new RunOpenStep.Times(step.dueIn(), step.deadline(), step.duration(),
             step.until()),
         itemOf(state, place.ref(), token.id()), step.eventName());
+  }
+
+  /**
+   * As exceções que uma pessoa pode acionar: a borda com definição de erro só
+   * se aciona com o erro lançado, e a ficha falha não aciona nenhuma.
+   */
+  private static List<RunStep.Boundary> raisable(RunStep step,
+      RunToken token) {
+    if (token.state() == RunToken.State.FAILED) {
+      return List.of();
+    }
+    return step.boundaries().stream()
+        .filter(boundary -> !boundary.thrownOnly()).toList();
   }
 
   /** O item do "para cada" que a ficha conclui, ou {@code null}. */

@@ -1,0 +1,93 @@
+package dev.processplatform.process.graph.domain.model;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * O que um evento lança ou captura, o {@code EventDefinition} do BPMN:
+ * declarado no processo, para vários eventos referirem, ou contido no próprio
+ * evento.
+ *
+ * <p>
+ * NOTE: cada tipo do BPMN é um subtipo selado; por enquanto, o de erro e o de
+ * escalação.
+ */
+public sealed interface EventDefinition extends BaseElement {
+
+  Type type();
+
+  /** O tipo da definição, com o nome gravado no documento. */
+  enum Type {
+    ERROR("error"),
+    ESCALATION("escalation");
+
+    private final String value;
+
+    Type(String value) {
+      this.value = value;
+    }
+
+    public String value() {
+      return value;
+    }
+
+    public static Optional<Type> fromValue(String value) {
+      for (Type type : values()) {
+        if (type.value.equals(value)) {
+          return Optional.of(type);
+        }
+      }
+      return Optional.empty();
+    }
+  }
+
+  /**
+   * O {@code ErrorEventDefinition}: sem {@code errorRef}, a captura pega
+   * qualquer erro.
+   */
+  record ErrorDefinition(String id, String errorRef,
+      List<Documentation> documentation,
+      Map<String, Object> extensionElements) implements EventDefinition {
+
+    public ErrorDefinition {
+      Objects.requireNonNull(id, "id");
+      documentation = List.copyOf(documentation);
+      extensionElements = Extensions.copy(extensionElements);
+    }
+
+    public static ErrorDefinition of(String id, String errorRef) {
+      return new ErrorDefinition(id, errorRef, List.of(), Map.of());
+    }
+
+    @Override
+    public Type type() {
+      return Type.ERROR;
+    }
+  }
+
+  /**
+   * O {@code EscalationEventDefinition}: sem {@code escalationRef}, a captura
+   * pega qualquer escalação.
+   */
+  record EscalationDefinition(String id, String escalationRef,
+      List<Documentation> documentation,
+      Map<String, Object> extensionElements) implements EventDefinition {
+
+    public EscalationDefinition {
+      Objects.requireNonNull(id, "id");
+      documentation = List.copyOf(documentation);
+      extensionElements = Extensions.copy(extensionElements);
+    }
+
+    public static EscalationDefinition of(String id, String escalationRef) {
+      return new EscalationDefinition(id, escalationRef, List.of(), Map.of());
+    }
+
+    @Override
+    public Type type() {
+      return Type.ESCALATION;
+    }
+  }
+}

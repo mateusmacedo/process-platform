@@ -15,14 +15,25 @@ import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
  * NOTE: {@code startId} é {@code null} só no nível de um desenho sem Início
  * ({@link #empty}), que não tem por onde começar. {@code semantics} é a da
  * versão executada, e o canvas interno de um subprocesso tem a do nível de
- * fora (ADR 0043).
+ * fora (ADR 0043). {@code called} marca o nível raiz de uma execução filha, em
+ * que o erro sem captura sobe para quem a chamou.
  */
 public record RunLevel(String startId, List<RunStep> steps,
-    Semantics semantics) {
+    Semantics semantics, boolean called) {
 
   public RunLevel {
     steps = List.copyOf(steps);
     Objects.requireNonNull(semantics, "semantics");
+  }
+
+  /** O nível de uma execução iniciada por uma pessoa ou de um canvas. */
+  public RunLevel(String startId, List<RunStep> steps, Semantics semantics) {
+    this(startId, steps, semantics, false);
+  }
+
+  /** O mesmo nível como o de uma execução filha (ADR 0043). */
+  public RunLevel asCalled() {
+    return new RunLevel(startId, steps, semantics, true);
   }
 
   /** O desenho sem Início: nenhuma etapa, porque não há o que executar. */
