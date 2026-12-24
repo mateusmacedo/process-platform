@@ -12,17 +12,23 @@ import static dev.processplatform.access.core.application.service.LegalWorkspace
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.util.List;
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.AccessError.Code;
+import dev.processplatform.access.core.domain.model.DirectoryGroup;
+import dev.processplatform.access.core.domain.model.GroupId;
+import dev.processplatform.access.core.domain.model.GroupKind;
 import dev.processplatform.access.core.domain.model.PersonId;
 
 class RemoveMemberTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final RemoveMember removeMember = new RemoveMember(
-      legal.resolveGrants, legal.memberships);
+      legal.resolveGrants, legal.memberships, legal.groups);
 
   @Test
   void removesTheMemberTheDomainAllows() {
@@ -34,10 +40,30 @@ class RemoveMemberTest {
   }
 
   @Test
+  void takesTheMemberOutOfTheGroupsAndReportsThem() {
+    legal.join(CAIO, READER);
+    legal.group("g-sales", GroupKind.GROUP, "Vendas", ANA, CAIO);
+    DirectoryGroup others = legal.group("g-legal", GroupKind.UNIT, "Jurídico",
+        ANA);
+
+    List<DirectoryGroup> left = await(
+        removeMember.execute(actor(BIA), ID, CAIO));
+
+    assertEquals(List.of(new GroupId("g-sales")),
+        left.stream().map(DirectoryGroup::id).toList());
+    assertEquals(Set.of(ANA), left.getFirst().members());
+    assertEquals(Set.of(ANA), groupOf("g-sales").members());
+    assertEquals(others, groupOf("g-legal"));
+  }
+
+  @Test
   void removesNothingWhenTheDomainRefuses() {
+    legal.group("g-sales", GroupKind.GROUP, "Vendas", ANA);
+
     assertFails(Code.FORBIDDEN, removeMember.execute(actor(BIA), ID, ANA));
 
     assertEquals(1, await(legal.memberships.find(ID, ANA)).version());
+    assertEquals(Set.of(ANA), groupOf("g-sales").members());
   }
 
   @Test
@@ -58,5 +84,9 @@ class RemoveMemberTest {
     assertEquals(existing.code(), unknown.code());
     assertEquals(existing.getMessage(), unknown.getMessage());
     assertEquals(1, await(legal.memberships.find(ID, BIA)).version());
+  }
+
+  private DirectoryGroup groupOf(String id) {
+    return await(legal.groups.find(ID, new GroupId(id)));
   }
 }

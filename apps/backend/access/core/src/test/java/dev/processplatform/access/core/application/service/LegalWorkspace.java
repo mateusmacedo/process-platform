@@ -9,7 +9,10 @@ import java.util.Set;
 
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.domain.model.Actor;
+import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.ExternalIdentity;
+import dev.processplatform.access.core.domain.model.GroupId;
+import dev.processplatform.access.core.domain.model.GroupKind;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.Permission;
 import dev.processplatform.access.core.domain.model.Person;
@@ -44,7 +47,8 @@ class LegalWorkspace {
 
   final InMemoryRoles roles = new InMemoryRoles();
   final InMemoryWorkspaces workspaces = new InMemoryWorkspaces(roles);
-  final InMemoryMemberships memberships = new InMemoryMemberships();
+  final InMemoryGroups groups = new InMemoryGroups();
+  final InMemoryMemberships memberships = new InMemoryMemberships(groups);
   final InMemoryPeople people = new InMemoryPeople();
   final ResolveGrants resolveGrants = new ResolveGrants(workspaces, roles,
       memberships);
@@ -84,5 +88,11 @@ class LegalWorkspace {
 
   void join(PersonId person, RoleId... assigned) {
     await(memberships.save(Membership.create(ID, person, Set.of(assigned))));
+  }
+
+  DirectoryGroup group(String id, GroupKind kind, String name,
+      PersonId... members) {
+    return await(groups.add(ID, DirectoryGroup.create(new GroupId(id), kind,
+        name, Set.of(members))));
   }
 }

@@ -29,6 +29,14 @@ class AccessErrorTest {
   }
 
   @Test
+  void carriesTheStableCodeOfTheRepeatedGroupName() {
+    AccessError taken = AccessError.groupNameTaken("repetido");
+
+    assertEquals("group_name_taken", taken.code().value());
+    assertEquals("repetido", taken.getMessage());
+  }
+
+  @Test
   void carriesTheStableCodesOfThePersonDeactivation() {
     assertEquals("person_inactive",
         AccessError.personInactive("inativa").code().value());

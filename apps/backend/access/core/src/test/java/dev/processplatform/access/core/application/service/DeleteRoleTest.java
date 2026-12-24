@@ -14,6 +14,7 @@ import static dev.processplatform.access.core.application.service.LegalWorkspace
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -62,7 +63,8 @@ class DeleteRoleTest {
 
   @Test
   void deletesARoleThatManagesRolesWhileAnotherOneDoes() {
-    await(legal.memberships.remove(await(legal.memberships.find(ID, BIA))));
+    await(legal.memberships.remove(await(legal.memberships.find(ID, BIA)),
+        List.of()));
 
     await(deleteRole.execute(command(actor(ANA), MANAGER)));
 
@@ -112,7 +114,8 @@ class DeleteRoleTest {
   }
 
   private void dropTheManagerRole() {
-    await(legal.memberships.remove(await(legal.memberships.find(ID, BIA))));
+    await(legal.memberships.remove(await(legal.memberships.find(ID, BIA)),
+        List.of()));
     await(deleteRole.execute(command(actor(ANA), MANAGER)));
   }
 

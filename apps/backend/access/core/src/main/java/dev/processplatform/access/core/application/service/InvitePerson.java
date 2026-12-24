@@ -86,7 +86,7 @@ public final class InvitePerson {
         .invoke(current -> person.requireActive())
         .flatMap(current -> memberships
             .save(grants.newMember(person.id(), roles)))
-        .map(saved -> new WorkspaceMember(saved, person.profile()));
+        .map(saved -> WorkspaceMember.joined(saved, person));
   }
 
   private Uni<WorkspaceMember> invite(Grants grants, Profile profile,
@@ -94,7 +94,7 @@ public final class InvitePerson {
     return provisioning.provision(profile, true)
         .flatMap(person -> memberships
             .save(grants.invitedMember(person.id(), roles, clock.instant()))
-            .map(saved -> new WorkspaceMember(saved, person.profile())));
+            .map(saved -> WorkspaceMember.joined(saved, person)));
   }
 
   private static void requireNotMember(boolean member) {

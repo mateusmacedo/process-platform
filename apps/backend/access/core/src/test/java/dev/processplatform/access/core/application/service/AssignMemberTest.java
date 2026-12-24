@@ -13,12 +13,17 @@ import static dev.processplatform.access.core.application.service.LegalWorkspace
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.access.core.AccessError;
 import dev.processplatform.access.core.AccessError.Code;
+import dev.processplatform.access.core.domain.model.DirectoryGroup;
+import dev.processplatform.access.core.domain.model.GroupKind;
+import dev.processplatform.access.core.domain.model.MemberAttributes;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.Profile;
@@ -28,7 +33,7 @@ class AssignMemberTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final AssignMember assignMember = new AssignMember(
-      legal.resolveGrants, legal.people, legal.memberships);
+      legal.resolveGrants, legal.people, legal.memberships, legal.groups);
 
   @Test
   void addsAPersonWhoWasNotAMember() {
@@ -51,6 +56,24 @@ class AssignMemberTest {
 
     assertEquals(new Membership(ID, CAIO, Set.of(MANAGER), 2),
         changed.membership());
+  }
+
+  @Test
+  void keepsTheGroupsAndTheAttributesWhenTheRolesChange() {
+    legal.join(CAIO, READER);
+    DirectoryGroup sales = legal.group("g-sales", GroupKind.GROUP, "Vendas",
+        CAIO);
+    legal.group("g-legal", GroupKind.UNIT, "Jurídico", ANA);
+    MemberAttributes south = new MemberAttributes(Map.of("regiao", "Sul"));
+    await(legal.memberships.save(
+        await(legal.memberships.find(ID, CAIO)).withAttributes(south)));
+
+    WorkspaceMember changed = await(assignMember.execute(
+        new AssignMember.Command(actor(ANA), ID, CAIO, Set.of(MANAGER))));
+
+    assertEquals(Set.of(MANAGER), changed.membership().roles());
+    assertEquals(south, changed.membership().attributes());
+    assertEquals(List.of(sales), changed.groups());
   }
 
   @Test

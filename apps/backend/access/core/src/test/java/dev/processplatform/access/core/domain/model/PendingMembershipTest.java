@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -70,6 +71,22 @@ class PendingMembershipTest {
 
     assertTrue(changed.pending());
     assertEquals(Set.of(MANAGER.id()), changed.roles());
+  }
+
+  @Test
+  void theAttributesSurviveTheOtherChangesOfTheMember() {
+    MemberAttributes south = new MemberAttributes(Map.of("regiao", "Sul"));
+
+    Membership described = pending().withAttributes(south);
+
+    assertEquals(MemberAttributes.none(), pending().attributes());
+    assertEquals(south, described.attributes());
+    assertEquals(south, described.savedAs(2).attributes());
+    assertEquals(south, described.activated().attributes());
+    assertEquals(south,
+        described.withRoles(Set.of(MANAGER.id())).attributes());
+    assertTrue(described.pending());
+    assertEquals(AT, described.invitedAt());
   }
 
   @Test

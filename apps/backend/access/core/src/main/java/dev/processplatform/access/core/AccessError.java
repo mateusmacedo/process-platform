@@ -15,6 +15,7 @@ public final class AccessError extends RuntimeException {
     CONFLICT("conflict"),
     ALREADY_MEMBER("already_member"),
     ROLE_IN_USE("role_in_use"),
+    GROUP_NAME_TAKEN("group_name_taken"),
     LAST_ADMIN_ROLE("last_admin_role"),
     LAST_PLATFORM_ADMIN("last_platform_admin"),
     PERSON_INACTIVE("person_inactive"),
@@ -64,6 +65,10 @@ public final class AccessError extends RuntimeException {
 
   public static AccessError roleInUse(String message) {
     return new AccessError(Code.ROLE_IN_USE, message);
+  }
+
+  public static AccessError groupNameTaken(String message) {
+    return new AccessError(Code.GROUP_NAME_TAKEN, message);
   }
 
   public static AccessError lastAdminRole(String message) {
