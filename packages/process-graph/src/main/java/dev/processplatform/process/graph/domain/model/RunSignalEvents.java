@@ -11,7 +11,9 @@ import java.util.List;
  *
  * <p>
  * NOTE: a própria execução entrega o sinal às capturas dela; quem a executa
- * entrega o mesmo lançamento às outras execuções e não de volta a esta.
+ * entrega o mesmo lançamento às outras execuções e não de volta a esta. As
+ * duas entregas passam por {@link #deliver}, para o mesmo desenho dar o mesmo
+ * resultado qualquer que seja a origem do sinal.
  */
 final class RunSignalEvents {
 
@@ -43,7 +45,25 @@ final class RunSignalEvents {
     }
   }
 
-  /** O sinal lançado fora desta execução, entregue a uma ativação dela. */
+  /**
+   * O sinal lançado fora desta execução, entregue a todas as ativações dela à
+   * escuta.
+   */
+  static InterpreterResult receivedByRun(RunFlow flow, RunSignal signal) {
+    boolean listening = flow.subscriptions().stream()
+        .anyMatch(subscription -> subscription.hears(signal.name()));
+    if (!listening) {
+      return new InterpreterResult.Refused(RunRefusal.NOT_ACTIONABLE);
+    }
+    deliver(flow, signal, flow.tokens());
+    return RunSettle.conclude(flow);
+  }
+
+  /**
+   * O sinal lançado fora desta execução, respondido por uma ativação à escuta
+   * na simulação: a entrega vale para a execução inteira, pela mesma regra de
+   * {@link #receivedByRun}.
+   */
   static InterpreterResult received(RunTarget target, RunSignal signal) {
     String tokenId = target.token().id();
     boolean listening = RunSubscriptions
@@ -55,14 +75,18 @@ final class RunSignalEvents {
     }
     RunFlow flow = RunFlow.open(target.plan(), target.state(),
         target.expressions());
-    deliver(flow, signal, List.of(target.token()));
+    deliver(flow, signal, flow.tokens());
     return RunSettle.conclude(flow);
   }
 
   /**
    * Entrega às fichas: primeiro as bordas que não interrompem, depois as que
-   * interrompem, da atividade de fora para a de dentro e, na mesma, a do nome antes da
-   * de qualquer sinal, e por fim as esperas que sobraram.
+   * interrompem, da atividade de fora para a de dentro e, na mesma, a do nome
+   * antes da de qualquer sinal, e por fim as esperas que sobraram.
+   *
+   * <p>
+   * NOTE: as fichas são as do momento da entrega; o que ela abre não recebe o
+   * mesmo sinal.
    */
   static void deliver(RunFlow flow, RunSignal signal, List<RunToken> tokens) {
     List<Listener> listeners = boundaryListeners(flow, signal, tokens);

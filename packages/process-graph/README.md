@@ -51,9 +51,10 @@ O Signal do BPMN 2.0 é difundido pelo nome, sem alvo: recebe quem estiver escut
 
 - **Declarações**: `SignalDeclaration` (nome e `structureRef`) e `EventDefinition.SignalDefinition`; sem `signalRef`, a captura pega qualquer sinal.
 - **Nós**: o Fim e o "Lançar evento" lançam; a espera por evento e a borda com gatilho `error` capturam, a borda interrompendo ou não.
-- **Entrega na execução**: `SignalThrown` leva o nome e a carga, e o interpretador entrega às capturas da própria execução depois das chegadas que já estavam a caminho. Quem executa a versão entrega o sinal às **outras** execuções e ao que vem de fora com `RunEvent.SignalReceived`, por ativação.
+- **Entrega na execução**: `SignalThrown` leva o nome e a carga, e o interpretador entrega às capturas da própria execução depois das chegadas que já estavam a caminho.
+- **Entrega do que vem de fora**: quem executa a versão entrega o sinal lançado por outra execução, ou publicado de fora, com `Interpreter.receive`, uma vez por sinal. Todas as ativações à escuta naquele momento o recebem num passo só; sem nenhuma, a recusa é `NOT_ACTIONABLE` e o estado não muda. `RunEvent.SignalReceived` é a resposta de uma etapa na simulação do `process`: a ativação precisa estar à escuta, e a entrega vale para a execução inteira, pela mesma regra.
 - **Inscrições**: `RunSubscriptions.of` diz o que a execução escuta num estado, e `SubscriptionOpened` e `SubscriptionClosed` dizem o que mudou em cada passo. No "para cada", as bordas escutam uma vez, pela ficha do item aberto mais antigo.
-- **Ordem**: primeiro as bordas que não interrompem, depois as que interrompem, da atividade de fora para a de dentro e, na mesma, a do nome antes da de qualquer sinal, e por fim as esperas.
+- **Ordem**: uma regra só, qualquer que seja a origem do sinal: primeiro as bordas que não interrompem, depois as que interrompem, da atividade de fora para a de dentro e, na mesma, a do nome antes da de qualquer sinal, e por fim as esperas que sobraram. O que a entrega abre não recebe o mesmo sinal.
 
 ## Uso
 

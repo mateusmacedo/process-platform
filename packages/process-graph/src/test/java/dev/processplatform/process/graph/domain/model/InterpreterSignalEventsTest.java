@@ -1,6 +1,9 @@
 package dev.processplatform.process.graph.domain.model;
 
 import static dev.processplatform.process.graph.domain.model.RunDriver.complete;
+import static dev.processplatform.process.graph.domain.model.SignalDeliveries.THROWER;
+import static dev.processplatform.process.graph.domain.model.SignalDeliveries.assertSameDelivery;
+import static dev.processplatform.process.graph.domain.model.SignalDeliveries.captures;
 import static dev.processplatform.process.graph.domain.model.SignalGraphs.CLOSED;
 import static dev.processplatform.process.graph.domain.model.SignalGraphs.STOP;
 import static dev.processplatform.process.graph.domain.model.SignalGraphs.awaiting;
@@ -31,6 +34,10 @@ class InterpreterSignalEventsTest {
 
   private static RunEvent received(String step, String signal) {
     return new RunEvent.SignalReceived(step, null, signal, NOTICE);
+  }
+
+  private static RunSignal notice() {
+    return new RunSignal(STOP, NOTICE);
   }
 
   private static Node stoppable() {
@@ -162,6 +169,7 @@ class InterpreterSignalEventsTest {
     assertFalse(has(run, RunEffect.SubscriptionOpened.class));
     assertEquals(List.of(), RunSubscriptions.of(run.plan(), run.state()));
     assertEquals(RunRefusal.NOT_ACTIONABLE, run.refuse(received("w", STOP)));
+    assertEquals(RunRefusal.NOT_ACTIONABLE, run.refuse(notice()));
   }
 
   @Test
@@ -184,5 +192,97 @@ class InterpreterSignalEventsTest {
     run.apply(received("fe", STOP));
 
     assertEquals(List.of("r-b"), run.refs());
+  }
+
+  @Test
+  void theOuterBoundaryWinsOverTheInnerWaitWhateverTheOrigin() {
+    Graph drawn = withBoundary(
+        parallel(THROWER, List.of(wrapping("sp", waiting("w", "parada")))),
+        catching("b", "sp", "parada"));
+
+    RunDriver receiver = assertSameDelivery(drawn, List.of("r-b"));
+
+    assertFalse(has(receiver, RunEffect.StepResolved.class));
+  }
+
+  @Test
+  void theAnswerAtOneWaitIsDeliveredToTheWholeRunByTheSameRule() {
+    Graph drawn = withBoundary(
+        parallel(THROWER, List.of(wrapping("sp", waiting("w", "parada")))),
+        catching("b", "sp", "parada"));
+    RunDriver byRun = RunDriver.started(drawn).receive(notice());
+    RunDriver byStep = RunDriver.started(drawn);
+    String innerWait = byStep.refs().stream()
+        .filter(ref -> ref.endsWith("w")).findFirst().orElseThrow();
+
+    byStep.apply(received(innerWait, STOP));
+
+    assertEquals(byRun.refs(), byStep.refs());
+    assertEquals(captures(byRun), captures(byStep));
+    assertFalse(has(byStep, RunEffect.StepResolved.class));
+  }
+
+  @Test
+  void theInnerNonInterruptingBoundaryCatchesBeforeTheOuterOneInterrupts() {
+    Node inner = RunGraphs.subprocess("sp", guarded(stoppable(),
+        catching("in", "t", "parada").with(NodeField.INTERRUPTING, false)));
+    Graph drawn = withBoundary(parallel(THROWER, List.of(inner)),
+        catching("b", "sp", "parada"));
+
+    RunDriver receiver = assertSameDelivery(drawn, List.of("r-b"));
+
+    assertEquals(List.of("in", "b"),
+        captures(receiver).stream().map(RunEffect.SignalCaught.class::cast)
+            .map(RunEffect.SignalCaught::exception).toList());
+  }
+
+  @Test
+  void theWaitsOfParallelPathsAllReceiveWhateverTheOrigin() {
+    Graph drawn = parallel(THROWER,
+        List.of(waiting("w1", "parada"), RunGraphs.task("n1")),
+        List.of(waiting("w2", null), RunGraphs.task("n2")));
+
+    assertSameDelivery(drawn, List.of("n1", "n2"));
+  }
+
+  @Test
+  void theWaitThatTheDeliveryOpensDoesNotTakeTheSameSignal() {
+    Graph drawn = parallel(THROWER, List.of(waiting("w1", "parada"),
+        waiting("w2", "parada"), RunGraphs.task("n")));
+
+    assertSameDelivery(drawn, List.of("w2"));
+  }
+
+  @Test
+  void theSignalFromOutsideCarriesItsValuesToEveryCapture() {
+    RunDriver run = RunDriver.started(parallel(
+        List.of(capturing(waiting("w1", "parada"), "um"),
+            RunGraphs.task("n1")),
+        List.of(capturing(waiting("w2", "parada"), "dois"),
+            RunGraphs.task("n2"))));
+
+    run.receive(notice());
+
+    assertEquals(Map.of("um.motivo", "prazo"), run.values("w1"));
+    assertEquals(Map.of("dois.motivo", "prazo"), run.values("w2"));
+  }
+
+  @Test
+  void theSignalFromOutsideNobodyListensToChangesNothing() {
+    RunDriver run = RunDriver.started(awaiting(waiting("w", "parada")));
+    RunState before = run.state();
+
+    assertEquals(RunRefusal.NOT_ACTIONABLE,
+        run.refuse(new RunSignal(CLOSED, NOTICE)));
+    assertEquals(before, run.state());
+    assertEquals(List.of("next"), run.receive(notice()).refs());
+  }
+
+  @Test
+  void aFinishedRunRefusesTheSignalFromOutside() {
+    RunDriver run = RunDriver.started(awaiting(waiting("w", "parada")))
+        .receive(notice()).apply(complete("next"));
+
+    assertEquals(RunRefusal.NOT_RUNNING, run.refuse(notice()));
   }
 }
