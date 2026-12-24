@@ -27,6 +27,9 @@ import dev.processplatform.run.core.domain.model.Signal;
 import dev.processplatform.run.core.domain.model.SignalVerdict;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
 import dev.processplatform.run.core.domain.port.out.ExecutionEngine;
+import dev.processplatform.run.core.domain.port.out.SignalDelivery;
+import dev.processplatform.run.core.domain.model.SignalBroadcast;
+import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.worker.adapters.in.engine.CapacityExpiryInput;
 import dev.processplatform.run.worker.adapters.in.engine.DecisionInput;
 import dev.processplatform.run.worker.adapters.in.engine.MilestoneAnswer;
@@ -73,7 +76,10 @@ import jakarta.enterprise.context.ApplicationScoped;
  * As chamadas ao Temporal bloqueiam e rodam no pool de workers do Mutiny.
  */
 @ApplicationScoped
-public class TemporalExecutionEngine implements ExecutionEngine {
+public class TemporalExecutionEngine
+    implements
+      ExecutionEngine,
+      SignalDelivery {
 
   static final SearchAttributeKey<String> WORKSPACE = SearchAttributeKey
       .forKeyword("workspaceId");
@@ -399,6 +405,20 @@ public class TemporalExecutionEngine implements ExecutionEngine {
           run.id().value());
       return false;
     }
+  }
+
+  @Override
+  public Uni<Void> deliver(RunId run, SignalBroadcast broadcast) {
+    return blocking(() -> {
+      try {
+        client.newUntypedWorkflowStub(run.value()).signal("signalBroadcast",
+            broadcast);
+      } catch (WorkflowNotFoundException closed) {
+        LOG.infof("Workflow encerrado; o sinal não muda nada run=%s signal=%s",
+            run.value(), broadcast.signalName());
+      }
+      return null;
+    });
   }
 
   /** O sinal a um workflow já encerrado não muda nada. */

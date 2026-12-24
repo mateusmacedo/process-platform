@@ -1,0 +1,127 @@
+package dev.processplatform.run.worker.adapters.in.engine;
+
+import static dev.processplatform.process.graph.domain.model.RunGraphs.task;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.CLOSED;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.STOP;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.catching;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.guarded;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.throwing;
+import static dev.processplatform.process.graph.domain.model.TestGraphs.end;
+import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
+import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
+import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+
+import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.NodeField;
+import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.process.graph.domain.model.SignalGraphs;
+import dev.processplatform.run.core.domain.model.SignalBroadcast;
+import dev.processplatform.run.core.domain.model.SignalSubscription;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalCaught;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalSubscriptions;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalThrown;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepOpened;
+
+/** Os sinais do processo no workflow: a escuta, o lançamento e a entrega. */
+class InterpreterWorkflowSignalEventsTest {
+
+  private static final String RUN = "r-1";
+
+  private static <T extends EffectView> T effectOf(Class<T> type,
+      Projection projection) {
+    return projection.effects().stream().filter(type::isInstance)
+        .map(type::cast).findFirst().orElseThrow(() -> new AssertionError(
+            "sem efeito " + type.getSimpleName() + ": " + projection));
+  }
+
+  private static StepOpened openedAt(String step, Projection projection) {
+    return projection.effects().stream()
+        .filter(StepOpened.class::isInstance).map(StepOpened.class::cast)
+        .filter(found -> found.step().equals(step)).findFirst()
+        .orElseThrow(() -> new AssertionError(
+            "a etapa " + step + " não abriu: " + projection));
+  }
+
+  private static DecisionInput complete(StepOpened step) {
+    return new DecisionInput("e-" + step.step(), RUN + "." + step.activation(),
+        step.activation(), step.step(), DecisionInput.COMPLETE, List.of(),
+        Map.of(), null, null);
+  }
+
+  private static SignalBroadcast broadcast(String deliveryId, String name) {
+    return new SignalBroadcast(deliveryId, name, Map.of("motivo", "chuva"));
+  }
+
+  @Test
+  void theInterruptingBoundaryCatchesTheBroadcastSignal() {
+    Graph drawn = guarded(task("pagar"), catching("b", "pagar", "parada"));
+
+    try (WorkflowRig rig = WorkflowRig.of(drawn, Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      Projection started = rig.activities().nextProjection();
+      StepOpened pay = openedAt("pagar", started);
+      workflow.signalBroadcast(broadcast("d-0", "outro.sinal"));
+      workflow.signalBroadcast(broadcast("d-1", STOP));
+      Projection caught = rig.activities().nextProjection();
+
+      assertEquals(
+          List.of(new SignalSubscription("pagar", pay.activation(), STOP)),
+          effectOf(SignalSubscriptions.class, started).subscriptions());
+      assertEquals(
+          new SignalCaught("pagar", "pagar", "b", "b", STOP, true),
+          effectOf(SignalCaught.class, caught));
+      openedAt("r-b", caught);
+      assertEquals(List.of(),
+          effectOf(SignalSubscriptions.class, caught).subscriptions());
+    }
+  }
+
+  @Test
+  void theRepeatedDeliveryIsAppliedOnce() {
+    Graph drawn = guarded(task("pagar"),
+        catching("b", "pagar", "parada").with(NodeField.INTERRUPTING, false));
+
+    try (WorkflowRig rig = WorkflowRig.of(drawn, Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      StepOpened pay = openedAt("pagar", rig.activities().nextProjection());
+      workflow.signalBroadcast(broadcast("d-1", STOP));
+      Projection first = rig.activities().nextProjection();
+      workflow.signalBroadcast(broadcast("d-1", STOP));
+      workflow.decide(complete(pay));
+      Projection next = rig.activities().nextProjection();
+
+      assertEquals(false, effectOf(SignalCaught.class, first).interrupting());
+      assertEquals(List.of(), next.effects().stream()
+          .filter(SignalCaught.class::isInstance).toList());
+    }
+  }
+
+  @Test
+  void theThrownSignalIsProjectedAndTheRunGoesOn() {
+    Graph drawn = graph(
+        List.of(node("s", NodeKind.START), task("pagar"),
+            throwing("x", NodeKind.THROW_EVENT, "fechado"), task("enviar"),
+            end("e")),
+        List.of(link("s", "pagar"), link("pagar", "x"), link("x", "enviar"),
+            link("enviar", "e")))
+        .withDeclarations(SignalGraphs.declarations());
+
+    try (WorkflowRig rig = WorkflowRig.of(drawn, Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      workflow.decide(complete(
+          openedAt("pagar", rig.activities().nextProjection())));
+      Projection thrown = rig.activities().nextProjection();
+
+      assertEquals(new SignalThrown("x", "x", CLOSED, Map.of()),
+          effectOf(SignalThrown.class, thrown));
+      openedAt("enviar", thrown);
+    }
+  }
+}

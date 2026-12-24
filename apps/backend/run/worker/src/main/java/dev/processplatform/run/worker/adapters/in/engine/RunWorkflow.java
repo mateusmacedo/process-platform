@@ -1,5 +1,6 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
+import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import io.temporal.workflow.QueryMethod;
 import io.temporal.workflow.SignalMethod;
 import io.temporal.workflow.UpdateMethod;
@@ -30,7 +31,9 @@ import io.temporal.workflow.WorkflowMethod;
  * também. A execução filha (ADR 0043) é um workflow filho deste mesmo tipo;
  * a mãe a pausa e a retoma com os mesmos sinais, e a filha avisa a mãe,
  * pelo sinal {@code childPaused}, quando chega ao ponto seguro da pausa, e
- * pelo sinal {@code childEscalated}, a cada escalação que não captura.
+ * pelo sinal {@code childEscalated}, a cada escalação que não captura. O sinal
+ * do BPMN que outra execução lançou, ou que veio de fora, é o sinal
+ * {@code signalBroadcast}.
  */
 @WorkflowInterface
 public interface RunWorkflow {
@@ -61,6 +64,10 @@ public interface RunWorkflow {
 
   @UpdateValidatorMethod(updateName = RESOLVE_UPDATE)
   void validateResolveIncident(ResolutionInput resolution);
+
+  /** Um sinal do processo difundido por outra execução ou de fora. */
+  @SignalMethod
+  void signalBroadcast(SignalBroadcast broadcast);
 
   @SignalMethod
   void milestoneAnswered(MilestoneAnswer answer);
