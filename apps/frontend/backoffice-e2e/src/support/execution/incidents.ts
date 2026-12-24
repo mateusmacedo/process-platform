@@ -34,8 +34,10 @@ export interface IncidentOpening extends RunAt {
   readonly task?: TaskRecord;
   /** O formulário do incidente que não vem de uma tarefa (a filha que falhou, a atividade); vale sobre o da tarefa. */
   readonly form?: IncidentForm;
-  /** Por que a atividade parou, só nas origens da atividade. */
+  /** Por que a atividade parou, ou qual erro ficou sem captura. */
   readonly detail?: IncidentDetailRecord;
+  /** O efeito incerto que a pessoa pode registrar como falha. */
+  readonly acceptsFailure?: boolean;
 }
 
 function incidentOf(
@@ -65,6 +67,7 @@ function incidentOf(
     processVersion: run.processVersion,
     processName: run.processName,
     detail: opening.detail ?? null,
+    acceptsFailure: opening.acceptsFailure,
   };
 }
 
