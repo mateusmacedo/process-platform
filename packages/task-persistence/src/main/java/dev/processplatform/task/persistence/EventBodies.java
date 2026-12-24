@@ -47,7 +47,8 @@ final class EventBodies {
       case TaskSuperseded superseded -> superseded(superseded);
       case TaskInherited inherited -> task(inherited)
           .put("predecessorId", inherited.predecessor())
-          .put("assignee", inherited.assignee());
+          .put("assignee", inherited.assignee())
+          .put("priority", inherited.priority());
       case TaskClosed closed -> task(closed);
       case TaskClaimed claimed -> task(claimed);
       case TaskUnclaimed unclaimed -> task(unclaimed);
