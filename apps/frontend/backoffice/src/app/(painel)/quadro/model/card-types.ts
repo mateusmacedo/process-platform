@@ -1,3 +1,4 @@
+import { foldedText } from '@/shared/process/text-match';
 import {
   type Board,
   type BoardCard,
@@ -6,7 +7,6 @@ import {
   updateCardIn,
 } from './board';
 import { nextId } from './ids';
-import { normalizeText } from './search';
 
 /** Nome do tipo do card que não tem tipo escolhido. */
 export const DEFAULT_CARD_TYPE_NAME = 'Cartão';
@@ -51,13 +51,12 @@ interface NameTakenParams {
 
 /** Outro tipo já usa o nome, sem contar maiúsculas e acentos; o nome do tipo padrão também conta. */
 function nameTaken(params: NameTakenParams): boolean {
-  const wanted = normalizeText(params.name);
-  if (wanted === normalizeText(DEFAULT_CARD_TYPE_NAME)) {
+  const wanted = foldedText(params.name);
+  if (wanted === foldedText(DEFAULT_CARD_TYPE_NAME)) {
     return true;
   }
   return params.types.some(
-    (type) =>
-      type.id !== params.exceptId && normalizeText(type.name) === wanted,
+    (type) => type.id !== params.exceptId && foldedText(type.name) === wanted,
   );
 }
 

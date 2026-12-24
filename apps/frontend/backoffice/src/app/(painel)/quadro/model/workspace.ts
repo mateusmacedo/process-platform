@@ -1,4 +1,4 @@
-import { normalizeText } from './search';
+import { foldedText } from '@/shared/process/text-match';
 
 /** Um quadro na lista de quadros do workspace. */
 export interface WorkspaceBoard {
@@ -26,7 +26,7 @@ export function validBoardName(params: ValidBoardNameParams): string | null {
   const taken = params.boards.some(
     (board) =>
       board.id !== params.boardId &&
-      normalizeText(board.name) === normalizeText(name),
+      foldedText(board.name) === foldedText(name),
   );
   return name && !taken ? name : null;
 }

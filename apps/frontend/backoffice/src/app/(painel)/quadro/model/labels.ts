@@ -1,3 +1,4 @@
+import { foldedText } from '@/shared/process/text-match';
 import {
   type Board,
   type BoardCard,
@@ -7,7 +8,6 @@ import {
   updateCardIn,
 } from './board';
 import { nextId } from './ids';
-import { normalizeText } from './search';
 
 /** As cores que uma etiqueta pode ter, com o nome que aparece na tela. */
 export const LABEL_COLORS: readonly {
@@ -34,10 +34,10 @@ interface NameTakenParams {
 
 /** Outra etiqueta do catálogo já usa o nome, sem contar maiúsculas e acentos. */
 function nameTaken(params: NameTakenParams): boolean {
-  const wanted = normalizeText(params.name);
+  const wanted = foldedText(params.name);
   return params.labels.some(
     (label) =>
-      label.id !== params.exceptId && normalizeText(label.name) === wanted,
+      label.id !== params.exceptId && foldedText(label.name) === wanted,
   );
 }
 

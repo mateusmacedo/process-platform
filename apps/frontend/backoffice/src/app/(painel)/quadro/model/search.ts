@@ -1,13 +1,6 @@
+import { foldedText } from '@/shared/process/text-match';
 import type { BoardCard, BoardCardType, BoardLabel } from './board';
 import { cardKey } from './card-key';
-
-/** Texto para comparação: minúsculo e sem acentos. */
-export function normalizeText(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
-}
 
 export interface CardMatchesQueryParams {
   readonly card: BoardCard;
@@ -25,7 +18,7 @@ export interface CardMatchesQueryParams {
  */
 export function cardMatchesQuery(params: CardMatchesQueryParams): boolean {
   const { card, query, labels, keyPrefix, types = [] } = params;
-  const words = normalizeText(query).split(/\s+/).filter(Boolean);
+  const words = foldedText(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) {
     return true;
   }
@@ -33,7 +26,7 @@ export function cardMatchesQuery(params: CardMatchesQueryParams): boolean {
     .filter((label) => card.labelIds?.includes(label.id))
     .map((label) => label.name);
   const typeName = types.find((type) => type.id === card.typeId)?.name ?? '';
-  const haystack = normalizeText(
+  const haystack = foldedText(
     [
       card.title,
       card.description ?? '',

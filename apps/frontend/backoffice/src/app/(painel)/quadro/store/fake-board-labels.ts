@@ -3,7 +3,7 @@ import type { BoardCatalogApi } from '@/shared/api/board-catalog-api';
 import type { LabelData } from '@/shared/api/board-contract';
 import type { RevisedLabelData } from '@/shared/api/card-extras-contract';
 
-import { normalizeText } from '../model/search';
+import { foldedText } from '@/shared/process/text-match';
 import {
   CONFLICT,
   type FakeBoard,
@@ -22,9 +22,9 @@ interface LabelNameParams {
 
 /** Outra etiqueta do quadro já usa o nome, sem contar espaços nas pontas, maiúsculas e acentos, como o serviço compara. */
 function labelNameTaken(params: LabelNameParams): boolean {
-  const wanted = normalizeText(params.name.trim());
+  const wanted = foldedText(params.name.trim());
   return params.board.labels.some(
-    (label) => normalizeText(label.name.trim()) === wanted,
+    (label) => foldedText(label.name.trim()) === wanted,
   );
 }
 
