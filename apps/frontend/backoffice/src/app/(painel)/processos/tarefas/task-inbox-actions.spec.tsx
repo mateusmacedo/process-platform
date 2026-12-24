@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 
 import { fakeTask, fakeTaskApi } from '@/shared/api/task-api-fake';
 import { type FakeCaller, taskRefusal } from '@/shared/api/task-api-fake-rules';
+import { ANY_MEMBER } from '@/shared/api/task-candidates-contract';
 import type { TaskData } from '@/shared/api/task-contract';
 
 import {
@@ -33,6 +34,22 @@ async function openReassign(step: string): Promise<HTMLElement> {
     await screen.findByRole('button', { name: `Reatribuir: ${step}` }),
   );
   return screen.findByRole('dialog', { name: `Reatribuir: ${step}` });
+}
+
+function changeDestination(dialog: HTMLElement, value: string) {
+  fireEvent.change(within(dialog).getByLabelText('Para quem'), {
+    target: { value },
+  });
+}
+
+/** A caixa de um candidato do espaço, quando a lista dele já foi lida. */
+function candidateBox(dialog: HTMLElement, name: string): Promise<HTMLElement> {
+  return within(dialog).findByRole('checkbox', { name });
+}
+
+function confirmButton(dialog: HTMLElement): HTMLButtonElement {
+  const confirm = within(dialog).getByRole('button', { name: 'Reatribuir' });
+  return confirm as HTMLButtonElement;
 }
 
 describe('TaskInbox: assumir e devolver', () => {
@@ -99,21 +116,25 @@ describe('TaskInbox: assumir e devolver', () => {
   });
 });
 
-describe('TaskInbox: responsável, posse e prazo', () => {
-  it('mostra o papel pelo nome, a pessoa logada como você e quem assumiu pelo nome', async () => {
+describe('TaskInbox: candidatos, posse e prazo', () => {
+  it('mostra cada candidato pelo nome, a pessoa logada como você e quem assumiu pelo nome', async () => {
     renderInbox({
       tasks: fakeTaskApi(
         [
           fakeTask({
             taskId: 'run-1.a-1',
             stepName: 'Aprovar compra',
-            assignee: { kind: 'role', id: 'r-dir' },
+            candidates: [{ kind: 'role', id: 'r-dir' }],
             claim: { personId: 'person-2', claimedAt: PAST },
           }),
           fakeTask({
             taskId: 'run-2.a-1',
             stepName: 'Conferir nota',
-            assignee: { kind: 'person', id: ME },
+            candidates: [
+              { kind: 'group', id: 'g-tax' },
+              { kind: 'person', id: ME },
+              { kind: 'unit', id: 'g-south' },
+            ],
           }),
         ],
         { caller: DIRECTOR },
@@ -125,7 +146,9 @@ describe('TaskInbox: responsável, posse e prazo', () => {
       expect(row(/Aprovar compra/).textContent).toContain('Papel Diretoria'),
     );
     expect(row(/Aprovar compra/).textContent).toContain('Bruno');
-    expect(row(/Conferir nota/).textContent).toContain('Você');
+    expect(row(/Conferir nota/).textContent).toContain(
+      'Grupo Fiscal, Você, Unidade Filial Sul',
+    );
   });
 
   it('mostra a tarefa com outra pessoa sem assumir nem decidir', async () => {
@@ -174,76 +197,77 @@ describe('TaskInbox: responsável, posse e prazo', () => {
 });
 
 describe('TaskInbox: reatribuir', () => {
-  it('reatribui a um papel do espaço e avisa', async () => {
+  it('reatribui a vários candidatos do espaço, avisa e tira da caixa a tarefa que deixou de ser da pessoa', async () => {
     const { tasks } = renderInbox({ permissions: ALL_TASK_PERMISSIONS });
     const dialog = await openReassign('Revisar contrato');
 
-    fireEvent.change(within(dialog).getByLabelText('Para quem'), {
-      target: { value: 'role' },
-    });
-    const confirm = within(dialog).getByRole('button', { name: 'Reatribuir' });
-    expect((confirm as HTMLButtonElement).disabled).toBe(true);
-    await within(dialog).findByRole('option', { name: 'Financeiro' });
-    fireEvent.change(within(dialog).getByLabelText('Papel'), {
-      target: { value: 'r-fin' },
-    });
-    fireEvent.click(confirm);
+    changeDestination(dialog, 'chosen');
+    expect(confirmButton(dialog).disabled).toBe(true);
+    for (const name of ['Bruno', 'Financeiro', 'Fiscal', 'Filial Sul']) {
+      fireEvent.click(await candidateBox(dialog, name));
+    }
+    fireEvent.click(confirmButton(dialog));
 
     expect(
       await screen.findByText('Revisar contrato: tarefa reatribuída.'),
     ).toBeTruthy();
     expect(tasks.assignments[0]).toMatchObject({
       taskId: 'run-1.a-1',
-      assignee: { kind: 'role', id: 'r-fin' },
+      candidates: [
+        { kind: 'person', id: 'person-2' },
+        { kind: 'role', id: 'r-fin' },
+        { kind: 'group', id: 'g-tax' },
+        { kind: 'unit', id: 'g-south' },
+      ],
     });
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: /Reatribuir/ })).toBeNull(),
     );
+    expect(await screen.findByText('1 tarefa aberta')).toBeTruthy();
   });
 
-  it('reatribui a uma pessoa e a qualquer membro', async () => {
-    const { tasks } = renderInbox({ permissions: ALL_TASK_PERMISSIONS });
-    let dialog = await openReassign('Revisar contrato');
-    fireEvent.change(within(dialog).getByLabelText('Para quem'), {
-      target: { value: 'person' },
-    });
-    await within(dialog).findByRole('option', { name: 'Bruno' });
-    fireEvent.change(within(dialog).getByLabelText('Pessoa'), {
-      target: { value: 'person-2' },
-    });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Reatribuir' }));
-    await screen.findByText('Revisar contrato: tarefa reatribuída.');
-
-    dialog = await openReassign('Atender chamado');
-    fireEvent.change(within(dialog).getByLabelText('Para quem'), {
-      target: { value: 'anyone' },
-    });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Reatribuir' }));
-    await screen.findByText('Atender chamado: tarefa reatribuída.');
-
-    expect(tasks.assignments.map((sent) => sent.assignee)).toEqual([
-      { kind: 'person', id: 'person-2' },
-      { kind: 'anyone', id: null },
-    ]);
-  });
-
-  it('mostra na janela a recusa da pessoa que não participa do espaço', async () => {
-    const tasks = seededTasks();
-    tasks.failNext(
-      'assignTask',
-      taskRefusal({ status: 422, code: 'assignee_not_member' }),
+  it('reatribui a qualquer membro a tarefa que era de um papel', async () => {
+    const tasks = fakeTaskApi(
+      [
+        fakeTask({
+          stepName: 'Revisar contrato',
+          candidates: [{ kind: 'role', id: 'r-dir' }],
+        }),
+      ],
+      { caller: { ...DIRECTOR, assigns: true } },
     );
     renderInbox({ tasks, permissions: ALL_TASK_PERMISSIONS });
     const dialog = await openReassign('Revisar contrato');
 
-    fireEvent.change(within(dialog).getByLabelText('Para quem'), {
-      target: { value: 'anyone' },
-    });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Reatribuir' }));
+    changeDestination(dialog, 'anyone');
+    fireEvent.click(confirmButton(dialog));
+    await screen.findByText('Revisar contrato: tarefa reatribuída.');
+
+    expect(tasks.assignments[0]?.candidates).toEqual([ANY_MEMBER]);
+    await waitFor(() =>
+      expect(row(/Revisar contrato/).textContent).toContain('Qualquer membro'),
+    );
+  });
+
+  it('diz na janela quem não participa mais do espaço', async () => {
+    const tasks = seededTasks();
+    const fields = [{ name: 'person-2', message: 'Não participa.' }];
+    tasks.failNext(
+      'assignTask',
+      taskRefusal({ status: 422, code: 'assignee_not_member', fields }),
+    );
+    renderInbox({ tasks, permissions: ALL_TASK_PERMISSIONS });
+    const dialog = await openReassign('Revisar contrato');
+
+    changeDestination(dialog, 'chosen');
+    fireEvent.click(await candidateBox(dialog, 'Bruno'));
+    fireEvent.click(confirmButton(dialog));
 
     expect((await within(dialog).findByRole('alert')).textContent).toBe(
-      'Revisar contrato: A pessoa escolhida não participa deste espaço. Escolha outra pessoa ou um papel.',
+      'Revisar contrato: Uma das pessoas escolhidas não participa mais deste espaço. Tire-a da escolha e tente de novo. Fora do espaço: Bruno.',
     );
+    const box = await candidateBox(dialog, 'Bruno');
+    expect(box.getAttribute('aria-invalid')).toBe('true');
   });
 });
 
@@ -267,9 +291,9 @@ describe('TaskInbox: ações por permissão', () => {
     expect(button('Decidir: Revisar contrato')).toBeNull();
   });
 
-  it('com tasks:assign, decide a tarefa do papel que a lista do espaço diz que a pessoa tem', async () => {
+  it('com tasks:assign, decide a tarefa pela qual o task diz que a pessoa responde', async () => {
     renderInbox({
-      tasks: oneTask({ assignee: { kind: 'role', id: 'r-dir' } }),
+      tasks: oneTask({ candidates: [{ kind: 'role', id: 'r-dir' }] }),
       permissions: ALL_TASK_PERMISSIONS,
     });
 

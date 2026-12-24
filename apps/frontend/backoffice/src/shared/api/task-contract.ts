@@ -4,6 +4,7 @@ import type { DataRow, FieldValues } from '@/shared/process/fields';
 import type { FileReference, FileRules } from '@/shared/process/file-reference';
 import type { DataItem, ListItemType } from '@/shared/process/item-values';
 import type { TaskAttributes } from './task-attributes-contract';
+import type { TaskOwnership } from './task-candidates-contract';
 
 /**
  * Onde a tarefa está: aberta, bloqueada pela pausa da execução, decidida, superada pelo processo, fechada ou vencida
@@ -26,16 +27,19 @@ export const TASK_STATES: readonly TaskState[] = [
   'expired',
 ];
 
-/** Para quem é a tarefa: uma pessoa, um papel do workspace ou qualquer membro com a permissão. */
+/**
+ * O responsável único que uma intervenção escolhe ao reabrir a etapa: uma pessoa, um papel do workspace ou qualquer
+ * membro com a permissão.
+ */
 export type TaskAssigneeKind = 'person' | 'role' | 'anyone';
 
-/** O responsável da tarefa: o id da pessoa ou do papel, e `null` em qualquer membro. */
+/** O responsável escolhido na intervenção: o id da pessoa ou do papel, e `null` em qualquer membro. */
 export interface TaskAssignee {
   readonly kind: TaskAssigneeKind;
   readonly id: string | null;
 }
 
-/** A tarefa sem responsável: qualquer membro com a permissão responde por ela. */
+/** A etapa reaberta sem responsável: qualquer membro com a permissão responde por ela. */
 export const ANYONE: TaskAssignee = { kind: 'anyone', id: null };
 
 /** Quem assumiu a tarefa e quando (ISO 8601). */
@@ -119,7 +123,7 @@ export interface TaskDecisionData {
  * A tarefa humana como o serviço `task` a devolve, sem dado técnico do motor. O `taskId` tem a forma
  * `<runId>.<activationId>`.
  */
-export interface TaskData extends TaskAttributes {
+export interface TaskData extends TaskAttributes, TaskOwnership {
   readonly taskId: string;
   readonly runId: string;
   readonly cardId: string;
@@ -143,7 +147,6 @@ export interface TaskData extends TaskAttributes {
   readonly openedAt: string;
   /** Por que o processo recusou a última decisão, quando recusou; a tarefa volta a esperar. */
   readonly rejection: string | null;
-  readonly assignee: TaskAssignee;
   /** Quem assumiu a tarefa; `null` enquanto ela está livre. */
   readonly claim: TaskClaim | null;
   /** Até quando a tarefa espera a decisão (ISO 8601); `null` sem prazo. */

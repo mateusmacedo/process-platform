@@ -4,7 +4,6 @@ import { usePanelApi } from '@/shared/api/panel-api-context';
 import type { RunActivation, RunData } from '@/shared/api/run-contract';
 import type { TaskData } from '@/shared/api/task-contract';
 import { taskErrorMessage } from '@/shared/api/task-errors';
-import { eligibilityOf, type TaskViewer } from '@/shared/process/task-handling';
 
 /**
  * A tarefa de uma etapa em curso: em leitura, escondida (o `task` responde `404` a quem não responde por ela nem
@@ -82,17 +81,15 @@ export function stepTask({
 export interface RespondsParams {
   readonly run: RunData | null;
   readonly readings: ReadonlyMap<string, StepTaskReading>;
-  readonly viewer: TaskViewer;
 }
 
 /**
- * Se quem olha responde por alguma etapa da execução que espera uma pessoa (E1: a pessoa dela, o papel dela ou
- * qualquer membro); `undefined` enquanto alguma leitura não voltou ou falhou, e a tela segue a permissão.
+ * Se quem olha responde por alguma etapa da execução que espera uma pessoa, como o `task` diz em cada tarefa
+ * (`eligible`); `undefined` enquanto alguma leitura não voltou ou falhou, e a tela segue a permissão.
  */
 export function respondsToAStep({
   run,
   readings,
-  viewer,
 }: RespondsParams): boolean | undefined {
   if (run === null) {
     return undefined;
@@ -104,7 +101,7 @@ export function respondsToAStep({
     }
     const reading = stepTask({ readings, taskId: activation.taskId });
     if (reading.kind === 'ready') {
-      if (eligibilityOf({ task: reading.task, viewer }) !== 'not-eligible') {
+      if (reading.task.eligible) {
         return true;
       }
     } else if (reading.kind !== 'hidden') {

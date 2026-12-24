@@ -2,10 +2,8 @@ import { fakeTask } from '@/shared/api/task-api-fake';
 import type { TaskData } from '@/shared/api/task-contract';
 
 import {
-  assigneeText,
   claimText,
   dueText,
-  eligibilityOf,
   isOverdue,
   momentText,
   ownerText,
@@ -20,16 +18,14 @@ const FUTURE = '2026-12-13T12:00:00.000Z';
 
 const WORKER: TaskViewer = {
   personId: 'p-1',
-  roles: ['r-dir'],
   completes: true,
   assigns: false,
 };
 const DISPATCHER: TaskViewer = { ...WORKER, assigns: true };
 
 const DIRECTORY = directoryOf({
-  roles: [{ id: 'r-dir', name: 'Diretoria' }],
   members: [
-    { personId: 'p-1', name: 'Ana', roles: ['r-dir'] },
+    { personId: 'p-1', name: 'Ana' },
     { personId: 'p-2', name: '', email: 'bruno@exemplo.com' },
   ],
 });
@@ -38,54 +34,25 @@ function task(overrides: Partial<TaskData>): TaskData {
   return fakeTask(overrides);
 }
 
-describe('eligibilityOf', () => {
-  it('dá a tarefa sem responsável a qualquer um, e a que a lista mostra a quem não distribui tarefas', () => {
-    expect(
-      eligibilityOf({ task: task({}), viewer: { ...DISPATCHER, roles: null } }),
-    ).toBe('eligible');
-    expect(
-      eligibilityOf({
-        task: task({ assignee: { kind: 'role', id: 'r-x' } }),
-        viewer: WORKER,
-      }),
-    ).toBe('eligible');
-  });
-
-  it('com tasks:assign, confere a pessoa e o papel de quem olha', () => {
-    const mine = task({ assignee: { kind: 'person', id: 'p-1' } });
-    const other = task({ assignee: { kind: 'person', id: 'p-2' } });
-    const myRole = task({ assignee: { kind: 'role', id: 'r-dir' } });
-    const otherRole = task({ assignee: { kind: 'role', id: 'r-x' } });
-
-    expect(eligibilityOf({ task: mine, viewer: DISPATCHER })).toBe('eligible');
-    expect(eligibilityOf({ task: other, viewer: DISPATCHER })).toBe(
-      'not-eligible',
-    );
-    expect(eligibilityOf({ task: myRole, viewer: DISPATCHER })).toBe(
-      'eligible',
-    );
-    expect(eligibilityOf({ task: otherRole, viewer: DISPATCHER })).toBe(
-      'not-eligible',
-    );
-  });
-
-  it('não sabe enquanto faltam a pessoa da sessão ou os papéis', () => {
-    expect(
-      eligibilityOf({
-        task: task({ assignee: { kind: 'person', id: 'p-1' } }),
-        viewer: { ...DISPATCHER, personId: undefined },
-      }),
-    ).toBe('unknown');
-    expect(
-      eligibilityOf({
-        task: task({ assignee: { kind: 'role', id: 'r-dir' } }),
-        viewer: { ...DISPATCHER, roles: null },
-      }),
-    ).toBe('unknown');
-  });
-});
-
 describe('taskActionsOf', () => {
+  it('segue o task em quem responde pela tarefa, sem conferir os candidatos', () => {
+    const others = task({
+      candidates: [{ kind: 'person', id: 'p-2' }],
+      eligible: true,
+    });
+    const mine = task({
+      candidates: [{ kind: 'person', id: 'p-1' }],
+      eligible: false,
+    });
+
+    expect(
+      taskActionsOf({ task: others, viewer: DISPATCHER, now: NOW }),
+    ).toMatchObject({ claim: true, decide: true });
+    expect(
+      taskActionsOf({ task: mine, viewer: DISPATCHER, now: NOW }),
+    ).toMatchObject({ claim: false, decide: false, reassign: true });
+  });
+
   it('oferece assumir e decidir a tarefa livre e devolver a que está com a pessoa', () => {
     const free = taskActionsOf({ task: task({}), viewer: WORKER, now: NOW });
     const mine = taskActionsOf({
@@ -115,7 +82,7 @@ describe('taskActionsOf', () => {
   it('não oferece assumir nem decidir a tarefa com outra pessoa, vencida ou de quem não responde', () => {
     const others = task({ claim: { personId: 'p-2', claimedAt: PAST } });
     const late = task({ dueAt: PAST });
-    const notMine = task({ assignee: { kind: 'person', id: 'p-2' } });
+    const notMine = task({ eligible: false });
 
     expect(
       taskActionsOf({ task: others, viewer: WORKER, now: NOW }),
@@ -169,10 +136,7 @@ describe('taskActionsOf', () => {
       claim: { personId: 'p-2', claimedAt: PAST },
     });
     const blockedLate = task({ state: 'blocked', dueAt: PAST });
-    const blockedNotMine = task({
-      state: 'blocked',
-      assignee: { kind: 'person', id: 'p-2' },
-    });
+    const blockedNotMine = task({ state: 'blocked', eligible: false });
 
     for (const paused of [blockedOthers, blockedLate]) {
       expect(
@@ -202,53 +166,6 @@ describe('taskActionsOf', () => {
 });
 
 describe('textos da tarefa', () => {
-  it('nomeia o responsável pelo papel, pela pessoa ou por qualquer membro', () => {
-    const viewer = WORKER;
-
-    expect(
-      assigneeText({
-        assignee: { kind: 'anyone', id: null },
-        directory: DIRECTORY,
-        viewer,
-      }),
-    ).toBe('Qualquer membro');
-    expect(
-      assigneeText({
-        assignee: { kind: 'role', id: 'r-dir' },
-        directory: DIRECTORY,
-        viewer,
-      }),
-    ).toBe('Papel Diretoria');
-    expect(
-      assigneeText({
-        assignee: { kind: 'role', id: 'r-dir' },
-        directory: null,
-        viewer,
-      }),
-    ).toBe('Um papel do espaço');
-    expect(
-      assigneeText({
-        assignee: { kind: 'person', id: 'p-1' },
-        directory: DIRECTORY,
-        viewer,
-      }),
-    ).toBe('Você');
-    expect(
-      assigneeText({
-        assignee: { kind: 'person', id: 'p-2' },
-        directory: DIRECTORY,
-        viewer,
-      }),
-    ).toBe('bruno@exemplo.com');
-    expect(
-      assigneeText({
-        assignee: { kind: 'person', id: 'p-9' },
-        directory: null,
-        viewer,
-      }),
-    ).toBe('Uma pessoa do espaço');
-  });
-
   it('diz com quem a tarefa está', () => {
     const viewer = WORKER;
     const other = { personId: 'p-2', claimedAt: PAST };

@@ -81,7 +81,7 @@ function StepTaskLine({
   }
   const text =
     reading.kind === 'hidden'
-      ? 'Esta etapa é de outra pessoa ou de um papel que você não tem neste espaço.'
+      ? 'Esta etapa é de outra pessoa, ou de um papel, grupo, cargo ou unidade de que você não faz parte neste espaço.'
       : 'Lendo a tarefa da etapa…';
   return <span className="d-block text-body-secondary mb-1">{text}</span>;
 }
@@ -259,6 +259,7 @@ export function ProcessSteps({
         task={reassignment.task}
         busy={reassignment.busy}
         problem={reassignment.problem}
+        refused={reassignment.refused}
         onConfirm={reassignment.confirm}
         onCancel={reassignment.close}
       />

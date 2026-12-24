@@ -24,7 +24,7 @@ import {
 } from './step-waiting-text';
 
 const OTHERS_DECIDE =
-  'A etapa é de outra pessoa ou de um papel que você não tem: quem responde por ela decide.';
+  'A etapa é de outra pessoa, ou de um papel, grupo, cargo ou unidade de que você não faz parte: quem responde por ela decide.';
 
 /** O que a pessoa faz com a etapa que espera uma decisão, pela permissão e por quem responde por ela. */
 function waitingAction(params: RunSituationParams): string {

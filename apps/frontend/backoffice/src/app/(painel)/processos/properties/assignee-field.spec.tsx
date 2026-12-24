@@ -23,9 +23,26 @@ const details: WorkspaceDetails = {
     { id: 'r-2', name: 'Financeiro', permissions: [] },
     { id: 'r-1', name: 'Diretoria', permissions: [] },
   ],
+  groups: [],
   members: [
-    { personId: 'p-2', name: 'Bruno', email: 'bruno@exemplo.com', roles: [] },
-    { personId: 'p-1', name: '', email: 'ana@exemplo.com', roles: ['r-1'] },
+    {
+      personId: 'p-2',
+      name: 'Bruno',
+      email: 'bruno@exemplo.com',
+      roles: [],
+      status: 'active',
+      groups: [],
+      attributes: {},
+    },
+    {
+      personId: 'p-1',
+      name: '',
+      email: 'ana@exemplo.com',
+      roles: ['r-1'],
+      status: 'active',
+      groups: [],
+      attributes: {},
+    },
   ],
 };
 

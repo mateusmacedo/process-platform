@@ -18,13 +18,11 @@ import { toPage } from './board-contract-readers';
 import { toCollectionItem } from './collection-item-contract';
 import { toFieldValues } from './field-values-contract';
 import { toTaskAttributes } from './task-attributes-contract';
+import { toTaskOwnership } from './task-candidates-contract';
 import {
-  ANYONE,
   type DecisionAction,
   type DecisionReceipt,
   TASK_STATES,
-  type TaskAssignee,
-  type TaskAssigneeKind,
   type TaskClaim,
   type TaskData,
   type TaskDecisionData,
@@ -35,12 +33,6 @@ import {
   type TaskResolution,
   type TaskValue,
 } from './task-contract';
-
-const ASSIGNEE_KINDS: readonly TaskAssigneeKind[] = [
-  'person',
-  'role',
-  'anyone',
-];
 
 const RESOLUTIONS: readonly TaskResolution[] = ['complete', 'choose'];
 
@@ -221,21 +213,6 @@ function textOrNull(value: unknown): string | null {
   return isFilledText(value) ? value : null;
 }
 
-/**
- * O responsável como o serviço o grava; o que sai do formato (a pessoa ou o papel sem id, a forma desconhecida, a
- * tarefa gravada antes do campo) lê como qualquer membro, como o `task` lê a tarefa antiga.
- */
-function toAssignee(value: unknown): TaskAssignee {
-  if (!isRecord(value)) {
-    return ANYONE;
-  }
-  const kind = knownOption({ value: value.kind, options: ASSIGNEE_KINDS });
-  if (kind === undefined || kind === 'anyone' || !isFilledText(value.id)) {
-    return ANYONE;
-  }
-  return { kind, id: value.id };
-}
-
 function toClaim(value: unknown): TaskClaim | null {
   if (!isRecord(value) || !isFilledText(value.personId)) {
     return null;
@@ -327,6 +304,7 @@ export function toTask(value: unknown): TaskData | null {
   const identity = identityOf(value);
   const lists = listsOf(value);
   const attributes = toTaskAttributes(value);
+  const ownership = toTaskOwnership(value);
   const state = knownOption({ value: value.state, options: TASK_STATES });
   const resolution = knownOption({
     value: value.resolution,
@@ -336,6 +314,7 @@ export function toTask(value: unknown): TaskData | null {
     identity === null ||
     lists === null ||
     attributes === null ||
+    ownership === null ||
     state === undefined ||
     resolution === undefined ||
     !isFilledText(value.nodeKind)
@@ -345,6 +324,7 @@ export function toTask(value: unknown): TaskData | null {
   return {
     ...identity,
     ...attributes,
+    ...ownership,
     stepName: isFilledText(value.stepName) ? value.stepName : identity.step,
     state,
     nodeKind: value.nodeKind,
@@ -354,7 +334,6 @@ export function toTask(value: unknown): TaskData | null {
     decision: toDecision(value.decision),
     openedAt: isFilledText(value.openedAt) ? value.openedAt : '',
     rejection: isFilledText(value.rejection) ? value.rejection : null,
-    assignee: toAssignee(value.assignee),
     claim: toClaim(value.claim),
     dueAt: textOrNull(value.dueAt),
     item: toCollectionItem(value.item) ?? undefined,

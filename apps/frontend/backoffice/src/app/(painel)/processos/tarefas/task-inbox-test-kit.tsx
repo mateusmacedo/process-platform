@@ -28,11 +28,15 @@ export const ME = 'person-1';
 const SALES = { id: 'board-1', name: 'Vendas' } as BoardSummary;
 const SUPPORT = { id: 'board-2', name: 'Suporte' } as BoardSummary;
 
-/** Os papéis e os membros do espaço, como o `access` os devolve. */
+/** Os papéis, os agrupamentos e os membros do espaço, como o `access` os devolve; o espaço não tem cargo. */
 export const DIRECTORY: DirectoryDetails = {
   roles: [
     { id: 'r-dir', name: 'Diretoria' },
     { id: 'r-fin', name: 'Financeiro' },
+  ],
+  groups: [
+    { kind: 'group', id: 'g-tax', name: 'Fiscal' },
+    { kind: 'unit', id: 'g-south', name: 'Filial Sul' },
   ],
   members: [
     { personId: ME, name: 'Ana', email: 'ana@exemplo.com', roles: ['r-dir'] },
@@ -103,7 +107,7 @@ export function seededTasks(): FakeTaskApi {
 export interface RenderParams {
   readonly tasks?: FakeTaskApi;
   readonly permissions?: readonly string[];
-  /** Os papéis e os membros do espaço; por padrão, `DIRECTORY`. */
+  /** Os papéis, os agrupamentos e os membros do espaço; por padrão, `DIRECTORY`. */
   readonly directory?: DirectoryDetails;
 }
 

@@ -17,7 +17,6 @@ const PERMISSIONS: ProcessPermissions = {
 
 const RESPONDS: TaskViewer = {
   personId: 'p-1',
-  roles: [],
   completes: true,
   assigns: false,
 };
@@ -28,7 +27,10 @@ const READY: StepTaskReading = { kind: 'ready', task: fakeTask() };
 
 const OF_ANOTHER_PERSON: StepTaskReading = {
   kind: 'ready',
-  task: fakeTask({ assignee: { kind: 'person', id: 'p-2' } }),
+  task: fakeTask({
+    candidates: [{ kind: 'person', id: 'p-2' }],
+    eligible: false,
+  }),
 };
 
 describe('stepTaskOffers: delegar a um cartão filho', () => {

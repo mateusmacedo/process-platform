@@ -11,7 +11,6 @@ import { TaskHistory } from './task-history';
 
 const VIEWER = {
   personId: 'p-1',
-  roles: null,
   completes: true,
   assigns: false,
 };

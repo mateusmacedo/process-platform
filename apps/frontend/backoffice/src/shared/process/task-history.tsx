@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { useOptionalSession } from '@/core/session/session-context';
 import type { ActivityEntryData } from '@/shared/api/card-extras-contract';
 import { isSystemActor, taskActivityText } from './task-activity-text';
-import { assigneeText, momentText, type TaskViewer } from './task-handling';
+import { candidateText } from './task-candidates-text';
+import { momentText, type TaskViewer } from './task-handling';
 import { useTaskActivity } from './use-task-activity';
 import type { WorkspaceDirectory } from './workspace-directory';
 
@@ -26,8 +27,8 @@ function actorText({ entry, viewer, directory }: ActorParams): string {
   if (entry.actor === '' || isSystemActor(entry.actor)) {
     return 'Sistema';
   }
-  return assigneeText({
-    assignee: { kind: 'person', id: entry.actor },
+  return candidateText({
+    candidate: { kind: 'person', id: entry.actor },
     directory,
     viewer,
   });

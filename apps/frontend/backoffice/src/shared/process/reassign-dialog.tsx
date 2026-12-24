@@ -1,9 +1,17 @@
 import { useState } from 'react';
 
-import type { TaskAssignee, TaskData } from '@/shared/api/task-contract';
+import type { TaskCandidate } from '@/shared/api/task-candidates-contract';
+import type { TaskData } from '@/shared/api/task-contract';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
-import { AssigneeFields, chosenAssignee } from './assignee-fields';
+import {
+  type CandidatesDraft,
+  chosenCandidates,
+  draftOf,
+} from './task-candidates-draft';
+import { CandidatesFields } from './task-candidates-fields';
+import { candidatesText } from './task-candidates-text';
+import { useTaskViewer } from './use-task-viewer';
 
 export interface ReassignDialogProps {
   /** A tarefa a reatribuir; `null` com a janela fechada. */
@@ -11,24 +19,46 @@ export interface ReassignDialogProps {
   readonly busy: boolean;
   /** Por que a última reatribuição não seguiu; vazio sem problema. */
   readonly problem: string;
-  readonly onConfirm: (assignee: TaskAssignee) => Promise<void>;
+  /** O id de cada pessoa recusada na última reatribuição, por não participar do espaço. */
+  readonly refused: readonly string[];
+  readonly onConfirm: (candidates: readonly TaskCandidate[]) => Promise<void>;
   readonly onCancel: () => void;
+}
+
+interface RefusalProps {
+  readonly problem: string;
+  readonly refused: readonly string[];
+}
+
+/** O motivo da recusa e, quando o `task` diz quem não participa do espaço, o nome de cada pessoa. */
+function Refusal({ problem, refused }: Readonly<RefusalProps>) {
+  const { viewer, directory } = useTaskViewer();
+  const people = refused.map((id): TaskCandidate => ({ kind: 'person', id }));
+  const names = candidatesText({ candidates: people, directory, viewer });
+  return (
+    <p role="alert" className="small text-danger mb-0">
+      {people.length === 0 ? problem : `${problem} Fora do espaço: ${names}.`}
+    </p>
+  );
 }
 
 interface ReassignFormProps extends Omit<ReassignDialogProps, 'task'> {
   readonly task: TaskData;
 }
 
-/** O formulário da janela, que começa pelo responsável atual da tarefa. */
+/** O formulário da janela, que começa pelos candidatos atuais da tarefa. */
 function ReassignForm({
   task,
   busy,
   problem,
+  refused,
   onConfirm,
   onCancel,
 }: Readonly<ReassignFormProps>) {
-  const [draft, setDraft] = useState<TaskAssignee>(task.assignee);
-  const chosen = chosenAssignee(draft);
+  const [draft, setDraft] = useState<CandidatesDraft>(() =>
+    draftOf(task.candidates),
+  );
+  const chosen = chosenCandidates(draft);
   return (
     <ConfirmModal
       visible
@@ -40,19 +70,24 @@ function ReassignForm({
       onCancel={onCancel}
     >
       <p className="small text-body-secondary">
-        Quem assumiu a tarefa a solta, e ela passa a quem responde pelo destino.
+        Quem assumiu a tarefa a solta. Qualquer um dos candidatos pode
+        assumi-la.
       </p>
-      <AssigneeFields draft={draft} onChange={setDraft} />
-      {problem ? (
-        <p role="alert" className="small text-danger mb-0">
-          {problem}
-        </p>
-      ) : null}
+      <CandidatesFields
+        draft={draft}
+        current={task.candidates}
+        refused={refused}
+        onChange={setDraft}
+      />
+      {problem ? <Refusal problem={problem} refused={refused} /> : null}
     </ConfirmModal>
   );
 }
 
-/** A janela de reatribuir a tarefa a qualquer membro, a um papel ou a uma pessoa do workspace ativo. */
+/**
+ * A janela de reatribuir a tarefa a qualquer membro ou a uma ou mais pessoas, papéis, grupos, cargos e unidades do
+ * workspace ativo.
+ */
 export function ReassignDialog(props: Readonly<ReassignDialogProps>) {
   const { task } = props;
   if (task === null) {

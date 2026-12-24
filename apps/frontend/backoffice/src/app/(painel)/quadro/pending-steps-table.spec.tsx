@@ -14,7 +14,7 @@ const TODO: BoardLane = { id: 'todo', title: 'A fazer', cards: [CONTRACT] };
 
 /** Quem olha: a pessoa `p-1`, que decide tarefas e não as distribui, sem a lista do espaço. */
 const LOOKING: StepsViewer = {
-  viewer: { personId: 'p-1', roles: null, completes: true, assigns: false },
+  viewer: { personId: 'p-1', completes: true, assigns: false },
   directory: null,
   now: new Date('2026-12-12T12:00:00.000Z'),
 };

@@ -99,7 +99,7 @@ describe('runSituation', () => {
     );
     expect(others.title).toBe('Aguardando decisão');
     expect(others.nextAction).toBe(
-      'A etapa é de outra pessoa ou de um papel que você não tem: quem responde por ela decide.',
+      'A etapa é de outra pessoa, ou de um papel, grupo, cargo ou unidade de que você não faz parte: quem responde por ela decide.',
     );
     expect(noPermission.title).toBe('Aguardando decisão');
     expect(noPermission.nextAction).toBe(
