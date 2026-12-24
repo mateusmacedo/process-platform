@@ -21,6 +21,9 @@ import dev.processplatform.task.core.domain.model.BoardId;
 import dev.processplatform.task.core.domain.model.Caller;
 import dev.processplatform.task.core.domain.model.CardId;
 import dev.processplatform.task.core.domain.model.CommandContext;
+import dev.processplatform.task.core.domain.model.GroupId;
+import dev.processplatform.task.core.domain.model.GroupKind;
+import dev.processplatform.task.core.domain.model.GroupRef;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.IdempotencyKey;
 import dev.processplatform.task.core.domain.model.Occurrence;
@@ -29,6 +32,7 @@ import dev.processplatform.task.core.domain.model.ProcessRef;
 import dev.processplatform.task.core.domain.model.RoleId;
 import dev.processplatform.task.core.domain.model.RunId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskClaim;
 import dev.processplatform.task.core.domain.model.TaskDecision;
 import dev.processplatform.task.core.domain.model.TaskDecision.Action;
@@ -61,6 +65,13 @@ public final class TaskSamples {
   public static final PersonId BRUNO = new PersonId("p-bruno");
   public static final RoleId BUYERS = new RoleId("role-buyers");
   public static final RoleId LAWYERS = new RoleId("role-lawyers");
+  /** Um grupo, um cargo e uma unidade do diretório do workspace. */
+  public static final GroupRef LEGAL = new GroupRef(GroupKind.GROUP,
+      new GroupId("g-legal"));
+  public static final GroupRef MANAGER = new GroupRef(GroupKind.POSITION,
+      new GroupId("pos-manager"));
+  public static final GroupRef SOUTH = new GroupRef(GroupKind.UNIT,
+      new GroupId("u-south"));
   /** O CEL de verdade, que avalia as regras de exibição dos campos. */
   public static final ExpressionEngine EXPRESSIONS = new CelExpressionEngine();
 
@@ -175,7 +186,7 @@ public final class TaskSamples {
         task.activation(), task.card(), task.board(), task.process(),
         task.step(), task.stepName(), task.form(), task.state(),
         task.runPause(), task.decided(), task.openedAt(),
-        task.revision().next(), task.rejection(), task.assignee(),
+        task.revision().next(), task.rejection(), task.candidates(),
         task.claim(), task.dueAt());
   }
 
@@ -190,19 +201,31 @@ public final class TaskSamples {
     return HumanTask.open(dispatched, bySystem("evt-dispatch")).state();
   }
 
+  /** A aprovação aberta, com esses candidatos indicados por quem distribui. */
+  public static HumanTask openTaskFor(TaskAssignee... candidates) {
+    return openTask(approvalForm())
+        .reassign(new TaskCandidates(List.of(candidates)), byAna("k-assign"))
+        .state();
+  }
+
   /** A tarefa assumida pela pessoa, no instante dos testes. */
   public static HumanTask claimedBy(HumanTask task, PersonId person) {
     return new HumanTask(task.id(), task.workspace(), task.run(),
         task.activation(), task.card(), task.board(), task.process(),
         task.step(), task.stepName(), task.form(), task.state(),
         task.runPause(), task.decided(), task.openedAt(), task.revision(),
-        task.rejection(), task.assignee(),
+        task.rejection(), task.candidates(),
         Optional.of(new TaskClaim(person, NOW)), task.dueAt());
   }
 
   /** Quem pede sem distribuir as tarefas, com esses papéis. */
   public static Caller caller(PersonId person, RoleId... roles) {
-    return new Caller(person, Set.of(roles), false);
+    return new Caller(person, Set.of(roles), Set.of(), false);
+  }
+
+  /** Quem pede sem distribuir as tarefas, com esses agrupamentos. */
+  public static Caller callerIn(PersonId person, GroupRef... groups) {
+    return new Caller(person, Set.of(), Set.of(groups), false);
   }
 
   public static TaskDecision choose(String... exits) {

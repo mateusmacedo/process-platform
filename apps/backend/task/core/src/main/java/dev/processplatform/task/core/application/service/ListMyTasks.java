@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import dev.processplatform.task.core.domain.model.Caller;
+import dev.processplatform.task.core.domain.model.GroupRef;
 import dev.processplatform.task.core.domain.model.RoleId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
 import dev.processplatform.task.core.domain.model.TaskPermission;
@@ -18,13 +19,14 @@ import io.smallrye.mutiny.Uni;
 
 /**
  * Lista a caixa de quem pede no workspace, com a permissão {@code tasks:read}:
- * as tarefas da própria pessoa, as de cada papel que ela tem agora e as sem
- * responsável, num estado ou em todos, em páginas de
- * {@link ListTasks#PAGE_SIZE}.
+ * as tarefas que têm entre os candidatos a própria pessoa, um papel ou um
+ * agrupamento (grupo, cargo ou unidade) que ela tem agora, ou qualquer membro,
+ * num estado ou em todos, em páginas de {@link ListTasks#PAGE_SIZE}. A tarefa
+ * a que a pessoa chega por mais de um candidato vem uma vez só.
  *
  * <p>
- * NOTE: os papéis são lidos do {@code access} a cada página, então o papel
- * ganho ou perdido vale na leitura seguinte.
+ * NOTE: os papéis e os agrupamentos são lidos do {@code access} a cada página,
+ * então o que a pessoa ganha ou perde vale na leitura seguinte.
  */
 public final class ListMyTasks {
 
@@ -52,7 +54,7 @@ public final class ListMyTasks {
     Objects.requireNonNull(command, "command");
     return grants.in(command.workspace())
         .invoke(granted -> granted.require(TaskPermission.READ))
-        .flatMap(callers::withRoles)
+        .flatMap(callers::withMembership)
         .flatMap(caller -> tasks.assigned(command.workspace(),
             listing(command, caller)))
         .map(found -> new ListTasks.Page(found.tasks(), found.nextCursor()));
@@ -65,6 +67,9 @@ public final class ListMyTasks {
     assignees.add(TaskAssignee.anyone());
     for (RoleId role : caller.roles()) {
       assignees.add(TaskAssignee.role(role));
+    }
+    for (GroupRef group : caller.groups()) {
+      assignees.add(TaskAssignee.group(group));
     }
     return new Tasks.AssigneeListing(assignees, command.state(),
         command.cursor(), ListTasks.PAGE_SIZE);

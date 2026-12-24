@@ -1,13 +1,17 @@
 package dev.processplatform.task.core.application.service;
 
 import static dev.processplatform.task.core.TaskSamples.ANA;
+import static dev.processplatform.task.core.TaskSamples.BRUNO;
 import static dev.processplatform.task.core.TaskSamples.BUYERS;
+import static dev.processplatform.task.core.TaskSamples.LEGAL;
+import static dev.processplatform.task.core.TaskSamples.SOUTH;
 import static dev.processplatform.task.core.TaskSamples.TASK;
 import static dev.processplatform.task.core.TaskSamples.WORKSPACE;
 import static dev.processplatform.task.core.TaskSamples.approvalForm;
 import static dev.processplatform.task.core.TaskSamples.assertFails;
 import static dev.processplatform.task.core.TaskSamples.await;
 import static dev.processplatform.task.core.TaskSamples.openTask;
+import static dev.processplatform.task.core.TaskSamples.openTaskFor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.Optional;
@@ -74,6 +78,22 @@ class ViewTaskTest {
     people.join(WORKSPACE, ANA, BUYERS);
 
     assertEquals(ofBuyers,
+        await(viewTask.execute(new TaskTarget(WORKSPACE, TASK))));
+  }
+
+  @Test
+  void showsTheTaskOfSeveralCandidatesToWhoIsInTheGroupNow() {
+    HumanTask shared = openTaskFor(TaskAssignee.person(BRUNO),
+        TaskAssignee.group(LEGAL));
+    tasks.put(WORKSPACE, shared);
+    people.joinGroups(WORKSPACE, ANA, SOUTH);
+
+    assertFails(Code.NOT_FOUND,
+        viewTask.execute(new TaskTarget(WORKSPACE, TASK)));
+
+    people.joinGroups(WORKSPACE, ANA, LEGAL);
+
+    assertEquals(shared,
         await(viewTask.execute(new TaskTarget(WORKSPACE, TASK))));
   }
 

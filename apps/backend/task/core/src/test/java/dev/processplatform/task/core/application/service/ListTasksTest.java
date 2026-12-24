@@ -25,6 +25,7 @@ import dev.processplatform.task.core.domain.model.ActivationId;
 import dev.processplatform.task.core.domain.model.BoardId;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskDispatch;
 import dev.processplatform.task.core.domain.model.TaskPermission;
 import dev.processplatform.task.core.domain.model.TaskState;
@@ -63,7 +64,8 @@ class ListTasksTest {
             opened.process(), opened.step(), opened.stepName(),
             opened.form(), state, opened.runPause(), opened.decided(),
             CLOCK.instant().plus(Duration.ofMinutes(minutesAfter)),
-            opened.revision(), Optional.empty(), assignee, Optional.empty(),
+            opened.revision(), Optional.empty(),
+            TaskCandidates.of(assignee), Optional.empty(),
             Optional.empty()));
   }
 

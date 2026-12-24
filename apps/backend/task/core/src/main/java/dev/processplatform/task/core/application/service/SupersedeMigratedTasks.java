@@ -19,7 +19,7 @@ import io.smallrye.mutiny.Uni;
  * Trata a migração de versão da execução ({@code run.migrated.v1}) do lado das
  * tarefas: supera as abertas ou bloqueadas da execução antiga, com a tarefa da
  * nova como sucessora, grava a antiga como predecessora da nova e copia para a
- * tarefa da nova, se ela já existir, o responsável, a assunção e o prazo da
+ * tarefa da nova, se ela já existir, os candidatos, a assunção e o prazo da
  * antiga.
  *
  * <p>

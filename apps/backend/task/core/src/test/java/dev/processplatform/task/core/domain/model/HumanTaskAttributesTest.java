@@ -132,7 +132,7 @@ class HumanTaskAttributesTest {
     Change<HumanTask> change = task.prioritize(URGENT, byAna("k-priority"));
 
     assertEquals(URGENT, change.state().priority());
-    assertEquals(task.assignee(), change.state().assignee());
+    assertEquals(task.candidates(), change.state().candidates());
     assertEquals(task.claim(), change.state().claim());
     assertTrue(change.state().handedOver());
     TaskPrioritized fact = (TaskPrioritized) change.facts().get(0);
@@ -184,7 +184,9 @@ class HumanTaskAttributesTest {
     HumanTask claimed = urgent.claim(caller(ANA), byAna("k-c")).state();
     HumanTask released = claimed.releaseClaim(ANA, byAna("k-r")).state();
     HumanTask moved = released
-        .reassign(TaskAssignee.person(BRUNO), byAna("k-a")).state();
+        .reassign(TaskCandidates.of(TaskAssignee.person(BRUNO)),
+            byAna("k-a"))
+        .state();
     HumanTask blocked = moved.block(4, bySystem("e1")).state();
     HumanTask resumed = blocked.release(5, bySystem("e2")).state();
     HumanTask done = resumed

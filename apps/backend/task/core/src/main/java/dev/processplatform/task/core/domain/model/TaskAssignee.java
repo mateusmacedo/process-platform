@@ -1,16 +1,17 @@
 package dev.processplatform.task.core.domain.model;
 
 import java.util.Objects;
-import java.util.Set;
 
 /**
- * Quem responde pela tarefa: uma pessoa, um papel do workspace (quem o tem na
- * hora do pedido) ou qualquer membro com a permissão, a tarefa sem
- * responsável.
+ * Um responsável possível pela tarefa: uma pessoa, um papel do workspace, um
+ * agrupamento do diretório (grupo, cargo ou unidade), estes por quem os tem na
+ * hora do pedido, ou qualquer membro com a permissão. A tarefa tem um ou
+ * vários, em {@link TaskCandidates}.
  *
  * <p>
  * NOTE: {@link #key()} é a chave textual estável ({@code PERSON#<id>},
- * {@code ROLE#<id>} ou {@code ANYONE}) que o índice por responsável guarda. O
+ * {@code ROLE#<id>}, {@code GROUP#<id>}, {@code POSITION#<id>},
+ * {@code UNIT#<id>} ou {@code ANYONE}) que o índice por responsável guarda. O
  * responsável do cartão não chega aqui: o {@code run} o resolve para a pessoa
  * antes do despacho.
  */
@@ -18,8 +19,8 @@ public sealed interface TaskAssignee {
 
   String key();
 
-  /** Diz se a pessoa, com esses papéis no workspace, responde pela tarefa. */
-  boolean admits(PersonId person, Set<RoleId> roles);
+  /** Diz se quem pede responde pela tarefa por este responsável. */
+  boolean admits(Caller caller);
 
   static TaskAssignee person(PersonId person) {
     return new Person(person);
@@ -27,6 +28,10 @@ public sealed interface TaskAssignee {
 
   static TaskAssignee role(RoleId role) {
     return new Role(role);
+  }
+
+  static TaskAssignee group(GroupRef group) {
+    return new Group(group);
   }
 
   static TaskAssignee anyone() {
@@ -44,6 +49,12 @@ public sealed interface TaskAssignee {
     }
     if (key.startsWith(Role.PREFIX)) {
       return role(new RoleId(key.substring(Role.PREFIX.length())));
+    }
+    for (GroupKind kind : GroupKind.values()) {
+      if (key.startsWith(kind.keyPrefix())) {
+        GroupId id = new GroupId(key.substring(kind.keyPrefix().length()));
+        return group(new GroupRef(kind, id));
+      }
     }
     throw new IllegalArgumentException("chave de responsável desconhecida: "
         + key);
@@ -63,8 +74,8 @@ public sealed interface TaskAssignee {
     }
 
     @Override
-    public boolean admits(PersonId someone, Set<RoleId> roles) {
-      return person.equals(someone);
+    public boolean admits(Caller caller) {
+      return person.equals(caller.person());
     }
   }
 
@@ -82,8 +93,25 @@ public sealed interface TaskAssignee {
     }
 
     @Override
-    public boolean admits(PersonId someone, Set<RoleId> roles) {
-      return roles.contains(role);
+    public boolean admits(Caller caller) {
+      return caller.roles().contains(role);
+    }
+  }
+
+  record Group(GroupRef group) implements TaskAssignee {
+
+    public Group {
+      Objects.requireNonNull(group, "group");
+    }
+
+    @Override
+    public String key() {
+      return group.kind().keyPrefix() + group.id().value();
+    }
+
+    @Override
+    public boolean admits(Caller caller) {
+      return caller.groups().contains(group);
     }
   }
 
@@ -97,7 +125,7 @@ public sealed interface TaskAssignee {
     }
 
     @Override
-    public boolean admits(PersonId someone, Set<RoleId> roles) {
+    public boolean admits(Caller caller) {
       return true;
     }
   }
