@@ -29,7 +29,8 @@ import io.temporal.workflow.WorkflowMethod;
  * o vencimento da espera por vaga são sinais do Temporal; pausar e retomar
  * também. A execução filha (ADR 0043) é um workflow filho deste mesmo tipo;
  * a mãe a pausa e a retoma com os mesmos sinais, e a filha avisa a mãe,
- * pelo sinal {@code childPaused}, quando chega ao ponto seguro da pausa.
+ * pelo sinal {@code childPaused}, quando chega ao ponto seguro da pausa, e
+ * pelo sinal {@code childEscalated}, a cada escalação que não captura.
  */
 @WorkflowInterface
 public interface RunWorkflow {
@@ -75,6 +76,9 @@ public interface RunWorkflow {
 
   @SignalMethod
   void childPaused(String childRunId);
+
+  @SignalMethod
+  void childEscalated(ChildEscalation escalation);
 
   @QueryMethod
   RunView view();
