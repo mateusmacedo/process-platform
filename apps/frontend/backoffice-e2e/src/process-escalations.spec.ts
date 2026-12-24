@@ -14,6 +14,7 @@ import {
   EVENT_STEP,
   openStepSimulation,
   processWithEvents,
+  withStepKind,
 } from './support/process-events';
 import { dialog, publish, saveDraft } from './support/process-workspace-screen';
 import { test } from './support/session-test';
@@ -30,7 +31,9 @@ test.describe('processos: escalações no editor', () => {
     page,
     processes,
   }) => {
-    processes.seed(processWithEvents({}));
+    processes.seed(
+      withStepKind({ seed: processWithEvents({}), kind: 'automated-task' }),
+    );
     await openEditor(page);
     await page.getByRole('button', { name: /^Definições/ }).click();
     const window = dialog(page, 'Definições do processo');

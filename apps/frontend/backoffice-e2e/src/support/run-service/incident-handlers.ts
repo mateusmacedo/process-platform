@@ -27,6 +27,7 @@ const KINDS: readonly ResolutionKind[] = [
   'skip',
   'confirm',
   'reassign',
+  'fail',
 ];
 
 type IncidentRequest = ServiceRequest<ExecutionWorld>;

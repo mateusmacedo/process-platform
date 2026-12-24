@@ -15,6 +15,7 @@ import {
   selectNode,
   toolbar,
 } from './support/process-editor-screen';
+import { withStepKind } from './support/process-events';
 import type {
   SimulationBody,
   SimulationRequest,
@@ -114,9 +115,12 @@ function activitySimulation({ answers }: SimulationRequest): SimulationBody {
   return answered ? CAUGHT : WAITING_ACTIVITY;
 }
 
-/** O processo da base do e2e com o erro declarado e sem versão publicada. */
+/**
+ * O processo da base do e2e com o erro declarado, a "Primeira etapa" como tarefa automatizada (a Etapa sem papel não
+ * aceita Evento de exceção na borda) e sem versão publicada.
+ */
 function processWithError() {
-  const seed = initialProcess();
+  const seed = withStepKind({ seed: initialProcess(), kind: 'automated-task' });
   const draft = { ...seed.draft, declarations: DECLARATIONS };
   return { ...seed, draft, versions: [] };
 }
