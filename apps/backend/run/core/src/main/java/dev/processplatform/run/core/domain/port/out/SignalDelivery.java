@@ -8,8 +8,8 @@ import io.smallrye.mutiny.Uni;
 public interface SignalDelivery {
 
   /**
-   * Entrega o sinal à execução; a que já terminou não muda nada, e a repetição
-   * da mesma entrega é aplicada uma vez.
+   * Entrega o sinal à execução e diz se ela o recebeu: a que já terminou não
+   * muda nada, e a repetição da mesma entrega é aplicada uma vez.
    */
-  Uni<Void> deliver(RunId run, SignalBroadcast broadcast);
+  Uni<Boolean> deliver(RunId run, SignalBroadcast broadcast);
 }

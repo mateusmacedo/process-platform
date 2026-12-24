@@ -407,17 +407,20 @@ public class TemporalExecutionEngine
     }
   }
 
+  /**
+   * NOTE: a execução já encerrada não é logada aqui; a rota que difunde o
+   * sinal a cita na linha dela, com o workspace e a operação da mensagem.
+   */
   @Override
-  public Uni<Void> deliver(RunId run, SignalBroadcast broadcast) {
+  public Uni<Boolean> deliver(RunId run, SignalBroadcast broadcast) {
     return blocking(() -> {
       try {
         client.newUntypedWorkflowStub(run.value()).signal("signalBroadcast",
             broadcast);
+        return true;
       } catch (WorkflowNotFoundException closed) {
-        LOG.infof("Workflow encerrado; o sinal não muda nada run=%s signal=%s",
-            run.value(), broadcast.signalName());
+        return false;
       }
-      return null;
     });
   }
 

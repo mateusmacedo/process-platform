@@ -1,0 +1,63 @@
+package dev.processplatform.run.worker.adapters.in.engine;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.slf4j.Logger;
+
+import dev.processplatform.outbox.MetricLines;
+import io.temporal.workflow.Workflow;
+
+/**
+ * As medidas (EMF) do que chega ao workflow e não muda nada: o sinal difundido
+ * e a escalação da filha que a execução descarta, com o motivo. O que muda a
+ * execução vira fato, medido onde ele é gravado.
+ *
+ * <p>
+ * WHY: a linha sai pelo {@code Workflow.getLogger}, que cala no replay, com a
+ * hora do workflow; por outro logger, cada histórico relido contaria o mesmo
+ * descarte de novo.
+ */
+final class WorkflowMeasures {
+
+  /** NOTE: o {@code quarkus.application.name} do worker. */
+  static final String APPLICATION = "run-worker";
+  static final String REPEATED = "repeated";
+  static final String RUN_CLOSED = "run_closed";
+  static final String EVENTS_OFF = "events_off";
+  static final String NOT_LISTENING = "not_listening";
+  static final String NO_CHILD_WAITING = "no_child_waiting";
+  static final String REFUSED = "refused";
+  static final String MOTHER_CLOSED = "mother_closed";
+  private static final long ONE = 1;
+
+  private final Logger lines = Workflow.getLogger(MetricLines.CATEGORY);
+
+  void signalDiscarded(String signalName, String reason) {
+    count(MetricLines.SIGNAL_DISCARDED, "signalName", signalName, reason);
+  }
+
+  /** NOTE: a escalação sem código sai sem a propriedade dele. */
+  void escalationDiscarded(String code, String reason) {
+    count(MetricLines.ESCALATION_DISCARDED, "escalationCode", code, reason);
+  }
+
+  private void count(String metric, String subject, String value,
+      String reason) {
+    Map<String, String> properties = new LinkedHashMap<>();
+    if (value != null) {
+      properties.put(subject, value);
+    }
+    properties.put("reason", reason);
+    new MetricLines(APPLICATION, workflowClock(), lines::info).count(metric,
+        ONE, properties);
+  }
+
+  private static Clock workflowClock() {
+    return Clock.fixed(Instant.ofEpochMilli(Workflow.currentTimeMillis()),
+        ZoneOffset.UTC);
+  }
+}

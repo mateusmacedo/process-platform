@@ -14,18 +14,26 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
+import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.process.graph.domain.model.SignalGraphs;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
+import dev.processplatform.run.worker.CapturedLog;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.DecisionTaken;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ExceptionView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalCaught;
@@ -35,6 +43,8 @@ import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalThrown
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalWaitStarted;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepOpened;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepWithdrawn;
+import io.temporal.client.WorkflowFailedException;
+import io.temporal.client.WorkflowStub;
 
 /** Os sinais do processo no workflow: a escuta, o lançamento e a entrega. */
 class InterpreterWorkflowSignalEventsTest {
@@ -162,6 +172,111 @@ class InterpreterWorkflowSignalEventsTest {
       assertEquals(false, effectOf(SignalCaught.class, first).interrupting());
       assertEquals(List.of(), next.effects().stream()
           .filter(SignalCaught.class::isInstance).toList());
+    }
+  }
+
+  private static String discarded(String signal, String reason) {
+    return "Sinal difundido descartado; nada muda run=" + RUN + " sinal="
+        + signal + " motivo=" + reason + " operação="
+        + WorkflowRig.CORRELATION;
+  }
+
+  @Test
+  void eachSignalThatChangesNothingLeavesALineAndAMeasureWithTheReason() {
+    Graph drawn = guarded(task("pagar"), catching("b", "pagar", "parada"));
+
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        CapturedMeasures measures = new CapturedMeasures();
+        WorkflowRig rig = WorkflowRig.of(drawn, Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      rig.activities().nextProjection();
+      workflow.signalBroadcast(broadcast("d-0", "outro.sinal"));
+      workflow.signalBroadcast(broadcast("d-1", STOP));
+      workflow.signalBroadcast(broadcast("d-1", STOP));
+      Projection caught = rig.activities().nextProjection();
+      workflow.decide(complete(openedAt("r-b", caught)));
+      rig.stub(RUN).getResult(RunView.class);
+
+      assertEquals(
+          Set.of(discarded("outro.sinal", WorkflowMeasures.NOT_LISTENING),
+              discarded(STOP, WorkflowMeasures.REPEATED)),
+          Set.copyOf(log.messagesStartingWith("Sinal difundido descartado")));
+      assertEquals(
+          Set.of(WorkflowMeasures.NOT_LISTENING, WorkflowMeasures.REPEATED),
+          Set.copyOf(measures.reasonsOf(MetricLines.SIGNAL_DISCARDED)));
+      assertTrue(
+          log.messages().stream().noneMatch(line -> line.contains("chuva")));
+    }
+  }
+
+  @Test
+  void theMeasureOfTheDiscardNamesTheServiceAndTheSignal() {
+    Graph drawn = guarded(task("pagar"), catching("b", "pagar", "parada"));
+
+    try (CapturedMeasures measures = new CapturedMeasures();
+        WorkflowRig rig = WorkflowRig.of(drawn, Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      rig.activities().nextProjection();
+      workflow.signalBroadcast(broadcast("d-0", "outro.sinal"));
+      workflow.signalBroadcast(broadcast("d-1", STOP));
+      rig.activities().nextProjection();
+
+      JsonNode line = measures.linesOf(MetricLines.SIGNAL_DISCARDED).get(0);
+      assertEquals(1, line.path(MetricLines.SIGNAL_DISCARDED).asInt());
+      assertEquals("run", line.path("Service").asText());
+      assertEquals("outro.sinal", line.path("signalName").asText());
+      assertFalse(line.toString().contains("chuva"));
+    }
+  }
+
+  @Test
+  void theVersionWithoutSignalEventsDiscardsTheOneItReceives() {
+    Graph drawn = graph(
+        List.of(node("s", NodeKind.START), task("pagar"), task("enviar"),
+            end("e")),
+        List.of(link("s", "pagar"), link("pagar", "enviar"),
+            link("enviar", "e")));
+
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        CapturedMeasures measures = new CapturedMeasures();
+        WorkflowRig rig = WorkflowRig.of(drawn, new Semantics(3))) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      StepOpened pay = openedAt("pagar", rig.activities().nextProjection());
+      workflow.signalBroadcast(broadcast("d-1", STOP));
+      workflow.decide(complete(pay));
+      workflow.decide(complete(
+          openedAt("enviar", rig.activities().nextProjection())));
+      rig.stub(RUN).getResult(RunView.class);
+
+      assertEquals(List.of(discarded(STOP, WorkflowMeasures.EVENTS_OFF)),
+          log.messagesStartingWith("Sinal difundido descartado"));
+      assertEquals(List.of(WorkflowMeasures.EVENTS_OFF),
+          measures.reasonsOf(MetricLines.SIGNAL_DISCARDED));
+    }
+  }
+
+  @Test
+  void theSignalOnItsWayWhenTheRunIsCancelledIsDiscardedAsClosed() {
+    Graph drawn = guarded(task("pagar"), catching("b", "pagar", "parada"));
+
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        CapturedMeasures measures = new CapturedMeasures();
+        WorkflowRig rig = WorkflowRig.of(drawn, Semantics.CURRENT)) {
+      rig.activities().holdProjections();
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      rig.activities().awaitProjectionHeld();
+      workflow.signalBroadcast(broadcast("d-1", STOP));
+      WorkflowStub run = rig.stub(RUN);
+      run.cancel();
+      rig.activities().nextResult();
+      rig.activities().releaseProjections();
+      assertThrows(WorkflowFailedException.class,
+          () -> run.getResult(RunView.class));
+
+      assertEquals(List.of(discarded(STOP, WorkflowMeasures.RUN_CLOSED)),
+          log.messagesStartingWith("Sinal difundido descartado"));
+      assertEquals(List.of(WorkflowMeasures.RUN_CLOSED),
+          measures.reasonsOf(MetricLines.SIGNAL_DISCARDED));
     }
   }
 

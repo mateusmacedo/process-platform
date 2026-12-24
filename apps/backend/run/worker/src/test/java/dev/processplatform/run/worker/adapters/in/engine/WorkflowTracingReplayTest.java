@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.graph.domain.model.CalledProcess;
+import dev.processplatform.process.graph.domain.model.EscalationGraphs;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -29,6 +31,7 @@ import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.Ports;
 import dev.processplatform.process.graph.domain.model.RunGraphs;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalWaitStarted;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepOpened;
 import dev.processplatform.run.worker.adapters.out.engine.WorkflowTracing;
@@ -66,7 +69,8 @@ class WorkflowTracingReplayTest {
       "gateways", "exception-subprocess", "milestone-blocking",
       "milestone-parking", "loops", "for-each", "real-timers", "signals",
       "pause-gates", "incidents", "child-runs", "compensation",
-      "activities", "decision-left-queued", "decision-rejections");
+      "activities", "errors", "escalations", "signal-broadcast",
+      "decision-left-queued", "decision-rejections");
 
   private static final String EVENT = "pago";
 
@@ -149,6 +153,8 @@ class WorkflowTracingReplayTest {
           activities.nextProjection().effects().get(0));
       workflow.milestoneAnswered(
           new MilestoneAnswer("evt-m1", "nenhum", "applied", null, null));
+      workflow.signalBroadcast(
+          new SignalBroadcast("evt-b1", "nenhum", Map.of()));
       workflow.signal(
           new SignalInput("k-1", "evt-s1", wait.activation(), EVENT));
       StepOpened next = assertInstanceOf(StepOpened.class,
@@ -204,6 +210,8 @@ class WorkflowTracingReplayTest {
     List<String> names = spans.stream().map(SpanData::getName).toList();
     assertTrue(names.contains("StartWorkflow:RunWorkflow"), names.toString());
     assertTrue(names.contains("SignalWorkflow:milestoneAnswered"),
+        names.toString());
+    assertTrue(names.contains("SignalWorkflow:signalBroadcast"),
         names.toString());
     assertTrue(names.stream().anyMatch(n -> n.startsWith("UpdateWorkflow:")),
         names.toString());
@@ -281,6 +289,60 @@ class WorkflowTracingReplayTest {
     assertTrue(spans.stream().anyMatch(
         span -> span.getName().startsWith("StartChildWorkflow:")),
         spans.toString());
+    for (SpanData span : spans) {
+      assertEquals(root.getSpanContext().getTraceId(), span.getTraceId(),
+          span.getName());
+    }
+  }
+
+  /**
+   * NOTE: o aviso da filha é um sinal de workflow para workflow, que nenhuma
+   * outra chamada desta classe exercita.
+   */
+  @Test
+  void theEscalationOfTheChildReachesTheMotherInTheSameTrace()
+      throws TimeoutException {
+    Graph escalating = graph(
+        List.of(node("cs", NodeKind.START), task("pay"),
+            EscalationGraphs.throwing("x", NodeKind.THROW_EVENT, "limite"),
+            task("ship"), end("ce")),
+        List.of(link("cs", "pay"), link("pay", "x"), link("x", "ship"),
+            link("ship", "ce")))
+        .withDeclarations(EscalationGraphs.declarations());
+    CalledProcess called = new CalledProcess("p-pay", "Pagamento", 3);
+    Graph mother = EscalationGraphs.guarded(
+        RunGraphs.subprocess("sp", escalating).with(NodeField.CALLED, called),
+        EscalationGraphs.catching("b", "sp", "limite"));
+    int semantics = Semantics.CURRENT.number();
+    Span root = provider.get("test").spanBuilder("root").startSpan();
+
+    try (TestWorkflowEnvironment environment = traced();
+        Scope ignored = root.makeCurrent()) {
+      FakeActivities activities = started(environment, new VersionDocuments(
+          WorkflowRig.document(mother), List.of(), semantics));
+      activities.version(called.definitionId(), called.version(),
+          new VersionDocuments(WorkflowRig.document(escalating), List.of(),
+              semantics));
+      RunWorkflow run = start(environment, "r-1");
+      activities.nextProjectionOf("r-1");
+      StepOpened pay = opened(activities.nextProjectionOf("r-1.token-1"));
+      environment.getWorkflowClient()
+          .newWorkflowStub(RunWorkflow.class, "r-1.token-1")
+          .decide(InterpreterWorkflowTest.complete("e-pay",
+              pay.activation(), "pay"));
+      StepOpened recovery = opened(activities.nextProjectionOf("r-1"));
+      run.decide(InterpreterWorkflowTest.complete("e-b",
+          recovery.activation(), recovery.step()));
+      awaitEnd(environment, "r-1");
+    } finally {
+      root.end();
+    }
+
+    List<SpanData> spans = recorded.all();
+    List<SpanData> told = spans.stream().filter(span -> span.getName()
+        .equals("SignalExternalWorkflow:childEscalated")).toList();
+    assertEquals(1, told.size(), spans.toString());
+    assertTrue(told.get(0).getAttributes().isEmpty(), told.toString());
     for (SpanData span : spans) {
       assertEquals(root.getSpanContext().getTraceId(), span.getTraceId(),
           span.getName());

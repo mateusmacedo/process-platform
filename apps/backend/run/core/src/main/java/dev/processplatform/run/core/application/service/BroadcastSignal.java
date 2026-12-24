@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
@@ -42,6 +43,25 @@ public final class BroadcastSignal {
     }
   }
 
+  /**
+   * As execuções à escuta do sinal: as que o receberam e as que já tinham
+   * terminado, para quem difunde dizer a quem o sinal não chegou.
+   */
+  public record Reach(List<RunId> received, List<RunId> closed) {
+
+    public Reach {
+      received = List.copyOf(received);
+      closed = List.copyOf(closed);
+    }
+
+    public int subscribed() {
+      return received.size() + closed.size();
+    }
+  }
+
+  private record Outcome(RunId run, boolean received) {
+  }
+
   private final SignalSubscribers subscribers;
   private final SignalDelivery delivery;
 
@@ -51,8 +71,7 @@ public final class BroadcastSignal {
     this.delivery = Objects.requireNonNull(delivery, "delivery");
   }
 
-  /** Quantas execuções receberam a entrega. */
-  public Uni<Integer> execute(Command command) {
+  public Uni<Reach> execute(Command command) {
     Objects.requireNonNull(command, "command");
     SignalBroadcast broadcast = new SignalBroadcast(command.deliveryId(),
         command.signalName(), command.values());
@@ -63,11 +82,18 @@ public final class BroadcastSignal {
         .flatMap(runs -> deliverTo(runs, broadcast));
   }
 
-  private Uni<Integer> deliverTo(List<RunId> runs,
-      SignalBroadcast broadcast) {
+  private Uni<Reach> deliverTo(List<RunId> runs, SignalBroadcast broadcast) {
     return Multi.createFrom().iterable(runs).onItem()
         .transformToUni(run -> delivery.deliver(run, broadcast)
-            .replaceWith(run))
-        .merge(CONCURRENCY).collect().asList().map(List::size);
+            .map(received -> new Outcome(run, received)))
+        .merge(CONCURRENCY).collect().asList()
+        .map(BroadcastSignal::reachOf);
+  }
+
+  private static Reach reachOf(List<Outcome> outcomes) {
+    Map<Boolean, List<RunId>> runs = outcomes.stream()
+        .collect(Collectors.partitioningBy(Outcome::received,
+            Collectors.mapping(Outcome::run, Collectors.toList())));
+    return new Reach(runs.get(true), runs.get(false));
   }
 }

@@ -40,6 +40,7 @@ class InboxPollerTracingTest {
   private static final String ORIGIN = "00-" + ORIGIN_TRACE
       + "-b7ad6b7169203331-01";
   private static final String REFUSED = "evt-refused";
+  private static final String COMMAND = "run.signal-requested.v1";
 
   private final FakeSqs sqs = new FakeSqs();
   private final List<String> delivering = new CopyOnWriteArrayList<>();
@@ -48,22 +49,25 @@ class InboxPollerTracingTest {
   private InboxPoller poller;
 
   /** A rota que guarda o trace em andamento e recusa um dos eventos. */
-  private final InboxRoute route = new InboxRoute() {
+  private InboxRoute routeOf(String type) {
+    return new InboxRoute() {
 
-    @Override
-    public String type() {
-      return START;
-    }
-
-    @Override
-    public Uni<Void> deliver(InboxMessage message) {
-      delivering.add(Span.current().getSpanContext().getTraceId());
-      if (message.eventId().equals(REFUSED)) {
-        return Uni.createFrom().failure(new IllegalStateException("recusado"));
+      @Override
+      public String type() {
+        return type;
       }
-      return Uni.createFrom().voidItem();
-    }
-  };
+
+      @Override
+      public Uni<Void> deliver(InboxMessage message) {
+        delivering.add(Span.current().getSpanContext().getTraceId());
+        if (message.eventId().equals(REFUSED)) {
+          return Uni.createFrom()
+              .failure(new IllegalStateException("recusado"));
+        }
+        return Uni.createFrom().voidItem();
+      }
+    };
+  }
 
   @BeforeEach
   void startRecording() {
@@ -71,7 +75,8 @@ class InboxPollerTracingTest {
     telemetry = OpenTelemetrySdk.builder().setTracerProvider(
         SdkTracerProvider.builder().addSpanProcessor(recorded).build())
         .buildAndRegisterGlobal();
-    poller = new InboxPoller(sqs, new InboxRoutes(List.of(route)),
+    poller = new InboxPoller(sqs, new InboxRoutes(List.of(
+        routeOf(START), routeOf(COMMAND), routeOf("run.unlisted.v1"))),
         InboxSamples.reading(), MAPPER,
         new MetricLines("run-worker", Clock.systemUTC(), line -> {
         }), Clock.systemUTC());
@@ -109,6 +114,15 @@ class InboxPollerTracingTest {
     LinkData link = span.getLinks().get(0);
     assertEquals(ORIGIN_TRACE, link.getSpanContext().getTraceId());
     assertEquals(List.of(span.getTraceId()), delivering);
+  }
+
+  @Test
+  void namesTheInternalCommandsOfTheServiceAndNoOtherType() throws Exception {
+    sqs.willReceive(message("r-1", event(COMMAND, "evt-1")));
+    sqs.willReceive(message("r-2", event("run.unlisted.v1", "evt-2")));
+
+    assertEquals(List.of("process " + COMMAND, "process unknown"),
+        consumed(2).stream().map(SpanData::getName).toList());
   }
 
   @Test

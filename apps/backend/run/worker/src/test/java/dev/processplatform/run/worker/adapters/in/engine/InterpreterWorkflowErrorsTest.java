@@ -11,9 +11,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.jboss.logmanager.ExtLogRecord;
+import org.jboss.logmanager.Level;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.graph.domain.model.ActivityField;
@@ -25,9 +28,13 @@ import dev.processplatform.process.graph.domain.model.ItemDeclaration;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.Ports;
 import dev.processplatform.process.graph.domain.model.RunGraphs;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.process.graph.domain.model.SignalGraphs;
 import dev.processplatform.process.graph.domain.model.TestActivities;
+import dev.processplatform.run.core.domain.model.SignalBroadcast;
+import dev.processplatform.run.worker.CapturedLog;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ActivityStarted;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ChildClosed;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.DetailView;
@@ -315,14 +322,113 @@ class InterpreterWorkflowErrorsTest {
     }
   }
 
-  @Test
-  void anErrorEndNoBoundaryCatchesStopsInAnIncidentThatCanBeConfirmed() {
-    Graph thrown = graph(
+  /** A tarefa "t1" e o Fim "x", que lança o erro sem borda à volta. */
+  private static Graph uncaughtError() {
+    return graph(
         List.of(node("s", NodeKind.START), task("t1"),
             ErrorGraphs.throwing("x", "estoque")),
         List.of(link("s", "t1"), link("t1", "x")))
         .withDeclarations(ErrorGraphs.declarations());
-    try (WorkflowRig rig = WorkflowRig.of(thrown, Semantics.CURRENT)) {
+  }
+
+  @Test
+  void theErrorNobodyCatchesLeavesAWarningWithTheStepAndTheCode() {
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        WorkflowRig rig = WorkflowRig.of(uncaughtError(),
+            Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      workflow.decide(complete(RUN, effectOf(StepOpened.class,
+          rig.activities().nextProjection())));
+      IncidentOpened incident = effectOf(IncidentOpened.class,
+          rig.activities().nextProjection());
+
+      ExtLogRecord line = log.lineStartingWith("Erro sem captura");
+      assertEquals(Level.WARN, line.getLevel());
+      assertEquals("Erro sem captura; a etapa para num incidente run=" + RUN
+          + " ativação=" + incident.activation()
+          + " origem=unhandled-error código=" + ErrorGraphs.STOCK_CODE
+          + " erro=SemEstoque operação=" + WorkflowRig.CORRELATION,
+          line.getFormattedMessage());
+    }
+  }
+
+  private static Declarations errorsAndSignals() {
+    Declarations errors = ErrorGraphs.declarations();
+    Declarations signals = SignalGraphs.declarations();
+    List<ItemDeclaration> items = new ArrayList<>(errors.itemDefinitions());
+    items.addAll(signals.itemDefinitions());
+    return new Declarations(items, errors.errors(), List.of(), List.of(),
+        signals.signals());
+  }
+
+  /**
+   * Dois caminhos que o mesmo sinal solta: o do subprocesso "sp" chega ao erro
+   * "x", e o de fora, um evento depois, ao erro "y", que encerra tudo.
+   */
+  private static Graph twoErrorsInOneStep() {
+    Graph inner = graph(
+        List.of(node("is", NodeKind.START),
+            SignalGraphs.waiting("w1", "parada"),
+            ErrorGraphs.throwing("x", "estoque")),
+        List.of(link("is", "w1"), link("w1", Ports.RECEIVED, "x")));
+    return SignalGraphs.parallel(
+        List.of(RunGraphs.subprocess("sp", inner)),
+        List.of(SignalGraphs.waiting("w2", "parada"),
+            SignalGraphs.throwing("z", NodeKind.THROW_EVENT, "fechado"),
+            ErrorGraphs.throwing("y", "credito")))
+        .withDeclarations(errorsAndSignals());
+  }
+
+  @Test
+  void theErrorOfAStepAnotherErrorAlreadyEndedLeavesALineAndNoIncident() {
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        WorkflowRig rig = WorkflowRig.of(twoErrorsInOneStep(),
+            Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      rig.activities().nextProjection();
+      workflow.signalBroadcast(
+          new SignalBroadcast("d-1", SignalGraphs.STOP, Map.of()));
+      Projection failed = rig.activities().nextProjection();
+
+      assertEquals(List.of("y"),
+          failed.effects().stream().filter(IncidentOpened.class::isInstance)
+              .map(IncidentOpened.class::cast).map(IncidentOpened::step)
+              .toList());
+      assertEquals(
+          List.of("Erro sem captura numa etapa que já saiu; nada muda run="
+              + RUN + " etapa=sp/x código=" + ErrorGraphs.STOCK_CODE
+              + " operação=" + WorkflowRig.CORRELATION),
+          log.messagesStartingWith("Erro sem captura numa etapa"));
+    }
+  }
+
+  @Test
+  void theUncertainEffectRegisteredAsFailureLeavesAWarning() {
+    FakeActivityWorker worker = new FakeActivityWorker();
+    worker.loseTheAnswer(LOST);
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        WorkflowRig rig = rigOf(
+            requesting(TestActivities.request("registrar")), worker)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      rig.activities().nextProjection();
+      rig.activities().nextProjection();
+      workflow.resolveIncident(resolution("d-fail", "incident-1", "token-1",
+          ResolutionInput.FAIL));
+      rig.activities().nextProjection();
+
+      ExtLogRecord line = log.lineStartingWith("Efeito incerto registrado");
+      assertEquals(Level.WARN, line.getLevel());
+      assertEquals("Efeito incerto registrado como falha; a etapa para num"
+          + " incidente run=" + RUN + " ativação=token-1"
+          + " origem=activity-failed código=effect_uncertain operação="
+          + WorkflowRig.CORRELATION, line.getFormattedMessage());
+    }
+  }
+
+  @Test
+  void anErrorEndNoBoundaryCatchesStopsInAnIncidentThatCanBeConfirmed() {
+    try (WorkflowRig rig = WorkflowRig.of(uncaughtError(),
+        Semantics.CURRENT)) {
       RunWorkflow workflow = rig.start(RUN, List.of());
       StepOpened t1 = effectOf(StepOpened.class,
           rig.activities().nextProjection());
