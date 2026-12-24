@@ -9,6 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import dev.processplatform.process.graph.domain.model.CalendarText;
 import dev.processplatform.process.graph.domain.model.Duration;
+import dev.processplatform.process.graph.domain.model.RunEffect;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
@@ -108,14 +109,42 @@ final class EffectViews {
   /**
    * O incidente da atividade que falhou ou ficou com o efeito incerto
    * (ADR 0044), na ativação dela, com um campo por propriedade da saída para
-   * o {@code confirm} e o motivo do worker.
+   * o {@code confirm} e o motivo do worker; {@code acceptsFailure} oferece o
+   * registro do efeito incerto como falha.
    */
   static EffectView.IncidentOpened activityIncident(RunOpenStep open,
-      String incident, Incident.Cause cause, Incident.Detail detail) {
+      String incident, Incident.Cause cause, Incident.Detail detail,
+      boolean acceptsFailure) {
     return new EffectView.IncidentOpened(open.token(), incident, open.step(),
         nameOr(open.name(), open.step()), cause.value(), null, formOf(open),
-        new EffectView.DetailView(detail.code().orElse(null),
-            detail.message()));
+        new EffectView.DetailView(detail.code().orElse(null), detail.message()),
+        acceptsFailure);
+  }
+
+  /**
+   * O incidente do erro sem captura, na ficha parada onde ele saiu: não há
+   * etapa para preencher, só confirmar o fim do caminho.
+   */
+  static EffectView.IncidentOpened unhandledErrorIncident(RunOpenStep failed,
+      String incident, RunEffect.ErrorUnresolved error) {
+    String message = "O erro \"" + error.errorName()
+        + "\" não foi capturado.";
+    return new EffectView.IncidentOpened(failed.token(), incident,
+        failed.step(), nameOr(failed.name(), failed.step()),
+        Incident.Cause.UNHANDLED_ERROR.value(), null, null,
+        new EffectView.DetailView(error.errorCode(), message));
+  }
+
+  static EffectView.ErrorThrown errorThrown(RunEffect.ErrorThrown thrown) {
+    return new EffectView.ErrorThrown(thrown.step(),
+        nameOr(thrown.name(), thrown.step()), thrown.errorCode(),
+        thrown.errorName(), thrown.origin().name().toLowerCase(Locale.ROOT));
+  }
+
+  static EffectView.ErrorCaught errorCaught(RunEffect.ErrorCaught caught) {
+    return new EffectView.ErrorCaught(caught.step(),
+        nameOr(caught.name(), caught.step()), caught.exception(),
+        nameOr(caught.exceptionName(), caught.exception()), caught.errorCode());
   }
 
   /**

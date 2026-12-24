@@ -42,22 +42,29 @@ final class Incidents {
    * por vaga vencida, a espera estacionada do marco.
    */
   private record OpenIncident(String id, Incident.Cause cause,
-      RunOpenStep step, Parked parked) {
+      RunOpenStep step, Parked parked, boolean acceptsFailure) {
   }
 
   /** Abre o incidente na etapa aberta e devolve o id dele. */
   String openOnStep(Incident.Cause cause, RunOpenStep step) {
-    return add(cause, step, null);
+    return add(cause, step, null, false);
+  }
+
+  /** Como o anterior, com a resolução {@code fail} quando ela é oferecida. */
+  String openOnStep(Incident.Cause cause, RunOpenStep step,
+      boolean acceptsFailure) {
+    return add(cause, step, null, acceptsFailure);
   }
 
   /** Abre o incidente da espera por vaga vencida e devolve o id dele. */
   String openOnMilestone(Parked stopped) {
-    return add(Incident.Cause.CAPACITY_EXPIRED, null, stopped);
+    return add(Incident.Cause.CAPACITY_EXPIRED, null, stopped, false);
   }
 
-  private String add(Incident.Cause cause, RunOpenStep step, Parked parked) {
+  private String add(Incident.Cause cause, RunOpenStep step, Parked parked,
+      boolean acceptsFailure) {
     String id = INCIDENT_PREFIX + (++count);
-    open.put(id, new OpenIncident(id, cause, step, parked));
+    open.put(id, new OpenIncident(id, cause, step, parked, acceptsFailure));
     return id;
   }
 
@@ -78,12 +85,21 @@ final class Incidents {
 
   /** A origem do incidente aberto aceita o tipo da resolução (ADR 0043). */
   boolean allows(String id, String kind) {
-    for (ResolutionKind allowed : open.get(id).cause().allowed()) {
+    OpenIncident incident = open.get(id);
+    if (ResolutionInput.FAIL.equals(kind)) {
+      return incident.acceptsFailure();
+    }
+    for (ResolutionKind allowed : incident.cause().allowed()) {
       if (allowed.value().equals(kind)) {
         return true;
       }
     }
     return false;
+  }
+
+  /** A origem do incidente aberto. */
+  Incident.Cause causeOf(String id) {
+    return open.get(id).cause();
   }
 
   /**
@@ -220,7 +236,15 @@ final class Incidents {
                   resolution.note())
               : new RunEvent.Complete(step.step(), step.token(), values,
                   resolution.note());
+      case ResolutionInput.FAIL -> failureOf(step);
       default -> new RunEvent.Reopen(step.step(), step.token());
     };
+  }
+
+  private static RunEvent failureOf(RunOpenStep step) {
+    Incident.Detail detail = ActivityFailures.registeredAsFailure();
+    return new RunEvent.ActivityFailed(step.step(), step.token(),
+        ActivityFailures.errorCodeOf(detail),
+        ActivityFailures.errorValues(detail));
   }
 }

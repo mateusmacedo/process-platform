@@ -116,13 +116,25 @@ final class EffectTranslation {
             step, stepName,
             byValue(InterpreterEffect.StepWithdrawn.Reason.values(),
                 InterpreterEffect.StepWithdrawn.Reason::value, reason));
-      case EffectView.IncidentOpened(var activation, var incident, var step, var stepName, var cause, var milestone, var form, var detail) ->
+      case EffectView.IncidentOpened(var activation, var incident, var step, var stepName, var cause, var milestone, var form, var detail, var acceptsFailure) ->
         new InterpreterEffect.IncidentOpened(new IncidentId(incident),
             new ActivationId(activation), step, stepName,
             byValue(Incident.Cause.values(), Incident.Cause::value, cause),
             Optional.ofNullable(milestone),
             Optional.ofNullable(form).map(EffectTranslation::formOf),
-            Optional.ofNullable(detail).map(EffectTranslation::detailOf));
+            Optional.ofNullable(detail).map(EffectTranslation::detailOf),
+            acceptsFailure);
+      case EffectView.ErrorThrown(var step, var stepName, var errorCode, var errorName, var origin) ->
+        new InterpreterEffect.ErrorThrown(step, stepName,
+            Optional.ofNullable(errorCode), errorName,
+            byValue(InterpreterEffect.ErrorOrigin.values(),
+                InterpreterEffect.ErrorOrigin::value, origin));
+      case EffectView.ErrorCaught(var step, var stepName, var exception, var exceptionName, var errorCode) ->
+        new InterpreterEffect.ErrorCaught(step, stepName, exception,
+            exceptionName, Optional.ofNullable(errorCode));
+      case EffectView.ErrorPropagated(var errorCode, var errorName) ->
+        new InterpreterEffect.ErrorPropagated(
+            Optional.ofNullable(errorCode), errorName);
       case EffectView.IncidentResolved(var activation, var incident, var kind) ->
         new InterpreterEffect.IncidentResolved(new IncidentId(incident),
             new ActivationId(activation),

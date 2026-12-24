@@ -53,6 +53,12 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
         name = "compensation-started"),
     @JsonSubTypes.Type(value = EffectView.CompensationCompleted.class,
         name = "compensation-completed"),
+    @JsonSubTypes.Type(value = EffectView.ErrorThrown.class,
+        name = "error-thrown"),
+    @JsonSubTypes.Type(value = EffectView.ErrorCaught.class,
+        name = "error-caught"),
+    @JsonSubTypes.Type(value = EffectView.ErrorPropagated.class,
+        name = "error-propagated"),
     @JsonSubTypes.Type(value = EffectView.Finished.class, name = "finished")})
 public sealed interface EffectView {
 
@@ -129,20 +135,55 @@ public sealed interface EffectView {
    * vencida ({@code task-expired}), com o formulário dela, a espera por
    * vaga vencida ({@code capacity-expired}), com o marco, a execução filha
    * que falhou ou foi cancelada ({@code child-failed}), com um campo por
-   * saída do subprocesso, ou a atividade do worker que falhou
+   * saída do subprocesso, a atividade do worker que falhou
    * ({@code activity-failed}) ou ficou com o efeito incerto
    * ({@code uncertain-effect}, ADR 0044), com um campo por propriedade da
-   * saída e o motivo do worker; o que não se aplica falta ({@code null}).
+   * saída e o motivo do worker, ou o erro sem captura
+   * ({@code unhandled-error}), sem formulário; o que não se aplica falta
+   * ({@code null}). {@code acceptsFailure} diz que o efeito incerto pode ser
+   * registrado como falha.
    *
    * <p>
-   * WHY: sem o motivo, {@code detail} sai do JSON, e a projeção dos
-   * incidentes das outras origens fica igual à dos históricos gravados.
+   * WHY: sem o motivo e sem a falha aceita, os campos saem do JSON, e a
+   * projeção dos incidentes já gravados nos históricos fica igual.
    */
   record IncidentOpened(String activation, String incident, String step,
       String stepName, String cause, String milestone, FormView form,
-      @JsonInclude(JsonInclude.Include.NON_NULL) DetailView detail)
+      @JsonInclude(JsonInclude.Include.NON_NULL) DetailView detail,
+      @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean acceptsFailure)
       implements
         EffectView {
+
+    /** O incidente que não aceita ser registrado como falha. */
+    IncidentOpened(String activation, String incident, String step,
+        String stepName, String cause, String milestone, FormView form,
+        DetailView detail) {
+      this(activation, incident, step, stepName, cause, milestone, form,
+          detail, false);
+    }
+  }
+
+  /**
+   * A etapa lançou o erro do processo ou o recebeu da filha, com a origem
+   * ({@code event}, {@code activity} ou {@code child}).
+   */
+  record ErrorThrown(String step, String stepName,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String errorCode,
+      String errorName, String origin) implements EffectView {
+  }
+
+  /** A exceção de erro da borda da etapa capturou o erro lançado. */
+  record ErrorCaught(String step, String stepName, String exception,
+      String exceptionName,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String errorCode)
+      implements
+        EffectView {
+  }
+
+  /** O erro sem captura na filha, que sobe para quem a chamou. */
+  record ErrorPropagated(
+      @JsonInclude(JsonInclude.Include.NON_NULL) String errorCode,
+      String errorName) implements EffectView {
   }
 
   /**

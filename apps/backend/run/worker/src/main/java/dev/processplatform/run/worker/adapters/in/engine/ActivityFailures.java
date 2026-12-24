@@ -1,6 +1,7 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
@@ -19,7 +20,9 @@ import io.temporal.failure.TimeoutFailure;
  * abre {@code uncertain-effect}, com a mensagem. A atividade que nem sai do
  * workflow (fora do catálogo, entrada que não se calcula, conexão que não
  * existe mais) e a saída que o formulário do resultado recusa também abrem
- * {@code activity-failed}, com o código próprio.
+ * {@code activity-failed}, com o código próprio. Nas versões com eventos de
+ * erro, o {@code activity-failed} vira antes um erro do processo, que a borda
+ * pode capturar.
  *
  * <p>
  * WHY: o prazo estourado na última tentativa e a falha de outro tipo (o
@@ -38,6 +41,9 @@ final class ActivityFailures {
   static final String UNKNOWN_ACTIVITY = "unknown_activity";
   static final String INVALID_INPUT = "invalid_input";
   static final String CONNECTION_NOT_FOUND = "connection_not_found";
+  static final String EFFECT_UNCERTAIN = "effect_uncertain";
+  static final String EFFECT_UNCERTAIN_MESSAGE = "O efeito da atividade ficou"
+      + " incerto e foi registrado como falha.";
   static final String TIMEOUT_MESSAGE = "A atividade passou do prazo sem"
       + " resposta; o efeito pode ter acontecido.";
   static final String INTERNAL_MESSAGE = "A atividade falhou sem um motivo"
@@ -78,6 +84,22 @@ final class ActivityFailures {
     return new Incident.Detail(Optional.of(INVALID_OUTPUT),
         "O resultado da atividade não serve aos campos do resultado: "
             + refusal);
+  }
+
+  /** O efeito incerto que uma pessoa registrou como falha. */
+  static Incident.Detail registeredAsFailure() {
+    return new Incident.Detail(Optional.of(EFFECT_UNCERTAIN),
+        EFFECT_UNCERTAIN_MESSAGE);
+  }
+
+  /** O código do erro que a falha da atividade lança no processo. */
+  static String errorCodeOf(Incident.Detail detail) {
+    return detail.code().orElse(INTERNAL);
+  }
+
+  /** A carga do erro da atividade: o código e a mensagem da falha. */
+  static Map<String, Object> errorValues(Incident.Detail detail) {
+    return Map.of("code", errorCodeOf(detail), "message", detail.message());
   }
 
   /** A origem do incidente que a falha do Temporal abre. */
