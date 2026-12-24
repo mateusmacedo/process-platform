@@ -23,9 +23,9 @@ Toda citação (arquivo, linha e trecho) foi conferida por script contra o arqui
 
 As listas duplicam alguns requisitos de propósito: as tabelas de conformidade do capítulo 2 (faixa 01) repetem elementos e atributos que os capítulos seguintes detalham.
 
-## O que fica fora do git
+## Material com todas as citações
 
-Os arquivos com todas as citações (o mapa, os requisitos e a matriz, em JSON) e o texto extraído da especificação ficam na pasta `tmp/bpmn-13/` do checkout principal, que o git ignora.
+Os arquivos com todas as citações (o mapa, os requisitos e a matriz) estão em [13-levantamento/](../13-levantamento/README.md), com o programa que as confere.
 
 ## Perguntas em aberto
 
