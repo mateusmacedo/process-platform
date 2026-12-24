@@ -8,6 +8,13 @@ import { main, resolveCreation, validateIssue } from './issue-create.mjs';
 const SCRIPT = fileURLToPath(new URL('./issue-create.mjs', import.meta.url));
 const BODY =
   '## Contexto\n\nx\n\n## Escopo\n\ny\n\n## Critérios de aceite\n\nz\n';
+const DELIVERY = '01 Quadro e cartões';
+const NEXT_DELIVERY = '02 Modelagem e publicação';
+const THEME = 'Processo e ferramentas';
+
+function milestone(id, title, openIssues = 0) {
+  return { id, title, issues: { totalCount: openIssues } };
+}
 
 const IDS = {
   viewer: { id: 'U_me' },
@@ -20,9 +27,23 @@ const IDS = {
         { id: 'L_area', name: 'area:tooling' },
       ],
     },
-    milestones: { nodes: [{ id: 'M_01', title: '01 Quadro e cartões' }] },
+    milestones: { nodes: [milestone('M_01', DELIVERY)] },
   },
   user: { projectV2: { id: 'P_6' } },
+};
+
+const ROADMAP_IDS = {
+  ...IDS,
+  repository: {
+    ...IDS.repository,
+    milestones: {
+      nodes: [
+        milestone('M_01', DELIVERY, 3),
+        milestone('M_02', NEXT_DELIVERY),
+        milestone('M_theme', THEME, 5),
+      ],
+    },
+  },
 };
 
 const ARGS = [
@@ -47,6 +68,10 @@ function fakeDeps(overrides = {}) {
   const github = {
     creationIds: vi.fn(() => IDS),
     issueNodeId: vi.fn((number) => `I_${number}`),
+    readIssue: vi.fn((number) => ({
+      id: `I_${number}`,
+      milestone: { title: DELIVERY },
+    })),
     createIssue: vi.fn(() => ({
       id: 'I_new',
       number: 30,
@@ -245,6 +270,84 @@ describe('main', () => {
     );
     expect(main(['--desconhecida'], deps)).toBe(2);
     expect(output.error[0]).toContain('--desconhecida');
+  });
+});
+
+describe('main: uma entrega por vez e a milestone da issue mãe', () => {
+  const inMilestone = (title, ...extra) => [
+    ...ARGS.map((arg) => (arg === DELIVERY ? title : arg)),
+    ...extra,
+  ];
+  const roadmapDeps = (overrides) =>
+    fakeDeps({ creationIds: vi.fn(() => ROADMAP_IDS), ...overrides });
+
+  it.each([[[]], [['--dry-run']]])(
+    'recusa a entrega nova enquanto outra tem issue aberta (%j)',
+    (mode) => {
+      const { deps, github, output } = roadmapDeps();
+      expect(main(inMilestone(NEXT_DELIVERY, ...mode), deps)).toBe(2);
+      expect(output.error[0]).toContain(
+        `a entrega "${DELIVERY}" ainda tem issue aberta`,
+      );
+      expect(output.error[0]).toContain(`use --milestone "${DELIVERY}"`);
+      expect(github.createIssue).not.toHaveBeenCalled();
+      expect(output.log).toEqual([]);
+    },
+  );
+
+  it('aceita a issue na única entrega com issue aberta', () => {
+    const { deps, github } = roadmapDeps();
+    expect(main(inMilestone(DELIVERY), deps)).toBe(0);
+    expect(github.createIssue).toHaveBeenCalledWith(
+      expect.objectContaining({ milestoneId: 'M_01' }),
+    );
+  });
+
+  it('libera a milestone de tema com uma entrega aberta', () => {
+    const { deps, github } = roadmapDeps();
+    expect(main(inMilestone(THEME), deps)).toBe(0);
+    expect(github.createIssue).toHaveBeenCalledWith(
+      expect.objectContaining({ milestoneId: 'M_theme' }),
+    );
+  });
+
+  it('aceita a sub-issue na mesma milestone da mãe', () => {
+    const { deps, github } = roadmapDeps();
+    expect(main(inMilestone(DELIVERY, '--parent', '3'), deps)).toBe(0);
+    expect(github.readIssue).toHaveBeenCalledWith(3);
+    expect(github.createIssue).toHaveBeenCalledWith(
+      expect.objectContaining({ milestoneId: 'M_01', parentIssueId: 'I_3' }),
+    );
+  });
+
+  it.each([[[]], [['--dry-run']]])(
+    'recusa a sub-issue em milestone diferente da mãe (%j)',
+    (mode) => {
+      const { deps, github, output } = roadmapDeps();
+      expect(main(inMilestone(THEME, '--parent', '3', ...mode), deps)).toBe(2);
+      expect(output.error[0]).toContain(
+        `a #3 está em "${DELIVERY}", e não em "${THEME}"`,
+      );
+      expect(output.error[0]).toContain('ou tire o --parent');
+      expect(github.createIssue).not.toHaveBeenCalled();
+      expect(output.log).toEqual([]);
+    },
+  );
+
+  it('recusa a sub-issue cuja mãe não tem milestone', () => {
+    const { deps, github, output } = roadmapDeps({
+      readIssue: vi.fn(() => ({ id: 'I_3', milestone: null })),
+    });
+    expect(main(inMilestone(THEME, '--parent', '3'), deps)).toBe(2);
+    expect(output.error[0]).toContain('a issue mãe #3 não tem milestone');
+    expect(github.createIssue).not.toHaveBeenCalled();
+  });
+
+  it('acusa juntas a parte em entrega própria e a milestone da mãe', () => {
+    const { deps, output } = roadmapDeps();
+    expect(main(inMilestone(NEXT_DELIVERY, '--parent', '3'), deps)).toBe(2);
+    expect(output.error[0]).toContain('ainda tem issue aberta');
+    expect(output.error[0]).toContain('a sub-issue fica na milestone');
   });
 });
 

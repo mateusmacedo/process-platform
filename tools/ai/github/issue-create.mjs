@@ -28,6 +28,10 @@ const OPTIONS = {
   help: { type: 'boolean', default: false },
 };
 
+// WHY: uma entrega por vez (rule `scope-confirmation`); a milestone de entrega
+// começa com o número `NN` e um espaço, e a de tema não tem número.
+const DELIVERY_MILESTONE = /^\d{2} /;
+
 export const USAGE = String.raw`Uso: node tools/ai/github/issue-create.mjs \
   --title "<título>" --body-file <arquivo.md> --type <label de tipo> \
   --area <area:...> [--area <area:...>] --milestone "<NN Nome ou tema>" \
@@ -38,7 +42,9 @@ Cria a issue em ${REPO} com tudo o que a rule github-tracking exige, numa
 operação só: responsável (você), label de tipo, labels de área, issue type
 (Feature, Bug ou Task, pela label de tipo), milestone, issue mãe e item no
 Project ${PROJECT.number}; depois preenche Status, Priority e Estimate e liga as
-dependências ("bloqueada por"). Recusa, sem criar nada, quando falta campo.
+dependências ("bloqueada por"). Recusa, sem criar nada, quando falta campo,
+quando a sub-issue não está na milestone da issue mãe e quando a milestone é de
+entrega (\`NN Nome\`) e outra entrega ainda tem issue aberta.
 
 O corpo precisa das seções "## Contexto", "## Escopo" e "## Critérios de aceite".
 Labels de tipo: ${TYPE_LABELS.join(', ')}.
@@ -133,6 +139,34 @@ function labelIds(labels, names, problems) {
   });
 }
 
+function otherDeliveryProblems(milestones, title) {
+  if (!DELIVERY_MILESTONE.test(title)) return [];
+  return milestones
+    .filter(
+      (milestone) =>
+        milestone.title !== title &&
+        DELIVERY_MILESTONE.test(milestone.title) &&
+        milestone.issues.totalCount > 0,
+    )
+    .map(
+      ({ title: open }) =>
+        `a entrega "${open}" ainda tem issue aberta, e é uma entrega por vez: use --milestone "${open}" (a parte do recurso é sub-issue da issue da entrega, com --parent) ou conclua essa entrega antes de abrir "${title}"`,
+    );
+}
+
+function parentProblems(parent, values) {
+  const inherited = parent.milestone?.title;
+  if (inherited === values.milestone) return [];
+  if (!inherited) {
+    return [
+      `a issue mãe #${values.parent} não tem milestone: ponha nela a milestone da entrega antes de criar a sub-issue`,
+    ];
+  }
+  return [
+    `a sub-issue fica na milestone da issue mãe: a #${values.parent} está em "${inherited}", e não em "${values.milestone}"; use --milestone "${inherited}" ou tire o --parent`,
+  ];
+}
+
 /**
  * Traduz os nomes do pedido nos IDs que o `createIssue` do GraphQL espera.
  */
@@ -152,6 +186,9 @@ export function resolveCreation(ids, values) {
       `a milestone "${values.milestone}" não existe ou está fechada`,
     );
   }
+  problems.push(
+    ...otherDeliveryProblems(repository.milestones.nodes, values.milestone),
+  );
   const projectId = ids.user?.projectV2?.id;
   if (!projectId)
     problems.push(`o Project ${PROJECT.number} não foi encontrado`);
@@ -199,15 +236,18 @@ function finishIssue(github, issue, plan) {
   }
 }
 
+function linkParent(values, github, resolved) {
+  if (!values.parent) return;
+  const parent = github.readIssue(Number(values.parent));
+  resolved.problems.push(...parentProblems(parent, values));
+  resolved.input.parentIssueId = parent.id;
+}
+
 function prepare(values, deps) {
   const ids = deps.github.creationIds();
   const resolved = resolveCreation(ids, values);
+  linkParent(values, deps.github, resolved);
   if (resolved.problems.length > 0) return resolved;
-  if (values.parent) {
-    resolved.input.parentIssueId = deps.github.issueNodeId(
-      Number(values.parent),
-    );
-  }
   resolved.blockingIds = (values['blocked-by'] ?? []).map((number) =>
     deps.github.issueNodeId(Number(number)),
   );
