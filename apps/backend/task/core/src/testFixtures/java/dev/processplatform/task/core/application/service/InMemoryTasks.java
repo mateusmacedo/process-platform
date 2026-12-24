@@ -305,7 +305,8 @@ public class InMemoryTasks implements Tasks {
         task.step(), task.stepName(), task.form(), task.state(),
         task.runPause(), task.decided(), task.openedAt(),
         task.revision().next(), task.rejection(), task.assignee(),
-        task.claim(), task.dueAt(), task.successor(), task.handedOver());
+        task.claim(), task.dueAt(), task.successor(), task.handedOver(),
+        task.priority());
   }
 
   private void requireUnchanged(WorkspaceId workspace, RunStatus read) {
