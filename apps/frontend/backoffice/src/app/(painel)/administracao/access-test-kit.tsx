@@ -6,6 +6,7 @@ import type { AccessApi } from '@/shared/api/access-api';
 import type {
   Me,
   WorkspaceDetails,
+  WorkspaceGroup,
   WorkspaceSummary,
 } from '@/shared/api/access-contract';
 import { type ApiResult, failed, succeeded } from '@/shared/api/api-result';
@@ -27,6 +28,7 @@ export const LEGAL_DETAILS: WorkspaceDetails = {
       permissions: ['members:manage', 'roles:manage'],
     },
   ],
+  groups: [],
   members: [
     {
       personId: 'p-ana',
@@ -34,6 +36,8 @@ export const LEGAL_DETAILS: WorkspaceDetails = {
       email: 'ana@example.com',
       roles: ['r-admin'],
       status: 'active',
+      groups: [],
+      attributes: {},
     },
     {
       personId: 'p-bia',
@@ -41,6 +45,61 @@ export const LEGAL_DETAILS: WorkspaceDetails = {
       email: 'bia@example.com',
       roles: ['r-reader'],
       status: 'active',
+      groups: [],
+      attributes: {},
+    },
+  ],
+};
+
+export const TAX_GROUP: WorkspaceGroup = {
+  id: 'g-tax',
+  kind: 'group',
+  name: 'Fiscal',
+  members: ['p-ana'],
+};
+
+export const SOUTH_UNIT: WorkspaceGroup = {
+  id: 'u-south',
+  kind: 'unit',
+  name: 'Sul',
+  members: [],
+};
+
+/** O espaço visto por quem administra o diretório: dois grupos, uma unidade, nenhum cargo e a Ana com um atributo. */
+export const DIRECTORY_DETAILS: WorkspaceDetails = {
+  ...LEGAL_DETAILS,
+  permissions: ['members:manage', 'roles:manage', 'workspace:manage'],
+  groups: [
+    TAX_GROUP,
+    SOUTH_UNIT,
+    {
+      id: 'g-buy',
+      kind: 'group',
+      name: 'Compras',
+      members: ['p-bia', 'p-ana'],
+    },
+  ],
+  members: [
+    {
+      personId: 'p-ana',
+      name: 'Ana',
+      email: 'ana@example.com',
+      roles: ['r-admin'],
+      status: 'active',
+      groups: [
+        { kind: 'group', id: 'g-tax' },
+        { kind: 'group', id: 'g-buy' },
+      ],
+      attributes: { regiao: 'Sul' },
+    },
+    {
+      personId: 'p-bia',
+      name: '',
+      email: 'bia@example.com',
+      roles: ['r-reader'],
+      status: 'pending',
+      groups: [{ kind: 'group', id: 'g-buy' }],
+      attributes: {},
     },
   ],
 };
@@ -116,6 +175,8 @@ export function fakeAccessApi(overrides: Partial<AccessApi> = {}): AccessApi {
           email: '',
           roles,
           status: 'active' as const,
+          groups: [],
+          attributes: {},
         }),
       ),
     ),
@@ -128,6 +189,30 @@ export function fakeAccessApi(overrides: Partial<AccessApi> = {}): AccessApi {
           email,
           roles: [roleId],
           status: 'pending' as const,
+          groups: [],
+          attributes: {},
+        }),
+      ),
+    ),
+    createGroup: vi.fn(({ kind, group }) =>
+      Promise.resolve(succeeded({ id: 'g-new', kind, ...group })),
+    ),
+    updateGroup: vi.fn(({ groupId, group }) =>
+      Promise.resolve(
+        succeeded({ id: groupId, kind: 'group' as const, ...group }),
+      ),
+    ),
+    deleteGroup: vi.fn(() => Promise.resolve(succeeded(undefined))),
+    changeMemberAttributes: vi.fn(({ personId, attributes }) =>
+      Promise.resolve(
+        succeeded({
+          personId,
+          name: '',
+          email: '',
+          roles: [],
+          status: 'active' as const,
+          groups: [],
+          attributes,
         }),
       ),
     ),

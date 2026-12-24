@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { defaultAccessApi } from '../../access-api-default';
 import { useAccessLoad } from '../../use-access-load';
+import { DirectoryPanel } from './directory-panel';
 import { MembersPanel } from './members-panel';
 import { RolesPanel } from './roles-panel';
 import { WorkspaceDelete } from './workspace-delete';
@@ -19,14 +20,15 @@ export interface WorkspaceScreenProps {
   readonly api?: AccessApi;
 }
 
-type Tab = 'members' | 'roles';
+type Tab = 'members' | 'roles' | 'directory';
 
 const TAB_LABELS: Readonly<Record<Tab, string>> = {
   members: 'Membros',
   roles: 'Papéis',
+  directory: 'Diretório',
 };
 
-const TABS: readonly Tab[] = ['members', 'roles'];
+const TABS: readonly Tab[] = ['members', 'roles', 'directory'];
 
 /** O endereço da página de um espaço; o `id` vai na query. */
 export function workspaceHref(workspaceId: string): string {
@@ -37,7 +39,7 @@ function useWorkspaceId(): string {
   return useSearchParams().get('id') ?? '';
 }
 
-/** Um espaço de trabalho: quem participa, com quais papéis, e o que cada papel permite. */
+/** Um espaço de trabalho: quem participa, com quais papéis, o que cada papel permite e o diretório de quem responde. */
 export function WorkspaceScreen({
   api = defaultAccessApi,
 }: Readonly<WorkspaceScreenProps>) {
@@ -147,22 +149,57 @@ function WorkspaceTabs({
         ))}
       </div>
       <div aria-labelledby={tabId(tab)} id={panelId(tab)} role="tabpanel">
-        {tab === 'members' ? (
-          <MembersPanel
-            api={api}
-            canManage={can('members:manage')}
-            onChanged={onChanged}
-            workspace={workspace}
-          />
-        ) : (
-          <RolesPanel
-            api={api}
-            canManage={can('roles:manage')}
-            onChanged={onChanged}
-            workspace={workspace}
-          />
-        )}
+        <TabContent
+          api={api}
+          can={can}
+          onChanged={onChanged}
+          tab={tab}
+          workspace={workspace}
+        />
       </div>
     </>
+  );
+}
+
+interface TabContentProps extends WorkspaceTabsProps {
+  readonly tab: Tab;
+  readonly can: (permission: string) => boolean;
+}
+
+function TabContent({
+  api,
+  can,
+  onChanged,
+  tab,
+  workspace,
+}: Readonly<TabContentProps>) {
+  if (tab === 'roles') {
+    return (
+      <RolesPanel
+        api={api}
+        canManage={can('roles:manage')}
+        onChanged={onChanged}
+        workspace={workspace}
+      />
+    );
+  }
+  if (tab === 'directory') {
+    return (
+      <DirectoryPanel
+        api={api}
+        canManage={can('workspace:manage')}
+        onChanged={onChanged}
+        workspace={workspace}
+      />
+    );
+  }
+  return (
+    <MembersPanel
+      api={api}
+      canManage={can('members:manage')}
+      canManageAttributes={can('workspace:manage')}
+      onChanged={onChanged}
+      workspace={workspace}
+    />
   );
 }

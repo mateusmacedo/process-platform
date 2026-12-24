@@ -1,6 +1,7 @@
 import {
   displayNameOf,
   listOf,
+  toGroup,
   toMember,
   toPeoplePage,
   toPerson,
@@ -22,14 +23,28 @@ describe('contrato do access', () => {
     expect(toRole(value)).toBeNull();
   });
 
-  it('lê o membro sem nome nem e-mail como textos vazios', () => {
+  it('lê o membro sem nome, e-mail, agrupamentos nem atributos como vazios', () => {
     expect(toMember({ personId: 'p-1', roles: ['r-1'] })).toEqual({
       personId: 'p-1',
       name: '',
       email: '',
       roles: ['r-1'],
       status: 'active',
+      groups: [],
+      attributes: {},
     });
+  });
+
+  it('lê os agrupamentos e os atributos do membro', () => {
+    const member = toMember({
+      personId: 'p-1',
+      roles: [],
+      groups: [{ kind: 'unit', id: 'u-1' }],
+      attributes: { regiao: 'Sul' },
+    });
+
+    expect(member?.groups).toEqual([{ kind: 'unit', id: 'u-1' }]);
+    expect(member?.attributes).toEqual({ regiao: 'Sul' });
   });
 
   it('lê o estado do membro, e vale como ativo quando o estado falta ou é desconhecido', () => {
@@ -43,8 +58,42 @@ describe('contrato do access', () => {
   it.each([
     ['sem personId', { roles: [] }],
     ['sem papéis', { personId: 'p-1' }],
+    [
+      'com agrupamento sem id',
+      { personId: 'p-1', roles: [], groups: [{ kind: 'group' }] },
+    ],
+    [
+      'com atributos que não são objeto',
+      { personId: 'p-1', roles: [], attributes: 'regiao' },
+    ],
+    [
+      'com atributo que não é texto',
+      { personId: 'p-1', roles: [], attributes: { regiao: 1 } },
+    ],
   ])('recusa o membro %s', (_caso, value) => {
     expect(toMember(value)).toBeNull();
+  });
+
+  it.each(['group', 'position', 'unit'])('lê o agrupamento %s', (kind) => {
+    const group = { id: 'g-1', kind, name: 'Fiscal', members: ['p-1'] };
+
+    expect(toGroup(group)).toEqual(group);
+  });
+
+  it.each([
+    ['que não é objeto', 'g-1'],
+    ['sem id', { kind: 'group', name: 'Fiscal', members: [] }],
+    [
+      'de tipo desconhecido',
+      { id: 'g-1', kind: 'team', name: 'Fiscal', members: [] },
+    ],
+    ['sem nome', { id: 'g-1', kind: 'group', members: [] }],
+    [
+      'com pessoa que não é texto',
+      { id: 'g-1', kind: 'group', name: 'Fiscal', members: [1] },
+    ],
+  ])('recusa o agrupamento %s', (_caso, value) => {
+    expect(toGroup(value)).toBeNull();
   });
 
   it('lê a pessoa e recusa a que não tem id', () => {
@@ -73,10 +122,26 @@ describe('contrato do access', () => {
   it.each([
     ['com papel fora do formato', { roles: [{}], members: [] }],
     ['com membro fora do formato', { roles: [], members: [{}] }],
+    [
+      'com agrupamento fora do formato',
+      { roles: [], members: [], groups: [{}] },
+    ],
   ])('recusa os detalhes do espaço %s', (_caso, extra) => {
     expect(
       toWorkspaceDetails({ id: 'w', name: 'X', permissions: [], ...extra }),
     ).toBeNull();
+  });
+
+  it('lê como sem diretório o espaço de um access que não manda os agrupamentos', () => {
+    const details = toWorkspaceDetails({
+      id: 'w',
+      name: 'X',
+      permissions: [],
+      roles: [],
+      members: [],
+    });
+
+    expect(details?.groups).toEqual([]);
   });
 
   it('recusa os detalhes que não são de um espaço', () => {

@@ -43,6 +43,8 @@ describe('createAccessApi: convite', () => {
         email: 'bia@example.com',
         roles: ['r-1'],
         status: 'pending',
+        groups: [],
+        attributes: {},
       },
     });
     expect(
