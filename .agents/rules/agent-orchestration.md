@@ -28,5 +28,7 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 ## Mensagens, retorno e encerramento
 
 - **OBRIGATÓRIO**: a mensagem a um agente ocupado só chega quando o turno dele acaba. Quem orquestra não pede o encerramento enquanto ainda pode mandar instrução nova ao agente; o encerramento vem depois do retorno final conferido.
+- **OBRIGATÓRIO** (definição do mantenedor, 24/12/2026): agente concluído é encerrado sempre. Assim que o retorno final dele é lido e conferido, quem orquestra o encerra, e confere a lista de agentes a cada retorno, para não sobrar nenhum ocioso. O que ainda falta fazer no trabalho dele vai, por escrito, a um agente novo.
+- **MOTIVO**: em 24/12/2026, seis agentes que já tinham entregado seguiam abertos e ociosos na sessão, um deles havia três horas, ocupando memória da máquina, e o mantenedor precisou mandar encerrar.
 - **OBRIGATÓRIO**: o agente grava o retorno completo num arquivo do scratchpad da sessão (ou, quando o ambiente não deixa o subagente gravar o arquivo, no resultado final da própria tarefa) e manda na mensagem só um resumo curto (até 40 linhas) com o caminho do arquivo e a lista de arquivos alterados por projeto.
 - **MOTIVO**: em 07/12/2026, um pedido de encerramento chegou antes de uma instrução nova e o agente parou no meio de uma divisão de classes; e quase todo retorno longo chegou cortado, exigindo nova mensagem para o resto.
