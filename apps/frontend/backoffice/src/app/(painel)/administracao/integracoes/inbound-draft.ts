@@ -46,15 +46,15 @@ export function inboundProblems(draft: InboundDraft): InboundProblems {
 }
 
 /**
- * Os campos do pedido. `SIGNAL_RUN` não leva alvo, e o nome vai sem espaços nas pontas. Com o rascunho válido o alvo
+ * Os campos do pedido. Só `CREATE_CARD` leva alvo, e o nome vai sem espaços nas pontas. Com o rascunho válido o alvo
  * de `CREATE_CARD` existe; sem ele, o pedido nem sai (ver `inboundProblems`).
  */
 export function inboundCreationFields(
   draft: InboundDraft,
 ): InboundCreationFields {
   const name = draft.name.trim();
-  if (draft.kind === 'SIGNAL_RUN') {
-    return { name, kind: 'SIGNAL_RUN', target: null, enabled: draft.enabled };
+  if (draft.kind !== 'CREATE_CARD') {
+    return { name, kind: draft.kind, target: null, enabled: draft.enabled };
   }
   return {
     name,

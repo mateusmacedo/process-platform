@@ -13,10 +13,11 @@ import {
 } from './block-specs';
 
 describe('catálogo de blocos', () => {
-  it('lista os vinte blocos na ordem da biblioteca', () => {
+  it('lista os vinte e um blocos na ordem da biblioteca', () => {
     expect(BLOCK_SPECS.map((spec) => spec.label)).toEqual([
       'Início',
       'Aguardar evento',
+      'Lançar evento',
       'Temporizador',
       'Evento de exceção',
       'Fim',

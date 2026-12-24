@@ -2,7 +2,7 @@ import { SAMPLE_DECLARATIONS } from './declarations-test-kit';
 import {
   addDefinition,
   addReference,
-  chooseError,
+  chooseDeclaration,
   moveDefinition,
   needsDataEntry,
   removeDefinition,
@@ -86,20 +86,22 @@ describe('definições do bloco', () => {
   it('escolhe o erro ou deixa qualquer erro', () => {
     const data = { eventDefinitions: [ORDER, STOCK] };
 
-    const chosen = chooseError({
+    const chosen = chooseDeclaration({
       data,
       declarations,
       definitionId: 'd-2',
-      errorRef: 'e-pedido',
+      ref: 'e-pedido',
     });
-    const any = chooseError({
+    const any = chooseDeclaration({
       data,
       declarations,
       definitionId: 'd-1',
-      errorRef: undefined,
+      ref: undefined,
     });
 
-    expect(chosen.eventDefinitions?.[1].errorRef).toBe('e-pedido');
+    expect(chosen.eventDefinitions?.[1]).toMatchObject({
+      errorRef: 'e-pedido',
+    });
     expect(any.eventDefinitions?.[0]).toEqual({ id: 'd-1', type: 'error' });
   });
 });

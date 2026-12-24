@@ -1,11 +1,11 @@
 import { fakeTimelineEntry } from '@/shared/api/run-api-fake';
 
-import { errorRecords } from './run-error-events';
+import { eventRecords } from './run-event-records';
 
 const records = (type: string, body: Readonly<Record<string, unknown>>) =>
-  errorRecords(fakeTimelineEntry({ type, body }));
+  eventRecords(fakeTimelineEntry({ type, body }));
 
-describe('errorRecords', () => {
+describe('eventRecords', () => {
   it('põe o erro lançado na etapa, com o nome e o código', () => {
     const [record] = records('run.error-thrown.v1', {
       step: 'fim',
@@ -55,5 +55,48 @@ describe('errorRecords', () => {
   it('não registra outro fato nem o fato sem etapa', () => {
     expect(records('run.step-decided.v1', { step: 'a' })).toEqual([]);
     expect(records('run.error-thrown.v1', {})).toEqual([]);
+  });
+
+  it.each([
+    ['run.escalation-thrown.v1', 'escalation-thrown', 'Atraso (código AT)'],
+    [
+      'run.escalation-unresolved.v1',
+      'escalation-unresolved',
+      'Atraso (código AT)',
+    ],
+    ['run.signal-thrown.v1', 'signal-thrown', 'pedido-pago'],
+  ])('deixa o lançamento na etapa (%s)', (type, kind, detail) => {
+    const body = {
+      step: 'fim',
+      stepName: 'Fim',
+      escalationName: 'Atraso',
+      escalationCode: 'AT',
+      signalName: 'pedido-pago',
+    };
+
+    const found = records(type, body);
+
+    expect(found.map((record) => record.event.kind)).toEqual([kind]);
+    expect(found[0].event.detail).toBe(detail);
+  });
+
+  it.each([
+    ['run.escalation-caught.v1', 'escalation-caught', 'código AT'],
+    ['run.signal-caught.v1', 'signal-caught', 'pedido-pago'],
+  ])('leva a captura à etapa e à borda (%s)', (type, kind, detail) => {
+    const body = {
+      step: 'sub/tarefa',
+      exception: 'borda',
+      escalationCode: 'AT',
+      signalName: 'pedido-pago',
+    };
+
+    const found = records(type, body);
+
+    expect(found.map((record) => record.stepRef)).toEqual([
+      'sub/tarefa',
+      'sub/borda',
+    ]);
+    expect(found[1].event).toMatchObject({ kind, detail });
   });
 });

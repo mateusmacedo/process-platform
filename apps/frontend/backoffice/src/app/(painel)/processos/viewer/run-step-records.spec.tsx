@@ -23,3 +23,24 @@ describe('RunStepRecords: erros do processo', () => {
     expect(screen.getByText('Erro capturado')).toBeDefined();
   });
 });
+
+describe('RunStepRecords: escalação e sinal', () => {
+  it.each([
+    ['escalation-thrown', 'Escalação lançada'],
+    ['escalation-caught', 'Escalação capturada'],
+    ['escalation-unresolved', 'Escalação sem captura'],
+    ['signal-thrown', 'Sinal lançado'],
+    ['signal-caught', 'Sinal capturado'],
+  ] as const)('diz o registro %s', (kind, text) => {
+    render(
+      <RunStepRecords
+        details={{
+          entries: [],
+          events: [{ at: '', kind, label: 'Etapa', detail: 'pago' }],
+        }}
+      />,
+    );
+
+    expect(screen.getByText(`${text}: pago`)).toBeDefined();
+  });
+});

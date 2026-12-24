@@ -1,7 +1,12 @@
 import { type EditorDocument, updateLevel } from './editor-document';
-import { type Declarations, EMPTY_DECLARATIONS } from './model/declarations';
+import {
+  type Declarations,
+  EMPTY_DECLARATIONS,
+  type EventDefinitionType,
+} from './model/declarations';
 import { updateBlockData } from './model/editing';
-import { chooseError } from './model/event-data';
+import { chooseDeclaration } from './model/event-data';
+import { EVENT_TYPE_SPECS } from './model/event-types';
 import type { ProcessPath } from './model/subprocess';
 import type { DocumentChange } from './use-document-history';
 
@@ -13,12 +18,14 @@ export interface DeclarationChange {
   readonly key?: string;
 }
 
-export interface NewErrorChange {
+export interface NewDeclarationChange {
   readonly nodeId: string;
-  /** A definição do evento que passa a usar o erro criado. */
+  /** A definição do evento que passa a usar a declaração criada. */
   readonly definitionId: string;
+  readonly type: EventDefinitionType;
   readonly name: string;
-  readonly errorCode: string;
+  /** Vazio quando a pessoa não informou e no sinal, que não tem código. */
+  readonly code: string;
 }
 
 export interface DeclarationCommandsParams {
@@ -39,7 +46,7 @@ function withDeclarations(
 /**
  * Comandos sobre as definições do processo, que valem para o documento inteiro e entram no desfazer junto do desenho.
  *
- * NOTE: criar um erro a partir de um evento grava o erro e a escolha dele num passo só.
+ * NOTE: criar uma declaração a partir de um evento grava a declaração e a escolha dela num passo só.
  */
 export function createDeclarationCommands({
   changeDocument,
@@ -53,17 +60,22 @@ export function createDeclarationCommands({
     });
   }
 
-  function createErrorFor(change: NewErrorChange) {
-    const { nodeId, definitionId, name, errorCode } = change;
+  function createDeclarationFor(change: NewDeclarationChange) {
+    const { nodeId, definitionId, type, name } = change;
     const id = createId();
-    const code = errorCode.trim();
-    const error = { id, name: name.trim(), ...(code && { errorCode: code }) };
+    const code = change.code.trim();
+    const { listKey, codeMember } = EVENT_TYPE_SPECS[type];
+    const declaration = {
+      id,
+      name: name.trim(),
+      ...(codeMember !== undefined && code !== '' && { [codeMember]: code }),
+    };
     changeDocument({
       update: (document) => {
         const current = document.declarations ?? EMPTY_DECLARATIONS;
         const declarations = {
           ...current,
-          errors: [...current.errors, error],
+          [listKey]: [...current[listKey], declaration],
         };
         const declared = withDeclarations(document, () => declarations);
         return updateLevel({
@@ -74,11 +86,11 @@ export function createDeclarationCommands({
             if (node === undefined) {
               return graph;
             }
-            const patch = chooseError({
+            const patch = chooseDeclaration({
               data: node.data,
               declarations,
               definitionId,
-              errorRef: id,
+              ref: id,
             });
             return updateBlockData({ graph, nodeId, patch });
           },
@@ -87,5 +99,5 @@ export function createDeclarationCommands({
     });
   }
 
-  return { changeDeclarations, createErrorFor };
+  return { changeDeclarations, createDeclarationFor };
 }

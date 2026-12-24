@@ -1,0 +1,146 @@
+import {
+  isFilledText,
+  knownOption,
+  type UnknownRecord,
+} from '@/shared/process/stored-values';
+import type {
+  EscalationCaughtEffect,
+  EscalationOrigin,
+  EscalationPropagatedEffect,
+  EscalationThrownEffect,
+  EscalationUnresolvedEffect,
+  EventTrailEffect,
+  SignalCaughtEffect,
+  SignalThrownEffect,
+  SubscriptionEffect,
+} from './process-simulation-event-contract';
+import { nameOf, recordOrEmpty, textOrNull } from './process-simulation-values';
+
+const ORIGINS: readonly EscalationOrigin[] = ['event', 'child'];
+
+function toEscalationThrown(
+  value: UnknownRecord,
+): EscalationThrownEffect | null {
+  const { step, escalationName } = value;
+  const origin = knownOption({ value: value.origin, options: ORIGINS });
+  if (!isFilledText(step) || !isFilledText(escalationName) || !origin) {
+    return null;
+  }
+  return {
+    type: 'escalation-thrown',
+    step,
+    name: nameOf(value, step),
+    escalationCode: textOrNull(value.escalationCode),
+    escalationName,
+    origin,
+  };
+}
+
+function toEscalationCaught(
+  value: UnknownRecord,
+): EscalationCaughtEffect | null {
+  const { step, exception } = value;
+  if (!isFilledText(step) || !isFilledText(exception)) {
+    return null;
+  }
+  return {
+    type: 'escalation-caught',
+    step,
+    name: nameOf(value, step),
+    exception,
+    exceptionName: textOrNull(value.exceptionName) ?? exception,
+    escalationCode: textOrNull(value.escalationCode),
+    interrupting: value.interrupting === true,
+  };
+}
+
+function toEscalationUnresolved(
+  value: UnknownRecord,
+): EscalationUnresolvedEffect | null {
+  const { step, escalationName } = value;
+  const origin = knownOption({ value: value.origin, options: ORIGINS });
+  if (!isFilledText(step) || !isFilledText(escalationName) || !origin) {
+    return null;
+  }
+  return {
+    type: 'escalation-unresolved',
+    step,
+    name: nameOf(value, step),
+    escalationCode: textOrNull(value.escalationCode),
+    escalationName,
+    origin,
+  };
+}
+
+function toEscalationPropagated(
+  value: UnknownRecord,
+): EscalationPropagatedEffect | null {
+  const { escalationName } = value;
+  if (!isFilledText(escalationName)) {
+    return null;
+  }
+  return {
+    type: 'escalation-propagated',
+    escalationCode: textOrNull(value.escalationCode),
+    escalationName,
+    values: recordOrEmpty(value.values),
+  };
+}
+
+function toSignalThrown(value: UnknownRecord): SignalThrownEffect | null {
+  const { step, signalName } = value;
+  if (!isFilledText(step) || !isFilledText(signalName)) {
+    return null;
+  }
+  return {
+    type: 'signal-thrown',
+    step,
+    name: nameOf(value, step),
+    signalName,
+    values: recordOrEmpty(value.values),
+  };
+}
+
+function toSignalCaught(value: UnknownRecord): SignalCaughtEffect | null {
+  const { step, exception, signalName } = value;
+  if (
+    !isFilledText(step) ||
+    !isFilledText(exception) ||
+    !isFilledText(signalName)
+  ) {
+    return null;
+  }
+  return {
+    type: 'signal-caught',
+    step,
+    name: nameOf(value, step),
+    exception,
+    exceptionName: textOrNull(value.exceptionName) ?? exception,
+    signalName,
+    interrupting: value.interrupting === true,
+  };
+}
+
+function toSubscription(value: UnknownRecord): SubscriptionEffect | null {
+  const { type, step, token } = value;
+  const known =
+    type === 'subscription-opened' || type === 'subscription-closed';
+  if (!known || !isFilledText(step) || !isFilledText(token)) {
+    return null;
+  }
+  return { type, step, token, signalName: textOrNull(value.signalName) };
+}
+
+type EventEffectReader = (value: UnknownRecord) => EventTrailEffect | null;
+
+export const EVENT_EFFECT_READERS: Readonly<Record<string, EventEffectReader>> =
+  {
+    'escalation-thrown': toEscalationThrown,
+    'escalation-caught': toEscalationCaught,
+    'escalation-unresolved': toEscalationUnresolved,
+    'escalation-propagated': toEscalationPropagated,
+    'signal-thrown': toSignalThrown,
+    'signal-caught': toSignalCaught,
+    'subscription-opened': toSubscription,
+    'subscription-closed': toSubscription,
+  };

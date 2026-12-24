@@ -17,6 +17,7 @@ export const nodeTypes: NodeTypes = {
   'send-message': BlockNode,
   'wait-event': EventNode,
   timer: EventNode,
+  'throw-event': EventNode,
   decision: GatewayNode,
   merge: GatewayNode,
   'inclusive-split': GatewayNode,

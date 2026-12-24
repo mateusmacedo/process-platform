@@ -17,8 +17,8 @@ import {
   type ItemProperty,
   type PropertyType,
   propertiesOf,
-  structureOf,
 } from './declarations';
+import { structureOf } from './event-types';
 import { nextBlocks, previousBlocks, walk } from './validation-graph';
 
 /** Tipo de um dado oferecido: o do campo ou, no que o motor e as expressões produzem, texto ou o que a expressão der. */
@@ -203,7 +203,7 @@ interface CapturedParams {
   readonly declarations: Declarations;
 }
 
-/** O que uma borda entrega a cada captura: os campos da estrutura do erro, lidos pela chave escrita nela. */
+/** O que uma borda ou uma espera entrega a cada captura: os campos da estrutura da carga, lidos pela chave escrita nela. */
 function capturedSteps({ node, declarations }: CapturedParams): OfferedStep[] {
   const definitions = definitionsOf(node.data, declarations);
   const steps: OfferedStep[] = [];

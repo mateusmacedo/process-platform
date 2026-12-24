@@ -10,6 +10,7 @@ const KIND_TEXT: Readonly<Record<string, string>> = {
   'send-message': 'Enviar mensagem',
   timer: 'Temporizador',
   'wait-event': 'Aguardar evento',
+  'throw-event': 'Lançar evento',
   compensation: 'Compensação',
 };
 

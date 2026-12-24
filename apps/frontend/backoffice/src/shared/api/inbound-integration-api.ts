@@ -94,14 +94,14 @@ function integrationPath(on: OnInboundIntegration): string {
   return `${integrationsPath(on)}/${segment(on.integrationId)}`;
 }
 
-/** `SIGNAL_RUN` não leva alvo: o contrato o proíbe, e mandá-lo recusaria a criação. */
+/** Só `CREATE_CARD` leva alvo: nos outros tipos o contrato o proíbe, e mandá-lo recusaria a criação. */
 function creationBody(fields: InboundCreationFields): object {
   const base = {
     name: fields.name,
     kind: fields.kind,
     enabled: fields.enabled,
   };
-  if (fields.kind === 'SIGNAL_RUN' || fields.target === null) {
+  if (fields.kind !== 'CREATE_CARD' || fields.target === null) {
     return base;
   }
   return { ...base, target: fields.target };

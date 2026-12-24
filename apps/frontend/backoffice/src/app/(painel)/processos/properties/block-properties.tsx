@@ -26,6 +26,7 @@ import { BlockFields } from './block-fields';
 import { BranchEditor, type RuleSupport } from './branch-editor';
 import type { DataPick } from './condition-builder';
 import { DataMappingsEditor } from './data-mappings-editor';
+import { EVENT_CAPABILITY_BY_KIND, type EventCapability } from './event-block';
 import { EventDefinitions } from './event-definitions';
 import { ForEachFields } from './for-each-fields';
 import { IssueList } from './issue-list';
@@ -34,12 +35,15 @@ import { SelectionActions } from './selection-actions';
 import { StepFieldsSummary } from './step-fields-summary';
 import { SubprocessCallField } from './subprocess-call-field';
 
-/** A borda captura erros; a de prazo só mostra os que sobraram, para serem removidos. */
-function showsCapture(node: ProcessNode): boolean {
-  return (
+/**
+ * Os blocos que lançam ou capturam definições; a borda de prazo só mostra as que sobraram, para serem removidas.
+ */
+function eventCapabilityOf(node: ProcessNode): EventCapability | undefined {
+  const timedOut =
     kindOf(node) === 'exception' &&
-    (node.data.exceptionTrigger !== 'timeout' || hasEventDefinitions(node.data))
-  );
+    node.data.exceptionTrigger === 'timeout' &&
+    !hasEventDefinitions(node.data);
+  return timedOut ? undefined : EVENT_CAPABILITY_BY_KIND[kindOf(node)];
 }
 
 export interface BlockPropertiesProps {
@@ -75,6 +79,7 @@ export function BlockProperties({
     commands.updateBlock({ nodeId: node.id, patch: { label } });
   const activityResult = activityResultOf(useActivityChoicesContext());
   const declarations = useDeclarations();
+  const capability = eventCapabilityOf(node);
   const upstream = upstreamIds({ graph, nodeId: node.id });
   const available = offeredSteps({
     graph,
@@ -129,7 +134,9 @@ export function BlockProperties({
     <>
       <p className="small text-body-secondary">
         <span className="fw-semibold">{spec.label}</span>: {spec.hint}
-        <span className="d-block">{notationCaption(nodeNotation(node))}</span>
+        <span className="d-block">
+          {notationCaption(nodeNotation(node, declarations))}
+        </span>
       </p>
       {kind === 'annotation' ? (
         <CFormTextarea
@@ -156,18 +163,19 @@ export function BlockProperties({
         issues={issues}
         commands={commands}
       />
-      {kind === 'end' || showsCapture(node) ? (
+      {capability === undefined ? null : (
         <EventDefinitions
           block={{
             node,
             graph,
-            role: kind === 'end' ? 'throw' : 'catch',
+            role: capability.role,
+            types: capability.types,
             declarations,
             issues,
             commands,
           }}
         />
-      ) : null}
+      )}
       {kind === 'for-each' ? (
         <ForEachFields
           node={node}

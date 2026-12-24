@@ -4,13 +4,19 @@ import { CButton, CFormInput, CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
 
 import {
-  changeError,
-  errorUsage,
-  removeError,
+  changeDeclaration,
+  declarationUsage,
+  removeDeclaration,
 } from '../model/declaration-edits';
-import type { ErrorDeclaration, ItemDefinition } from '../model/declarations';
+import type {
+  EventDeclaration,
+  EventDefinitionType,
+  ItemDefinition,
+} from '../model/declarations';
+import { declarationCode, EVENT_TYPE_SPECS } from '../model/event-types';
 import { declarationIssues } from '../model/issues';
 import { IssueList } from '../properties/issue-list';
+import { DECLARATION_TEXTS } from './declaration-texts';
 import { type DefinitionsTabProps, inUseMessage } from './definitions-types';
 import { DocumentationField } from './documentation-field';
 
@@ -19,32 +25,34 @@ const NAME_LIMIT = 120;
 const CODE_LIMIT = 80;
 
 interface StructureSelectProps {
-  readonly error: ErrorDeclaration;
+  readonly label: string;
+  readonly declaration: EventDeclaration;
   readonly items: readonly ItemDefinition[];
   readonly readOnly: boolean;
   readonly onChange: (structureRef: string | undefined) => void;
 }
 
 /**
- * A estrutura dos dados que o erro leva. Só itens que não são coleção; a referência gravada que não serve continua à
+ * A estrutura dos dados que a declaração leva. Só itens que não são coleção; a referência gravada que não serve continua à
  * vista, para o problema apontado ter o que mostrar.
  */
 function StructureSelect({
-  error,
+  label,
+  declaration,
   items,
   readOnly,
   onChange,
 }: Readonly<StructureSelectProps>) {
   const id = useId();
   const offered = items.filter((item) => item.collection !== true);
-  const { structureRef } = error;
+  const { structureRef } = declaration;
   const stray =
     structureRef !== undefined &&
     offered.every((item) => item.id !== structureRef);
   return (
     <CFormSelect
       id={id}
-      label="Dados que o erro leva"
+      label={label}
       size="sm"
       className="mb-2"
       disabled={readOnly}
@@ -64,86 +72,113 @@ function StructureSelect({
   );
 }
 
-export interface ErrorCardProps extends DefinitionsTabProps {
-  readonly error: ErrorDeclaration;
+export interface DeclarationCardProps extends DefinitionsTabProps {
+  readonly type: EventDefinitionType;
+  readonly declaration: EventDeclaration;
 }
 
-/** Um erro do processo: nome, código, dados que leva e documentação. */
-export function ErrorCard({
-  error,
+/** Um erro, uma escalação ou um sinal do processo: nome, código, dados que leva e documentação. */
+export function DeclarationCard({
+  type,
+  declaration,
   declarations,
   graph,
   issues,
   editor,
   readOnly,
-}: Readonly<ErrorCardProps>) {
+}: Readonly<DeclarationCardProps>) {
   const headingId = useId();
   const nameId = useId();
+  const nameHelpId = useId();
   const codeId = useId();
   const codeHelpId = useId();
   const [refusal, setRefusal] = useState<string | null>(null);
+  const { codeMember, title, article, noun, removeButton } =
+    EVENT_TYPE_SPECS[type];
+  const texts = DECLARATION_TEXTS[type];
+  const shownName = declaration.name || 'sem nome';
 
-  function update(
-    change: (current: ErrorDeclaration) => ErrorDeclaration,
+  function update<T extends EventDeclaration>(
+    change: (current: T) => T,
     typing?: string,
   ) {
     editor.changeDeclarations({
-      key: typing === undefined ? undefined : `error:${error.id}:${typing}`,
+      key:
+        typing === undefined
+          ? undefined
+          : `${type}:${declaration.id}:${typing}`,
       update: (current) =>
-        changeError({ declarations: current, id: error.id, change }),
+        changeDeclaration({
+          declarations: current,
+          type,
+          id: declaration.id,
+          change,
+        }),
     });
   }
 
   function remove() {
-    const usage = errorUsage({ graph, declarations, errorId: error.id });
+    const id = declaration.id;
+    const usage = declarationUsage({ graph, declarations, type, id });
     if (usage.length > 0) {
       setRefusal(inUseMessage(usage));
       return;
     }
     editor.changeDeclarations({
-      update: (current) => removeError({ declarations: current, id: error.id }),
+      update: (current) =>
+        removeDeclaration({ declarations: current, type, id }),
     });
   }
 
   return (
     <section aria-labelledby={headingId} className="border rounded p-3 mb-3">
-      <h3
-        id={headingId}
-        className="h6"
-      >{`Erro ${error.name || 'sem nome'}`}</h3>
+      <h3 id={headingId} className="h6">{`${title} ${shownName}`}</h3>
       <CFormInput
         id={nameId}
         label="Nome"
         size="sm"
-        className="mb-2"
+        className={texts.nameHelp ? undefined : 'mb-2'}
         maxLength={NAME_LIMIT}
+        aria-describedby={texts.nameHelp ? nameHelpId : undefined}
         disabled={readOnly}
-        value={error.name}
+        value={declaration.name}
         onChange={(event) => {
           const name = event.target.value;
           update((current) => ({ ...current, name }), 'name');
         }}
       />
-      <CFormInput
-        id={codeId}
-        label="Código"
-        size="sm"
-        className="font-monospace"
-        maxLength={CODE_LIMIT}
-        aria-describedby={codeHelpId}
-        disabled={readOnly}
-        value={error.errorCode ?? ''}
-        onChange={(event) => {
-          const errorCode = event.target.value || undefined;
-          update((current) => ({ ...current, errorCode }), 'errorCode');
-        }}
-      />
-      <div id={codeHelpId} className="form-text mb-2">
-        É pelo código que a borda captura o erro. O Fim que lança o erro exige o
-        código.
-      </div>
+      {texts.nameHelp ? (
+        <div id={nameHelpId} className="form-text mb-2">
+          {texts.nameHelp}
+        </div>
+      ) : null}
+      {codeMember === undefined ? null : (
+        <>
+          <CFormInput
+            id={codeId}
+            label="Código"
+            size="sm"
+            className="font-monospace"
+            maxLength={CODE_LIMIT}
+            aria-describedby={codeHelpId}
+            disabled={readOnly}
+            value={declarationCode(declaration, type) ?? ''}
+            onChange={(event) => {
+              const code = event.target.value || undefined;
+              update(
+                (current) => ({ ...current, [codeMember]: code }),
+                codeMember,
+              );
+            }}
+          />
+          <div id={codeHelpId} className="form-text mb-2">
+            {texts.codeHelp}
+          </div>
+        </>
+      )}
       <StructureSelect
-        error={error}
+        label={texts.structureLabel}
+        declaration={declaration}
         items={declarations.itemDefinitions}
         readOnly={readOnly}
         onChange={(structureRef) =>
@@ -151,11 +186,11 @@ export function ErrorCard({
         }
       />
       <DocumentationField
-        element={error}
+        element={declaration}
         readOnly={readOnly}
         onUpdate={(change) => update(change, 'documentation')}
       />
-      <IssueList issues={declarationIssues(issues, error.id)} />
+      <IssueList issues={declarationIssues(issues, declaration.id)} />
       {refusal === null ? null : (
         <p role="alert" className="small text-danger mb-2">
           {refusal}
@@ -166,11 +201,11 @@ export function ErrorCard({
           color="danger"
           variant="ghost"
           size="sm"
-          aria-label={`Remover o erro ${error.name || 'sem nome'}`}
+          aria-label={`Remover ${article} ${noun} ${shownName}`}
           onClick={remove}
         >
           <CIcon icon={cilTrash} aria-hidden="true" className="me-1" />
-          Remover erro
+          {removeButton}
         </CButton>
       )}
     </section>

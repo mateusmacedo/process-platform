@@ -32,13 +32,13 @@ describe('BlockProperties: eventos de erro', () => {
   it('oferece o lançamento no fim', () => {
     open({ type: 'end' });
 
-    expect(section('Erros lançados')).not.toBeNull();
+    expect(section('Eventos lançados')).not.toBeNull();
   });
 
   it('não oferece a captura na borda de prazo sem erros', () => {
     open({ type: 'exception', data: { exceptionTrigger: 'timeout' } });
 
-    expect(section('Erros capturados')).toBeNull();
+    expect(section('Eventos capturados')).toBeNull();
   });
 
   it('mostra os erros que sobraram na borda de prazo, para remover', () => {
@@ -50,6 +50,6 @@ describe('BlockProperties: eventos de erro', () => {
       },
     });
 
-    expect(section('Erros capturados')).not.toBeNull();
+    expect(section('Eventos capturados')).not.toBeNull();
   });
 });

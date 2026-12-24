@@ -13,8 +13,8 @@ function notationFor({ type, data = {} }: NotationForParams) {
 }
 
 describe('notationOf', () => {
-  it('dá a cada um dos vinte tipos um nome em BPMN e termos de busca', () => {
-    expect(BLOCK_SPECS).toHaveLength(20);
+  it('dá a cada um dos vinte e um tipos um nome em BPMN e termos de busca', () => {
+    expect(BLOCK_SPECS).toHaveLength(21);
     for (const spec of BLOCK_SPECS) {
       const { bpmnName, keywords, interrupting } = notationOf(spec.kind);
 
@@ -192,5 +192,64 @@ describe('notationCaption', () => {
     expect(notationCaption(notationOf('approval'))).toBe(
       'Próprio da plataforma; no BPMN, o mais próximo é Tarefa de usuário',
     );
+  });
+});
+
+describe('nodeNotation: escalação e sinal', () => {
+  const contained = (...types: readonly ('escalation' | 'signal')[]) =>
+    types.map((type, index) => ({ id: `d-${index}`, type }));
+
+  it.each([
+    ['end', ['escalation'], 'escalation-throw', 'Evento de fim de escalação'],
+    ['end', ['signal'], 'signal-throw', 'Evento de fim de sinal'],
+    ['end', ['signal', 'signal'], 'multiple-throw', 'Evento de fim múltiplo'],
+    [
+      'throw-event',
+      ['escalation'],
+      'escalation-throw',
+      'Evento intermediário de lançamento de escalação',
+    ],
+    [
+      'throw-event',
+      ['signal', 'escalation'],
+      'multiple-throw',
+      'Evento intermediário de lançamento múltiplo',
+    ],
+    ['throw-event', [], 'none', 'Evento intermediário de lançamento'],
+    ['exception', ['escalation'], 'escalation', 'Evento de borda de escalação'],
+    ['exception', ['signal'], 'signal', 'Evento de borda de sinal'],
+    [
+      'wait-event',
+      ['signal'],
+      'signal',
+      'Evento intermediário de captura de sinal',
+    ],
+    [
+      'wait-event',
+      ['signal', 'signal'],
+      'multiple',
+      'Evento intermediário de captura múltiplo',
+    ],
+  ] as const)('%s com %j', (type, types, marker, bpmnName) => {
+    const notation = nodeNotation({
+      type,
+      data: { label: 'Evento', eventDefinitions: contained(...types) },
+    });
+
+    expect(notation).toMatchObject({ marker, bpmnName });
+  });
+
+  it('aceita a borda de sinal sem interromper, sem marcar adaptação', () => {
+    const notation = nodeNotation({
+      type: 'exception',
+      data: {
+        label: 'Pago',
+        interrupting: false,
+        eventDefinitions: contained('signal'),
+      },
+    });
+
+    expect(notation.interrupting).toBe(false);
+    expect(notation.adapted).toBeFalsy();
   });
 });

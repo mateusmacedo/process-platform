@@ -1,5 +1,5 @@
 import type { FieldType } from '@/shared/process/fields';
-import type { NewErrorChange } from '../declaration-commands';
+import type { NewDeclarationChange } from '../declaration-commands';
 import type { BlockData, Branch } from '../model/blocks';
 import type { MappingList, MappingPatch } from '../model/data-mappings';
 import type { ProcessIssue } from '../model/issues';
@@ -151,7 +151,7 @@ export interface PanelCommands
   /** Id novo para uma definição de evento ou uma expressão da carga. */
   readonly createId: () => string;
   /** Cria um erro do processo e o escolhe na definição do bloco, num passo só. */
-  readonly createErrorFor: (change: NewErrorChange) => void;
+  readonly createDeclarationFor: (change: NewDeclarationChange) => void;
 }
 
 /** A parte dos comandos que o editor de entradas e saídas de dados usa. */

@@ -1,0 +1,114 @@
+import type { EventDefinition } from './declarations';
+import {
+  EVENT_DECLARATIONS,
+  ORDER_ITEM,
+  SAMPLE_DECLARATIONS,
+} from './declarations-test-kit';
+import {
+  declarationCode,
+  declarationOf,
+  definitionName,
+  definitionRef,
+  definitionsSummary,
+  reusableDefinitionLabel,
+  structureOf,
+  uniformType,
+  withDefinitionRef,
+} from './event-types';
+
+const ESCALATION: EventDefinition = {
+  id: 'd-x',
+  type: 'escalation',
+  escalationRef: 'x-atraso',
+};
+const SIGNAL: EventDefinition = {
+  id: 'd-s',
+  type: 'signal',
+  signalRef: 's-pago',
+};
+
+describe('referência e declaração da definição', () => {
+  it.each([
+    [ESCALATION, 'x-atraso', 'ATRASO'],
+    [SIGNAL, 's-pago', undefined],
+  ])('acha a declaração do tipo', (definition, ref, code) => {
+    const declaration = declarationOf(definition, EVENT_DECLARATIONS);
+
+    expect(definitionRef(definition)).toBe(ref);
+    expect(declaration?.id).toBe(ref);
+    expect(structureOf(definition, EVENT_DECLARATIONS)).toBe(ORDER_ITEM);
+    expect(declaration && declarationCode(declaration, definition.type)).toBe(
+      code,
+    );
+  });
+
+  it('não tem estrutura sem referência', () => {
+    const open: EventDefinition = { id: 'd', type: 'error' };
+
+    expect(structureOf(open, EVENT_DECLARATIONS)).toBeUndefined();
+  });
+
+  it('troca e apaga a referência do tipo', () => {
+    expect(withDefinitionRef(SIGNAL, 's-outro')).toEqual({
+      id: 'd-s',
+      type: 'signal',
+      signalRef: 's-outro',
+    });
+    expect(withDefinitionRef(ESCALATION, undefined)).toEqual({
+      id: 'd-x',
+      type: 'escalation',
+    });
+  });
+});
+
+describe('nomes para a tela', () => {
+  it('nomeia o que falta, o sem nome e o sem referência', () => {
+    const declarations = {
+      ...SAMPLE_DECLARATIONS,
+      signals: [{ id: 's-vazio', name: '  ' }],
+    };
+
+    expect(
+      definitionName(
+        { id: 'd', type: 'signal', signalRef: 's-vazio' },
+        declarations,
+      ),
+    ).toBe('sinal sem nome');
+    expect(definitionName(SIGNAL, declarations)).toBe('sinal que não existe');
+    expect(definitionName({ id: 'd', type: 'escalation' }, declarations)).toBe(
+      'qualquer escalação',
+    );
+  });
+
+  it('resume um trecho por tipo', () => {
+    const carrier = {
+      eventDefinitions: [SIGNAL, { id: 'd', type: 'error' as const }],
+      eventDefinitionRefs: ['r-atraso'],
+    };
+
+    expect(definitionsSummary(carrier, EVENT_DECLARATIONS)).toBe(
+      'Erro: qualquer erro; Escalação: Atraso; Sinal: pedido-pago',
+    );
+  });
+
+  it('diz o tipo só quando todas o têm', () => {
+    expect(uniformType([])).toBeUndefined();
+    expect(uniformType([SIGNAL, SIGNAL])).toBe('signal');
+    expect(uniformType([SIGNAL, ESCALATION])).toBeUndefined();
+  });
+
+  it('rotula a definição reutilizável pela posição e pelo que ela pega', () => {
+    expect(
+      reusableDefinitionLabel({
+        declarations: EVENT_DECLARATIONS,
+        definitionId: 'r-pago',
+      }),
+    ).toBe('Definição reutilizável 3: pedido-pago');
+    expect(
+      reusableDefinitionLabel({
+        declarations: EVENT_DECLARATIONS,
+        definitionId: 'r-9',
+      }),
+    ).toBe('Definição que não existe');
+  });
+});

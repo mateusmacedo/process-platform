@@ -2,10 +2,15 @@ import { kindOf } from '../model/block-specs';
 import type { BlockData, GraphNode } from '../model/blocks';
 import {
   type Declarations,
+  definitionsOf,
   EMPTY_DECLARATIONS,
-  errorNames,
   hasEventDefinitions,
 } from '../model/declarations';
+import {
+  definitionName,
+  definitionsSummary,
+  uniformType,
+} from '../model/event-types';
 import {
   channelLabel,
   formatDateTime,
@@ -38,7 +43,9 @@ export function nodeDetail(node: NodeDetailParams): string {
     case 'send-message':
       return messageDetail(data);
     case 'wait-event':
-      return data.deadline ? `Prazo: ${formatDuration(data.deadline)}` : '';
+      return waitDetail(data, declarations);
+    case 'throw-event':
+      return throwDetail(data, declarations) || (data.description ?? '');
     case 'timer':
       return timerDetail(data);
     case 'exception':
@@ -75,8 +82,35 @@ function endDetail(data: BlockData, declarations: Declarations): string {
   if (!hasEventDefinitions(data)) {
     return outcome;
   }
-  const thrown = `Lança: ${errorNames(data, declarations)}`;
+  const thrown = `Lança: ${thrownText(data, declarations)}`;
   return outcome === '' ? thrown : `${outcome} · ${thrown}`;
+}
+
+/** Só com erros, os nomes bastam; com escalação ou sinal, cada trecho diz o tipo. */
+function thrownText(data: BlockData, declarations: Declarations): string {
+  const definitions = definitionsOf(data, declarations);
+  if (uniformType(definitions) !== 'error') {
+    return definitionsSummary(data, declarations);
+  }
+  return definitions
+    .map((definition) => definitionName(definition, declarations))
+    .join(', ');
+}
+
+function throwDetail(data: BlockData, declarations: Declarations): string {
+  return hasEventDefinitions(data)
+    ? `Lança: ${thrownText(data, declarations)}`
+    : '';
+}
+
+function waitDetail(data: BlockData, declarations: Declarations): string {
+  const parts = [
+    hasEventDefinitions(data)
+      ? `Recebe: ${definitionsSummary(data, declarations)}`
+      : '',
+    data.deadline ? `Prazo: ${formatDuration(data.deadline)}` : '',
+  ];
+  return parts.filter((part) => part !== '').join(' · ');
 }
 
 function timerDetail(data: BlockData): string {

@@ -28,7 +28,7 @@ function outcomeOf(value: unknown): InboundOutcome | undefined {
 }
 
 /**
- * Lê o alvo do corpo. Ausente em `SIGNAL_RUN` (o serviço o omite); em `CREATE_CARD` ele é obrigatório, e um alvo
+ * Lê o alvo do corpo. Ausente fora de `CREATE_CARD` (o serviço o omite); em `CREATE_CARD` ele é obrigatório, e um alvo
  * incompleto devolve `undefined`, para a tela não mostrar uma integração que não entende.
  */
 function targetOf(value: unknown): InboundTarget | null | undefined {

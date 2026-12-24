@@ -2,6 +2,8 @@ import { CFormInput } from '@coreui/react';
 import { useId } from 'react';
 import { CheckField } from '@/shared/ui/check-field';
 
+import { useDeclarations } from '../declarations-context';
+
 import type {
   BlockData,
   ExceptionTrigger,
@@ -9,7 +11,7 @@ import type {
   TimerMode,
 } from '../model/blocks';
 import { type BlockField, FIELD_LABEL } from '../model/conversion';
-import { hasEventDefinitions } from '../model/declarations';
+import { definitionsOf } from '../model/declarations';
 import {
   DEFAULT_DURATION,
   DEFAULT_SCHEDULE,
@@ -128,7 +130,11 @@ function InterruptingField({ node, update }: Readonly<FieldProps>) {
   const id = useId();
   const noteId = useId();
   const interrupting = node.data.interrupting !== false;
-  const locked = interrupting && hasEventDefinitions(node.data);
+  const declarations = useDeclarations();
+  const capturesError = definitionsOf(node.data, declarations).some(
+    (definition) => definition.type === 'error',
+  );
+  const locked = interrupting && capturesError;
   return (
     <div className="mb-3">
       <CheckField

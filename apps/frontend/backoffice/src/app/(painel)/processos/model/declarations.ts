@@ -1,6 +1,6 @@
 /**
- * As definições do processo, o que o `Definitions` do BPMN guarda além do desenho: estruturas de dados, erros e
- * definições de evento reutilizáveis, no formato do membro `declarations` do documento.
+ * As definições do processo, o que o `Definitions` do BPMN guarda além do desenho: estruturas de dados, erros,
+ * escalações, sinais e definições de evento reutilizáveis, no formato do membro `declarations` do documento.
  */
 
 export const TYPE_LANGUAGE = 'https://json-schema.org/draft/2020-12/schema';
@@ -46,13 +46,24 @@ export interface ItemDefinition extends BaseElement {
   readonly structure?: ItemStructure;
 }
 
-export interface ErrorDeclaration extends BaseElement {
+/** O que um evento lança ou captura: erro, escalação ou sinal, com a carga opcional. */
+export interface EventDeclaration extends BaseElement {
   readonly name: string;
-  /** Obrigatório para o erro que um evento lança. */
-  readonly errorCode?: string;
-  /** A estrutura da carga que o erro leva. */
+  /** A estrutura da carga que o evento leva. */
   readonly structureRef?: string;
 }
+
+export interface ErrorDeclaration extends EventDeclaration {
+  /** Obrigatório para o erro que um evento lança. */
+  readonly errorCode?: string;
+}
+
+export interface EscalationDeclaration extends EventDeclaration {
+  /** Obrigatório para a escalação que um evento lança. */
+  readonly escalationCode?: string;
+}
+
+export type SignalDeclaration = EventDeclaration;
 
 export interface ErrorEventDefinition extends BaseElement {
   readonly type: 'error';
@@ -60,11 +71,30 @@ export interface ErrorEventDefinition extends BaseElement {
   readonly errorRef?: string;
 }
 
-export type EventDefinition = ErrorEventDefinition;
+export interface EscalationEventDefinition extends BaseElement {
+  readonly type: 'escalation';
+  /** Sem escalação escolhida, a captura vale para qualquer escalação. */
+  readonly escalationRef?: string;
+}
+
+export interface SignalEventDefinition extends BaseElement {
+  readonly type: 'signal';
+  /** Sem sinal escolhido, a captura vale para qualquer sinal. */
+  readonly signalRef?: string;
+}
+
+export type EventDefinition =
+  | ErrorEventDefinition
+  | EscalationEventDefinition
+  | SignalEventDefinition;
+
+export type EventDefinitionType = EventDefinition['type'];
 
 export interface Declarations {
   readonly itemDefinitions: readonly ItemDefinition[];
   readonly errors: readonly ErrorDeclaration[];
+  readonly escalations: readonly EscalationDeclaration[];
+  readonly signals: readonly SignalDeclaration[];
   /** As definições de evento reutilizáveis, que os eventos referem por id. */
   readonly eventDefinitions: readonly EventDefinition[];
 }
@@ -72,6 +102,8 @@ export interface Declarations {
 export const EMPTY_DECLARATIONS: Declarations = {
   itemDefinitions: [],
   errors: [],
+  escalations: [],
+  signals: [],
   eventDefinitions: [],
 };
 
@@ -79,6 +111,8 @@ export function isEmptyDeclarations(declarations: Declarations): boolean {
   return (
     declarations.itemDefinitions.length === 0 &&
     declarations.errors.length === 0 &&
+    declarations.escalations.length === 0 &&
+    declarations.signals.length === 0 &&
     declarations.eventDefinitions.length === 0
   );
 }
@@ -199,68 +233,4 @@ export function definitionsOf(
     }
   }
   return definitions;
-}
-
-export function errorOf(
-  definition: EventDefinition,
-  declarations: Declarations,
-): ErrorDeclaration | undefined {
-  return declarations.errors.find((error) => error.id === definition.errorRef);
-}
-
-/** A estrutura da carga que a definição leva, quando o erro dela tem uma. */
-export function structureOf(
-  definition: EventDefinition,
-  declarations: Declarations,
-): ItemDefinition | undefined {
-  const error = errorOf(definition, declarations);
-  return declarations.itemDefinitions.find(
-    (item) => item.id === error?.structureRef,
-  );
-}
-
-/** O nome do erro da definição como a tela o mostra: sem erro escolhido, a definição vale para qualquer um. */
-export function definitionErrorName(
-  definition: EventDefinition,
-  declarations: Declarations,
-): string {
-  if (definition.errorRef === undefined) {
-    return 'qualquer erro';
-  }
-  const error = errorOf(definition, declarations);
-  if (error === undefined) {
-    return 'erro que não existe';
-  }
-  return error.name.trim() === '' ? 'erro sem nome' : error.name;
-}
-
-/** Os nomes dos erros do evento, na ordem das definições. */
-export function errorNames(
-  carrier: EventCarrier,
-  declarations: Declarations,
-): string {
-  return definitionsOf(carrier, declarations)
-    .map((definition) => definitionErrorName(definition, declarations))
-    .join(', ');
-}
-
-export interface ReusableLabelParams {
-  readonly declarations: Declarations;
-  readonly definitionId: string;
-}
-
-/** Como a tela chama uma definição reutilizável: a posição dela na lista e o erro que ela pega. */
-export function reusableDefinitionLabel({
-  declarations,
-  definitionId,
-}: ReusableLabelParams): string {
-  const index = declarations.eventDefinitions.findIndex(
-    (definition) => definition.id === definitionId,
-  );
-  const definition = declarations.eventDefinitions[index];
-  if (definition === undefined) {
-    return 'Definição que não existe';
-  }
-  const name = definitionErrorName(definition, declarations);
-  return `Definição reutilizável ${index + 1}: ${name}`;
 }

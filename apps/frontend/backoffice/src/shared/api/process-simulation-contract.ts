@@ -4,6 +4,7 @@ import type { StepProgress, StepState } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 import type { ProcessDocumentPayload } from './process-contract';
 import type { ErrorEffect } from './process-simulation-error-contract';
+import type { EventTrailEffect } from './process-simulation-event-contract';
 
 /** Dados de exemplo: por etapa (o endereço dela) e por campo (o id), o valor que preenche o que a resposta não traz. */
 export type SimulationInput = Readonly<Record<string, FieldValues>>;
@@ -62,6 +63,20 @@ export interface MessageAnswer extends AnswerOnStep {
   readonly type: 'message';
 }
 
+/** O processo chamado pela etapa de subprocesso lançou uma escalação e segue em andamento. */
+export interface ChildEscalatedAnswer extends AnswerOnStep {
+  readonly type: 'child-escalated';
+  readonly code: string;
+  readonly values?: UnknownRecord;
+}
+
+/** Um sinal que a etapa escuta chegou. */
+export interface SignalReceivedAnswer extends AnswerOnStep {
+  readonly type: 'signal-received';
+  readonly signal: string;
+  readonly values?: UnknownRecord;
+}
+
 /** Uma ação da pessoa na simulação; o servidor não guarda estado, então cada pedido leva todas as feitas até ali. */
 export type SimulationAnswer =
   | CompleteAnswer
@@ -70,7 +85,9 @@ export type SimulationAnswer =
   | ActivityResultAnswer
   | ActivityFailedAnswer
   | DeadlineAnswer
-  | MessageAnswer;
+  | MessageAnswer
+  | ChildEscalatedAnswer
+  | SignalReceivedAnswer;
 
 /**
  * O que a simulação recebe: o desenho em edição, os dados de exemplo e as respostas em ordem. O serviço só exige o
@@ -95,7 +112,12 @@ export interface SimulationOutcome {
 export type StepWaiting = 'person' | 'activity' | 'message' | 'time';
 
 /** Quem resolveu a etapa. */
-export type ResolvedBy = 'person' | 'activity' | 'deadline' | 'message';
+export type ResolvedBy =
+  | 'person'
+  | 'activity'
+  | 'deadline'
+  | 'message'
+  | 'signal';
 
 /** Uma saída seguida, com a condição que a escolheu, quando houve. */
 export interface TakenExit {
@@ -213,7 +235,8 @@ export type SimulationEffect =
   | PathEndedEffect
   | ProcessFinishedEffect
   | NodeProblemEffect
-  | ErrorEffect;
+  | ErrorEffect
+  | EventTrailEffect;
 
 /**
  * `pending` espera uma ação, `waiting` espera os outros caminhos numa junção, `scope` é um subprocesso aberto e

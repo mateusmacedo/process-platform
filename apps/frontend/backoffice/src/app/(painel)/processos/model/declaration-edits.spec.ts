@@ -1,23 +1,26 @@
 import type { Graph } from './blocks';
 import {
-  addError,
+  addDeclaration,
   addItem,
   addReusableDefinition,
-  changeError,
+  changeDeclaration,
   changeItem,
   changeReusableDefinition,
   declarationIds,
+  declarationUsage,
   definitionUsage,
-  errorUsage,
   itemUsage,
   numberedName,
-  removeError,
+  removeDeclaration,
   removeItem,
   removeReusableDefinition,
   renameItem,
 } from './declaration-edits';
 import { EMPTY_DECLARATIONS } from './declarations';
-import { SAMPLE_DECLARATIONS } from './declarations-test-kit';
+import {
+  EVENT_DECLARATIONS,
+  SAMPLE_DECLARATIONS,
+} from './declarations-test-kit';
 
 const position = { x: 0, y: 0 };
 
@@ -84,16 +87,25 @@ describe('usos das definições', () => {
     expect(itemUsage({ declarations, itemId: 'pedido_invalido' })).toEqual([
       'erro "Pedido inválido"',
     ]);
-    expect(errorUsage({ graph, declarations, errorId: 'e-pedido' })).toEqual([
-      'uma definição reutilizável',
-      'bloco "Cobrança › Falhou"',
-    ]);
+    expect(
+      declarationUsage({
+        graph,
+        declarations,
+        type: 'error',
+        id: 'e-pedido',
+      }),
+    ).toEqual(['uma definição reutilizável', 'bloco "Cobrança › Falhou"']);
     expect(definitionUsage({ graph, definitionId: 'r-1' })).toEqual([
       'bloco "Recusa"',
     ]);
-    expect(errorUsage({ graph, declarations, errorId: 'e-estoque' })).toEqual(
-      [],
-    );
+    expect(
+      declarationUsage({
+        graph,
+        declarations,
+        type: 'error',
+        id: 'e-estoque',
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -126,44 +138,100 @@ describe('edição dos itens de dados', () => {
   });
 });
 
-describe('edição dos erros', () => {
-  it('cria o erro com nome e código livres', () => {
-    const first = addError({ declarations: EMPTY_DECLARATIONS, id: 'e-1' });
-    const second = addError({
-      declarations: {
-        ...EMPTY_DECLARATIONS,
-        errors: [...first.errors, { id: 'e-2', name: 'x' }],
-      },
-      id: 'e-3',
+describe('edição das declarações de evento', () => {
+  it.each([
+    ['error', 'errors', 'errorCode', 'erro', 'ERRO'],
+    ['escalation', 'escalations', 'escalationCode', 'escalacao', 'ESCALACAO'],
+  ] as const)(
+    'cria com nome e código livres (%s)',
+    (type, listKey, codeMember, name, code) => {
+      const first = addDeclaration({
+        declarations: EMPTY_DECLARATIONS,
+        type,
+        id: 'e-1',
+      });
+      const second = addDeclaration({ declarations: first, type, id: 'e-2' });
+
+      expect(second[listKey]).toEqual([
+        { id: 'e-1', name: `${name}_1`, [codeMember]: `${code}_1` },
+        { id: 'e-2', name: `${name}_2`, [codeMember]: `${code}_2` },
+      ]);
+    },
+  );
+
+  it('cria o sinal só com o nome', () => {
+    const next = addDeclaration({
+      declarations: EMPTY_DECLARATIONS,
+      type: 'signal',
+      id: 's-1',
     });
 
-    expect(first.errors).toEqual([
-      { id: 'e-1', name: 'erro_1', errorCode: 'ERRO_1' },
-    ]);
-    expect(second.errors[2]).toEqual({
-      id: 'e-3',
-      name: 'erro_2',
-      errorCode: 'ERRO_2',
-    });
+    expect(next.signals).toEqual([{ id: 's-1', name: 'sinal_1' }]);
   });
 
-  it('altera e remove o erro', () => {
-    const changed = changeError({
+  it('altera e remove', () => {
+    const changed = changeDeclaration({
       declarations,
+      type: 'error',
       id: 'e-estoque',
       change: (error) => ({ ...error, name: 'Esgotado' }),
     });
+    const removed = removeDeclaration({
+      declarations,
+      type: 'error',
+      id: 'e-estoque',
+    });
 
     expect(changed.errors[1].name).toBe('Esgotado');
-    expect(removeError({ declarations, id: 'e-estoque' }).errors).toHaveLength(
-      1,
-    );
+    expect(removed.errors).toHaveLength(1);
+  });
+
+  it.each([
+    ['escalation', 'x-atraso', 'r-atraso'],
+    ['signal', 's-pago', 'r-pago'],
+  ] as const)(
+    'diz onde a declaração é usada e onde o item dela é usado (%s)',
+    (type, id) => {
+      const usage = declarationUsage({
+        graph,
+        declarations: EVENT_DECLARATIONS,
+        type,
+        id,
+      });
+
+      expect(usage).toEqual(['uma definição reutilizável']);
+    },
+  );
+
+  it('cita escalação e sinal no uso do item e acompanha o novo nome', () => {
+    const renamed = renameItem({
+      declarations: EVENT_DECLARATIONS,
+      from: 'pedido_invalido',
+      to: 'recusa',
+    });
+
+    expect(
+      itemUsage({
+        declarations: EVENT_DECLARATIONS,
+        itemId: 'pedido_invalido',
+      }),
+    ).toEqual([
+      'erro "Pedido inválido"',
+      'escalação "Atraso"',
+      'sinal "pedido-pago"',
+    ]);
+    expect(renamed.escalations[0].structureRef).toBe('recusa');
+    expect(renamed.signals[0].structureRef).toBe('recusa');
   });
 });
 
 describe('edição das definições reutilizáveis', () => {
   it('cria, altera e remove', () => {
-    const added = addReusableDefinition({ declarations, id: 'r-2' });
+    const added = addReusableDefinition({
+      declarations,
+      type: 'error',
+      id: 'r-2',
+    });
     const changed = changeReusableDefinition({
       declarations: added,
       id: 'r-2',
@@ -171,7 +239,9 @@ describe('edição das definições reutilizáveis', () => {
     });
 
     expect(added.eventDefinitions[1]).toEqual({ id: 'r-2', type: 'error' });
-    expect(changed.eventDefinitions[1].errorRef).toBe('e-estoque');
+    expect(changed.eventDefinitions[1]).toMatchObject({
+      errorRef: 'e-estoque',
+    });
     expect(
       removeReusableDefinition({ declarations: changed, id: 'r-2' })
         .eventDefinitions,

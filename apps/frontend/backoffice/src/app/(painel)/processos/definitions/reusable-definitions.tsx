@@ -9,44 +9,44 @@ import {
   definitionUsage,
   removeReusableDefinition,
 } from '../model/declaration-edits';
-import {
-  type ErrorDeclaration,
-  type EventDefinition,
-  reusableDefinitionLabel,
+import type {
+  EventDeclaration,
+  EventDefinition,
+  EventDefinitionType,
 } from '../model/declarations';
+import {
+  declaredOfType,
+  definitionRef,
+  EVENT_TYPE_SPECS,
+  reusableDefinitionLabel,
+  withDefinitionRef,
+} from '../model/event-types';
 import { declarationIssues } from '../model/issues';
 import { IssueList } from '../properties/issue-list';
+import { DECLARATION_TEXTS } from './declaration-texts';
 import { type DefinitionsTabProps, inUseMessage } from './definitions-types';
 import { DocumentationField } from './documentation-field';
 
-interface ErrorRefParams {
-  readonly definition: EventDefinition;
-  readonly errorRef: string;
-}
-
-// WHY: sem erro escolhido a definição não leva a referência, o que o documento lê como "qualquer erro".
-function withErrorRef({ definition, errorRef }: ErrorRefParams) {
-  const { errorRef: _previous, ...rest } = definition;
-  return errorRef === '' ? rest : { ...rest, errorRef };
-}
-
-interface ErrorChoiceProps {
+interface DeclarationChoiceProps {
+  readonly type: EventDefinitionType;
   readonly label: string;
-  readonly errors: readonly ErrorDeclaration[];
+  readonly declared: readonly EventDeclaration[];
   readonly value: string;
   readonly readOnly: boolean;
-  readonly onChange: (errorRef: string) => void;
+  readonly onChange: (ref: string) => void;
 }
 
-function ErrorChoice({
+function DeclarationChoice({
+  type,
   label,
-  errors,
+  declared,
   value,
   readOnly,
   onChange,
-}: Readonly<ErrorChoiceProps>) {
+}: Readonly<DeclarationChoiceProps>) {
   const id = useId();
-  const stray = value !== '' && errors.every((error) => error.id !== value);
+  const spec = EVENT_TYPE_SPECS[type];
+  const stray = value !== '' && declared.every((item) => item.id !== value);
   return (
     <CFormSelect
       id={id}
@@ -57,13 +57,13 @@ function ErrorChoice({
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
-      <option value="">Qualquer erro</option>
-      {errors.map((error) => (
-        <option key={error.id} value={error.id}>
-          {error.name || 'Erro sem nome'}
+      <option value="">{spec.anyOption}</option>
+      {declared.map((declaration) => (
+        <option key={declaration.id} value={declaration.id}>
+          {declaration.name || spec.unnamedOption}
         </option>
       ))}
-      {stray ? <option value={value}>Erro que não existe</option> : null}
+      {stray ? <option value={value}>{spec.missingOption}</option> : null}
     </CFormSelect>
   );
 }
@@ -121,13 +121,14 @@ function ReusableRow({
 
   return (
     <li aria-label={label} className="border rounded p-3 mb-2">
-      <ErrorChoice
+      <DeclarationChoice
+        type={definition.type}
         label={label}
-        errors={declarations.errors}
-        value={definition.errorRef ?? ''}
+        declared={declaredOfType(declarations, definition.type)}
+        value={definitionRef(definition) ?? ''}
         readOnly={readOnly}
-        onChange={(errorRef) =>
-          update((current) => withErrorRef({ definition: current, errorRef }))
+        onChange={(ref) =>
+          update((current) => withDefinitionRef(current, ref || undefined))
         }
       />
       <DocumentationField
@@ -157,11 +158,20 @@ function ReusableRow({
   );
 }
 
-/** As definições de evento que vários eventos do processo podem referir. */
-export function ReusableDefinitions(props: Readonly<DefinitionsTabProps>) {
+export interface ReusableDefinitionsProps extends DefinitionsTabProps {
+  readonly type: EventDefinitionType;
+}
+
+/** As definições de evento do tipo, que vários eventos do processo podem referir. */
+export function ReusableDefinitions({
+  type,
+  ...props
+}: Readonly<ReusableDefinitionsProps>) {
   const { declarations, editor, readOnly } = props;
   const headingId = useId();
-  const definitions = declarations.eventDefinitions;
+  const definitions = declarations.eventDefinitions.filter(
+    (definition) => definition.type === type,
+  );
   if (readOnly && definitions.length === 0) {
     return null;
   }
@@ -171,8 +181,7 @@ export function ReusableDefinitions(props: Readonly<DefinitionsTabProps>) {
         Definições reutilizáveis
       </h3>
       <p className="small text-body-secondary">
-        Uma definição reutilizável pode ser referida por vários eventos, que
-        passam a capturar ou lançar o mesmo erro.
+        {`Uma definição reutilizável pode ser referida por vários eventos, que passam a capturar ou lançar ${DECLARATION_TEXTS[type].same}.`}
       </p>
       {definitions.length === 0 ? null : (
         <ul className="list-unstyled">
@@ -195,6 +204,7 @@ export function ReusableDefinitions(props: Readonly<DefinitionsTabProps>) {
               update: (current) =>
                 addReusableDefinition({
                   declarations: current,
+                  type,
                   id: editor.createId(),
                 }),
             })

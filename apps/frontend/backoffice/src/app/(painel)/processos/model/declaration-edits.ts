@@ -1,15 +1,23 @@
 /**
- * Edição das definições do processo: itens de dados, erros e definições reutilizáveis, sempre devolvendo uma cópia, e
- * onde cada uma é usada, para a remoção ser recusada com o motivo.
+ * Edição das definições do processo: itens de dados, erros, escalações, sinais e definições reutilizáveis, sempre
+ * devolvendo uma cópia, e onde cada uma é usada, para a remoção ser recusada com o motivo.
  */
 import { blockName } from './block-specs';
 import type { Graph, GraphNode } from './blocks';
 import type {
   Declarations,
-  ErrorDeclaration,
+  EventDeclaration,
   EventDefinition,
+  EventDefinitionType,
   ItemDefinition,
 } from './declarations';
+import {
+  type CodeMember,
+  declaredOfType,
+  definitionRef,
+  EVENT_DEFINITION_TYPES,
+  EVENT_TYPE_SPECS,
+} from './event-types';
 
 interface NumberedParams {
   readonly base: string;
@@ -56,8 +64,10 @@ export function declarationIds({ graph, declarations }: UsageParams) {
   for (const item of declarations.itemDefinitions) {
     ids.add(item.id);
   }
-  for (const error of declarations.errors) {
-    ids.add(error.id);
+  for (const type of EVENT_DEFINITION_TYPES) {
+    for (const declaration of declaredOfType(declarations, type)) {
+      ids.add(declaration.id);
+    }
   }
   for (const definition of declarations.eventDefinitions) {
     ids.add(definition.id);
@@ -76,23 +86,29 @@ export interface ItemUsageParams {
 }
 
 export function itemUsage({ declarations, itemId }: ItemUsageParams): string[] {
-  return declarations.errors
-    .filter((error) => error.structureRef === itemId)
-    .map((error) => `erro "${error.name}"`);
+  return EVENT_DEFINITION_TYPES.flatMap((type) =>
+    declaredOfType(declarations, type)
+      .filter((declaration) => declaration.structureRef === itemId)
+      .map(
+        (declaration) => `${EVENT_TYPE_SPECS[type].noun} "${declaration.name}"`,
+      ),
+  );
 }
 
-export interface ErrorUsageParams extends UsageParams {
-  readonly errorId: string;
+export interface DeclarationUsageParams extends UsageParams {
+  readonly type: EventDefinitionType;
+  readonly id: string;
 }
 
-export function errorUsage(params: ErrorUsageParams): string[] {
-  const { graph, declarations, errorId } = params;
+export function declarationUsage(params: DeclarationUsageParams): string[] {
+  const { graph, declarations, type, id } = params;
+  const refersTo = (definition: EventDefinition) =>
+    definition.type === type && definitionRef(definition) === id;
   const usage = declarations.eventDefinitions
-    .filter((definition) => definition.errorRef === errorId)
+    .filter(refersTo)
     .map(() => 'uma definição reutilizável');
   for (const { node, name } of namedNodes(graph)) {
-    const definitions = node.data.eventDefinitions ?? [];
-    if (definitions.some((definition) => definition.errorRef === errorId)) {
+    if ((node.data.eventDefinitions ?? []).some(refersTo)) {
       usage.push(`bloco "${name}"`);
     }
   }
@@ -160,23 +176,36 @@ export interface RenameItemParams {
   readonly to: string;
 }
 
-/** Troca o id do item e o `structureRef` dos erros que apontam para ele. */
+function withList(
+  declarations: Declarations,
+  type: EventDefinitionType,
+  change: (list: readonly EventDeclaration[]) => readonly EventDeclaration[],
+): Declarations {
+  const key = EVENT_TYPE_SPECS[type].listKey;
+  return { ...declarations, [key]: change(declarations[key]) };
+}
+
+/** Troca o id do item e o `structureRef` de quem aponta para ele. */
 export function renameItem({
   declarations,
   from,
   to,
 }: RenameItemParams): Declarations {
-  const renamed = changeItem({
+  let renamed = changeItem({
     declarations,
     id: from,
     change: (item) => ({ ...item, id: to }),
   });
-  return {
-    ...renamed,
-    errors: renamed.errors.map((error) =>
-      error.structureRef === from ? { ...error, structureRef: to } : error,
-    ),
-  };
+  for (const type of EVENT_DEFINITION_TYPES) {
+    renamed = withList(renamed, type, (list) =>
+      list.map((declaration) =>
+        declaration.structureRef === from
+          ? { ...declaration, structureRef: to }
+          : declaration,
+      ),
+    );
+  }
+  return renamed;
 }
 
 export interface RemoveParams {
@@ -193,55 +222,95 @@ export function removeItem({ declarations, id }: RemoveParams): Declarations {
   };
 }
 
-export interface NewErrorParams {
+export interface NewDeclarationParams {
   readonly declarations: Declarations;
+  readonly type: EventDefinitionType;
   readonly id: string;
 }
 
-/** Um erro novo, com o nome e o código sugeridos que nenhum outro usa. */
-export function addError({ declarations, id }: NewErrorParams): Declarations {
-  const names = new Set(declarations.errors.map((error) => error.name));
-  const codes = new Set(
-    declarations.errors.map((error) => error.errorCode ?? ''),
+/** Uma declaração nova, com o nome e, quando o tipo tem, o código sugeridos que nenhuma outra usa. */
+export function addDeclaration({
+  declarations,
+  type,
+  id,
+}: NewDeclarationParams): Declarations {
+  const { baseName, baseCode, codeMember } = EVENT_TYPE_SPECS[type];
+  const existing = declaredOfType(declarations, type);
+  const names = new Set(existing.map((declaration) => declaration.name));
+  const name = numberedName({ base: baseName, taken: names });
+  const code =
+    codeMember === undefined
+      ? {}
+      : { [codeMember]: numberedCode({ existing, codeMember, baseCode }) };
+  return withList(declarations, type, (list) => [
+    ...list,
+    { id, name, ...code },
+  ]);
+}
+
+interface NumberedCodeParams {
+  readonly existing: readonly EventDeclaration[];
+  readonly codeMember: CodeMember;
+  readonly baseCode: string;
+}
+
+function numberedCode({
+  existing,
+  codeMember,
+  baseCode,
+}: NumberedCodeParams): string {
+  const taken = new Set(
+    existing.map(
+      (declaration) =>
+        (declaration as Partial<Record<CodeMember, string>>)[codeMember] ?? '',
+    ),
   );
-  const name = numberedName({ base: 'erro', taken: names });
-  const errorCode = numberedName({ base: 'ERRO', taken: codes });
-  return {
-    ...declarations,
-    errors: [...declarations.errors, { id, name, errorCode }],
-  };
+  return numberedName({ base: baseCode, taken });
 }
 
-export interface ChangeErrorParams {
+export interface ChangeDeclarationParams<T extends EventDeclaration> {
   readonly declarations: Declarations;
+  readonly type: EventDefinitionType;
   readonly id: string;
-  readonly change: (error: ErrorDeclaration) => ErrorDeclaration;
+  readonly change: (declaration: T) => T;
 }
 
-export function changeError(params: ChangeErrorParams): Declarations {
-  const { declarations, id, change } = params;
-  const errors = declarations.errors;
-  return {
-    ...declarations,
-    errors: replaceById({ items: errors, id, change }),
-  };
+export function changeDeclaration<T extends EventDeclaration>(
+  params: ChangeDeclarationParams<T>,
+): Declarations {
+  const { declarations, type, id, change } = params;
+  return withList(declarations, type, (list) =>
+    replaceById({
+      items: list as readonly T[],
+      id,
+      change,
+    }),
+  );
 }
 
-export function removeError({ declarations, id }: RemoveParams): Declarations {
-  return {
-    ...declarations,
-    errors: declarations.errors.filter((error) => error.id !== id),
-  };
+export interface RemoveDeclarationParams extends RemoveParams {
+  readonly type: EventDefinitionType;
 }
 
-/** Uma definição reutilizável de erro, que começa valendo para qualquer erro. */
+export function removeDeclaration({
+  declarations,
+  type,
+  id,
+}: RemoveDeclarationParams): Declarations {
+  return withList(declarations, type, (list) =>
+    list.filter((declaration) => declaration.id !== id),
+  );
+}
+
+/** Uma definição reutilizável do tipo, que começa valendo para qualquer declaração dele. */
 export function addReusableDefinition({
   declarations,
+  type,
   id,
-}: NewErrorParams): Declarations {
+}: NewDeclarationParams): Declarations {
   return {
     ...declarations,
-    eventDefinitions: [...declarations.eventDefinitions, { id, type: 'error' }],
+    eventDefinitions: [...declarations.eventDefinitions, { id, type }],
   };
 }
 

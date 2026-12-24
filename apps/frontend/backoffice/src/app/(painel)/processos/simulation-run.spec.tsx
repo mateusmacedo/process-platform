@@ -215,3 +215,33 @@ describe('SimulationRun: prazo de atendimento da tarefa humana', () => {
     },
   );
 });
+
+describe('SimulationRun: sinais escutados', () => {
+  const subscription = (
+    type: 'subscription-opened' | 'subscription-closed',
+    signalName: string,
+  ) => ({ type, step: 'review', token: 't-review', signalName });
+
+  it('oferece o sinal que a etapa abriu e ainda não fechou', () => {
+    render(
+      <SimulationRun
+        documentText={serializeDocument(document)}
+        result={{
+          ...REVIEW_OPENED,
+          trail: [
+            ...REVIEW_OPENED.trail,
+            subscription('subscription-opened', 'velho'),
+            subscription('subscription-opened', 'pago'),
+            subscription('subscription-closed', 'velho'),
+          ],
+        }}
+        busy={false}
+        onAct={vi.fn()}
+      />,
+    );
+
+    expect(
+      (screen.getByLabelText('Nome do sinal') as HTMLInputElement).value,
+    ).toBe('pago');
+  });
+});

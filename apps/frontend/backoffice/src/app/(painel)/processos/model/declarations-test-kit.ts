@@ -28,5 +28,28 @@ export const SAMPLE_DECLARATIONS: Declarations = {
     },
     { id: 'e-estoque', name: 'Sem estoque', errorCode: 'SEM_ESTOQUE' },
   ],
+  escalations: [],
+  signals: [],
   eventDefinitions: [{ id: 'r-1', type: 'error', errorRef: 'e-pedido' }],
+};
+
+/** Os erros do exemplo, mais uma escalação e um sinal com estrutura e uma reutilizável de cada. */
+export const EVENT_DECLARATIONS: Declarations = {
+  ...SAMPLE_DECLARATIONS,
+  escalations: [
+    {
+      id: 'x-atraso',
+      name: 'Atraso',
+      escalationCode: 'ATRASO',
+      structureRef: 'pedido_invalido',
+    },
+  ],
+  signals: [
+    { id: 's-pago', name: 'pedido-pago', structureRef: 'pedido_invalido' },
+  ],
+  eventDefinitions: [
+    ...SAMPLE_DECLARATIONS.eventDefinitions,
+    { id: 'r-atraso', type: 'escalation', escalationRef: 'x-atraso' },
+    { id: 'r-pago', type: 'signal', signalRef: 's-pago' },
+  ],
 };

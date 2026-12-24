@@ -12,6 +12,7 @@ import type { CollectionItem } from '@/shared/process/collection-item';
 import type { DataEntry, RunEvent } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
+import { escalationLabel } from './simulation-event-text';
 import { errorLabel, loopPassDetail, shown } from './simulation-trail-text';
 import type { DocumentStep } from './viewer/document-steps';
 import { type StepDetails, UNNAMED_STEP } from './viewer/step-details';
@@ -22,10 +23,14 @@ import { type StepDetails, UNNAMED_STEP } from './viewer/step-details';
 const NO_MOMENT = '';
 
 /** Os efeitos da trilha que dizem respeito a uma etapa; o início e o fim do processo ficam de fora. */
-type StepEffect = Extract<SimulationEffect, { readonly step: string }>;
+type StepEffect = Extract<
+  SimulationEffect,
+  { readonly step: string; readonly name: string }
+>;
 
+/** A escuta de sinal não traz o nome da etapa e não é registro dela. */
 function isStepEffect(effect: SimulationEffect): effect is StepEffect {
-  return 'step' in effect;
+  return 'step' in effect && 'name' in effect;
 }
 
 /** O que a trilha da simulação guardou de uma etapa: os últimos efeitos de cada tipo que dão dado, e os registros. */
@@ -80,6 +85,24 @@ function eventOf(effect: StepEffect): RunEvent | null {
     case 'error-unresolved': {
       const detail = `${errorLabel(effect)} sem captura`;
       return { ...base, kind: 'rule', detail };
+    }
+    case 'escalation-thrown': {
+      const detail = escalationLabel(effect);
+      return { ...base, kind: 'escalation-thrown', detail };
+    }
+    case 'escalation-caught': {
+      const detail = `pela borda ${effect.exceptionName}`;
+      return { ...base, kind: 'escalation-caught', detail };
+    }
+    case 'escalation-unresolved': {
+      const detail = escalationLabel(effect);
+      return { ...base, kind: 'escalation-unresolved', detail };
+    }
+    case 'signal-thrown':
+      return { ...base, kind: 'signal-thrown', detail: effect.signalName };
+    case 'signal-caught': {
+      const detail = `${effect.signalName} pela borda ${effect.exceptionName}`;
+      return { ...base, kind: 'signal-caught', detail };
     }
     case 'step-opened':
     case 'subprocess-entered':

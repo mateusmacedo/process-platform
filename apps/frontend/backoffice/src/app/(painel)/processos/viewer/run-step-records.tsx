@@ -60,6 +60,16 @@ function eventText(event: RunEvent): string {
       return withDetail({ text: 'Erro lançado', detail });
     case 'error-caught':
       return withDetail({ text: 'Erro capturado', detail });
+    case 'escalation-thrown':
+      return withDetail({ text: 'Escalação lançada', detail });
+    case 'escalation-caught':
+      return withDetail({ text: 'Escalação capturada', detail });
+    case 'escalation-unresolved':
+      return withDetail({ text: 'Escalação sem captura', detail });
+    case 'signal-thrown':
+      return withDetail({ text: 'Sinal lançado', detail });
+    case 'signal-caught':
+      return withDetail({ text: 'Sinal capturado', detail });
   }
 }
 

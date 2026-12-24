@@ -1,3 +1,4 @@
+import { block } from '../model/test-graph';
 import { nodeDetail } from './node-details';
 
 afterEach(() => {
@@ -59,5 +60,25 @@ describe('nodeDetail', () => {
     );
     expect(nodeDetail({ type: 'timer', data: { label: 'A' } })).toBe('');
     expect(nodeDetail({ type: 'approval', data: { label: 'A' } })).toBe('');
+  });
+});
+
+describe('nodeDetail: escalação e sinal', () => {
+  const eventDefinitions = [{ id: 'd', type: 'signal' as const }];
+
+  it('resume o que o bloco lança e o que a espera recebe', () => {
+    const thrown = block({
+      id: 't',
+      type: 'throw-event',
+      data: { label: 'Avisar', eventDefinitions },
+    });
+    const waiting = block({
+      id: 'w',
+      type: 'wait-event',
+      data: { label: 'Esperar', eventDefinitions },
+    });
+
+    expect(nodeDetail(thrown)).toContain('qualquer sinal');
+    expect(nodeDetail(waiting)).toContain('Recebe: ');
   });
 });

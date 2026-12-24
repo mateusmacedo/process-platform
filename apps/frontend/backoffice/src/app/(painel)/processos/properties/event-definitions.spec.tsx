@@ -1,12 +1,15 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 
-import type { BlockData } from '../model/blocks';
+import type { BlockData, BlockKind } from '../model/blocks';
 import type { Declarations } from '../model/declarations';
-import { SAMPLE_DECLARATIONS } from '../model/declarations-test-kit';
+import {
+  EVENT_DECLARATIONS,
+  SAMPLE_DECLARATIONS,
+} from '../model/declarations-test-kit';
 import type { ProcessIssue } from '../model/issues';
 import { type ProcessNode, toProcessGraph } from '../process-graph';
-import type { EventRole } from './event-block';
+import { EVENT_CAPABILITY_BY_KIND, type EventRole } from './event-block';
 import { EventDefinitions } from './event-definitions';
 import {
   type PanelCommandsMock,
@@ -15,6 +18,7 @@ import {
 
 interface HarnessProps {
   readonly role: EventRole;
+  readonly kind: BlockKind;
   readonly data: BlockData;
   readonly declarations: Declarations;
   readonly issues: readonly ProcessIssue[];
@@ -23,6 +27,7 @@ interface HarnessProps {
 
 function Harness({
   role,
+  kind,
   data,
   declarations,
   issues,
@@ -32,7 +37,7 @@ function Harness({
     nodes: [
       {
         id: 'ev',
-        type: role === 'throw' ? 'end' : 'exception',
+        type: kind,
         position: { x: 0, y: 0 },
         data,
       },
@@ -48,13 +53,22 @@ function Harness({
   );
   return (
     <EventDefinitions
-      block={{ node, graph, role, declarations, issues, commands }}
+      block={{
+        node,
+        graph,
+        role,
+        types: EVENT_CAPABILITY_BY_KIND[kind]?.types ?? [],
+        declarations,
+        issues,
+        commands,
+      }}
     />
   );
 }
 
 interface OpenParams {
   readonly role: EventRole;
+  readonly kind?: BlockKind;
   readonly data?: Partial<BlockData>;
   readonly declarations?: Declarations;
   readonly issues?: readonly ProcessIssue[];
@@ -63,6 +77,7 @@ interface OpenParams {
 function open(params: OpenParams): PanelCommandsMock {
   const {
     role,
+    kind = role === 'throw' ? 'end' : 'exception',
     data,
     declarations = SAMPLE_DECLARATIONS,
     issues = [],
@@ -73,6 +88,7 @@ function open(params: OpenParams): PanelCommandsMock {
   render(
     <Harness
       role={role}
+      kind={kind}
       data={{ label: 'Evento', ...data }}
       declarations={declarations}
       issues={issues}
@@ -192,11 +208,12 @@ describe('EventDefinitions: Fim de erro', () => {
     });
     fireEvent.click(create);
 
-    expect(commands.createErrorFor).toHaveBeenCalledWith({
+    expect(commands.createDeclarationFor).toHaveBeenCalledWith({
       nodeId: 'ev',
       definitionId: 'd-1',
+      type: 'error',
       name: 'Recusado',
-      errorCode: 'REC',
+      code: 'REC',
     });
     expect(screen.queryByRole('button', { name: 'Criar e usar' })).toBeNull();
   });
@@ -276,7 +293,7 @@ describe('EventDefinitions: borda', () => {
     expect(screen.getByLabelText('Código (opcional)')).toBeDefined();
     click('Cancelar');
 
-    expect(commands.createErrorFor).not.toHaveBeenCalled();
+    expect(commands.createDeclarationFor).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Novo erro' })).toBeDefined();
   });
 });
@@ -318,5 +335,74 @@ describe('EventDefinitions: valores em branco', () => {
       eventDefinitionRefs: ['r-1'],
     });
     expect(lastPatch(commands)).not.toHaveProperty('interrupting');
+  });
+});
+
+describe('EventDefinitions: escalação e sinal', () => {
+  const withType = (type: 'escalation' | 'signal') => ({
+    eventDefinitions: [{ id: 'd-1', type }],
+  });
+
+  it.each([
+    ['Lançar evento', 'throw', 'throw-event', /apenas segue o fluxo/],
+    ['espera', 'catch', 'wait-event', /vale o evento aguardado/],
+  ] as const)('oferece em %s só os tipos do bloco', (_, role, kind, empty) => {
+    open({ role, kind, declarations: EVENT_DECLARATIONS });
+
+    expect(screen.getByText(empty)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Adicionar erro' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Adicionar sinal' }),
+    ).toBeDefined();
+  });
+
+  it.each([
+    ['Adicionar escalação', 'escalation'],
+    ['Adicionar sinal', 'signal'],
+  ])('não força a interrupção em %s', (button, type) => {
+    const commands = open({ role: 'catch', data: { interrupting: false } });
+
+    click(button);
+
+    expect(lastPatch(commands)?.eventDefinitions).toEqual([
+      { id: 'id-1', type },
+    ]);
+    expect(lastPatch(commands)).not.toHaveProperty('interrupting');
+  });
+
+  it('lança a escalação escolhida, com a carga dela', () => {
+    const commands = open({
+      role: 'throw',
+      declarations: EVENT_DECLARATIONS,
+      data: withType('escalation'),
+    });
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Escalação 1' }), {
+      target: { value: 'x-atraso' },
+    });
+
+    expect(lastPatch(commands)?.eventDefinitions).toEqual([
+      { id: 'd-1', type: 'escalation', escalationRef: 'x-atraso' },
+    ]);
+    expect(screen.getByLabelText('Motivo (obrigatório)')).toBeDefined();
+  });
+
+  it('cria um sinal só com o nome', () => {
+    const commands = open({ role: 'throw', data: withType('signal') });
+
+    click('Novo sinal');
+    expect(screen.queryByLabelText('Código')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Nome do sinal novo'), {
+      target: { value: 'pago' },
+    });
+    click('Criar e usar');
+
+    expect(commands.createDeclarationFor).toHaveBeenCalledWith({
+      nodeId: 'ev',
+      definitionId: 'd-1',
+      type: 'signal',
+      name: 'pago',
+      code: '',
+    });
   });
 });

@@ -83,3 +83,16 @@ describe('BlockSymbol', () => {
     },
   );
 });
+
+describe('BlockSymbol: escalação e sinal', () => {
+  it.each([
+    ['escalation', 'none'],
+    ['escalation-throw', 'currentColor'],
+    ['signal', 'none'],
+    ['signal-throw', 'currentColor'],
+  ] as const)('desenha %s vazado ou cheio', (marker, fill) => {
+    const symbol = symbolFor({ ...notationOf('end'), marker });
+
+    expect(symbol.querySelector('polygon')?.getAttribute('fill')).toBe(fill);
+  });
+});

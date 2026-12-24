@@ -65,3 +65,23 @@ describe('inboundCreationFields', () => {
     });
   });
 });
+
+describe('inboundCreationFields: publicar sinal', () => {
+  it('não leva alvo nem exige quadro e coluna', () => {
+    const draft = {
+      ...CARD_DRAFT,
+      name: ' Pagamentos ',
+      boardId: '',
+      columnId: '',
+      kind: 'PUBLISH_SIGNAL' as const,
+    };
+
+    expect(inboundProblems(draft)).toEqual({});
+    expect(inboundCreationFields(draft)).toEqual({
+      name: 'Pagamentos',
+      kind: 'PUBLISH_SIGNAL',
+      target: null,
+      enabled: true,
+    });
+  });
+});

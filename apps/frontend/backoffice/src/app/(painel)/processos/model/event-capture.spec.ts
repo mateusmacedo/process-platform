@@ -96,6 +96,8 @@ describe('rascunho com definições', () => {
       declarations: {
         itemDefinitions: [],
         errors: [],
+        escalations: [],
+        signals: [],
         eventDefinitions: [],
       },
     });

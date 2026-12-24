@@ -5,6 +5,7 @@ import {
   type InputLimit,
   OUTPUT_HANDLE,
 } from './blocks';
+import { uniformType } from './event-types';
 
 /** Id da saída de Aguardar evento quando o evento chega. */
 export const RECEIVED_HANDLE = 'received';
@@ -112,12 +113,35 @@ function singlePort(node: PortNode): OutputPort {
   if (kindOf(node) !== 'exception') {
     return { id: OUTPUT_HANDLE, meaning: 'next' };
   }
-  const trigger = node.data.exceptionTrigger ?? 'error';
   return {
     id: OUTPUT_HANDLE,
     meaning: 'exception',
-    label: EXCEPTION_LABEL[trigger],
+    label: exceptionPortLabel(node),
   };
+}
+
+const CAPTURE_PORT_LABEL = {
+  escalation: 'Escalação',
+  signal: 'Sinal',
+} as const;
+
+/** A referida não diz o tipo aqui, sem as definições do processo: a saída fica genérica. */
+function exceptionPortLabel(node: PortNode): string {
+  const trigger = node.data.exceptionTrigger ?? 'error';
+  const contained = node.data.eventDefinitions ?? [];
+  if (trigger === 'timeout') {
+    return EXCEPTION_LABEL.timeout;
+  }
+  if ((node.data.eventDefinitionRefs?.length ?? 0) > 0) {
+    return 'Evento capturado';
+  }
+  if (contained.every((definition) => definition.type === 'error')) {
+    return EXCEPTION_LABEL.error;
+  }
+  const type = uniformType(contained);
+  return type === 'escalation' || type === 'signal'
+    ? CAPTURE_PORT_LABEL[type]
+    : 'Evento capturado';
 }
 
 function modePorts(node: PortNode): readonly OutputPort[] {

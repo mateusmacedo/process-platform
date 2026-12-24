@@ -8,6 +8,8 @@ import type {
 import type { ErrorOrigin } from '@/shared/api/process-simulation-error-contract';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
+import { eventLineOf } from './simulation-event-text';
+
 /** Uma linha da trilha: o que aconteceu e os detalhes dela (valores, condição, observação). */
 export interface TrailLine {
   /** A posição na trilha com o tipo, estável porque a trilha só cresce no fim. */
@@ -28,6 +30,7 @@ const RESOLVED_BY_TEXT: Readonly<Record<ResolvedBy, string>> = {
   activity: 'pelo resultado da atividade',
   deadline: 'pelo prazo vencido',
   message: 'pela mensagem recebida',
+  signal: 'pelo sinal recebido',
 };
 
 function passesText(count: number): string {
@@ -195,6 +198,10 @@ function lineOf(effect: SimulationEffect): Line {
         text: `Erro ${errorLabel(effect)} sem captura: sobe para o processo que chamou.`,
         details: valueDetails(effect.values),
       };
+    default: {
+      const { text, values = {} } = eventLineOf(effect);
+      return { text, details: valueDetails(values) };
+    }
   }
 }
 
