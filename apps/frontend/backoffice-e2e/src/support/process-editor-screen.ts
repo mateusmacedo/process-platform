@@ -13,6 +13,11 @@ export function nodes(page: Page): Locator {
   return canvas(page).locator('.react-flow__node');
 }
 
+/** As raias desenhadas no fundo do canvas, da esquerda para a direita. */
+export function lanes(page: Page): Locator {
+  return canvas(page).locator('.process-lane');
+}
+
 /** O painel de propriedades, à direita do canvas. */
 export function properties(page: Page): Locator {
   return page.getByRole('region', { name: 'Propriedades' });

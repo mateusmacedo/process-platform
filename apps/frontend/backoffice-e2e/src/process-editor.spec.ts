@@ -1,9 +1,10 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { dragBetween } from './flow-drag';
 import {
   canvas,
   issueStatus,
+  lanes,
   nodes,
   openEditor,
   port,
@@ -34,8 +35,8 @@ interface Grip {
 }
 
 /**
- * Um ponto da alça da primeira raia dentro do canvas. WHY: a alça tem a altura da raia, muito maior que a tela, então
- * o centro dela pode ficar fora do canvas; o ponto usado fica logo abaixo do topo visível da alça.
+ * Um ponto da alça da primeira raia dentro do canvas. WHY: a alça tem a altura da raia, que pode passar da área visível,
+ * então o centro dela pode ficar fora do canvas; o ponto usado fica logo abaixo do topo visível da alça.
  */
 async function laneGrip(page: Page): Promise<Grip> {
   const handle = await page
@@ -245,6 +246,92 @@ test.describe('editor de processos: canvas', () => {
 
     await width.fill('320');
     await expect(handle).toHaveAttribute('aria-valuenow', '320');
+  });
+});
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+async function boxOf(locator: Locator): Promise<Box> {
+  const box = await locator.boundingBox();
+  if (!box) {
+    throw new Error('O elemento não está na tela.');
+  }
+  return box;
+}
+
+async function openEditorWithLane(page: Page) {
+  await openEditor(page);
+  await page.getByRole('button', { name: 'Adicionar raia' }).click();
+  await expect(lanes(page)).toHaveCount(1);
+}
+
+/** Quanto o nome pode ficar abaixo do topo da raia na tela: a borda, ampliada pelo zoom. */
+const NAME_TOP_MAX_GAP = 3;
+
+test.describe('editor de processos: forma da raia', () => {
+  test('o nome fica dentro da raia, no topo, acima dos blocos', async ({
+    page,
+  }) => {
+    await openEditorWithLane(page);
+
+    const lane = await boxOf(lanes(page));
+    const name = await boxOf(lanes(page).getByText('Raia 1'));
+
+    expect(name.x).toBeGreaterThanOrEqual(lane.x);
+    expect(name.x + name.width).toBeLessThanOrEqual(lane.x + lane.width);
+    expect(name.y).toBeGreaterThanOrEqual(lane.y);
+    expect(name.y - lane.y).toBeLessThanOrEqual(NAME_TOP_MAX_GAP);
+    for (const node of await nodes(page).all()) {
+      const block = await boxOf(node);
+      expect(block.y).toBeGreaterThanOrEqual(name.y + name.height);
+      expect(block.y + block.height).toBeLessThanOrEqual(lane.y + lane.height);
+    }
+  });
+
+  test('a raia fecha nas quatro bordas, em linha simples e cantos retos', async ({
+    page,
+  }) => {
+    await openEditorWithLane(page);
+    const lane = lanes(page);
+
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      await expect(lane).toHaveCSS(`border-${side}-style`, 'solid');
+      await expect(lane).toHaveCSS(`border-${side}-width`, '1px');
+    }
+    for (const corner of [
+      'top-left',
+      'top-right',
+      'bottom-right',
+      'bottom-left',
+    ]) {
+      await expect(lane).toHaveCSS(`border-${corner}-radius`, '0px');
+    }
+    for (let click = 0; click < 3; click += 1) {
+      await page.getByRole('button', { name: 'Diminuir o zoom' }).click();
+    }
+    await expect
+      .poll(async () => {
+        const area = await boxOf(canvas(page));
+        const box = await boxOf(lane);
+        return box.y >= area.y && box.y + box.height <= area.y + area.height;
+      })
+      .toBe(true);
+  });
+
+  test('nenhuma linha separa o nome do conteúdo da raia', async ({ page }) => {
+    await openEditorWithLane(page);
+
+    const name = lanes(page).getByText('Raia 1');
+
+    await expect(name).toHaveCSS('border-bottom-style', 'none');
+    await expect(name).toHaveCSS('box-shadow', 'none');
+    await expect(name).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(lanes(page).locator(':scope > *')).toHaveCount(1);
   });
 });
 
