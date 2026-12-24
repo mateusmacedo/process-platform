@@ -17,11 +17,14 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * chave do bloco, de onde a mãe calcula as saídas do subprocesso (ADR 0043);
  * {@code error} é o erro sem captura que a filha entrega à mãe. Os dois faltam
  * ({@code null}) quando não há o que entregar e no histórico anterior a eles.
+ * {@code escalations} são as escalações sem captura que a filha lançou, na
+ * ordem, e sai do JSON quando não há nenhuma.
  */
 public record RunView(String status, boolean paused, String outcomeKind,
     String outcomeLabel, String reason, Map<String, Map<String, Object>> data,
     List<String> openSteps, Map<String, Map<String, Object>> offered,
-    @JsonInclude(JsonInclude.Include.NON_NULL) ErrorView error) {
+    @JsonInclude(JsonInclude.Include.NON_NULL) ErrorView error,
+    @JsonInclude(JsonInclude.Include.NON_EMPTY) List<EscalationView> escalations) {
 
   public static final String STARTING = "starting";
   public static final String RUNNING = "running";
@@ -30,10 +33,16 @@ public record RunView(String status, boolean paused, String outcomeKind,
 
   public RunView {
     openSteps = List.copyOf(openSteps);
+    escalations = escalations == null ? List.of() : List.copyOf(escalations);
   }
 
   /** O erro que sobe: o código (que pode faltar), o nome e a carga. */
   public record ErrorView(String code, String name,
+      Map<String, Object> values) {
+  }
+
+  /** Uma escalação que sobe: o código, o nome e a carga. */
+  public record EscalationView(String code, String name,
       Map<String, Object> values) {
   }
 }

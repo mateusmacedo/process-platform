@@ -59,6 +59,14 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
         name = "error-caught"),
     @JsonSubTypes.Type(value = EffectView.ErrorPropagated.class,
         name = "error-propagated"),
+    @JsonSubTypes.Type(value = EffectView.EscalationThrown.class,
+        name = "escalation-thrown"),
+    @JsonSubTypes.Type(value = EffectView.EscalationCaught.class,
+        name = "escalation-caught"),
+    @JsonSubTypes.Type(value = EffectView.EscalationUnresolved.class,
+        name = "escalation-unresolved"),
+    @JsonSubTypes.Type(value = EffectView.EscalationPropagated.class,
+        name = "escalation-propagated"),
     @JsonSubTypes.Type(value = EffectView.Finished.class, name = "finished")})
 public sealed interface EffectView {
 
@@ -184,6 +192,37 @@ public sealed interface EffectView {
   record ErrorPropagated(
       @JsonInclude(JsonInclude.Include.NON_NULL) String errorCode,
       String errorName) implements EffectView {
+  }
+
+  /**
+   * A etapa lançou a escalação ou a recebeu da filha, com a origem
+   * ({@code event} ou {@code child}).
+   */
+  record EscalationThrown(String step, String stepName,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String escalationCode,
+      String escalationName, String origin) implements EffectView {
+  }
+
+  /**
+   * A exceção da borda da etapa capturou a escalação;
+   * {@code interrupting} diz se a atividade saiu.
+   */
+  record EscalationCaught(String step, String stepName, String exception,
+      String exceptionName,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String escalationCode,
+      boolean interrupting) implements EffectView {
+  }
+
+  /** A escalação que ninguém capturou; o caminho que a lançou segue. */
+  record EscalationUnresolved(String step, String stepName,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String escalationCode,
+      String escalationName, String origin) implements EffectView {
+  }
+
+  /** A escalação sem captura na filha, entregue a quem a chamou. */
+  record EscalationPropagated(
+      @JsonInclude(JsonInclude.Include.NON_NULL) String escalationCode,
+      String escalationName) implements EffectView {
   }
 
   /**

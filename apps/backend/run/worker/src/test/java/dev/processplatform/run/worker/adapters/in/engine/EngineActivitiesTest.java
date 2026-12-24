@@ -582,6 +582,27 @@ class EngineActivitiesTest {
   }
 
   @Test
+  void projectsTheEscalations() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(
+            new EffectView.EscalationThrown("reg", "Registrar", "LATE",
+                "Atraso", "event"),
+            new EffectView.EscalationCaught("reg", "Registrar", "x", "Atraso",
+                null, false),
+            new EffectView.EscalationUnresolved("reg", "Registrar", null,
+                "Atraso", "child"),
+            new EffectView.EscalationPropagated("LATE", "Atraso")),
+        "evt-1", "corr-1", null));
+
+    assertEquals(List.of("run.escalation-thrown.v1",
+        "run.escalation-caught.v1", "run.escalation-unresolved.v1",
+        "run.escalation-propagated.v1"),
+        runs.facts().stream().map(RunFact::type).toList());
+  }
+
+  @Test
   void recordsTheResolutionThatTheWorkflowRefusedSignedByTheSystem() {
     started();
 

@@ -101,7 +101,7 @@ class SimulationEquivalenceTest {
   void theScenariosCoverEveryNodeKind() {
     Set<NodeKind> covered = EnumSet.noneOf(NodeKind.class);
     for (Graph drawing : List.of(personSteps(), gateways(),
-        exceptionAndSubprocesses(), loops(), forEach())) {
+        exceptionAndSubprocesses(), loops(), forEach(), passingThrow())) {
       covered.addAll(kindsIn(drawing));
     }
 
@@ -164,6 +164,21 @@ class SimulationEquivalenceTest {
             Answer.complete("fe", Map.of("nota", 10.0)),
             Answer.complete("fe"),
             Answer.complete("fe", Map.of("nota", 30.0))));
+  }
+
+  @Test
+  void theThrowEventWithoutDefinitionIsPassedThrough() {
+    assertEquivalent("throw-event", passingThrow(), PublishedGraphs.none(),
+        List.of(Answer.complete("a"), Answer.complete("b")));
+  }
+
+  /** A tarefa antes e a depois do evento de lançamento sem definição. */
+  private static Graph passingThrow() {
+    return graph(
+        List.of(node("s", NodeKind.START), task("a"),
+            node("x", NodeKind.THROW_EVENT), task("b"), end("e")),
+        List.of(link("s", "a"), link("a", "x"), link("x", "b"),
+            link("b", "e")));
   }
 
   @Test

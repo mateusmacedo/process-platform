@@ -141,6 +141,30 @@ final class EffectViews {
         thrown.errorName(), thrown.origin().name().toLowerCase(Locale.ROOT));
   }
 
+  static EffectView.EscalationThrown escalationThrown(
+      RunEffect.EscalationThrown thrown) {
+    return new EffectView.EscalationThrown(thrown.step(),
+        nameOr(thrown.name(), thrown.step()), thrown.escalationCode(),
+        thrown.escalationName(),
+        thrown.origin().name().toLowerCase(Locale.ROOT));
+  }
+
+  static EffectView.EscalationCaught escalationCaught(
+      RunEffect.EscalationCaught caught) {
+    return new EffectView.EscalationCaught(caught.step(),
+        nameOr(caught.name(), caught.step()), caught.exception(),
+        nameOr(caught.exceptionName(), caught.exception()),
+        caught.escalationCode(), caught.interrupting());
+  }
+
+  static EffectView.EscalationUnresolved escalationUnresolved(
+      RunEffect.EscalationUnresolved unresolved) {
+    return new EffectView.EscalationUnresolved(unresolved.step(),
+        nameOr(unresolved.name(), unresolved.step()),
+        unresolved.escalationCode(), unresolved.escalationName(),
+        unresolved.origin().name().toLowerCase(Locale.ROOT));
+  }
+
   static EffectView.ErrorCaught errorCaught(RunEffect.ErrorCaught caught) {
     return new EffectView.ErrorCaught(caught.step(),
         nameOr(caught.name(), caught.step()), caught.exception(),
