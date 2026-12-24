@@ -486,6 +486,19 @@ class EventBodiesTest {
   }
 
   @Test
+  void writesTheFactsOfTheProcessSignals() throws JsonProcessingException {
+    assertBody("{'runId':'r-1','step':'x','stepName':'Avisar',"
+        + "'signalName':'parada','values':{'motivo':'chuva'}}",
+        new RunFact.SignalThrown(BY_SYSTEM, "x", "Avisar", "parada",
+            Map.of("motivo", "chuva")));
+    assertBody("{'runId':'r-1','step':'sub','stepName':'Separar',"
+        + "'exception':'borda','exceptionName':'Parada',"
+        + "'signalName':'parada','interrupting':false}",
+        new RunFact.SignalCaught(BY_SYSTEM, "sub", "Separar", "borda",
+            "Parada", "parada", false));
+  }
+
+  @Test
   void writesTheFactsOfTheProcessErrors() throws JsonProcessingException {
     assertBody("{'runId':'r-1','step':'fim','stepName':'Fim',"
         + "'errorCode':'NO_STOCK','errorName':'Sem estoque',"

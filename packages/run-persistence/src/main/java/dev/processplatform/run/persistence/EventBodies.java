@@ -28,6 +28,8 @@ import dev.processplatform.run.core.domain.model.RunFact.EscalationCaught;
 import dev.processplatform.run.core.domain.model.RunFact.EscalationPropagated;
 import dev.processplatform.run.core.domain.model.RunFact.EscalationThrown;
 import dev.processplatform.run.core.domain.model.RunFact.EscalationUnresolved;
+import dev.processplatform.run.core.domain.model.RunFact.SignalCaught;
+import dev.processplatform.run.core.domain.model.RunFact.SignalThrown;
 import dev.processplatform.run.core.domain.model.RunFact.IncidentOpened;
 import dev.processplatform.run.core.domain.model.RunFact.IncidentResolutionRejected;
 import dev.processplatform.run.core.domain.model.RunFact.IncidentResolutionRequested;
@@ -91,6 +93,7 @@ final class EventBodies {
   private static final String ERROR_NAME = "errorName";
   private static final String ESCALATION_NAME = "escalationName";
   private static final String ORIGIN = "origin";
+  private static final String SIGNAL_NAME = "signalName";
 
   private EventBodies() {
   }
@@ -184,6 +187,8 @@ final class EventBodies {
       case EscalationThrown thrown -> thrownEscalation(thrown);
       case EscalationCaught caught -> caughtEscalation(caught);
       case EscalationUnresolved unresolved -> unresolvedEscalation(unresolved);
+      case SignalThrown thrown -> thrownSignal(thrown);
+      case SignalCaught caught -> caughtSignal(caught);
       case EscalationPropagated propagated -> escalationIdentity(
           run(propagated), propagated.escalationCode())
           .put(ESCALATION_NAME, propagated.escalationName());
@@ -209,6 +214,22 @@ final class EventBodies {
       Optional<String> errorCode) {
     errorCode.ifPresent(code -> body.put("errorCode", code));
     return body;
+  }
+
+  private static ObjectNode thrownSignal(SignalThrown thrown) {
+    ObjectNode body = run(thrown).put(STEP, thrown.step())
+        .put(STEP_NAME, thrown.stepName())
+        .put(SIGNAL_NAME, thrown.signalName());
+    body.set("values", JsonText.tree(thrown.values()));
+    return body;
+  }
+
+  private static ObjectNode caughtSignal(SignalCaught caught) {
+    return run(caught).put(STEP, caught.step())
+        .put(STEP_NAME, caught.stepName()).put("exception", caught.exception())
+        .put("exceptionName", caught.exceptionName())
+        .put(SIGNAL_NAME, caught.signalName())
+        .put("interrupting", caught.interrupting());
   }
 
   private static ObjectNode thrownEscalation(EscalationThrown thrown) {

@@ -22,6 +22,7 @@ import dev.processplatform.run.core.domain.model.ProcessRef;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.Revision;
 import dev.processplatform.run.core.domain.model.RunId;
+import dev.processplatform.run.core.domain.model.SignalListening;
 import dev.processplatform.run.core.domain.model.Trigger;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -63,6 +64,7 @@ final class RunItem {
   private static final String AUTOMATION_ID = "automationId";
   private static final String MIGRATED_FROM = "migratedFrom";
   private static final String MIGRATED_TO = "migratedTo";
+  private static final String SIGNALS = "signals";
 
   private RunItem() {
   }
@@ -117,6 +119,10 @@ final class RunItem {
     run.migratedFrom().ifPresent(
         from -> item.put(MIGRATED_FROM, text(from.value())));
     run.migratedTo().ifPresent(to -> item.put(MIGRATED_TO, text(to.value())));
+    if (!run.listening().current().isEmpty()) {
+      item.put(SIGNALS,
+          text(RunParts.signals(run.listening().current())));
+    }
     return item;
   }
 
@@ -146,7 +152,9 @@ final class RunItem {
         new Revision(Long.parseLong(item.get(REVISION).n())),
         parentOf(item), chainOf(item),
         optionalText(item, MIGRATED_FROM).map(RunId::new),
-        optionalText(item, MIGRATED_TO).map(RunId::new));
+        optionalText(item, MIGRATED_TO).map(RunId::new),
+        SignalListening.of(optionalText(item, SIGNALS)
+            .map(RunParts::signals).orElse(List.of())));
   }
 
   /** Execuções gravadas antes da cadeia de automações valem a da pessoa. */

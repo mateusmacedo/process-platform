@@ -63,6 +63,17 @@ final class RunTable {
     return "WS#" + workspace.value() + "#RUN#" + id.value();
   }
 
+  /**
+   * A partição de quem escuta o sinal desse nome; {@code null} é a de quem
+   * escuta qualquer sinal.
+   */
+  static String signalSubscribers(WorkspaceId workspace, String signalName) {
+    String base = "WS#" + workspace.value() + "#SUB#";
+    return signalName == null
+        ? base + "any-signal"
+        : base + "signal#" + signalName;
+  }
+
   static String runs(WorkspaceId workspace) {
     return "WS#" + workspace.value() + "#RUNS";
   }
