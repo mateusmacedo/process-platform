@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.Test;
@@ -18,13 +19,17 @@ import org.mockito.ArgumentCaptor;
 
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.Authorship;
+import dev.processplatform.run.core.domain.model.Change;
 import dev.processplatform.run.core.domain.model.IdempotencyKey;
-import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalSubscriptions;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalListeners;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunId;
+import dev.processplatform.run.core.domain.model.SignalListener;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
+import dev.processplatform.run.core.domain.model.TaskForm;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -33,10 +38,15 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 class SignalSubscriptionsPersistenceTest {
 
   private static final WorkspaceId WORKSPACE = new WorkspaceId("w-1");
-  private static final SignalSubscription NAMED = new SignalSubscription(
-      "esperar", "token-1", "parada");
-  private static final SignalSubscription ANY = new SignalSubscription(
-      "borda", "token-2", null);
+  private static final SignalListener NAMED = new SignalListener(
+      new SignalSubscription("esperar", "token-1", "parada"),
+      "Esperar a parada", Optional.empty());
+  private static final SignalListener NAMED_BY_BOUNDARY = new SignalListener(
+      NAMED.subscription(), "Esperar a parada",
+      Optional.of(new TaskForm.ExceptionOption("borda", "Parada", false)));
+  private static final SignalListener ANY = new SignalListener(
+      new SignalSubscription("cobrar", "token-2", null), "Cobrar",
+      Optional.of(new TaskForm.ExceptionOption("aviso", "Aviso", true)));
 
   private final MockedDynamo dynamo = new MockedDynamo();
 
@@ -45,18 +55,24 @@ class SignalSubscriptionsPersistenceTest {
         MockedDynamo.NOW);
   }
 
-  private static ProcessRun listening(SignalSubscription... subscriptions) {
-    return RunSamples.activeRun()
-        .project(new SignalSubscriptions(List.of(subscriptions)),
-            bySystem("evt-1"))
-        .state();
+  private static Change<ProcessRun> listeningChange(
+      SignalListener... listeners) {
+    return RunSamples.activeRun().project(
+        new SignalListeners(List.of(listeners)), bySystem("evt-1"));
+  }
+
+  private static ProcessRun listening(SignalListener... listeners) {
+    return listeningChange(listeners).state();
   }
 
   private static String key(TransactWriteItem write) {
-    Map<String, AttributeValue> found = write.put() == null
+    return keyOf(write.put() == null
         ? write.delete().key()
-        : write.put().item();
-    return found.get("pk").s() + " " + found.get("sk").s();
+        : write.put().item());
+  }
+
+  private static String keyOf(Map<String, AttributeValue> item) {
+    return item.get("pk").s() + " " + item.get("sk").s();
   }
 
   @Test
@@ -72,13 +88,47 @@ class SignalSubscriptionsPersistenceTest {
   }
 
   @Test
+  void writesOneItemForTheWaitAndTheBoundaryOfTheSameSignal() {
+    List<TransactWriteItem> writes = SignalSubscriptionItems
+        .writes(CONFIG.value(), WORKSPACE,
+            listening(NAMED, NAMED_BY_BOUNDARY));
+
+    assertEquals(List.of("WS#w-1#SUB#signal#parada r-1#token-1"),
+        writes.stream().map(SignalSubscriptionsPersistenceTest::key)
+            .toList());
+  }
+
+  @Test
+  void savesTheListeningWithoutFactsInTheTransactionOfTheRun() {
+    dynamo.acceptsWrites();
+
+    ProcessRun saved = await(dynamo.runs().save(WORKSPACE,
+        listeningChange(NAMED, ANY),
+        RunSamples.context(Actor.system(), "evt-1")));
+
+    List<Map<String, AttributeValue>> written = dynamo.puts().stream()
+        .map(Put::item).toList();
+    assertEquals(
+        List.of("WS#w-1#RUN#r-1 RUN", "WS#w-1#SUB#signal#parada r-1#token-1",
+            "WS#w-1#SUB#any-signal r-1#token-2",
+            "WS#w-1#IDEMPOTENCY#system#evt-1 RUN#r-1"),
+        written.stream().map(SignalSubscriptionsPersistenceTest::keyOf)
+            .toList());
+    assertEquals(List.of(NAMED, ANY),
+        RunItem.toRun(written.get(0)).listening().current());
+    assertEquals(RunSamples.STORED, saved.revision());
+    assertEquals(List.of(NAMED, ANY), saved.listening().current());
+    assertFalse(saved.listening().changed());
+  }
+
+  @Test
   void deletesTheSubscriptionTheRunReleased() {
     ProcessRun read = RunItem.toRun(
         RunItem.of(WORKSPACE, listening(NAMED), RunSamples.STORED));
 
     List<TransactWriteItem> writes = SignalSubscriptionItems.writes(
         CONFIG.value(), WORKSPACE,
-        read.project(new SignalSubscriptions(List.of()),
+        read.project(new SignalListeners(List.of()),
             bySystem("evt-2")).state());
 
     assertEquals(1, writes.size());
@@ -89,10 +139,21 @@ class SignalSubscriptionsPersistenceTest {
   @Test
   void keepsTheListeningOnTheRunItem() {
     ProcessRun read = RunItem.toRun(
-        RunItem.of(WORKSPACE, listening(NAMED, ANY), RunSamples.STORED));
+        RunItem.of(WORKSPACE, listening(NAMED, NAMED_BY_BOUNDARY, ANY),
+            RunSamples.STORED));
 
-    assertEquals(List.of(NAMED, ANY), read.listening().current());
+    assertEquals(List.of(NAMED, NAMED_BY_BOUNDARY, ANY),
+        read.listening().current());
     assertFalse(read.listening().changed());
+  }
+
+  @Test
+  void theRunStoredWithoutListeningListensToNothing() {
+    Map<String, AttributeValue> item = RunItem.of(WORKSPACE,
+        RunSamples.activeRun(), RunSamples.STORED);
+
+    assertFalse(item.containsKey("signals"));
+    assertEquals(List.of(), RunItem.toRun(item).listening().current());
   }
 
   @Test
