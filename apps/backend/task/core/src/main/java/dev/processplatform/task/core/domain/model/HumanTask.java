@@ -221,7 +221,8 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
         revision, rejection, predecessor.assignee, predecessor.claim,
         predecessor.dueAt, successor, true, predecessor.priority);
     return Change.of(next, new TaskInherited(occurrence(by),
-        predecessor.id.value(), predecessor.assignee.key()));
+        predecessor.id.value(), predecessor.assignee.key(),
+        predecessor.priority.value()));
   }
 
   /** Supera a tarefa não final pela migração, com a sucessora. */
