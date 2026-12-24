@@ -76,13 +76,31 @@
           "requirement": "optional"
         },
         {
+          "name": "eventDefinitions",
+          "type": "event-definitions",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "eventDefinitionRefs",
+          "type": "event-definition-references",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "eventOutputs",
+          "type": "event-outputs",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
           "name": "milestone",
           "type": "text",
           "required": false,
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": ["signal"]
     },
     {
       "kind": "throw-event",
@@ -130,7 +148,7 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["escalation"]
+      "eventDefinitionTypes": ["escalation", "signal"]
     },
     {
       "kind": "timer",
@@ -228,7 +246,7 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["error", "escalation"]
+      "eventDefinitionTypes": ["error", "escalation", "signal"]
     },
     {
       "kind": "end",
@@ -278,7 +296,7 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["error", "escalation"]
+      "eventDefinitionTypes": ["error", "escalation", "signal"]
     },
     {
       "kind": "task",

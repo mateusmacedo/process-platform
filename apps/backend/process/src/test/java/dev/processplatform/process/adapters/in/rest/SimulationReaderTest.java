@@ -74,6 +74,17 @@ class SimulationReaderTest {
   }
 
   @Test
+  void readsASignalFromOutside() {
+    List<RunEvent> answers = SimulationReader.answers(json("""
+        [{"type":"signal-received","step":"w","signal":"parada.geral",\
+        "values":{"motivo":"fora"}}]
+        """));
+
+    assertEquals(List.of(new RunEvent.SignalReceived("w", null,
+        "parada.geral", Map.of("motivo", "fora"))), answers);
+  }
+
+  @Test
   void readsTheFailureOfAnActivity() {
     List<RunEvent> answers = SimulationReader.answers(json("""
         [{"type":"activity-failed","step":"a","code":"http_503",\

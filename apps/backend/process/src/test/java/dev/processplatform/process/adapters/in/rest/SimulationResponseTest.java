@@ -208,4 +208,27 @@ class SimulationResponseTest {
     assertEquals(10, trail.get(3).get("values").get("valor").asLong());
   }
 
+  @Test
+  void writesEveryEffectOfASignal() {
+    List<RunEffect> effects = List.of(
+        new RunEffect.SignalThrown("x", "Avisar", "parada.geral",
+            Map.of("motivo", "prazo")),
+        new RunEffect.SignalCaught("sp", "Cobrar", "b", "Parou",
+            "parada.geral", true),
+        new RunEffect.SubscriptionOpened("w", "token-1", null),
+        new RunEffect.SubscriptionClosed("w", "token-1", "parada.geral"));
+
+    JsonNode trail = json.valueToTree(effects.stream()
+        .map(SimulationEffectResponse::of)
+        .toArray(SimulationEffectResponse[]::new));
+
+    assertEquals(List.of("signal-thrown", "signal-caught",
+        "subscription-opened", "subscription-closed"),
+        trail.findValuesAsText("type"));
+    assertEquals("prazo", trail.get(0).get("values").get("motivo").asText());
+    assertTrue(trail.get(1).get("interrupting").asBoolean());
+    assertTrue(trail.get(2).get("signalName").isNull());
+    assertEquals("token-1", trail.get(3).get("token").asText());
+  }
+
 }

@@ -55,7 +55,11 @@ import dev.processplatform.process.graph.domain.model.RunStep;
     SimulationEffectResponse.EscalationThrown.class,
     SimulationEffectResponse.EscalationCaught.class,
     SimulationEffectResponse.EscalationUnresolved.class,
-    SimulationEffectResponse.EscalationPropagated.class})
+    SimulationEffectResponse.EscalationPropagated.class,
+    SimulationEffectResponse.SignalThrown.class,
+    SimulationEffectResponse.SignalCaught.class,
+    SimulationEffectResponse.SubscriptionOpened.class,
+    SimulationEffectResponse.SubscriptionClosed.class})
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = SimulationEffectResponse.ProcessStarted.class,
@@ -103,7 +107,17 @@ import dev.processplatform.process.graph.domain.model.RunStep;
         name = SimulationEffectTypes.ESCALATION_UNRESOLVED),
     @JsonSubTypes.Type(
         value = SimulationEffectResponse.EscalationPropagated.class,
-        name = SimulationEffectTypes.ESCALATION_PROPAGATED)})
+        name = SimulationEffectTypes.ESCALATION_PROPAGATED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.SignalThrown.class,
+        name = SimulationEffectTypes.SIGNAL_THROWN),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.SignalCaught.class,
+        name = SimulationEffectTypes.SIGNAL_CAUGHT),
+    @JsonSubTypes.Type(
+        value = SimulationEffectResponse.SubscriptionOpened.class,
+        name = SimulationEffectTypes.SUBSCRIPTION_OPENED),
+    @JsonSubTypes.Type(
+        value = SimulationEffectResponse.SubscriptionClosed.class,
+        name = SimulationEffectTypes.SUBSCRIPTION_CLOSED)})
 public sealed interface SimulationEffectResponse {
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
@@ -277,6 +291,40 @@ public sealed interface SimulationEffectResponse {
       Map<String, Object> values) implements SimulationEffectResponse {
   }
 
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.SIGNAL_THROWN))
+  record SignalThrown(String step, String name,
+      String signalName,
+      Map<String, Object> values) implements SimulationEffectResponse {
+  }
+
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.SIGNAL_CAUGHT))
+  record SignalCaught(String step, String name, String exception,
+      String exceptionName, String signalName,
+      boolean interrupting) implements SimulationEffectResponse {
+  }
+
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.SUBSCRIPTION_OPENED))
+  record SubscriptionOpened(String step, String token,
+      @Schema(nullable = true) String signalName)
+      implements
+        SimulationEffectResponse {
+  }
+
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.SUBSCRIPTION_CLOSED))
+  record SubscriptionClosed(String step, String token,
+      @Schema(nullable = true) String signalName)
+      implements
+        SimulationEffectResponse {
+  }
+
   /** Uma saída seguida, com a condição que a escolheu, quando houve. */
   record ExitTaken(String id, String name,
       @Schema(nullable = true) String condition) {
@@ -353,6 +401,16 @@ public sealed interface SimulationEffectResponse {
       case RunEffect.EscalationPropagated(String escalationCode, String escalationName, Map<String, Object> values) ->
         new EscalationPropagated(escalationCode, escalationName,
             SimulationValues.values(values));
+      case RunEffect.SignalThrown(String step, String name, String signalName, Map<String, Object> values) ->
+        new SignalThrown(step, name, signalName,
+            SimulationValues.values(values));
+      case RunEffect.SignalCaught(String step, String name, String exception, String exceptionName, String signalName, boolean interrupting) ->
+        new SignalCaught(step, name, exception, exceptionName, signalName,
+            interrupting);
+      case RunEffect.SubscriptionOpened(String step, String token, String signalName) ->
+        new SubscriptionOpened(step, token, signalName);
+      case RunEffect.SubscriptionClosed(String step, String token, String signalName) ->
+        new SubscriptionClosed(step, token, signalName);
     };
   }
 }
