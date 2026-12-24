@@ -4,12 +4,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
+import org.jboss.logging.Logger;
+
 import dev.processplatform.integration.core.IntegrationError;
 import dev.processplatform.integration.core.domain.model.InboundAcceptance;
 import dev.processplatform.integration.core.domain.model.InboundIntake;
 import dev.processplatform.integration.core.domain.model.InboundMessage;
 import dev.processplatform.integration.core.domain.port.out.InboundAcceptances;
 import dev.processplatform.outbox.ChangeLog;
+import dev.processplatform.outbox.LogContext;
 import dev.processplatform.outbox.Messages;
 import dev.processplatform.outbox.OutboxEvent;
 import dev.processplatform.outbox.OutboxItem;
@@ -44,6 +47,8 @@ public class DynamoInboundAcceptances implements InboundAcceptances {
   static final long AGGREGATE_VERSION = 1L;
   static final String RESOURCE_TYPE = "integration";
   static final String ACCEPTANCE_TYPE = "inbound-acceptance";
+  private static final Logger LOG = Logger
+      .getLogger(DynamoInboundAcceptances.class);
 
   private final DynamoDbAsyncClient dynamo;
   private final TableName table;
@@ -127,7 +132,22 @@ public class DynamoInboundAcceptances implements InboundAcceptances {
             IntegrationTable.acceptanceSort(intake.senderKey())))
         .consistentRead(true).build();
     return Uni.createFrom().completionStage(() -> dynamo.getItem(read))
-        .map(response -> answer(response, intake, canceled));
+        .map(response -> answer(response, intake, canceled))
+        .invoke(receipt -> logRepeated(intake, receipt.messageId()));
+  }
+
+  /**
+   * WHY: o pedido repetido tem outra correlação e não grava nada; a linha é o
+   * que o liga ao evento do primeiro. A chave do remetente fica fora dela.
+   */
+  private static void logRepeated(InboundIntake intake, String eventId) {
+    InboundMessage message = intake.message();
+    LogContext.during(
+        Map.of(LogContext.WORKSPACE_ID, intake.workspace().value(),
+            LogContext.OPERATION_ID, message.requestId()),
+        () -> LOG.infof("Evento externo repetido; nada foi gravado:"
+            + " integração=%s tipo=%s eventId=%s",
+            intake.integration().value(), message.type(), eventId));
   }
 
   private static InboundAcceptance answer(GetItemResponse response,
