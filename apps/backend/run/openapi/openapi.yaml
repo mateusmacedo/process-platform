@@ -202,6 +202,7 @@ components:
           - child-failed
           - activity-failed
           - uncertain-effect
+          - unhandled-error
         state:
           type: string
           enum:
@@ -382,7 +383,8 @@ components:
           - skip
           - confirm
           - reassign
-          pattern: retry|skip|confirm|reassign
+          - fail
+          pattern: retry|skip|confirm|reassign|fail
         exit:
           type:
           - string
@@ -416,6 +418,7 @@ components:
           - skip
           - confirm
           - reassign
+          - fail
         requestedAt:
           type: string
           format: date-time
