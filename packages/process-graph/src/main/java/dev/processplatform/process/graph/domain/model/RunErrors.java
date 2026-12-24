@@ -45,8 +45,9 @@ final class RunErrors {
 
   /**
    * A falha definitiva da atividade: com captura, interrompe a atividade e
-   * segue pela borda; sem ela, o estado não muda, e quem executa abre o
-   * incidente.
+   * segue pela borda; sem ela, a execução filha cuja cadeia de chamada captura
+   * o código termina e o faz subir; nos outros casos, o estado não muda, e
+   * quem executa abre o incidente.
    */
   static InterpreterResult activityFailed(RunTarget target, String code,
       Map<String, Object> values) {
@@ -66,7 +67,8 @@ final class RunErrors {
     RunHandlers.Handler handler = find(flow.plan(), place, error.code());
     if (handler != null) {
       capture(flow, handler, error);
-    } else if (flow.plan().called()) {
+    } else if (flow.plan().called()
+        && flow.plan().caughtByCaller().catches(error.code())) {
       propagate(flow, error);
     } else {
       flow.addEffect(new RunEffect.ErrorUnresolved(place.ref(), step.name(),

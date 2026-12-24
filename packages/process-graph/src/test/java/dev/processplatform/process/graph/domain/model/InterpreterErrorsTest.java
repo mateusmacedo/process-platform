@@ -1,5 +1,6 @@
 package dev.processplatform.process.graph.domain.model;
 
+import static dev.processplatform.process.graph.domain.model.ErrorGraphs.CREDIT_CODE;
 import static dev.processplatform.process.graph.domain.model.ErrorGraphs.STOCK_CODE;
 import static dev.processplatform.process.graph.domain.model.ErrorGraphs.capturing;
 import static dev.processplatform.process.graph.domain.model.ErrorGraphs.catching;
@@ -383,16 +384,56 @@ class InterpreterErrorsTest {
   }
 
   @Test
-  void anUncaughtFailureOfACalledRunGoesUpToo() {
-    RunLevel plan = RunGraphs
-        .plan(guarded(node("a", NodeKind.AUTOMATED_TASK))).asCalled();
-    RunDriver run = RunDriver.started(plan);
+  void aFailureTheCallerCatchesByCodeEndsTheCalledRunAndGoesUp() {
+    RunDriver run = calledActivity(
+        new CaughtByCaller(false, List.of(STOCK_CODE)));
 
     run.apply(failure("a", Map.of("motivo", "sem saldo")));
 
     assertEquals(Map.of("motivo", "sem saldo"),
         run.effect(RunEffect.ErrorPropagated.class).values());
     run.assertFinishedWith(STOCK_CODE);
+  }
+
+  @Test
+  void aCallerThatCatchesAnyErrorTakesTheFailureOfACalledRun() {
+    RunDriver run = calledActivity(new CaughtByCaller(true, List.of()));
+
+    run.apply(failure("a", Map.of()));
+
+    assertEquals(STOCK_CODE,
+        run.effect(RunEffect.ErrorPropagated.class).errorCode());
+    run.assertFinishedWith(STOCK_CODE);
+  }
+
+  @Test
+  void aFailureTheCallerDoesNotCatchStaysOnTheActivityOfTheCalledRun() {
+    RunDriver run = calledActivity(
+        new CaughtByCaller(false, List.of(CREDIT_CODE)));
+    RunState before = run.state();
+
+    run.apply(failure("a", Map.of()));
+
+    assertEquals(before, run.state());
+    assertEquals("a", run.effect(RunEffect.ErrorUnresolved.class).step());
+  }
+
+  @Test
+  void aCalledRunWithoutCaughtCodesKeepsTheFailureOnTheActivity() {
+    RunDriver run = RunDriver.started(RunGraphs
+        .plan(guarded(node("a", NodeKind.AUTOMATED_TASK))).asCalled());
+    RunState before = run.state();
+
+    run.apply(failure("a", Map.of()));
+
+    assertEquals(before, run.state());
+    assertEquals(RunEffect.ErrorOrigin.ACTIVITY,
+        run.effect(RunEffect.ErrorUnresolved.class).origin());
+  }
+
+  private static RunDriver calledActivity(CaughtByCaller caught) {
+    return RunDriver.started(RunGraphs
+        .plan(guarded(node("a", NodeKind.AUTOMATED_TASK))).asCalled(caught));
   }
 
   private static Graph calling(Node... boundaries) {

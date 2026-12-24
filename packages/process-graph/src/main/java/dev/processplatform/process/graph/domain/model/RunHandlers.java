@@ -1,5 +1,6 @@
 package dev.processplatform.process.graph.domain.model;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
@@ -34,6 +35,20 @@ final class RunHandlers {
       place = ownerOf(plan, place);
     }
     return null;
+  }
+
+  /** Todas as capturas que a busca alcança a partir da etapa {@code from}. */
+  static List<RunStep.Catch> reachable(RunLevel plan, RunPlace from,
+      Function<RunStep.Boundary, List<RunStep.Catch>> catchesOf) {
+    List<RunStep.Catch> reached = new ArrayList<>();
+    RunPlace place = from;
+    while (place != null) {
+      for (RunStep.Boundary boundary : place.step().boundaries()) {
+        reached.addAll(catchesOf.apply(boundary));
+      }
+      place = ownerOf(plan, place);
+    }
+    return reached;
   }
 
   /** O subprocesso que contém a etapa, ou {@code null} na raiz. */

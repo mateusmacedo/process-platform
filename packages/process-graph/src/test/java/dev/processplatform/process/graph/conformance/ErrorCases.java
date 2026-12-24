@@ -22,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import java.util.List;
 import java.util.Map;
 
+import dev.processplatform.process.graph.domain.model.CalledProcess;
+import dev.processplatform.process.graph.domain.model.CaughtByCaller;
 import dev.processplatform.process.graph.domain.model.ErrorGraphs;
 import dev.processplatform.process.graph.domain.model.EventInput;
 import dev.processplatform.process.graph.domain.model.Graph;
@@ -30,9 +32,12 @@ import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.RunDriver;
 import dev.processplatform.process.graph.domain.model.RunEffect;
+import dev.processplatform.process.graph.domain.model.RunError;
 import dev.processplatform.process.graph.domain.model.RunEvent;
+import dev.processplatform.process.graph.domain.model.RunGraphs;
 import dev.processplatform.process.graph.domain.model.RunState;
 import dev.processplatform.process.graph.domain.model.RunToken;
+import dev.processplatform.process.graph.domain.model.ScriptedExpressions;
 import dev.processplatform.process.graph.domain.model.TestActivities;
 
 final class ErrorCases {
@@ -74,7 +79,10 @@ final class ErrorCases {
             ErrorCases::waitsForAPersonWhenNothingCatches),
         new ConformanceCase("10:10-243",
             "A borda captura o erro nomeado ou, sem nome, qualquer erro",
-            ErrorCases::catchesTheNamedErrorOrAny));
+            ErrorCases::catchesTheNamedErrorOrAny),
+        new ConformanceCase("08:08-067",
+            "O erro do processo chamado sobe até a borda da CallActivity",
+            ErrorCases::carriesTheErrorOfTheCalledProcessToTheCallActivity));
   }
 
   private static RunEvent failure(String code) {
@@ -226,5 +234,27 @@ final class ErrorCases {
 
     assertEquals(List.of("r-b"), matching.refs());
     assertEquals(List.of("r-g"), other.refs());
+  }
+
+  private static void carriesTheErrorOfTheCalledProcessToTheCallActivity() {
+    Graph inner = graph(List.of(node("is", NodeKind.START), task("t1")),
+        List.of(link("is", "t1")));
+    Node call = subprocess("sp", inner).with(NodeField.CALLED,
+        new CalledProcess("p-pay", "Pagamento", 3));
+    RunDriver caller = RunDriver.startedWithChildRuns(
+        guarded(call, catching("b", "sp", "estoque")),
+        new ScriptedExpressions());
+    RunDriver callee = RunDriver.started(RunGraphs
+        .plan(guarded(node("a", NodeKind.AUTOMATED_TASK)))
+        .asCalled(CaughtByCaller.around(caller.plan(), "sp")));
+
+    callee.apply(failure(STOCK_CODE));
+    RunEffect.ErrorPropagated raised = callee
+        .effect(RunEffect.ErrorPropagated.class);
+    caller.apply(new RunEvent.ChildFinished("sp",
+        caller.state().tokens().get(0).id(), Map.of(), new RunError(
+            raised.errorCode(), raised.errorName(), raised.values())));
+
+    assertEquals(List.of("r-b"), caller.refs());
   }
 }
