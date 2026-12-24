@@ -132,8 +132,10 @@ export function toRole(value: unknown): WorkspaceRole | null {
   return toNamedPermissions(value);
 }
 
+const GROUP_KIND_VALUES: readonly unknown[] = GROUP_KINDS;
+
 function isGroupKind(value: unknown): value is GroupKind {
-  return GROUP_KINDS.some((kind) => kind === value);
+  return GROUP_KIND_VALUES.includes(value);
 }
 
 function toGroupReference(value: unknown): GroupReference | null {
