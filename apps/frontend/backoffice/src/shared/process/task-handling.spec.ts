@@ -8,6 +8,7 @@ import {
   eligibilityOf,
   isOverdue,
   momentText,
+  ownerText,
   type TaskViewer,
   taskActionsOf,
 } from './task-handling';
@@ -99,6 +100,7 @@ describe('taskActionsOf', () => {
       decide: true,
       decideAfterResume: false,
       reassign: false,
+      prioritize: false,
     });
     expect(mine).toEqual({
       claim: false,
@@ -106,6 +108,7 @@ describe('taskActionsOf', () => {
       decide: true,
       decideAfterResume: false,
       reassign: false,
+      prioritize: false,
     });
   });
 
@@ -128,6 +131,7 @@ describe('taskActionsOf', () => {
       decide: false,
       decideAfterResume: false,
       reassign: true,
+      prioritize: true,
     });
   });
 
@@ -147,10 +151,16 @@ describe('taskActionsOf', () => {
       decide: false,
       decideAfterResume: false,
       reassign: false,
+      prioritize: false,
     });
     expect(
       taskActionsOf({ task: decided, viewer: DISPATCHER, now: NOW }),
-    ).toMatchObject({ claim: false, decide: false, reassign: true });
+    ).toMatchObject({
+      claim: false,
+      decide: false,
+      reassign: true,
+      prioritize: true,
+    });
   });
 
   it('na pausa, não espera a retomada para a tarefa com outra pessoa, vencida ou de quem não responde', () => {
@@ -186,6 +196,7 @@ describe('taskActionsOf', () => {
       decide: false,
       decideAfterResume: false,
       reassign: false,
+      prioritize: false,
     });
   });
 });
@@ -256,6 +267,17 @@ describe('textos da tarefa', () => {
       'bruno@exemplo.com',
     );
     expect(claimText({ claim: other, directory: null, viewer })).toBe(
+      'Outra pessoa',
+    );
+  });
+
+  it('diz quem é o dono efetivo da tarefa', () => {
+    const on = { directory: DIRECTORY, viewer: WORKER };
+
+    expect(ownerText({ ...on, owner: null })).toBe('Ninguém');
+    expect(ownerText({ ...on, owner: 'p-1' })).toBe('Você');
+    expect(ownerText({ ...on, owner: 'p-2' })).toBe('bruno@exemplo.com');
+    expect(ownerText({ ...on, owner: 'p-2', directory: null })).toBe(
       'Outra pessoa',
     );
   });

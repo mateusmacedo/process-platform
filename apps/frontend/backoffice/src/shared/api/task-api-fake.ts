@@ -13,9 +13,11 @@ import type {
   TaskFieldCheck,
   TaskFileRequest,
   TaskFileUpload,
+  TaskPrioritization,
   TasksListing,
 } from './task-api';
 import {
+  ACTIVITY_STATES,
   assigned,
   claimed,
   decided,
@@ -25,11 +27,13 @@ import {
   isVisible,
   matches,
   NOT_FOUND,
+  prioritized,
   type RuleParams,
   released,
   type TaskChange,
   taskRefusal,
 } from './task-api-fake-rules';
+import { DEFAULT_PRIORITY } from './task-attributes-contract';
 import { ANYONE, type TaskData } from './task-contract';
 
 /** Quando as tarefas do falso abriram. */
@@ -63,6 +67,7 @@ export interface FakeTaskApi extends TaskApi {
   readonly claims: readonly TaskCommand[];
   readonly releases: readonly TaskCommand[];
   readonly assignments: readonly TaskAssignment[];
+  readonly prioritizations: readonly TaskPrioritization[];
   readonly uploads: readonly TaskFileUpload[];
   /** As conferências pedidas, como chegaram, na ordem. */
   readonly checks: readonly TaskFieldCheck[];
@@ -81,9 +86,13 @@ export interface FakeTaskApi extends TaskApi {
   readonly add: (task: TaskData) => void;
 }
 
-/** Uma tarefa aberta de etapa simples, sem responsável, sem prazo e livre, com o que o teste não informar. */
+/**
+ * Uma tarefa aberta de etapa simples, sem responsável, sem prazo, livre e na prioridade padrão, com o que o teste não
+ * informar; o estado do ciclo de vida e o dono efetivo saem do estado e da posse, como no `task`.
+ */
 export function fakeTask(overrides: Partial<TaskData> = {}): TaskData {
   const taskId = overrides.taskId ?? 'run-1.a-1';
+  const state = overrides.state ?? 'open';
   return {
     taskId,
     runId: taskId.split('.')[0] ?? 'run-1',
@@ -93,7 +102,7 @@ export function fakeTask(overrides: Partial<TaskData> = {}): TaskData {
     processVersion: 1,
     step: 'step-1',
     stepName: 'Revisar contrato',
-    state: 'open',
+    state,
     nodeKind: 'task',
     resolution: 'complete',
     choices: [],
@@ -106,6 +115,9 @@ export function fakeTask(overrides: Partial<TaskData> = {}): TaskData {
     assignee: ANYONE,
     claim: null,
     dueAt: null,
+    priority: DEFAULT_PRIORITY,
+    activityState: ACTIVITY_STATES[state],
+    actualOwner: overrides.claim?.personId ?? null,
     ...overrides,
   };
 }
@@ -134,6 +146,7 @@ export function fakeTaskApi(
   const claims: TaskCommand[] = [];
   const releases: TaskCommand[] = [];
   const assignments: TaskAssignment[] = [];
+  const prioritizations: TaskPrioritization[] = [];
   const uploads: TaskFileUpload[] = [];
   const downloads: TaskFileRequest[] = [];
   const checks: TaskFieldCheck[] = [];
@@ -177,14 +190,12 @@ export function fakeTaskApi(
     return succeeded(outcome.response);
   }
 
-  function assign(assignment: TaskAssignment): ApiResult<TaskData> {
+  /** Aplica a regra que só quem distribui as tarefas (`tasks:assign`) pode pedir: reatribuir e priorizar. */
+  function distribute(params: ApplyParams<TaskData>): ApiResult<TaskData> {
     if (!caller.assigns) {
       return taskRefusal({ status: 403, code: 'forbidden' });
     }
-    return apply({
-      taskId: assignment.taskId,
-      rule: (on) => assigned({ ...on, assignment }),
-    });
+    return apply(params);
   }
 
   return {
@@ -195,6 +206,7 @@ export function fakeTaskApi(
     claims,
     releases,
     assignments,
+    prioritizations,
     uploads,
     downloads,
     checks,
@@ -261,7 +273,23 @@ export function fakeTaskApi(
     },
     assignTask: async (assignment) => {
       assignments.push(assignment);
-      return failure('assignTask') ?? assign(assignment);
+      return (
+        failure('assignTask') ??
+        distribute({
+          taskId: assignment.taskId,
+          rule: (on) => assigned({ ...on, assignment }),
+        })
+      );
+    },
+    prioritizeTask: async (prioritization) => {
+      prioritizations.push(prioritization);
+      return (
+        failure('prioritizeTask') ??
+        distribute({
+          taskId: prioritization.taskId,
+          rule: (on) => prioritized({ ...on, prioritization }),
+        })
+      );
     },
     checkField: async (check) => {
       checks.push(check);

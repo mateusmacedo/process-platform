@@ -18,6 +18,7 @@ import { RealtimeNote } from '@/shared/ui/realtime-note';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
 import { useCardSubjects } from '../use-card-subjects';
+import { PrioritizeDialog } from './prioritize-dialog';
 import { TaskList, type TaskListProps } from './task-list';
 import { useInboxActions } from './use-inbox-actions';
 import { type MyTasks, useMyTasks } from './use-my-tasks';
@@ -29,7 +30,7 @@ interface MyTasksScreenProps {
   readonly workspaceId: string;
 }
 
-/** A caixa do workspace: a lista, os avisos de cada ação e as janelas de decidir e de reatribuir. */
+/** A caixa do workspace: a lista, os avisos de cada ação e as janelas de decidir, de reatribuir e da prioridade. */
 function MyTasksScreen({ workspaceId }: Readonly<MyTasksScreenProps>) {
   const reading = useMyTasks(workspaceId);
   const realtime = useRealtime({
@@ -73,6 +74,13 @@ function MyTasksScreen({ workspaceId }: Readonly<MyTasksScreenProps>) {
         problem={actions.reassignment.problem}
         onConfirm={actions.reassignment.confirm}
         onCancel={actions.reassignment.close}
+      />
+      <PrioritizeDialog
+        task={actions.prioritization.task}
+        busy={actions.prioritization.busy}
+        problem={actions.prioritization.problem}
+        onConfirm={actions.prioritization.confirm}
+        onCancel={actions.prioritization.close}
       />
     </div>
   );
@@ -120,8 +128,9 @@ export interface TaskInboxProps {
 
 /**
  * "Minhas tarefas": as tarefas abertas pelas quais a pessoa logada responde no workspace ativo (as dela, as dos papéis
- * dela e as sem responsável), lidas do serviço `task`, com o responsável, quem assumiu e o prazo de cada uma, e as
- * ações que o `task` aceita: assumir, devolver e decidir, com `tasks:complete`, e reatribuir, com `tasks:assign`.
+ * dela e as sem responsável), lidas do serviço `task`, com a prioridade, o estado, o responsável, o dono efetivo e o
+ * prazo de cada uma, e as ações que o `task` aceita: assumir, devolver e decidir, com `tasks:complete`, e reatribuir e
+ * alterar a prioridade, com `tasks:assign`.
  *
  * WHY: a página ocupa a altura da janela; a lista comprida rola dentro do contêiner e não empurra o rodapé.
  */

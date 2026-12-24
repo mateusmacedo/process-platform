@@ -12,6 +12,7 @@ import {
 import { decidedText } from '@/shared/process/use-task-to-decide';
 
 import type { TaskRowHandlers } from './task-table';
+import { type Prioritization, usePrioritization } from './use-prioritization';
 
 /** O aviso da última ação que deu certo, ou o motivo da que não deu. */
 export interface Feedback {
@@ -29,6 +30,7 @@ export interface InboxActions extends TaskRowHandlers {
   readonly closeDecision: () => void;
   readonly finishDecision: (receipt: DecisionReceipt) => void;
   readonly reassignment: Reassignment;
+  readonly prioritization: Prioritization;
 }
 
 export interface UseInboxActionsParams {
@@ -37,18 +39,25 @@ export interface UseInboxActionsParams {
   readonly reload: () => void;
 }
 
-/** O que a caixa faz com as tarefas: assumir, devolver, decidir e reatribuir, com o aviso de cada resultado. */
+/**
+ * O que a caixa faz com as tarefas: assumir, devolver, decidir, reatribuir e alterar a prioridade, com o aviso de cada
+ * resultado.
+ */
 export function useInboxActions(params: UseInboxActionsParams): InboxActions {
   const { workspaceId, reload } = params;
   const commands = useTaskCommands(workspaceId);
   const [deciding, setDeciding] = useState<TaskData | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(NO_FEEDBACK);
-  const reassignment = useReassignment({
+
+  function finishInDialog(notice: string) {
+    setFeedback({ notice, problem: '' });
+    reload();
+  }
+
+  const reassignment = useReassignment({ workspaceId, onDone: finishInDialog });
+  const prioritization = usePrioritization({
     workspaceId,
-    onDone: (notice) => {
-      setFeedback({ notice, problem: '' });
-      reload();
-    },
+    onDone: finishInDialog,
   });
 
   async function run(request: TaskCommandRequest): Promise<void> {
@@ -78,6 +87,7 @@ export function useInboxActions(params: UseInboxActionsParams): InboxActions {
     closeDecision: () => setDeciding(null),
     finishDecision,
     reassignment,
+    prioritization,
     onClaim: (task) => void run({ kind: 'claim', task }),
     onRelease: (task) => void run({ kind: 'release', task }),
     onDecide: (task) => {
@@ -85,5 +95,6 @@ export function useInboxActions(params: UseInboxActionsParams): InboxActions {
       setDeciding(task);
     },
     onReassign: reassignment.open,
+    onPrioritize: prioritization.open,
   };
 }

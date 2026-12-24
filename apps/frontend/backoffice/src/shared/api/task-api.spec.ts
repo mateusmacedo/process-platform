@@ -30,6 +30,9 @@ const TASK_BODY = {
   initialValues: { 'f-2': '1000' },
   decision: null,
   openedAt: '2026-12-10T09:30:00Z',
+  priority: 5,
+  activityState: 'active',
+  actualOwner: null,
 };
 
 const LIST_FIELDS = [
@@ -490,6 +493,61 @@ describe('createTaskApi: caixa, posse e responsável', () => {
     expect(person.headers['idempotency-key']).toBe('key-1');
     expect(role.body).toEqual({ kind: 'role', id: 'r-1' });
     expect(anyone.body).toEqual({ kind: 'anyone' });
+  });
+});
+
+describe('createTaskApi: atributos de instância', () => {
+  it('lê a prioridade, o estado do ciclo de vida e o dono efetivo', async () => {
+    const attributes = {
+      priority: 0,
+      activityState: 'completed',
+      actualOwner: 'p-1',
+    };
+    const { client } = clientAnswering(() =>
+      apiResponse({ body: { ...TASK_BODY, ...attributes } }),
+    );
+
+    const result = await createTaskApi(client).viewTask({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+    });
+
+    expect(result).toMatchObject({ ok: true, value: attributes });
+  });
+
+  it('recusa como inesperada a tarefa com o estado do ciclo de vida fora do contrato', async () => {
+    const { client } = clientAnswering(() =>
+      apiResponse({ body: { ...TASK_BODY, activityState: 'perdida' } }),
+    );
+
+    const result = await createTaskApi(client).viewTask({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+    });
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'unexpected' } });
+  });
+
+  it('altera a prioridade com PUT e a chave da intenção e lê a tarefa da resposta', async () => {
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({ body: { ...TASK_BODY, priority: 0 } }),
+    );
+
+    const result = await createTaskApi(client).prioritizeTask({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
+      idempotencyKey: 'key-1',
+      priority: 0,
+    });
+
+    const sent = lastSent();
+    expect(sent).toMatchObject({
+      method: 'PUT',
+      url: '/panel-api/v1/workspaces/w-1/tasks/run-1.a-1/priority',
+      body: { priority: 0 },
+    });
+    expect(sent.headers['idempotency-key']).toBe('key-1');
+    expect(result).toMatchObject({ ok: true, value: { priority: 0 } });
   });
 });
 

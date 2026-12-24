@@ -62,6 +62,11 @@ export interface TaskAssignment extends TaskCommand {
   readonly assignee: TaskAssignee;
 }
 
+/** Alterar a prioridade da tarefa, de 0, a mais alta, a 10, a mais baixa. */
+export interface TaskPrioritization extends TaskCommand {
+  readonly priority: number;
+}
+
 /** A decisão de uma pessoa sobre a tarefa, com a chave da intenção, repetida em cada nova tentativa. */
 export interface TaskDecision extends OnTask {
   readonly idempotencyKey: string;
@@ -125,6 +130,9 @@ export interface TaskApi {
   readonly releaseTask: (command: TaskCommand) => Promise<ApiResult<TaskData>>;
   readonly assignTask: (
     assignment: TaskAssignment,
+  ) => Promise<ApiResult<TaskData>>;
+  readonly prioritizeTask: (
+    prioritization: TaskPrioritization,
   ) => Promise<ApiResult<TaskData>>;
 }
 
@@ -284,6 +292,17 @@ export function createTaskApi(client: HttpClient): TaskApi {
           path: `${taskPath(assignment)}/assignments`,
           body: assignmentBody(assignment.assignee),
           idempotencyKey: assignment.idempotencyKey,
+        },
+        read: toTask,
+      }),
+    prioritizeTask: (prioritization) =>
+      call({
+        client,
+        request: {
+          method: 'PUT',
+          path: `${taskPath(prioritization)}/priority`,
+          body: { priority: prioritization.priority },
+          idempotencyKey: prioritization.idempotencyKey,
         },
         read: toTask,
       }),
