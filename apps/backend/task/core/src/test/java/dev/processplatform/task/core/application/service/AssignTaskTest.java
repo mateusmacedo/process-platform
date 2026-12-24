@@ -4,6 +4,7 @@ import static dev.processplatform.task.core.TaskSamples.ANA;
 import static dev.processplatform.task.core.TaskSamples.BRUNO;
 import static dev.processplatform.task.core.TaskSamples.BUYERS;
 import static dev.processplatform.task.core.TaskSamples.CLOCK;
+import static dev.processplatform.task.core.TaskSamples.LEGAL;
 import static dev.processplatform.task.core.TaskSamples.TASK;
 import static dev.processplatform.task.core.TaskSamples.WORKSPACE;
 import static dev.processplatform.task.core.TaskSamples.assertFails;
@@ -19,11 +20,14 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.TaskError.Code;
 import dev.processplatform.task.core.domain.model.CommandRequest;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.IdempotencyKey;
+import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskAssigned;
 import dev.processplatform.task.core.domain.model.TaskPermission;
 
@@ -45,7 +49,12 @@ class AssignTaskTest {
 
   private static AssignTask.Command assign(TaskAssignee assignee,
       String key) {
-    return new AssignTask.Command(new TaskTarget(WORKSPACE, TASK), assignee,
+    return assign(TaskCandidates.of(assignee), key);
+  }
+
+  private static AssignTask.Command assign(TaskCandidates candidates,
+      String key) {
+    return new AssignTask.Command(new TaskTarget(WORKSPACE, TASK), candidates,
         new CommandRequest(new IdempotencyKey(key), "hash-" + key, "corr-1"));
   }
 
@@ -54,11 +63,44 @@ class AssignTaskTest {
     HumanTask task = await(assignTask
         .execute(assign(TaskAssignee.person(BRUNO), "k-assign")));
 
-    assertEquals(TaskAssignee.person(BRUNO), task.assignee());
+    assertEquals(TaskCandidates.of(TaskAssignee.person(BRUNO)),
+        task.candidates());
     assertEquals(Optional.empty(), task.claim());
     TaskAssigned assigned = (TaskAssigned) tasks.facts().get(0);
-    assertEquals("PERSON#p-bruno", assigned.assignee());
+    assertEquals(List.of("PERSON#p-bruno"), assigned.candidates());
     assertEquals("p-ana", assigned.occurrence().actor());
+  }
+
+  @Test
+  void assignsTheTaskToSeveralCandidatesAtOnce() {
+    people.join(WORKSPACE, ANA);
+    TaskCandidates candidates = new TaskCandidates(
+        List.of(TaskAssignee.person(BRUNO), TaskAssignee.person(ANA),
+            TaskAssignee.role(BUYERS), TaskAssignee.group(LEGAL)));
+
+    HumanTask task = await(
+        assignTask.execute(assign(candidates, "k-assign")));
+
+    assertEquals(candidates, task.candidates());
+    TaskAssigned assigned = (TaskAssigned) tasks.facts().get(0);
+    assertEquals(List.of("GROUP#g-legal", "PERSON#p-ana", "PERSON#p-bruno",
+        "ROLE#role-buyers"), assigned.candidates());
+    assertEquals(2, people.reads());
+  }
+
+  @Test
+  void namesEachPersonWhoIsNotAMemberAndAssignsNobody() {
+    PersonId carla = new PersonId("p-carla");
+    TaskCandidates candidates = new TaskCandidates(
+        List.of(TaskAssignee.person(carla), TaskAssignee.person(BRUNO),
+            TaskAssignee.person(ANA)));
+
+    TaskError error = assertFails(Code.ASSIGNEE_NOT_MEMBER,
+        assignTask.execute(assign(candidates, "k-assign")));
+
+    assertEquals(List.of("p-ana", "p-carla"),
+        error.fields().stream().map(TaskError.Field::name).toList());
+    assertEquals(0, tasks.writes());
   }
 
   @Test
@@ -71,11 +113,15 @@ class AssignTaskTest {
   }
 
   @Test
-  void assignsToARoleOrToAnyMemberWithoutAskingTheAccess() {
-    assertEquals(TaskAssignee.role(BUYERS), await(assignTask
-        .execute(assign(TaskAssignee.role(BUYERS), "k-1"))).assignee());
-    assertEquals(TaskAssignee.anyone(), await(
-        assignTask.execute(assign(TaskAssignee.anyone(), "k-2"))).assignee());
+  void assignsToARoleAGroupOrAnyMemberWithoutAskingTheAccess() {
+    assertEquals(TaskCandidates.of(TaskAssignee.role(BUYERS)),
+        await(assignTask
+            .execute(assign(TaskAssignee.role(BUYERS), "k-1"))).candidates());
+    assertEquals(TaskCandidates.anyone(), await(
+        assignTask.execute(assign(TaskAssignee.anyone(), "k-2"))).candidates());
+    assertEquals(TaskCandidates.of(TaskAssignee.group(LEGAL)),
+        await(assignTask
+            .execute(assign(TaskAssignee.group(LEGAL), "k-3"))).candidates());
     assertEquals(0, people.reads());
   }
 

@@ -2,6 +2,8 @@ package dev.processplatform.task.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class TaskErrorTest {
@@ -32,6 +34,6 @@ class TaskErrorTest {
     assertEquals("task_superseded",
         TaskError.taskSuperseded("x").code().value());
     assertEquals("assignee_not_member",
-        TaskError.assigneeNotMember("x").code().value());
+        TaskError.assigneeNotMember("x", List.of()).code().value());
   }
 }

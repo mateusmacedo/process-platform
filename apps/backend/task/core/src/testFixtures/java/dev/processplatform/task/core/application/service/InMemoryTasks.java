@@ -187,44 +187,33 @@ public class InMemoryTasks implements Tasks {
   }
 
   /**
-   * Junta as tarefas das chaves de responsável na ordem do índice; o cursor
-   * guarda, por chave, a ordem da última tarefa dela já entregue, e a chave
-   * fora do cursor começa do início.
+   * Junta as tarefas das chaves de responsável na ordem do índice, cada uma
+   * uma vez só; o cursor guarda, por chave, a ordem da última tarefa dela já
+   * entregue, e a chave fora do cursor começa do início.
    */
   @Override
   public Uni<Results> assigned(WorkspaceId workspace,
       AssigneeListing listing) {
     return Uni.createFrom().item(() -> {
-      Map<String, String> positions = positionsOf(listing.cursor());
       Set<String> keys = new HashSet<>();
       for (TaskAssignee assignee : listing.assignees()) {
         keys.add(assignee.key());
       }
-      TreeMap<String, HumanTask> pending = new TreeMap<>();
-      for (HumanTask task : of(workspace).values()) {
-        String key = task.assignee().key();
-        String order = orderOf(task);
-        String after = positions.get(key);
-        boolean read = after != null && order.compareTo(after) <= 0;
-        boolean wanted = keys.contains(key) && listing.state()
-            .map(state -> state == task.state()).orElse(true);
-        if (wanted && !read) {
-          pending.put(order, task);
-        }
-      }
-      Map<String, String> next = new TreeMap<>();
-      for (String key : keys) {
-        if (positions.containsKey(key)) {
-          next.put(key, positions.get(key));
-        }
-      }
+      Map<String, String> next = new TreeMap<>(positionsOf(listing.cursor()));
+      next.keySet().retainAll(keys);
+      TreeMap<String, HumanTask> pending = pendingOf(workspace, listing, keys,
+          Map.copyOf(next));
       List<HumanTask> page = new ArrayList<>();
       for (Map.Entry<String, HumanTask> entry : pending.entrySet()) {
         if (page.size() == listing.limit()) {
           break;
         }
         page.add(entry.getValue());
-        next.put(entry.getValue().assignee().key(), entry.getKey());
+        for (String key : entry.getValue().candidates().keys()) {
+          if (keys.contains(key)) {
+            next.put(key, entry.getKey());
+          }
+        }
       }
       String cursor = null;
       if (pending.size() > page.size()) {
@@ -232,6 +221,26 @@ public class InMemoryTasks implements Tasks {
       }
       return new Results(page, cursor);
     });
+  }
+
+  /** As tarefas que alguma das chaves ainda não entregou, pela ordem delas. */
+  private TreeMap<String, HumanTask> pendingOf(WorkspaceId workspace,
+      AssigneeListing listing, Set<String> keys,
+      Map<String, String> positions) {
+    TreeMap<String, HumanTask> pending = new TreeMap<>();
+    for (HumanTask task : of(workspace).values()) {
+      boolean inState = listing.state().map(state -> state == task.state())
+          .orElse(true);
+      String order = orderOf(task);
+      for (String key : task.candidates().keys()) {
+        String after = positions.get(key);
+        boolean delivered = after != null && order.compareTo(after) <= 0;
+        if (inState && keys.contains(key) && !delivered) {
+          pending.put(order, task);
+        }
+      }
+    }
+    return pending;
   }
 
   private static String orderOf(HumanTask task) {
@@ -304,7 +313,7 @@ public class InMemoryTasks implements Tasks {
         task.activation(), task.card(), task.board(), task.process(),
         task.step(), task.stepName(), task.form(), task.state(),
         task.runPause(), task.decided(), task.openedAt(),
-        task.revision().next(), task.rejection(), task.assignee(),
+        task.revision().next(), task.rejection(), task.candidates(),
         task.claim(), task.dueAt(), task.successor(), task.handedOver(),
         task.priority());
   }

@@ -118,11 +118,16 @@ public sealed interface TaskFact {
   }
 
   /**
-   * NOTE: {@code predecessor} é o {@code taskId} da tarefa antiga, e
-   * {@code priority}, a prioridade herdada dela, de 0 a 10.
+   * NOTE: {@code predecessor} é o {@code taskId} da tarefa antiga,
+   * {@code candidates}, as chaves dos responsáveis herdados dela, e
+   * {@code priority}, a prioridade herdada, de 0 a 10.
    */
   record TaskInherited(Occurrence occurrence, String predecessor,
-      String assignee, int priority) implements TaskFact {
+      List<String> candidates, int priority) implements TaskFact {
+
+    public TaskInherited {
+      candidates = List.copyOf(candidates);
+    }
 
     @Override
     public String type() {
@@ -156,10 +161,14 @@ public sealed interface TaskFact {
     }
   }
 
-  /** NOTE: {@code assignee} é a chave do responsável novo. */
-  record TaskAssigned(Occurrence occurrence, String assignee)
+  /** NOTE: {@code candidates} são as chaves dos responsáveis novos. */
+  record TaskAssigned(Occurrence occurrence, List<String> candidates)
       implements
         TaskFact {
+
+    public TaskAssigned {
+      candidates = List.copyOf(candidates);
+    }
 
     @Override
     public String type() {

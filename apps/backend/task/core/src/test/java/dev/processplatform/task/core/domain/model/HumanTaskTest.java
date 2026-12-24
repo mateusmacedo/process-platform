@@ -184,7 +184,7 @@ class HumanTaskTest {
         Revision.unsaved());
 
     for (HumanTask task : List.of(withRefusal, plain)) {
-      assertEquals(TaskAssignee.anyone(), task.assignee());
+      assertEquals(TaskCandidates.anyone(), task.candidates());
       assertEquals(Optional.empty(), task.claim());
       assertEquals(Optional.empty(), task.dueAt());
     }

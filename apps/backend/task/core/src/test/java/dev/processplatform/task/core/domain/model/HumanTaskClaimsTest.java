@@ -5,8 +5,11 @@ import static dev.processplatform.task.core.TaskSamples.BRUNO;
 import static dev.processplatform.task.core.TaskSamples.BUYERS;
 import static dev.processplatform.task.core.TaskSamples.EXPRESSIONS;
 import static dev.processplatform.task.core.TaskSamples.LAWYERS;
+import static dev.processplatform.task.core.TaskSamples.LEGAL;
+import static dev.processplatform.task.core.TaskSamples.MANAGER;
 import static dev.processplatform.task.core.TaskSamples.NOW;
 import static dev.processplatform.task.core.TaskSamples.RUN;
+import static dev.processplatform.task.core.TaskSamples.SOUTH;
 import static dev.processplatform.task.core.TaskSamples.TOKEN_1;
 import static dev.processplatform.task.core.TaskSamples.approvalForm;
 import static dev.processplatform.task.core.TaskSamples.assertRefused;
@@ -14,11 +17,13 @@ import static dev.processplatform.task.core.TaskSamples.by;
 import static dev.processplatform.task.core.TaskSamples.byAna;
 import static dev.processplatform.task.core.TaskSamples.bySystem;
 import static dev.processplatform.task.core.TaskSamples.caller;
+import static dev.processplatform.task.core.TaskSamples.callerIn;
 import static dev.processplatform.task.core.TaskSamples.choose;
 import static dev.processplatform.task.core.TaskSamples.claimedBy;
 import static dev.processplatform.task.core.TaskSamples.dispatch;
 import static dev.processplatform.task.core.TaskSamples.occurrence;
 import static dev.processplatform.task.core.TaskSamples.openTask;
+import static dev.processplatform.task.core.TaskSamples.openTaskFor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -59,7 +64,8 @@ class HumanTaskClaimsTest {
   void opensWithTheAssigneeAndTheDueDateOfTheDispatch() {
     HumanTask task = ofBuyers();
 
-    assertEquals(TaskAssignee.role(BUYERS), task.assignee());
+    assertEquals(TaskCandidates.of(TaskAssignee.role(BUYERS)),
+        task.candidates());
     assertEquals(Optional.of(LATER), task.dueAt());
     assertEquals(Optional.empty(), task.claim());
   }
@@ -69,7 +75,7 @@ class HumanTaskClaimsTest {
     HumanTask task = HumanTask.open(dispatch(TOKEN_1, approvalForm()),
         bySystem("evt")).state();
 
-    assertEquals(TaskAssignee.anyone(), task.assignee());
+    assertEquals(TaskCandidates.anyone(), task.candidates());
     assertEquals(Optional.empty(), task.dueAt());
   }
 
@@ -94,7 +100,8 @@ class HumanTaskClaimsTest {
   void whoAssignsTheTasksSeesTheTaskTheyDoNotAnswerFor() {
     HumanTask task = ofBuyers();
 
-    assertTrue(task.isVisibleTo(new Caller(BRUNO, Set.of(), true)));
+    assertTrue(
+        task.isVisibleTo(new Caller(BRUNO, Set.of(), Set.of(), true)));
     assertFalse(task.isVisibleTo(caller(BRUNO)));
     assertTrue(task.isVisibleTo(caller(BRUNO, BUYERS)));
   }
@@ -216,23 +223,99 @@ class HumanTaskClaimsTest {
   @Test
   void reassigningChangesTheAssigneeAndFreesTheTask() {
     Change<HumanTask> reassigned = claimedBy(ofBuyers(), ANA)
-        .reassign(TaskAssignee.person(BRUNO), byAna("k-assign"));
+        .reassign(TaskCandidates.of(TaskAssignee.person(BRUNO)),
+            byAna("k-assign"));
 
-    assertEquals(TaskAssignee.person(BRUNO), reassigned.state().assignee());
+    assertEquals(TaskCandidates.of(TaskAssignee.person(BRUNO)),
+        reassigned.state().candidates());
     assertEquals(Optional.empty(), reassigned.state().claim());
     assertEquals(List.of(new TaskAssigned(occurrence("p-ana", "k-assign"),
-        "PERSON#p-bruno")), reassigned.facts());
+        List.of("PERSON#p-bruno"))), reassigned.facts());
+  }
+
+  @Test
+  void anyOfTheCandidatesAnswersForTheTask() {
+    HumanTask task = openTaskFor(TaskAssignee.person(BRUNO),
+        TaskAssignee.role(BUYERS), TaskAssignee.group(LEGAL),
+        TaskAssignee.group(MANAGER), TaskAssignee.group(SOUTH));
+
+    assertTrue(task.isEligible(caller(BRUNO)));
+    assertTrue(task.isEligible(caller(ANA, BUYERS)));
+    assertTrue(task.isEligible(callerIn(ANA, LEGAL)));
+    assertTrue(task.isEligible(callerIn(ANA, MANAGER)));
+    assertTrue(task.isEligible(callerIn(ANA, SOUTH)));
+  }
+
+  @Test
+  void whoIsNotACandidateDoesNotAnswerForTheTask() {
+    HumanTask task = openTaskFor(TaskAssignee.person(BRUNO),
+        TaskAssignee.group(LEGAL));
+    GroupRef sameIdOfAnotherKind = new GroupRef(GroupKind.UNIT, LEGAL.id());
+
+    assertFalse(task.isEligible(caller(ANA)));
+    assertFalse(task.isEligible(caller(ANA, BUYERS)));
+    assertFalse(task.isEligible(callerIn(ANA, SOUTH, MANAGER)));
+    assertFalse(task.isEligible(callerIn(ANA, sameIdOfAnotherKind)));
+  }
+
+  @Test
+  void aCandidateByGroupClaimsTheTaskAndKeepsTheOtherCandidates() {
+    HumanTask task = openTaskFor(TaskAssignee.person(BRUNO),
+        TaskAssignee.group(LEGAL));
+
+    HumanTask claimed = task.claim(callerIn(ANA, LEGAL), byAna("k")).state();
+
+    assertEquals(Optional.of(ANA), claimed.actualOwner());
+    assertEquals(task.candidates(), claimed.candidates());
+    assertRefused(Code.TASK_ALREADY_CLAIMED,
+        () -> claimed.claim(caller(BRUNO), byBruno("k-2")));
+  }
+
+  @Test
+  void whoIsNotACandidateNeitherClaimsNorDecidesTheTask() {
+    HumanTask task = openTaskFor(TaskAssignee.person(BRUNO),
+        TaskAssignee.group(LEGAL));
+
+    assertRefused(Code.NOT_ELIGIBLE,
+        () -> task.claim(callerIn(ANA, SOUTH), byAna("k")));
+    assertRefused(Code.NOT_ASSIGNEE, () -> task.decide(choose("x-ok"),
+        callerIn(ANA, SOUTH), byAna("k"), EXPRESSIONS));
+  }
+
+  @Test
+  void theFactOfTheAssignmentCarriesEveryCandidate() {
+    Change<HumanTask> assigned = ofBuyers().reassign(
+        new TaskCandidates(
+            List.of(TaskAssignee.role(BUYERS), TaskAssignee.group(SOUTH),
+                TaskAssignee.group(LEGAL))),
+        byAna("k-assign"));
+
+    assertEquals(
+        List.of(new TaskAssigned(occurrence("p-ana", "k-assign"),
+            List.of("GROUP#g-legal", "ROLE#role-buyers", "UNIT#u-south"))),
+        assigned.facts());
+  }
+
+  @Test
+  void theSameCandidatesInAnotherOrderChangeNothing() {
+    HumanTask task = openTaskFor(TaskAssignee.role(BUYERS),
+        TaskAssignee.group(LEGAL));
+
+    assertTrue(task.reassign(
+        new TaskCandidates(List.of(TaskAssignee.group(LEGAL),
+            TaskAssignee.role(BUYERS))),
+        byAna("k-again")).isEmpty());
   }
 
   @Test
   void reassigningToTheSameAssigneeFreesTheClaimedTaskOnly() {
+    TaskCandidates buyers = TaskCandidates.of(TaskAssignee.role(BUYERS));
     HumanTask free = ofBuyers();
     HumanTask taken = claimedBy(free, ANA);
 
-    assertTrue(free.reassign(TaskAssignee.role(BUYERS), byAna("k"))
-        .isEmpty());
-    assertEquals(Optional.empty(), taken
-        .reassign(TaskAssignee.role(BUYERS), byAna("k")).state().claim());
+    assertTrue(free.reassign(buyers, byAna("k")).isEmpty());
+    assertEquals(Optional.empty(),
+        taken.reassign(buyers, byAna("k")).state().claim());
   }
 
   @Test
@@ -241,14 +324,15 @@ class HumanTaskClaimsTest {
         .decide(choose("x-ok"), byAna("k"), EXPRESSIONS)
         .state();
 
-    assertEquals(TaskAssignee.role(LAWYERS), decided
-        .reassign(TaskAssignee.role(LAWYERS), byAna("k-2")).state()
-        .assignee());
+    TaskCandidates lawyers = TaskCandidates.of(TaskAssignee.role(LAWYERS));
+
+    assertEquals(lawyers,
+        decided.reassign(lawyers, byAna("k-2")).state().candidates());
   }
 
   @Test
   void aFinalTaskRefusesTheReassignmentWithTheErrorOfItsState() {
-    TaskAssignee bruno = TaskAssignee.person(BRUNO);
+    TaskCandidates bruno = TaskCandidates.of(TaskAssignee.person(BRUNO));
     HumanTask expired = ofAnyone().withdraw(RUN, TOKEN_1,
         WithdrawalReason.EXPIRED, bySystem("e")).state();
     HumanTask superseded = ofAnyone().withdraw(RUN, TOKEN_1,

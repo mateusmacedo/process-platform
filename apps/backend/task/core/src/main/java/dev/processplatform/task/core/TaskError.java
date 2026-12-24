@@ -51,7 +51,10 @@ public final class TaskError extends RuntimeException {
     }
   }
 
-  /** Um campo recusado, com o texto que a tela mostra junto dele. */
+  /**
+   * O que foi recusado, com o texto que a tela mostra junto dele: um campo do
+   * formulário ou, na atribuição, uma pessoa, pelo ID.
+   */
   public record Field(String name, String message) {
   }
 
@@ -136,8 +139,10 @@ public final class TaskError extends RuntimeException {
     return new TaskError(Code.TASK_SUPERSEDED, message);
   }
 
-  public static TaskError assigneeNotMember(String message) {
-    return new TaskError(Code.ASSIGNEE_NOT_MEMBER, message);
+  /** As pessoas que não participam, pelo ID delas; nunca vazia. */
+  public static TaskError assigneeNotMember(String message,
+      List<Field> people) {
+    return new TaskError(Code.ASSIGNEE_NOT_MEMBER, message, people);
   }
 
   public static TaskError changesCursorExpired(String message) {

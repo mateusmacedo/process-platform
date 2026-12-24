@@ -26,6 +26,7 @@ import dev.processplatform.task.core.domain.model.Revision;
 import dev.processplatform.task.core.domain.model.RunPause;
 import dev.processplatform.task.core.domain.model.RunStatus;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskDispatch;
 import dev.processplatform.task.core.domain.model.TaskFact;
 import dev.processplatform.task.core.domain.model.TaskState;
@@ -60,7 +61,8 @@ class OpenTaskTest {
     HumanTask task = await(openTask.execute(new OpenTask.Command(ofBuyers,
         context(Actor.system(), "evt-dispatch"))));
 
-    assertEquals(TaskAssignee.role(BUYERS), task.assignee());
+    assertEquals(TaskCandidates.of(TaskAssignee.role(BUYERS)),
+        task.candidates());
     assertEquals(Optional.of(NOW.plusSeconds(600)), task.dueAt());
   }
 

@@ -35,6 +35,7 @@ import dev.processplatform.task.core.domain.model.FileLocation;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.IdempotencyKey;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskFile;
 import dev.processplatform.task.core.domain.model.TaskForm.FieldType;
 import dev.processplatform.task.core.domain.model.TaskForm.FormField;
@@ -314,7 +315,8 @@ class TaskFileUseCasesTest {
   @Test
   void theTaskPermissionOnlyDownloadsWhatThePersonSees() {
     tasks.put(WORKSPACE, openTask(contractForm())
-        .reassign(new TaskAssignee.Person(FakeGrants.ANA), bySystem("r"))
+        .reassign(TaskCandidates.of(TaskAssignee.person(FakeGrants.ANA)),
+            bySystem("r"))
         .state());
     TaskFile used = sent("f-contract", "a.pdf", "k-1");
     decided(values(used.id(), null), "k-decide");

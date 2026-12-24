@@ -8,6 +8,7 @@ import static dev.processplatform.task.core.TaskSamples.CARD;
 import static dev.processplatform.task.core.TaskSamples.CLOCK;
 import static dev.processplatform.task.core.TaskSamples.EXPRESSIONS;
 import static dev.processplatform.task.core.TaskSamples.LAWYERS;
+import static dev.processplatform.task.core.TaskSamples.LEGAL;
 import static dev.processplatform.task.core.TaskSamples.NOW;
 import static dev.processplatform.task.core.TaskSamples.PROCESS;
 import static dev.processplatform.task.core.TaskSamples.RUN;
@@ -24,6 +25,7 @@ import static dev.processplatform.task.core.TaskSamples.claimedBy;
 import static dev.processplatform.task.core.TaskSamples.complete;
 import static dev.processplatform.task.core.TaskSamples.context;
 import static dev.processplatform.task.core.TaskSamples.openTask;
+import static dev.processplatform.task.core.TaskSamples.openTaskFor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,8 +42,10 @@ import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.RunId;
 import dev.processplatform.task.core.domain.model.RunStatus;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskDispatch;
 import dev.processplatform.task.core.domain.model.TaskFact;
+import dev.processplatform.task.core.domain.model.TaskFact.TaskInherited;
 import dev.processplatform.task.core.domain.model.TaskId;
 import dev.processplatform.task.core.domain.model.TaskState;
 
@@ -114,11 +118,29 @@ class SupersedeMigratedTasksTest {
     await(supersede.execute(migrated));
 
     HumanTask next = tasks.get(WORKSPACE, NEW_TASK);
-    assertEquals(TaskAssignee.role(BUYERS), next.assignee());
+    assertEquals(TaskCandidates.of(TaskAssignee.role(BUYERS)),
+        next.candidates());
     assertEquals(ANA, next.claim().orElseThrow().person());
     assertEquals(Optional.of(due), next.dueAt());
     assertTrue(tasks.facts().stream().anyMatch(
         fact -> fact.type().equals("task.inherited.v1")));
+  }
+
+  @Test
+  void copiesEveryCandidateToTheNewTask() {
+    HumanTask shared = openTaskFor(TaskAssignee.role(BUYERS),
+        TaskAssignee.group(LEGAL));
+    tasks.put(WORKSPACE, shared);
+    tasks.put(WORKSPACE, openedInNewRun());
+
+    await(supersede.execute(migrated));
+
+    HumanTask next = tasks.get(WORKSPACE, NEW_TASK);
+    assertEquals(shared.candidates(), next.candidates());
+    TaskInherited inherited = (TaskInherited) tasks.facts().stream()
+        .filter(TaskInherited.class::isInstance).findFirst().orElseThrow();
+    assertEquals(List.of("GROUP#g-legal", "ROLE#role-buyers"),
+        inherited.candidates());
   }
 
   @Test
@@ -134,7 +156,7 @@ class SupersedeMigratedTasksTest {
 
     HumanTask next = tasks.get(WORKSPACE, NEW_TASK);
     assertEquals(BRUNO, next.claim().orElseThrow().person());
-    assertEquals(TaskAssignee.anyone(), next.assignee());
+    assertEquals(TaskCandidates.anyone(), next.candidates());
   }
 
   @Test
@@ -142,13 +164,15 @@ class SupersedeMigratedTasksTest {
     tasks.put(WORKSPACE, claimedBy(openTask(TaskAssignee.role(BUYERS),
         Optional.empty()), ANA));
     HumanTask reassigned = openedInNewRun().reassign(
-        TaskAssignee.role(LAWYERS), bySystem("evt-reassign")).state();
+        TaskCandidates.of(TaskAssignee.role(LAWYERS)),
+        bySystem("evt-reassign")).state();
     tasks.put(WORKSPACE, reassigned);
 
     await(supersede.execute(migrated));
 
     HumanTask next = tasks.get(WORKSPACE, NEW_TASK);
-    assertEquals(TaskAssignee.role(LAWYERS), next.assignee());
+    assertEquals(TaskCandidates.of(TaskAssignee.role(LAWYERS)),
+        next.candidates());
     assertTrue(next.claim().isEmpty());
   }
 
@@ -168,7 +192,8 @@ class SupersedeMigratedTasksTest {
     HumanTask opened = await(new OpenTask(tasks, CLOCK).execute(
         new OpenTask.Command(newRunDispatch(), context(Actor.system(),
             "evt-dispatch-new"))));
-    assertEquals(TaskAssignee.role(BUYERS), opened.assignee());
+    assertEquals(TaskCandidates.of(TaskAssignee.role(BUYERS)),
+        opened.candidates());
     assertEquals(Optional.of(due), opened.dueAt());
     assertEquals(TaskState.OPEN, opened.state());
   }
@@ -220,7 +245,8 @@ class SupersedeMigratedTasksTest {
         new OpenTask.Command(newRunDispatch(), context(Actor.system(),
             "evt-dispatch-new"))));
 
-    assertEquals(TaskAssignee.role(BUYERS), opened.assignee());
+    assertEquals(TaskCandidates.of(TaskAssignee.role(BUYERS)),
+        opened.candidates());
     assertEquals(ANA, opened.claim().orElseThrow().person());
     assertEquals(Optional.of(due), opened.dueAt());
     assertEquals(TaskState.OPEN, opened.state());

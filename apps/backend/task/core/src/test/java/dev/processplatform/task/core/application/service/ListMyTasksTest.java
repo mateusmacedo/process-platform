@@ -5,6 +5,9 @@ import static dev.processplatform.task.core.TaskSamples.BRUNO;
 import static dev.processplatform.task.core.TaskSamples.BUYERS;
 import static dev.processplatform.task.core.TaskSamples.CLOCK;
 import static dev.processplatform.task.core.TaskSamples.LAWYERS;
+import static dev.processplatform.task.core.TaskSamples.LEGAL;
+import static dev.processplatform.task.core.TaskSamples.MANAGER;
+import static dev.processplatform.task.core.TaskSamples.SOUTH;
 import static dev.processplatform.task.core.TaskSamples.WORKSPACE;
 import static dev.processplatform.task.core.TaskSamples.approvalForm;
 import static dev.processplatform.task.core.TaskSamples.assertFails;
@@ -26,6 +29,7 @@ import dev.processplatform.task.core.TaskError.Code;
 import dev.processplatform.task.core.domain.model.ActivationId;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskDispatch;
 import dev.processplatform.task.core.domain.model.TaskPermission;
 import dev.processplatform.task.core.domain.model.TaskState;
@@ -51,6 +55,11 @@ class ListMyTasksTest {
 
   private void store(String token, int minutesAfter, TaskAssignee assignee,
       TaskState state) {
+    store(token, minutesAfter, TaskCandidates.of(assignee), state);
+  }
+
+  private void store(String token, int minutesAfter,
+      TaskCandidates candidates, TaskState state) {
     TaskDispatch base = dispatch(new ActivationId(token), approvalForm());
     HumanTask opened = HumanTask.open(base, bySystem("evt-" + token))
         .state();
@@ -60,8 +69,8 @@ class ListMyTasksTest {
             opened.process(), opened.step(), opened.stepName(),
             opened.form(), state, opened.runPause(), opened.decided(),
             CLOCK.instant().plus(Duration.ofMinutes(minutesAfter)),
-            opened.revision(), Optional.empty(), assignee, Optional.empty(),
-            Optional.empty()));
+            opened.revision(), Optional.empty(), candidates,
+            Optional.empty(), Optional.empty()));
   }
 
   private ListMyTasks.Command open(String cursor) {
@@ -86,6 +95,29 @@ class ListMyTasksTest {
     assertEquals(List.of("r-1.t-ana", "r-1.t-buyers", "r-1.t-anyone"),
         ids(page));
     assertNull(page.nextCursor());
+  }
+
+  @Test
+  void listsTheTasksOfHerGroupsPositionsAndUnits() {
+    store("t-legal", 6, TaskAssignee.group(LEGAL), TaskState.OPEN);
+    store("t-manager", 7, TaskAssignee.group(MANAGER), TaskState.OPEN);
+    store("t-south", 8, TaskAssignee.group(SOUTH), TaskState.OPEN);
+    people.joinGroups(WORKSPACE, ANA, LEGAL, SOUTH);
+
+    assertEquals(List.of("r-1.t-ana", "r-1.t-anyone", "r-1.t-legal",
+        "r-1.t-south"), ids(await(listMyTasks.execute(open(null)))));
+  }
+
+  @Test
+  void listsOnceTheTaskSheReachesByMoreThanOneCandidate() {
+    store("t-shared", 6, new TaskCandidates(
+        List.of(TaskAssignee.person(ANA), TaskAssignee.person(BRUNO),
+            TaskAssignee.group(LEGAL), TaskAssignee.group(SOUTH))),
+        TaskState.OPEN);
+    people.joinGroups(WORKSPACE, ANA, LEGAL, SOUTH);
+
+    assertEquals(List.of("r-1.t-ana", "r-1.t-anyone", "r-1.t-shared"),
+        ids(await(listMyTasks.execute(open(null)))));
   }
 
   @Test

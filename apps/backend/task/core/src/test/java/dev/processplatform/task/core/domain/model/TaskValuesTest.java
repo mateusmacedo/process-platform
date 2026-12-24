@@ -1,6 +1,7 @@
 package dev.processplatform.task.core.domain.model;
 
 import static dev.processplatform.task.core.TaskSamples.ANA;
+import static dev.processplatform.task.core.TaskSamples.LEGAL;
 import static dev.processplatform.task.core.TaskSamples.RUN;
 import static dev.processplatform.task.core.TaskSamples.TOKEN_1;
 import static dev.processplatform.task.core.TaskSamples.WORKSPACE;
@@ -18,6 +19,8 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import dev.processplatform.task.core.TaskError.Code;
 import dev.processplatform.task.core.domain.model.TaskDecision.Action;
@@ -110,9 +113,28 @@ class TaskValuesTest {
     assertEquals(role, TaskAssignee.ofKey("ROLE#role-1"));
     assertEquals(TaskAssignee.anyone(), TaskAssignee.ofKey("ANYONE"));
     assertThrows(IllegalArgumentException.class,
-        () -> TaskAssignee.ofKey("GROUP#g-1"));
+        () -> TaskAssignee.ofKey("TEAM#t-1"));
     assertThrows(IllegalArgumentException.class,
         () -> TaskAssignee.ofKey("ROLE#"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"GROUP,group,GROUP#x-1", "POSITION,position,POSITION#x-1",
+      "UNIT,unit,UNIT#x-1"})
+  void eachKindOfGroupHasAStableTextAndKey(GroupKind kind, String value,
+      String key) {
+    TaskAssignee group = TaskAssignee
+        .group(new GroupRef(kind, new GroupId("x-1")));
+
+    assertEquals(value, kind.value());
+    assertEquals(Optional.of(kind), GroupKind.of(value));
+    assertEquals(key, group.key());
+    assertEquals(group, TaskAssignee.ofKey(key));
+  }
+
+  @Test
+  void aKindOfGroupTheTaskDoesNotKnowIsNotFound() {
+    assertEquals(Optional.empty(), GroupKind.of("organization"));
   }
 
   @Test
@@ -121,26 +143,34 @@ class TaskValuesTest {
         Set.of(TaskPermission.ASSIGN));
     WorkspaceGrants reader = new WorkspaceGrants(WORKSPACE, ANA,
         Set.of(TaskPermission.READ));
-    RoleId role = new RoleId("role-1");
+    Set<RoleId> roles = Set.of(new RoleId("role-1"));
+    Set<GroupRef> groups = Set.of(LEGAL);
 
-    assertEquals(new Caller(ANA, Set.of(role), true),
-        Caller.of(assigner, Set.of(role)));
-    assertFalse(Caller.of(reader, Set.of()).assigns());
+    assertEquals(new Caller(ANA, roles, groups, true), Caller.of(assigner,
+        new WorkspaceMember(WORKSPACE, ANA, roles, groups)));
+    assertEquals(new Caller(ANA, Set.of(), Set.of(), false),
+        Caller.of(reader));
   }
 
   @Test
   void theValuesOfTheAssignmentRefuseWhatIsMissing() {
     Instant at = Instant.parse("2026-12-10T12:00:00Z");
     Set<RoleId> noRoles = Set.of();
+    Set<GroupRef> noGroups = Set.of();
+    GroupId legal = LEGAL.id();
 
     assertThrows(IllegalArgumentException.class, () -> new RoleId(" "));
+    assertThrows(IllegalArgumentException.class, () -> new GroupId(" "));
+    assertThrows(NullPointerException.class, () -> new GroupRef(null, legal));
+    assertThrows(NullPointerException.class,
+        () -> TaskAssignee.group(null));
     assertThrows(NullPointerException.class, () -> new TaskClaim(null, at));
     assertThrows(NullPointerException.class,
-        () -> new WorkspaceMember(WORKSPACE, null, noRoles));
+        () -> new WorkspaceMember(WORKSPACE, null, noRoles, noGroups));
     assertThrows(NullPointerException.class,
-        () -> new Caller(null, noRoles, false));
-    assertEquals(Set.of(), new WorkspaceMember(WORKSPACE, ANA, noRoles)
-        .roles());
+        () -> new Caller(null, noRoles, noGroups, false));
+    assertEquals(Set.of(),
+        new WorkspaceMember(WORKSPACE, ANA, noRoles, noGroups).roles());
   }
 
   @Test
@@ -193,9 +223,9 @@ class TaskValuesTest {
         new TaskFact.TaskSuperseded(AT, "run_closed"),
         new TaskFact.TaskClosed(AT), new TaskFact.TaskClaimed(AT),
         new TaskFact.TaskUnclaimed(AT),
-        new TaskFact.TaskAssigned(AT, "ANYONE"),
+        new TaskFact.TaskAssigned(AT, List.of("ANYONE")),
         new TaskFact.TaskExpired(AT),
-        new TaskFact.TaskInherited(AT, "r-0.a", "ANYONE", 5),
+        new TaskFact.TaskInherited(AT, "r-0.a", List.of("ANYONE"), 5),
         new TaskFact.TaskPrioritized(AT, 1));
 
     assertEquals(List.of("task.opened.v1", "task.decided.v1",

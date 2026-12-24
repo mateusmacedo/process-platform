@@ -36,9 +36,10 @@ import io.smallrye.mutiny.Uni;
  * para a mais nova, até {@code limit} por página; o cursor da página
  * seguinte é {@code null} na última, e um cursor que ela não emitiu é entrada
  * inválida. {@code assigned} emite, na mesma ordem e com as mesmas páginas, as
- * tarefas de algumas chaves de responsável juntas. As duas listas são
- * eventuais: a tarefa gravada agora pode demorar a aparecer. O responsável e
- * quem assumiu a tarefa são gravados pelo {@code save}, com a mesma condição
+ * tarefas que têm algum dos responsáveis pedidos entre os candidatos, cada uma
+ * uma vez só, e a página pode vir com menos de {@code limit}. As duas listas
+ * são eventuais: a tarefa gravada agora pode demorar a aparecer. Os candidatos
+ * e quem assumiu a tarefa são gravados pelo {@code save}, com a mesma condição
  * de revisão.
  *
  * <p>
@@ -89,8 +90,9 @@ public interface Tasks {
    * NOTE: as tarefas de cada responsável de {@code assignees}, num estado ou
    * em todos; {@code cursor} é {@code null} na primeira página. O cursor
    * guarda até onde cada responsável já foi lido: o responsável que entra
-   * numa página seguinte (o papel ganho entre duas leituras) começa do
-   * início, e o que sai (o papel perdido) é esquecido.
+   * numa página seguinte (o papel ou o agrupamento ganho entre duas leituras)
+   * começa do início, e a tarefa que outro responsável já entregou pode voltar
+   * por ele; o que sai é esquecido.
    */
   record AssigneeListing(Set<TaskAssignee> assignees,
       Optional<TaskState> state, String cursor, int limit) {

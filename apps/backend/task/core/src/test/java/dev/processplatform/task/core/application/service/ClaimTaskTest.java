@@ -4,7 +4,10 @@ import static dev.processplatform.task.core.TaskSamples.ANA;
 import static dev.processplatform.task.core.TaskSamples.BRUNO;
 import static dev.processplatform.task.core.TaskSamples.BUYERS;
 import static dev.processplatform.task.core.TaskSamples.CLOCK;
+import static dev.processplatform.task.core.TaskSamples.LEGAL;
+import static dev.processplatform.task.core.TaskSamples.MANAGER;
 import static dev.processplatform.task.core.TaskSamples.NOW;
+import static dev.processplatform.task.core.TaskSamples.SOUTH;
 import static dev.processplatform.task.core.TaskSamples.TASK;
 import static dev.processplatform.task.core.TaskSamples.WORKSPACE;
 import static dev.processplatform.task.core.TaskSamples.assertFails;
@@ -13,6 +16,7 @@ import static dev.processplatform.task.core.TaskSamples.by;
 import static dev.processplatform.task.core.TaskSamples.caller;
 import static dev.processplatform.task.core.TaskSamples.nextRevision;
 import static dev.processplatform.task.core.TaskSamples.openTask;
+import static dev.processplatform.task.core.TaskSamples.openTaskFor;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
@@ -95,6 +99,19 @@ class ClaimTaskTest {
     assertFails(Code.NOT_ELIGIBLE, claimTask.execute(claim(TASK, "k-1")));
 
     people.join(WORKSPACE, ANA, BUYERS);
+
+    assertEquals(ANA, await(claimTask.execute(claim(TASK, "k-2"))).claim()
+        .orElseThrow().person());
+  }
+
+  @Test
+  void aCandidateByGroupClaimsTheTaskAndWhoIsNotACandidateDoesNot() {
+    tasks.put(WORKSPACE, openTaskFor(TaskAssignee.person(BRUNO),
+        TaskAssignee.group(LEGAL), TaskAssignee.group(MANAGER)));
+    people.joinGroups(WORKSPACE, ANA, SOUTH);
+    assertFails(Code.NOT_ELIGIBLE, claimTask.execute(claim(TASK, "k-1")));
+
+    people.joinGroups(WORKSPACE, ANA, MANAGER);
 
     assertEquals(ANA, await(claimTask.execute(claim(TASK, "k-2"))).claim()
         .orElseThrow().person());
