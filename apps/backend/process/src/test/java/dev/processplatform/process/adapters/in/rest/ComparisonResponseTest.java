@@ -4,12 +4,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.core.application.service.CompareRevisions;
 import dev.processplatform.process.core.domain.model.RevisionDiff;
+import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Edge;
+import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Lane;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -25,6 +28,12 @@ class ComparisonResponseTest {
   private static Edge edge(String id, String source, String target) {
     return new Edge(id, source, Ports.SINGLE_OUTPUT, target, Ports.INPUT,
         null);
+  }
+
+  private static Declarations declaring(String id, String name) {
+    ErrorDeclaration error = new ErrorDeclaration(id, name, name, null,
+        List.of(), Map.of());
+    return new Declarations(List.of(), List.of(error), List.of());
   }
 
   private static ComparisonResponse compare(Graph before, Graph after) {
@@ -61,6 +70,22 @@ class ComparisonResponseTest {
     assertEquals("l3", response.lanes().added().get(0).laneId());
     assertEquals("l2", response.lanes().removed().get(0).laneId());
     assertEquals("Jurídico", response.lanes().changed().get(0).previousName());
+  }
+
+  @Test
+  void groupsTheDeclarationsByWhatHappenedToThem() {
+    Graph before = Graph.empty().withDeclarations(declaring("a", "A"));
+    Graph after = Graph.empty().withDeclarations(declaring("b", "B"));
+
+    ComparisonResponse response = compare(before, after);
+
+    assertEquals(List.of(
+        new ComparisonResponse.DeclarationEntry("b", "B", "Erro")),
+        response.declarations().added());
+    assertEquals(List.of(
+        new ComparisonResponse.DeclarationEntry("a", "A", "Erro")),
+        response.declarations().removed());
+    assertTrue(response.declarations().changed().isEmpty());
   }
 
   @Test

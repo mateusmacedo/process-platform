@@ -29,7 +29,8 @@
           "required": false,
           "requirement": "conditional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "wait-event",
@@ -80,7 +81,56 @@
           "required": false,
           "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
+    },
+    {
+      "kind": "throw-event",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "eventDefinitions",
+          "type": "event-definitions",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "eventDefinitionRefs",
+          "type": "event-definition-references",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "eventInputs",
+          "type": "event-inputs",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "milestone",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        }
+      ],
+      "eventDefinitionTypes": ["escalation"]
     },
     {
       "kind": "timer",
@@ -127,7 +177,8 @@
           "required": false,
           "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "exception",
@@ -157,8 +208,27 @@
           "type": "boolean",
           "required": false,
           "requirement": "optional"
+        },
+        {
+          "name": "eventDefinitions",
+          "type": "event-definitions",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "eventDefinitionRefs",
+          "type": "event-definition-references",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "eventOutputs",
+          "type": "event-outputs",
+          "required": false,
+          "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": ["error", "escalation"]
     },
     {
       "kind": "end",
@@ -184,12 +254,31 @@
           "requirement": "conditional"
         },
         {
+          "name": "eventDefinitions",
+          "type": "event-definitions",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "eventDefinitionRefs",
+          "type": "event-definition-references",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "eventInputs",
+          "type": "event-inputs",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
           "name": "milestone",
           "type": "text",
           "required": false,
           "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": ["error", "escalation"]
     },
     {
       "kind": "task",
@@ -230,7 +319,8 @@
           "required": false,
           "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "human-task",
@@ -329,7 +419,8 @@
           "required": false,
           "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "approval",
@@ -426,7 +517,8 @@
           "required": false,
           "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "automated-task",
@@ -521,7 +613,8 @@
           "required": false,
           "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "send-message",
@@ -610,7 +703,8 @@
           "required": false,
           "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "subprocess",
@@ -693,7 +787,8 @@
           "required": false,
           "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "decision",
@@ -736,7 +831,8 @@
           "required": false,
           "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "merge",
@@ -759,7 +855,8 @@
           "required": false,
           "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "inclusive-split",
@@ -802,7 +899,8 @@
           "required": false,
           "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "inclusive-join",
@@ -831,7 +929,8 @@
           "required": true,
           "requirement": "required"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "parallel-split",
@@ -856,7 +955,8 @@
           "required": true,
           "requirement": "required"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "parallel-join",
@@ -885,7 +985,8 @@
           "required": true,
           "requirement": "required"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "loop",
@@ -918,7 +1019,8 @@
           "required": true,
           "requirement": "required"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "for-each",
@@ -965,14 +1067,16 @@
           "required": false,
           "requirement": "optional"
         }
-      ]
+      ],
+      "eventDefinitionTypes": []
     },
     {
       "kind": "annotation",
       "inputLimit": 0,
       "outputMode": "none",
       "ports": [],
-      "fields": []
+      "fields": [],
+      "eventDefinitionTypes": []
     }
   ]
 }

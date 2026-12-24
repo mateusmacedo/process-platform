@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.graph.domain.model.FileReference;
+import dev.processplatform.process.graph.domain.model.RunEscalation;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 
 /**
@@ -74,11 +75,25 @@ final class SimulationReader {
           text(answer, "exception", path), note);
       case "activity-result" -> new RunEvent.ActivityResult(step, token,
           optionalValues(answer, path));
+      case "activity-failed" -> new RunEvent.ActivityFailed(step, token,
+          text(answer, "code", path), optionalValues(answer, path));
+      case "child-escalated" -> childEscalated(answer, step, token, path);
       case "deadline" -> new RunEvent.DeadlineReached(step, token,
           optionalText(answer, "exception", path));
       case "message" -> new RunEvent.MessageReceived(step, token);
       default -> throw refusal(path + ".type");
     };
+  }
+
+  /**
+   * A escalação que a execução filha simulada lança; sem nome declarado, ela
+   * leva o código.
+   */
+  private static RunEvent childEscalated(JsonNode answer, String step,
+      String token, String path) {
+    String code = text(answer, "code", path);
+    return new RunEvent.ChildEscalated(step, token,
+        new RunEscalation(code, code, optionalValues(answer, path)));
   }
 
   private static Map<String, Object> optionalValues(JsonNode answer,

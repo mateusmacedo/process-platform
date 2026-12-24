@@ -47,7 +47,15 @@ import dev.processplatform.process.graph.domain.model.RunStep;
     SimulationEffectResponse.PathEnded.class,
     SimulationEffectResponse.ProcessFinished.class,
     SimulationEffectResponse.NodeProblem.class,
-    SimulationEffectResponse.LoopPassed.class})
+    SimulationEffectResponse.LoopPassed.class,
+    SimulationEffectResponse.ErrorThrown.class,
+    SimulationEffectResponse.ErrorCaught.class,
+    SimulationEffectResponse.ErrorUnresolved.class,
+    SimulationEffectResponse.ErrorPropagated.class,
+    SimulationEffectResponse.EscalationThrown.class,
+    SimulationEffectResponse.EscalationCaught.class,
+    SimulationEffectResponse.EscalationUnresolved.class,
+    SimulationEffectResponse.EscalationPropagated.class})
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = SimulationEffectResponse.ProcessStarted.class,
@@ -77,7 +85,25 @@ import dev.processplatform.process.graph.domain.model.RunStep;
     @JsonSubTypes.Type(value = SimulationEffectResponse.NodeProblem.class,
         name = SimulationEffectTypes.NODE_PROBLEM),
     @JsonSubTypes.Type(value = SimulationEffectResponse.LoopPassed.class,
-        name = SimulationEffectTypes.LOOP_PASSED)})
+        name = SimulationEffectTypes.LOOP_PASSED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.ErrorThrown.class,
+        name = SimulationEffectTypes.ERROR_THROWN),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.ErrorCaught.class,
+        name = SimulationEffectTypes.ERROR_CAUGHT),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.ErrorUnresolved.class,
+        name = SimulationEffectTypes.ERROR_UNRESOLVED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.ErrorPropagated.class,
+        name = SimulationEffectTypes.ERROR_PROPAGATED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.EscalationThrown.class,
+        name = SimulationEffectTypes.ESCALATION_THROWN),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.EscalationCaught.class,
+        name = SimulationEffectTypes.ESCALATION_CAUGHT),
+    @JsonSubTypes.Type(
+        value = SimulationEffectResponse.EscalationUnresolved.class,
+        name = SimulationEffectTypes.ESCALATION_UNRESOLVED),
+    @JsonSubTypes.Type(
+        value = SimulationEffectResponse.EscalationPropagated.class,
+        name = SimulationEffectTypes.ESCALATION_PROPAGATED)})
 public sealed interface SimulationEffectResponse {
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
@@ -185,6 +211,72 @@ public sealed interface SimulationEffectResponse {
       boolean exhausted) implements SimulationEffectResponse {
   }
 
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.ERROR_THROWN))
+  record ErrorThrown(String step, String name,
+      @Schema(nullable = true) String errorCode, String errorName,
+      String origin) implements SimulationEffectResponse {
+  }
+
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.ERROR_CAUGHT))
+  record ErrorCaught(String step, String name, String exception,
+      String exceptionName, @Schema(nullable = true) String errorCode)
+      implements
+        SimulationEffectResponse {
+  }
+
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.ERROR_UNRESOLVED))
+  record ErrorUnresolved(String step, String name, String token,
+      @Schema(nullable = true) String errorCode, String errorName,
+      String origin) implements SimulationEffectResponse {
+  }
+
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.ERROR_PROPAGATED))
+  record ErrorPropagated(@Schema(nullable = true) String errorCode,
+      String errorName, Map<String, Object> values)
+      implements
+        SimulationEffectResponse {
+  }
+
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.ESCALATION_THROWN))
+  record EscalationThrown(String step, String name,
+      @Schema(nullable = true) String escalationCode, String escalationName,
+      String origin) implements SimulationEffectResponse {
+  }
+
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.ESCALATION_CAUGHT))
+  record EscalationCaught(String step, String name, String exception,
+      String exceptionName, @Schema(nullable = true) String escalationCode,
+      boolean interrupting) implements SimulationEffectResponse {
+  }
+
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.ESCALATION_UNRESOLVED))
+  record EscalationUnresolved(String step, String name,
+      @Schema(nullable = true) String escalationCode, String escalationName,
+      String origin) implements SimulationEffectResponse {
+  }
+
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.ESCALATION_PROPAGATED))
+  record EscalationPropagated(
+      @Schema(nullable = true) String escalationCode, String escalationName,
+      Map<String, Object> values) implements SimulationEffectResponse {
+  }
+
   /** Uma saída seguida, com a condição que a escolheu, quando houve. */
   record ExitTaken(String id, String name,
       @Schema(nullable = true) String condition) {
@@ -238,6 +330,29 @@ public sealed interface SimulationEffectResponse {
         new NodeProblem(step, name, code, message);
       case RunEffect.LoopPassed(String step, String name, int pass, int maxPasses, boolean exhausted) ->
         new LoopPassed(step, name, pass, maxPasses, exhausted);
+      case RunEffect.ErrorThrown(String step, String name, String errorCode, String errorName, RunEffect.ErrorOrigin origin) ->
+        new ErrorThrown(step, name, errorCode, errorName,
+            SimulationValues.name(origin));
+      case RunEffect.ErrorCaught(String step, String name, String exception, String exceptionName, String errorCode) ->
+        new ErrorCaught(step, name, exception, exceptionName, errorCode);
+      case RunEffect.ErrorUnresolved(String step, String name, String token, String errorCode, String errorName, RunEffect.ErrorOrigin origin) ->
+        new ErrorUnresolved(step, name, token, errorCode, errorName,
+            SimulationValues.name(origin));
+      case RunEffect.ErrorPropagated(String errorCode, String errorName, Map<String, Object> values) ->
+        new ErrorPropagated(errorCode, errorName,
+            SimulationValues.values(values));
+      case RunEffect.EscalationThrown(String step, String name, String escalationCode, String escalationName, RunEffect.EscalationOrigin origin) ->
+        new EscalationThrown(step, name, escalationCode, escalationName,
+            SimulationValues.name(origin));
+      case RunEffect.EscalationCaught(String step, String name, String exception, String exceptionName, String escalationCode, boolean interrupting) ->
+        new EscalationCaught(step, name, exception, exceptionName,
+            escalationCode, interrupting);
+      case RunEffect.EscalationUnresolved(String step, String name, String escalationCode, String escalationName, RunEffect.EscalationOrigin origin) ->
+        new EscalationUnresolved(step, name, escalationCode, escalationName,
+            SimulationValues.name(origin));
+      case RunEffect.EscalationPropagated(String escalationCode, String escalationName, Map<String, Object> values) ->
+        new EscalationPropagated(escalationCode, escalationName,
+            SimulationValues.values(values));
     };
   }
 }

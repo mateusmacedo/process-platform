@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.process.core.ProcessError;
+import dev.processplatform.process.graph.domain.model.RunEscalation;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 
 class SimulationReaderTest {
@@ -57,6 +58,30 @@ class SimulationReaderTest {
         new RunEvent.DeadlineReached("e", null, null),
         new RunEvent.DeadlineReached("e", null, "x"),
         new RunEvent.MessageReceived("f", "token-9")), answers);
+  }
+
+  @Test
+  void readsTheEscalationOfAChildRun() {
+    List<RunEvent> answers = SimulationReader.answers(json("""
+        [{"type":"child-escalated","step":"sp","code":"LATE",\
+        "values":{"motivo":"fora"}}]
+        """));
+
+    assertEquals(
+        List.of(new RunEvent.ChildEscalated("sp", null,
+            new RunEscalation("LATE", "LATE", Map.of("motivo", "fora")))),
+        answers);
+  }
+
+  @Test
+  void readsTheFailureOfAnActivity() {
+    List<RunEvent> answers = SimulationReader.answers(json("""
+        [{"type":"activity-failed","step":"a","code":"http_503",\
+        "values":{"motivo":"fora"}}]
+        """));
+
+    assertEquals(List.of(new RunEvent.ActivityFailed("a", null, "http_503",
+        Map.of("motivo", "fora"))), answers);
   }
 
   @Test
