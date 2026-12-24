@@ -8,8 +8,10 @@ import java.util.Objects;
 
 /**
  * Um acontecimento que faz a execução avançar a partir de uma etapa parada
- * (ADR 0039). O início é a outra entrada do interpretador
- * ({@link Interpreter#start}).
+ * (ADR 0039). O que vale para a execução inteira tem entrada própria no
+ * interpretador: o início ({@link Interpreter#start}), a retomada
+ * ({@link Interpreter#resume}) e o sinal difundido
+ * ({@link Interpreter#receive}).
  *
  * <p>
  * NOTE: {@code step} é o endereço da etapa ({@code <subprocesso>/<nó>});
@@ -182,8 +184,11 @@ public sealed interface RunEvent {
   }
 
   /**
-   * Um sinal lançado fora desta execução chegou a uma ativação à escuta, com o
-   * nome e os valores da carga.
+   * Um sinal lançado fora desta execução chegou, com o nome e os valores da
+   * carga, respondido por uma ativação à escuta. É a resposta de uma etapa na
+   * simulação, e a entrega vale para a execução inteira, pela mesma regra de
+   * quem executa a versão ({@link Interpreter#receive}): a ativação só precisa
+   * estar à escuta do sinal.
    */
   record SignalReceived(String step, String token, String signal,
       Map<String, Object> values) implements RunEvent {

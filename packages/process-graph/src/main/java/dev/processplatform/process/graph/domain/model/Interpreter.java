@@ -105,6 +105,25 @@ public final class Interpreter {
   }
 
   /**
+   * Entrega à execução inteira um sinal lançado fora dela, com a regra do que
+   * ela mesma lança: todas as ativações à escuta naquele momento o recebem num
+   * passo só. Sem nenhuma à escuta, recusa. O estado recebido não muda.
+   *
+   * <p>
+   * WHY: é uma entrada à parte, e não um {@link RunEvent}, porque o sinal
+   * difundido não tem etapa de destino; a ordem entre as ativações é regra do
+   * interpretador, e quem chama não a escolhe.
+   */
+  public InterpreterResult receive(RunLevel plan, RunState state,
+      RunSignal signal) {
+    if (state.status() != RunState.Status.RUNNING) {
+      return refused(RunRefusal.NOT_RUNNING);
+    }
+    return RunSignalEvents.receivedByRun(
+        RunFlow.open(plan, state, expressions), signal);
+  }
+
+  /**
    * A ficha do acontecimento: a informada, se ainda está na etapa; sem ela,
    * a mais antiga da etapa que não espera numa junção ou, só havendo essa, a
    * que espera, para a ação ser recusada pelo motivo certo.

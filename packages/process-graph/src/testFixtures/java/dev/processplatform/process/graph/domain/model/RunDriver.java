@@ -70,8 +70,21 @@ public final class RunDriver {
     return this;
   }
 
+  /** Entrega à execução inteira um sinal lançado fora dela. */
+  public RunDriver receive(RunSignal signal) {
+    accept(interpreter.receive(plan, state, signal));
+    return this;
+  }
+
   public RunRefusal refuse(RunEvent event) {
-    InterpreterResult result = interpreter.apply(plan, state, event);
+    return refusalOf(interpreter.apply(plan, state, event));
+  }
+
+  public RunRefusal refuse(RunSignal signal) {
+    return refusalOf(interpreter.receive(plan, state, signal));
+  }
+
+  private static RunRefusal refusalOf(InterpreterResult result) {
     return assertInstanceOf(InterpreterResult.Refused.class, result)
         .refusal();
   }
