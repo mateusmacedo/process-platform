@@ -15,6 +15,28 @@
     "maximumIntervalSeconds": 60,
     "maximumAttempts": 5
   },
+  "failureCodes": [
+    "invalid_input",
+    "invalid_destination",
+    "invalid_connection",
+    "destination_blocked",
+    "destination_unreachable",
+    "http_client_error",
+    "http_throttled",
+    "secret_missing",
+    "secret_unavailable",
+    "invalid_request",
+    "unknown_activity",
+    "unsupported_activity",
+    "connection_mismatch",
+    "connection_not_found",
+    "invalid_output",
+    "store_unavailable",
+    "no_slot",
+    "rate_limited",
+    "deadline_exhausted",
+    "effect_uncertain"
+  ],
   "input": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",

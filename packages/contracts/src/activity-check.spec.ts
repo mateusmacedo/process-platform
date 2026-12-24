@@ -57,6 +57,7 @@ function entry(
       maximumIntervalSeconds: 60,
       maximumAttempts: 5,
     },
+    failureCodes: ['thing_refused'],
     input: fields({
       properties: { target: { type: 'string', title: 'Alvo' } },
       required: ['target'],
@@ -169,6 +170,16 @@ describe('checkActivities: entradas', () => {
   it('acusa a entrada que o meta-esquema recusa, com o motivo', () => {
     expect(messagesOf(withEntry(entry({ category: 'other' })))[0]).toMatch(
       /^activities\/thing\.do\.v1\.json: entrada recusada pelo meta-esquema: \/category /,
+    );
+  });
+
+  it.each([
+    ['sem código de falha', []],
+    ['com o código de falha repetido', ['thing_refused', 'thing_refused']],
+    ['com o código de falha fora do formato', ['Thing Refused']],
+  ])('acusa a entrada %s', (_case, failureCodes) => {
+    expect(messagesOf(withEntry(entry({ failureCodes })))[0]).toMatch(
+      /entrada recusada pelo meta-esquema: \/failureCodes/,
     );
   });
 

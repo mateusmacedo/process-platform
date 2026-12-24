@@ -17,6 +17,7 @@
     "timeoutSeconds",
     "heartbeatSeconds",
     "retry",
+    "failureCodes",
     "input",
     "output"
   ],
@@ -71,6 +72,16 @@
     },
     "retry": {
       "$ref": "#/$defs/retry"
+    },
+    "failureCodes": {
+      "description": "Códigos com que a falha definitiva chega ao processo como erro (o errorRef do BPMN) e que a borda de erro pode capturar; o efeito incerto registrado como falha chega como effect_uncertain.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      }
     },
     "input": {
       "$ref": "#/$defs/fields"
