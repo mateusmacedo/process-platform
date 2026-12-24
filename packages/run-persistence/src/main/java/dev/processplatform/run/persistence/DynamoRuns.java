@@ -42,6 +42,7 @@ public class DynamoRuns implements Runs {
   private final String table;
   private final CommandRecords records;
   private final MetricLines metrics;
+  private final EventMeasures events;
 
   @Inject
   public DynamoRuns(DynamoDbAsyncClient dynamo, TableName tableName,
@@ -55,6 +56,7 @@ public class DynamoRuns implements Runs {
     this.table = tableName.value();
     this.records = records;
     this.metrics = metrics;
+    this.events = new EventMeasures(metrics);
   }
 
   @Override
@@ -147,7 +149,10 @@ public class DynamoRuns implements Runs {
         new CommandRecords.Written(workspace, run.id(), context,
             change.facts(), stored, Outcome.CHANGED, image),
         () -> RunError.conflict(CHANGED))
-        .invoke(() -> measureTransitions(change, stored));
+        .invoke(() -> {
+          measureTransitions(change, stored);
+          events.count(change.facts());
+        });
   }
 
   /**

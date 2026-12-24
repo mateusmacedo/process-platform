@@ -4,7 +4,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 import dev.processplatform.outbox.ChangeLog;
@@ -12,6 +11,7 @@ import dev.processplatform.outbox.Messages;
 import dev.processplatform.outbox.OutboxEvent;
 import dev.processplatform.run.core.domain.model.CausalChain;
 import dev.processplatform.run.core.domain.model.CommandContext;
+import dev.processplatform.run.core.domain.model.InternalCommands;
 import dev.processplatform.run.core.domain.model.Occurrence;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.Revision;
@@ -30,17 +30,8 @@ final class OutboxItem {
 
   static final String ORIGIN = "run";
   static final String RESOURCE_TYPE = "run";
-  /**
-   * NOTE: os comandos internos da API do {@code run} para o worker passam
-   * pelo barramento sem esquema no {@code contracts} (ADR 0040, relatório da
-   * 03, E2, e ADR 0043, o sinal e a resolução de incidente, e o pedido de
-   * migração da 11); os outros fatos sem esquema ficam só na outbox.
-   */
-  private static final Messages MESSAGES = Messages.withSchemasAndCommands(
-      Set.of("run.cancel-requested.v1", "run.pause-requested.v1",
-          "run.resume-requested.v1", "run.signal-requested.v1",
-          "run.incident-resolution-requested.v1",
-          "run.migrate-requested.v1", "run.analysis-requested.v1"));
+  private static final Messages MESSAGES = Messages
+      .withSchemasAndCommands(InternalCommands.TYPES);
 
   /**
    * NOTE: o item vence pelo TTL da tabela 7 dias depois de gravado, a
