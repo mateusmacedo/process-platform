@@ -8,8 +8,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import dev.processplatform.process.graph.domain.model.BaseElement;
+import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Edge;
+import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
+import dev.processplatform.process.graph.domain.model.EscalationDeclaration;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.ItemDeclaration;
 import dev.processplatform.process.graph.domain.model.Lane;
 import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -17,7 +22,7 @@ import dev.processplatform.process.graph.domain.model.NodeField;
 
 /**
  * O que mudou entre duas revisões do desenho, pelo id estável de cada nó,
- * ligação e raia.
+ * ligação, raia e definição do processo.
  *
  * <p>
  * WHY: posição e largura não entram, porque arrumar o desenho não muda o
@@ -26,23 +31,26 @@ import dev.processplatform.process.graph.domain.model.NodeField;
  * iguais.
  */
 public record RevisionDiff(List<NodeChange> nodes, List<EdgeChange> edges,
-    List<LaneChange> lanes) {
+    List<LaneChange> lanes, List<DeclarationChange> declarations) {
 
   public RevisionDiff {
     nodes = List.copyOf(nodes);
     edges = List.copyOf(edges);
     lanes = List.copyOf(lanes);
+    declarations = List.copyOf(declarations);
   }
 
   /** {@code before} é a revisão mais antiga; {@code after}, a mais nova. */
   public static RevisionDiff between(Graph before, Graph after) {
     return new RevisionDiff(nodeChanges(before, after),
-        edgeChanges(before, after), laneChanges(before, after));
+        edgeChanges(before, after), laneChanges(before, after),
+        declarationChanges(before.declarations(), after.declarations()));
   }
 
   /** As duas revisões têm o mesmo processo. */
   public boolean isEmpty() {
-    return nodes.isEmpty() && edges.isEmpty() && lanes.isEmpty();
+    return nodes.isEmpty() && edges.isEmpty() && lanes.isEmpty()
+        && declarations.isEmpty();
   }
 
   private static List<NodeChange> nodeChanges(Graph before, Graph after) {
@@ -164,6 +172,60 @@ public record RevisionDiff(List<NodeChange> nodes, List<EdgeChange> edges,
       }
     }
     return changes;
+  }
+
+  private static List<DeclarationChange> declarationChanges(
+      Declarations before, Declarations after) {
+    Map<String, BaseElement> old = byElementId(elementsOf(before));
+    Set<String> current = new LinkedHashSet<>();
+    List<DeclarationChange> changes = new ArrayList<>();
+    for (BaseElement element : elementsOf(after)) {
+      current.add(element.id());
+      BaseElement previous = old.get(element.id());
+      if (previous == null) {
+        changes.add(declarationChange(element, RevisionChange.ADDED));
+      } else if (!previous.equals(element)) {
+        changes.add(declarationChange(element, RevisionChange.CHANGED));
+      }
+    }
+    for (BaseElement element : elementsOf(before)) {
+      if (!current.contains(element.id())) {
+        changes.add(declarationChange(element, RevisionChange.REMOVED));
+      }
+    }
+    return changes;
+  }
+
+  private static List<BaseElement> elementsOf(Declarations declarations) {
+    List<BaseElement> elements = new ArrayList<>(
+        declarations.itemDefinitions());
+    elements.addAll(declarations.errors());
+    elements.addAll(declarations.escalations());
+    elements.addAll(declarations.eventDefinitions());
+    return elements;
+  }
+
+  private static Map<String, BaseElement> byElementId(
+      List<BaseElement> elements) {
+    Map<String, BaseElement> found = new HashMap<>();
+    for (BaseElement element : elements) {
+      found.put(element.id(), element);
+    }
+    return found;
+  }
+
+  private static DeclarationChange declarationChange(BaseElement element,
+      RevisionChange change) {
+    return switch (element) {
+      case ErrorDeclaration error -> new DeclarationChange(error.id(),
+          error.name(), "Erro", change);
+      case EscalationDeclaration escalation -> new DeclarationChange(
+          escalation.id(), escalation.name(), "Escalação", change);
+      case ItemDeclaration item -> new DeclarationChange(item.id(), item.id(),
+          "Estrutura de dados", change);
+      default -> new DeclarationChange(element.id(), element.id(),
+          "Definição de evento", change);
+    };
   }
 
   private static Map<String, Node> byId(List<Node> nodes) {

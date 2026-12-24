@@ -1,9 +1,11 @@
 package dev.processplatform.process.core.domain.model;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -14,6 +16,11 @@ import dev.processplatform.process.graph.domain.model.ActivityType;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.DataKeys;
 import dev.processplatform.process.graph.domain.model.DataMapping;
+import dev.processplatform.process.graph.domain.model.Declarations;
+import dev.processplatform.process.graph.domain.model.EventDefinition;
+import dev.processplatform.process.graph.domain.model.EventDefinitions;
+import dev.processplatform.process.graph.domain.model.EventInput;
+import dev.processplatform.process.graph.domain.model.EventOutput;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -69,6 +76,8 @@ final class DataRules {
     List<ValidationIssue> issues = new ArrayList<>();
     for (Node node : graph.nodes()) {
       issues.addAll(blockKeyIssues(node, repeated));
+      issues.addAll(capturedKeyIssues(node, repeated));
+      issues.addAll(payloadIssues(graph, node, steps, inputs));
       if (!node.type().hasDataKey()) {
         continue;
       }
@@ -77,7 +86,7 @@ final class DataRules {
       issues.addAll(drawnFieldIssues(node, context));
       issues.addAll(activityInputIssues(node, context));
       issues.addAll(ruleIssues(node, context));
-      issues.addAll(subprocessIssues(node, context));
+      issues.addAll(subprocessIssues(graph, node, context));
       issues.addAll(sourceIssues(graph, node, context));
     }
     return issues;
@@ -140,19 +149,90 @@ final class DataRules {
     return keys;
   }
 
+  /** As chaves escritas nos blocos e nas saídas dos eventos de captura. */
   private static Set<String> repeatedKeys(Graph graph) {
     Set<String> seen = new HashSet<>();
     Set<String> repeated = new HashSet<>();
     for (Node node : graph.nodes()) {
-      String key = writtenKey(node);
-      if (!node.type().hasDataKey() || !DataKeys.isDataKey(key)) {
-        continue;
-      }
-      if (!seen.add(key)) {
-        repeated.add(key);
+      for (String key : writtenKeys(node)) {
+        if (!seen.add(key)) {
+          repeated.add(key);
+        }
       }
     }
     return repeated;
+  }
+
+  private static List<String> writtenKeys(Node node) {
+    List<String> keys = new ArrayList<>();
+    String written = writtenKey(node);
+    if (node.type().hasDataKey() && DataKeys.isDataKey(written)) {
+      keys.add(written);
+    }
+    for (EventOutput output : node.data().eventOutputs()) {
+      String key = Names.trim(output.key());
+      if (DataKeys.isDataKey(key)) {
+        keys.add(key);
+      }
+    }
+    return keys;
+  }
+
+  private static List<ValidationIssue> capturedKeyIssues(Node node,
+      Set<String> repeated) {
+    List<ValidationIssue> issues = new ArrayList<>();
+    for (EventOutput output : node.data().eventOutputs()) {
+      String key = Names.trim(output.key());
+      if (repeated.contains(key)) {
+        issues.add(itemIssue("data-key-repeated", node, output.definitionId(),
+            keyText(key) + " é usada por mais de um bloco")
+            .about(NodeField.EVENT_OUTPUTS));
+      }
+    }
+    return issues;
+  }
+
+  /** A expressão de cada campo da carga que o evento de lançamento leva. */
+  private List<ValidationIssue> payloadIssues(Graph graph, Node node,
+      List<OfferedStep> steps, Set<String> inputs) {
+    if (node.data().eventInputs().isEmpty()) {
+      return List.of();
+    }
+    DataContext context = new DataContext(steps, inputs,
+        GraphPaths.upstream(graph, node.id()));
+    List<ValidationIssue> issues = new ArrayList<>();
+    Map<String, String> nouns = payloadNouns(graph.declarations(), node);
+    for (EventInput input : node.data().eventInputs()) {
+      String owner = nouns.getOrDefault(input.definitionId(), "do evento");
+      for (DataMapping mapping : input.mappings()) {
+        String where = "o campo \"" + mapping.key() + "\" " + owner;
+        String expression = Names.trim(mapping.expression());
+        if (expression.isEmpty()) {
+          issues.add(itemIssue("payload-blank", node, mapping.id(),
+              where + " precisa de uma expressão")
+              .about(NodeField.EVENT_INPUTS));
+          continue;
+        }
+        checked(node, "payload-expression", mapping.id(), where, expression,
+            context).map(issue -> issue.about(NodeField.EVENT_INPUTS))
+            .ifPresent(issues::add);
+      }
+    }
+    return issues;
+  }
+
+  /** De quem é a carga de cada definição do nó, como a mensagem diz. */
+  private static Map<String, String> payloadNouns(Declarations declarations,
+      Node node) {
+    Map<String, String> nouns = new HashMap<>();
+    for (EventDefinition definition : EventDefinitions.of(node,
+        declarations)) {
+      nouns.put(definition.id(),
+          definition.type() == EventDefinition.Type.ERROR
+              ? "do erro"
+              : "da escalação");
+    }
+    return nouns;
   }
 
   private static List<ValidationIssue> blockKeyIssues(Node node,
@@ -342,7 +422,7 @@ final class DataRules {
         .orElse(List.of());
   }
 
-  private List<ValidationIssue> subprocessIssues(Node node,
+  private List<ValidationIssue> subprocessIssues(Graph graph, Node node,
       DataContext context) {
     if (node.kind() != NodeKind.SUBPROCESS) {
       return List.of();
@@ -353,7 +433,7 @@ final class DataRules {
     Graph inner = node.data().process();
     List<OfferedStep> innerSteps = inner == null
         ? List.of()
-        : offeredSteps(inner);
+        : offeredSteps(inner.withDeclarations(graph.declarations()));
     DataContext innerContext = new DataContext(innerSteps,
         declaredInputs(node), null);
     issues.addAll(mappingIssues(node, innerContext, node.data().dataOutputs(),

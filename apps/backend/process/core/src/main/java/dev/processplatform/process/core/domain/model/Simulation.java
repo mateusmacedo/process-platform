@@ -34,6 +34,10 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
  */
 public final class Simulation {
 
+  /** O código do problema do erro que nenhuma borda captura. */
+  private static final String UNHANDLED_ERROR = "error-unresolved";
+  private static final String UNHANDLED_ESCALATION = "escalation-unresolved";
+
   private final Interpreter interpreter;
   private final ExpressionEngine expressions;
   private final ActivityTypes activities;
@@ -151,6 +155,14 @@ public final class Simulation {
         issues.add(nodeIssue(RunRules.UNDECIDED, step, name, reason));
       } else if (effect instanceof RunEffect.NodeProblem(String step, String name, String code, String message)) {
         issues.add(nodeIssue(code, step, name, message));
+      } else if (effect instanceof RunEffect.ErrorUnresolved unresolved) {
+        issues.add(nodeIssue(UNHANDLED_ERROR, unresolved.step(),
+            unresolved.name(), "nenhuma borda captura o erro "
+                + unresolved.errorName() + "."));
+      } else if (effect instanceof RunEffect.EscalationUnresolved unresolved) {
+        issues.add(nodeIssue(UNHANDLED_ESCALATION, unresolved.step(),
+            unresolved.name(), "nenhuma borda captura a escalação "
+                + unresolved.escalationName() + "."));
       }
     }
     return issues;

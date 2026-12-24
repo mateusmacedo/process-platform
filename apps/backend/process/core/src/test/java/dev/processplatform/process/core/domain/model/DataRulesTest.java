@@ -2,6 +2,9 @@ package dev.processplatform.process.core.domain.model;
 
 import static dev.processplatform.process.core.domain.model.TestIssues.issue;
 import static dev.processplatform.process.core.domain.model.TestIssues.keys;
+import static dev.processplatform.process.graph.domain.model.ErrorGraphs.capturing;
+import static dev.processplatform.process.graph.domain.model.ErrorGraphs.catching;
+import static dev.processplatform.process.graph.domain.model.ErrorGraphs.throwing;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.branches;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.end;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
@@ -19,6 +22,8 @@ import org.junit.jupiter.api.Test;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Edge;
+import dev.processplatform.process.graph.domain.model.ErrorGraphs;
+import dev.processplatform.process.graph.domain.model.EventInput;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -341,6 +346,56 @@ class DataRulesTest {
     }
     assertEquals(List.of("for-each-source-not-list:fe"), keys(rules.of(
         flow(forEach("etapas.pedido.itens"), order()), null)));
+  }
+
+  private static Graph failing(List<Node> nodes, List<Edge> edges) {
+    return graph(nodes, edges).withDeclarations(ErrorGraphs.declarations());
+  }
+
+  @Test
+  void refusesACapturedKeyAlreadyUsedByABlock() {
+    Node task = node("a", NodeKind.TASK).with(NodeField.KEY, "falha");
+    Node boundary = capturing(catching("b", "a", "estoque"), "falha");
+
+    List<ValidationIssue> issues = rules.of(failing(
+        List.of(node("s", NodeKind.START), task, end("e"), boundary),
+        List.of(link("s", "a"), link("a", "e"))), null);
+
+    assertEquals(List.of("data-key-repeated:a", "data-key-repeated:b:def-b"),
+        keys(issues));
+  }
+
+  @Test
+  void checksTheExpressionsOfTheThrownData() {
+    Node errorEnd = throwing("x", "estoque").with(NodeField.EVENT_INPUTS,
+        List.of(new EventInput("def-x",
+            List.of(new DataMapping("m1", "motivo", " "),
+                new DataMapping("m2", "valor", "valor +")))));
+
+    List<ValidationIssue> issues = rules.of(failing(
+        List.of(node("s", NodeKind.START), errorEnd),
+        List.of(link("s", "x"))), null);
+
+    assertEquals(List.of("payload-blank:x:m1", "payload-expression:x:m2"),
+        keys(issues));
+    assertEquals("eventInputs", issues.get(0).field());
+  }
+
+  @Test
+  void letsTheNextStepsReadTheCapturedData() {
+    Node boundary = capturing(catching("b", "a", "estoque"), "falha");
+    Node recovery = node("r", NodeKind.HUMAN_TASK).with(NodeField.FIELDS,
+        List.of(StepField.of("m", "Motivo", "text")
+            .withInitial("etapas.falha.motivo")));
+
+    List<ValidationIssue> issues = rules.of(failing(
+        List.of(node("s", NodeKind.START), node("a", NodeKind.TASK), end("e"),
+            boundary, recovery),
+        List.of(link("s", "a"), link("a", "e"), link("b", "r"),
+            link("r", "e"))),
+        null);
+
+    assertEquals(List.of(), issues);
   }
 
   private static Graph flow(Node... middle) {

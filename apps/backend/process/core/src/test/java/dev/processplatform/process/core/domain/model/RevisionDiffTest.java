@@ -11,12 +11,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.Edge;
+import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
+import dev.processplatform.process.graph.domain.model.ErrorGraphs;
+import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.ItemDeclaration;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.Lane;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -145,6 +151,31 @@ class RevisionDiffTest {
     RevisionDiff diff = RevisionDiff.between(BEFORE, after);
 
     assertEquals("Conexão de s para t", diff.edges().get(0).description());
+  }
+
+  @Test
+  void findsTheDeclarationsAddedChangedAndRemoved() {
+    ItemDeclaration item = new ItemDeclaration("falha",
+        ItemDeclaration.Kind.INFORMATION, false, null, List.of(), Map.of());
+    ErrorDeclaration stock = ErrorGraphs.error("e", "SemEstoque", "A", null);
+    Graph before = BEFORE.withDeclarations(new Declarations(List.of(item),
+        List.of(stock), List.of()));
+    Graph after = BEFORE.withDeclarations(new Declarations(List.of(),
+        List.of(ErrorGraphs.error("e", "SemEstoque", "B", null)),
+        List.of(EventDefinition.ErrorDefinition.of("d", "e"))));
+
+    RevisionDiff diff = RevisionDiff.between(before, after);
+
+    assertEquals(List.of(
+        new DeclarationChange("e", "SemEstoque", "Erro",
+            RevisionChange.CHANGED),
+        new DeclarationChange("d", "d", "Definição de evento",
+            RevisionChange.ADDED),
+        new DeclarationChange("falha", "falha", "Estrutura de dados",
+            RevisionChange.REMOVED)),
+        diff.declarations());
+    assertFalse(diff.isEmpty());
+    assertTrue(RevisionDiff.between(before, before).isEmpty());
   }
 
   private static List<Node> append(List<Node> nodes, Node extra) {

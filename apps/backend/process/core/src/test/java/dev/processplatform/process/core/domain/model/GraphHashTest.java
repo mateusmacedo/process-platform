@@ -8,16 +8,25 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.Assignee;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.DataMapping;
+import dev.processplatform.process.graph.domain.model.Declarations;
+import dev.processplatform.process.graph.domain.model.Documentation;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.Edge;
+import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
+import dev.processplatform.process.graph.domain.model.EventDefinition;
+import dev.processplatform.process.graph.domain.model.EventInput;
+import dev.processplatform.process.graph.domain.model.EventOutput;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.ItemDeclaration;
 import dev.processplatform.process.graph.domain.model.Lane;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -209,6 +218,73 @@ class GraphHashTest {
     assertEquals(
         "c174f6b6fd83a5589088b20569249573a38b4ce813acaecbb7900d8308a89a5c",
         GraphHash.of(Graph.empty()).value());
+  }
+
+  @Test
+  void keepsTheHashOfAProcessPublishedWithoutDeclarations() {
+    Graph graph = graph(List.of(Node.of("s", NodeKind.START, "Início")
+        .inLane("l1")), List.of(new Edge("e1", "s", null, "t", null, null)))
+        .withLanes(List.of(new Lane("l1", "Compras")))
+        .withDeclarations(Declarations.empty());
+
+    assertEquals(
+        "0f895f37e625af5e298d1dbdf199a7e3265d5e0431ae1865057617dc31961a76",
+        GraphHash.of(graph).value());
+  }
+
+  @Test
+  void writesTheDeclarationsOnlyWhenTheProcessDeclaresSomething() {
+    Declarations declarations = new Declarations(
+        List.of(new ItemDeclaration("item", ItemDeclaration.Kind.INFORMATION,
+            false, new ItemDeclaration.Structure(List.of(ActivityField.choice(
+                "nivel", "Nível", true, List.of("alto")))),
+            List.of(), Map.of())),
+        List.of(new ErrorDeclaration("err", "Crédito negado",
+            "credito_negado", "item",
+            List.of(new Documentation("Motivo", null)),
+            Map.of("origem", List.of("erp", 2.0, true)))),
+        List.of(EventDefinition.ErrorDefinition.of("ed", "err")));
+
+    String text = CanonicalGraph.text(Graph.empty()
+        .withDeclarations(declarations));
+
+    assertContains(text, "\"declarations\":{\"errors\":[{\"documentation\":"
+        + "[{\"text\":\"Motivo\",\"textFormat\":\"text/plain\"}],"
+        + "\"errorCode\":\"credito_negado\",\"extensionElements\":"
+        + "{\"origem\":[\"erp\",2,true]},\"id\":\"err\","
+        + "\"name\":\"Crédito negado\",\"structureRef\":\"item\"}],");
+    assertContains(text, "\"eventDefinitions\":[{\"errorRef\":\"err\","
+        + "\"id\":\"ed\",\"type\":\"error\"}]");
+    assertContains(text, "\"itemDefinitions\":[{\"collection\":false,"
+        + "\"id\":\"item\",\"kind\":\"information\",\"properties\":"
+        + "[{\"name\":\"nivel\",\"options\":[\"alto\"],\"required\":true,"
+        + "\"title\":\"Nível\",\"type\":\"choice\"}]}]}");
+    assertNotEquals(GraphHash.of(Graph.empty()),
+        GraphHash.of(Graph.empty().withDeclarations(declarations)));
+  }
+
+  @Test
+  void writesTheEventDataOfTheNodes() {
+    Node end = node("e", NodeKind.END)
+        .with(NodeField.EVENT_DEFINITIONS,
+            List.of(EventDefinition.ErrorDefinition.of("ed", "err")))
+        .with(NodeField.EVENT_DEFINITION_REFS, List.of("shared"))
+        .with(NodeField.EVENT_INPUTS, List.of(new EventInput("ed",
+            List.of(new DataMapping("m", "valor", "1.0")))));
+    Node boundary = node("x", NodeKind.EXCEPTION).with(NodeField.EVENT_OUTPUTS,
+        List.of(new EventOutput("ed", "erro")));
+
+    String text = CanonicalGraph.text(graph(List.of(end, boundary),
+        List.of()));
+
+    assertContains(text, "\"eventDefinitions\":[{\"errorRef\":\"err\","
+        + "\"id\":\"ed\",\"type\":\"error\"}]");
+    assertContains(text, "\"eventDefinitionRefs\":[\"shared\"]");
+    assertContains(text, "\"eventInputs\":[{\"definitionId\":\"ed\","
+        + "\"mappings\":[{\"expression\":\"1.0\",\"id\":\"m\","
+        + "\"key\":\"valor\"}]}]");
+    assertContains(text, "\"eventOutputs\":[{\"definitionId\":\"ed\","
+        + "\"key\":\"erro\"}]");
   }
 
   @Test
