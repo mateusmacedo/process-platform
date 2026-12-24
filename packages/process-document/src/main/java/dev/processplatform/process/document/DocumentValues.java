@@ -11,6 +11,8 @@ import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Duration;
+import dev.processplatform.process.graph.domain.model.EventInput;
+import dev.processplatform.process.graph.domain.model.EventOutput;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -46,6 +48,10 @@ final class DocumentValues {
       case GRAPH -> DocumentReader.level(path.object(json), path);
       case CALLED_PROCESS -> called(json, path);
       case ASSIGNEE -> assignee(json, path);
+      case EVENT_DEFINITIONS -> DeclarationReader.eventDefinitions(json, path);
+      case EVENT_DEFINITION_REFERENCES -> DeclarationReader.texts(json, path);
+      case EVENT_INPUTS -> eventInputs(json, path);
+      case EVENT_OUTPUTS -> eventOutputs(json, path);
       default -> path.text(json);
     };
   }
@@ -182,6 +188,34 @@ final class DocumentValues {
           at.member("expression").text(mapping.get("expression"))));
     }
     return mappings;
+  }
+
+  private static List<EventInput> eventInputs(JsonNode json,
+      DocumentPath path) {
+    JsonNode items = path.array(json);
+    List<EventInput> inputs = new ArrayList<>();
+    for (int index = 0; index < items.size(); index++) {
+      DocumentPath at = path.item(index);
+      JsonNode input = at.object(items.get(index));
+      inputs.add(new EventInput(
+          at.member("definitionId").text(input.get("definitionId")),
+          mappings(input.get("mappings"), at.member("mappings"))));
+    }
+    return inputs;
+  }
+
+  private static List<EventOutput> eventOutputs(JsonNode json,
+      DocumentPath path) {
+    JsonNode items = path.array(json);
+    List<EventOutput> outputs = new ArrayList<>();
+    for (int index = 0; index < items.size(); index++) {
+      DocumentPath at = path.item(index);
+      JsonNode output = at.object(items.get(index));
+      outputs.add(new EventOutput(
+          at.member("definitionId").text(output.get("definitionId")),
+          at.member("key").text(output.get("key"))));
+    }
+    return outputs;
   }
 
   /**

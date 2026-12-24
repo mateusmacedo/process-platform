@@ -12,6 +12,9 @@ import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Duration;
+import dev.processplatform.process.graph.domain.model.EventDefinition;
+import dev.processplatform.process.graph.domain.model.EventInput;
+import dev.processplatform.process.graph.domain.model.EventOutput;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.Graph;
@@ -95,18 +98,52 @@ final class DocumentValueWriter {
     Map<String, JsonNode> old = DocumentWriter.byId(source);
     ArrayNode written = DocumentWriter.JSON.arrayNode();
     for (Object item : items) {
-      written.add(item(item, old));
+      written.add(item(item, old, source));
     }
     return written;
   }
 
-  private static JsonNode item(Object item, Map<String, JsonNode> old) {
+  private static JsonNode item(Object item, Map<String, JsonNode> old,
+      JsonNode source) {
     return switch (item) {
       case Branch branch -> branch(branch, old.get(branch.id()));
       case StepField field -> stepField(field, old.get(field.id()));
       case DataMapping mapping -> mapping(mapping, old.get(mapping.id()));
+      case EventDefinition definition -> DeclarationWriter
+          .eventDefinition(definition, old.get(definition.id()));
+      case EventInput input -> eventInput(input,
+          ofDefinition(source, input.definitionId()));
+      case EventOutput output -> eventOutput(output,
+          ofDefinition(source, output.definitionId()));
       default -> DocumentWriter.JSON.textNode((String) item);
     };
+  }
+
+  /** O item gravado antes para a mesma definição, ou {@code null}. */
+  private static JsonNode ofDefinition(JsonNode items, String definitionId) {
+    if (items == null || !items.isArray()) {
+      return null;
+    }
+    for (JsonNode item : items) {
+      if (definitionId.equals(item.path("definitionId").asText(null))) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  private static ObjectNode eventInput(EventInput input, JsonNode source) {
+    ObjectNode written = DocumentWriter.copyOf(source);
+    written.put("definitionId", input.definitionId());
+    written.set("mappings", list(input.mappings(), written.get("mappings")));
+    return written;
+  }
+
+  private static ObjectNode eventOutput(EventOutput output, JsonNode source) {
+    ObjectNode written = DocumentWriter.copyOf(source);
+    written.put("definitionId", output.definitionId());
+    written.put("key", output.key());
+    return written;
   }
 
   private static ObjectNode branch(Branch branch, JsonNode source) {
