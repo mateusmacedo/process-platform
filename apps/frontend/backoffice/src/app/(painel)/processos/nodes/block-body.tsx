@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 
 import { BlockSymbol } from '../block-symbol';
-import { nodeNotation } from '../model/block-notation';
 import { blockName, kindOf, specOf } from '../model/block-specs';
 import type { Declarations } from '../model/declarations';
+import { nodeNotation } from '../model/node-notation';
 import type { PortNode } from '../model/ports';
 
 export interface BlockBodyProps {

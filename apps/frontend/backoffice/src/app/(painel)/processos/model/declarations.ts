@@ -90,6 +90,15 @@ export type EventDefinition =
 
 export type EventDefinitionType = EventDefinition['type'];
 
+/** O Fim e o Lançar evento lançam; a borda de uma atividade e a espera capturam. */
+export type EventRole = 'throw' | 'catch';
+
+/** O que o serviço aceita como definição de evento num bloco. */
+export interface EventCapability {
+  readonly role: EventRole;
+  readonly types: readonly EventDefinitionType[];
+}
+
 export interface Declarations {
   readonly itemDefinitions: readonly ItemDefinition[];
   readonly errors: readonly ErrorDeclaration[];

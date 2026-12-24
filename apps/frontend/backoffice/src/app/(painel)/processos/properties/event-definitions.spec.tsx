@@ -1,15 +1,15 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 
+import { serviceEventOf } from '../block-catalog-test-kit';
 import type { BlockData, BlockKind } from '../model/blocks';
-import type { Declarations } from '../model/declarations';
+import type { Declarations, EventRole } from '../model/declarations';
 import {
   EVENT_DECLARATIONS,
   SAMPLE_DECLARATIONS,
 } from '../model/declarations-test-kit';
 import type { ProcessIssue } from '../model/issues';
 import { type ProcessNode, toProcessGraph } from '../process-graph';
-import { EVENT_CAPABILITY_BY_KIND, type EventRole } from './event-block';
 import { EventDefinitions } from './event-definitions';
 import {
   type PanelCommandsMock,
@@ -57,7 +57,7 @@ function Harness({
         node,
         graph,
         role,
-        types: EVENT_CAPABILITY_BY_KIND[kind]?.types ?? [],
+        types: serviceEventOf(kind)?.types ?? [],
         declarations,
         issues,
         commands,

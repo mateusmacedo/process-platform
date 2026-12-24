@@ -9,7 +9,7 @@ export interface BlockCatalogProviderProps {
   readonly children: ReactNode;
 }
 
-/** Entrega à biblioteca e ao seletor de blocos o catálogo de nós lido do serviço. */
+/** Entrega à biblioteca, ao seletor de blocos e às propriedades o catálogo de nós lido do serviço. */
 export function BlockCatalogProvider({
   value,
   children,

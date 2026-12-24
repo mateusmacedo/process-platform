@@ -1,6 +1,8 @@
 import type { NodeType } from '@/shared/api/process-contract';
 import { BLOCK_SPECS } from './model/block-specs';
 import type { BlockSpec, InputLimit, OutputMode } from './model/blocks';
+import type { EventCapability, EventRole } from './model/declarations';
+import { EVENT_DEFINITION_TYPES } from './model/event-types';
 
 /** Os blocos que a biblioteca oferece: lidos do serviço, com a leitura em andamento ou falha. */
 export type BlockCatalog =
@@ -39,9 +41,31 @@ function outputOf(mode: string, fallback: OutputMode): OutputMode {
 }
 
 /**
+ * WHY: o catálogo não tem um campo com o sentido do evento, mas diz os dados que cada nó aceita: só quem lança tem
+ * `eventInputs` (os dados lançados), e só quem captura tem `eventOutputs` (os dados capturados).
+ */
+function eventRoleOf(type: NodeType): EventRole | undefined {
+  const names = type.fields.map((field) => field.name);
+  if (names.includes('eventInputs')) {
+    return 'throw';
+  }
+  return names.includes('eventOutputs') ? 'catch' : undefined;
+}
+
+/** O que o nó lança ou captura, com os tipos que o painel conhece, na ordem em que a tela os oferece. */
+function eventOf(type: NodeType): EventCapability | undefined {
+  const role = eventRoleOf(type);
+  const types = EVENT_DEFINITION_TYPES.filter((known) =>
+    type.eventDefinitionTypes.includes(known),
+  );
+  return role === undefined || types.length === 0 ? undefined : { role, types };
+}
+
+/**
  * Os blocos que a biblioteca oferece: os tipos do serviço que o painel sabe desenhar, na ordem da biblioteca, com
- * rótulo, dica e categoria do painel e os limites de entrada e o modo de saída do serviço. Tipo que o serviço não tem
- * não é oferecido, e tipo que o painel não conhece não tem como ser mostrado.
+ * rótulo, dica e categoria do painel e, do serviço, os limites de entrada, o modo de saída e os eventos que o bloco
+ * lança ou captura. Tipo que o serviço não tem não é oferecido, e tipo que o painel não conhece não tem como ser
+ * mostrado.
  */
 export function specsOfNodeTypes(types: readonly NodeType[]): BlockSpec[] {
   const byKind = new Map(types.map((type) => [type.kind, type]));
@@ -53,6 +77,7 @@ export function specsOfNodeTypes(types: readonly NodeType[]): BlockSpec[] {
         ...spec,
         input: inputOf(type.inputLimit),
         output: outputOf(type.outputMode, spec.output),
+        event: eventOf(type),
       });
     }
   }

@@ -1,35 +1,21 @@
-import type { BlockData, BlockKind } from '../model/blocks';
+import type { BlockData } from '../model/blocks';
 import { takenDataKeys } from '../model/data-catalog';
-import type { Declarations, EventDefinitionType } from '../model/declarations';
+import type {
+  Declarations,
+  EventDefinitionType,
+  EventRole,
+} from '../model/declarations';
 import { type EventPatch, requiredEntries } from '../model/event-data';
-import { EVENT_DEFINITION_TYPES } from '../model/event-types';
 import type { ProcessIssue } from '../model/issues';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
 import type { PanelCommands } from './panel-commands';
-
-/** O Fim e o Lançar evento lançam; a borda de uma atividade e a espera capturam. */
-export type EventRole = 'throw' | 'catch';
-
-export interface EventCapability {
-  readonly role: EventRole;
-  /** Os tipos de definição que o catálogo de nós aceita no bloco. */
-  readonly types: readonly EventDefinitionType[];
-}
-
-export const EVENT_CAPABILITY_BY_KIND: Readonly<
-  Partial<Record<BlockKind, EventCapability>>
-> = {
-  end: { role: 'throw', types: EVENT_DEFINITION_TYPES },
-  'throw-event': { role: 'throw', types: ['escalation', 'signal'] },
-  exception: { role: 'catch', types: EVENT_DEFINITION_TYPES },
-  'wait-event': { role: 'catch', types: ['signal'] },
-};
 
 /** O que as partes do editor de definições de um evento precisam saber do bloco. */
 export interface EventBlock {
   readonly node: ProcessNode;
   readonly graph: ProcessGraph;
   readonly role: EventRole;
+  /** Os tipos de definição que o catálogo de nós aceita no bloco. */
   readonly types: readonly EventDefinitionType[];
   readonly declarations: Declarations;
   readonly issues: readonly ProcessIssue[];

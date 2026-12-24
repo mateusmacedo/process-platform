@@ -299,6 +299,7 @@ describe('createProcessApi: catálogo de nós, validação e comparação', () =
       outputMode: 'single',
       ports: [{ id: 'out', direction: 'out' }],
       fields: [{ name: 'label', type: 'text', required: true }],
+      eventDefinitionTypes: ['signal'],
     };
     const { api, lastSent } = apiAnswering(() =>
       apiResponse({ body: { items: [type] } }),

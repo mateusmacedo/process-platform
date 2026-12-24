@@ -11,6 +11,7 @@ import {
   definitionsOf,
   type EventCarrier,
   type EventDefinition,
+  type EventRole,
 } from './declarations';
 import {
   declarationOf,
@@ -326,7 +327,7 @@ export function needsDataEntry(params: EntryNeedParams): boolean {
 
 export interface RequiredEntriesParams extends DefinedParams {
   /** O evento de lançamento leva a carga; a borda e a espera capturam os dados. */
-  readonly role: 'throw' | 'catch';
+  readonly role: EventRole;
   /** As chaves de dados já em uso no canvas, que a captura nova não pode repetir. */
   readonly takenKeys: ReadonlySet<string>;
 }

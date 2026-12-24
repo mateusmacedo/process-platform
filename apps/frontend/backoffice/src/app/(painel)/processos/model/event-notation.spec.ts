@@ -1,9 +1,20 @@
-/** A notação, os textos e os detalhes dos eventos de erro com definição de evento. */
+/** A notação, os textos e os detalhes dos eventos: o gatilho, o erro, a escalação e o sinal. */
 import { nodeDetail } from '../nodes/node-details';
-import { nodeNotation } from './block-notation';
+import { notationOf } from './block-notation';
+import type { BlockData } from './blocks';
 import { SAMPLE_DECLARATIONS } from './declarations-test-kit';
 import { exceptionTriggerText } from './exceptions';
+import { nodeNotation } from './node-notation';
 import { block } from './test-graph';
+
+interface NotationForParams {
+  readonly type: string;
+  readonly data?: Partial<BlockData>;
+}
+
+function notationFor({ type, data = {} }: NotationForParams) {
+  return nodeNotation(block({ id: 'node', type, data }));
+}
 
 const ERRORS = {
   eventDefinitions: [
@@ -50,5 +61,141 @@ describe('notação dos eventos de erro', () => {
 
     expect(lone).toBe('Lança: Pedido inválido');
     expect(withOutcome).toContain(' · Lança: Pedido inválido, Sem estoque');
+  });
+});
+
+describe('notação do início e da borda pelo gatilho', () => {
+  it('desenha o Início manual sem marcador', () => {
+    expect(notationFor({ type: 'start' })).toEqual(notationOf('start'));
+    expect(notationFor({ type: 'start', data: { trigger: 'manual' } })).toEqual(
+      notationOf('start'),
+    );
+  });
+
+  it('marca o Início pelo gatilho de mensagem ou de agendamento', () => {
+    expect(
+      notationFor({ type: 'start', data: { trigger: 'message' } }),
+    ).toMatchObject({
+      shape: 'start-event',
+      marker: 'message',
+      bpmnName: 'Evento de início por mensagem',
+    });
+    expect(
+      notationFor({ type: 'start', data: { trigger: 'schedule' } }),
+    ).toMatchObject({
+      shape: 'start-event',
+      marker: 'timer',
+      bpmnName: 'Evento de início por timer',
+    });
+  });
+
+  it('marca a exceção por erro ou por tempo esgotado', () => {
+    expect(notationFor({ type: 'exception' })).toEqual(notationOf('exception'));
+    expect(
+      notationFor({ type: 'exception', data: { exceptionTrigger: 'error' } }),
+    ).toMatchObject({ marker: 'error', interrupting: true });
+    expect(
+      notationFor({ type: 'exception', data: { exceptionTrigger: 'timeout' } }),
+    ).toMatchObject({
+      shape: 'boundary-event',
+      marker: 'timer',
+      bpmnName: 'Evento de borda de timer',
+      interrupting: true,
+    });
+  });
+
+  it.each(['error', 'timeout'] as const)(
+    'marca a exceção por %s que não interrompe a atividade',
+    (exceptionTrigger) => {
+      const notation = notationFor({
+        type: 'exception',
+        data: {
+          exceptionTrigger,
+          interrupting: false,
+        },
+      });
+
+      expect(notation.interrupting).toBe(false);
+    },
+  );
+
+  it('trata como adaptação só a exceção por erro que não interrompe, que o BPMN não tem', () => {
+    const open = { interrupting: false } as const;
+
+    expect(
+      notationFor({
+        type: 'exception',
+        data: { exceptionTrigger: 'error', ...open },
+      }).adapted,
+    ).toBe(true);
+    expect(
+      notationFor({
+        type: 'exception',
+        data: { exceptionTrigger: 'timeout', ...open },
+      }).adapted,
+    ).toBe(false);
+    expect(
+      notationFor({ type: 'exception', data: { exceptionTrigger: 'error' } })
+        .adapted,
+    ).toBe(false);
+  });
+});
+
+describe('notação dos eventos de escalação e de sinal', () => {
+  const contained = (...types: readonly ('escalation' | 'signal')[]) =>
+    types.map((type, index) => ({ id: `d-${index}`, type }));
+
+  it.each([
+    ['end', ['escalation'], 'escalation-throw', 'Evento de fim de escalação'],
+    ['end', ['signal'], 'signal-throw', 'Evento de fim de sinal'],
+    ['end', ['signal', 'signal'], 'multiple-throw', 'Evento de fim múltiplo'],
+    [
+      'throw-event',
+      ['escalation'],
+      'escalation-throw',
+      'Evento intermediário de lançamento de escalação',
+    ],
+    [
+      'throw-event',
+      ['signal', 'escalation'],
+      'multiple-throw',
+      'Evento intermediário de lançamento múltiplo',
+    ],
+    ['throw-event', [], 'none', 'Evento intermediário de lançamento'],
+    ['exception', ['escalation'], 'escalation', 'Evento de borda de escalação'],
+    ['exception', ['signal'], 'signal', 'Evento de borda de sinal'],
+    [
+      'wait-event',
+      ['signal'],
+      'signal',
+      'Evento intermediário de captura de sinal',
+    ],
+    [
+      'wait-event',
+      ['signal', 'signal'],
+      'multiple',
+      'Evento intermediário de captura múltiplo',
+    ],
+  ] as const)('%s com %j', (type, types, marker, bpmnName) => {
+    const notation = nodeNotation({
+      type,
+      data: { label: 'Evento', eventDefinitions: contained(...types) },
+    });
+
+    expect(notation).toMatchObject({ marker, bpmnName });
+  });
+
+  it('aceita a borda de sinal sem interromper, sem marcar adaptação', () => {
+    const notation = nodeNotation({
+      type: 'exception',
+      data: {
+        label: 'Pago',
+        interrupting: false,
+        eventDefinitions: contained('signal'),
+      },
+    });
+
+    expect(notation.interrupting).toBe(false);
+    expect(notation.adapted).toBeFalsy();
   });
 });

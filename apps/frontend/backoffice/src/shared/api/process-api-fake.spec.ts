@@ -268,6 +268,7 @@ describe('fakeProcessApi', () => {
         outputMode: 'single',
         ports: [],
         fields: [],
+        eventDefinitionTypes: [],
       },
     ]);
     api.respondComparison(({ from, to }) => ({

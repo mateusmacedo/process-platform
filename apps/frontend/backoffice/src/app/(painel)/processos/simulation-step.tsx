@@ -1,44 +1,19 @@
 import { CButton, CFormInput } from '@coreui/react';
 import { useId, useState } from 'react';
-import type {
-  OpenStep,
-  SimulationAnswer,
-} from '@/shared/api/process-simulation-contract';
+import type { SimulationAnswer } from '@/shared/api/process-simulation-contract';
 import { collectionItemText } from '@/shared/process/collection-item';
 import type { FieldValues, StepField } from '@/shared/process/fields';
 import { FormRuleStatus } from '@/shared/process/form-rule-status';
 import { type FormRules, useFormRules } from '@/shared/process/use-form-rules';
 import type { FieldChange } from '@/shared/process/use-task-decision';
-import { CheckField } from '@/shared/ui/check-field';
-import { type Declarations, EMPTY_DECLARATIONS } from './model/declarations';
-import {
-  filledValues,
-  groupsProblem,
-  noteOf,
-  withoutHidden,
-} from './simulation-answers';
-import {
-  ActivityFailure,
-  ChildEscalation,
-  SignalArrival,
-} from './simulation-event-answers';
+import { EMPTY_DECLARATIONS } from './model/declarations';
+import { groupsProblem, noteOf, withoutHidden } from './simulation-answers';
 import { FieldInput } from './simulation-field-input';
+import { StepAnswers, type StepAnswersProps } from './simulation-step-answers';
 
-export interface SimulationStepProps {
-  readonly open: OpenStep;
-  /** Há um pedido a caminho; as ações esperam. */
-  readonly busy: boolean;
-  readonly onAct: (answer: SimulationAnswer) => void;
-  /**
-   * O prazo de atendimento da etapa de uma pessoa vence pela saída "Prazo expirado"; é falso quando o desenho manda
-   * abrir uma intervenção ou reatribuir, que a simulação não faz e recusa. Sem ele, vale verdadeiro.
-   */
-  readonly expiresByExit?: boolean;
-  /** As declarações do processo, de onde vêm os códigos, os nomes e as cargas do que chega de fora. */
-  readonly declarations?: Declarations;
-  /** Os sinais que a etapa escuta agora; `null` é a escuta de qualquer sinal. */
-  readonly listened?: readonly (string | null)[];
-}
+export interface SimulationStepProps
+  extends Pick<StepAnswersProps, 'open' | 'busy' | 'onAct' | 'expiresByExit'>,
+    Partial<Pick<StepAnswersProps, 'declarations' | 'listened'>> {}
 
 const NOTHING_LISTENED: readonly (string | null)[] = [];
 
@@ -48,243 +23,6 @@ const EVENT_ANSWERS: readonly SimulationAnswer['type'][] = [
   'child-escalated',
   'signal-received',
 ];
-
-interface StepActionsProps extends SimulationStepProps {
-  readonly values: FieldValues;
-  /** As regras de exibição ainda não foram calculadas: as ações que levam valores esperam. */
-  readonly blocked: boolean;
-  readonly note: string;
-}
-
-/** O que a etapa espera de uma pessoa: concluir ou escolher por onde seguir. */
-function PersonActions({
-  open,
-  busy,
-  blocked,
-  onAct,
-  values,
-  note,
-}: Readonly<StepActionsProps>) {
-  const base = { step: open.step, token: open.token };
-  if (open.resolution === 'complete') {
-    return (
-      <CButton
-        size="sm"
-        color="primary"
-        type="button"
-        disabled={busy || blocked}
-        onClick={() =>
-          onAct({
-            type: 'complete',
-            ...base,
-            values: filledValues(values),
-            note: noteOf(note),
-          })
-        }
-      >
-        Concluir
-      </CButton>
-    );
-  }
-  if (open.resolution === 'choose' && !open.multiple) {
-    return open.choices.map((choice) => (
-      <CButton
-        key={choice.id}
-        size="sm"
-        color="primary"
-        variant="outline"
-        type="button"
-        disabled={busy || blocked}
-        onClick={() =>
-          onAct({
-            type: 'choose',
-            ...base,
-            exits: [choice.id],
-            values: filledValues(values),
-            note: noteOf(note),
-          })
-        }
-      >
-        {`Seguir: ${choice.name}`}
-      </CButton>
-    ));
-  }
-  return null;
-}
-
-/**
- * O tempo vence a etapa: o temporizador, a espera com prazo e a etapa de uma pessoa com prazo de atendimento (a tarefa
- * humana e a aprovação, que seguem pela saída "Prazo expirado", a não ser que o desenho abra intervenção ou reatribua).
- */
-function deadlineApplies(props: Readonly<SimulationStepProps>): boolean {
-  const { open, expiresByExit = true } = props;
-  if (open.waiting === 'time') {
-    return true;
-  }
-  if (open.waiting === 'message') {
-    return open.times.deadline !== null;
-  }
-  return (
-    open.waiting === 'person' && open.times.dueIn !== null && expiresByExit
-  );
-}
-
-/** "Prazo vencido": a simulação segue como se o tempo da etapa tivesse acabado. */
-function DeadlineAction(props: Readonly<SimulationStepProps>) {
-  const { open, busy, onAct } = props;
-  if (!deadlineApplies(props)) {
-    return null;
-  }
-  return (
-    <CButton
-      size="sm"
-      color="primary"
-      variant="outline"
-      type="button"
-      disabled={busy}
-      onClick={() =>
-        onAct({ type: 'deadline', step: open.step, token: open.token })
-      }
-    >
-      Prazo vencido
-    </CButton>
-  );
-}
-
-/** O que a etapa espera de fora: o resultado de uma atividade ou uma mensagem. */
-function SignalActions({
-  open,
-  busy,
-  blocked,
-  onAct,
-  values,
-}: Readonly<StepActionsProps>) {
-  const base = { step: open.step, token: open.token };
-  return (
-    <>
-      {open.waiting === 'activity' ? (
-        <CButton
-          size="sm"
-          color="primary"
-          type="button"
-          disabled={busy || blocked}
-          onClick={() =>
-            onAct({
-              type: 'activity-result',
-              ...base,
-              values: filledValues(values),
-            })
-          }
-        >
-          Informar o resultado
-        </CButton>
-      ) : null}
-      {open.waiting === 'message' ? (
-        <CButton
-          size="sm"
-          color="primary"
-          type="button"
-          disabled={busy}
-          onClick={() => onAct({ type: 'message', ...base })}
-        >
-          Mensagem recebida
-        </CButton>
-      ) : null}
-    </>
-  );
-}
-
-function StepActions(props: Readonly<StepActionsProps>) {
-  const { open, busy, onAct, note } = props;
-  return (
-    <div className="d-flex flex-wrap gap-2">
-      {open.waiting === 'person' ? <PersonActions {...props} /> : null}
-      {open.waiting === 'person' ? null : <SignalActions {...props} />}
-      <DeadlineAction
-        open={open}
-        busy={busy}
-        onAct={onAct}
-        expiresByExit={props.expiresByExit}
-      />
-      {open.exceptions.map((exception) => (
-        <CButton
-          key={exception.id}
-          size="sm"
-          color="danger"
-          variant="outline"
-          type="button"
-          disabled={busy}
-          onClick={() =>
-            onAct({
-              type: 'raise',
-              step: open.step,
-              token: open.token,
-              exception: exception.id,
-              note: noteOf(note),
-            })
-          }
-        >
-          {`Exceção: ${exception.name}`}
-        </CButton>
-      ))}
-    </div>
-  );
-}
-
-/** A escolha de mais de um caminho: marca as saídas e segue por elas de uma vez. */
-function ManyChoices({
-  open,
-  busy,
-  blocked,
-  onAct,
-  values,
-  note,
-}: Readonly<StepActionsProps>) {
-  const id = useId();
-  const [marked, setMarked] = useState<readonly string[]>([]);
-
-  function toggleMark(exitId: string) {
-    setMarked((current) =>
-      current.includes(exitId)
-        ? current.filter((candidate) => candidate !== exitId)
-        : [...current, exitId],
-    );
-  }
-
-  return (
-    <fieldset>
-      <legend className="small mb-1">Caminhos que seguem</legend>
-      {open.choices.map((choice) => (
-        <CheckField
-          key={choice.id}
-          id={`${id}-exit-${choice.id}`}
-          label={choice.name}
-          checked={marked.includes(choice.id)}
-          onChange={() => toggleMark(choice.id)}
-        />
-      ))}
-      <CButton
-        size="sm"
-        color="primary"
-        type="button"
-        className="mt-1"
-        disabled={busy || blocked || marked.length === 0}
-        onClick={() =>
-          onAct({
-            type: 'choose',
-            step: open.step,
-            token: open.token,
-            exits: marked,
-            values: filledValues(values),
-            note: noteOf(note),
-          })
-        }
-      >
-        Seguir pelos marcados
-      </CButton>
-    </fieldset>
-  );
-}
 
 interface StepFieldsProps {
   readonly fields: readonly StepField[];
@@ -417,15 +155,6 @@ export function SimulationStep({
     }
   }
 
-  const actions = {
-    open,
-    busy,
-    onAct: act,
-    expiresByExit,
-    values: withoutHidden({ values, fields: open.fields, visible: fields }),
-    blocked: rules.status !== 'ready',
-    note,
-  };
   return (
     <li>
       <section
@@ -462,37 +191,21 @@ export function SimulationStep({
             {problem}
           </p>
         ) : null}
-        <StepActions {...actions} />
-        {open.waiting === 'activity' ? (
-          <ActivityFailure
-            open={open}
-            busy={busy}
-            declarations={declarations}
-            onAct={act}
-          />
-        ) : null}
-        {open.kind === 'subprocess' && open.state === 'pending' ? (
-          <ChildEscalation
-            open={open}
-            busy={busy}
-            declarations={declarations}
-            onAct={act}
-          />
-        ) : null}
-        {listened.length > 0 ? (
-          <SignalArrival
-            open={open}
-            busy={busy}
-            declarations={declarations}
-            listened={listened}
-            onAct={act}
-          />
-        ) : null}
-        {open.waiting === 'person' &&
-        open.resolution === 'choose' &&
-        open.multiple ? (
-          <ManyChoices {...actions} />
-        ) : null}
+        <StepAnswers
+          open={open}
+          busy={busy}
+          onAct={act}
+          expiresByExit={expiresByExit}
+          declarations={declarations}
+          listened={listened}
+          values={withoutHidden({
+            values,
+            fields: open.fields,
+            visible: fields,
+          })}
+          blocked={rules.status !== 'ready'}
+          note={note}
+        />
       </section>
     </li>
   );

@@ -2,6 +2,7 @@ import type { CollectionItem } from '@/shared/process/collection-item';
 import type { StepStates } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 import type { RunProcessData } from './run-data-contract';
+import type { RunSignalSubscription } from './run-signals-contract';
 
 /** O ciclo de vida da execução: ativa, pausada, em cancelamento ou encerrada. */
 export type RunLifecycle = 'active' | 'paused' | 'cancelling' | 'closed';
@@ -105,6 +106,8 @@ export interface RunData {
   readonly startedAt: string;
   readonly lifecycle: RunLifecycle;
   readonly activations: readonly RunActivation[];
+  /** Os sinais que a execução escuta agora, pela espera de cada etapa e pelas bordas dela; vazia sem escuta. */
+  readonly signalSubscriptions: readonly RunSignalSubscription[];
   /** O estado de cada etapa depois do último passo, para o diagrama; `null` antes do primeiro passo e nas execuções antigas. */
   readonly stepStates: StepStates | null;
   /** O que cada etapa deixou para as seguintes; `null` antes do primeiro passo e nas execuções antigas. */
