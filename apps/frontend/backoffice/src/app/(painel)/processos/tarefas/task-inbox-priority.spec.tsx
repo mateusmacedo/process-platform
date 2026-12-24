@@ -167,7 +167,7 @@ describe('TaskInbox: alterar a prioridade', () => {
 
     await screen.findByText('2 tarefas abertas');
 
-    expect(screen.queryByRole('button', { name: ACTION })).toBeTruthy();
+    expect(screen.getByRole('button', { name: ACTION })).toBeTruthy();
   });
 
   it('sem tasks:assign, mostra a prioridade sem a ação', async () => {
