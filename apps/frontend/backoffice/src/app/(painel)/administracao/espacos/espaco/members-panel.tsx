@@ -14,21 +14,32 @@ import { PersonPicker } from '@/shared/ui/person-picker';
 import { EmptyState } from '@/shared/ui/states';
 import { useToast } from '@/shared/ui/toast';
 import { InvitePerson } from './invite-person';
+import { MemberActions } from './member-actions';
 import { type MemberDialog, MemberDialogs } from './member-dialogs';
 import { RoleChecklist } from './role-checklist';
+
+const READ_ONLY_TEXT =
+  'Você pode ver os membros deste espaço, mas não alterá-los.';
+const ONLY_ATTRIBUTES_TEXT =
+  'Você pode mudar os atributos dos membros deste espaço, mas não incluir, remover nem trocar papéis.';
 
 export interface MembersPanelProps {
   readonly api: AccessApi;
   readonly workspace: WorkspaceDetails;
   readonly canManage: boolean;
+  readonly canManageAttributes: boolean;
   readonly onChanged: () => void;
 }
 
-/** Quem participa do espaço e com quais papéis; com `members:manage`, inclui, troca papéis e remove. */
+/**
+ * Quem participa do espaço, com quais papéis e atributos; com `members:manage`, inclui, troca papéis e remove, e com
+ * `workspace:manage`, muda os atributos.
+ */
 export function MembersPanel({
   api,
   workspace,
   canManage,
+  canManageAttributes,
   onChanged,
 }: Readonly<MembersPanelProps>) {
   const [dialog, setDialog] = useState<MemberDialog | null>(null);
@@ -42,11 +53,12 @@ export function MembersPanel({
         </>
       ) : (
         <p className="text-body-secondary">
-          Você pode ver os membros deste espaço, mas não alterá-los.
+          {canManageAttributes ? ONLY_ATTRIBUTES_TEXT : READ_ONLY_TEXT}
         </p>
       )}
       <MemberList
         canManage={canManage}
+        canManageAttributes={canManageAttributes}
         onOpen={setDialog}
         workspace={workspace}
       />
@@ -76,17 +88,20 @@ function roleNames(
 interface MemberListProps {
   readonly workspace: WorkspaceDetails;
   readonly canManage: boolean;
+  readonly canManageAttributes: boolean;
   readonly onOpen: (dialog: MemberDialog) => void;
 }
 
 function MemberList({
   workspace,
   canManage,
+  canManageAttributes,
   onOpen,
 }: Readonly<MemberListProps>) {
   if (workspace.members.length === 0) {
     return <EmptyState message="Ninguém participa deste espaço ainda." />;
   }
+  const hasActions = canManage || canManageAttributes;
   return (
     <table className="table align-middle">
       <caption className="visually-hidden">Membros de {workspace.name}</caption>
@@ -94,7 +109,7 @@ function MemberList({
         <tr>
           <th scope="col">Pessoa</th>
           <th scope="col">Papéis</th>
-          {canManage && <th scope="col">Ações</th>}
+          {hasActions && <th scope="col">Ações</th>}
         </tr>
       </thead>
       <tbody>
@@ -115,33 +130,47 @@ function MemberList({
                 </span>
               )}
             </td>
-            <td>{roleNames(workspace, member)}</td>
-            {canManage && (
-              <td className="text-nowrap">
-                <CButton
-                  aria-label={`Trocar os papéis de ${displayNameOf(member)}`}
-                  color="secondary"
-                  onClick={() => onOpen({ kind: 'roles', member })}
-                  size="sm"
-                  variant="outline"
-                >
-                  Trocar papéis
-                </CButton>{' '}
-                <CButton
-                  aria-label={`Remover ${displayNameOf(member)}`}
-                  color="danger"
-                  onClick={() => onOpen({ kind: 'remove', member })}
-                  size="sm"
-                  variant="outline"
-                >
-                  Remover
-                </CButton>
+            <td>
+              {roleNames(workspace, member)}
+              <AttributeList member={member} />
+            </td>
+            {hasActions && (
+              <td>
+                <MemberActions
+                  canManage={canManage}
+                  canManageAttributes={canManageAttributes}
+                  member={member}
+                  onOpen={onOpen}
+                />
               </td>
             )}
           </tr>
         ))}
       </tbody>
     </table>
+  );
+}
+
+interface AttributeListProps {
+  readonly member: WorkspaceMember;
+}
+
+function AttributeList({ member }: Readonly<AttributeListProps>) {
+  const attributes = Object.entries(member.attributes);
+  if (attributes.length === 0) {
+    return null;
+  }
+  return (
+    <ul
+      aria-label={`Atributos de ${displayNameOf(member)}`}
+      className="list-unstyled small text-body-secondary mb-0"
+    >
+      {attributes.map(([key, value]) => (
+        <li key={key}>
+          {key}: {value}
+        </li>
+      ))}
+    </ul>
   );
 }
 

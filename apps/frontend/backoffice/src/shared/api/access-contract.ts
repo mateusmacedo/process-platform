@@ -6,6 +6,14 @@ export const ACCESS_NAME_MAX_LENGTH = 80;
 /** O limite de e-mail de pessoa no `access` (`Profile.MAX_EMAIL_LENGTH`). */
 export const ACCESS_EMAIL_MAX_LENGTH = 254;
 
+/** O teto de pessoas de um agrupamento do diretório no `access` (`DirectoryGroup.MAX_MEMBERS`). */
+export const GROUP_MAX_MEMBERS = 1000;
+
+/** Os tipos de agrupamento do diretório do espaço, na ordem da tela; a organização é o espaço inteiro. */
+export const GROUP_KINDS = ['group', 'position', 'unit'] as const;
+
+export type GroupKind = (typeof GROUP_KINDS)[number];
+
 /** Um espaço de trabalho como o `access` lista, com as permissões de quem pergunta nele. */
 export interface WorkspaceSummary {
   readonly id: string;
@@ -19,6 +27,18 @@ export interface WorkspaceRole {
   readonly permissions: readonly string[];
 }
 
+/** O agrupamento citado por tipo e id; o nome dele está em `WorkspaceDetails.groups`. */
+export interface GroupReference {
+  readonly kind: GroupKind;
+  readonly id: string;
+}
+
+/** Um grupo, cargo ou unidade do diretório do espaço, com o `personId` de cada pessoa. Não dá permissão nenhuma. */
+export interface WorkspaceGroup extends GroupReference {
+  readonly name: string;
+  readonly members: readonly string[];
+}
+
 /** `pending` é o convite que a pessoa ainda não aceitou entrando pela primeira vez. */
 export type MemberStatus = 'active' | 'pending';
 
@@ -29,10 +49,17 @@ export interface WorkspaceMember {
   readonly email: string;
   readonly roles: readonly string[];
   readonly status: MemberStatus;
+  /** Os agrupamentos do diretório em que a pessoa está. */
+  readonly groups: readonly GroupReference[];
+  /** A chave e o valor de cada atributo da pessoa neste espaço. */
+  readonly attributes: MemberAttributes;
 }
+
+export type MemberAttributes = Readonly<Record<string, string>>;
 
 export interface WorkspaceDetails extends WorkspaceSummary {
   readonly roles: readonly WorkspaceRole[];
+  readonly groups: readonly WorkspaceGroup[];
   readonly members: readonly WorkspaceMember[];
 }
 
@@ -105,12 +132,52 @@ export function toRole(value: unknown): WorkspaceRole | null {
   return toNamedPermissions(value);
 }
 
+function isGroupKind(value: unknown): value is GroupKind {
+  return GROUP_KINDS.some((kind) => kind === value);
+}
+
+function toGroupReference(value: unknown): GroupReference | null {
+  if (!isRecord(value) || !isFilledText(value.id) || !isGroupKind(value.kind)) {
+    return null;
+  }
+  return { kind: value.kind, id: value.id };
+}
+
+export function toGroup(value: unknown): WorkspaceGroup | null {
+  const reference = toGroupReference(value);
+  if (reference === null || !isRecord(value) || !isText(value.name)) {
+    return null;
+  }
+  const members = texts(value.members);
+  if (members === null) {
+    return null;
+  }
+  return { ...reference, name: value.name, members };
+}
+
+function toAttributes(value: unknown): MemberAttributes | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const attributes: Record<string, string> = {};
+  for (const [key, attribute] of Object.entries(value)) {
+    if (!isText(attribute)) {
+      return null;
+    }
+    attributes[key] = attribute;
+  }
+  return attributes;
+}
+
+/** NOTE: o `access` de antes do diretório não manda `groups` nem `attributes`; a falta deles é não ter nenhum. */
 export function toMember(value: unknown): WorkspaceMember | null {
   if (!isRecord(value) || !isFilledText(value.personId)) {
     return null;
   }
   const roles = texts(value.roles);
-  if (roles === null) {
+  const groups = listOf(value.groups ?? [], toGroupReference);
+  const attributes = toAttributes(value.attributes ?? {});
+  if (roles === null || groups === null || attributes === null) {
     return null;
   }
   return {
@@ -119,6 +186,8 @@ export function toMember(value: unknown): WorkspaceMember | null {
     email: isText(value.email) ? value.email : '',
     roles,
     status: value.status === 'pending' ? 'pending' : 'active',
+    groups,
+    attributes,
   };
 }
 
@@ -153,17 +222,19 @@ export function listOf<T>(
   return items;
 }
 
+/** NOTE: como em `toMember`, a falta de `groups` é um espaço sem diretório. */
 export function toWorkspaceDetails(value: unknown): WorkspaceDetails | null {
   const summary = toWorkspaceSummary(value);
   if (summary === null || !isRecord(value)) {
     return null;
   }
   const roles = listOf(value.roles, toRole);
+  const groups = listOf(value.groups ?? [], toGroup);
   const members = listOf(value.members, toMember);
-  if (roles === null || members === null) {
+  if (roles === null || groups === null || members === null) {
     return null;
   }
-  return { ...summary, roles, members };
+  return { ...summary, roles, groups, members };
 }
 
 export function toMe(value: unknown): Me | null {

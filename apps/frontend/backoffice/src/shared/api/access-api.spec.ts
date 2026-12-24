@@ -23,6 +23,15 @@ const MEMBER = {
   email: 'ana@example.com',
   roles: ['r-1'],
   status: 'active',
+  groups: [{ kind: 'group', id: 'g-1' }],
+  attributes: { regiao: 'Sul' },
+};
+const GROUP = { id: 'g-1', kind: 'group', name: 'Fiscal', members: ['p-1'] };
+const DETAILS = {
+  ...WORKSPACE,
+  roles: [ROLE],
+  groups: [GROUP],
+  members: [MEMBER],
 };
 
 describe('createAccessApi', () => {
@@ -159,17 +168,12 @@ describe('createAccessApi', () => {
     });
   });
 
-  it('lê o espaço com papéis e membros, com o id escapado no caminho', async () => {
-    const { api, fetchMock } = apiAnswering(
-      apiResponse({ body: { ...WORKSPACE, roles: [ROLE], members: [MEMBER] } }),
-    );
+  it('lê o espaço com papéis, diretório e membros, com o id escapado no caminho', async () => {
+    const { api, fetchMock } = apiAnswering(apiResponse({ body: DETAILS }));
 
     const result = await api.workspace('w/1');
 
-    expect(result).toEqual({
-      ok: true,
-      value: { ...WORKSPACE, roles: [ROLE], members: [MEMBER] },
-    });
+    expect(result).toEqual({ ok: true, value: DETAILS });
     expect(lastSent(fetchMock).url).toBe('/access/workspaces/w%2F1');
   });
 
@@ -318,6 +322,22 @@ describe('accessErrorMessage', () => {
 
     expect(accessErrorMessage(error)).toBe(
       'Você não tem permissão para fazer isso.',
+    );
+  });
+
+  it('usa o texto do painel para o nome de agrupamento repetido', () => {
+    const error = failed({
+      kind: 'unexpected',
+      status: 409,
+      problem: {
+        type: 'group_name_taken',
+        title: 'Outro agrupamento deste tipo já tem esse nome',
+        status: 409,
+      },
+    }).error;
+
+    expect(accessErrorMessage(error)).toBe(
+      'Já existe outro grupo, cargo ou unidade do mesmo tipo com esse nome.',
     );
   });
 

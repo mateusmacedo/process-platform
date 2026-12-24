@@ -11,10 +11,13 @@ import {
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
 
+import { MemberAttributesDialog } from './member-attributes-dialog';
 import { RoleChecklist } from './role-checklist';
+import { changedSinceReading } from './stale-reading';
 
 export type MemberDialog =
   | { readonly kind: 'roles'; readonly member: WorkspaceMember }
+  | { readonly kind: 'attributes'; readonly member: WorkspaceMember }
   | { readonly kind: 'remove'; readonly member: WorkspaceMember };
 
 export interface MemberDialogsProps {
@@ -25,7 +28,7 @@ export interface MemberDialogsProps {
   readonly onChanged: () => void;
 }
 
-/** O diálogo aberto na lista de membros: trocar os papéis ou remover. */
+/** O diálogo aberto na lista de membros: trocar os papéis, mudar os atributos ou remover. */
 export function MemberDialogs(props: Readonly<MemberDialogsProps>) {
   const { dialog } = props;
   if (dialog === null) {
@@ -39,6 +42,9 @@ export function MemberDialogs(props: Readonly<MemberDialogsProps>) {
         member={dialog.member}
       />
     );
+  }
+  if (dialog.kind === 'attributes') {
+    return <MemberAttributesDialog {...props} member={dialog.member} />;
   }
   return <RemoveMemberDialog {...props} member={dialog.member} />;
 }
@@ -127,6 +133,9 @@ function RemoveMemberDialog({
     setSaving(false);
     if (!result.ok) {
       setFailure(accessErrorMessage(result.error));
+      if (changedSinceReading(result.error)) {
+        onChanged();
+      }
       return;
     }
     toast.success(`${name} não participa mais de ${workspace.name}.`);
@@ -147,6 +156,8 @@ function RemoveMemberDialog({
       <p className="mb-0">
         {name} perde o acesso a {workspace.name}. Para voltar, alguém precisa
         incluir essa pessoa de novo.
+        {member.groups.length > 0 &&
+          ' A pessoa também sai dos grupos, cargos e unidades em que está.'}
       </p>
       {failure && (
         <div className="alert alert-danger mt-2 mb-0" role="alert">

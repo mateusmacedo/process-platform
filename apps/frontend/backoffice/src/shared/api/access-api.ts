@@ -20,17 +20,16 @@ import {
   type WorkspacesPage,
 } from './access-contract';
 import {
+  type AccessDirectoryApi,
+  createAccessDirectoryApi,
+} from './access-directory-api';
+import { call, nothing, segment } from './access-routes';
+import {
   type ApiError,
   type ApiResult,
-  failed,
   SESSION_EXPIRED_MESSAGE,
-  succeeded,
 } from './api-result';
-import {
-  createHttpClient,
-  type HttpClient,
-  type HttpRequest,
-} from './http-client';
+import { createHttpClient, type HttpClient } from './http-client';
 
 export interface RoleDraft {
   readonly name: string;
@@ -90,7 +89,7 @@ export interface WorkspacesListing {
  * A administração de acesso do painel, sempre pelo BFF (`/access/*`, na própria origem): o BFF troca o cookie pelo
  * `Bearer` de quem está logado, e quem decide a permissão é o serviço `access`.
  */
-export interface AccessApi {
+export interface AccessApi extends AccessDirectoryApi {
   readonly me: () => Promise<ApiResult<Me>>;
   readonly permissions: () => Promise<ApiResult<readonly string[]>>;
   readonly searchPeople: (
@@ -129,7 +128,6 @@ export interface AccessApi {
   ) => Promise<ApiResult<WorkspaceMember>>;
 }
 
-const ACCESS_PREFIX = '/access';
 const SAME_ORIGIN = '';
 const UNAUTHORIZED = 401;
 const FORBIDDEN = 403;
@@ -143,13 +141,29 @@ const STATUSES_WITH_SERVER_MESSAGE = new Set([
   IDENTITY_UNAVAILABLE,
 ]);
 
+/** O `code` de quando outro agrupamento do mesmo tipo já tem o nome, sem diferenciar maiúsculas. */
+export const GROUP_NAME_TAKEN = 'group_name_taken';
+
+/** Os `code` com o texto do próprio painel; os outros mostram a mensagem do `access`. */
+const TEXT_BY_CODE: ReadonlyMap<string, string> = new Map([
+  [
+    GROUP_NAME_TAKEN,
+    'Já existe outro grupo, cargo ou unidade do mesmo tipo com esse nome.',
+  ],
+]);
+
 /**
- * O texto de tela de um erro da administração de acesso: a mensagem do `access` quando ele explica a recusa (entrada
- * inválida, sem permissão, não encontrado, conflito, provedor de identidade fora do ar), ou a mensagem padrão do painel.
+ * O texto de tela de um erro da administração de acesso: o do painel para o `code` que ele traduz, a mensagem do
+ * `access` quando ele explica a recusa (entrada inválida, sem permissão, não encontrado, conflito, provedor de
+ * identidade fora do ar), ou a mensagem padrão do painel.
  */
 export function accessErrorMessage(error: ApiError): string {
   if (error.status === UNAUTHORIZED) {
     return SESSION_EXPIRED_MESSAGE;
+  }
+  const byCode = TEXT_BY_CODE.get(error.problem?.type ?? '');
+  if (byCode !== undefined) {
+    return byCode;
   }
   const fromServer = error.problem?.title;
   if (
@@ -165,38 +179,8 @@ export function accessErrorMessage(error: ApiError): string {
   return error.message;
 }
 
-function segment(value: string): string {
-  return encodeURIComponent(value);
-}
-
-interface ReadParams<T> {
-  readonly client: HttpClient;
-  readonly request: HttpRequest;
-  readonly read: (body: unknown) => T | null;
-}
-
-async function call<T>(params: ReadParams<T>): Promise<ApiResult<T>> {
-  const { client, request, read } = params;
-  const result = await client.request({
-    ...request,
-    path: `${ACCESS_PREFIX}${request.path}`,
-  });
-  if (!result.ok) {
-    return result;
-  }
-  const value = read(result.value.body);
-  if (value === null) {
-    return failed({ kind: 'unexpected', status: result.value.status });
-  }
-  return succeeded(value);
-}
-
 function readTexts(body: unknown): string[] | null {
   return listOf(body, (item) => (typeof item === 'string' ? item : null));
-}
-
-function nothing(): undefined {
-  return undefined;
 }
 
 function peoplePath(search: PeopleSearch): string {
@@ -219,6 +203,7 @@ export function createAccessApi(
   client: HttpClient = createHttpClient({ baseUrl: SAME_ORIGIN }),
 ): AccessApi {
   return {
+    ...createAccessDirectoryApi(client),
     me: () =>
       call({
         client,

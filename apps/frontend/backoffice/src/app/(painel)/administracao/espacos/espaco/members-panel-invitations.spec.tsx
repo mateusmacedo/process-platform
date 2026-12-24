@@ -19,6 +19,8 @@ const WITH_PENDING: WorkspaceDetails = {
       email: 'nova@example.com',
       roles: ['r-reader'],
       status: 'pending',
+      groups: [],
+      attributes: {},
     },
   ],
 };
@@ -29,6 +31,7 @@ function renderPanel(canManage: boolean) {
       <MembersPanel
         api={fakeAccessApi()}
         canManage={canManage}
+        canManageAttributes={false}
         onChanged={vi.fn()}
         workspace={WITH_PENDING}
       />
