@@ -144,6 +144,6 @@ public class DynamoInboundAcceptances implements InboundAcceptances {
   }
 
   private static String bodyText(InboundMessage message) {
-    return JsonText.object(message.body());
+    return JsonText.object(message.body(), message.values());
   }
 }
