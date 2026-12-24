@@ -28,6 +28,7 @@ final class ConformanceCases {
         EventCases.all(),
         ErrorCases.all(),
         EscalationCases.all(),
+        SignalCases.all(),
         ProcessCases.all())
         .flatMap(List::stream)
         .toList();

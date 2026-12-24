@@ -31,7 +31,8 @@ final class RunFlow {
   private final Map<String, Integer> passes;
   private final Map<String, RunCollection> collections;
   private final List<RunEffect> effects = new ArrayList<>();
-  private final Deque<RunPlace> arrivals = new ArrayDeque<>();
+  private final Deque<Pending> pending = new ArrayDeque<>();
+  private final List<RunSubscription> subscribed;
   private int nextToken;
   private RunStep.Outcome outcome = RunStep.Outcome.DEAD_END;
   private RunState.Milestone milestone;
@@ -47,6 +48,17 @@ final class RunFlow {
     this.collections = new LinkedHashMap<>(state.collections());
     this.nextToken = state.nextToken();
     this.milestone = state.milestone();
+    this.subscribed = subscriptions();
+  }
+
+  /** O que está a caminho, na ordem em que o passo o faz. */
+  private sealed interface Pending {
+  }
+
+  private record Arrival(RunPlace place) implements Pending {
+  }
+
+  private record Delivery(RunSignal signal) implements Pending {
   }
 
   static RunFlow open(RunLevel plan, RunState state,
@@ -129,7 +141,21 @@ final class RunFlow {
   }
 
   void arrive(RunPlace place) {
-    arrivals.addLast(place);
+    pending.addLast(new Arrival(place));
+  }
+
+  /** O sinal chega às capturas depois do que já está a caminho. */
+  void deliverLater(RunSignal signal) {
+    pending.addLast(new Delivery(signal));
+  }
+
+  /** Os sinais que as fichas escutam neste ponto do passo. */
+  List<RunSubscription> subscriptions() {
+    return RunSubscriptions.of(plan, tokens, collections);
+  }
+
+  boolean holds(RunToken token) {
+    return tokens.stream().anyMatch(held -> held.id().equals(token.id()));
   }
 
   /**
@@ -144,15 +170,31 @@ final class RunFlow {
     dropCollectionsWithin(ref);
   }
 
-  /** A próxima etapa a que uma ficha chegou, ou {@code null} sem nenhuma. */
+  /**
+   * Avança o primeiro item a caminho; a entrega de um sinal é feita aqui.
+   *
+   * @return a etapa a que uma ficha chegou, ou {@code null} quando o item era
+   *         um sinal ou não há mais nada a caminho
+   */
   RunPlace nextArrival() {
-    return arrivals.pollFirst();
+    Pending next = pending.pollFirst();
+    if (next instanceof Arrival(RunPlace place)) {
+      return place;
+    }
+    if (next instanceof Delivery(RunSignal signal)) {
+      RunSignalEvents.deliver(this, signal, tokens());
+    }
+    return null;
+  }
+
+  boolean hasPending() {
+    return !pending.isEmpty();
   }
 
   /** Descarta as chegadas pendentes de dentro do escopo; sem escopo, todas. */
   void dropArrivalsWithin(String scope) {
-    arrivals.removeIf(
-        place -> scope == null || RunRefs.isWithin(place.ref(), scope));
+    pending.removeIf(item -> item instanceof Arrival(RunPlace place)
+        && (scope == null || RunRefs.isWithin(place.ref(), scope)));
   }
 
   /** O desfecho da execução que um erro sem captura encerrou. */
@@ -233,6 +275,7 @@ final class RunFlow {
 
   /** O estado depois do passo; sem fichas, a execução termina. */
   RunState close() {
+    announceSubscriptions();
     if (!tokens.isEmpty()) {
       return new RunState(RunState.Status.RUNNING, tokens, nextToken,
           List.copyOf(takenExits), data, null, milestone, passes,
@@ -242,5 +285,22 @@ final class RunFlow {
     return new RunState(RunState.Status.COMPLETED, List.of(), nextToken,
         List.copyOf(takenExits), data, outcome, milestone, passes,
         collections);
+  }
+
+  /** Os efeitos das inscrições que o passo fechou e abriu. */
+  private void announceSubscriptions() {
+    List<RunSubscription> current = subscriptions();
+    for (RunSubscription before : subscribed) {
+      if (!current.contains(before)) {
+        addEffect(new RunEffect.SubscriptionClosed(before.step(),
+            before.token(), before.signal()));
+      }
+    }
+    for (RunSubscription after : current) {
+      if (!subscribed.contains(after)) {
+        addEffect(new RunEffect.SubscriptionOpened(after.step(),
+            after.token(), after.signal()));
+      }
+    }
   }
 }

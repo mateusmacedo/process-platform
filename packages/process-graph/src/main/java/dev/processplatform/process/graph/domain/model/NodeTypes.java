@@ -79,14 +79,17 @@ public final class NodeTypes {
   public static final int VERSION = 6;
 
   private static final List<EventDefinition.Type> ENDING_DEFINITIONS = List
-      .of(EventDefinition.Type.ERROR, EventDefinition.Type.ESCALATION);
+      .of(EventDefinition.Type.ERROR, EventDefinition.Type.ESCALATION,
+          EventDefinition.Type.SIGNAL);
   private static final List<EventDefinition.Type> THROWN_DEFINITIONS = List
-      .of(EventDefinition.Type.ESCALATION);
+      .of(EventDefinition.Type.ESCALATION, EventDefinition.Type.SIGNAL);
+  private static final List<EventDefinition.Type> AWAITED_DEFINITIONS = List
+      .of(EventDefinition.Type.SIGNAL);
   private static final PortSpec SINGLE_OUTPUT = new PortSpec(
       Ports.SINGLE_OUTPUT, PortMeaning.NEXT, null, null);
   private static final PortSpec EXCEPTION_OUTPUT = new PortSpec(
       Ports.SINGLE_OUTPUT, PortMeaning.EXCEPTION, null, null);
-  private static final List<PortSpec> EVENT_OUTPUTS = List.of(
+  private static final List<PortSpec> AWAITED_PORTS = List.of(
       new PortSpec(Ports.RECEIVED, PortMeaning.RECEIVED, "Evento recebido",
           null),
       new PortSpec(Ports.EXPIRED, PortMeaning.EXPIRED, "Prazo expirado",
@@ -193,10 +196,12 @@ public final class NodeTypes {
 
   private static NodeType waitEvent() {
     return new NodeType(NodeKind.WAIT_EVENT, NodeCategory.EVENTS,
-        InputLimit.ONE, OutputMode.EVENTS, EVENT_OUTPUTS,
+        InputLimit.ONE, OutputMode.EVENTS, AWAITED_PORTS,
         fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, EVENT_NAME, EXPECTED,
-            DEADLINE, OPTIONAL, MILESTONE, OPTIONAL),
-        false, Optional.empty());
+            DEADLINE, OPTIONAL, EVENT_DEFINITIONS, OPTIONAL,
+            EVENT_DEFINITION_REFS, OPTIONAL, EVENT_OUTPUTS, OPTIONAL, MILESTONE,
+            OPTIONAL),
+        false, Optional.empty(), AWAITED_DEFINITIONS);
   }
 
   /**

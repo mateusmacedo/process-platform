@@ -180,4 +180,18 @@ public sealed interface RunEvent {
     }
     return Collections.unmodifiableMap(new LinkedHashMap<>(values));
   }
+
+  /**
+   * Um sinal lançado fora desta execução chegou a uma ativação à escuta, com o
+   * nome e os valores da carga.
+   */
+  record SignalReceived(String step, String token, String signal,
+      Map<String, Object> values) implements RunEvent {
+
+    public SignalReceived {
+      Objects.requireNonNull(step, "step");
+      Objects.requireNonNull(signal, "signal");
+      values = copy(values);
+    }
+  }
 }

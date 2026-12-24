@@ -11,8 +11,8 @@ import java.util.Optional;
  * evento.
  *
  * <p>
- * NOTE: cada tipo do BPMN é um subtipo selado; por enquanto, o de erro e o de
- * escalação.
+ * NOTE: cada tipo do BPMN é um subtipo selado; por enquanto, o de erro, o de
+ * escalação e o de sinal.
  */
 public sealed interface EventDefinition extends BaseElement {
 
@@ -21,7 +21,8 @@ public sealed interface EventDefinition extends BaseElement {
   /** O tipo da definição, com o nome gravado no documento. */
   enum Type {
     ERROR("error"),
-    ESCALATION("escalation");
+    ESCALATION("escalation"),
+    SIGNAL("signal");
 
     private final String value;
 
@@ -88,6 +89,30 @@ public sealed interface EventDefinition extends BaseElement {
     @Override
     public Type type() {
       return Type.ESCALATION;
+    }
+  }
+
+  /**
+   * O {@code SignalEventDefinition}: sem {@code signalRef}, a captura pega
+   * qualquer sinal.
+   */
+  record SignalDefinition(String id, String signalRef,
+      List<Documentation> documentation,
+      Map<String, Object> extensionElements) implements EventDefinition {
+
+    public SignalDefinition {
+      Objects.requireNonNull(id, "id");
+      documentation = List.copyOf(documentation);
+      extensionElements = Extensions.copy(extensionElements);
+    }
+
+    public static SignalDefinition of(String id, String signalRef) {
+      return new SignalDefinition(id, signalRef, List.of(), Map.of());
+    }
+
+    @Override
+    public Type type() {
+      return Type.SIGNAL;
     }
   }
 }

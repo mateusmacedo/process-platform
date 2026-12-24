@@ -100,7 +100,8 @@ final class RunCompiler {
         subprocess ? mappingsOf(node.data().dataInputs()) : List.of(),
         subprocess ? mappingsOf(node.data().dataOutputs()) : List.of(),
         embedded ? innerOf(level, node) : null, List.of(), child,
-        thrownOf(level, node), escalationsOf(level, node));
+        thrownOf(level, node), escalationsOf(level, node),
+        signalsOf(level, node), awaitedSignalsOf(level, node));
   }
 
   /**
@@ -186,6 +187,8 @@ final class RunCompiler {
         && timeout != null && timeout.isValid();
     boolean catching = level.semantics().runsErrorEvents() && interrupting
         && DEFAULT_TRIGGER.equals(trigger);
+    boolean signalling = level.semantics().runsSignalEvents()
+        && DEFAULT_TRIGGER.equals(trigger);
     boolean escalating = level.semantics().runsEscalationEvents()
         && DEFAULT_TRIGGER.equals(trigger);
     return new RunStep.Boundary(exception.id(), exception.name(), trigger,
@@ -194,6 +197,9 @@ final class RunCompiler {
         catching ? catchesOf(graph.declarations(), exception) : List.of(),
         escalating
             ? escalationCatchesOf(graph.declarations(), exception)
+            : List.of(),
+        signalling
+            ? signalCatchesOf(graph.declarations(), exception)
             : List.of());
   }
 
@@ -222,6 +228,8 @@ final class RunCompiler {
           }
         }
         case EventDefinition.EscalationDefinition escalation -> {
+        }
+        case EventDefinition.SignalDefinition signal -> {
         }
       }
     }
@@ -269,6 +277,60 @@ final class RunCompiler {
         thrown.add(new RunStep.ThrownEscalation(definition.id(),
             RunStep.filled(escalation.escalationCode()), escalation.name(),
             payload, payloadMappings(node, definition.id(), payload)));
+      });
+    }
+    return thrown;
+  }
+
+  /**
+   * Os sinais que o nó captura, os das definições dele. A definição que refere
+   * um sinal não declarado, ou sem nome, não captura.
+   */
+  private static List<RunStep.Catch> signalCatchesOf(Declarations declarations,
+      Node node) {
+    List<RunStep.Catch> catches = new ArrayList<>();
+    for (EventDefinition definition : EventDefinitions.of(node,
+        declarations)) {
+      if (definition instanceof EventDefinition.SignalDefinition caught) {
+        String name = declarations.signalOf(definition)
+            .map(SignalDeclaration::name).map(RunStep::filled).orElse(null);
+        if (caught.signalRef() == null || name != null) {
+          catches.add(new RunStep.Catch(caught.id(), name,
+              capturedKey(node, caught.id()),
+              payloadOf(declarations, definition)));
+        }
+      }
+    }
+    return catches;
+  }
+
+  private static List<RunStep.Catch> awaitedSignalsOf(Level level, Node node) {
+    if (node.kind() != NodeKind.WAIT_EVENT
+        || !level.semantics().runsSignalEvents()) {
+      return List.of();
+    }
+    return signalCatchesOf(level.graph().declarations(), node);
+  }
+
+  /** Os sinais que o fim ou o evento intermediário difunde, na ordem. */
+  private static List<RunStep.ThrownSignal> signalsOf(Level level,
+      Node node) {
+    boolean throwing = node.kind() == NodeKind.END
+        || node.kind() == NodeKind.THROW_EVENT;
+    if (!throwing || !level.semantics().runsSignalEvents()) {
+      return List.of();
+    }
+    Declarations declarations = level.graph().declarations();
+    List<RunStep.ThrownSignal> thrown = new ArrayList<>();
+    for (EventDefinition definition : EventDefinitions.of(node,
+        declarations)) {
+      declarations.signalOf(definition).ifPresent(signal -> {
+        String name = RunStep.filled(signal.name());
+        if (name != null) {
+          List<ActivityField> payload = payloadOf(declarations, definition);
+          thrown.add(new RunStep.ThrownSignal(definition.id(), name, payload,
+              payloadMappings(node, definition.id(), payload)));
+        }
       });
     }
     return thrown;

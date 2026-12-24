@@ -1,0 +1,188 @@
+package dev.processplatform.process.graph.domain.model;
+
+import static dev.processplatform.process.graph.domain.model.RunDriver.complete;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.CLOSED;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.STOP;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.awaiting;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.capturing;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.catching;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.guarded;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.parallel;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.throwing;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.waiting;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.withBoundary;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.wrapping;
+import static dev.processplatform.process.graph.domain.model.TestGraphs.end;
+import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
+import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
+import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+
+class InterpreterSignalEventsTest {
+
+  private static final Map<String, Object> NOTICE = Map.of("motivo", "prazo");
+
+  private static RunEvent received(String step, String signal) {
+    return new RunEvent.SignalReceived(step, null, signal, NOTICE);
+  }
+
+  private static Node stoppable() {
+    return RunGraphs.task("t");
+  }
+
+  private static boolean has(RunDriver run, Class<? extends RunEffect> type) {
+    return run.effects().stream().anyMatch(type::isInstance);
+  }
+
+  @Test
+  void aWaitSubscribesAndGoesOnWithTheCapturedData() {
+    RunDriver run = RunDriver
+        .started(awaiting(capturing(waiting("w", "parada"), "aviso")));
+
+    assertEquals(STOP,
+        run.effect(RunEffect.SubscriptionOpened.class).signalName());
+    assertEquals(List.of("w"),
+        RunSubscriptions.of(run.plan(), run.state()).stream()
+            .map(RunSubscription::step).toList());
+
+    run.apply(received("w", STOP));
+
+    assertEquals(List.of("next"), run.refs());
+    assertEquals(Map.of("aviso.motivo", "prazo"), run.values("w"));
+    assertEquals(RunEffect.ResolvedBy.SIGNAL,
+        run.effect(RunEffect.StepResolved.class).by());
+    assertEquals(STOP,
+        run.effect(RunEffect.SubscriptionClosed.class).signalName());
+  }
+
+  @Test
+  void aWaitForAnySignalTakesEveryName() {
+    RunDriver run = RunDriver.started(awaiting(waiting("w", null)));
+
+    run.apply(received("w", "outro"));
+
+    assertEquals(List.of("next"), run.refs());
+  }
+
+  @Test
+  void aSignalNobodyListensToIsRefused() {
+    RunDriver run = RunDriver.started(awaiting(waiting("w", "parada")));
+
+    assertEquals(RunRefusal.NOT_ACTIONABLE, run.refuse(received("w", CLOSED)));
+  }
+
+  @Test
+  void theTargetedMessageStillResolvesASignalWait() {
+    RunDriver run = RunDriver.started(awaiting(waiting("w", "parada")));
+
+    run.apply(new RunEvent.MessageReceived("w", null));
+
+    assertEquals(List.of("next"), run.refs());
+  }
+
+  @Test
+  void anInterruptingBoundaryLeavesTheActivity() {
+    RunDriver run = RunDriver.started(guarded(stoppable(),
+        capturing(catching("b", "t", "parada"), "aviso")));
+
+    run.apply(received("t", STOP));
+
+    assertEquals(List.of("r-b"), run.refs());
+    assertEquals(Map.of("aviso.motivo", "prazo"), run.values("b"));
+    assertEquals(true,
+        run.effect(RunEffect.SignalCaught.class).interrupting());
+  }
+
+  @Test
+  void aNonInterruptingBoundaryKeepsTheActivity() {
+    RunDriver run = RunDriver.started(guarded(stoppable(),
+        catching("b", "t", "parada").with(NodeField.INTERRUPTING, false)));
+
+    run.apply(received("t", STOP));
+
+    assertEquals(Set.of("t", "r-b"), Set.copyOf(run.refs()));
+    assertFalse(has(run, RunEffect.SubscriptionClosed.class));
+  }
+
+  @Test
+  void theNamedBoundaryInterruptsBeforeTheOneForAnySignal() {
+    RunDriver run = RunDriver.started(guarded(stoppable(),
+        catching("any", "t", null), catching("named", "t", "parada")));
+
+    run.apply(received("t", STOP));
+
+    assertEquals(List.of("r-named"), run.refs());
+  }
+
+  @Test
+  void theOuterActivityIsInterruptedBeforeTheInnerOne() {
+    Node inner = waiting("w", "parada");
+    RunDriver run = RunDriver.started(withBoundary(
+        parallel(List.of(RunGraphs.task("t1"),
+            throwing("x", NodeKind.END, "parada")),
+            List.of(wrapping("sp", inner))),
+        catching("b", "sp", "parada")));
+
+    run.apply(complete("t1"));
+
+    assertEquals(List.of("r-b"), run.refs());
+  }
+
+  @Test
+  void theThrowCarriesTheMappedValues() {
+    Node thrower = throwing("x", NodeKind.THROW_EVENT, "parada").with(
+        NodeField.EVENT_INPUTS, List.of(new EventInput("def-x",
+            List.of(new DataMapping("m", "motivo", "'sem prazo'")))));
+    ScriptedExpressions expressions = new ScriptedExpressions()
+        .returning("'sem prazo'", "sem prazo");
+
+    RunDriver run = RunDriver.started(guarded(thrower), expressions);
+
+    RunEffect.SignalThrown thrown = run.effect(RunEffect.SignalThrown.class);
+
+    assertEquals("x", thrown.step());
+    assertEquals(STOP, thrown.signalName());
+    assertEquals(Map.of("motivo", "sem prazo"), thrown.values());
+    assertEquals(List.of("after"), run.refs());
+  }
+
+  @Test
+  void anEarlierSemanticsNeitherThrowsNorListens() {
+    RunDriver run = RunDriver.started(RunLevel.of(
+        awaiting(waiting("w", "parada")), PublishedGraphs.none(),
+        new Semantics(3)));
+
+    assertFalse(has(run, RunEffect.SubscriptionOpened.class));
+    assertEquals(List.of(), RunSubscriptions.of(run.plan(), run.state()));
+    assertEquals(RunRefusal.NOT_ACTIONABLE, run.refuse(received("w", STOP)));
+  }
+
+  @Test
+  void theBoundaryOfAForEachListensOnceForAllItsItems() {
+    Node order = RunGraphs.withFields(RunGraphs.task("pedido"),
+        RunGraphs.list("itens", "text").withKey("itens"));
+    Node each = node("fe", NodeKind.FOR_EACH)
+        .with(NodeField.SOURCE, "etapas.pedido.itens")
+        .with(NodeField.MAX_CONCURRENCY, 2.0);
+    Graph drawn = withBoundary(graph(
+        List.of(node("s", NodeKind.START), order, each, end("e")),
+        List.of(link("s", "pedido"), link("pedido", "fe"), link("fe", "e"))),
+        catching("b", "fe", "parada"));
+    RunDriver run = RunDriver.started(drawn)
+        .apply(complete("pedido", Map.of("itens", List.of("a", "b"))));
+
+    assertEquals(1,
+        RunSubscriptions.of(run.plan(), run.state()).size());
+
+    run.apply(received("fe", STOP));
+
+    assertEquals(List.of("r-b"), run.refs());
+  }
+}

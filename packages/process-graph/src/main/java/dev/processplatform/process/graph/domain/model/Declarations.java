@@ -5,13 +5,13 @@ import java.util.Optional;
 
 /**
  * As definições do processo, o que o {@code Definitions} do BPMN contém além
- * do fluxo: estruturas de dados, erros, escalações e definições de evento
- * reutilizáveis.
+ * do fluxo: estruturas de dados, erros, escalações, sinais e definições de
+ * evento reutilizáveis.
  * Ficam no documento do processo, na versão publicada, só no nível de cima.
  */
 public record Declarations(List<ItemDeclaration> itemDefinitions,
     List<ErrorDeclaration> errors, List<EventDefinition> eventDefinitions,
-    List<EscalationDeclaration> escalations) {
+    List<EscalationDeclaration> escalations, List<SignalDeclaration> signals) {
 
   /**
    * A linguagem das estruturas ({@code typeLanguage} do BPMN) que o documento
@@ -27,6 +27,14 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
     errors = List.copyOf(errors);
     eventDefinitions = List.copyOf(eventDefinitions);
     escalations = List.copyOf(escalations);
+    signals = List.copyOf(signals);
+  }
+
+  /** As definições de um processo sem sinais. */
+  public Declarations(List<ItemDeclaration> itemDefinitions,
+      List<ErrorDeclaration> errors, List<EventDefinition> eventDefinitions,
+      List<EscalationDeclaration> escalations) {
+    this(itemDefinitions, errors, eventDefinitions, escalations, List.of());
   }
 
   /** As definições de um processo sem escalações. */
@@ -41,7 +49,8 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
 
   public boolean isEmpty() {
     return itemDefinitions.isEmpty() && errors.isEmpty()
-        && eventDefinitions.isEmpty() && escalations.isEmpty();
+        && eventDefinitions.isEmpty() && escalations.isEmpty()
+        && signals.isEmpty();
   }
 
   public Optional<ItemDeclaration> item(String id) {
@@ -56,6 +65,10 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
     return find(escalations, id);
   }
 
+  public Optional<SignalDeclaration> signal(String id) {
+    return find(signals, id);
+  }
+
   public Optional<EventDefinition> eventDefinition(String id) {
     return find(eventDefinitions, id);
   }
@@ -66,6 +79,7 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
       case EventDefinition.ErrorDefinition error ->
         Optional.ofNullable(error.errorRef()).flatMap(this::error);
       case EventDefinition.EscalationDefinition escalation -> Optional.empty();
+      case EventDefinition.SignalDefinition signal -> Optional.empty();
     };
   }
 
@@ -76,12 +90,23 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
       case EventDefinition.ErrorDefinition error -> Optional.empty();
       case EventDefinition.EscalationDefinition escalation -> Optional
           .ofNullable(escalation.escalationRef()).flatMap(this::escalation);
+      case EventDefinition.SignalDefinition signal -> Optional.empty();
+    };
+  }
+
+  /** O sinal que a definição refere, vazio sem referência declarada. */
+  public Optional<SignalDeclaration> signalOf(EventDefinition definition) {
+    return switch (definition) {
+      case EventDefinition.ErrorDefinition error -> Optional.empty();
+      case EventDefinition.EscalationDefinition escalation -> Optional.empty();
+      case EventDefinition.SignalDefinition signal ->
+        Optional.ofNullable(signal.signalRef()).flatMap(this::signal);
     };
   }
 
   /**
-   * A estrutura da carga que a definição leva, vazia sem erro ou escalação
-   * declarados ou sem {@code structureRef}.
+   * A estrutura da carga que a definição leva, vazia sem erro, escalação ou
+   * sinal declarados ou sem {@code structureRef}.
    */
   public Optional<ItemDeclaration> structureOf(EventDefinition definition) {
     Optional<String> ref = switch (definition) {
@@ -89,6 +114,8 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
         errorOf(definition).map(ErrorDeclaration::structureRef);
       case EventDefinition.EscalationDefinition escalation ->
         escalationOf(definition).map(EscalationDeclaration::structureRef);
+      case EventDefinition.SignalDefinition signal ->
+        signalOf(definition).map(SignalDeclaration::structureRef);
     };
     return ref.flatMap(this::item);
   }

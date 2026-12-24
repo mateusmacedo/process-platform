@@ -99,6 +99,8 @@ public final class Interpreter {
           finished.offered(), finished.error());
       case RunEvent.ChildEscalated escalated -> RunEscalations
           .childEscalated(target, escalated.escalation());
+      case RunEvent.SignalReceived received -> RunSignalEvents.received(target,
+          new RunSignal(received.signal(), received.values()));
     };
   }
 
