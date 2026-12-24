@@ -44,14 +44,18 @@ Quem lança preenche cada campo da carga com uma expressão. Quem captura guarda
 - **Falha de atividade na execução filha**: sem captura na filha, só sobe quando a cadeia de chamada captura o código dela. Nos outros casos, abre o `activity-failed` na atividade da filha, com nova tentativa, como numa execução comum. Para isso, a mãe informa à filha, ao iniciá-la, o que a cadeia captura (`CaughtByCaller`, na entrada `RunInput`): qualquer erro ou uma lista de códigos. O resumo é calculado no plano da mãe e reúne as bordas de erro da etapa de chamada, as dos subprocessos que a envolvem e o que a mãe recebeu de quem a chamou.
 - **Escalação na execução filha**: sem captura, chega à execução mãe no momento do lançamento, pelo sinal `childEscalated` do Temporal, e a filha segue; o resultado da filha repete as escalações, para a mãe aplicar a que o sinal não trouxe. A borda que interrompe retira a filha pela política `cancelPropagation` do bloco.
 
-**Sinais dentro da execução.** O sinal é difundido pelo nome, sem alvo. O interpretador o entrega às capturas da própria execução depois das chegadas que já estavam a caminho: primeiro as bordas que não interrompem, depois as que interrompem, da atividade de fora para a de dentro, e por fim as esperas. Na mesma atividade, a captura do nome vale antes da captura de qualquer sinal.
+**A entrega do sinal.** O sinal é difundido pelo nome, sem alvo, e a regra de entrega é uma só, no interpretador, qualquer que seja a origem: a própria execução, outra execução ou um sistema de fora. Todas as ativações que o escutam naquele momento o recebem no mesmo passo.
+
+- **Ordem**: primeiro as bordas que não interrompem; depois as que interrompem, da atividade de fora para a de dentro; e por fim as esperas que sobraram. Na mesma atividade, a captura do nome vale antes da captura de qualquer sinal.
+- **Efeito**: a borda de fora que interrompe vale antes da espera de dentro, que não segue. O que a própria entrega abre não recebe o mesmo sinal.
+- **Momento**: o sinal que a execução lança chega às capturas dela depois das chegadas que já estavam a caminho.
 
 **Sinais entre execuções.** O mesmo lançamento é difundido às outras execuções do workspace.
 
 - **Quem recebe**: as execuções inscritas no nome e as inscritas em qualquer sinal, no momento em que o worker difunde. Só a execução que lançou fica de fora, porque o interpretador já entregou o sinal às capturas dela. Sem inscritos, o sinal é descartado, sem retenção.
 - **Inscrições**: ficam no agregado `ProcessRun`. O interpretador informa os sinais que cada ativação escuta (`RunSubscriptions.of`); quando esse conjunto muda, o workflow o projeta inteiro, e a gravação cria e apaga só a diferença, na mesma transação da execução. Cada inscrição é um item na tabela do `run`, na partição `WS#<workspaceId>#SUB#signal#<nome>` ou, na captura de qualquer sinal, `WS#<workspaceId>#SUB#any-signal`. A execução que se encerra apaga as dela.
 - **Caminho**: o lançamento é o fato `run.signal-thrown.v1`, com o nome e os valores, que segue pela outbox e pelo barramento até a `run-inbox` ([ADR 0040](./0040-topologia-de-mensagens-da-execucao.md)). O `run-worker` lê os inscritos e entrega a cada execução. Se uma entrega falha, a mensagem inteira é reentregue.
-- **Entrega**: um sinal do Temporal por execução (`signalBroadcast`), com um identificador de entrega, que no sinal lançado é o `eventId` do fato. A execução ignora o identificador que já recebeu. Ela aplica o sinal às ativações que o escutam naquele momento, uma de cada vez, da mais interna para a mais externa; o que a própria entrega abre não o recebe.
+- **Entrega**: um sinal do Temporal por execução (`signalBroadcast`), com um identificador de entrega, que no sinal lançado é o `eventId` do fato. A execução ignora o identificador que já recebeu. O workflow entrega o sinal à execução inteira num passo só, sem escolher quem o recebe nem a ordem; sem ninguém à escuta, o interpretador o recusa e nada muda.
 - **Linha do tempo**: o lançamento e a captura pela borda (`run.signal-caught.v1`, sem os valores).
 - **De fora**: um sistema externo publica o sinal pela entrada `PUBLISH_SIGNAL` do serviço de integrações ([ADR 0048](./0048-servico-de-integracoes-webhooks-e-entrada-externa.md)). Ele segue o mesmo caminho, sem execução a excluir.
 
@@ -83,6 +87,7 @@ Alternativas que ficaram de fora:
 - Guardar o sinal para quem se inscrever depois: o sinal é um aviso do momento.
 - Um workflow sinalizar o outro direto para difundir o sinal: não há como achar os inscritos.
 - Inscrições gravadas à parte da execução: a gravação deixaria de ser atômica com ela.
+- Entregar o sinal que vem de fora ativação por ativação, da mais interna para a mais externa: a espera de dentro seguiria, e dispararia trabalho, antes de a borda de fora interrompê-la, e o mesmo desenho daria resultados diferentes conforme quem lançou o sinal. Inverter a ordem não igualaria as origens: a borda de dentro que não interrompe deixaria de capturar.
 - Entregar o sinal difundido por um update do Temporal em cada ativação: na reentrega, o mesmo sinal alcançaria uma espera aberta depois da primeira.
 
 ## Consequências
