@@ -132,6 +132,12 @@ describe('createGitHub', () => {
     expect(requests[2].variables.project).toBe(6);
   });
 
+  it('pede as issues abertas de cada milestone na criação', () => {
+    const { run, requests } = fakeGh();
+    createGitHub(run).creationIds();
+    expect(requests[0].query).toContain('issues(states:[OPEN]){totalCount}');
+  });
+
   it('manda cada mutation com o input pelo stdin', () => {
     const { run, requests } = fakeGh({
       createIssue: { data: { createIssue: { issue: { number: 30 } } } },

@@ -55,7 +55,7 @@ const QUERIES = {
     viewer{id}
     repository(owner:$owner,name:$name){
       id issueTypes(first:20){nodes{id name}} labels(first:100){nodes{id name}}
-      milestones(first:100,states:[OPEN]){nodes{id title}}
+      milestones(first:100,states:[OPEN]){nodes{id title issues(states:[OPEN]){totalCount}}}
     }
     user(login:$projectOwner){projectV2(number:$project){id}}
   }`,
