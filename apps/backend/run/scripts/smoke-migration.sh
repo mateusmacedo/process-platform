@@ -394,9 +394,9 @@ ok "análise: execução 1 migrável no review; execução 2 não migrável (nod
 wait_until "a tarefa Analisar pedido da execução 1 continuar aberta" open_task_of "${card_one}"
 task_before="${open_task}"
 call 200 GET "${task_url}${ws_path_suffix}/${workspace_id}/tasks/${task_before}"
-assignee_before="$(jq -c '.assignee' "${body}")"
+candidates_before="$(jq -c '.candidates' "${body}")"
 due_before="$(jq -r '.dueAt' "${body}")"
-ok "tarefa antes da migração: ${task_before} (responsável ${assignee_before}, prazo ${due_before})"
+ok "tarefa antes da migração: ${task_before} (candidatos ${candidates_before}, prazo ${due_before})"
 
 readonly batches_url="${run_url}${ws_path_suffix}/${workspace_id}/migration-plans/${plan_id}/batches"
 batch_body="$(jq -cn --arg analysis "${analysis_id}" --arg run "${run_one}" '{analysisId: $analysis, runIds: [$run]}')"
@@ -444,8 +444,8 @@ new_task_open() {
 wait_until "a tarefa nova do cartão ${card_one} abrir" new_task_open
 task_new="${open_task}"
 call 200 GET "${task_url}${ws_path_suffix}/${workspace_id}/tasks/${task_new}"
-[[ "$(jq -c .assignee "${body}")" == "${assignee_before}" && "$(jq -r .dueAt "${body}")" == "${due_before}" ]] ||
-  fail "a tarefa nova não tem o responsável e o prazo da antiga: $(jq -c '{assignee, dueAt}' "${body}")"
+[[ "$(jq -c .candidates "${body}")" == "${candidates_before}" && "${candidates_before}" != "null" && "$(jq -r .dueAt "${body}")" == "${due_before}" ]] ||
+  fail "a tarefa nova não tem os candidatos e o prazo da antiga: $(jq -c '{candidates, dueAt}' "${body}")"
 ok "tarefa antiga ${task_before} superada; nova ${task_new} aberta com o mesmo responsável e prazo"
 
 call 200 GET "${cards_url}/${card_one}/activity"
