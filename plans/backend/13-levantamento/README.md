@@ -13,7 +13,10 @@ Fica no repositório por definição do mantenedor (24/12/2026): material de tra
 | `matriz/`                    | Cada requisito contra a plataforma: estado, o que falta, camadas, parte de trabalho e citações de código                                                                                                     | 3.055     |
 | `especificacao-secoes.jsonl` | Índice das seções da especificação, com a faixa de linhas de cada uma no texto extraído                                                                                                                      | 236       |
 | `retornos/`                  | Relatórios dos agentes que fizeram o levantamento e as primeiras implementações, com as decisões de cada um                                                                                                  | -         |
+| `pedidos/`                   | O pedido feito a cada agente, gravado antes de o agente abrir (rule `session-continuity`), e o texto do PR em preparo                                                                                        | -         |
 | `tools/check_citations.py`   | Confere por programa cada citação contra o arquivo citado                                                                                                                                                    | -         |
+
+As pastas `conferencias/`, `pedidos/` e `retornos/` guardam também o material da sessão que fez as partes 8, 9, 10, 14 e 15, em arquivos com o prefixo da parte.
 
 Os arquivos `.jsonl` têm um registro JSON por linha. Os caminhos de código são relativos à raiz do repositório.
 
