@@ -10,10 +10,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.logging.Logger;
 
+import org.jboss.logmanager.ExtHandler;
+import org.jboss.logmanager.ExtLogRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -26,6 +30,7 @@ import dev.processplatform.integration.core.domain.model.InboundMessage;
 import dev.processplatform.integration.core.domain.model.InboundReception;
 import dev.processplatform.integration.core.domain.model.IntegrationId;
 import dev.processplatform.integration.core.domain.model.SenderKey;
+import dev.processplatform.outbox.LogContext;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
@@ -104,6 +109,38 @@ class DynamoInboundAcceptancesTest {
   }
 
   @Test
+  void theReplayLeavesALineThatPointsToTheStoredEvent() {
+    when(dynamo.client.transactWriteItems(any(TransactWriteItemsRequest.class)))
+        .thenReturn(CompletableFuture.failedFuture(canceledAt(2)));
+    when(dynamo.client.getItem(any(GetItemRequest.class)))
+        .thenReturn(CompletableFuture.completedFuture(
+            GetItemResponse.builder().item(storedKey(FINGERPRINT)).build()));
+
+    List<ExtLogRecord> lines = linesDuring(
+        () -> adapter.accept(intake).await().indefinitely());
+
+    assertEquals(1, lines.size());
+    ExtLogRecord line = lines.get(0);
+    assertEquals("Evento externo repetido; nada foi gravado: integração=int-1"
+        + " tipo=card.create-requested.v1 eventId=stored-message",
+        line.getFormattedMessage());
+    assertEquals("w-1", line.getMdc(LogContext.WORKSPACE_ID));
+    assertEquals("req-1", line.getMdc(LogContext.OPERATION_ID));
+  }
+
+  @Test
+  void theFirstAcceptanceIsNotLoggedAsAReplay() {
+    when(dynamo.client.transactWriteItems(any(TransactWriteItemsRequest.class)))
+        .thenReturn(CompletableFuture.completedFuture(
+            TransactWriteItemsResponse.builder().build()));
+
+    List<ExtLogRecord> lines = linesDuring(
+        () -> adapter.accept(intake).await().indefinitely());
+
+    assertEquals(List.of(), lines);
+  }
+
+  @Test
   void replayWithAnotherFingerprintIsRefusedAsReused() {
     when(dynamo.client.transactWriteItems(any(TransactWriteItemsRequest.class)))
         .thenReturn(CompletableFuture.failedFuture(canceledAt(2)));
@@ -170,6 +207,26 @@ class DynamoInboundAcceptancesTest {
     var pending = adapter.accept(intake);
     assertThrows(TransactionCanceledException.class,
         () -> awaitResult(pending));
+  }
+
+  private static List<ExtLogRecord> linesDuring(Runnable work) {
+    List<ExtLogRecord> lines = new ArrayList<>();
+    ExtHandler handler = new ExtHandler() {
+
+      @Override
+      protected void doPublish(ExtLogRecord line) {
+        line.copyMdc();
+        lines.add(line);
+      }
+    };
+    Logger logger = Logger.getLogger(DynamoInboundAcceptances.class.getName());
+    logger.addHandler(handler);
+    try {
+      work.run();
+    } finally {
+      logger.removeHandler(handler);
+    }
+    return lines;
   }
 
   private static TransactionCanceledException canceledAt(int refused) {
