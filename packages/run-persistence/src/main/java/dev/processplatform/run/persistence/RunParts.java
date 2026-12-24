@@ -22,6 +22,7 @@ import dev.processplatform.run.core.domain.model.Intervention;
 import dev.processplatform.run.core.domain.model.Outcome;
 import dev.processplatform.run.core.domain.model.ResolutionKind;
 import dev.processplatform.run.core.domain.model.RunId;
+import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
 import dev.processplatform.run.core.domain.model.TaskForm;
@@ -159,7 +160,27 @@ final class RunParts {
       String reason, String at) {
   }
 
+  /** NOTE: {@code signal} sai do JSON na inscrição em qualquer sinal. */
+  record SignalEntry(String step, String token,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String signal) {
+  }
+
   private RunParts() {
+  }
+
+  static String signals(List<SignalSubscription> subscriptions) {
+    return JsonText.write(subscriptions.stream()
+        .map(one -> new SignalEntry(one.step(), one.token(), one.signal()))
+        .toList());
+  }
+
+  static List<SignalSubscription> signals(String json) {
+    List<SignalSubscription> subscriptions = new ArrayList<>();
+    for (SignalEntry entry : JsonText.read(json, SignalEntry[].class)) {
+      subscriptions.add(new SignalSubscription(entry.step(), entry.token(),
+          entry.signal()));
+    }
+    return subscriptions;
   }
 
   static String activations(List<Activation> activations) {
