@@ -48,7 +48,7 @@ Cada parte é uma sub-issue da [#151](https://github.com/mateusmacedo/process-pl
 
 | #   | Parte                                                                                                          | Issue                                                               | Requisitos | A implementar | Pontos a decidir | Estimativa | Depende de | Estado       |
 | --- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------- | ------------- | ---------------- | ---------- | ---------- | ------------ |
-| 1   | [Mensagens, sinais, erros e escalações: definições e correlação](./13-requisitos/mensagens-sinais-erros.md)    | [#156](https://github.com/mateusmacedo/process-platform/issues/156) | 199        | 199           | 6                | 34         | -          | não iniciada |
+| 1   | [Mensagens, sinais, erros e escalações: definições e correlação](./13-requisitos/mensagens-sinais-erros.md)    | [#156](https://github.com/mateusmacedo/process-platform/issues/156) | 199        | 199           | 6                | 128        | -          | em andamento |
 | 2   | [Eventos de borda de todos os tipos](./13-requisitos/eventos-de-borda.md)                                      | [#157](https://github.com/mateusmacedo/process-platform/issues/157) | 129        | 113           | 9                | 21         | 1          | não iniciada |
 | 3   | [Eventos de início e instanciação do processo](./13-requisitos/inicio-por-evento.md)                           | [#158](https://github.com/mateusmacedo/process-platform/issues/158) | 105        | 90            | 2                | 13         | 1          | não iniciada |
 | 4   | [Eventos intermediários de captura e de lançamento](./13-requisitos/eventos-intermediarios.md)                 | [#159](https://github.com/mateusmacedo/process-platform/issues/159) | 150        | 130           | 7                | 21         | 1          | não iniciada |
@@ -74,11 +74,11 @@ Issues de apoio, também sub-issues da entrega:
 | Issue                                                               | O quê                                                                            | Estimativa | Estado       |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------- | ------------ |
 | [#152](https://github.com/mateusmacedo/process-platform/issues/152) | Reabrir a entrega: este plano, os requisitos por parte e os registros corrigidos | 3          | concluída    |
-| [#153](https://github.com/mateusmacedo/process-platform/issues/153) | Suíte de conformidade BPMN no interpretador: um caso por requisito de execução   | 8          | não iniciada |
-| [#154](https://github.com/mateusmacedo/process-platform/issues/154) | Trava contra escopo não confirmado e milestone duplicada                         | 3          | em andamento |
-| [#155](https://github.com/mateusmacedo/process-platform/issues/155) | Achados do Escoteiro da primeira passagem                                        | 3          | não iniciada |
+| [#153](https://github.com/mateusmacedo/process-platform/issues/153) | Suíte de conformidade BPMN no interpretador: um caso por requisito de execução   | 8          | em andamento |
+| [#154](https://github.com/mateusmacedo/process-platform/issues/154) | Trava contra escopo não confirmado e milestone duplicada                         | 3          | concluída    |
+| [#155](https://github.com/mateusmacedo/process-platform/issues/155) | Achados do Escoteiro da primeira passagem                                        | 3          | em andamento |
 
-**Tamanho e prazo.** As 24 sub-issues somam 446 pontos. O prazo planejado da milestone é 15/01/2027, pelo ritmo da entrega 12 (cinco partes, 60 pontos, de 22/12 a 23/12), e é revisto a cada parte fechada.
+**Tamanho e prazo.** As 24 sub-issues somavam 446 pontos no registro. O primeiro passo da parte 1 mediu 128 pontos onde a estimativa era 34, e o total passou a 540; as outras partes são medidas no primeiro passo de cada uma. O prazo planejado da milestone é 15/01/2027, pelo ritmo da entrega 12 (cinco partes, 60 pontos, de 22/12 a 23/12), e é revisto a cada parte fechada.
 
 ## Como cada parte é feita
 
@@ -107,9 +107,18 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 - [x] 13.10 Registro no GitHub: milestone 23 reaberta, issue da entrega #151 e sub-issues #152 a #175, pelo `issue-create.mjs`.
 - [x] 13.11 Registro no repositório (#152): este plano, `13-requisitos/`, relatório de decisões, índice do programa e ADR 0016.
 - [ ] 13.12 Suíte de conformidade (#153): estrutura, relatório de cobertura e os casos do que a plataforma já atende.
-- [ ] 13.13 Trava contra escopo não confirmado e milestone duplicada (#154).
+- [x] 13.13 Trava contra escopo não confirmado e milestone duplicada (#154).
 - [ ] 13.14 Achados do Escoteiro da primeira passagem (#155).
-- [ ] 13.15 Parte 1 (#156): mensagens, sinais, erros e escalações.
+- [ ] 13.15 Parte 1 (#156): mensagens, sinais, erros e escalações, em nove fatias (128 pontos), uma por vez:
+  - [ ] F1 ([#179](https://github.com/mateusmacedo/process-platform/issues/179), 21 pontos): erros: definição, lançamento, captura e falha de atividade.
+  - [ ] F2 ([#180](https://github.com/mateusmacedo/process-platform/issues/180), 8 pontos): escalações e propagação entre escopos.
+  - [ ] F3 ([#181](https://github.com/mateusmacedo/process-platform/issues/181), 13 pontos): sinais: difusão entre instâncias e entrada externa.
+  - [ ] F4 ([#182](https://github.com/mateusmacedo/process-platform/issues/182), 21 pontos): mensagens: definição, envio, recebimento e dados.
+  - [ ] F5 ([#183](https://github.com/mateusmacedo/process-platform/issues/183), 21 pontos): correlação por chave.
+  - [ ] F6 ([#184](https://github.com/mateusmacedo/process-platform/issues/184), 13 pontos): correlação por contexto e por predicado.
+  - [ ] F7 ([#185](https://github.com/mateusmacedo/process-platform/issues/185), 13 pontos): Interface e Operation.
+  - [ ] F8 ([#186](https://github.com/mateusmacedo/process-platform/issues/186), 13 pontos): WSDL e EndPoint.
+  - [ ] F9 ([#187](https://github.com/mateusmacedo/process-platform/issues/187), 5 pontos): colaboração definicional: chaves e mensagens nos fluxos de mensagem.
 - [ ] 13.16 Parte 2 (#157): eventos de borda.
 - [ ] 13.17 Parte 3 (#158): eventos de início e instanciação.
 - [ ] 13.18 Parte 4 (#159): eventos intermediários.
@@ -156,6 +165,7 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 
 - 24/12/2026: a entrega foi reaberta pelo mantenedor: a primeira passagem ficou só na notação visual. Levantamento refeito do zero, com tudo conferido por script: mapa da plataforma (354 combinações), requisitos da especificação BPMN 2.0 (3.055) e matriz (368 atendidos, 778 parciais e 1.909 ausentes). Milestone 23 reaberta, com prazo planejado em 15/01/2027; issue da entrega #151 e sub-issues #152 a #175. Decisões no [relatório](./13-relatorio-de-decisoes.md), seção "Retomada de 24/12/2026".
 - 24/12/2026: 13.11 concluído: PR #176 na `main` (`ffd4cef94`), com 12 checks verdes e o Sonar em A; issue #152 fechada. Abertas três frentes com arquivos exclusivos: a trava (#154, branch `chore/GH-154-scope-and-milestone-guard`), a suíte de conformidade (#153, branch `test/GH-153-bpmn-conformance-suite`) e o primeiro passo da parte 1 (#156).
+- 24/12/2026: 13.13 concluído: PR #177 na `main` (`5ef9ec906`), issue #154 fechada; a rule `scope-confirmation` e as duas recusas do `issue-create.mjs` valem a partir daqui. Suíte de conformidade no PR #178 (64 casos, compilada; os casos rodam na esteira). Primeiro passo da parte 1 feito: 199 requisitos conferidos de novo, nove fatias (#179 a #187) que somam 128 pontos, contra os 34 estimados; a estimativa das outras partes fica a rever no primeiro passo de cada uma. Achados do Escoteiro (#155) prontos para o PR.
 
 ## Primeira passagem: notação visual (#147 e #149, 24/12/2026)
 
