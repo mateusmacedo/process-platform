@@ -1,12 +1,172 @@
-# 13. Catálogo de nós com notação inspirada em BPMN
+# 13. Catálogo de nós BPMN: paleta completa e executável
 
-Estado: concluída em 24/12/2026 | Issue da entrega: [#147](https://github.com/mateusmacedo/process-platform/issues/147) (milestone `13 Catálogo de nós BPMN`) | Depende de: 02, 12 | Relatório: [13-relatorio-de-decisoes.md](./13-relatorio-de-decisoes.md)
+Estado: em andamento (reaberta em 24/12/2026) | Issue da entrega: [#151](https://github.com/mateusmacedo/process-platform/issues/151) (milestone `13 Catálogo de nós BPMN`) | Depende de: 02, 03, 05, 06, 07, 12 | Relatório: [13-relatorio-de-decisoes.md](./13-relatorio-de-decisoes.md)
 
 ## Objetivo
 
-Quem modela um processo em `/processos` acha e reconhece cada nó pelo símbolo da notação BPMN: na biblioteca de blocos, no seletor aberto numa conexão e no canvas. O resultado é uma **notação visual inspirada em BPMN**, sem compatibilidade com BPMN 2.0 (sem importar nem exportar XML): o grafo do produto continua sendo o contrato, e o interpretador do grafo, a única semântica (ADR 0039).
+Quem modela um processo em `/processos` tem a paleta BPMN completa e funcional: cada elemento do BPMN 2.0 é montado pela tela e executado pelo motor com todos os comportamentos, aspectos e características que a especificação define. Nada fica conceitual e nada é podado.
+
+A primeira passagem desta entrega ([#147](https://github.com/mateusmacedo/process-platform/issues/147) e [#149](https://github.com/mateusmacedo/process-platform/issues/149), 24/12/2026) entregou só a notação visual (símbolo, legenda e busca) sobre os 20 tipos de nó que já existiam. Ela não atende o pedido, e o mantenedor reabriu a entrega no mesmo dia. O código da notação fica na `main` e serve aos elementos novos. O que foi feito naquela passagem está no fim deste arquivo.
+
+## O que o mantenedor definiu (24/12/2026)
+
+- O propósito é "toda a paleta de node BPMN funcionais e totalmente utilizáveis com os comportamentos que o BPMN dá pra cada um deles".
+- Todos os elementos entregam 100% do funcionamento, do painel ao motor: cada comportamento, aspecto e característica é utilizável, funcional e executável. Vale também para o que a especificação chama de não operacional.
+- Nada é deduzido, suposto ou pressuposto: tudo é confirmado e conferido, com confiança acima de 98%, e nada começa sem todas as informações.
+- Uma milestone para o recurso inteiro, com a issue da entrega e uma issue por parte.
+- Sem etapas de agentes conferindo e revisando: as checagens e a esteira do projeto acusam o erro.
+- Três extras entram na entrega: a trava contra escopo não confirmado ([#154](https://github.com/mateusmacedo/process-platform/issues/154)), a suíte de conformidade BPMN ([#153](https://github.com/mateusmacedo/process-platform/issues/153)) e os achados do Escoteiro da primeira passagem ([#155](https://github.com/mateusmacedo/process-platform/issues/155)).
 
 ## Estado atual (com evidência)
+
+O levantamento de 24/12/2026 tem três bases, todas com citação conferida por script (arquivo, linha e trecho):
+
+| Base                        | O que é                                                                                                                                     | Tamanho                                                    | Citações que não batem |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ---------------------- |
+| Mapa da plataforma          | O que o catálogo, a validação, o interpretador, o worker, os serviços e o painel modelam e executam, por elemento do metamodelo do BPMN 2.0 | 354 combinações, 3.163 citações de código                  | 0                      |
+| Requisitos da especificação | Cada elemento, atributo, regra, semântica de execução e marcador dos capítulos 2, 7, 8, 9, 10, 11 e 13                                      | 3.055 requisitos e 438 respostas, 10.376 citações do texto | 0                      |
+| Matriz                      | Cada requisito contra a plataforma: estado, o que falta, camadas e parte de trabalho                                                        | 3.055 linhas, 8.948 citações de código                     | 0                      |
+
+Resultado da matriz: **368 requisitos atendidos, 778 parciais e 1.909 ausentes**. Cada requisito aparece em exatamente uma lista de [`13-requisitos/`](./13-requisitos/README.md).
+
+Fontes do lado BPMN:
+
+- Especificação "Business Process Model and Notation (BPMN), Version 2.0", documento OMG formal/2011-01-03, de janeiro de 2011, 538 páginas, obtida de espelho público e identificada pela folha de rosto. O site da OMG recusa o download automático (HTTP 403), e a 2.0.2 (formal/2013-12-09) não foi obtida: as diferenças entre as duas não foram conferidas.
+- Metamodelo `bpmn.json` do `bpmn-io/bpmn-moddle` (licença MIT, commit `7b5ec9cf2`), para os tipos, os atributos e as enumerações.
+
+O que o mapa provou sobre a plataforma de hoje:
+
+- O catálogo tem 20 tipos de nó (`NodeKind`). Das 354 combinações do metamodelo, 48 executam, 72 são parciais e 234 não existem.
+- O Início oferece na tela os gatilhos "Por mensagem" e "Por agendamento", que a validação confere e que nunca iniciam uma execução.
+- O evento de exceção preso a uma atividade só é acionado pela decisão de uma pessoa na tarefa: o prazo desenhado nunca vence sozinho, e a falha de atividade automática abre intervenção.
+- A condição de um caminho mora no ramo do nó, e não na ligação; a ligação não tem condição nem fluxo padrão.
+- Não existem colaboração, pool, participante, fluxo de mensagem, conversação nem coreografia: o documento do editor só tem versão, raias e grafo.
+
+## Partes
+
+Cada parte é uma sub-issue da [#151](https://github.com/mateusmacedo/process-platform/issues/151), com worktree, branch e PR próprios, na ordem das dependências. "A implementar" soma os requisitos ausentes e os parciais; "Pontos a decidir" são os trechos em que o próprio texto da especificação se contradiz ou é ambíguo.
+
+| #   | Parte                                                                                                          | Issue                                                               | Requisitos | A implementar | Pontos a decidir | Estimativa | Depende de | Estado       |
+| --- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------- | ------------- | ---------------- | ---------- | ---------- | ------------ |
+| 1   | [Mensagens, sinais, erros e escalações: definições e correlação](./13-requisitos/mensagens-sinais-erros.md)    | [#156](https://github.com/mateusmacedo/process-platform/issues/156) | 199        | 199           | 6                | 34         | -          | não iniciada |
+| 2   | [Eventos de borda de todos os tipos](./13-requisitos/eventos-de-borda.md)                                      | [#157](https://github.com/mateusmacedo/process-platform/issues/157) | 129        | 113           | 9                | 21         | 1          | não iniciada |
+| 3   | [Eventos de início e instanciação do processo](./13-requisitos/inicio-por-evento.md)                           | [#158](https://github.com/mateusmacedo/process-platform/issues/158) | 105        | 90            | 2                | 13         | 1          | não iniciada |
+| 4   | [Eventos intermediários de captura e de lançamento](./13-requisitos/eventos-intermediarios.md)                 | [#159](https://github.com/mateusmacedo/process-platform/issues/159) | 150        | 130           | 7                | 21         | 1          | não iniciada |
+| 5   | [Eventos de fim e término da instância](./13-requisitos/eventos-de-fim.md)                                     | [#160](https://github.com/mateusmacedo/process-platform/issues/160) | 81         | 66            | 2                | 13         | 1, 2       | não iniciada |
+| 6   | [Fluxos de sequência: condicional, padrão e regras de conexão](./13-requisitos/fluxos-de-sequencia.md)         | [#161](https://github.com/mateusmacedo/process-platform/issues/161) | 156        | 88            | 7                | 13         | -          | não iniciada |
+| 7   | [Gateways: exclusivo, inclusivo, paralelo, baseado em eventos e complexo](./13-requisitos/gateways.md)         | [#162](https://github.com/mateusmacedo/process-platform/issues/162) | 188        | 133           | 19               | 21         | 4, 6       | não iniciada |
+| 8   | [Tarefas: serviço, envio, recebimento, usuário, manual, script e regra de negócio](./13-requisitos/tarefas.md) | [#163](https://github.com/mateusmacedo/process-platform/issues/163) | 103        | 77            | 9                | 13         | 1          | não iniciada |
+| 9   | [Recursos e interação humana](./13-requisitos/recursos-e-interacao-humana.md)                                  | [#164](https://github.com/mateusmacedo/process-platform/issues/164) | 72         | 62            | 1                | 13         | 8          | não iniciada |
+| 10  | [Laço padrão e multi-instância em qualquer atividade](./13-requisitos/lacos-e-multi-instancia.md)              | [#165](https://github.com/mateusmacedo/process-platform/issues/165) | 115        | 104           | 11               | 13         | 8          | não iniciada |
+| 11  | [Subprocessos: embutido, de evento e ad hoc](./13-requisitos/subprocessos.md)                                  | [#166](https://github.com/mateusmacedo/process-platform/issues/166) | 144        | 124           | 7                | 21         | 2, 3, 5    | não iniciada |
+| 12  | [Atividade de chamada e tarefas globais](./13-requisitos/chamada-e-globais.md)                                 | [#167](https://github.com/mateusmacedo/process-platform/issues/167) | 63         | 52            | 2                | 8          | 11         | não iniciada |
+| 13  | [Compensação e transação](./13-requisitos/compensacao-e-transacao.md)                                          | [#168](https://github.com/mateusmacedo/process-platform/issues/168) | 159        | 155           | 7                | 21         | 2, 5, 11   | não iniciada |
+| 14  | [Dados: objetos, depósitos, entradas, saídas e associações](./13-requisitos/dados.md)                          | [#169](https://github.com/mateusmacedo/process-platform/issues/169) | 314        | 310           | 36               | 55         | 8          | não iniciada |
+| 15  | [Processo, raias e instâncias](./13-requisitos/processo-raias-instancias.md)                                   | [#170](https://github.com/mateusmacedo/process-platform/issues/170) | 93         | 81            | 10               | 13         | 9          | não iniciada |
+| 16  | [Colaboração: pools, participantes e fluxo de mensagem](./13-requisitos/colaboracao.md)                        | [#171](https://github.com/mateusmacedo/process-platform/issues/171) | 168        | 168           | 3                | 21         | 1, 14      | não iniciada |
+| 17  | [Conversações](./13-requisitos/conversacoes.md)                                                                | [#172](https://github.com/mateusmacedo/process-platform/issues/172) | 90         | 90            | 2                | 13         | 16         | não iniciada |
+| 18  | [Coreografia](./13-requisitos/coreografia.md)                                                                  | [#173](https://github.com/mateusmacedo/process-platform/issues/173) | 381        | 379           | 22               | 55         | 16         | não iniciada |
+| 19  | [Artefatos e notação: anotação, grupo, associação e marcadores](./13-requisitos/artefatos-e-notacao.md)        | [#174](https://github.com/mateusmacedo/process-platform/issues/174) | 263        | 203           | 10               | 34         | -          | não iniciada |
+| 20  | [Conformidade e intercâmbio de diagramas](./13-requisitos/conformidade-e-intercambio.md)                       | [#175](https://github.com/mateusmacedo/process-platform/issues/175) | 82         | 63            | 9                | 13         | 1 a 19     | não iniciada |
+
+Issues de apoio, também sub-issues da entrega:
+
+| Issue                                                               | O quê                                                                            | Estimativa | Estado       |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------- | ------------ |
+| [#152](https://github.com/mateusmacedo/process-platform/issues/152) | Reabrir a entrega: este plano, os requisitos por parte e os registros corrigidos | 3          | em andamento |
+| [#153](https://github.com/mateusmacedo/process-platform/issues/153) | Suíte de conformidade BPMN no interpretador: um caso por requisito de execução   | 8          | não iniciada |
+| [#154](https://github.com/mateusmacedo/process-platform/issues/154) | Trava contra escopo não confirmado e milestone duplicada                         | 3          | não iniciada |
+| [#155](https://github.com/mateusmacedo/process-platform/issues/155) | Achados do Escoteiro da primeira passagem                                        | 3          | não iniciada |
+
+**Tamanho e prazo.** As 24 sub-issues somam 446 pontos. O prazo planejado da milestone é 15/01/2027, pelo ritmo da entrega 12 (cinco partes, 60 pontos, de 22/12 a 23/12), e é revisto a cada parte fechada.
+
+## Como cada parte é feita
+
+1. **Primeiro passo da parte**: conferir de novo, no código da `main`, os requisitos da lista da parte (o código muda entre uma parte e outra), decidir os pontos que a lista marca como "pede decisão" e as perguntas em aberto da parte, com a recomendação registrada no relatório, e dividir a parte em fatias.
+2. **Fatia**: cabe num PR (até 100 commits) e é uma sub-issue da issue da parte, aberta pelo `issue-create.mjs` antes da branch. Cada fatia entrega os elementos dela de ponta a ponta: catálogo e interpretador (`packages/process-graph`), validação e publicação (`process`), execução (`run` e o worker), serviços que o elemento usa, contratos OpenAPI, painel (biblioteca, canvas, propriedades, simulação e diagrama da execução) e e2e.
+3. **Semântica**: comportamento novo vale para as versões publicadas depois, pelo atributo `semantics` da versão ([ADR 0043](../../docs/adr/0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)); as já publicadas continuam como estão.
+4. **Prova**: cada requisito de execução ganha um caso na suíte de conformidade ([#153](https://github.com/mateusmacedo/process-platform/issues/153)), e a linha dele na lista da parte passa a "atendido", com a citação do código.
+5. **Entrada na `main`**: checagens locais da rule `local-ci-first`, PR em rascunho, esteira verde, Sonar em A e merge por rebase. A conferência pela tela no Floci roda no fim da parte, com um processo por elemento.
+
+## Decisões pendentes do mantenedor
+
+Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendação, e registrada no relatório.
+
+| ID     | Pendência                                                                                                                                                                        | Recomendação                                                                                                                                                 | Bloqueia       |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| P13-01 | Importar e exportar XML BPMN. O pedido original excluiu "sem necessidade confirmada"; a seção 2.2.2 da especificação exige a importação de quem declara conformidade de execução | Incluir só a importação, que a conformidade de execução exige                                                                                                | Parte 20       |
+| P13-02 | Conversações e coreografia não têm semântica de execução no capítulo 13, e a conformidade de execução não as exige (seção 2.2.1). O que é "funcionar" para elas                  | Levantar as opções no primeiro passo das partes 17 e 18, a partir das regras de coerência entre a coreografia e os processos dos participantes (capítulo 11) | Partes 17 e 18 |
+| P13-03 | Execução iniciada por evento (mensagem, tempo, sinal, condição) nasce sem uma pessoa mover um cartão. Ela precisa de cartão?                                                     | Levantar as opções no primeiro passo da parte 3; o pedido de início do `run` hoje carrega cartão, quadro e vínculo                                           | Parte 3        |
+| P13-04 | 191 pontos em que o texto da especificação se contradiz ou é ambíguo, listados no fim de cada arquivo de `13-requisitos/`                                                        | Decidir no primeiro passo de cada parte, com as opções e a fonte                                                                                             | Cada parte     |
+| P13-05 | 37 perguntas que o texto não responde e 85 com resposta parcial: [perguntas em aberto](./13-requisitos/perguntas-em-aberto.md)                                                   | Decidir no primeiro passo da parte de cada pergunta                                                                                                          | Cada parte     |
+| P13-06 | A base é a especificação 2.0 (formal/2011-01-03); a 2.0.2 (formal/2013-12-09) não foi obtida                                                                                     | Conferir as diferenças quando o documento estiver disponível e ajustar as listas                                                                             | Nenhuma parte  |
+
+## Passos
+
+- [x] 13.9 Levantamento: mapa da plataforma, requisitos da especificação e matriz, com as citações conferidas por script (24/12/2026).
+- [x] 13.10 Registro no GitHub: milestone 23 reaberta, issue da entrega #151 e sub-issues #152 a #175, pelo `issue-create.mjs`.
+- [ ] 13.11 Registro no repositório (#152): este plano, `13-requisitos/`, relatório de decisões, índice do programa e ADR 0016.
+- [ ] 13.12 Suíte de conformidade (#153): estrutura, relatório de cobertura e os casos do que a plataforma já atende.
+- [ ] 13.13 Trava contra escopo não confirmado e milestone duplicada (#154).
+- [ ] 13.14 Achados do Escoteiro da primeira passagem (#155).
+- [ ] 13.15 Parte 1 (#156): mensagens, sinais, erros e escalações.
+- [ ] 13.16 Parte 2 (#157): eventos de borda.
+- [ ] 13.17 Parte 3 (#158): eventos de início e instanciação.
+- [ ] 13.18 Parte 4 (#159): eventos intermediários.
+- [ ] 13.19 Parte 5 (#160): eventos de fim.
+- [ ] 13.20 Parte 6 (#161): fluxos de sequência.
+- [ ] 13.21 Parte 7 (#162): gateways.
+- [ ] 13.22 Parte 8 (#163): tarefas.
+- [ ] 13.23 Parte 9 (#164): recursos e interação humana.
+- [ ] 13.24 Parte 10 (#165): laço padrão e multi-instância.
+- [ ] 13.25 Parte 11 (#166): subprocessos.
+- [ ] 13.26 Parte 12 (#167): atividade de chamada e tarefas globais.
+- [ ] 13.27 Parte 13 (#168): compensação e transação.
+- [ ] 13.28 Parte 14 (#169): dados.
+- [ ] 13.29 Parte 15 (#170): processo, raias e instâncias.
+- [ ] 13.30 Parte 16 (#171): colaboração.
+- [ ] 13.31 Parte 17 (#172): conversações.
+- [ ] 13.32 Parte 18 (#173): coreografia.
+- [ ] 13.33 Parte 19 (#174): artefatos e notação.
+- [ ] 13.34 Parte 20 (#175): conformidade e intercâmbio.
+- [ ] 13.35 Fechamento: conferência no Floci com um processo por elemento, status update no Project e milestone fechada.
+
+## Riscos
+
+- **Tamanho**: 2.687 requisitos a implementar. A entrega atravessa várias sessões; a retomada é por este plano, pelo "Registro" e pelas listas de `13-requisitos/`.
+- **Versões publicadas**: todo comportamento novo entra por número de semântica novo, para as versões já publicadas não mudarem.
+- **Determinismo do workflow**: o interpretador não lê relógio, aleatório nem faz I/O ([ADR 0039](../../docs/adr/0039-modelagem-simulacao-e-publicacao-de-processos.md)); cada mudança no workflow do Temporal precisa de marcador de versão.
+- **Especificação**: a base é a 2.0, e o texto tem contradições (P13-04) e lacunas (P13-05).
+- **Material do levantamento**: os arquivos com todas as citações (mapa, requisitos e matriz em JSON) ficam fora do git, na pasta `tmp/bpmn-13/` do checkout principal. As listas de `13-requisitos/` guardam o requisito, a seção e a linha do texto, o estado e o que falta.
+
+## Validação
+
+- Por fatia: checagens locais da rule `local-ci-first` e a esteira do PR (testes, build, e2e e Sonar).
+- Por parte: suíte de conformidade com os casos da parte e conferência pela tela no Floci.
+- No fim: um processo por elemento montado, publicado e executado pelo painel no Floci.
+
+## Critérios de aceite
+
+- [ ] As 20 partes estão na `main`, cada uma com a tela entregue junto do backend.
+- [ ] Todo requisito de `13-requisitos/` está em "atendido", com o caso da suíte de conformidade.
+- [ ] Versões de processo já publicadas continuam rodando como estão.
+- [ ] Um processo por elemento foi montado, publicado e executado pelo painel no Floci.
+
+## Registro
+
+- 24/12/2026: a entrega foi reaberta pelo mantenedor: a primeira passagem ficou só na notação visual. Levantamento refeito do zero, com tudo conferido por script: mapa da plataforma (354 combinações), requisitos da especificação BPMN 2.0 (3.055) e matriz (368 atendidos, 778 parciais e 1.909 ausentes). Milestone 23 reaberta, com prazo planejado em 15/01/2027; issue da entrega #151 e sub-issues #152 a #175. Decisões no [relatório](./13-relatorio-de-decisoes.md), seção "Retomada de 24/12/2026".
+
+## Primeira passagem: notação visual (#147 e #149, 24/12/2026)
+
+O que segue é o plano da primeira passagem, como foi escrito e executado. Ela entregou o símbolo, a legenda e a busca, e ficou aquém do pedido.
+
+Cabeçalho da época: Estado: concluída em 24/12/2026 | Issue da entrega: [#147](https://github.com/mateusmacedo/process-platform/issues/147) (milestone `13 Catálogo de nós BPMN`) | Depende de: 02, 12 | Relatório: [13-relatorio-de-decisoes.md](./13-relatorio-de-decisoes.md)
+
+### Objetivo
+
+Quem modela um processo em `/processos` acha e reconhece cada nó pelo símbolo da notação BPMN: na biblioteca de blocos, no seletor aberto numa conexão e no canvas. O resultado é uma **notação visual inspirada em BPMN**, sem compatibilidade com BPMN 2.0 (sem importar nem exportar XML): o grafo do produto continua sendo o contrato, e o interpretador do grafo, a única semântica (ADR 0039).
+
+### Estado atual (com evidência)
 
 O que já funciona e não é refeito:
 
@@ -21,7 +181,7 @@ O que falta:
 - "Aguardar evento" e "Temporizador" são da categoria Eventos e são desenhados como atividade (`nodes/node-types.ts`); as atividades não têm marcador de tipo.
 - O ícone do Início não muda com o gatilho (mensagem, agendamento), e o do Evento de exceção não muda com o gatilho (erro, tempo esgotado) (`nodes/event-node.tsx`).
 
-## Escopo
+### Escopo
 
 **Modelo do editor (`processos/model`, funções puras)**
 
@@ -40,13 +200,13 @@ O que falta:
 
 **Documentação**: ADR 0016 (a decisão da notação) e README do painel.
 
-## Fora de escopo
+### Fora de escopo
 
 - Importar ou exportar XML BPMN 2.0 e conformidade com a especificação.
 - Tipos de nó novos; mudança de semântica, de validação, de simulação ou de publicação; campo novo no grafo.
 - Troca do React Flow; formas puras do BPMN no lugar do bloco (o arranjo supõe o bloco de 180 por 64).
 
-## Passos
+### Passos
 
 - [x] 13.1 Milestone 23, issue #147 pelo `issue-create.mjs`, worktree `GH-147` e branch `feat/GH-147-bpmn-node-catalog`; plano e relatório.
 - [x] 13.2 Modelo: `block-notation.ts`, `block-search.ts` e `text-match.ts`, com testes; `block-symbol.tsx` e o SCSS do símbolo, com testes.
@@ -57,7 +217,7 @@ O que falta:
 - [x] 13.7 Checagens locais da rule `local-ci-first`, PR em rascunho, esteira verde, Sonar em A e merge.
 - [x] 13.8 Conferência final no painel do Floci, com o código na `main`; issue e milestone fechadas, status update no Project e worktree removida.
 
-## Riscos
+### Riscos
 
 - **Medida dos blocos**: o arranjo automático e a exceção presa à borda supõem o bloco de 180 por 64. O símbolo entra dentro do bloco, sem mudar a largura mínima.
 - **Testes que procuram texto no canvas e na biblioteca**: o símbolo é decorativo (`aria-hidden`) e os nomes "Inserir <bloco>" não mudam, para os testes de unidade e o e2e que já existem continuarem valendo.
@@ -65,17 +225,17 @@ O que falta:
 - **Conferência visual**: o painel do Floci só mostra a mudança depois do merge; defeito visual achado ali é corrigido numa rodada só.
 - **Máquina**: disco em 95%, e o painel do Floci roda da worktree `GH-116`; conferir os dois antes do 13.8.
 
-## Validação
+### Validação
 
 - Na máquina, uma vez, antes do push: `pnpm format:check`, as checagens de texto (`check-instructions`, `check-floci-only`, `check-legacy-name`), `pnpm nx sync:check`, `pnpm nx affected -t lint` e `-t typecheck` (rule `local-ci-first`). O painel não tem `typecheck` próprio: os tipos dele são conferidos pelo `next build` da esteira.
 - No GitHub, desde o PR em rascunho: testes, build, e2e no Chromium e análise do Sonar.
 - No Floci, uma vez, no fim: a tela `/processos` no navegador.
 
-## Critérios de aceite
+### Critérios de aceite
 
 Os da issue [#147](https://github.com/mateusmacedo/process-platform/issues/147).
 
-## Registro
+### Registro da primeira passagem
 
 - 24/12/2026: plano criado e 13.1 concluído. Milestone 23 (`13 Catálogo de nós BPMN`, prazo 25/12), issue #147 (`In Progress`, P1, estimativa 5) e worktree `.claude/worktrees/GH-147`, criada da `main` remota (`16795311e`), com as dependências instaladas.
 - 24/12/2026: 13.2 a 13.5 concluídos por quatro agentes com listas exclusivas de arquivos (fundação; biblioteca e seletor; nós; e2e e documentação). Validação: os specs do Vitest ligados a cada parte, todos passando; nada de suíte inteira, build ou e2e na máquina.

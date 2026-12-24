@@ -276,3 +276,172 @@ Origem: verificador independente das correções, lido às 04:13. Os sete itens 
 - **Causa**: o registro foi enviado só com a formatação conferida, sem as três checagens de texto que a rule `local-ci-first` manda rodar antes de todo push.
 - **Opções**: 1) pôr o arquivo na lista de exceções da checagem: exceção nova é decisão do mantenedor, e o caminho não acrescenta nada ao registro; 2) tirar o caminho do texto. **Escolhida**: 2, com `check-instructions`, `check-floci-only`, `check-legacy-name` e `format:check` rodados antes do novo push.
 - **Fonte**: registro do job `Format` (execução 51541811835); `node tools/ai/check-legacy-name.mjs` na worktree.
+
+## Retomada de 24/12/2026
+
+A primeira passagem da entrega ficou só na notação visual. Às 09:32 o mantenedor apontou que o pedido era a paleta BPMN completa e funcional, e a entrega foi reaberta. As decisões abaixo foram registradas num rascunho fora do repositório, com a hora de cada uma, enquanto não existiam a issue e a branch desta parte (#152), e transcritas aqui na primeira gravação.
+
+### Decididas pelo mantenedor na retomada
+
+| Quando      | Questão                              | Escolha                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 24/12 09:32 | Propósito do pedido                  | "toda a paleta de node BPMN funcionais e totalmente utilizáveis com os comportamentos que o BPMN dá pra cada um deles". A entrega que ficou só na notação visual não atende                                                                                                                                                                                                                                                                                                                                                                |
+| 24/12 09:39 | Registro                             | Criar as issues e as milestones, e não repetir o "1:1"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 24/12 09:44 | Conferência por agentes              | Sem etapas de agentes conferindo e revisando: as ferramentas e os verificadores do projeto acusam o erro. O modo Ultracode é para implementar                                                                                                                                                                                                                                                                                                                                                                                              |
+| 24/12 09:48 | Milestone                            | "Milestone agrupa um conjunto de issues": não uma milestone por issue nem por família                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 24/12 09:50 | Instruções                           | Parar tudo e ler todas as instruções de trabalho do projeto                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| 24/12 09:51 | Recomeço                             | Descartar o que foi feito na retomada e começar tudo de novo                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| 24/12 09:54 | Rigor                                | Nada deduzido, suposto ou pressuposto; tudo confirmado e conferido; só vale confiança acima de 98%                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| 24/12 09:58 | Fontes                               | Buscar em outras fontes a informação negada; nunca iniciar nada sem todas as informações necessárias                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 24/12 10:00 | Código da entrega 13 na `main`       | Manter (símbolo, legenda e busca), para não gastar mais recursos removendo                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 24/12 10:05 | Extras, como compensação pelos erros | "TUDO": os três oferecidos entram na entrega. 1) Trava contra a repetição: rule do projeto e checagem no script de issue (escopo confirmado elemento a elemento antes do plano; nenhuma entrega abre segunda milestone). 2) Suíte de conformidade BPMN: um processo de teste por elemento da especificação, rodando no interpretador a cada PR. 3) Os três achados do Escoteiro da entrega 13: arranjo automático com a largura real dos blocos, normalização de texto duplicada, âncora e frase erradas no README do painel e no ADR 0016 |
+| 24/12 10:11 | Escopo                               | "TODOS OS ELEMENTOS DEVEM ENTREGAR 100% DO SEU FUNCIONAMENTO, DO FRONT AO BACK, NADA DEVE SER SUPRIMIDO OU PODADO, IMPLEMENTAR TUDO O QUE FOR NECESSARIO PARA QUE CADA COMPORTAMENTO, ASPECTO E CARACTERISTICA DOS ELEMENTOS BMPN SEJA UTILIZAVEIS, FUNCIONAIS E EXECUTAVEIS, NADA DEVE SER CONCEITUAL, TUDO DEVE FUNCIONAR". Vale também para o que a especificação chama de não operacional (capítulo 13, linhas 19803 a 19828 do texto extraído)                                                                                        |
+| 24/12 11:10 | Até onde levar a entrega             | Meta gravada na sessão: "seguir ate finalizar a entrega todas issues na main adotando os caminhos recomendados registrando tudo como manda a regra do projeto; não deve interromper mais a entrega". O assistente entende, como na entrega 12 (linha de 22/12 22:50 do relatório dela), que commit, push, PR e merge das partes desta entrega estão autorizados; force push só `--force-with-lease` na branch do próprio PR                                                                                                                |
+
+### Escolhidas pelo assistente na retomada
+
+As entradas seguem a ordem em que foram escritas.
+
+#### Retomada (24/12 09:52): descarte do que foi criado na retomada
+
+- **Questão**: o que descartar do que foi feito depois de 09:32.
+- **Opções**: 1) só parar os agentes; 2) remover também a milestone 24 e mandar o levantamento para a lixeira.
+- **Escolhida**: 2. Milestones 24 a 31 removidas (25 a 31 às 09:48, 24 às 09:52), dois workflows parados, levantamento na lixeira com cópia em `/tmp/claude-backups/20261224_095226`.
+- **Por quê**: o mantenedor mandou descartar tudo e recomeçar.
+- **Fonte**: mensagem de 09:51; saída do `gh api` de 09:52.
+
+#### Retomada (24/12 09:55): fonte da lista de elementos do BPMN
+
+- **Questão**: de onde tirar a lista de elementos, sem usar memória.
+- **Opções**: 1) a especificação da OMG (o site devolveu 403 a download automático nas três URLs); 2) o metamodelo `bpmn.json` do `bpmn-io/bpmn-moddle` (MIT, commit `7b5ec9cf2`, namespace `http://www.omg.org/spec/BPMN/20100524/MODEL`); 3) documentação de fornecedor.
+- **Escolhida**: 2, para tipos e atributos.
+- **Por quê**: é o metamodelo da especificação em formato legível por programa, e a contagem sai por script.
+- **Fonte**: `gh api repos/bpmn-io/bpmn-moddle/...` de 09:55.
+
+#### Retomada (24/12 09:55): não contornar o bloqueio do site da OMG
+
+- **Questão**: como obter a especificação com o `omg.org` devolvendo 403.
+- **Opções**: 1) trocar a identificação do cliente ou usar o navegador automatizado no próprio site; 2) procurar outra fonte pública.
+- **Escolhida**: 2.
+- **Por quê**: o bloqueio é do site contra cliente automatizado; o mantenedor mandou buscar em outras fontes (09:58).
+- **Fonte**: retorno do agente de busca (403 nas três URLs); lista pública da ISO fechada; `web.archive.org` recusado pela ferramenta.
+
+#### Retomada (24/12 10:01): fonte da semântica de execução
+
+- **Questão**: qual texto vale para o comportamento de cada elemento.
+- **Opções**: 1) BPMN 2.0.2 (formal/2013-12-09), sem acesso; 2) BPMN 2.0 (formal/2011-01-03, janeiro de 2011, 538 páginas), baixada de espelho público e identificada pela folha de rosto; 3) documentação de motores (Camunda, Red Hat).
+- **Escolhida**: 2. Texto extraído em `tmp/bpmn-13/bpmn-spec/bpmn-2.0-formal-2011-01-03.txt`.
+- **Por quê**: é o documento formal da OMG; o capítulo 13 traz a semântica de execução e a lista dos elementos não operacionais (linhas 19796 a 19828 do texto extraído).
+- **Limite**: as diferenças entre a 2.0 e a 2.0.2 não foram conferidas.
+- **Fonte**: `pdfinfo` e as primeiras linhas do texto extraído (10:01).
+
+#### Retomada (24/12 09:57): análise do motor com citação conferida por script
+
+- **Questão**: como chegar a mais de 98% de confiança no que a plataforma executa, sem agentes verificadores.
+- **Opções**: 1) agentes verificadores (vetados às 09:44); 2) cada afirmação com arquivo, linha e trecho, conferidos por script (`tmp/bpmn-13/tools/check_citations.py`).
+- **Escolhida**: 2.
+- **Por quê**: a conferência é mecânica e não consome agente.
+- **Fonte**: workflow `wf_fc523827-0c8`.
+
+#### Retomada (24/12 10:25): extração exaustiva da especificação
+
+- **Questão**: quanto extrair do texto da especificação antes do plano.
+- **Opções**: 1) só o capítulo 13 (semântica de execução); 2) capítulos 2, 7.2 a 7.5, 8.3, 8.4, 9, 10, 11 e 13, linha por linha, em doze faixas.
+- **Escolhida**: 2. Resultado: 3.493 requisitos (539 elementos, 771 atributos, 713 regras, 761 de semântica, 271 de notação e 438 respostas), 10.376 citações, todas conferidas por script.
+- **Por quê**: o mantenedor definiu às 10:11 que cada comportamento, aspecto e característica entra, sem poda, e às 09:58 que nada começa sem todas as informações.
+- **Fonte**: `tmp/bpmn-13/bpmn-spec/req/*.json`; saída do `check_citations.py` de 10:58.
+
+#### Retomada (24/12 10:57): material de trabalho em pasta que sobrevive a reinício
+
+- **Questão**: onde guardar o material levantado, que estava só no scratchpad da sessão (`/tmp`).
+- **Opções**: 1) deixar no scratchpad; 2) copiar para `tmp/bpmn-13/` do repositório, que o git ignora (`.gitignore:5`); 3) pasta fora do repositório.
+- **Escolhida**: 2.
+- **Por quê**: um reinício apaga o `/tmp`; a rule `instruction-scope` pede que o trabalho do projeto fique no projeto.
+- **Fonte**: `git check-ignore -v tmp/bpmn-13/x`.
+
+#### Retomada (24/12 10:58): perguntas que o texto da especificação não responde
+
+- **Questão**: o que fazer com as 37 perguntas sem resposta e as 85 com resposta parcial (de 314).
+- **Opções**: 1) responder de memória; 2) registrar cada uma no plano como decisão pendente do mantenedor, com a recomendação e a parte que ela bloqueia, como o índice do programa faz (P01 a P54).
+- **Escolhida**: 2.
+- **Por quê**: nada pode ser suposto, e o índice do programa manda levar a pendência ao mantenedor, sem decidir sozinho (`plans/backend/README.md`, "Como retomar numa sessão nova", item 8).
+- **Fonte**: `tmp/bpmn-13/consolidado/perguntas-sem-resposta.md`.
+
+#### Retomada (24/12 11:00): matriz de rastreabilidade por requisito
+
+- **Questão**: em que nível cruzar a especificação com a plataforma.
+- **Opções**: 1) por elemento (354 combinações do mapa); 2) por requisito (cada um dos 3.055 requisitos que não são resposta), com status, citação de código, o que falta, camadas e parte de trabalho.
+- **Escolhida**: 2. Workflow `wf_0526995c-d6a`, saída em `tmp/bpmn-13/rtm/*.json`.
+- **Por quê**: é o nível que prova "cada comportamento, aspecto e característica"; a mesma matriz vira o critério de aceite de cada issue e a lista de casos da suíte de conformidade.
+- **Fonte**: definição do mantenedor de 10:11.
+
+#### Retomada (24/12 12:06): resultado da matriz
+
+- **Fato conferido**: 3.055 requisitos cruzados (368 atendidos, 778 parciais, 1.909 ausentes); cada requisito com uma linha; 8.948 citações de código, todas batem; 191 pontos em que o texto da especificação pede decisão.
+- **Fonte**: `tmp/bpmn-13/rtm/*.json`; saída do `check_citations.py` e do `build_parts.py` de 12:06.
+
+#### Retomada (24/12 12:08): registro da entrega no GitHub
+
+- **Questão**: em qual milestone e com quantas issues registrar.
+- **Opções**: 1) milestone nova `14`; 2) reabrir a milestone 23 (`13 Catálogo de nós BPMN`), com a issue da entrega e uma sub-issue por parte; 3) uma milestone por família (apagadas às 09:48).
+- **Escolhida**: 2. Uma milestone para o recurso inteiro, issue da entrega, 20 partes do BPMN e 4 de apoio (registro, suíte de conformidade, trava e achados do Escoteiro), todas como sub-issues.
+- **Por quê**: o trabalho nasceu na entrega 13 e ela não atende o pedido; a correção do mantenedor de 22/12 22:50 é "uma só para o recurso inteiro, e não uma por issue"; o modelo é o da entrega 12 (`plans/backend/README.md:112`).
+- **Fonte**: `plans/backend/12-relatorio-de-decisoes.md:19`; mensagens do mantenedor de 09:39, 09:48 e 10:00.
+
+#### Retomada (24/12 12:08): ordem das partes
+
+- **Questão**: em que ordem implementar as 20 partes.
+- **Opções**: 1) pela quantidade de requisitos; 2) pela dependência: definições de mensagem, sinal, erro e escalação antes dos eventos que as usam; eventos de borda, de início, intermediários e de fim; fluxos e gateways; tarefas, recursos, laços; subprocessos, chamada, compensação e transação; dados; processo e raias; colaboração, conversações e coreografia; notação; conformidade e intercâmbio.
+- **Escolhida**: 2.
+- **Por quê**: os pré-requisitos do motor apontados no mapa (definição de evento no nó, assinatura de borda, instanciação por evento, propagação por escopo) servem a várias partes.
+- **Fonte**: campo `prerequisites` de `tmp/bpmn-13/analise/*.json`.
+
+#### Retomada (24/12 12:08): prazo, prioridade e estimativa
+
+- **Questão**: os campos que a issue exige.
+- **Opções**: 1) estimativa 13 em tudo; 2) estimativa pela quantidade de requisitos a implementar de cada parte (até 60: 8; até 110: 13; até 170: 21; até 260: 34; acima: 55), prioridade P1 nas partes e P0 no registro, prazo planejado da milestone em 15/01/2027.
+- **Escolhida**: 2.
+- **Por quê**: a estimativa segue o tamanho medido; o prazo usa o ritmo da entrega 12 (cinco partes, 60 pontos, de 22/12 a 23/12) e é revisto a cada parte fechada, como manda a rule `github-tracking`.
+- **Fonte**: `tmp/bpmn-13/consolidado/partes.json`; milestone 17 fechada com prazo 23/12.
+
+#### Retomada (24/12 12:08): importar e exportar XML
+
+- **Questão**: a parte de conformidade e intercâmbio inclui importar e exportar XML BPMN?
+- **Opções**: 1) incluir agora; 2) deixar como decisão pendente do mantenedor, a decidir quando a parte chegar, com a recomendação de incluir só o que a conformidade de execução exige (importação).
+- **Escolhida**: 2.
+- **Por quê**: o pedido original excluiu importar e exportar "sem necessidade confirmada"; a definição de 10:11 fala dos elementos e dos comportamentos deles, e intercâmbio é capacidade da ferramenta. A parte é a última, então a pendência não bloqueia nada.
+- **Fonte**: pedido de 24/12 03:12; seção 2.2.2 da especificação (linhas 1679 a 1682 do texto extraído).
+
+#### Retomada (24/12 09:35): primeira tentativa, desfeita
+
+Escolhas erradas, corrigidas pelo mantenedor no mesmo dia. Ficam como registro do que foi feito.
+
+- **O que foi feito**: às 09:35, um levantamento com verificador adversarial por família e um agente de síntese; às 09:46, oito milestones (24 a 31), uma por família do BPMN.
+- **Correções do mantenedor**: sem agentes conferindo e revisando (09:44); milestone agrupa um conjunto de issues (09:48); parar e ler todas as instruções (09:50); descartar e recomeçar (09:51).
+- **O que foi desfeito**: os verificadores foram parados às 09:46; as milestones 25 a 31 foram apagadas às 09:48 e a 24 às 09:52; o levantamento foi para a lixeira.
+- **Causa**: o assistente não tinha relido o relatório da entrega 12, onde a mesma correção das milestones está registrada (linha de 22/12 22:50).
+- **Fonte**: mensagens do mantenedor; saídas do `gh api` de 09:46, 09:48 e 09:52.
+
+#### Retomada (24/12 12:12): issue criada sem terminar o passo do Project
+
+- **Questão**: a #154 foi criada pelo `issue-create.mjs`, que parou com "Content already exists in this project" (a automação que traz sub-issues para o Project chegou antes do script).
+- **Opções**: 1) recriar a issue; 2) completar os campos que faltaram (`Priority` e `Estimate`) pelo `gh project item-edit` e seguir com as demais pelo script.
+- **Escolhida**: 2. As outras 21 sub-issues passaram pelo script sem o erro.
+- **Por quê**: a issue já tinha tipo, áreas, milestone, responsável e issue mãe; recriar duplicaria o registro.
+- **Fonte**: saída do script (12:11); conferência de 12:15 (25 itens no Project, nenhum sem prioridade, estimativa ou status; 24 sub-issues da #151; soma das estimativas 446).
+
+#### Retomada (24/12 12:20): forma do registro no repositório
+
+- **Questão**: como guardar no repositório o plano, os requisitos e o material do levantamento.
+- **Opções**: 1) plano novo, apagando o da primeira passagem; 2) reescrever o topo do plano 13 e manter o texto da primeira passagem no fim do arquivo; requisitos em listas por parte (`13-requisitos/`), e não em tabelas; os JSON com todas as citações fora do git, em `tmp/bpmn-13/`.
+- **Escolhida**: 2.
+- **Por quê**: a rule de edições conservadoras manda mover o conteúdo, e não remover seção; o Biome alinha as colunas de tabela Markdown, o que multiplicaria o tamanho de 3.055 linhas; os JSON somam 8 MB e não são texto para revisão.
+- **Fonte**: `plans/backend/13-requisitos/README.md`; `du` de `tmp/bpmn-13` (12:06).
+
+#### Retomada (24/12 12:20): texto do ADR 0016
+
+- **Questão**: o ADR diz que "a notação é só visual, sem compatibilidade com BPMN 2.0".
+- **Opções**: 1) deixar até os elementos novos existirem; 2) trocar pela decisão que continua valendo: a notação é a camada visual dos tipos do catálogo, e o editor não importa nem exporta XML.
+- **Escolhida**: 2.
+- **Por quê**: a frase antiga registra como decisão a leitura que o mantenedor recusou; a nova não descreve nada que ainda não existe (regra "roadmap não é realidade" do `AGENTS.md`).
+- **Fonte**: `docs/adr/0016-react-flow-no-editor-de-processos.md`, linha 20.
