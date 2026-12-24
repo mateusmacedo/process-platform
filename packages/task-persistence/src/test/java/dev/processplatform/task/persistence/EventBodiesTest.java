@@ -24,6 +24,7 @@ import dev.processplatform.task.core.domain.model.TaskFact.TaskClosed;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskDecided;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskExpired;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskOpened;
+import dev.processplatform.task.core.domain.model.TaskFact.TaskPrioritized;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskReleased;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskReopened;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskSuperseded;
@@ -180,5 +181,11 @@ class EventBodiesTest {
   void writesTheKeyOfTheNewAssignee() throws JsonProcessingException {
     assertBody("{'taskId':'r-1.token-1','assignee':'ROLE#role-buyers'}",
         new TaskAssigned(BY_ANA, "ROLE#role-buyers"));
+  }
+
+  @Test
+  void writesTheNewPriority() throws JsonProcessingException {
+    assertBody("{'taskId':'r-1.token-1','priority':0}",
+        new TaskPrioritized(BY_ANA, 0));
   }
 }
