@@ -12,7 +12,7 @@ Fica no repositório por definição do mantenedor (24/12/2026): material de tra
 | `requisitos/`                | Cada elemento, atributo, regra, semântica de execução, marcador e resposta, extraídos da especificação em doze faixas, com citação do texto                                                                  | 3.493     |
 | `matriz/`                    | Cada requisito contra a plataforma: estado, o que falta, camadas, parte de trabalho e citações de código                                                                                                     | 3.055     |
 | `especificacao-secoes.jsonl` | Índice das seções da especificação, com a faixa de linhas de cada uma no texto extraído                                                                                                                      | 236       |
-| `retornos/`                  | Relatórios dos agentes que fizeram o levantamento e as primeiras implementações, com as decisões de cada um                                                                                                  | 11        |
+| `retornos/`                  | Relatórios dos agentes que fizeram o levantamento e as primeiras implementações, com as decisões de cada um                                                                                                  | -         |
 | `tools/check_citations.py`   | Confere por programa cada citação contra o arquivo citado                                                                                                                                                    | -         |
 
 Os arquivos `.jsonl` têm um registro JSON por linha. Os caminhos de código são relativos à raiz do repositório.
