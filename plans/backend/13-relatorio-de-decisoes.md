@@ -445,3 +445,55 @@ Escolhas erradas, corrigidas pelo mantenedor no mesmo dia. Ficam como registro d
 - **Escolhida**: 2.
 - **Por quê**: a frase antiga registra como decisão a leitura que o mantenedor recusou; a nova não descreve nada que ainda não existe (regra "roadmap não é realidade" do `AGENTS.md`).
 - **Fonte**: `docs/adr/0016-react-flow-no-editor-de-processos.md`, linha 20.
+
+#### Retomada (24/12 12:30): três frentes em paralelo depois do registro
+
+- **Questão**: o que fazer enquanto a esteira do PR #176 roda.
+- **Opções**: 1) esperar o merge; 2) abrir três frentes com arquivos exclusivos: a trava (#154), a suíte de conformidade (#153) e o primeiro passo da parte 1 (#156), que é só leitura; a #155 espera o merge do #176, porque mexe no ADR 0016, que o #176 também altera.
+- **Escolhida**: 2.
+- **Por quê**: a rule `agent-orchestration` permite até 3 agentes com listas exclusivas, e a `local-ci-first` manda o código primeiro.
+- **Fonte**: `.agents/rules/agent-orchestration.md`; `git worktree list` de 12:28.
+
+#### Retomada (24/12 12:30): o que a trava do `issue-create.mjs` recusa (#154)
+
+- **Questão**: que regra mecânica impede a repetição das milestones a mais.
+- **Opções**: 1) recusar só milestone com o mesmo número de entrega e título diferente; 2) recusar a sub-issue cuja milestone difere da milestone da issue mãe, e recusar issue numa milestone de entrega (`NN Nome`) enquanto outra milestone de entrega tem issue aberta.
+- **Escolhida**: 2.
+- **Por quê**: nos dois casos (22/12, milestones 17 a 21; 24/12, milestones 24 a 31) as milestones a mais tinham números diferentes, e a opção 1 não as pegaria; a regra do programa é uma entrega por vez (`plans/backend/README.md`, "Regras que valem para todo o programa").
+- **Fonte**: `plans/backend/12-relatorio-de-decisoes.md:19`; `gh api` de 09:46.
+
+#### Retomada (24/12 12:30): forma da suíte de conformidade (#153)
+
+- **Questão**: onde ficam o índice dos requisitos e os casos.
+- **Opções**: 1) índice em JSON e casos em JSON, com biblioteca de leitura; 2) índice em TSV nos recursos de teste da `process-graph` (761 requisitos de semântica, com seção e linha da especificação) e casos escritos em Java com os montadores de teste que o pacote já tem.
+- **Escolhida**: 2.
+- **Por quê**: a `process-graph` é Java puro, sem dependência (`packages/process-graph/build.gradle`), e dependência nova pede regenerar os locks; o código de teste cita a especificação, e não o plano.
+- **Fonte**: `packages/process-graph/build.gradle`, linhas 9 a 18; `tmp/bpmn-13/consolidado/semantica-atendida.json` (64 requisitos de semântica já atendidos).
+
+#### Retomada (24/12 12:30): merge da parte de registro (#152)
+
+- **Fato conferido**: PR #176 com 12 checks verdes no último commit, inclusive `Análise` (Sonar) e `E2E`; marcado como pronto e mesclado por rebase às 12:29 (`ffd4cef94`); issue #152 fechada pelo `Closes`, com `Start date` e `Target date` em 24/12.
+- **Fonte**: `gh pr checks 176` (12:29); `gh pr view 176` (MERGED).
+
+#### Retomada (24/12 12:36): ajustes na trava pedidos pelo retorno do agente (#154)
+
+- **Questão**: o agente da trava deixou dois pontos para decisão: a rule `github-tracking` manda ligar entregas por "bloqueada por", o que supõe issues de entregas futuras abertas, e a recusa nova as impede; e a rule nova não dizia que uma meta geral não confirma o escopo.
+- **Opções**: 1) deixar os dois como estão; 2) dizer na `github-tracking` que a issue de uma entrega futura nasce quando a entrega em andamento não tem mais issue aberta, e acrescentar à `scope-confirmation` que a meta geral vale para as escolhas do caminho, e não para o escopo.
+- **Escolhida**: 2, que é a recomendação do agente nos dois pontos.
+- **Por quê**: "uma entrega por vez" é regra do programa; e a meta geral de 24/12 03:15 foi o que deixou a notação visual passar sem confirmação.
+- **Fonte**: retorno do agente da trava (decisões 1 a 12 e os dois pontos para o mantenedor); `.agents/rules/scope-confirmation.md`; `.agents/rules/github-tracking.md`.
+
+#### Retomada (24/12 12:36): decisões do agente da trava (#154)
+
+- Onde mora a regra: no `issue-create.mjs`, e não no `tracking.mjs`, porque há um consumidor só. A contagem de issues abertas entra na consulta `creation` do `gh.mjs`, numa requisição só.
+- Só as milestones abertas contam; a mãe sem milestone é recusada; as duas recusas aparecem juntas quando valem as duas; a mensagem manda usar a entrega aberta com `--parent`.
+- Testes: 21 no `issue-create.spec.mjs` e 14 no `gh.spec.mjs` passaram; o `--dry-run` contra o GitHub aceitou a milestone 13 com e sem `--parent 151`, aceitou `Escoteiros` e recusou `Escoteiros` com `--parent 151`.
+- **Não testado**: a recusa de "outra entrega aberta" contra o GitHub real (hoje só a 13 tem issue aberta), coberta por teste com `gh` falso.
+- **O que a trava não cobre**: a criação da milestone em si, a parte posta em milestone sem número e sem `--parent`, a troca de milestone depois da criação e a issue criada pela interface.
+- **Fonte**: retorno do agente, com a tabela das 12 decisões.
+
+#### Retomada (24/12 12:36): commit que falhou fora da trava de validação
+
+- **Fato**: o primeiro commit da worktree da #154 rodou fora da trava; o commitlint monta o grafo do Nx (que chama o Gradle) e falhou depois de 201 s, e os arquivos já preparados entraram no commit seguinte, com a mensagem errada.
+- **Correção**: os dois commits locais foram desfeitos (`git reset --soft`), sem nada enviado, e refeitos na ordem certa; o primeiro commit de worktree nova passa a rodar pela trava e pelo `heavy-run`, como a rule `agent-orchestration` manda.
+- **Fonte**: saída do commit de 12:33 e de 12:36.

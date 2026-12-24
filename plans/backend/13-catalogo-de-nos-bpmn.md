@@ -73,9 +73,9 @@ Issues de apoio, também sub-issues da entrega:
 
 | Issue                                                               | O quê                                                                            | Estimativa | Estado       |
 | ------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---------- | ------------ |
-| [#152](https://github.com/mateusmacedo/process-platform/issues/152) | Reabrir a entrega: este plano, os requisitos por parte e os registros corrigidos | 3          | em andamento |
+| [#152](https://github.com/mateusmacedo/process-platform/issues/152) | Reabrir a entrega: este plano, os requisitos por parte e os registros corrigidos | 3          | concluída    |
 | [#153](https://github.com/mateusmacedo/process-platform/issues/153) | Suíte de conformidade BPMN no interpretador: um caso por requisito de execução   | 8          | não iniciada |
-| [#154](https://github.com/mateusmacedo/process-platform/issues/154) | Trava contra escopo não confirmado e milestone duplicada                         | 3          | não iniciada |
+| [#154](https://github.com/mateusmacedo/process-platform/issues/154) | Trava contra escopo não confirmado e milestone duplicada                         | 3          | em andamento |
 | [#155](https://github.com/mateusmacedo/process-platform/issues/155) | Achados do Escoteiro da primeira passagem                                        | 3          | não iniciada |
 
 **Tamanho e prazo.** As 24 sub-issues somam 446 pontos. O prazo planejado da milestone é 15/01/2027, pelo ritmo da entrega 12 (cinco partes, 60 pontos, de 22/12 a 23/12), e é revisto a cada parte fechada.
@@ -105,7 +105,7 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 
 - [x] 13.9 Levantamento: mapa da plataforma, requisitos da especificação e matriz, com as citações conferidas por script (24/12/2026).
 - [x] 13.10 Registro no GitHub: milestone 23 reaberta, issue da entrega #151 e sub-issues #152 a #175, pelo `issue-create.mjs`.
-- [ ] 13.11 Registro no repositório (#152): este plano, `13-requisitos/`, relatório de decisões, índice do programa e ADR 0016.
+- [x] 13.11 Registro no repositório (#152): este plano, `13-requisitos/`, relatório de decisões, índice do programa e ADR 0016.
 - [ ] 13.12 Suíte de conformidade (#153): estrutura, relatório de cobertura e os casos do que a plataforma já atende.
 - [ ] 13.13 Trava contra escopo não confirmado e milestone duplicada (#154).
 - [ ] 13.14 Achados do Escoteiro da primeira passagem (#155).
@@ -155,6 +155,7 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 ## Registro
 
 - 24/12/2026: a entrega foi reaberta pelo mantenedor: a primeira passagem ficou só na notação visual. Levantamento refeito do zero, com tudo conferido por script: mapa da plataforma (354 combinações), requisitos da especificação BPMN 2.0 (3.055) e matriz (368 atendidos, 778 parciais e 1.909 ausentes). Milestone 23 reaberta, com prazo planejado em 15/01/2027; issue da entrega #151 e sub-issues #152 a #175. Decisões no [relatório](./13-relatorio-de-decisoes.md), seção "Retomada de 24/12/2026".
+- 24/12/2026: 13.11 concluído: PR #176 na `main` (`ffd4cef94`), com 12 checks verdes e o Sonar em A; issue #152 fechada. Abertas três frentes com arquivos exclusivos: a trava (#154, branch `chore/GH-154-scope-and-milestone-guard`), a suíte de conformidade (#153, branch `test/GH-153-bpmn-conformance-suite`) e o primeiro passo da parte 1 (#156).
 
 ## Primeira passagem: notação visual (#147 e #149, 24/12/2026)
 
