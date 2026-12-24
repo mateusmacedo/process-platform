@@ -21,6 +21,7 @@ var taskRoutePatterns = []string{
 	"POST /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/field-checks",
 	"POST /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/files",
 	"GET /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/files/{fileId}/content",
+	"PUT /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/priority",
 }
 
 // WHY: o teto impede que um pedido grande ocupe a memória da função e fica

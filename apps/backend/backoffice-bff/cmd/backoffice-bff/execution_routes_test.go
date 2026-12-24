@@ -68,6 +68,7 @@ func TestRotasDaExecucaoVaoAoServicoDono(t *testing.T) {
 		{"assumir a tarefa", http.MethodPost, workspace + "/tasks/run-1.act-1/claims", "task"},
 		{"devolver a tarefa", http.MethodDelete, workspace + "/tasks/run-1.act-1/claims/current", "task"},
 		{"reatribuir a tarefa", http.MethodPost, workspace + "/tasks/run-1.act-1/assignments", "task"},
+		{"alterar a prioridade da tarefa", http.MethodPut, workspace + "/tasks/run-1.act-1/priority", "task"},
 	}
 	for _, test := range cases {
 		t.Run(test.label, func(t *testing.T) {
