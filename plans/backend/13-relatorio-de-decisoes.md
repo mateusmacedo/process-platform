@@ -650,7 +650,7 @@ A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões:
   2. As duas sessões gravam no arquivo comum, cada uma incluindo o estado da outra. Perde: quem grava por último pode levar um estado velho da outra.
 - **Escolhida**: 1.
 - **Por quê**: a jarvis conduz a entrega e é ela quem fecha (Floci, status update, milestone); uma sessão nova que comece pela nota dela acha a minha pelo ponteiro.
-- **Fonte**: saída do script (`Wrote handoff to: /home/mateus/work/Projects/estudos/playground/.remember/remember.md`); `.remember/tmp/handoff-path.<sessão>`.
+- **Fonte**: saída do script, que informou a gravação em `.remember/remember.md` do checkout principal; `.remember/tmp/handoff-path.<sessão>`.
 
 #### Friday (24/12 15:52): modelo dos agentes depois da mudança do mantenedor no settings global
 
@@ -743,3 +743,49 @@ Fora da lista do agente, feito pela sessão: os textos de `apps/frontend/backoff
 - **Rodou, um comando por vez**: `spotlessApply` e `testClasses` de `task-core`, `task-persistence`, `task` e `task-consumer`; `pnpm nx build task`, para gerar de novo o OpenAPI do `task`; `gofmt -l`, `go vet` e `go test` do `backoffice-bff`; `pnpm format`; as três checagens de texto; `pnpm nx sync:check`; `pnpm nx affected -t lint`; `pnpm nx affected -t typecheck`; `tsc --noEmit` do painel e do e2e; os testes de unidade do painel ligados a tarefas (16 arquivos, 165 testes) e o da raia (13 testes).
 - **Não rodou na máquina**: os testes Java do `task`, o `build` do painel, o e2e e a análise do Sonar, que ficam para a esteira do PR em rascunho (rule `local-ci-first`); a conferência no Floci e no navegador, que roda uma vez, no fim da entrega.
 - **Pendências anotadas para depois do merge do primeiro pacote da jarvis**: citar a ação "alterar a prioridade" na linha das tarefas humanas de `apps/frontend/backoffice-e2e/AGENTS.md` e pôr `priority` no registro da tarefa do e2e (`support/execution/records.ts`), arquivos que a jarvis altera agora.
+
+#### Friday (24/12 16:20): PR #227 em rascunho e primeiro passo das partes 10 e 14
+
+- **PR**: #227 (`feat(task): [GH-224] add the task instance attributes and the bpmn lane shape`), em rascunho, com `Closes #224` e `Closes #225`, 12 commits, aberto pelo `pr-create.mjs`.
+- **Questão**: o que fazer enquanto a esteira roda.
+- **Opções**:
+  1. O primeiro passo (só leitura) das partes 10 (#165, laço e multi-instância) e 14 (#169, dados), que dependem da parte 8 e estavam sem dono. Ganha: as fatias seguintes já saem medidas. Perde: quatro agentes de leitura ao mesmo tempo.
+  2. Começar a fatia 9.2. Perde: issue nova só depois de o pacote anterior entrar na `main` (definição de 15:44).
+- **Escolhida**: 1, combinada com a jarvis às 16:10. A parte 14 (314 requisitos) é conferida em três lotes; os agentes vão em Opus com esforço `xhigh`, ditos na chamada.
+- **Por quê**: carga em 5,2 e 5,8 GB disponíveis às 16:20, dentro do limite.
+- **Execução**: workflow `wf_59bd1acb-a30`.
+
+#### Friday (24/12 16:24): check `Format` vermelho no PR #227
+
+- **O que aconteceu**: o passo "Nome do projeto" (`node tools/ai/check-legacy-name.mjs`) recusou `plans/backend/13-relatorio-de-decisoes.md:653`, que citava o caminho absoluto da nota de continuidade, com o nome do template de origem. Eu tinha rodado as três checagens de texto às 16:13, antes de transcrever a seção da friday no relatório (16:17), e não rodei de novo depois da última edição.
+- **Opções**: corrigir e enviar já; ou esperar a esteira terminar, ler todas as falhas e enviar tudo num push só.
+- **Escolhida**: a segunda, como a rule `local-ci-first` manda. A linha foi reescrita sem o caminho absoluto e a checagem passa na máquina.
+- **Para não repetir**: as checagens de texto rodam depois da última edição de documento, logo antes do commit.
+- **Fonte**: `gh api repos/mateusmacedo/process-platform/actions/jobs/159659127767` (passo "Nome do projeto" com `failure`); saída da checagem na máquina.
+
+#### Friday (24/12 16:35): resultado da primeira rodada da esteira do PR #227 e a rodada única de correções
+
+- **Verdes**: `Checks` (testes, build, lint e typecheck dos afetados, com os testes Java do `task`), `PR rules`, `Labels`, CodeQL (ações, Go, Java e TypeScript) e actionlint.
+- **Vermelhos**, lidos por inteiro antes de corrigir:
+  1. `Format`, passo "Nome do projeto": `plans/backend/13-relatorio-de-decisoes.md:653` (entrada de 16:24).
+  2. `Análise` (Sonar): quality gate `OK`, cobertura do código novo em 98,6%, notas em A, e um achado aberto: `typescript:S9027` em `task-inbox-priority.spec.tsx:170` (asserção de presença com `queryByRole`). Corrigido na causa: a asserção usa `getByRole`.
+  3. `E2E`: 1 de 381 falhou, `process-editor.spec.ts:296` ("a raia fecha nas quatro bordas, em linha simples e cantos retos"). As bordas e os cantos passaram; falhou o trecho que espera a raia caber no canvas depois de três cliques em "Diminuir o zoom", conta que o agente da raia tinha feito no papel e avisado no retorno.
+- **Questão (E2E)**: como corrigir.
+- **Opções**:
+  1. Achar a causa com os números reais e trocar a espera por uma prova que não dependa do tamanho da janela do runner, sem enfraquecer o requisito 04:04-158 (a raia é um retângulo fechado, com fim). Ganha: a prova passa a sair da fórmula do componente. Perde: mais um agente.
+  2. Ajustar o número de cliques de zoom. Perde: outra conta no papel, que pode falhar de novo.
+  3. Tirar o trecho. Perde: deixa de provar no navegador que a forma tem fim.
+- **Escolhida**: 1, com um agente em Opus `xhigh`, de arquivos exclusivos (o spec e o apoio do editor no e2e; o componente só se o defeito for dele).
+- **Por quê**: achado se corrige na causa (rule `github-tracking`), e teste não muda só para passar.
+- **Fonte**: `gh pr checks 227`; registros dos jobs `159659127758` (E2E) e `159659127018` (Análise); `search_sonar_issues_in_projects` com `pullRequest: 227`.
+
+#### Friday (24/12 16:40): causa e correção do e2e da raia (decisões do agente de correção)
+
+Origem: retorno do agente `correcao-e2e-raia` (Opus, esforço `xhigh`), com as opções de cada decisão.
+
+- **Causa**: o defeito era do teste, e não da raia. O canvas abre centrado no Início, com zoom 1,2 (`process-canvas.tsx:158`), e o "Diminuir o zoom" afasta a partir do centro do canvas: depois de três cliques (zoom 0,694), a borda de baixo da raia fica a cerca de 320 px do centro, e o canvas só tem cerca de 261 px de meia altura. A conta feita no papel supunha o processo inteiro centrado.
+- **Como provar que a forma tem fim**. Opções: mais cliques de zoom (com quatro ainda faltariam cerca de 5 px); "Ajustar à tela" antes dos cliques (continua sendo conta de encaixe na janela); janela mais alta no teste (troca um número de papel por outro); ou a relação entre a caixa da raia e a do Início, na escala lida da tela. Escolhida: a relação geométrica: a distância do topo do Início às bordas de cima e de baixo da raia é comparada com 64 e 480 vezes o zoom. Por quê: é a única que não depende do runner e diz onde a forma acaba; a prova do 04:04-158 fica mais forte.
+- **Referência da borda de baixo**: o topo do Início mais 480 (o processo da base cai no comprimento mínimo). A folga de 64 abaixo do último bloco tem teste de unidade (`lanes-layer.spec.tsx:156`) e não tem prova no navegador.
+- **Tolerância de 2 px da tela**, porque não foi conferido se o Playwright devolve a caixa com fração; as distâncias esperadas são de 77 e 576 px.
+- **Não conferido**: as medidas do canvas no runner (o run não publicou artefatos; a altura vem de capturas locais de 9 e 13/12) e o motivo de o React Flow enquadrar só o Início ao abrir.
+- **Achado fora do escopo** (Escoteiro): o editor abre com parte do processo fora da vista, por causa desse enquadramento; é anterior à fatia. E `process-editor.spec.ts:260` declara um `boxOf` igual ao de `support/box.ts:4`.
