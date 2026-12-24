@@ -357,6 +357,76 @@ public sealed interface InterpreterEffect {
     }
   }
 
+  /** Quem lançou a escalação: o evento do processo ou a filha. */
+  enum EscalationOrigin {
+    EVENT("event"),
+    CHILD("child");
+
+    private final String value;
+
+    EscalationOrigin(String value) {
+      this.value = value;
+    }
+
+    public String value() {
+      return value;
+    }
+  }
+
+  /** A etapa lançou a escalação, ou a recebeu da filha. */
+  record EscalationThrown(String step, String stepName,
+      Optional<String> escalationCode, String escalationName,
+      EscalationOrigin origin) implements InterpreterEffect {
+
+    public EscalationThrown {
+      requireStep(step, stepName);
+      escalationCode = Texts.optional(escalationCode);
+      Texts.require(escalationName, "o nome da escalação");
+      Objects.requireNonNull(origin, "origin");
+    }
+  }
+
+  /**
+   * A exceção da borda da etapa capturou a escalação;
+   * {@code interrupting} diz se a atividade saiu.
+   */
+  record EscalationCaught(String step, String stepName, String exception,
+      String exceptionName, Optional<String> escalationCode,
+      boolean interrupting) implements InterpreterEffect {
+
+    public EscalationCaught {
+      requireStep(step, stepName);
+      requireStep(exception, exceptionName);
+      escalationCode = Texts.optional(escalationCode);
+    }
+  }
+
+  /** A escalação que ninguém capturou; o caminho que a lançou segue. */
+  record EscalationUnresolved(String step, String stepName,
+      Optional<String> escalationCode, String escalationName,
+      EscalationOrigin origin) implements InterpreterEffect {
+
+    public EscalationUnresolved {
+      requireStep(step, stepName);
+      escalationCode = Texts.optional(escalationCode);
+      Texts.require(escalationName, "o nome da escalação");
+      Objects.requireNonNull(origin, "origin");
+    }
+  }
+
+  /**
+   * A escalação sem captura na execução filha, que segue: ela é entregue à
+   * execução que a chamou.
+   */
+  record EscalationPropagated(Optional<String> escalationCode,
+      String escalationName) implements InterpreterEffect {
+
+    public EscalationPropagated {
+      escalationCode = Texts.optional(escalationCode);
+      Texts.require(escalationName, "o nome da escalação");
+    }
+  }
+
   /** Não sobrou ficha: a execução chegou ao fim com o desfecho. */
   record Finished(Outcome outcome) implements InterpreterEffect {
 
