@@ -654,6 +654,145 @@ Onde a pessoa cria e edita cada definição: botão **Definições** na coluna d
 
 Todo campo do formulário de definições usa o `CheckField` para caixa de marcação e texto em PT-BR com rótulos acessíveis, como manda o `AGENTS.md` do painel. A biblioteca de blocos ganha "Lançar evento" e "Receber mensagem" com os símbolos da notação já usada (`FE/model/block-notation.ts`).
 
+### 4.11 Observabilidade
+
+O que cada coisa nova da parte precisa mostrar quando roda: a linha de log, a medida, o rastro e o painel. A seção diz o que **deve existir** ao fim de cada fatia; ela não afirma o que o código já tem.
+
+Fontes: o guia `docs/guides/observabilidade-de-recurso-novo.md` (o checklist por tipo de mudança; ele entra na `main` com o trabalho de observabilidade da outra frente), os ADRs [0051](../../../docs/adr/0051-pilha-local-de-observabilidade.md), [0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md), [0055](../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md) e [0056](../../../docs/adr/0056-traces-no-temporal.md) e, no que eles não cobrem, o código citado. As decisões M1 a M5 estão no [relatório de decisões](../13-relatorio-de-decisoes.md), entrada "Retomada (24/12 17:22)".
+
+#### Regras das linhas e das medidas (valem para as partes 1 a 5)
+
+1. **O núcleo não loga.** `packages/process-graph` e `RC` devolvem o resultado como valor (veredito, contagem), e a linha sai do adaptador: a rota da fila, o workflow, o consumidor.
+2. **O fato já é o registro durável.** O que vira fato aparece na linha do tempo da execução; não se escreve também uma linha de log para dizer que ele foi gravado. A linha é para o que **não** vira fato: o que foi recusado, ignorado, repetido, guardado ou recebido tarde.
+3. **No workflow**, só `Workflow.getLogger` (outro logger repete a linha a cada replay), com `run={}` e `operationId={}` no texto (M4), porque a chave não está no MDC. O valor é o `correlationId` da entrada (`RW/adapters/in/engine/RunInput.java:32`). Nenhum span é aberto dentro do workflow.
+4. **Na rota da fila**, a linha sai dentro de `LogContext.during(message.logFields(), ...)`, porque o caso de uso responde em outra thread. Zero também é resultado: a linha sai do mesmo jeito.
+5. **Nível**: `INFO` para o resultado de uma entrega e para o que chegou e não mudou nada; `WARN` quando alguém precisa olhar; `ERROR` só para o inesperado. Abrir e fechar inscrição, armar e recalcular são passo a passo e não têm linha.
+6. **Medida**: constante nova em `packages/outbox/src/main/java/dev/processplatform/outbox/MetricLines.java`, com nome em PascalCase como as que existem (`MessageAge`, `RunTransitions`). A dimensão é só `Service`; o que distingue um caso do outro vai como propriedade, porque o `MetricLines` não aceita outra dimensão. Nome novo é **proposta**, salvo o que uma decisão já fixou. A medida sai da rota, da atividade ou da gravação do fato, e nunca do código do workflow, em que cada replay a repetiria.
+7. **Prova**: cada linha nova tem teste com `CapturedLog.assertCorrelated` (nível, campos e chaves), e cada medida, com o `MetricLines` recebendo as linhas numa lista. Todo caminho novo do workflow tem história gravada nas **duas** listas de replay, a de `RecordedHistoriesReplayTest` e a de `WorkflowTracingReplayTest`; esquecer a segunda não quebra teste nenhum.
+
+#### O que a parte cria, contra o checklist do guia
+
+| O que a parte cria                                                                                                           | Tipo no checklist                   | Vem sozinho (mecanismo)                                                                                                                                                   | Tem de ser escrito                                                                                                                                                                                                                                        | Onde (fatia)                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Efeitos `ErrorThrown`, `ErrorCaught`, `ErrorUnresolved`                                                                      | efeito do interpretador e fato      | linha do tempo, outbox, registro de mudanças, correlação e `traceparent` (`CommandRecords`, `OutboxItem`); span `RunActivity:` da projeção                                | cada elo do efeito ao fato, na ordem do guia (`EffectView`, emissão no workflow, `EffectTranslation`, `InterpreterEffect`, `ProcessRun`, `RunFact`, `EventBodies`); o texto na linha do tempo, com o nome e o código do erro                              | RW, RC, RP, `apps/frontend/backoffice/src/shared/process/timeline-text.ts` (F1)              |
+| Falha definitiva de atividade que pergunta por captura (`ActivityFailed`)                                                    | workflow                            | `activity_failed` por tentativa no `activity-worker`, com o `code`; span da atividade no trace da execução                                                                | nada além do fato, quando há captura: a falha tratada pelo processo não é aviso; sem captura, a linha do incidente                                                                                                                                        | RW/adapters/in/engine/InterpreterWorkflow.java (F1)                                          |
+| Incidente `unhandled-error`                                                                                                  | incidente                           | fatos `run.incident-*`, lista de incidentes                                                                                                                               | a linha `WARN` com execução, ativação, origem e código; texto da causa na tela                                                                                                                                                                            | InterpreterWorkflow.java, FE/intervencoes (F1)                                               |
+| Resolução `fail` (aplica `effect_uncertain`)                                                                                 | intervenção                         | `request_completed` da rota, fato do pedido, tudo o que o `InboxPoller` registra na entrega                                                                               | a recusa como fato (`run.incident-resolution-rejected.v1`, que já existe para as outras resoluções) e o texto dela                                                                                                                                        | RC, RW (F1)                                                                                  |
+| Efeitos `EscalationThrown`, `EscalationCaught`, `EscalationUnresolved`                                                       | efeito do interpretador e fato      | o mesmo dos efeitos de erro                                                                                                                                               | os elos e o texto; a escalação sem captura fica na linha do tempo (D15), sem linha de log                                                                                                                                                                 | RW, RC, RP, `timeline-text.ts` (F2)                                                          |
+| Escalação que sobe da execução filha para a mãe (sinal de workflow para workflow)                                            | sinal do Temporal                   | span `SignalExternalWorkflow:<sinal>` do lado da filha, no trace das duas; nada do lado da mãe; nenhuma linha, medida, `eventId` ou DLQ                                   | a linha de cada descarte, dos dois lados (tabela seguinte); história nas duas listas de replay e a asserção do span                                                                                                                                       | InterpreterWorkflow.java (F2)                                                                |
+| Efeito `SignalThrown` e mensagem `run.signal-thrown.v1`                                                                      | fato e mensagem no barramento       | item da outbox, span `publish <tipo>` com link, `WARN` e republicação pela varredura (`OutboxPending`), `ERROR` da recusa pelo esquema                                    | esquema com `traceparent` opcional, exemplo `valid/with-traceparent.json`, destino em `message_destinations`, texto do fato e linha no runbook da DLQ                                                                                                     | CT/schemas, CT/examples, TF, `docs/runbooks/reprocessar-dlq-e-falhas-de-lote.md` (F3)        |
+| Comando `run.signal-publication-requested.v1` e entrada `PUBLISH_SIGNAL`                                                     | mensagem e rota HTTP que já existe  | na entrada, `request_completed` e o trace; na mensagem, o mesmo da linha anterior                                                                                         | o mesmo da linha anterior; o código da recusa da carga, com o texto. O `integration` não põe `workspaceId` nem `operationId` nas linhas dele (lacuna 4 do guia)                                                                                           | IC, CT, TF (F3)                                                                              |
+| Rotas `SignalThrownRoute` e `SignalPublicationRequestedRoute`                                                                | consumidor                          | chaves no MDC, `MessageAge` com `messageType`, span `process <tipo>` com link, `WARN` da falha, linha do lote (`InboxPoller`)                                             | a linha do resultado da difusão, com as contagens, e a medida do alcance (M5)                                                                                                                                                                             | RW/adapters/in/queue (F3)                                                                    |
+| Entrega do sinal a cada execução inscrita                                                                                    | sinal do Temporal                   | span `SignalWorkflow:<sinal>` dentro do `process <tipo>`                                                                                                                  | a linha da execução encerrada, com as chaves; as linhas do que o workflow ignora ou recusa                                                                                                                                                                | RW/adapters/out/engine/TemporalExecutionEngine.java, InterpreterWorkflow.java (F3)           |
+| Efeitos `SubscriptionOpened` e `SubscriptionClosed` e o item da inscrição                                                    | efeito do interpretador             | a gravação na transação da projeção                                                                                                                                       | nada: é passo a passo. A espera aparece pela ativação aberta e pelo fato da espera                                                                                                                                                                        | RP (F3, F4)                                                                                  |
+| Rota `POST /v1/workspaces/{workspaceId}/runs/{runId}/messages`                                                               | rota HTTP em serviço Java           | `request_completed`, `requestId`, trace, medidas por rota, `workspaceId` e `runId` no MDC (`RequestCapture` do `run`)                                                     | o `code` `activation_not_waiting` com status 409 e texto no painel; a rota na lista fixa do BFF, com os nomes `{workspaceId}` e `{runId}` (`apps/backend/backoffice-bff/cmd/backoffice-bff/run_routes.go:11`)                                             | RA/in/rest/RunMessagesResource.java, BFF (F4)                                                |
+| Mensagens `run.message-sent.v1`, `run.message-publication-requested.v1` e `run.message-requested.v1`                         | mensagem no barramento              | o mesmo do sinal                                                                                                                                                          | três esquemas com `traceparent`, três exemplos, três destinos e as linhas do runbook                                                                                                                                                                      | CT, TF, runbook (F4)                                                                         |
+| Consumo das três mensagens na `run-inbox`                                                                                    | consumidor                          | o mesmo das rotas do sinal                                                                                                                                                | a linha do resultado da entrega e a medida `MessageDeliveries` (proposta)                                                                                                                                                                                 | RW/adapters/in/queue (F4, F5 e F6)                                                           |
+| Entrega da mensagem por update, com `messageId#activationId`                                                                 | update do Temporal                  | span `UpdateWorkflow:`; `HandleUpdate` é silenciado                                                                                                                       | as linhas da repetição e da recusa; história nas duas listas                                                                                                                                                                                              | InterpreterWorkflow.java (F4)                                                                |
+| Evento de webhook `message.sent`                                                                                             | mensagem no barramento              | no `integration-consumer`, `Inbox message fanned out` com o número de assinaturas e `Delivery attempt finished` com o resultado; estado da entrega na tela de integrações | o tipo no esquema `integration.webhook-event.v1` e um exemplo. O `traceparent` **não** vai no webhook (ADR 0055). A `MessageAge` e a `OutboxPending` não saem dessa aplicação (lacunas 1 e 10)                                                            | IC, CT (F4)                                                                                  |
+| Mensagem guardada pelo prazo (item com TTL)                                                                                  | tabela                              | nada                                                                                                                                                                      | a linha ao guardar, a linha ao entregar a guardada, a do vencimento (ponto em aberto 1) e a medida `MessageRetentionTime` (proposta)                                                                                                                      | RW, RP (F5)                                                                                  |
+| Efeito `CorrelationUpdated` e o recálculo da inscrição                                                                       | efeito do interpretador             | a gravação na transação dos dados                                                                                                                                         | nada no log: a tela mostra a chave da execução; em log, só o **nome** da chave, nunca o valor                                                                                                                                                             | RW, FE/viewer (F5 e F6)                                                                      |
+| Declarações, validação, catálogo de nós 6, Interface e Operation, colaboração definicional                                   | rota HTTP que já existe e erro novo | `request_completed` das rotas de validação, publicação e simulação do `process`                                                                                           | o texto de cada código novo de problema. Recusa de regra não é logada, por decisão da base (lacuna 12)                                                                                                                                                    | PC, FE (F1 a F9)                                                                             |
+| Importação de WSDL                                                                                                           | rota HTTP em serviço Java           | `request_completed`, `requestId`, trace e medidas por rota                                                                                                                | a rota na lista do BFF (`process_routes.go`); os códigos da recusa e os textos; a linha do resultado e a da dependência que falhou, com `workspaceId` e `requestId` no texto, porque o `process` não tem `RequestCapture` (lacuna 4)                      | PA/in/rest, PA/out, BFF (F8)                                                                 |
+| Atividade `soap.call.v1` e conector SOAP                                                                                     | atividade automática em Go          | `activity_completed` e `activity_failed` por tentativa, trace, incidente pelo tipo do erro                                                                                | a entrada no catálogo, a ligação com `measured` (dá `ConnectorCallDuration` e `ConnectorFailures` com o valor novo na dimensão `Connector`), o `code` de cada falha em minúsculas e sublinhado, a chave nova em `safeKeys` e o destino sem instrumentação | AW/cmd/activity-worker (`engine.go`, `runtime.go`), AW/internal/soapcall, CT/activities (F8) |
+| Marcadores `bpmn-errors`, `bpmn-escalations`, `bpmn-signals`, `bpmn-messages`, `bpmn-correlation` e as seis histórias novas  | workflow                            | o replay de cada história com os interceptors de trace, quando ela está na segunda lista                                                                                  | cada história nas duas listas                                                                                                                                                                                                                             | `apps/backend/run/worker/src/test` (F1 a F6)                                                 |
+| Telas: Definições, propriedades do evento, "Registrar mensagem", "Registrar como falha", entrada externa, importação de WSDL | tela                                | o pedido, a partir do BFF, com o `X-Request-Id` na resposta                                                                                                               | texto de cada fato e de cada código, com os testes `timeline-text.spec.ts` e o dos códigos; o estado de falha de cada ação                                                                                                                                | FE, `shared/process`, `shared/api` (F1 a F9)                                                 |
+
+#### Recusas, descartes e decisões que levam linha de log
+
+Os campos "chaves" são as do MDC da mensagem (`workspaceId`, `runId`, `operationId`), pelo `LogContext`. Nas linhas do workflow, `run` e `operationId` vão no texto.
+
+| Caso, com a decisão do desenho                                                                         | Nível  | Campos da linha                                                                                                                         | Quem escreve                                   | Fatia |
+| ------------------------------------------------------------------------------------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ----- |
+| Erro sem captura abre o incidente `unhandled-error` (D15)                                              | `WARN` | `run`, `operationId`, ativação, origem, código do erro                                                                                  | workflow                                       | F1    |
+| Escalação da filha com a mãe já encerrada: fica sem destino (D24)                                      | `INFO` | `run`, `operationId`, execução mãe, código, quantidade de escalações que ficaram sem destino                                            | workflow da filha                              | F2    |
+| Escalação repetida, já tratada pela mãe                                                                | `INFO` | `run`, `operationId`, execução filha, código                                                                                            | workflow da mãe                                | F2    |
+| Escalação de filha que a mãe não espera mais                                                           | `INFO` | `run`, `operationId`, execução filha, código                                                                                            | workflow da mãe                                | F2    |
+| Escalação da filha recusada pelo interpretador                                                         | `WARN` | `run`, `operationId`, execução filha, código                                                                                            | workflow da mãe                                | F2    |
+| Resultado da difusão, inclusive sem ninguém à escuta ("descarta e registra", D17)                      | `INFO` | chaves, nome do sinal, inscritas, entregues, já encerradas, execução que lançou (ou integração), `eventId`                              | as duas rotas do sinal                         | F3    |
+| Entrega a execução que já encerrou: não conta como entregue                                            | `INFO` | chaves, execução destino, nome do sinal                                                                                                 | `TemporalExecutionEngine`, com as chaves       | F3    |
+| Sinal repetido, pelo `deliveryId`                                                                      | `INFO` | `run`, `operationId`, nome do sinal, `deliveryId`                                                                                       | workflow                                       | F3    |
+| Execução que não escuta mais o sinal quando ele chega                                                  | `INFO` | `run`, `operationId`, nome do sinal, `deliveryId`                                                                                       | workflow                                       | F3    |
+| Sinal recusado pelo interpretador                                                                      | `WARN` | `run`, `operationId`, nome do sinal, motivo                                                                                             | workflow                                       | F3    |
+| Resultado da entrega de uma mensagem                                                                   | `INFO` | chaves, nome da mensagem, `messageId`, resultado (`delivered`, `retained`, `ambiguous`, `mismatched` ou `not_waiting`), quantas esperas | a rota que consome a mensagem                  | F4    |
+| Mensagem para uma ativação que deixou de esperar entre o pedido e a entrega (`activation_not_waiting`) | `INFO` | `run`, `operationId`, ativação, `messageId`                                                                                             | workflow; ver o ponto em aberto 3              | F4    |
+| Entrega repetida, pelo `messageId#activationId`                                                        | `INFO` | `run`, `operationId`, ativação, `messageId`                                                                                             | workflow                                       | F4    |
+| Mensagem de borda que cancela atividade em curso, com o efeito possível (D23)                          | `WARN` | `run`, `operationId`, ativação, atividade, nome da mensagem; e o fato de que o efeito pode ter ocorrido                                 | workflow                                       | F4    |
+| Mensagem sem espera, guardada (D18)                                                                    | `INFO` | chaves, nome da mensagem, `messageId`, instante em que vence                                                                            | a rota que consome a mensagem                  | F5    |
+| Mensagem guardada entregue quando a inscrição abre (D18)                                               | `INFO` | `run`, `operationId`, ativação, nome da mensagem, `messageId`, tempo guardada                                                           | quem confere os guardados ao abrir a inscrição | F5    |
+| Mensagem guardada que venceu sem ninguém a esperar                                                     | `WARN` | nome da mensagem, `messageId`, workspace, desde quando                                                                                  | ponto em aberto 1                              | F5    |
+| Mais de uma candidata na correlação por chave (`message_ambiguous`, D03 e D20)                         | `WARN` | chaves, nome da mensagem, `messageId`, quantas candidatas, **nomes** das chaves de correlação                                           | a rota que consome a mensagem                  | F5    |
+| Valor de chave que não bate com o da instância (`correlation_mismatch`)                                | `WARN` | chaves, execução, nome da mensagem, `messageId`, **nome** da chave que divergiu                                                         | a rota ou o workflow, conforme quem recusar    | F5    |
+| WSDL importado                                                                                         | `INFO` | workspace, processo, `requestId`, contagem de interfaces, operações, mensagens e tipos                                                  | o recurso da importação                        | F8    |
+| Documento externo do WSDL que não pôde ser buscado, ou que a guarda de destino barrou                  | `WARN` | workspace, `requestId`, código, só o host do destino                                                                                    | o adaptador do leitor                          | F8    |
+
+Sem linha nova, e por quê:
+
+- **Falha de atividade com captura, erro e escalação capturados ou propagados, escalação sem captura**: são fatos na linha do tempo.
+- **Uma entrega da difusão que falha**: o comando inteiro falha, a mensagem volta, e o `InboxPoller` já registra o `WARN` com o tipo, o `eventId` e o número de recebimentos.
+- **Recusa na rota HTTP** (`409`, `422`, carga externa malformada): o status sai na `request_completed` e o código vai no corpo; a base não loga recusa de regra (lacuna 12 do guia).
+- **Falha do conector SOAP**: a `activity_failed` já traz o tipo e o `code`.
+
+#### Medidas
+
+| Medida                                        | Situação                                | Unidade e valor                                                                       | Quando conta                                                                                     | Propriedades                                                    | Onde (fatia)                                                              |
+| --------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `SignalBroadcastReach`                        | decidida (M5)                           | `Count`: quantas execuções receberam o sinal; zero também conta, e a já encerrada não | uma vez por mensagem difundida, depois das entregas                                              | `messageType`, `signalName`                                     | rotas do sinal no `run-worker` (F3)                                       |
+| `MessageDeliveries`                           | proposta                                | `Count`: quantas esperas receberam a mensagem; zero também conta                      | uma vez por mensagem consumida, com o resultado                                                  | `messageType`, `messageName`, `result` (os mesmos da linha)     | rotas da mensagem no `run-worker` (F4; os resultados da correlação na F5) |
+| `MessageRetentionTime`                        | proposta                                | `Milliseconds`: de guardar a mensagem até entregá-la                                  | quando a inscrição abre e leva a guardada; é o que diz se o prazo de retenção está bem escolhido | `messageName`                                                   | `run-worker` (F5)                                                         |
+| `ConnectorCallDuration` e `ConnectorFailures` | já existem; ganham um valor na dimensão | as de hoje                                                                            | a cada chamada do conector SOAP                                                                  | dimensão `Connector` com o tipo de conexão que a F8 der ao SOAP | `activity-worker`, por `measured` (F8)                                    |
+| `MessageAge`                                  | já existe; nada a fazer                 | as de hoje                                                                            | a cada mensagem nova da `run-inbox`                                                              | `messageType` com os cinco tipos novos                          | `InboxPoller` (F3 e F4)                                                   |
+
+Por que medir o alcance do sinal: não há proteção contra laço de sinais (um processo que escuta e lança o mesmo sinal). O laço aparece como `SignalBroadcastReach` contando sem parar para o mesmo `signalName`.
+
+#### Rastro
+
+- O tipo com esquema dá nome ao span: `publish run.signal-thrown.v1` e `process run.signal-thrown.v1`, ligados por **link**, e não por pai (ADR 0055). Por isso toda mensagem nova desta parte tem esquema.
+- Dentro do `process`, o span do sinal ou do update do Temporal. O que a execução faz **depois** de receber o sinal ou a mensagem fica no trace do **início** dela (ADR 0056); quem liga os dois é o `runId`.
+- A mensagem lançada pelo processo é gravada por uma atividade do workflow. O guia avisa que nenhum teste prova o `traceparent` no item gravado assim: a F3 e a F4 provam, ou registram a lacuna.
+- O webhook `message.sent` e a chamada SOAP saem sem contexto de trace para fora da plataforma.
+
+#### O que não vai para log nem para medida
+
+Os valores da carga de um sinal, de uma mensagem, de um erro e de uma escalação; os **valores** das chaves de correlação (risco 7); o conteúdo do `ItemDefinition`; a mensagem de erro livre do serviço chamado, inclusive o texto do Fault do SOAP; o corpo do WSDL e a URL com query; credencial e segredo da conexão; o token da entrada externa. Vão só nomes (do sinal, da mensagem, da chave), códigos, ids e contagens.
+
+#### Painel local
+
+Pela M1, um painel no Grafana local que lê as linhas EMF pelo Loki, sem alarme. Nome proposto: "Eventos de processo", em `infra/terraform/modules/observability-stack/config/grafana-dashboard-process-events.json`, ligado em `main.tf` do módulo como os quatro que existem (uma variável de ambiente e a linha que grava o arquivo). Ele nasce na **F4**, a primeira fatia ainda não começada que cria medida, já com o alcance dos sinais da F3; cada parte acrescenta os quadros dela ao mesmo arquivo. Quadros desta parte:
+
+- alcance dos sinais por `signalName`, com a contagem de difusões, que é onde um laço aparece;
+- mensagens por `result`;
+- tempo que a mensagem ficou guardada;
+- linhas `WARN` do `run-worker`.
+
+Nenhum painel lê linhas EMF hoje: a consulta em LogQL é escrita e conferida na pilha, no fechamento da F4.
+
+#### Como conferir na pilha local, no fechamento
+
+Suba a pilha e implante o que mudou (`pnpm nx run infra-local-observability:apply`, `pnpm nx deploy <serviço>`, `pnpm nx docker:run run-worker`). Um processo por elemento, iniciado pela tela; o `X-Request-Id` da resposta vai no dashboard **Logs**, e o `runId`, no Explore:
+
+| Processo de prova                                             | O que conferir                                                                                                                                                                                             |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Erro com captura na borda, e o mesmo sem captura              | fatos do erro com texto na linha do tempo; no segundo, `{service_name="run-worker", level="WARN"}` com a origem `unhandled-error` e o código                                                               |
+| Escalação de uma execução filha, e a mãe encerrada antes      | span `SignalExternalWorkflow:` no trace da mãe; no segundo, a linha `INFO` sem destino, com o código                                                                                                       |
+| Sinal com dois ouvintes, com nenhum e com um já encerrado     | três linhas do resultado com as contagens; três linhas de `SignalBroadcastReach` (2, 0 e o número certo sem o encerrado); `{ link:traceID = "<id>" }` leva do lançamento ao `process run.signal-thrown.v1` |
+| Mensagem registrada pela tela, por outro processo e de fora   | linha do resultado e `MessageDeliveries` de cada uma; `Delivery attempt finished` do webhook `message.sent`                                                                                                |
+| Correlação por chave: certa, ambígua, divergente e antecipada | uma linha por caso, **sem** o valor da chave; a antecipada mostra a linha ao guardar e a linha ao entregar, com `MessageRetentionTime`                                                                     |
+| Correlação por predicado com duas esperas                     | `MessageDeliveries` igual a 2                                                                                                                                                                              |
+| Importação de WSDL e chamada SOAP, com sucesso e com Fault    | linha da importação com as contagens; `activity_completed` e `activity_failed` com o `code`; `ConnectorCallDuration` com o valor novo em `Connector`                                                       |
+
+Nos sete, a DLQ termina vazia (passo 1 do runbook), e a busca pelo valor de uma chave ou de um campo da carga no Loki não devolve nada.
+
+#### Pontos em aberto de observabilidade
+
+1. **Quem registra a mensagem guardada que vence** (F5). O desenho a guarda num item com TTL, e o TTL do DynamoDB apaga em silêncio. Falta dizer quem percebe o vencimento; sem isso, a mensagem some sem linha nem medida.
+2. **Em que rota entra `run.message-requested.v1`** (F4). O contrato e a API estão na fatia, mas a lista de arquivos do worker só traz a rota do comando de publicação.
+3. **Fato da recusa de uma mensagem registrada pela tela** (F4). O sinal recusado grava `run.signal-rejected.v1` para quem pediu ver; o desenho não diz se a mensagem grava um fato parecido (`run.message-rejected.v1`, como proposta).
+4. **Rota do BFF para `/messages` e para a importação de WSDL** (F4 e F8): a lista de rotas do BFF é fixa e não aparece nos arquivos por camada.
+5. **Onde a carga externa é conferida contra o `ItemDefinition`** (F3 e F4, risco 7): na entrada, a recusa é um `4xx`; no `run-worker`, ela precisa de linha `WARN` e de um resultado próprio.
+6. **Expressão de extração que falha** (`messagePath` e `dataPath`, F5 e F6): o desenho não diz o que acontece com a mensagem nem com a inscrição, e o que registrar depende disso.
+7. **Fato da espera de mensagem** (F4): o desenho não diz se ela reaproveita `run.signal-wait-started.v1` ou ganha tipo próprio, com texto próprio.
+
 ## 5. Fatias
 
 Ordem F1 a F9, uma de cada vez (os arquivos centrais se repetem). Cada uma é sub-issue da #156 e cabe num PR. Todo requisito da parte aparece em uma única fatia (conferido por programa). Os casos de conformidade entram na suíte da issue #153, cuja estrutura de execução ainda não existe: existe só a lista `requirements.tsv`.
@@ -674,6 +813,12 @@ Ordem F1 a F9, uma de cada vez (os arquivos centrais se repetem). Cada uma é su
   - Contratos: apps/backend/process/openapi/openapi.yaml (códigos de validação e respostas de simulação), apps/backend/run/openapi/openapi.yaml (causa e resolução de incidente), CT/activities/activity-type.schema.json (lista de códigos de falha), CT/activities/http.request.v1.json e email.send.v1.json.
   - Painel: FE/definitions/ (novo: diálogo Definições, abas Itens de dados e Erros), FE/process-editor.tsx, FE/model/document.ts, FE/model/draft-reading.ts, FE/document-payload.ts, FE/properties/event-fields.tsx, FE/model/exceptions.ts, FE/model/block-specs.ts, FE/model/block-notation.ts, FE/intervencoes/incident-resolution-dialog.tsx, FE/simulation-answers.ts, FE/viewer/step-details.ts.
   - E2E: E2E/process-definitions.spec.ts e E2E/process-errors.spec.ts (novos), E2E/support/process-service/, E2E/support/run-service/, E2E/support/execution/.
+  - Observabilidade: linha `WARN` do incidente `unhandled-error` em RW/adapters/in/engine/InterpreterWorkflow.java; `errors.json` nas duas listas de replay; texto dos fatos de erro, da causa `unhandled-error` e da resolução `fail` em `shared/process` (`timeline-text.ts` e os arquivos que ele junta), com o teste. Nenhuma medida nova.
+- **Critério de aceite de observabilidade:**
+  - O erro sem captura escreve uma linha `WARN` com `run`, `operationId`, ativação, origem `unhandled-error` e código, provada por teste; o erro capturado não escreve linha.
+  - `errors.json` está em `RecordedHistoriesReplayTest` e em `WorkflowTracingReplayTest`.
+  - Cada fato novo de erro e a resolução `fail` têm texto na linha do tempo (o teste falha se aparecer o nome do tipo), e a recusa da resolução vira o fato `run.incident-resolution-rejected.v1`.
+  - Nenhum valor da carga do erro aparece em linha de log, provado por teste.
 
 ### F2. Escalações e propagação entre escopos
 
@@ -690,6 +835,12 @@ Ordem F1 a F9, uma de cada vez (os arquivos centrais se repetem). Cada uma é su
   - Contratos: apps/backend/process/openapi/openapi.yaml, apps/backend/run/openapi/openapi.yaml.
   - Painel: FE/definitions/ (aba Escalações), FE/properties/event-fields.tsx, FE/model/exceptions.ts, FE/nodes/event-node.tsx, FE/viewer/step-details.ts.
   - E2E: E2E/process-escalations.spec.ts (novo), E2E/support/execution/.
+  - Observabilidade: linhas dos descartes da escalação entre filha e mãe em RW/adapters/in/engine/InterpreterWorkflow.java (mãe encerrada, repetida, filha que saiu, recusada); `escalations.json` nas duas listas de replay; texto dos fatos de escalação em `shared/process`. Nenhuma medida nova.
+- **Critério de aceite de observabilidade:**
+  - Cada um dos quatro descartes tem uma linha com `run`, `operationId`, a outra execução e o código (`WARN` só na recusa do interpretador; `INFO` nas demais), provada por teste.
+  - A linha da mãe encerrada traz a quantidade de escalações sem destino.
+  - `escalations.json` está nas duas listas de replay, e um teste confere o span `SignalExternalWorkflow:` do aviso da filha.
+  - A escalação sem captura aparece com texto na linha do tempo, sem linha de log.
 
 ### F3. Sinais: difusão entre instâncias e entrada externa
 
@@ -706,6 +857,15 @@ Ordem F1 a F9, uma de cada vez (os arquivos centrais se repetem). Cada uma é su
   - Integração: IC/domain/model/InboundKind.java (PUBLISH_SIGNAL), IC/domain/model/InboundPayload.java (carga em objeto), IC/domain/model/InboundMessage.java, apps/backend/integration/openapi/openapi.yaml.
   - Painel: FE/definitions/ (aba Sinais), FE/properties/event-fields.tsx, FE/viewer/run-step-signals.tsx, apps/frontend/backoffice/src/app/(painel)/administracao/integracoes/inbound-target-fields.tsx e inbound-draft.ts.
   - E2E: E2E/process-signals.spec.ts (novo), E2E/support/run-service/, E2E/support/execution/.
+  - Observabilidade: linha do resultado da difusão nas duas rotas de RW/adapters/in/queue, linha da execução encerrada com as chaves em RW/adapters/out/engine/TemporalExecutionEngine.java, linhas do sinal repetido, não escutado e recusado no workflow; medida `SignalBroadcastReach` em `MetricLines.java`; `traceparent` e `valid/with-traceparent.json` nos dois esquemas novos; as duas mensagens no runbook da DLQ; `signal-broadcast.json` nas duas listas de replay.
+- **Critério de aceite de observabilidade:**
+  - Cada uma das duas rotas escreve uma linha `INFO` com as chaves, o nome do sinal e as contagens de inscritas, entregues e já encerradas; o teste cobre zero ouvintes.
+  - `SignalBroadcastReach` sai uma vez por mensagem, com `messageType` e `signalName`, conta zero e não conta a execução encerrada, provado por teste.
+  - A linha da entrega a execução encerrada sai com `workspaceId`, `runId` e `operationId`, provada por teste.
+  - Sinal repetido, sinal que a execução não escuta mais (`INFO`) e sinal recusado pelo interpretador (`WARN`) têm linha com `run`, `operationId`, nome do sinal e `deliveryId`.
+  - Os esquemas `run.signal-thrown.v1` e `run.signal-publication-requested.v1` aceitam `traceparent` e têm o exemplo `with-traceparent.json`; o destino de cada um está em `message_destinations`; o runbook diz que são seguras de reprocessar e por quê.
+  - Um teste prova o `traceparent` no item que a projeção grava para `run.signal-thrown.v1`, ou a lacuna fica escrita na issue.
+  - Nenhum valor da carga do sinal aparece em linha de log ou em medida, provado por teste.
 
 ### F4. Mensagens: definição, envio, recebimento e dados
 
@@ -723,6 +883,18 @@ Ordem F1 a F9, uma de cada vez (os arquivos centrais se repetem). Cada uma é su
   - Integração: IC/domain/model/InboundKind.java (PUBLISH_MESSAGE), IC/domain/model/InboundPayload.java, IC/domain/model/WebhookEvent.java (message.sent).
   - Painel: FE/definitions/ (aba Mensagens), FE/properties/event-fields.tsx, FE/properties/block-fields.tsx, FE/properties/data-mappings-editor.tsx, FE/model/block-specs.ts, FE/viewer/run-step-signals.tsx, apps/frontend/backoffice/src/shared/process/use-signal.ts (registro de mensagem), shared/api/run-api.ts, administracao/integracoes/.
   - E2E: E2E/process-messages.spec.ts (novo), E2E/support/run-service/, E2E/support/execution/.
+  - Observabilidade: linha do resultado em cada rota que consome mensagem em RW/adapters/in/queue; linhas da entrega repetida, da ativação que deixou de esperar e do cancelamento com efeito possível no workflow; medida `MessageDeliveries` (proposta) em `MetricLines.java`; `traceparent` e exemplo nos três esquemas; tipo `message.sent` no esquema do webhook, com exemplo; as três mensagens no runbook da DLQ; a rota `/messages` em `apps/backend/backoffice-bff/cmd/backoffice-bff/run_routes.go`; `messages.json` nas duas listas de replay; painel "Eventos de processo" (JSON e `main.tf` do módulo `observability-stack`).
+- **Critério de aceite de observabilidade:**
+  - Cada mensagem consumida escreve uma linha `INFO` com as chaves, o nome da mensagem, o `messageId`, o resultado e quantas esperas receberam, provada por teste em cada rota, inclusive com zero.
+  - `MessageDeliveries` sai uma vez por mensagem, com `messageType`, `messageName` e `result`, e conta zero, provado por teste.
+  - A entrega repetida (`messageId#activationId`) e a mensagem para ativação que deixou de esperar têm linha `INFO` com `run`, `operationId`, ativação e `messageId`.
+  - A mensagem de borda que cancela atividade em curso escreve `WARN` e deixa na linha do tempo que o efeito pode ter ocorrido, com texto.
+  - `run.message-sent.v1`, `run.message-publication-requested.v1` e `run.message-requested.v1` têm esquema com `traceparent`, exemplo `with-traceparent.json`, destino em `message_destinations`, rota na `run-inbox` e linha no runbook da DLQ.
+  - Um teste prova o `traceparent` no item que a projeção grava para `run.message-sent.v1`, ou a lacuna fica escrita na issue.
+  - `POST .../messages` passa pelo BFF com o modelo da rota na `request_completed` dos dois lados; `activation_not_waiting` tem texto no painel.
+  - `messages.json` está nas duas listas de replay; cada fato novo tem texto na linha do tempo, com teste.
+  - O painel "Eventos de processo" abre no Grafana local com o alcance dos sinais e as mensagens por resultado, com a consulta conferida na pilha.
+  - Nenhum valor da carga da mensagem aparece em linha de log ou em medida, provado por teste.
 
 ### F5. Correlação por chave
 
@@ -739,6 +911,14 @@ Ordem F1 a F9, uma de cada vez (os arquivos centrais se repetem). Cada uma é su
   - Contratos: apps/backend/run/openapi/openapi.yaml (chaves da execução), CT/schemas/run.message-sent.v1.json.
   - Painel: FE/definitions/ (aba Correlação), FE/viewer/run-step-panel.tsx e run-step-records.tsx (chaves e mensagens recebidas).
   - E2E: E2E/process-correlation.spec.ts (novo), E2E/support/execution/.
+  - Observabilidade: linhas da mensagem guardada, da guardada entregue, da ambígua e da divergente em RW/adapters/in/queue e no ponto que confere os guardados; registro do vencimento, pelo mecanismo que fechar o ponto em aberto 1; medida `MessageRetentionTime` (proposta) em `MetricLines.java`, com o quadro dela no painel; os resultados `retained`, `ambiguous` e `mismatched` em `MessageDeliveries`; `correlation.json` nas duas listas de replay.
+- **Critério de aceite de observabilidade:**
+  - O ponto em aberto 1 da seção 4.11 está decidido antes do código, e a mensagem que vence sem ninguém a esperar deixa registro (`WARN` com nome da mensagem, `messageId` e desde quando), provado por teste.
+  - Guardar e entregar a guardada escrevem cada um uma linha `INFO`; a segunda traz o tempo guardada e sai junto com `MessageRetentionTime`, provado por teste.
+  - `message_ambiguous` e `correlation_mismatch` escrevem `WARN` com o nome da mensagem, o `messageId`, a contagem de candidatas ou a execução, e o **nome** da chave; os dois contam em `MessageDeliveries`.
+  - Um teste procura o valor da chave de correlação em todas as linhas e medidas do caminho e não o acha.
+  - A falha da expressão de extração tem comportamento decidido (ponto em aberto 6) e linha com o nome da propriedade, sem o valor.
+  - `correlation.json` está nas duas listas de replay; o painel mostra o tempo guardado.
 
 ### F6. Correlação por contexto e por predicado
 
@@ -755,6 +935,11 @@ Ordem F1 a F9, uma de cada vez (os arquivos centrais se repetem). Cada uma é su
   - Contratos: apps/backend/process/openapi/openapi.yaml (códigos de validação).
   - Painel: FE/definitions/ (aba Correlação: assinaturas e vínculos), FE/properties/event-fields.tsx.
   - E2E: E2E/process-correlation-context.spec.ts (novo).
+  - Observabilidade: linha do resultado com o número de esperas em RW/adapters/in/queue/MessageSentRoute.java e o valor maior que um em `MessageDeliveries`; `correlation-context.json` nas duas listas de replay. O recálculo da inscrição não tem linha: é passo a passo.
+- **Critério de aceite de observabilidade:**
+  - A mensagem por predicado que chega a várias esperas escreve uma linha só, com a contagem, e conta o mesmo número em `MessageDeliveries`, provado por teste com duas esperas e com nenhuma.
+  - O recálculo da chave não escreve o valor em log; a falha da expressão do vínculo segue o comportamento decidido na F5 e tem linha com o nome da propriedade.
+  - `correlation-context.json` está nas duas listas de replay.
 
 ### F7. Interface e Operation
 
@@ -770,6 +955,11 @@ Ordem F1 a F9, uma de cada vez (os arquivos centrais se repetem). Cada uma é su
   - Contratos: apps/backend/process/openapi/openapi.yaml (ActivityTypesResponse com as operações).
   - Painel: FE/definitions/ (aba Interfaces), FE/properties/activity-fields.tsx, FE/properties/event-fields.tsx, FE/activity-choices.ts.
   - E2E: E2E/process-interfaces.spec.ts (novo), E2E/support/process-service/.
+  - Observabilidade: nenhuma linha nem medida nova: a fatia muda declaração, validação, catálogo e tela, e a chamada da Operation usa a atividade que já existe, com `activity_completed`, `activity_failed` e as medidas do conector. Entram os textos dos códigos novos de validação.
+- **Critério de aceite de observabilidade:**
+  - Cada código novo de problema tem texto em PT-BR no painel, com teste.
+  - A atividade chamada por `operationRef` continua com a linha por tentativa e as medidas do conector, provado pelo teste do `activity-worker` que já existe ou por um novo, se o caminho mudar.
+  - A resposta das atividades com as operações sai na `request_completed` do `process` e do BFF, sem rota nova fora da lista.
 
 ### F8. WSDL e EndPoint
 
@@ -784,6 +974,13 @@ Ordem F1 a F9, uma de cada vez (os arquivos centrais se repetem). Cada uma é su
   - Worker de atividades: AW/internal/soapcall/ (novo, com a proteção de destino de AW/internal/httpcall/guard.go), AW/cmd/activity-worker/activities.go, CT/activities/soap.call.v1.json (novo), AW/internal/catalog/.
   - Painel: FE/definitions/ (importar WSDL na aba Interfaces), FE/properties/activity-connection-select.tsx, apps/frontend/backoffice/src/shared/api/.
   - E2E: E2E/process-wsdl.spec.ts (novo), E2E/support/process-service/.
+  - Observabilidade: linha `INFO` da importação com as contagens e `WARN` do documento externo que falhou, no `process`, com `workspaceId` e `requestId` no texto; a rota da importação em `apps/backend/backoffice-bff/cmd/backoffice-bff/process_routes.go`; conector SOAP ligado com `measured` em AW/cmd/activity-worker/engine.go, códigos de falha em minúsculas e sublinhado e chave nova em `safeKeys` (AW/cmd/activity-worker/runtime.go).
+- **Critério de aceite de observabilidade:**
+  - A importação aceita escreve uma linha `INFO` com o workspace, o processo, o `requestId` e as contagens; o documento externo que falhou ou foi barrado escreve `WARN` com o código e só o host; as duas provadas por teste.
+  - Cada recusa da importação tem `code` e texto no painel; o corpo do WSDL não aparece em log.
+  - Toda chamada SOAP escreve `activity_completed` ou `activity_failed` com o `code`, e conta em `ConnectorCallDuration` e `ConnectorFailures` com o valor novo de `Connector`, provado como em `connector_metrics_test.go`.
+  - O texto do Fault, a credencial e a entrada da atividade não aparecem em log, provado por teste.
+  - A chamada SOAP sai sem cabeçalho de trace para o terceiro.
 
 ### F9. Colaboração definicional: chaves e mensagens nos fluxos de mensagem
 
@@ -799,6 +996,10 @@ Ordem F1 a F9, uma de cada vez (os arquivos centrais se repetem). Cada uma é su
   - Contratos: apps/backend/process/openapi/openapi.yaml (códigos de validação).
   - Painel: FE/definitions/ (aba Colaboração).
   - E2E: E2E/process-definitions.spec.ts (casos da colaboração).
+  - Observabilidade: nenhuma linha nem medida nova: a fatia muda declaração, validação e tela. Entram os textos dos códigos novos de validação.
+- **Critério de aceite de observabilidade:**
+  - Cada código novo de problema tem texto em PT-BR no painel, com teste.
+  - A validação e a publicação com colaboração saem na `request_completed` do `process` e do BFF, sem linha nova e sem o conteúdo das definições em log.
 
 ## 6. Riscos
 

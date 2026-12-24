@@ -509,6 +509,100 @@ A F1 introduz a semântica 4. B2 introduz o próximo número livre (E25). Versã
 
 Caixa de marcação usa o `CheckField` (`AGENTS.md` do painel), com texto em PT-BR e rótulos acessíveis.
 
+### 4.11 Observabilidade
+
+O que cada coisa nova da parte precisa mostrar quando roda. Valem as [regras das linhas e das medidas](./01-mensagens-sinais-erros.md#regras-das-linhas-e-das-medidas-valem-para-as-partes-1-a-5) da seção 4.11 da parte 1, e as mesmas fontes: o guia `docs/guides/observabilidade-de-recurso-novo.md`, os ADRs 0051, 0052, 0055 e 0056 e o código citado. O que a borda recebe de mensagem, sinal, erro e escalação já é registrado pelos caminhos da parte 1; aqui está o que a **borda** acrescenta.
+
+O achado 1 da seção 2.2 (o timer de borda que nunca dispara) é o motivo de medir o disparo: hoje, nada na execução mostra que um prazo desenhado não aconteceu.
+
+#### O que a parte cria, contra o checklist do guia
+
+| O que a parte cria                                                            | Tipo no checklist              | Vem sozinho (mecanismo)                                                                                                                                                                                                  | Tem de ser escrito                                                                                                                                                                                                                                                                                                            | Onde (fatia)                                                                    |
+| ----------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Efeito `BoundaryTriggered` e o fato "evento de borda disparado"               | efeito do interpretador e fato | linha do tempo, outbox, registro de mudanças, correlação e `traceparent`; span `RunActivity:` da projeção                                                                                                                | cada elo do efeito ao fato e o texto, com o nome da borda, o gatilho e se interrompeu; no gatilho de tempo, o instante previsto; no "para cada", quantos itens foram cancelados (E18). Tipo proposto: `run.boundary-triggered.v1` (ponto em aberto 1). Na B1, a captura de erro e de escalação aparece pelos fatos da parte 1 | RW, RC, RP, `apps/frontend/backoffice/src/shared/process/timeline-text.ts` (B2) |
+| Efeitos `BoundaryTimerArmed` e `BoundaryTimerCarried`                         | efeito do interpretador        | a gravação na transação da projeção                                                                                                                                                                                      | nada em log: é passo a passo. Quem opera vê a borda armada, com o vencimento e as repetições, na ativação                                                                                                                                                                                                                     | RC/domain/model/Activation.java, FE/viewer/run-step-boundaries.tsx (B2)         |
+| Timer de borda no Temporal                                                    | timer                          | **nada**, nem no trace nem no log                                                                                                                                                                                        | o fato do disparo e a medida `TimerFireDelay` (proposta); a linha do vencimento que não serviu                                                                                                                                                                                                                                | InterpreterWorkflow.java, RP (B2 e B3)                                          |
+| Interrupção de atividade automática em curso                                  | workflow e atividade           | span da atividade; `activity_failed` ou `activity_completed` no `activity-worker`                                                                                                                                        | o fato e a linha `WARN` de que o efeito pode ter ocorrido (E17), a mesma da F4 da parte 1, para todo gatilho                                                                                                                                                                                                                  | InterpreterWorkflow.java (B1 e B2)                                              |
+| Interrupção com execução filha                                                | execução filha                 | fato da filha retirada; span `SignalExternalWorkflow:`                                                                                                                                                                   | nada novo: a política `cancel` ou `let-finish` (E16) já tem o fato e o texto                                                                                                                                                                                                                                                  | InterpreterWorkflow.java (B1)                                                   |
+| Ciclo e `continueAsNew`                                                       | workflow                       | span `StartContinueAsNewWorkflow:`, lido na biblioteca (`SpanOperationType` do `temporal-opentracing` 1.42.0; não está entre os silenciados de RW/adapters/out/engine/WorkflowTracing.java:32), sem teste no repositório | a linha de cada continuação; a do incidente perto do teto; o teste de que a execução continuada segue no mesmo trace                                                                                                                                                                                                          | InterpreterWorkflow.java (B3)                                                   |
+| Condição de borda                                                             | efeito do interpretador        | nada: a avaliação é da lib pura                                                                                                                                                                                          | o fato, quando dispara; a linha `WARN` do limite de passos automáticos. A avaliação que dá falso não tem linha                                                                                                                                                                                                                | InterpreterWorkflow.java (B6)                                                   |
+| Gatilhos guardados do Parallel Multiple                                       | efeito do interpretador        | nada                                                                                                                                                                                                                     | a linha do gatilho que chega e ainda não basta, a do repetido e a do erro guardado com a etapa suspensa                                                                                                                                                                                                                       | InterpreterWorkflow.java (B7)                                                   |
+| Estados `Completing`, `Failing` e `Terminating`                               | fato de domínio                | o que vale para a projeção                                                                                                                                                                                               | o texto de cada estado e da entrada nova na linha do tempo                                                                                                                                                                                                                                                                    | RC, FE/execucao/run-texts.ts (B8)                                               |
+| Marcadores `bpmn-boundar*` e as oito histórias novas                          | workflow                       | o replay de cada uma com os interceptors, quando está na segunda lista                                                                                                                                                   | cada história nas duas listas                                                                                                                                                                                                                                                                                                 | `apps/backend/run/worker/src/test` (B1 a B8)                                    |
+| Definições de timer e de condição, `parallelMultiple`, validação              | erro novo                      | `request_completed` das rotas do `process`                                                                                                                                                                               | o texto de cada código novo; recusa de regra não é logada (lacuna 12 do guia)                                                                                                                                                                                                                                                 | PC, FE (B1 a B9)                                                                |
+| Telas: propriedades, simulação, bordas armadas na execução, exceção da pessoa | tela                           | o pedido, a partir do BFF; nenhuma rota nova                                                                                                                                                                             | texto do fato e dos códigos; estado de falha                                                                                                                                                                                                                                                                                  | FE (B1 a B9)                                                                    |
+
+#### Recusas, descartes e decisões que levam linha de log
+
+Todas saem do workflow, com `run` e `operationId` no texto.
+
+| Caso, com a decisão do desenho                                                                                          | Nível  | Campos da linha, além de `run` e `operationId`                                                              | Fatia  |
+| ----------------------------------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------- | ------ |
+| Atividade automática cancelada com o efeito possível (E17)                                                              | `WARN` | etapa, ativação, borda, gatilho, atividade                                                                  | B1, B2 |
+| Vencimento que chega depois de a atividade sair                                                                         | `INFO` | etapa, ficha, borda                                                                                         | B2     |
+| `timeDate` já passado ao armar: dispara em seguida (E11)                                                                | `INFO` | etapa, borda, instante previsto                                                                             | B2     |
+| Vencimento, mensagem, sinal, erro ou escalação que o interpretador recusa na borda                                      | `WARN` | etapa, ficha, borda, gatilho, motivo da recusa                                                              | B1     |
+| Execução continuada num histórico novo (E13)                                                                            | `INFO` | eventos do histórico que se fecha, número da continuação                                                    | B3     |
+| Histórico pede a continuação e não há ponto seguro                                                                      | `INFO` | eventos do histórico, o que impede (filha, atividade ou atualização); uma linha por espera, e não por passo | B3     |
+| Incidente perto do teto do histórico, sem ponto seguro (E13, opção C)                                                   | `WARN` | ativação, origem, eventos do histórico                                                                      | B3     |
+| Condição que se alimenta e bate no limite de passos automáticos (risco 3; `AUTOMATIC_STEP_LIMIT`, PG/RunSettle.java:17) | `WARN` | etapa, borda, limite                                                                                        | B6     |
+| Gatilho do Parallel Multiple que chega e ainda não basta                                                                | `INFO` | etapa, borda, gatilho, quantos faltam                                                                       | B7     |
+| Gatilho repetido, que conta uma vez (E20)                                                                               | `INFO` | etapa, borda, gatilho                                                                                       | B7     |
+| Erro guardado, com a etapa suspensa à espera dos outros gatilhos (E21)                                                  | `WARN` | etapa, borda, código do erro, quantos faltam                                                                | B7     |
+
+Sem linha nova, e por quê:
+
+- **Borda que dispara**: é fato na linha do tempo, com o gatilho.
+- **Relógio que não reinicia** na reatribuição, na retentativa e na pausa (E09) e **migração** que leva os instantes (E28): o vencimento da borda armada continua o mesmo na tela.
+- **Vencimento durante a pausa**: a borda dispara e o que ela abre fica no portão; a linha do tempo já mostra a pausa.
+- **Versão antiga**, em que a borda de tempo não dispara (E25): a ativação não mostra borda armada. É assim que se distingue "não venceu" de "esta versão não dispara".
+- **Mensagem e sinal que chegam com a borda já fechada**: são as linhas da parte 1 (`not_waiting` e "não escuta mais").
+
+#### Medidas
+
+| Medida                                       | Situação                           | Unidade e valor                                                                                                                                                                                   | Quando conta                                                               | Propriedades                                                             | Onde (fatia)                                                           |
+| -------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `TimerFireDelay`                             | proposta; as partes 3 e 4 a reusam | `Milliseconds`: do instante em que o timer devia disparar até disparar. Com a data já passada ao armar (E11), conta do instante em que foi armado, para um prazo antigo não virar um atraso falso | a cada disparo, inclusive em cada ocorrência do ciclo, na gravação do fato | `timerKind` (`boundary` nesta parte; `start` na 3 e `intermediate` na 4) | `RP/DynamoRuns.java`, no molde da `RunTransitions` (B2; o ciclo na B3) |
+| `MessageDeliveries` e `SignalBroadcastReach` | da parte 1; nada a fazer           | as de lá                                                                                                                                                                                          | a borda é uma espera como as outras e já conta                             | as de lá                                                                 | rotas do `run-worker` (B5)                                             |
+
+A medida sai da gravação do fato, e não do workflow: no código do workflow, cada replay a repetiria.
+
+#### Rastro
+
+- O disparo do timer não abre span. O que ele causa (a projeção, a tarefa, a atividade) fica no trace do **início** da execução (ADR 0056); quem liga é o `runId`.
+- No `continueAsNew`, o identificador do workflow continua sendo o `runId`; muda o `RunId` do Temporal, que é outro id nas linhas do SDK. A B3 prova que as atividades da execução continuada ficam no mesmo trace.
+- Num ciclo sem fim, o mesmo trace recebe os spans de cada ocorrência enquanto a execução viver. A pilha local guarda pouco (o Loki, 24 h; o Tempo perde os traces com a tarefa), e a história completa está na linha do tempo.
+
+#### O que não vai para log nem para medida
+
+Os dados capturados pela borda (`dataOutputAssociations`), os valores que a condição leu e o resultado da expressão de tempo, salvo o instante; o texto da condição e da expressão, que pode trazer valor de negócio. Vão o id e o nome da borda, o gatilho, o código e as contagens.
+
+#### Painel local
+
+Quadros novos no painel "Eventos de processo", da parte 1, sem alarme (M1): atraso dos disparos por `timerKind` (B2), com a contagem de disparos ao lado, que mostra se os timers estão disparando. Os `WARN` já aparecem no quadro da parte 1.
+
+#### Como conferir na pilha local, no fechamento
+
+| Processo de prova                                                                   | O que conferir                                                                                                                                                |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Timer de borda por duração em tarefa, atividade, subprocesso, chamada e "para cada" | borda armada na tela, com o vencimento; fato com texto ao disparar; uma linha de `TimerFireDelay` por disparo; `temporal-cli.sh workflow show` mostra o timer |
+| Timer por data já passada, e atividade que termina antes do prazo                   | linha `INFO` do instante previsto, com `TimerFireDelay` pequeno; nenhum disparo no segundo                                                                    |
+| Ciclo com três repetições e intervalo curto, sem interromper                        | três fatos e três medidas; com o limite do histórico reduzido em teste, a linha da continuação e os spans no mesmo trace                                      |
+| Erro, escalação, mensagem e sinal na borda, interrompendo ou não                    | fato com o gatilho certo; linhas e medidas da parte 1; o `WARN` do efeito possível quando interrompe atividade automática                                     |
+| Condição que passa a verdadeira, e a que se alimenta                                | um fato na primeira; na segunda, o `WARN` do limite de passos                                                                                                 |
+| Parallel Multiple com gatilho repetido e com erro                                   | linhas do que falta e da repetição; `WARN` da etapa suspensa                                                                                                  |
+
+Em todos, `{service_name="run-worker"} |= "<runId>"` mostra a história das recusas, e a busca por um valor dos dados não devolve nada.
+
+#### Pontos em aberto de observabilidade
+
+1. **O tipo do fato "evento de borda disparado"** (B2, pela lista de arquivos): a seção 4.6 o cita sem nome. Proposta: `run.boundary-triggered.v1`, com borda, gatilho, se interrompeu e, no tempo, o instante previsto. Falta dizer também se ele convive com os fatos de captura da parte 1 (erro, escalação e sinal): os dois juntos mostram o mesmo disparo duas vezes na linha do tempo.
+2. **Expressão que falha** ao armar o timer ou ao avaliar a condição (B2 e B6): o desenho não diz se abre incidente, recusa o avanço ou ignora. A linha e o nível dependem disso.
+3. **Código e origem do incidente do histórico longo** (B3): a E13 o prevê sem nome.
+4. **O que o `activity-worker` escreve quando a tentativa é cancelada** (B1 e B2): a seção 7 já diz que o repasse do cancelamento em Go não foi lido. Falta saber se a linha sai como `activity_failed` e com que `code`.
+5. **Cartão filho de etapa delegada interrompida** (B1): o caminho no `board` não foi seguido (seção 7), e por isso não se sabe o que ele registra.
+6. **Onde a pessoa vê os gatilhos já recebidos de um Parallel Multiple** (B7): eles ficam no estado do interpretador, e a tela não os cita. Sem isso, só o log diz o que falta.
+
 ## 5. Fatias
 
 Cada fatia é uma sub-issue de #157 e um PR (até 100 commits), com o comportamento do catálogo à tela. Ordem: B1, B2, B3; B4, B5 e B6 depois de B1 (mexem no mesmo workflow, então em sequência); B7; B8 e B9 quando as partes 11 e 13 entrarem.
@@ -531,6 +625,13 @@ Nos arquivos, "(novo)" é o que a fatia cria, e "(da F1)" ou "(da B2)" é o que 
   - Painel: FE/model/composite.ts, FE/model/block-specs.ts, FE/model/block-notation.ts, FE/model/conversion.ts, FE/model/exceptions.ts, FE/model/ports.ts, FE/nodes/event-node.tsx, FE/properties/block-actions.tsx, FE/process-canvas.tsx, FE/process-graph.ts, FE/structure-commands.ts, FS/scss/_custom.scss.
   - E2E: E2E/process-boundary-events.spec.ts (novo), E2E/support/process-editor-screen.ts, E2E/support/execution/run-flow.ts.
   - Documentação: ADR novo "Eventos de borda"; docs/guides/backoffice-api.md se a API mudar.
+  - Observabilidade: linhas `WARN` da recusa do interpretador na borda e do efeito possível em RW/adapters/in/engine/InterpreterWorkflow.java; `boundaries.json` nas duas listas de replay. O disparo por erro e por escalação aparece pelos fatos de captura da parte 1. Nenhuma medida nova.
+- **Critério de aceite de observabilidade:**
+  - A captura na borda aparece na linha do tempo com o nome da borda e se interrompeu, e o que ela retira (a atividade, o que está dentro, os itens do "para cada" e a filha) aparece pelos fatos de retirada que já existem, provado por teste.
+  - A borda que interrompe atividade automática em curso escreve `WARN` com `run`, `operationId`, etapa, ativação, borda e atividade, e deixa na linha do tempo que o efeito pode ter ocorrido.
+  - O gatilho recusado pelo interpretador escreve `WARN` com o motivo, provado por teste.
+  - `boundaries.json` está em `RecordedHistoriesReplayTest` e em `WorkflowTracingReplayTest`.
+  - Cada código novo de validação tem texto no painel.
 
 ### B2. Timer de borda por data e por duração, interrompendo ou não
 
@@ -547,6 +648,14 @@ Nos arquivos, "(novo)" é o que a fatia cria, e "(da F1)" ou "(da B2)" é o que 
   - Contratos: apps/backend/process/openapi/openapi.yaml, apps/backend/run/openapi/openapi.yaml, CT/schemas/task.dispatched.v1.json.
   - Painel: FE/properties/event-fields.tsx, FE/properties/time-inputs.tsx, FE/model/draft-legacy.ts, FE/model/draft-reading.ts, FE/simulation-answers.ts, FE/simulation-step.tsx, FE/viewer/run-step-boundaries.tsx (novo), FE/viewer/step-details.ts, FE/execucao/run-diagram.tsx, FE/execucao/run-wait-marks.ts, FE/execucao/run-texts.ts, FS/shared/process/task-decision-dialog.tsx.
   - E2E: E2E/process-boundary-timer.spec.ts (novo), E2E/support/execution/task-opening.ts, E2E/support/execution/waits.ts, E2E/support/run-service/run-handlers.ts.
+  - Observabilidade: fato do disparo (`run.boundary-triggered.v1`, proposta) em RC/domain/model/RunFact.java e RP/EventBodies.java, com o texto em `shared/process`; linhas do vencimento tardio e da data já passada em RW/adapters/in/engine/InterpreterWorkflow.java; medida `TimerFireDelay` (proposta) em `MetricLines.java`, emitida por RP/DynamoRuns.java na gravação do fato; quadro dela no painel "Eventos de processo"; `boundary-timers.json` nas duas listas de replay.
+- **Critério de aceite de observabilidade:**
+  - Cada disparo por tempo conta uma vez em `TimerFireDelay`, com `timerKind` igual a `boundary`, e a data já passada ao armar não vira atraso falso, provado por teste no molde de `DynamoRunsMetricTest`.
+  - O vencimento que chega depois de a atividade sair e a data já passada ao armar escrevem `INFO` com `run`, `operationId`, etapa e borda, provado por teste.
+  - A borda armada aparece na ativação com o vencimento, e o mesmo instante continua depois de reatribuir, pausar e migrar.
+  - O disparo da borda grava um fato com borda, gatilho, se interrompeu e o instante previsto, com texto na linha do tempo e, no "para cada", a quantidade de itens cancelados.
+  - `boundary-timers.json` está nas duas listas de replay; o painel mostra o atraso e a contagem de disparos.
+  - A expressão de tempo que falha tem comportamento decidido (ponto em aberto 2 da seção 4.11) e linha com a etapa e a borda, sem o valor.
 
 ### B3. Timer de borda cíclico e histórico longo do workflow
 
@@ -564,6 +673,13 @@ Nos arquivos, "(novo)" é o que a fatia cria, e "(da F1)" ou "(da B2)" é o que 
   - Painel: FE/properties/event-fields.tsx (construtor do ciclo), FE/viewer/run-step-boundaries.tsx (da B2).
   - E2E: E2E/process-boundary-timer.spec.ts (da B2).
   - Documentação: revisão do ADR 0029 (continueAsNew).
+  - Observabilidade: linha de cada continuação do histórico, linha da espera por ponto seguro e `WARN` do incidente perto do teto em RW/adapters/in/engine/InterpreterWorkflow.java; `TimerFireDelay` a cada ocorrência; asserção do trace na continuação em `WorkflowTracingReplayTest`; `boundary-cycles.json` nas duas listas de replay.
+- **Critério de aceite de observabilidade:**
+  - Cada continuação escreve `INFO` com `run`, `operationId`, os eventos do histórico que se fecha e o número da continuação, provado por teste.
+  - Um teste prova que as atividades da execução continuada ficam no mesmo trace do início, ou a lacuna fica escrita na issue e no ADR 0056.
+  - O incidente perto do teto escreve `WARN` com origem e código estáveis e tem texto na tela; a espera por ponto seguro escreve uma linha só, e não uma por passo.
+  - Cada ocorrência do ciclo grava o fato com o número dela e conta uma vez em `TimerFireDelay`.
+  - `boundary-cycles.json` está nas duas listas de replay.
 
 ### B4. Erro e escalação na borda: correspondência por código e dados capturados
 
@@ -579,6 +695,11 @@ Nos arquivos, "(novo)" é o que a fatia cria, e "(da F1)" ou "(da B2)" é o que 
   - Execução: RW/adapters/in/engine/InterpreterWorkflow.java, RP/EventBodies.java; histories/boundary-errors.json.
   - Painel: FE/properties/event-fields.tsx, FE/properties/data-mappings-editor.tsx, FE/nodes/event-node.tsx, FE/viewer/step-details.ts.
   - E2E: E2E/process-boundary-errors.spec.ts (novo).
+  - Observabilidade: nenhuma linha nem medida nova: o erro e a escalação capturados são fatos da parte 1, e o texto da captura mostra a borda e o código. `boundary-errors.json` nas duas listas de replay.
+- **Critério de aceite de observabilidade:**
+  - A captura mostra na linha do tempo o código que casou, ou que a borda pega qualquer um, com texto.
+  - Um teste prova que os dados do erro que saem pela borda não aparecem em linha de log.
+  - `boundary-errors.json` está nas duas listas de replay.
 
 ### B5. Mensagem e sinal na borda, interrompendo ou não
 
@@ -594,6 +715,12 @@ Nos arquivos, "(novo)" é o que a fatia cria, e "(da F1)" ou "(da B2)" é o que 
   - Execução: RW/adapters/in/engine/InterpreterWorkflow.java; RP/RunParts.java; histories/boundary-messages.json.
   - Painel: FE/properties/event-fields.tsx, FE/nodes/event-node.tsx, FE/model/block-notation.ts, FE/viewer/run-step-signals.tsx.
   - E2E: E2E/process-boundary-messages.spec.ts (novo).
+  - Observabilidade: nenhuma linha nem medida nova: a borda é uma espera da parte 1, com a linha do resultado, `MessageDeliveries` e `SignalBroadcastReach`. `boundary-messages.json` nas duas listas de replay.
+- **Critério de aceite de observabilidade:**
+  - Um teste prova que a mensagem e o sinal que chegam à borda contam em `MessageDeliveries` e `SignalBroadcastReach` como as outras esperas.
+  - A mensagem ou o sinal que chega com a atividade já concluída cai nas linhas da parte 1 (`not_waiting` e "não escuta mais"), provado por teste.
+  - O fato do disparo mostra o nome da mensagem ou do sinal, sem a carga.
+  - `boundary-messages.json` está nas duas listas de replay.
 
 ### B6. Evento de borda condicional
 
@@ -610,6 +737,12 @@ Nos arquivos, "(novo)" é o que a fatia cria, e "(da F1)" ou "(da B2)" é o que 
   - Contratos: apps/backend/process/openapi/openapi.yaml, apps/backend/run/openapi/openapi.yaml.
   - Painel: FE/properties/event-fields.tsx, FE/properties/condition-builder.tsx, FE/model/block-notation.ts, FE/viewer/run-step-boundaries.tsx (da B2).
   - E2E: E2E/process-boundary-conditions.spec.ts (novo).
+  - Observabilidade: linha `WARN` do limite de passos automáticos em RW/adapters/in/engine/InterpreterWorkflow.java, com a etapa e a borda; `boundary-conditions.json` nas duas listas de replay. A avaliação que dá falso não tem linha. Nenhuma medida nova.
+- **Critério de aceite de observabilidade:**
+  - A condição que se alimenta e passa do limite escreve `WARN` com `run`, `operationId`, etapa, borda e limite, provado por teste.
+  - A condição que falha ao ser avaliada tem comportamento decidido (ponto em aberto 2 da seção 4.11) e linha com a etapa e a borda, sem os valores lidos nem o texto da condição.
+  - O disparo pela condição grava o fato da borda (da B2), com o gatilho `conditional` e texto.
+  - `boundary-conditions.json` está nas duas listas de replay.
 
 ### B7. Multiple e Parallel Multiple na borda
 
@@ -626,6 +759,12 @@ Nos arquivos, "(novo)" é o que a fatia cria, e "(da F1)" ou "(da B2)" é o que 
   - Contratos: apps/backend/process/openapi/openapi.yaml.
   - Painel: FE/properties/event-fields.tsx (lista de gatilhos), FE/model/block-notation.ts (marcadores de vários gatilhos), FE/nodes/event-node.tsx, FE/simulation-step.tsx.
   - E2E: E2E/process-boundary-multiple.spec.ts (novo).
+  - Observabilidade: linhas do gatilho que ainda não basta, do repetido e do erro guardado com a etapa suspensa em RW/adapters/in/engine/InterpreterWorkflow.java; `boundary-multiple.json` nas duas listas de replay. Nenhuma medida nova.
+- **Critério de aceite de observabilidade:**
+  - O gatilho que chega sem completar o conjunto escreve `INFO` com etapa, borda, gatilho e quantos faltam; o repetido escreve `INFO`; os dois provados por teste.
+  - O erro guardado com a etapa suspensa escreve `WARN` com o código e quantos gatilhos faltam, e a etapa aparece suspensa na tela.
+  - O fato da borda (da B2) diz qual gatilho completou o conjunto.
+  - `boundary-multiple.json` está nas duas listas de replay.
 
 ### B8. Fecho com o subprocesso de evento: Completing, Failing, Terminating e término aninhado
 
@@ -641,6 +780,11 @@ Nos arquivos, "(novo)" é o que a fatia cria, e "(da F1)" ou "(da B2)" é o que 
   - Contratos: apps/backend/run/openapi/openapi.yaml.
   - Painel: FE/execucao/run-step-states.ts, FE/execucao/run-texts.ts, FE/viewer/step-details.ts.
   - E2E: E2E/process-boundary-events.spec.ts (da B1).
+  - Observabilidade: texto dos estados `Completing`, `Failing` e `Terminating` e da entrada nova na linha do tempo em FE/execucao/run-texts.ts e `shared/process`; `boundary-event-subprocess.json` nas duas listas de replay. Nenhuma linha de log nem medida nova: a passagem de estado é fato.
+- **Critério de aceite de observabilidade:**
+  - Cada estado novo e cada entrada nova da linha do tempo tem texto, com teste.
+  - A atividade que espera um handler em `Completing` diz na tela o que ela espera.
+  - `boundary-event-subprocess.json` está nas duas listas de replay.
 
 ### B9. Fecho com compensação e cancelamento na borda
 
@@ -654,6 +798,10 @@ Nos arquivos, "(novo)" é o que a fatia cria, e "(da F1)" ou "(da B2)" é o que 
   - Validação: PC/domain/model/EventRules.java (da F1).
   - Painel: FE/properties/event-fields.tsx, FE/model/block-notation.ts.
   - E2E: E2E/process-boundary-events.spec.ts (da B1).
+  - Observabilidade: nenhuma linha nem medida nova: a fatia muda validação e tela; o registro de compensar e cancelar é da parte 13. Entram os textos dos códigos novos.
+- **Critério de aceite de observabilidade:**
+  - Cada código novo de validação tem texto no painel, com teste.
+  - O disparo da borda de compensação e da de cancelamento usa o fato da borda (da B2), com o gatilho e texto.
 
 ## 6. Riscos
 
