@@ -41,6 +41,32 @@ public final class MetricLines {
   public static final String HUMAN_WAIT_TIME = "HumanWaitTime";
   /** Revisões gravadas da execução até o encerramento. */
   public static final String RUN_TRANSITIONS = "RunTransitions";
+  /** Execuções que receberam o sinal difundido, por difusão. */
+  public static final String SIGNAL_BROADCAST_REACH = "SignalBroadcastReach";
+  /** Sinal difundido que a execução não aplicou, com o motivo. */
+  public static final String SIGNAL_DISCARDED = "SignalDiscarded";
+  /** Escalação que não teve destino na mãe ou na filha, com o motivo. */
+  public static final String ESCALATION_DISCARDED = "EscalationDiscarded";
+  /** Erro BPMN lançado por uma etapa. */
+  public static final String ERROR_THROWN = "ErrorThrown";
+  /** Erro BPMN que uma borda capturou. */
+  public static final String ERROR_CAUGHT = "ErrorCaught";
+  /** Erro BPMN que a execução filha entregou à mãe. */
+  public static final String ERROR_PROPAGATED = "ErrorPropagated";
+  /** Erro BPMN sem captura, que abriu um incidente. */
+  public static final String ERROR_UNHANDLED = "ErrorUnhandled";
+  /** Escalação lançada por uma etapa. */
+  public static final String ESCALATION_THROWN = "EscalationThrown";
+  /** Escalação que uma borda capturou. */
+  public static final String ESCALATION_CAUGHT = "EscalationCaught";
+  /** Escalação sem captura na execução raiz, que segue. */
+  public static final String ESCALATION_UNRESOLVED = "EscalationUnresolved";
+  /** Escalação que a execução filha entregou à mãe. */
+  public static final String ESCALATION_PROPAGATED = "EscalationPropagated";
+  /** Sinal lançado por uma etapa. */
+  public static final String SIGNAL_THROWN = "SignalThrown";
+  /** Sinal que uma borda capturou. */
+  public static final String SIGNAL_CAUGHT = "SignalCaught";
   static final String SERVICE = "Service";
   static final String APPLICATION_PROPERTY = "Application";
   private static final String APPLICATION_NAME = "quarkus.application.name";

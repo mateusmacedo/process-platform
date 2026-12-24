@@ -61,6 +61,12 @@ public class OutboxPublisher {
     this.schemas = new ContractSchemas();
   }
 
+  /** O span da publicação do item, com link para quem gravou o fato. */
+  public MessageSpan spanOf(Map<String, AttributeValue> item) {
+    return MessageSpan.publish(OutboxItem.typeOf(item),
+        OutboxItem.traceparentOf(item), settings.messages());
+  }
+
   /** Publica o evento do item pendente, lido do stream ou do índice. */
   public Uni<Publication> publish(Map<String, AttributeValue> item) {
     Map<String, AttributeValue> key = ItemAttributes.keyOf(item);

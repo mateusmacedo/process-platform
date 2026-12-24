@@ -81,8 +81,7 @@ public class PublisherHandler implements RequestStreamHandler {
       String sequence = streamRecord.path("dynamodb").path("SequenceNumber")
           .asText();
       try (
-          MessageSpan span = MessageSpan.publish(OutboxItem.typeOf(item),
-              OutboxItem.traceparentOf(item));
+          MessageSpan span = publisher.spanOf(item);
           LogContext scope = LogContext
               .open(OutboxItem.logFieldsOf(item, json))) {
         Optional<Publication> outcome = publication(item, sequence, span);

@@ -9,12 +9,10 @@ import java.util.Set;
  * serviço, que passam pelo barramento sem esquema (ADR 0040). Os outros fatos
  * ficam só na outbox, até o TTL (ADR 0037).
  */
-public final class Messages {
+public record Messages(Set<String> commands) {
 
-  private final Set<String> commands;
-
-  private Messages(Set<String> commands) {
-    this.commands = Set.copyOf(commands);
+  public Messages {
+    commands = Set.copyOf(Objects.requireNonNull(commands, "commands"));
   }
 
   /** Só os tipos com esquema no {@code contracts}. */
@@ -24,7 +22,6 @@ public final class Messages {
 
   /** Os tipos com esquema e os comandos internos do serviço. */
   public static Messages withSchemasAndCommands(Set<String> commands) {
-    Objects.requireNonNull(commands, "commands");
     return new Messages(commands);
   }
 

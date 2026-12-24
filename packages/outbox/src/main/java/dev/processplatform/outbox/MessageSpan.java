@@ -13,8 +13,8 @@ import io.opentelemetry.context.Scope;
 /**
  * O span de uma mensagem publicada ou consumida (ADR 0055): raiz de um trace
  * próprio, com um link sem atributo para quem gravou o fato. O nome leva só
- * tipo dos contratos, e nenhum id ou conteúdo entra no span. Sem o SDK, nada
- * é registrado.
+ * tipo dos contratos ou comando que o próprio serviço declara, e nenhum id ou
+ * conteúdo entra no span. Sem o SDK, nada é registrado.
  */
 public final class MessageSpan implements AutoCloseable {
 
@@ -31,11 +31,25 @@ public final class MessageSpan implements AutoCloseable {
   }
 
   public static MessageSpan publish(String type, Optional<String> origin) {
-    return open("publish " + listed(type), SpanKind.PRODUCER, origin);
+    return publish(type, origin, Messages.withSchemas());
+  }
+
+  /** O tipo que {@code messages} não publica sai como desconhecido. */
+  public static MessageSpan publish(String type, Optional<String> origin,
+      Messages messages) {
+    return open("publish " + listed(type, messages), SpanKind.PRODUCER,
+        origin);
   }
 
   public static MessageSpan process(String type, Optional<String> origin) {
-    return open("process " + listed(type), SpanKind.CONSUMER, origin);
+    return process(type, origin, Messages.withSchemas());
+  }
+
+  /** O tipo que {@code messages} não publica sai como desconhecido. */
+  public static MessageSpan process(String type, Optional<String> origin,
+      Messages messages) {
+    return open("process " + listed(type, messages), SpanKind.CONSUMER,
+        origin);
   }
 
   public static MessageSpan processWebhookDelivery(Optional<String> origin) {
@@ -71,8 +85,8 @@ public final class MessageSpan implements AutoCloseable {
     span.end();
   }
 
-  private static String listed(String type) {
-    return ContractSchemas.exists(type) ? type : UNKNOWN_TYPE;
+  private static String listed(String type, Messages messages) {
+    return messages.published(type) ? type : UNKNOWN_TYPE;
   }
 
   /**
