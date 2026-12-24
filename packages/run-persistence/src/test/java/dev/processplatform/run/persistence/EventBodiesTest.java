@@ -463,6 +463,29 @@ class EventBodiesTest {
   }
 
   @Test
+  void writesTheFactsOfTheProcessEscalations()
+      throws JsonProcessingException {
+    assertBody("{'runId':'r-1','step':'x','stepName':'Avisar',"
+        + "'escalationCode':'LATE','escalationName':'Atraso',"
+        + "'origin':'event'}",
+        new RunFact.EscalationThrown(BY_SYSTEM, "x", "Avisar",
+            Optional.of("LATE"), "Atraso", "event"));
+    assertBody("{'runId':'r-1','step':'sub','stepName':'Separar',"
+        + "'exception':'atraso','exceptionName':'Atraso',"
+        + "'interrupting':true,'escalationCode':'LATE'}",
+        new RunFact.EscalationCaught(BY_SYSTEM, "sub", "Separar", "atraso",
+            "Atraso", Optional.of("LATE"), true));
+    assertBody("{'runId':'r-1','step':'sp','stepName':'Pagar',"
+        + "'escalationName':'Atraso','origin':'child'}",
+        new RunFact.EscalationUnresolved(BY_SYSTEM, "sp", "Pagar",
+            Optional.empty(), "Atraso", "child"));
+    assertBody("{'runId':'r-1','escalationCode':'LATE',"
+        + "'escalationName':'Atraso'}",
+        new RunFact.EscalationPropagated(BY_SYSTEM, Optional.of("LATE"),
+            "Atraso"));
+  }
+
+  @Test
   void writesTheFactsOfTheProcessErrors() throws JsonProcessingException {
     assertBody("{'runId':'r-1','step':'fim','stepName':'Fim',"
         + "'errorCode':'NO_STOCK','errorName':'Sem estoque',"
