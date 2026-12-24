@@ -71,6 +71,7 @@ provider:
           Action:
             - dynamodb:GetItem
             - dynamodb:PutItem
+            - dynamodb:DeleteItem
             - dynamodb:Query
           Resource:
             - ${ssm:${self:custom.ssm}/run/table/arn}
