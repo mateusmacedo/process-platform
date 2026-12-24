@@ -34,6 +34,14 @@ describe('taskActivityText', () => {
     );
   });
 
+  it('diz com qual prioridade a tarefa veio da execução migrada', () => {
+    const inherited = entryOf('task.inherited.v1');
+
+    expect(taskActivityText({ ...inherited, body: { priority: 1 } })).toBe(
+      'Tarefa herdada da execução migrada, com prioridade 1',
+    );
+  });
+
   it.each([
     ['task.opened.v1', 'Tarefa aberta'],
     ['task.assigned.v1', 'Responsável definido'],
@@ -47,6 +55,7 @@ describe('taskActivityText', () => {
     ['task.superseded.v1', 'Tarefa substituída'],
     ['task.closed.v1', 'Tarefa encerrada'],
     ['task.prioritized.v1', 'Prioridade alterada'],
+    ['task.inherited.v1', 'Tarefa herdada da execução migrada'],
   ])('traduz %s para "%s"', (type, text) => {
     expect(taskActivityText(entryOf(type))).toBe(text);
   });

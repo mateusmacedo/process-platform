@@ -7,6 +7,7 @@ import { priorityText } from './task-attributes-text';
 const SYSTEM_ACTOR = 'system';
 const UNKNOWN_TYPE_TEXT = 'Registro da tarefa';
 const PRIORITIZED_TYPE = 'task.prioritized.v1';
+const INHERITED_TYPE = 'task.inherited.v1';
 
 const TEXT_BY_TYPE: Readonly<Record<string, string>> = {
   'task.opened.v1': 'Tarefa aberta',
@@ -21,6 +22,13 @@ const TEXT_BY_TYPE: Readonly<Record<string, string>> = {
   'task.superseded.v1': 'Tarefa substituída',
   'task.closed.v1': 'Tarefa encerrada',
   [PRIORITIZED_TYPE]: 'Prioridade alterada',
+  [INHERITED_TYPE]: 'Tarefa herdada da execução migrada',
+};
+
+/** O que liga o texto do tipo à prioridade que o registro traz. */
+const PRIORITY_LEAD_BY_TYPE: Readonly<Partial<Record<string, string>>> = {
+  [PRIORITIZED_TYPE]: ' para ',
+  [INHERITED_TYPE]: ', com prioridade ',
 };
 
 /** A decisão que passou sem conferir algum campo na API leva a marca. */
@@ -29,11 +37,15 @@ function hasUncheckedFields({ body }: ActivityEntryData): boolean {
   return Array.isArray(ids) && ids.length > 0;
 }
 
-/** O que o registro acrescenta ao texto do tipo dele: a prioridade nova ou a marca da decisão sem conferência. */
+/**
+ * O que o registro acrescenta ao texto do tipo dele: a prioridade nova, a herdada na migração ou a marca da decisão sem
+ * conferência.
+ */
 function detailOf(entry: ActivityEntryData): string {
   const { type, body } = entry;
-  if (type === PRIORITIZED_TYPE && isTaskPriority(body.priority)) {
-    return ` para ${priorityText(body.priority)}`;
+  const priorityLead = PRIORITY_LEAD_BY_TYPE[type];
+  if (priorityLead !== undefined && isTaskPriority(body.priority)) {
+    return `${priorityLead}${priorityText(body.priority)}`;
   }
   return hasUncheckedFields(entry) ? `. ${UNCHECKED_MARK}` : '';
 }
