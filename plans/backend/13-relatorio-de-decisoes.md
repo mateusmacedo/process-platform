@@ -566,6 +566,20 @@ A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões:
 - **Opções**: abrir só essas duas (recomendada); nenhuma issue nova; esperar a jarvis.
 - **Resposta**: "Abrir só essas duas". Criadas a #224 (filha de #164) e a #225 (filha de #170).
 
+#### Friday (24/12 16:51): observabilidade dos recursos novos
+
+- **Definição**: "percebi que observabilidade vou deixada de lado, o projeto conta com uma solida base já implementada que já pega alguma coisa, porem com os novos recursos isso devia ter sido considerado, falha de planejamento novamente da parte de vcs tanto friday quanto jarvis, alinhem esse demanda".
+- **Fatos conferidos**: a base existe (ADRs 0051, 0052, 0055 e 0056, `docs/guides/observabilidade-local.md` e a categoria de métricas `dev.processplatform.metrics`, em `apps/backend/task/src/main/resources/application.properties:17`); os desenhos não a consideravam (menções a observabilidade, métrica, trace, span, painel ou alerta: 0 no da parte 1, 1 no da 8, 1 no da 9, 3 no da 15 e 1 no plano), e nenhuma fatia nem issue tinha critério de observabilidade.
+
+#### Friday (24/12 16:53): troca de conta
+
+- **Definição** (relatada pela jarvis às 16:57; o texto dele foi dado na sessão dela): "vou trocar de conta". O login vale para as duas sessões.
+
+#### Friday (24/12 16:57): troca de conta feita
+
+- **Definição**: "troca de conta realizada continua como mecanica estabelece". A meta foi fixada de novo, com o mesmo texto de 15:42.
+- **Estado conferido na retomada (16:57)**: worktree GH-224 limpa e igual à branch remota (`7044c9394`); `gh` logado na conta `mateusmacedo`; os 12 checks do PR #227 verdes; `origin/main` ainda em `8adf06af9`; a mesma sessão continuou (não foi preciso abrir outra), e o workflow das partes 10 e 14 terminou sozinho às 16:58.
+
 ### Escolhidas pela sessão friday
 
 #### Friday (24/12 14:57): divisão do trabalho entre as duas sessões
@@ -789,3 +803,112 @@ Origem: retorno do agente `correcao-e2e-raia` (Opus, esforço `xhigh`), com as o
 - **Tolerância de 2 px da tela**, porque não foi conferido se o Playwright devolve a caixa com fração; as distâncias esperadas são de 77 e 576 px.
 - **Não conferido**: as medidas do canvas no runner (o run não publicou artefatos; a altura vem de capturas locais de 9 e 13/12) e o motivo de o React Flow enquadrar só o Início ao abrir.
 - **Achado fora do escopo** (Escoteiro): o editor abre com parte do processo fora da vista, por causa desse enquadramento; é anterior à fatia. E `process-editor.spec.ts:260` declara um `boxOf` igual ao de `support/box.ts:4`.
+
+#### Friday (24/12 16:53): divisão da observabilidade entre as duas sessões
+
+- **Opções**: cada sessão levanta a base por conta própria; ou uma levanta o mapa e a regra e as duas aplicam cada uma às suas partes.
+- **Escolhida**: a segunda, combinada com a jarvis às 16:55. Friday: o mapa da base em `plans/backend/13-partes/00-observabilidade.md` (com o que é automático, por qual mecanismo, e o que pede código, com exemplo a copiar, e os três caminhos difíceis do pacote da jarvis: sinal do Temporal de workflow para workflow, sinal do Temporal vindo de rota de fila e mensagem nova na outbox e no barramento); a rule `.agents/rules/observability-delivery.md`, sem `paths:`, no molde da `frontend-delivery`; a seção "Observabilidade" nos desenhos 08, 09, 15, 10 e 14; e a auditoria e a correção do pacote do PR #227. Jarvis: a auditoria do primeiro pacote dela, a seção nos desenhos das partes 1 a 5, a observabilidade em "Como cada parte é feita" no plano, o critério de aceite nas issues #182 a #223 e nas que nascerem, e a conferência dos sinais no fechamento no Floci.
+- **Por quê**: um levantamento só, com citações, serve às duas.
+
+#### Friday (24/12 16:53): merge do PR #227 seguro até a auditoria de observabilidade
+
+- **Fato**: às 16:53 os 12 checks do PR #227 estavam verdes no último commit (`7044c9394`), com o Sonar em A.
+- **Opções**: fazer o merge já e tratar a observabilidade num PR seguinte; ou segurar o merge até a auditoria do pacote contra o mapa e corrigir no mesmo PR.
+- **Escolhida**: segurar.
+- **Por quê**: o recurso novo entra na `main` com a observabilidade dele; entregar sem ela repetiria a falha que o mantenedor apontou.
+
+#### Friday (24/12 16:57): preparação para a troca de conta
+
+- **Opções**: deixar o workflow da observabilidade rodar durante a troca; ou pará-lo antes de os agentes dele editarem os desenhos e o código da worktree.
+- **Escolhida**: parar. O workflow `wf_85cacd99-1af` foi parado às 16:57, ainda na etapa do mapa, sem nenhum arquivo gravado na worktree. O workflow das partes 10 e 14 (`wf_59bd1acb-a30`) segue, porque só grava fora da worktree; o desenho da parte 14 já estava gravado às 16:53.
+- **Por quê**: agente em andamento não volta numa sessão nova, e a worktree tem de ficar estável.
+
+#### Friday (24/12 16:58): resultado do primeiro passo das partes 10 e 14
+
+- **Parte 10** (#165): 115 requisitos (9 atendidos, 57 parciais, 49 ausentes; 01:01-422 e 07:07-071 passaram de atendidos a parciais por correção de julgamento, sem mudança de código), 32 decisões (11 pedem o mantenedor), 107 pontos (estava com 13). 454 citações conferidas, nenhuma divergência.
+- **Parte 14** (#169): 314 requisitos, conferidos em três lotes (4 atendidos, 133 parciais, 177 ausentes), 41 decisões (12 pedem o mantenedor), 16 fatias, 188 pontos (estava com 55). Nenhuma divergência nas citações.
+- **Escolhida**: as recomendadas de cada decisão, pela meta; as que pedem o mantenedor ficam marcadas na seção 3 de cada desenho.
+- **Fonte**: retorno do workflow `wf_59bd1acb-a30`.
+
+#### Friday (24/12 16:58): o mapa da observabilidade vira guia em `docs/guides/`, e não arquivo de plano
+
+- **Questão**: onde gravar o mapa da base de observabilidade. Às 16:53 eu tinha combinado com a jarvis `plans/backend/13-partes/00-observabilidade.md`.
+- **Opções**:
+  1. `plans/backend/13-partes/00-observabilidade.md`. Ganha: fica junto dos desenhos. Perde: a rule nova precisa citar o mapa, e rule e documentação durável não citam plano (rule global de higiene, referências efêmeras).
+  2. `docs/guides/observabilidade-de-recurso-novo.md`, com a linha no índice de `docs/README.md`. Ganha: é conhecimento que vale depois da entrega 13, e a rule pode citar. Perde: muda o caminho combinado.
+- **Escolhida**: 2; a jarvis foi avisada do caminho novo.
+- **Por quê**: o que cada tipo de mudança pede de log, métrica e trace não é da entrega 13: vale para todo recurso novo.
+
+#### Friday (24/12 16:59): relançamento da observabilidade
+
+- **Escolhida**: um agente escreve o guia (com os dois pedidos da jarvis: o mecanismo de cada item automático e os três caminhos difíceis, lidos da branch dela só pelo `git`); depois, em paralelo, cinco agentes acrescentam a seção de observabilidade aos desenhos 08, 09, 10, 14 e 15 e um audita e corrige o pacote do PR #227. Todos em Opus `xhigh`, com arquivos exclusivos, sem rodar validação.
+- **Por quê**: os desenhos 10 e 14 já estavam prontos na retomada, e incluí-los agora evita outra rodada.
+- **Execução**: workflow `wf_46c7105c-d9f`.
+
+#### Friday (24/12 17:05): rule do projeto, estado "desenhada" e estimativa das partes no Project
+
+- **Rule `observability-delivery`**. Opções: registrar a definição do mantenedor só no relatório; ou numa rule da raiz, sem `paths:`, no molde da `frontend-delivery`. Escolhida: a rule, com o texto dele como definição e a linha na tabela de `.agents/README.md`. Por quê: definição dada numa sessão é gravada nos arquivos do projeto (rule `instruction-scope`), e sem a rule a mesma falha volta na próxima entrega. O "como aplicar" da rule é leitura da sessão, apoiada no guia. Combinado com a jarvis às 16:55, que não escreve outra.
+- **Estado das partes no plano**: as partes 8, 10 e 14, com o primeiro passo feito e sem implementação, ficam "desenhada", o mesmo termo que a jarvis usa para as partes 2 a 5; 9 e 15 ficam "em andamento".
+- **Estimativa no Project**. Opções: deixar as partes com a estimativa antiga até as fatias nascerem; ou gravar na issue da parte o tamanho medido que ainda não virou fatia. Escolhida: gravar: #163 com 84, #164 com 70 (75 menos os 5 da #224), #165 com 107, #169 com 188 e #170 com 106 (108 menos os 2 da #225). Quando uma fatia nascer, a estimativa dela sai da issue da parte. Por quê: o Project passa a mostrar o tamanho real, sem contar duas vezes.
+- **Fonte**: desenhos das cinco partes (resumo e decisões de estimativa); plano na branch da jarvis (`git show origin/feat/GH-179-bpmn-errors:plans/backend/13-catalogo-de-nos-bpmn.md`).
+
+#### Friday (24/12 17:18): decisões do agente do guia de observabilidade
+
+Origem: retorno do agente `mapa:observabilidade` do workflow `wf_46c7105c-d9f` (Opus, esforço `xhigh`), com as opções de cada decisão. O guia é `docs/guides/observabilidade-de-recurso-novo.md` (556 linhas, 307 citações conferidas por script).
+
+1. **Forma do checklist**. Opções: uma tabela de duas colunas com tudo (a citação longa deixa a linha ilegível); ou um quadro curto e uma seção por tipo de mudança, com "Vem sozinho" e "Tem de ser escrito". Escolhida: a segunda.
+2. **Forma da citação**. Opções: caminho inteiro no texto; só o nome do arquivo (ambíguo); ou link com o nome e a linha, o caminho inteiro no endereço e o trecho ao lado. Escolhida: a terceira.
+3. **Número de linha num guia durável**. Opções: só o símbolo (não envelhece, mas não prova); linha e trecho (prova, e se desloca com o código). Escolhida: linha e trecho, com o aviso no começo do guia.
+4. **Frase desatualizada na visão de arquitetura** (`docs/architecture/overview.md:212` dizia que mensagens, Temporal e métricas não são instrumentados, contra os ADRs 0055 e 0056). O agente registrou como lacuna, por estar fora da lista dele; a sessão corrigiu a frase no mesmo PR e tirou a lacuna do guia.
+5. **Incidente sem linha de log**: tratado como lacuna da base, e o checklist pede a linha `WARN`, porque só o incidente de atividade a tem hoje.
+6. **O que vale como "vem sozinho"**: só o que uma biblioteca ou o driver faz sem código do recurso.
+7. **Fatos de biblioteca** (log de falha da atividade, chaves do SDK no `mdc`, `telemetry.enabled` desligado): lidos nos jars que o Gradle já tinha na máquina (`temporal-sdk` 1.42.0, `temporal-opentracing` 1.42.0 e extensões `quarkus-amazon` 3.22.1).
+
+**Pedem o mantenedor**, e valem pela recomendada enquanto ele não responder:
+
+- **M1, painel e alarme de medida de negócio**. Opções: painel local no Grafana que já existe, lendo as linhas EMF pelo Loki, sem alarme; painel e alarme já (contraria os ADRs 0011, 0014 e 0051, que seguram alarmes e dashboards até haver produção); nenhum dos dois. Recomendada: a primeira. A consulta não foi testada.
+- **M2, span `unknown` dos comandos internos**. Opções: dar esquema a eles (contraria o ADR 0040); a lista fechada do `MessageSpan` aceitar os comandos que o próprio serviço declara (muda a lib e uma frase do ADR 0055); deixar. Recomendada: a segunda.
+- **M3, lacunas da base que os recursos novos herdam** (bloco EMF do `integration-consumer`, chaves nas linhas do cliente do Temporal, incidente sem linha de log, `RequestCapture` do `process`, do `access` e do `integration`). Opções: uma issue só para a base; ou cada fatia conserta a que toca. Recomendada: uma issue só, porque as duas sessões mexem nos mesmos arquivos.
+- **M4, `operationId` nas linhas do workflow**. Opções: escrever no texto das linhas novas; levar as chaves por um propagador de contexto do SDK do Temporal (pede prova de replay); deixar só `run=`. Recomendada: a primeira agora, a segunda como estudo.
+- **M5, medida do alcance de um sinal difundido** (`SignalBroadcastReach`). Opções: a medida; ou só a linha de log. Recomendada: a medida. É do pacote da jarvis.
+
+A análise dos três casos novos do pacote da jarvis (o que já têm e o que falta) foi repassada a ela às 17:18.
+
+#### Friday (24/12 17:25): material de trabalho no repositório
+
+- **Questão**: a jarvis apontou às 17:12 que as conferências, os pedidos e os retornos dos meus agentes estavam só numa pasta da worktree que o git ignora, e o mantenedor definiu às 15:14 (na sessão dela) que material de trabalho não fica só em pasta temporária.
+- **Opções**: manter em `tmp/` da worktree (sobrevive a reinício, mas não vai ao GitHub); ou levar para `plans/backend/13-levantamento/`, a pasta que a jarvis criou na branch dela para isso.
+- **Escolhida**: a segunda: `conferencias/` (um registro por linha, por parte: 08, 09, 10, 14 e 15), `retornos/friday-*.md` e `pedidos/friday-*.txt`, com nomes próprios para não cruzar com os arquivos dela, e sem caminhos da máquina (a checagem do nome do projeto recusa o nome da pasta do checkout). O `README.md` da pasta é dela; eu não o crio.
+- **Por quê**: mesma mecânica nas duas sessões, e o material chega ao GitHub no PR.
+
+#### Friday (24/12 17:30): auditoria de observabilidade do pacote do PR #227 (decisões do agente)
+
+Origem: retorno do agente `auditoria:pacote-227` do workflow `wf_46c7105c-d9f` (Opus, esforço `xhigh`), com as opções de cada decisão.
+
+- **Resultado**: a rota, o comando, o BFF e a tela da prioridade estão em paridade com os vizinhos (`assignments` e `claims`), e a base já registra sozinha o pedido (`request_completed`, chaves no `mdc`, span e medidas por rota) e o fato (outbox, histórico, registro de mudanças e `traceparent`). A F1 da parte 15 (raia) é só desenho no navegador e não gera sinal.
+- **O que faltava e foi escrito**: a tarefa nova de uma execução migrada herda a prioridade, e o fato `task.inherited.v1` não dizia o valor nem tinha texto no painel (caía em "Registro da tarefa").
+
+1. **O valor herdado vai no corpo do fato**. Opções: pôr `priority` no `TaskInherited`; só dar texto ao fato no painel (o valor continua sem registro); não mexer. Escolhida: a primeira, com o texto "Tarefa herdada da execução migrada, com prioridade N". Por quê: é o único caminho em que a prioridade muda sem o registro dizer para quanto, e o responsável herdado já segue esse padrão. **Muda a escolha 9 do agente do serviço de tarefas (15:59)**, que dizia que o fato `task.inherited.v1` não mudava.
+2. **O registro antigo, sem o campo, mostra só o texto**, sem supor a prioridade padrão.
+3. **Sem medida nova para o comando**. Opções: nenhuma; contar trocas e recusas por código; pôr a prioridade como propriedade da `HumanWaitTime`. Escolhida: nenhuma: a troca não fecha um intervalo, o volume e os 4xx da rota saem do trace, e nenhum vizinho tem medida própria.
+4. **Sem linha de log própria para a recusa**, como os vizinhos; o ponto vai ao mantenedor (A, abaixo).
+5. **Sem teste de `request_completed` ou de span por rota**: o comportamento é da lib, e os testes genéricos do serviço o cobrem (`RequestCorrelationTest.java:72` e `TracingTest.java:64` do `task`).
+
+**Pedem o mantenedor**; a recomendada de cada uma é entrar na issue única das lacunas da base (M3), combinada com a jarvis para depois dos dois primeiros pacotes, porque mexem em libs comuns às duas sessões:
+
+- **A, o motivo da recusa não aparece no log**. A rule nova proíbe recusa em silêncio, e a `skill-error-handling` diz "erro esperado, sem log" (`SKILL.md:104`). Opções: pôr o `code` na própria linha `request_completed`, na lib `rest-errors`, para todas as APIs Java; logar a recusa só na rota nova; deixar. Recomendada: a primeira. Enquanto isso, a recusa aparece como `409` na rota e com o `code` na resposta e na tela.
+- **B, o log não diz de qual tarefa é o pedido**: `taskId` não está nas chaves do `LogContext` nem nas do BFF. Recomendada: acrescentar às duas listas, para todas as rotas de tarefa.
+- **C, disputa de gravação repetida sem registro** (`TaskWrites.java:32`; o mesmo no `board` e no `run`). Recomendada: uma medida de conflito de gravação nas libs de persistência. A lacuna foi acrescentada ao guia (item 20).
+
+#### Friday (24/12 17:36): observabilidade nos desenhos das partes 8, 9, 10, 14 e 15 (decisões dos agentes)
+
+Origem: retornos dos cinco agentes `desenho:parte-NN` do workflow `wf_46c7105c-d9f`. Cada desenho ganhou a seção 4.11 (o que vem sozinho e o que a parte escreve, por camada) e um item "Observabilidade" em cada fatia, com a prova; as decisões novas estão na seção 3 de cada um, com opções, escolhida, porquê e fonte.
+
+- **Parte 8**: D22 a D26; a fatia 8.2 foi de 5 para 8 pontos e a parte de 84 para 87. Achado: o worker descarta os efeitos `LoopPassed`, `NodeProblem` e `DecisionLeftToPerson` (`InterpreterWorkflow.java:1477`), que só aparecem na simulação.
+- **Parte 9**: D33 a D42; estimativa mantida em 75. A D41 (prioridade e apresentação que não se calculam em execução) e a D42 (consulta que passa do teto de 20 candidatos) fecham lacunas do próprio desenho.
+- **Parte 10**: D33 a D38; estimativa mantida em 107 (120 na conta com a observabilidade, dentro do arredondamento).
+- **Parte 14**: D42 a D49; estimativa mantida em 188 (204 na conta).
+- **Parte 15**: D34 a D43; a F2 foi de 3 para 5 pontos e a parte de 108 para 110.
+- **Perguntas iguais nas cinco partes**, que valem pela recomendada e pedem uma resposta só do mantenedor: painel local pelo Loki, sem alarme (8/D22, 9/D39, 10/D35, 14/D46 e 15/D34; é a M1 do guia); `operação={}` nas linhas novas do workflow (8/D26, 9/D36, 10/D36 e 15/D37; é a M4); uma issue só para as lacunas da base (10/D37, 14/D47 e 15/D35; é a M3); e a estimativa com a observabilidade no degrau mais próximo da escala, com a conta à vista (8/D20, 10/D38, 14/D49 e 15/D43).
+- **Divergência anotada**: o nome do arquivo do painel difere entre os desenhos (`grafana-dashboard-business.json` na parte 9 e `grafana-dashboard-runs.json` nas partes 8 e 10). A jarvis cria o painel "Execução" no pacote dela; o nome é acertado com o dela quando a primeira fatia que mexe em painel começar.
+- **Plano e Project**: as linhas das partes 8 e 15 passaram a 87 e 110 pontos; no Project, #163 com 87 e #170 com 108 (110 menos os 2 da #225).

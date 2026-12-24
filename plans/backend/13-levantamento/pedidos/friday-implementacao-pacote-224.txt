@@ -1,0 +1,128 @@
+export const meta = {
+  name: 'entrega-13-pacote-224-implementacao',
+  description: 'Implementar a fatia 9.1 (#224, atributos da tarefa) e a F1 da parte 15 (#225, forma da raia) na worktree GH-224, sem rodar validacao',
+  phases: [
+    { title: 'Serviço de tarefas e raia', detail: 'dois agentes de escrita com arquivos exclusivos' },
+    { title: 'BFF, tela e e2e de tarefas', detail: 'um agente, depois do contrato do task' },
+  ],
+}
+
+const W = '.'
+const OUT = '(scratchpad da sessão)/pacote-224'
+
+const COMMON = `
+CONTEXTO
+Entrega 13 do Process Platform (paleta BPMN 2.0 completa e executavel). Voce implementa parte do primeiro pacote da sessao friday, na worktree ${W} (branch feat/GH-224-task-instance-attributes, criada da main em 8adf06af9). Outra sessao (jarvis) trabalha ao mesmo tempo em outra worktree, em outros arquivos.
+
+LIMITES (valem do inicio ao fim)
+- Trabalhe SO dentro de ${W}. Nao leia nem toque em outras worktrees nem edite o checkout principal.
+- Edite SO os arquivos da sua lista exclusiva (abaixo). Se a tarefa pedir mudanca em arquivo fora da lista, NAO edite: descreva a mudanca necessaria no retorno, com arquivo, trecho e motivo.
+- NAO rode validacao: nada de gradle, gradlew, nx, pnpm, tsc, vitest, biome, go test, go vet, go build, playwright, docker. As dependencias da worktree estao sendo instaladas por outro processo. Quem valida e a sessao que orquestra, pela trava da maquina. Escreva o codigo e os testes ate o fim, com cuidado redobrado na leitura (assinaturas, imports, tipos, nomes), porque voce nao vai compilar. Diga no retorno o que nao foi testado.
+- Nao faca commit, add, stash, checkout nem qualquer comando git que mude estado. git diff, git status e git log sao permitidos.
+- Nao crie issue, PR nem comentario no GitHub. Nao abra subagentes nem tarefas em segundo plano; termine dentro do seu turno, com o retorno gravado.
+- Serena: o projeto ativo do servico compartilhado e o checkout principal, e nao esta worktree. Para ler e editar os arquivos da worktree use Read, Grep, Glob, Edit e Write com caminho absoluto dentro de ${W}. Nao troque o projeto ativo do Serena.
+- Leitura de arquivo grande: o Read recusa arquivo acima de ~32 KB de uma vez; leia por faixas (offset e limit). zsh: padrao com * ou ? como argumento vai entre aspas simples.
+
+DEFINICOES DO MANTENEDOR (24/12/2026), inegociaveis
+- Nada deduzido, suposto ou pressuposto: confira no codigo antes de usar (assinatura, nome de campo, convencao). O que nao der para conferir vai dito como "nao conferido" no retorno.
+- 100% do funcionamento, do painel ao motor: nada conceitual e nada podado. Nao entregue versao menor de um item; se algo nao couber na sua lista de arquivos, diga no retorno.
+- Convencoes do repositorio a risca: leia o AGENTS.md da raiz e o de cada escopo que tocar (apps/backend/AGENTS.md, o do servico, apps/frontend/AGENTS.md, o do backoffice e o do backoffice-e2e), as rules e as skills do escopo (skill-ddd, skill-error-handling, skill-architecture-patterns, skill-react-best-practices, skill-react-component-structure, skill-go e as demais que se aplicarem), e siga o codigo vizinho do mesmo tipo. Nucleo puro, portas e adapters; BFF so sessao, traducao e composicao.
+- Comentarios: o padrao e nenhum. Comentario so do porque, acima da declaracao, com WHY: ou NOTE:, nunca dentro do corpo. Codigo em ingles; texto de tela em portugues do Brasil com acentuacao correta.
+- Testes: cada camada com os testes dela, ao lado do codigo, no padrao dos vizinhos. Nao altere teste existente so para passar; se um teste existente precisa mudar porque o contrato mudou, mude e explique no retorno.
+- Sonar em A: cobertura de linhas e de ramos acima de 90% no codigo novo, sem duplicacao, sem funcao complexa demais.
+
+DESENHO (fonte do que fazer)
+- ${W}/plans/backend/13-partes/09-recursos-e-interacao-humana.md (parte 9) e ${W}/plans/backend/13-partes/15-processo-raias-instancias.md (parte 15). Leia o resumo, as siglas de caminho, as decisoes que a sua fatia cita, as secoes de desenho que tocam a sua camada e a secao da sua fatia, por faixas.
+
+DECISOES
+Toda escolha sua que o desenho nao fecha (nome, forma do contrato, onde algo mora, como tratar um caso de borda) entra no retorno com: questao, opcoes (o que cada uma ganha e perde), escolhida, por que e fonte (arquivo e linha). Escolha sempre a opcao que segue a convencao existente; diante de lacuna ou contradicao de convencao, escolha a recomendada, marque "precisa do mantenedor" e siga.
+
+RETORNO
+Grave o retorno completo em ${OUT}/<nome indicado abaixo> (crie a pasta com mkdir -p) com: o que foi feito, lista de arquivos alterados e criados por projeto, decisoes, o que nao foi testado, o que nao foi conferido, mudancas necessarias fora da sua lista, e os comandos de validacao que a sessao deve rodar para os seus projetos. No retorno estruturado, um resumo curto.
+`
+
+const RET_SCHEMA = {
+  type: 'object',
+  properties: {
+    arquivoRetorno: { type: 'string' },
+    resumo: { type: 'string', description: 'ate 15 linhas' },
+    arquivosAlterados: { type: 'array', items: { type: 'string' } },
+    arquivosCriados: { type: 'array', items: { type: 'string' } },
+    decisoes: { type: 'array', items: { type: 'string' }, description: 'uma linha por decisao: questao, escolhida e por que' },
+    precisamDoMantenedor: { type: 'array', items: { type: 'string' } },
+    foraDaLista: { type: 'array', items: { type: 'string' }, description: 'mudancas necessarias em arquivos fora da lista exclusiva' },
+    naoTestado: { type: 'array', items: { type: 'string' } },
+    contrato: { type: 'string', description: 'para o agente do task: o contrato final (campos, tipos, rota nova, codigos de erro, permissao), pronto para quem escreve o BFF e a tela' },
+  },
+  required: ['arquivoRetorno', 'resumo', 'arquivosAlterados', 'arquivosCriados', 'decisoes', 'precisamDoMantenedor', 'foraDaLista', 'naoTestado'],
+}
+
+const taskPrompt = `Voce implementa o SERVICO DE TAREFAS da fatia 9.1 (issue #224): "Atributos de instancia e ciclo de vida da tarefa".
+${COMMON}
+O QUE ENTREGAR (secao "9.1" do desenho da parte 9, e as decisoes e secoes de desenho que ela cita)
+- A tarefa de pessoa passa a ter prioridade (padrao 5, alteravel por quem tem a permissao tasks:assign), o estado do ciclo de vida (state) e o dono efetivo com o nome do atributo (actualOwner), no dominio, na persistencia, no contrato OpenAPI e nas respostas da API, com a rota nova de alterar a prioridade.
+- Os requisitos 07:07-123, 07:07-140, 07:07-145 e 07:07-146 continuam atendidos sobre o contrato novo (testes do task-core: abrir, assumir, decidir, ciclo de vida e state). A fatia prepara 07:07-152, 07:07-153 e 07:07-154, que fecham em fatias seguintes: deixe o dominio pronto para isso, sem implementar o que e das outras fatias.
+- Tarefas ja gravadas sem os atributos novos continuam lidas (padrao na leitura), com teste.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- ${W}/apps/backend/task/** (core, aplicacao, consumer, openapi/openapi.yaml, testes, AGENTS.md e README do servico se descreverem o contrato)
+- ${W}/packages/task-persistence/**
+- ${W}/docs/** so nos trechos que descrevem a API ou o modelo do task (por exemplo o guia da API do backoffice), se existirem
+NAO edite: packages/contracts, apps/backend/run, apps/backend/process, packages/process-graph, apps/backend/backoffice-bff, apps/frontend, plans/.
+Se o desenho pedir que o despacho da tarefa (fila, task.dispatched.v1) carregue a prioridade, isso e da fatia 9.8: nao mexa no contrato da fila; a prioridade nasce com o padrao.
+
+ARQUIVO DE RETORNO: ${OUT}/retorno-task.md
+No campo "contrato" do retorno estruturado, descreva com exatidao o contrato final para o proximo agente (BFF, tela e e2e): caminho e metodo de cada rota nova ou alterada, corpo do pedido, corpo da resposta com nome e tipo de cada campo novo, valores possiveis de state, codigos de erro e status HTTP, e a permissao exigida.`
+
+const lanePrompt = `Voce implementa a fatia F1 da parte 15 (issue #225): "Raia na forma do BPMN: retangulo fechado e rotulo".
+${COMMON}
+O QUE ENTREGAR (secao "F1" do desenho da parte 15, e as decisoes que ela cita)
+- A raia do canvas do editor e do diagrama da execucao e um retangulo fechado de cantos retos, em linha simples continua, com o nome dentro dela, no topo, e sem linha entre o nome e o conteudo quando nao ha sub-raias (requisitos 04:04-157, 04:04-158 e 04:04-159).
+- Teste de unidade do componente da raia e e2e do editor provando cada um dos tres requisitos (nome dentro da forma, quatro bordas em linha simples e cantos retos, nenhuma linha separando o nome do conteudo).
+- Confira no codigo todos os lugares em que a raia e desenhada (editor, diagrama da execucao, simulacao, miniatura, impressao) e os estilos que dependem da forma atual; o que usar o mesmo componente ou a mesma classe tem de continuar certo.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- ${W}/apps/frontend/backoffice/src/app/(painel)/processos/lanes-layer.tsx e lanes-layer.spec.tsx (crie o spec se nao existir)
+- ${W}/apps/frontend/backoffice/src/scss/_custom.scss (so as regras da raia)
+- ${W}/apps/frontend/backoffice-e2e/src/process-editor.spec.ts e ${W}/apps/frontend/backoffice-e2e/src/support/process-editor-screen.ts
+A sessao jarvis altera 81 arquivos de apps/frontend/backoffice/src/app/(painel)/processos/ (editor, propriedades, modelo, definicoes, simulacao, execucao). Qualquer outro arquivo dessa pasta esta FORA da sua lista: se a forma da raia exigir mudanca em outro arquivo (por exemplo o calculo do comprimento pelos blocos, o diagrama da execucao ou um teste de outro componente), descreva no retorno em vez de editar, e desenhe a solucao para caber nos seus arquivos sempre que isso nao podar o requisito.
+
+ARQUIVO DE RETORNO: ${OUT}/retorno-raia.md`
+
+function screenPrompt(task) {
+  return `Voce implementa o BFF, a TELA e o E2E da fatia 9.1 (issue #224): "Atributos de instancia e ciclo de vida da tarefa".
+${COMMON}
+O QUE JA FOI FEITO NESTA WORKTREE
+O agente do servico de tarefas ja alterou apps/backend/task e packages/task-persistence. Retorno dele: ${task.arquivoRetorno}. Contrato final informado por ele:
+${task.contrato || '(nao informado: leia o retorno e o apps/backend/task/openapi/openapi.yaml da worktree)'}
+Confira o contrato no ${W}/apps/backend/task/openapi/openapi.yaml antes de usar; em caso de diferenca, vale o arquivo.
+
+O QUE ENTREGAR (secao "9.1" do desenho da parte 9 e a tabela de telas da secao 4.10)
+- BFF: a rota do painel para alterar a prioridade da tarefa (e o repasse dos campos novos nas rotas que ja existem), no padrao das rotas de tarefa existentes, com os testes do BFF.
+- Painel, Minhas tarefas: mostrar a prioridade, o estado e o dono efetivo; a acao de alterar a prioridade so para quem tem tasks:assign, com os estados carregando, vazio e erro tratados como nas acoes vizinhas (assumir e reatribuir), acessivel por teclado e com rotulos em portugues. Testes de unidade ao lado do codigo.
+- Cliente da API do painel (shared/api/task-api.ts) com os campos e a chamada nova, e os testes dele.
+- E2E: process-tasks.spec.ts cobrindo a tarefa aberta, listada e concluida com os campos novos, a alteracao de prioridade por quem tem tasks:assign e a ausencia da acao para quem nao tem (a segunda pessoa do suporte). O servico de tarefas simulado do e2e (support/task-service/) passa a responder o contrato novo; cada pedido e cada resposta sao conferidos contra o OpenAPI do task.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- ${W}/apps/backend/backoffice-bff/** (so o que trata as rotas de tarefa e os testes delas)
+- ${W}/apps/frontend/backoffice/src/app/(painel)/processos/tarefas/**
+- ${W}/apps/frontend/backoffice/src/shared/api/task-api.ts e os arquivos de contrato e de teste do task ao lado dele (nomes com task)
+- ${W}/apps/frontend/backoffice/src/shared/process/task-*.ts(x) se a tela de decisao da tarefa precisar mostrar os campos novos
+- ${W}/apps/frontend/backoffice-e2e/src/process-tasks.spec.ts, process-task-assignment.spec.ts e ${W}/apps/frontend/backoffice-e2e/src/support/task-service/**
+NAO edite: apps/frontend/backoffice/README.md, src/scss/_custom.scss (outro agente mexeu nas regras da raia; se a tela precisar de estilo novo, use as classes do CoreUI e, se nao bastar, descreva no retorno), qualquer outro arquivo de processos/ fora de tarefas/, shared/api/process-* e run-*, shared/process/timeline-text.ts, incident-text.ts, step-marks.ts e error-timeline-text.ts, e2e support/execution/ e support/process-service/, apps/backend/task, packages/.
+
+ARQUIVO DE RETORNO: ${OUT}/retorno-tela.md`
+}
+
+const [taskChain, lane] = await parallel([
+  () => agent(taskPrompt, { label: 'task:9.1', phase: 'Serviço de tarefas e raia', schema: RET_SCHEMA })
+    .then(task => {
+      if (!task) return { task: null, screen: null }
+      log(`task: ${task.arquivosAlterados.length} alterados, ${task.arquivosCriados.length} criados; fora da lista: ${task.foraDaLista.length}`)
+      return agent(screenPrompt(task), { label: 'tela:9.1', phase: 'BFF, tela e e2e de tarefas', schema: RET_SCHEMA })
+        .then(screen => ({ task, screen }))
+    }),
+  () => agent(lanePrompt, { label: 'raia:F1-15', phase: 'Serviço de tarefas e raia', schema: RET_SCHEMA }),
+])
+
+return { task: taskChain && taskChain.task, tela: taskChain && taskChain.screen, raia: lane }

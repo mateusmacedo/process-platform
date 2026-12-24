@@ -7,15 +7,16 @@ Primeiro passo da parte: conferência dos requisitos na `main` (commit `8adf06af
 - Requisitos da parte: 103. Ausentes: 32. Parciais: 45. Atendidos: 26. A lista de 24/12 dizia 31, 46 e 26: o 08:08-203 passou de parcial a ausente por releitura, sem mudança de código, porque é o mesmo requisito do 07:07-243.
 - O que existe: Etapa, Tarefa humana, Aprovação, Tarefa automatizada e Enviar mensagem; atividades de catálogo HTTP e e-mail; caixa de tarefas com assumir, reatribuir e decidir.
 - O que não existe: Manual Task, Script Task, Business Rule Task, a Task abstrata (a que conclui na ativação), a Receive Task (nasce na parte 1, F4), o atributo implementation e o state da instância da Activity.
-- Divisão: 12 fatias, soma de 84 pontos, contra os 13 registrados para a parte (D20).
+- Divisão: 12 fatias, soma de 87 pontos (84 antes da observabilidade), contra os 13 registrados para a parte (D20).
 - Começam já, sem arquivo do primeiro pacote da parte 1: só a 8.1. A 8.2 pode ser escrita já e toca um método em Semantics.java. A 8.12 também não toca, mas é a última.
 - O plano diz que a parte 8 depende só da parte 1. Para fechar os 103 requisitos ela depende também das partes 2, 6, 9, 10, 13, 14 e 18 (seção 5.1).
-- 21 decisões; 14 pedem o mantenedor e estão marcadas na seção 3.
+- 26 decisões; 16 pedem o mantenedor e estão marcadas na seção 3.
+- Observabilidade: acrescentada em 24/12/2026, depois da cobrança do mantenedor. Está na seção 4.11, num item de cada fatia e nas decisões D22 a D26.
 
 | Fatia | Título                                                  |    Requisitos | Execução (suíte) | Pontos | Depende de                                                                                                                | Arquivos da parte 1 |
 | ----- | ------------------------------------------------------- | ------------: | ---------------: | -----: | ------------------------------------------------------------------------------------------------------------------------- | ------------------- |
 | 8.1   | Envelope preenchido no Enviar mensagem                  |             3 |                0 |      1 | nada                                                                                                                      | não                 |
-| 8.2   | Dados do processo na tarefa de usuário                  |             7 |                2 |      5 | D16 e D19; a F1 (#179) entrar, só para o número de semântica                                                              | sim                 |
+| 8.2   | Dados do processo na tarefa de usuário                  |             7 |                2 |      8 | D16 e D19; a F1 (#179) entrar, só para o número de semântica                                                              | sim                 |
 | 8.3   | Tarefa abstrata                                         |             9 |                2 |      5 | D04; a F1 na main                                                                                                         | sim                 |
 | 8.4   | Tarefa manual                                           |             6 |                4 |      8 | D02; a F1 na main                                                                                                         | sim                 |
 | 8.5   | Script Task em CEL                                      |             9 |                5 |      8 | D07 e D08; a F1 na main (o Error capturável)                                                                              | sim                 |
@@ -26,9 +27,11 @@ Primeiro passo da parte: conferência dos requisitos na `main` (commit `8adf06af
 | 8.10  | Business Rule Task com motor externo                    |             5 |                2 |      8 | D09; a F1 (erro); o implementation da 8.6                                                                                 | sim                 |
 | 8.11  | Motor de regras da plataforma (DMN) e editor de tabelas |             5 |                0 |     21 | D09 a D12; a F1 (declarações e diálogo Definições); a 8.10                                                                | sim                 |
 | 8.12  | Fecho com as outras partes                              |            22 |                0 |      5 | partes 2 (#189 e #190), 6 (#161), 9 (fatias 9.4 e 9.8), 10 (#165), 13 (#168), 14 (#169) e 18 (#173); as fatias 8.3 a 8.11 | não                 |
-| Total |                                                         | 103 distintos |               31 |     84 |                                                                                                                           |                     |
+| Total |                                                         | 103 distintos |               31 |     87 |                                                                                                                           |                     |
 
 Um requisito que aparece em duas fatias conta nas duas linhas; o total é de requisitos distintos.
+
+A observabilidade soma 8,5 pontos às contas das fatias (de 84 para 92,5). A escala do Project é a de Fibonacci (rule `github-tracking`), e cada fatia fica no valor mais próximo da conta dela: só a 8.2 muda, de 5 para 8.
 
 Abreviações de caminho:
 
@@ -51,6 +54,12 @@ Abreviações de caminho:
 | TQ    | `apps/backend/task/consumer/src/main/java/dev/processplatform/task/consumer`                  |
 | CT    | `packages/contracts`                                                                          |
 | AW    | `apps/backend/activity-worker`                                                                |
+| OUT   | `packages/outbox/src/main/java/dev/processplatform/outbox`                                    |
+| RP    | `packages/run-persistence/src/main/java/dev/processplatform/run/persistence`                  |
+| TP    | `packages/task-persistence/src/main/java/dev/processplatform/task/persistence`                |
+| RWT   | `apps/backend/run/worker/src/test/java/dev/processplatform/run/worker`                        |
+| OBS   | `infra/terraform/modules/observability-stack`                                                 |
+| GUIA  | `docs/guides/observabilidade-de-recurso-novo.md`                                              |
 | BFF   | `apps/backend/backoffice-bff/cmd/backoffice-bff`                                              |
 | FE    | `apps/frontend/backoffice/src/app/(painel)/processos`                                         |
 | QD    | `apps/frontend/backoffice/src/app/(painel)/quadro`                                            |
@@ -333,7 +342,7 @@ As citações de código estão no formato sigla/arquivo:linha. `P1` é a pasta 
 
 **Precisa da resposta do mantenedor.** A recomendada vale enquanto ele não responder.
 
-- **Questão:** A parte está registrada com 13 pontos; as fatias somam 84.
+- **Questão:** A parte está registrada com 13 pontos; as fatias somam 87 (84 antes da observabilidade, seção 4.11).
 - **Opções:**
   - A. Registrar a soma das fatias e rever o total da entrega. Ganha: tamanho medido. Perde: muda o total.
   - B. Comprimir as fatias para 13. Ganha: o total não muda. Perde: número sem base.
@@ -350,6 +359,64 @@ As citações de código estão no formato sigla/arquivo:linha. `P1` é a pasta 
 - **Escolhida:** A (recomendada).
 - **Por quê:** As duas sessões dividem os mesmos arquivos do catálogo, e a regra de orquestração pede lista exclusiva por frente.
 - **Fonte:** `PG/NodeTypes.java:75`; `P1/01-mensagens-sinais-erros.md:601`.
+
+#### D22. Painel das medidas e dos avisos da parte
+
+**Precisa da resposta do mantenedor.** A recomendada vale enquanto ele não responder. A pergunta é a mesma nas outras partes da entrega (D39 da parte 9 e D35 da parte 10): uma resposta serve a todas.
+
+- **Questão:** A rule de observabilidade pede painel ou alerta junto do recurso. Os ADRs 0011 e 0014 seguram alarmes e dashboards até haver serviço em produção. O ADR 0051 liberou a pilha local, mas só com painéis de serviço e da pilha.
+- **Opções:**
+  - A. Um dashboard **Execuções** no Grafana local, com o que já chega ao Loki: os avisos das execuções e as linhas de medida (EMF). Sem alarme. Ganha: quem opera vê o elemento novo sem saber a consulta, e nenhuma ferramenta entra. Perde: revisão do ADR 0051, e as consultas de medida pelo Loki ainda não foram testadas.
+  - B. O painel e também alarmes. Ganha: a falha avisa alguém. Perde: contraria os ADRs 0011 e 0014.
+  - C. Nenhum painel; as consultas ficam no guia. Ganha: nada a manter. Perde: quem opera precisa saber o que procurar.
+- **Escolhida:** A (recomendada).
+- **Por quê:** Atende a rule dentro da pilha que já existe e não cria alarme. É um arquivo só para todas as partes, com o nome que a parte 10 propõe: a fatia que entrar primeiro o cria, e as outras acrescentam quadros. Se a resposta for C, as consultas da seção 4.11 vão para o guia, e a 8.2 volta a 5 pontos.
+- **Fonte:** `ADR/0014-meta-de-seguranca-a-antecipa-https-e-logs-do-alb.md:27` `alarmes, dashboards, WAF, CloudFront e deletion protection seguem esperando os gatilhos de lá`; `.agents/rules/observability-delivery.md:19` `o que o recurso escreve (log, medida, trace, painel ou alerta)`; `ADR/0051-pilha-local-de-observabilidade.md:12` `Alarmes, retenção longa e AWS real seguem no gatilho do ADR 0011`; `ADR/0051-pilha-local-de-observabilidade.md:19` `serviços, um serviço em detalhe e a pilha, em JSON no módulo`; `docs/guides/desempenho-e-recursos.md:153` `Painéis e alarmes esperam o gatilho`.
+
+#### D23. Que registro fica da etapa que conclui sozinha
+
+- **Questão:** A Tarefa abstrata e a Script Task concluem na ativação, sem abrir tarefa nem espera. A projeção do worker só registra a etapa aberta, a decisão automática, o marco do quadro e o fim; o resto é descartado sem linha de log.
+- **Opções:**
+  - A. Reusar o fato `run.step-decided.v1`, sem ativação, como a decisão automática já faz, a partir de um efeito `StepResolved` de origem ENGINE. Ganha: fato, corpo, frase da linha do tempo e marca no diagrama já existem. Perde: a frase ("Etapa X resolvida") não diz que foi o motor; quem diz é o autor `system`.
+  - B. Fato novo, `run.step-completed.v1`. Ganha: frase e filtro próprios. Perde: efeito, tradução, corpo e texto novos para dizer a mesma coisa.
+  - C. Só o estado no diagrama. Ganha: nada a escrever. Perde: o passo sem outro efeito nem chama a projeção, e a linha do tempo pula a etapa.
+- **Escolhida:** A (recomendada).
+- **Por quê:** É o caminho que o código já usa para o que o motor resolve sem pessoa. Vale só para os tipos novos: a passagem dos tipos de hoje não muda, porque a projeção deles está nos históricos gravados.
+- **Fonte:** `RW/adapters/in/engine/InterpreterWorkflow.java:1472` `new EffectView.DecisionTaken(null, taken.step(),`; `RW/adapters/in/engine/InterpreterWorkflow.java:1477` `default -> List.of();`; `RW/adapters/in/engine/RunActivityCalls.java:85` `if (effects.isEmpty()) {`; `PG/RunSettle.java:164` `private static void passThrough(RunFlow flow, RunPlace place) {`; `RC/domain/model/RunFact.java:429` `return "run.step-decided.v1";`; `RW/adapters/in/engine/EngineActivities.java:273` `return new CommandContext(Actor.system(), new IdempotencyKey(key),`.
+
+#### D24. Que fato registra a instrução entregue sem acompanhamento
+
+- **Questão:** Sem acompanhamento, a tarefa nasce no estado final `informed` (seção 4.6). O histórico dela precisa dizer isso.
+- **Opções:**
+  - A. O fato `task.opened.v1`, como em toda abertura, seguido de `task.informed.v1`. Ganha: segue o serviço, em que a abertura num estado diferente de aberta leva também o fato desse estado. Perde: um tipo novo, com corpo e texto.
+  - B. Só `task.opened.v1`, com a marca `informational` no corpo. Ganha: nenhum tipo novo. Perde: quem conta tarefas abertas conta também os avisos.
+- **Escolhida:** A (recomendada).
+- **Por quê:** Cada estado da tarefa já tem o seu fato, e a abertura bloqueada, fechada ou superada já grava os dois. Sem esquema nem destino no barramento, o fato novo fica no serviço, como o `task.opened.v1`.
+- **Fonte:** `TC/domain/model/HumanTask.java:191` `List.of(opened, new TaskClosed(task.occurrence(by))));`; `TC/domain/model/TaskState.java:17` `CLOSED("closed"),`.
+
+#### D25. Que medidas novas a parte cria
+
+- **Questão:** A base já mede a idade da mensagem, a espera da tarefa humana e a chamada de cada conector. O motor de regras da plataforma é o único executor novo sem medida.
+- **Opções:**
+  - A. Duas medidas só para a tabela de decisão, `DecisionEvaluationDuration` (ms) e `DecisionEvaluationFailures` (0 no sucesso e 1 na falha), no molde das do conector. Ganha: a duração e a taxa de falha do motor novo, cuja memória e tempo ainda não foram medidos. Perde: duas constantes a manter.
+  - B. Também uma contagem de etapas por tipo de tarefa e a duração do script. Ganha: volume por elemento. Perde: a linha de medida não se cala no replay do workflow, então a duração do script sairia repetida; e o monitoramento por elemento é decisão da parte 15 (D08 dela).
+  - C. Nenhuma. Ganha: nada a escrever. Perde: a lentidão do motor DMN só aparece somada na execução.
+- **Escolhida:** A (recomendada).
+- **Por quê:** Mede só o que é novo e roda numa atividade, fora do workflow. As propriedades ficam na linha e não viram dimensão, como nos conectores.
+- **Fonte:** `AW/cmd/activity-worker/connector_metrics.go:29` `WHY: o ConnectorFailures sai com 0 no sucesso e 1 na falha`; `OUT/MetricLines.java:49` `private static final Logger LOG = Logger.getLogger(CATEGORY);`; `OUT/MetricLines.java:120` `dimensions.addArray().add(SERVICE);`; D08 de `15-processo-raias-instancias.md` (atributos de Monitoring).
+
+#### D26. Como achar as linhas novas do workflow pelo pedido que iniciou a execução
+
+**Precisa da resposta do mantenedor.** A recomendada vale enquanto ele não responder.
+
+- **Questão:** A linha escrita dentro do workflow não leva o `operationId`, que é o `requestId` do pedido. A busca pelo id no dashboard Logs para no início da execução (guia, lacuna 6).
+- **Opções:**
+  - A. Escrever `operação={}` no texto das linhas novas, com o `correlationId` que já está na entrada do workflow. Ganha: a busca pelo id acha a linha, sem mexer no motor. Perde: as linhas antigas continuam sem ele, e o id é o do pedido que iniciou a execução, e não o da decisão que a fez andar.
+  - B. Um propagador de contexto do SDK do Temporal, que põe as chaves em toda linha. Ganha: vale também para as antigas. Perde: entra no cabeçalho do histórico e pede prova de replay; não é trabalho desta parte.
+  - C. Só `run={}`, como hoje. Ganha: linhas iguais às vizinhas. Perde: a investigação precisa descobrir a execução antes.
+- **Escolhida:** A (recomendada).
+- **Por quê:** Resolve para o que a parte escreve, sem risco para o replay. A B fica como estudo da base.
+- **Fonte:** `RW/adapters/in/engine/RunActivityCalls.java:89` `effects, cause, input.correlationId(),`; `RW/adapters/in/engine/InterpreterWorkflow.java:1670` `log.warn("Atividade parou num incidente run={} ativação={} origem={}"`; `GUIA:532` `Linhas do workflow e das atividades sem`.
 
 ### 3.3 Onde cada pergunta em aberto que toca a parte é respondida
 
@@ -464,7 +531,7 @@ A simulação segue o interpretador (ADR 0039): a abstrata atravessa, o script r
 
 ### 4.4 Interpretador puro
 
-- Tarefa abstrata: não entra em `COMPLETE_KINDS` (`PG/RunStep.java:50`); a chegada cai na passagem direta que já existe (`PG/RunSettle.java:96`).
+- Tarefa abstrata: não entra em `COMPLETE_KINDS` (`PG/RunStep.java:50`); a chegada cai na passagem direta que já existe (`PG/RunSettle.java:96`), e a passagem ganha o efeito que a registra (D23).
 - Manual Task com acompanhamento: resolução COMPLETE, esperando pessoa, sem campos, prazo nem exceção de decisão. Sem acompanhamento: efeito novo `InstructionIssued` e passagem direta.
 - Script Task: porta `ExpressionEngine` ganha avaliar e conferir script; o resultado (mapa) passa pela mesma conferência dos campos do resultado; a etapa resolve com origem ENGINE (`PG/RunEffect.java:23`). Sem script, atravessa. Erro vira `script_error` no caminho de erro da parte 1.
 - Business Rule Task: mesma espera de atividade da tarefa automatizada (`PG/RunStep.java:55`); o resultado chega como `ActivityResult`.
@@ -510,7 +577,7 @@ Nenhuma operação síncrona nova entre serviços: o que muda estado segue por c
 ### 4.9 ADRs
 
 - ADR novo, no próximo número livre: tarefas BPMN (abstrata, manual, script, regra de negócio, state da Activity e implementation).
-- Revisão no PR da fatia que muda o que dizem: 0019 (CEL também no script), 0030 (tarefa manual e aviso no `task`), 0031 e 0040 (campos do `task.dispatched.v1`), 0039 (formas novas no grafo e porta de decisão), 0043 (número novo e origem ENGINE), 0044 (implementation e indicador).
+- Revisão no PR da fatia que muda o que dizem: 0019 (CEL também no script), 0030 (tarefa manual e aviso no `task`), 0031 e 0040 (campos do `task.dispatched.v1`), 0039 (formas novas no grafo e porta de decisão), 0043 (número novo e origem ENGINE), 0044 (implementation e indicador) e 0051 (o painel de medidas de negócio, se a D22 ficar na A).
 
 ### 4.10 Telas
 
@@ -523,6 +590,132 @@ Nenhuma operação síncrona nova entre serviços: o que muda estado segue por c
 | State da atividade, falha de script e resultado da decisão                                     | `/processos/execucao` (`NAV/nav.ts:100`)                                | `executions:read`                                                                | o da tela atual                                        | o da tela atual                                            | texto do incidente; resolver pede `executions:manage`           |
 
 Todo campo tem rótulo acessível, texto em PT-BR, e o e2e simula o BFF no navegador, conferido contra o OpenAPI do serviço dono.
+
+### 4.11 Observabilidade
+
+Acrescentada em 24/12/2026, depois da cobrança do mantenedor: o desenho não dizia o que cada elemento registra. A régua é o checklist do [guia da observabilidade de recurso novo](../../../docs/guides/observabilidade-de-recurso-novo.md) (`GUIA`). Aqui e nos itens das fatias, cada citação traz o trecho, conferido nesta branch em 24/12/2026.
+
+#### O que o código de hoje deixaria passar em silêncio
+
+- A projeção do worker só transforma quatro efeitos do interpretador em registro: a etapa aberta, a decisão automática, o marco do quadro e o fim. A etapa resolvida só aparece quando antes foi aberta. Os outros caem em `RW/adapters/in/engine/InterpreterWorkflow.java:1477` `default -> List.of();`, sem linha de log.
+- A etapa atravessada não gera efeito nenhum (`PG/RunSettle.java:164` `private static void passThrough(RunFlow flow, RunPlace place) {`), e o passo sem efeito nem chama a projeção (`RW/adapters/in/engine/RunActivityCalls.java:85` `if (effects.isEmpty()) {`).
+- Resultado: a Tarefa abstrata e a Script Task rodariam sem linha do tempo, sem log e sem medida. A D23 resolve.
+- Na simulação, o painel só aceita quatro origens de resolução (`SH/api/process-simulation-trail-readers.ts:41` `const RESOLVERS: readonly ResolvedBy[] = [`). A origem `engine` seria recusada na leitura até entrar na lista.
+- A instrução sem acompanhamento apareceria na linha do tempo como espera, porque a frase do despacho é uma só (`SH/process/timeline-text.ts:234` `à espera de uma pessoa`).
+
+#### Por camada
+
+- **Interpretador (`process-graph`).**
+  - Sozinho: nada. O núcleo não tem logger nem importa OpenTelemetry (`apps/backend/AGENTS.md:28` `Nenhum núcleo importa OpenTelemetry`).
+  - A escrever: o resultado como valor, para quem chama registrar: o `StepResolved` de origem ENGINE da abstrata e do script, o `InstructionIssued` da instrução, a marca de dados cortados no retrato e o `script_error` com o motivo.
+- **`run-worker` (workflow e atividades).**
+  - Sozinho: os spans do Temporal, a falha de cada atividade Java em `WARN` pelo SDK (GUIA, seção do workflow) e a linha com o incidente da atividade que para (`RW/adapters/in/engine/InterpreterWorkflow.java:1670` `log.warn("Atividade parou num incidente run={} ativação={} origem={}"`).
+  - A escrever: a vista de cada efeito novo, as linhas da tabela abaixo e a história gravada de cada caminho novo nas duas listas de replay (`RWT/adapters/in/engine/RecordedHistoriesReplayTest.java:63` `private static final List<String> HISTORIES = List.of("person-steps",` e `RWT/adapters/in/engine/WorkflowTracingReplayTest.java:65` `private static final List<String> HISTORIES = List.of("person-steps",`).
+- **`run` (fatos e API).**
+  - Sozinho: depois do fato, a outbox e a linha do tempo, com a correlação e o `traceparent` (`RP/CommandRecords.java:119` `OutboxItem.of(workspace, facts.get(position),` e `RP/CommandRecords.java:126` `TimelineItem.of(workspace, written.run(), facts.get(position),`); em toda projeção, o estado e os dados de cada etapa (`RW/adapters/in/engine/RunActivityCalls.java:90` `StepStatesView.of(plan, state, unchecked)));`).
+  - A escrever: nenhum fato novo (D23).
+- **`task`.**
+  - Sozinho: a `request_completed` das rotas, a idade da mensagem (`TQ/adapters/in/queue/CommandsHandler.java:146` `MetricLines.MESSAGE_AGE, Duration.between(occurredAt, clock.instant()),`), a linha da mensagem que falha (`TQ/adapters/in/queue/CommandsHandler.java:137` `"Inbox message failed; it returns to the queue messageId=%s"`) e a espera da tarefa decidida (`TP/DynamoTasks.java:169` `MetricLines.HUMAN_WAIT_TIME,`).
+  - A escrever: o fato `task.informed.v1` (D24) e a linha dos dados cortados.
+- **`process` (catálogo, validação, publicação e simulação).**
+  - Sozinho: a `request_completed` com o status; a publicação recusada é 422 (`PA/in/rest/ErrorMapper.java:64` `case INVALID_GRAPH, INVALID_DESTINATION -> UNPROCESSABLE;`).
+  - A escrever: nada. A recusa de regra não vai para o log, por decisão (`apps/backend/.agents/skills/skill-error-handling/SKILL.md:104` `erro esperado, sem log`); o motivo aparece no bloco, para quem publica.
+- **`activity-worker`.**
+  - Sozinho: uma linha por tentativa (`AW/cmd/activity-worker/activities.go:105` `logger.InfoContext(ctx, "activity_completed", "durationMs", durationMs)` e `AW/cmd/activity-worker/activities.go:110` `logger.WarnContext(ctx, "activity_failed", "durationMs", durationMs, "kind", activityErr.Kind,`), a duração e a falha por conector e o span.
+  - A escrever: nada. A parte não cria atividade nem conector em Go.
+- **`backoffice-bff`.**
+  - Sozinho: a `request_completed`, com o workspace e a execução do caminho, e o repasse do id e do trace.
+  - A escrever: nada. As rotas são as que já existem (`BFF/task_routes.go:20` `"POST /panel-api/v1/workspaces/{workspaceId}/tasks/{taskId}/decisions",` e `BFF/process_routes.go:25` `"POST /panel-api/v1/workspaces/{workspaceId}/processes/{processId}/versions",`).
+- **Painel.**
+  - Sozinho: nada; o navegador não envia log, medida nem trace (GUIA, lacuna 16).
+  - A escrever: a frase de cada fato, o texto de cada código de falha e a origem `engine` na trilha da simulação.
+- **Contratos e infraestrutura.**
+  - Sozinho: o `task.dispatched.v1` já tem esquema e destino, então o span sai com o nome do tipo e o `traceparent` vai no envelope (`OUT/PublisherHandler.java:84` `MessageSpan span = MessageSpan.publish(OutboxItem.typeOf(item),`).
+  - A escrever: os exemplos válidos e inválidos dos campos novos, ao lado do `with-traceparent.json`. Não há Lambda, serviço ECS nem fila nova: nenhuma variável de trace, prefixo de log ou DLQ entra.
+
+#### Linhas de log novas
+
+| Linha                                                              | Nível  | Onde                                             | Campos                                                                                                   | Fatia                 |
+| ------------------------------------------------------------------ | ------ | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | --------------------- |
+| `Task opened with process data cut`                                | `WARN` | `TQ/adapters/in/queue/InboxMessages.java`        | `taskId` e quantos campos ficaram de fora; o workspace, a execução, a ativação e a operação vêm do `mdc` | 8.2                   |
+| `Script parou num incidente`                                       | `WARN` | `RW/adapters/in/engine/InterpreterWorkflow.java` | `run`, `operação`, `ativação`, `código` (`script_error`) e `motivo`                                      | 8.5                   |
+| `Erro da etapa seguiu pela borda`                                  | `WARN` | a mesma                                          | `run`, `operação`, `ativação`, `origem` (`script` ou `activity`), `código` e `borda`                     | 8.5, 8.8, 8.10 e 8.11 |
+| `Carga da mensagem fora do processo: a tarefa não tem Data Output` | `INFO` | a mesma                                          | `run`, `operação` e `ativação`                                                                           | 8.7                   |
+
+- O nível segue a tabela do guia: recusa e caminho alternativo são `WARN`, como a linha do incidente de hoje; o que não muda nada é `INFO`. O texto segue a língua do vizinho: inglês no `task-consumer`, português no `run-worker`.
+- As linhas do workflow saem pelo logger do SDK, que se cala no replay (`RW/adapters/in/engine/InterpreterWorkflow.java:265` `private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);`).
+- A linha da borda é uma só para as fatias que têm erro capturável. A fatia F1 da parte 1, que cria o caminho, pode já trazê-la; o que ela escreve não foi conferido. Se trouxer, a parte 8 só confere os campos.
+- Nenhuma linha leva valor: nem o resultado do script, nem a entrada da regra, nem o corpo da mensagem. O motivo da falha do script cita a chave do dado, e não o valor (`PCEL/FailureMessages.java:66` `return "O dado \"" + missing.group(1)`).
+- O nome de um estado só passa ao Loki em minúsculas: o Collector corta o valor de `state` que tem outra forma (`OBS/config/collector.yaml:143` `(?i:\\b(?:code|state)`). Vale para `informed` e para os estados da 8.9.
+- O que já é fato não ganha linha. A conclusão da etapa, a instrução entregue e a tabela avaliada ficam na linha do tempo.
+
+#### Medidas
+
+| Medida                                        | Situação                             | Além de `Service` | Propriedades                                                                                       | Onde                                                                   | Fatia      |
+| --------------------------------------------- | ------------------------------------ | ----------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------- |
+| `MessageAge`                                  | existe                               |                   | `messageType` (`task.dispatched.v1`)                                                               | `TQ/adapters/in/queue/CommandsHandler.java`                            | 8.2 e 8.4  |
+| `HumanWaitTime`                               | existe; ganha um valor em `stepKind` |                   | `stepKind` (`MANUAL_TASK`)                                                                         | `TP/DynamoTasks.java`                                                  | 8.4        |
+| `ConnectorCallDuration` e `ConnectorFailures` | existem                              | `Connector`       | `activity`, `runId`, `activationId` e `outcome`                                                    | `AW/cmd/activity-worker/connector_metrics.go`                          | 8.8 e 8.10 |
+| `DecisionEvaluationDuration` (ms)             | nova (D25)                           |                   | `decision`, `outcome` (`matched`, `no_match` ou `failed`), `workspaceId`, `runId` e `activationId` | `OUT/MetricLines.java` e `RW/adapters/in/engine/EngineActivities.java` | 8.11       |
+| `DecisionEvaluationFailures` (0 ou 1)         | nova (D25)                           |                   | as mesmas                                                                                          | as mesmas                                                              | 8.11       |
+
+A instrução sem acompanhamento não entra na `HumanWaitTime`, porque só a tarefa decidida é medida (`TP/DynamoTasks.java:176` `if (fact instanceof TaskFact.TaskDecided) {`): um zero falso baixaria a média.
+
+#### Traces
+
+- Nada novo é aberto à mão: o workflow não pode abrir span (`apps/backend/run/AGENTS.md:7` `nada novo nele pode abrir um`), e nenhum atributo novo entra na lista do Collector.
+- Do despacho à tarefa, os spans `publish task.dispatched.v1` e `process task.dispatched.v1`, ligados por link ao da gravação.
+- A tabela de decisão aparece como `StartActivity:EvaluateDecision` e `RunActivity:EvaluateDecision`, no trace do início da execução; a regra externa, com o nome da atividade do catálogo.
+- O script e a Tarefa abstrata não têm span: rodam dentro do workflow. O que se vê é a atividade `Project` que grava o fato.
+
+#### Painel e alerta
+
+Vale a D22. O dashboard **Execuções** é o arquivo novo `OBS/config/grafana-dashboard-runs.json`, provisionado como os outros (`OBS/main.tf:222` `STACK_DASHBOARD` e `OBS/main.tf:243` `/tmp/provisioning/dashboards-json/stack.json`):
+
+| Quadro                      | O que mostra                                          | De onde lê                                                                              | Fatia                        |
+| --------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------- |
+| Avisos das execuções        | as linhas `WARN` do `run-worker` e do `task-consumer` | linhas de log no Loki                                                                   | 8.2                          |
+| Espera das tarefas por tipo | da abertura à decisão, por `stepKind`                 | `HumanWaitTime`, nas linhas do `task` e do `task-consumer`                              | 8.2; a 8.4 acrescenta o tipo |
+| Scripts que falharam        | quantas falhas no período e a lista delas             | as linhas com `script_error`                                                            | 8.5                          |
+| Conectores por atividade    | duração e taxa de falha por `activity`                | `ConnectorCallDuration` e `ConnectorFailures`, nas linhas do `activity-worker`          | 8.10                         |
+| Tabelas de decisão          | duração, falhas e avaliações sem regra                | `DecisionEvaluationDuration` e `DecisionEvaluationFailures`, nas linhas do `run-worker` | 8.11                         |
+
+Alerta: nenhum, pelos ADRs 0011 e 0014.
+
+As consultas, para o Explore do Grafana enquanto o painel não existe (não executadas):
+
+```logql
+{service_name="run-worker", level="WARN"} |= `<runId>`
+{service_name="run-worker", level="WARN"} |= `script_error`
+{service_name="task-consumer", level="WARN"} |= `process data cut`
+{service_name=~"task|task-consumer"} |= `HumanWaitTime` | json | unwrap HumanWaitTime
+{service_name="run-worker"} |= `DecisionEvaluationDuration` | json | unwrap DecisionEvaluationDuration
+```
+
+#### Como quem opera vê cada elemento
+
+| Elemento                                   | Funcionou                                                                                      | Recusado ou ignorado                                                      | Falhou                                                                               |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Tarefa de usuário com os dados do processo | a tarefa na caixa, com a seção "Dados do processo"                                             | aviso na tarefa e linha `Task opened with process data cut`               | `Inbox message failed` no `task-consumer` e, depois de 5 entregas, a DLQ             |
+| Tarefa abstrata                            | "Etapa X resolvida" na linha do tempo e a etapa concluída no diagrama                          | marca no bloco e 422 na publicação                                        | não chama nada: não tem como falhar sozinha                                          |
+| Tarefa manual com acompanhamento           | a tarefa na caixa, o histórico dela e a espera medida                                          | assumir e reatribuir devolvem recusa: o status sai na `request_completed` | como na tarefa de usuário                                                            |
+| Tarefa manual sem acompanhamento           | "Instrução entregue" na linha do tempo da execução e no histórico da tarefa                    | marca no bloco e 422 na publicação                                        | como na tarefa de usuário; o fluxo já seguiu                                         |
+| Script Task                                | "Etapa X resolvida" e o resultado nos dados da execução                                        | marca no bloco e 422 na publicação                                        | incidente com o motivo e linha `Script parou num incidente`, ou a linha da borda     |
+| Serviço e envio                            | "Atividade iniciada" e "Atividade concluída", com o resumo do efeito                           | marca no bloco e 422 na publicação                                        | incidente com o motivo, `activity_failed` e a linha do workflow, ou a linha da borda |
+| Recebimento com Message                    | os fatos da espera e da chegada (fatia F4 da parte 1, não conferidos)                          | linha `Carga da mensagem fora do processo`, quando não há Data Output     | a espera continua aberta na tela da execução                                         |
+| Regra com motor externo                    | como no serviço, com o nome da conexão                                                         | marca no bloco e 422 na publicação                                        | como no serviço                                                                      |
+| Regra com a tabela da plataforma           | "Atividade iniciada", com o nome da tabela, e "Atividade concluída", com as regras que casaram | `outcome` `no_match` na medida e o resumo no fato                         | incidente com `decision_error`, a linha do workflow e a medida de falha              |
+| State da Activity                          | o estado no diagrama e nos detalhes da etapa                                                   | não se aplica: ninguém o altera por pedido                                | o estado de falha, com o incidente ou o fim da execução na linha do tempo            |
+
+#### Lacunas da base que a parte herda
+
+A numeração é a do guia. A correção delas não é desta parte; a parte 10 propõe uma issue só para a base (D37 dela).
+
+- 3: nenhum alarme, e nenhum painel de medida de negócio até a resposta da D22.
+- 4: o `process` não põe o `workspaceId` no `mdc`. A publicação recusada se acha pela linha do BFF, que o tem, com o mesmo `requestId`.
+- 5: na consulta do `run-worker` ao `process`, o `requestId` se perde; o elo é o trace.
+- 12: o motivo de um 422 ou de um 409 não está em log nem em medida.
+- 17: os logs da pilha local duram 24 h; a execução longa se acompanha pela linha do tempo.
 
 ## 5. Fatias
 
@@ -541,7 +734,7 @@ O plano marca a parte 8 como dependente só da parte 1 (`PLAN/13-catalogo-de-nos
 | correlação por chave (uma só espera por chave)                                        | F5 (#183)        | 8.7                    | de lógica                                                 |
 | Interface, Operation e `operationRef` (`P1/01-mensagens-sinais-erros.md:689`)         | F7 (#185)        | 8.8                    | de lógica                                                 |
 
-Podem começar antes: a 8.1 inteira; da 8.2, o retrato, o contrato, o task e a tela, ficando para depois da F1 só o método em `Semantics.java`; e, na lógica, a 8.3 e a 8.4, que só esperam pela divisão de arquivos (D21). A F1 também altera `InterpreterWorkflow.java` (`P1/01-mensagens-sinais-erros.md:601`), que as 8.4, 8.5, 8.9 e 8.11 tocam.
+Podem começar antes: a 8.1 inteira; da 8.2, o retrato, o contrato, o task e a tela, ficando para depois da F1 só o método em `Semantics.java`; e, na lógica, a 8.3 e a 8.4, que só esperam pela divisão de arquivos (D21). A F1 também altera `InterpreterWorkflow.java` (`P1/01-mensagens-sinais-erros.md:601`), que as 8.4, 8.5, 8.9 e 8.11 tocam; pela observabilidade, tocam também a 8.3, a 8.7 e, se a linha da borda ainda não existir, a 8.8.
 
 Outras partes:
 
@@ -571,6 +764,10 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 - **Arquivos por camada:**
   - Painel: FE/block-symbol.tsx, FE/block-symbol.spec.tsx, SCSS/_process-notation.scss (desenho próprio do envelope preenchido, porque o conjunto livre do CoreUI só tem o vazado).
   - E2E: E2E/process-node-catalog.spec.ts.
+- **Observabilidade:** nenhum sinal novo. A fatia só troca o desenho do símbolo: nenhum pedido, fato, mensagem ou atividade muda, e o navegador não registra nada (GUIA, lacuna 16). O envio que o símbolo representa já se vê:
+  - Linha do tempo: "Atividade iniciada" e "Atividade concluída" (`SH/process/timeline-text.ts:271` `'run.activity-started.v1': activityStartedText,` e `SH/process/timeline-text.ts:272` `'run.activity-completed.v1': activityCompletedText,`).
+  - Log: uma linha por tentativa no `activity-worker` (`AW/cmd/activity-worker/activities.go:105` `logger.InfoContext(ctx, "activity_completed", "durationMs", durationMs)`).
+  - Prova: só o e2e da fatia; não há sinal novo a conferir no ambiente local.
 - **Prova por requisito:**
   - 01:01-153: e2e: o símbolo do envio é o preenchido e o da captura é o vazado. O canal fecha na 8.6.
   - 01:01-154: e2e que já insere o envio pela biblioteca; o id do nó sai no documento salvo.
@@ -580,9 +777,9 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 
 - **Objetivo:** Quem decide uma Tarefa humana ou Aprovação vê, só para leitura, os dados das etapas anteriores e as entradas do subprocesso que estavam no escopo quando a tarefa abriu.
 - **Depende de:** D16 e D19; a F1 (#179) entrar, só para o número de semântica.
-- **Estimativa:** 5. Conta: retrato no interpretador e despacho (1), contrato e task (2), tela (1), caso e e2e (1).
+- **Estimativa:** 8 (era 5). Conta: retrato no interpretador e despacho (1), contrato e task (2), tela (1), caso e e2e (1), linha do corte com teste (0,5), painel novo com teste do módulo, ADR e guia (1). Dá 6,5, à mesma distância de 5 e de 8; vale o maior.
 - **Toca arquivos do primeiro pacote da parte 1:** sim, só Semantics.java (um método nomeado e o número); o resto da fatia não toca arquivo da lista.
-- **Projetos:** process-graph, run-worker, contracts, task-core, task, task-consumer, task-persistence, backoffice, backoffice-e2e.
+- **Projetos:** process-graph, run-worker, contracts, task-core, task, task-consumer, task-persistence, infra-local-observability, backoffice, backoffice-e2e.
 - **Requisitos (7):** 09:09-101, 01:01-074, 01:01-075, 01:01-076, 01:01-333, 01:01-334, 08:08-199.
 - **Casos da suíte de conformidade (2):** 09:09-101, 08:08-199.
 - **Ordem dentro da fatia:** Retrato no interpretador e caso da suíte; contrato; task; tela; e2e.
@@ -592,6 +789,14 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
   - Contratos: CT/schemas/task.dispatched.v1.json (campo opcional data), apps/backend/task/openapi/openapi.yaml.
   - task: TQ/adapters/in/queue/Dispatches.java, TC/domain/model/TaskForm.java, TA/adapters/in/rest/TaskResponse.java, packages/task-persistence (TaskItem.java).
   - Painel e e2e: SH/process/task-decision-dialog.tsx, E2E/support/task-service/, E2E/process-tasks.spec.ts.
+- **Observabilidade:**
+  - Sozinho: o `task.dispatched.v1` com os dados sai pela outbox, com span, link e `traceparent`; o `task-consumer` mede a idade dele (`TQ/adapters/in/queue/CommandsHandler.java:146` `MetricLines.MESSAGE_AGE, Duration.between(occurredAt, clock.instant()),`) e registra a falha (`TQ/adapters/in/queue/CommandsHandler.java:137` `"Inbox message failed; it returns to the queue messageId=%s"`).
+  - Log: `WARN` `Task opened with process data cut`, com o `taskId` e quantos campos ficaram fora do teto, no `task-consumer`, que já tem as chaves da mensagem no `mdc`. O vizinho é a linha da conclusão pedida pelo cartão filho (`TQ/adapters/in/queue/InboxMessages.java:123` `LOG.infof("Completion requested by the child card handled taskId=%s"`). O corte é decidido no interpretador e viaja como marca no despacho; nenhum valor vai para o log.
+  - Medida: nenhuma nova. A mensagem maior aparece na `MessageAge`, por `messageType`.
+  - Trace: nada a escrever.
+  - Painel (D22): cria o dashboard **Execuções** com os quadros "Avisos das execuções" e "Espera das tarefas por tipo".
+  - Arquivos: `TQ/adapters/in/queue/InboxMessages.java`; `CT/schemas/task.dispatched.v1.json` (a marca do corte) e `CT/examples/task.dispatched.v1/` (com dados, com a marca e o exemplo inválido); `OBS/config/grafana-dashboard-runs.json` (novo), `OBS/main.tf` e `OBS/tests/observability_stack.tftest.hcl`; `ADR/0051-pilha-local-de-observabilidade.md`, `docs/guides/observabilidade-local.md` e `docs/guides/observabilidade-de-recurso-novo.md`, que hoje só preveem painel de serviço e da pilha.
+  - Prova: teste da linha com as chaves, no molde de `apps/backend/board/consumer/src/test/java/dev/processplatform/board/consumer/adapters/in/stream/OutboxFactsLogContextTest.java:66` `assertCorrelated("Automations ran ");`, e que a tarefa sem corte não a escreve; teste de contrato dos exemplos; teste do módulo Terraform, no molde de `OBS/tests/observability_stack.tftest.hcl:226` `run "grafana_links_logs_and_traces" {`, que confere o painel provisionado e o JSON válido. No fechamento, no ambiente local: a tarefa com dados acima do teto mostra o aviso na tela e a linha no quadro de avisos.
 - **Prova por requisito:**
   - 09:09-101: caso em HumanTaskCases: o despacho leva os dados do escopo; teste do task; e2e: a tarefa mostra os dados. Fecha na 8.12, com os Data Objects da parte 14.
   - 01:01-074: e2e: tarefa de usuário montada, publicada e decidida (process-tasks).
@@ -605,9 +810,9 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 
 - **Objetivo:** Quem modela escolhe a Tarefa (abstrata), que conclui na própria ativação; a Etapa continua como está, mostrada como adaptação de Tarefa de usuário.
 - **Depende de:** D04; a F1 na main.
-- **Estimativa:** 5. Conta: catálogo e interpretador (1), validação (1), biblioteca, canvas e legenda (2), casos e e2e (1).
-- **Toca arquivos do primeiro pacote da parte 1:** sim: NodeTypes.java, as duas cópias de node-types.json, block-specs.ts e block-notation.ts.
-- **Projetos:** process-graph, process-core, process, backoffice, backoffice-e2e.
+- **Estimativa:** 5. Conta: catálogo e interpretador (1), validação (1), biblioteca, canvas e legenda (2), casos e e2e (1), efeito da passagem até o fato e a simulação (1). Dá 6; o valor mais próximo da escala é 5.
+- **Toca arquivos do primeiro pacote da parte 1:** sim: NodeTypes.java, as duas cópias de node-types.json, block-specs.ts e block-notation.ts; pela observabilidade, também RunEffect.java e InterpreterWorkflow.java.
+- **Projetos:** process-graph, process-core, process, run-worker, backoffice, backoffice-e2e.
 - **Requisitos (9):** 07:07-001, 07:07-062, 07:07-079, 07:07-243, 08:08-203, 01:01-071, 01:01-072, 01:01-073, 01:01-606.
 - **Casos da suíte de conformidade (2):** 07:07-243, 08:08-203.
 - **Ordem dentro da fatia:** Catálogo e casos; validação; painel; e2e.
@@ -617,6 +822,15 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
   - Contratos: apps/backend/process/src/test/resources/node-types.json e E2E/support/process-service/node-types.json.
   - Painel: FE/model/blocks.ts, block-specs.ts, block-notation.ts, block-notation-keywords.ts, block-factory.ts, FE/nodes/node-types.ts.
   - Suíte e e2e: PGT/conformance/TaskCases.java, E2E/process-abstract-task.spec.ts (novo).
+- **Observabilidade:**
+  - Sozinho: só o estado `done` no diagrama, e só quando outro efeito do mesmo passo chama a projeção (`RW/adapters/in/engine/RunActivityCalls.java:85` `if (effects.isEmpty()) {`). Na linha do tempo, nada.
+  - A escrever (D23): a passagem pela Tarefa abstrata emite o `StepResolved` de origem ENGINE, com a saída seguida, e o workflow o projeta como a decisão automática (`RW/adapters/in/engine/InterpreterWorkflow.java:1472` `new EffectView.DecisionTaken(null, taken.step(),`). Dali em diante tudo existe: o fato, a frase (`SH/process/timeline-text.ts:235` `'run.step-decided.v1': decidedText,`) e a marca no diagrama (`FE/execucao/run-step-states.ts:21` `const DECIDED = 'run.step-decided.v1';`).
+  - Simulação: a origem `engine` entra na lista do leitor (`SH/api/process-simulation-trail-readers.ts:41` `const RESOLVERS: readonly ResolvedBy[] = [`) e na frase da trilha (`FE/simulation-trail-text.ts:25` `const RESOLVED_BY_TEXT: Readonly<Record<ResolvedBy, string>> = {`). Sem isso, o painel recusa o efeito.
+  - Log e medida: nenhum. O fato já é o registro durável, e a passagem é frequente demais para uma linha.
+  - Trace: sozinho, a atividade `Project` que grava o fato.
+  - Painel: nenhum quadro. A tarefa não chama nada e não falha sozinha; a tela da execução mostra que ela passou.
+  - Arquivos: `PG/RunEffect.java` (a origem ENGINE, que a 8.5 também usa: quem entrar primeiro cria), `PG/RunSettle.java`, `RW/adapters/in/engine/InterpreterWorkflow.java`, `SH/api/process-simulation-contract.ts`, `SH/api/process-simulation-trail-readers.ts`, `FE/simulation-trail-text.ts` e `E2E/support/execution/`.
+  - Prova: caso do interpretador que confere o efeito; teste do workflow que confere o fato projetado, também quando a passagem é o único efeito do passo; história gravada nas duas listas de replay; testes do leitor e da trilha da simulação; e2e com "Etapa X resolvida" na linha do tempo. No fechamento, no ambiente local: o fato na linha do tempo, com o autor do sistema.
 - **Prova por requisito:**
   - 07:07-001: teste do catálogo: a Tarefa abstrata é Activity; e2e.
   - 07:07-062: teste do catálogo e e2e.
@@ -632,7 +846,7 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 
 - **Objetivo:** A pessoa desenha a Manual Task com instruções e responsável; com acompanhamento, a caixa mostra a instrução e um botão "Concluído"; sem acompanhamento, a instrução chega como aviso e o fluxo segue.
 - **Depende de:** D02; a F1 na main.
-- **Estimativa:** 8. Conta: catálogo e validação (1), interpretador e worker (2), task sem ciclo de gestão (2), caixa e propriedades (2), casos e e2e (1).
+- **Estimativa:** 8. Conta: catálogo e validação (1), interpretador e worker (2), task sem ciclo de gestão (2), caixa e propriedades (2), casos e e2e (1), fato da instrução entregue e as frases (1). Dá 9; o valor mais próximo da escala é 8.
 - **Toca arquivos do primeiro pacote da parte 1:** sim: NodeTypes.java, NodeField.java, RunStep.java, RunEffect.java, as duas cópias de node-types.json, block-specs.ts, block-notation.ts, properties/ e o openapi do process.
 - **Projetos:** process-graph, process-core, process, run-core, run-worker, contracts, task-core, task, task-consumer, task-persistence, backoffice, backoffice-e2e.
 - **Requisitos (6):** 07:07-125, 07:07-141, 07:07-143, 07:07-144, 07:07-240, 08:08-200.
@@ -645,6 +859,15 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
   - Contratos: CT/schemas/task.dispatched.v1.json (nodeKind manual-task e campo informational), apps/backend/task/openapi/openapi.yaml.
   - task: TC/domain/model/TaskForm.java, TaskState.java (informed), HumanTask.java (sem assumir, reatribuir nem vencer), TQ/adapters/in/queue/Dispatches.java, packages/task-persistence.
   - Painel e e2e: FE/properties/block-fields.tsx, FE/model/block-specs.ts e block-notation.ts, FE/tarefas/ (filtro Instruções), SH/process/task-decision-dialog.tsx e task-kind-text.ts, E2E/process-manual-task.spec.ts (novo).
+- **Observabilidade:**
+  - Sozinho, com acompanhamento: o despacho com span e link, a idade da mensagem, a tarefa aberta no histórico, a `request_completed` da conclusão e a espera medida, com `stepKind` `MANUAL_TASK`, porque o valor é o nome do tipo (`TP/DynamoTasks.java:171` `Map.of("stepKind", task.form().kind().name())));`).
+  - A escrever, sem acompanhamento: o fato `task.informed.v1`, depois do `task.opened.v1` (D24), com o texto no histórico da tarefa (`SH/process/task-activity-text.ts:12` `const TEXT_BY_TYPE: Readonly<Record<string, string>> = {`) e a frase "Instrução entregue" na linha do tempo da execução, porque a de hoje diz que a etapa espera uma pessoa (`SH/process/timeline-text.ts:234` `à espera de uma pessoa`).
+  - Log: nenhuma linha nova. A entrega é fato, e a recusa de assumir ou reatribuir é regra: fica o status na `request_completed` (`apps/backend/.agents/skills/skill-error-handling/SKILL.md:104` `erro esperado, sem log`).
+  - Medida: nenhuma nova. A instrução sem acompanhamento fica fora da `HumanWaitTime` (`TP/DynamoTasks.java:176` `if (fact instanceof TaskFact.TaskDecided) {`).
+  - Trace: nada a escrever; a história gravada dos dois caminhos entra nas duas listas de replay.
+  - Painel (D22): o quadro "Espera das tarefas por tipo", da 8.2, passa a mostrar a Tarefa manual.
+  - Arquivos: `TC/domain/model/TaskFact.java` e `HumanTask.java`, `TP/EventBodies.java`, `SH/process/task-activity-text.ts`, `SH/process/timeline-text.ts`, `CT/examples/task.dispatched.v1/`, `RWT/adapters/in/engine/` e `E2E/support/task-service/task-activity.ts`.
+  - Prova: teste da abertura no `task-core`, que confere os dois fatos; `EventBodiesTest` da `task-persistence`; teste da medida, no molde de `packages/task-persistence/src/test/java/dev/processplatform/task/persistence/DynamoTasksMetricTest.java:43` `void measuresTheHumanWaitFromTheOpeningToTheDecision() throws Exception {`, com o tipo novo e com a instrução que não mede; `timeline-text.spec.ts` e `task-activity-text.spec.ts`; e2e com a frase da entrega. No fechamento, no ambiente local: as duas formas na linha do tempo e a medida com `MANUAL_TASK`.
 - **Prova por requisito:**
   - 07:07-125: e2e: montar, publicar, executar e concluir a Manual Task pela caixa.
   - 07:07-141: caso em TaskCases: nenhum prazo, decisão de caminho nem campo; teste do task: assumir e reatribuir são recusados.
@@ -657,9 +880,9 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 
 - **Objetivo:** A pessoa escreve o script e declara os campos do resultado; o motor executa na ativação, grava o resultado e conclui; sem script, a tarefa conclui como a abstrata.
 - **Depende de:** D07 e D08; a F1 na main (o Error capturável).
-- **Estimativa:** 8. Conta: dialeto CEL (2), catálogo e validação (2), execução, saída e erro (2), editor e simulação (1), casos e e2e (1).
+- **Estimativa:** 8. Conta: dialeto CEL (2), catálogo e validação (2), execução, saída e erro (2), editor e simulação (1), casos e e2e (1), linhas da falha com teste, texto do código e quadro (1). Dá 9; o valor mais próximo da escala é 8.
 - **Toca arquivos do primeiro pacote da parte 1:** sim: NodeTypes.java, NodeField.java, RunEffect.java, as duas cópias de node-types.json, block-specs.ts, block-notation.ts, properties/ e o openapi do process.
-- **Projetos:** process-graph, process-cel, process-core, process, run-worker, backoffice, backoffice-e2e.
+- **Projetos:** process-graph, process-cel, process-core, process, run-worker, infra-local-observability, backoffice, backoffice-e2e.
 - **Requisitos (9):** 07:07-132, 07:07-133, 07:07-135, 07:07-136, 07:07-137, 07:07-138, 07:07-242, 08:08-202, 09:09-103.
 - **Casos da suíte de conformidade (5):** 07:07-133, 07:07-138, 07:07-242, 08:08-202, 09:09-103.
 - **Ordem dentro da fatia:** Dialeto e testes; catálogo e validação; interpretador e casos; incidente; editor e simulação; e2e.
@@ -669,6 +892,16 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
   - Validação: PC/domain/model/ScriptRules.java (novo); PA/in/rest/SimulationReader.java.
   - Execução: RW/adapters/in/engine/InterpreterWorkflow.java (incidente script_error).
   - Painel e e2e: FE/properties/script-fields.tsx (novo), FE/model/block-specs.ts e block-notation.ts, E2E/process-script-task.spec.ts (novo), PGT/conformance/TaskCases.java.
+- **Observabilidade:**
+  - Sozinho: nada da avaliação, que roda dentro do workflow. Depois do fato, a linha do tempo e os dados da etapa (`RW/adapters/in/engine/RunActivityCalls.java:90` `StepStatesView.of(plan, state, unchecked)));`).
+  - Sucesso: o `StepResolved` de origem ENGINE vira `run.step-decided.v1` (D23, com o que a 8.3 descreve). O resultado aparece nos dados da execução, e não na linha do tempo nem no log.
+  - Falha: `WARN` `Script parou num incidente`, com `run`, `operação`, `ativação`, `código` e `motivo`, ao lado da linha da atividade (`RW/adapters/in/engine/InterpreterWorkflow.java:1670` `log.warn("Atividade parou num incidente run={} ativação={} origem={}"`). Se a borda captura, `WARN` `Erro da etapa seguiu pela borda`, com a origem `script`. O teto de iterações e o de tamanho saem no motivo (`PCEL/FailureMessages.java:25` `static final String ITERATION_LIMIT = "A expressão excedeu o limite de cálculo.";`).
+  - Tela: o código `script_error` ganha texto no incidente (`SH/process/incident-text.ts:20` `const ACTIVITY_FAILURE_TEXT: Readonly<Record<string, string>> = {`).
+  - Medida: nenhuma. A linha de medida não se cala no replay (D25); a contagem das falhas sai da linha de log.
+  - Trace: nada a escrever; o script não tem span. A história gravada do sucesso e da falha entra nas duas listas de replay.
+  - Painel (D22): quadro "Scripts que falharam".
+  - Arquivos: `RW/adapters/in/engine/InterpreterWorkflow.java`, `SH/process/incident-text.ts`, os três arquivos da origem `engine` na simulação (se a 8.3 não tiver entrado) e `OBS/config/grafana-dashboard-runs.json`.
+  - Prova: teste do workflow que lê a linha com o `CapturedLog` (`RWT/CapturedLog.java:39` `public ExtLogRecord lineStartingWith(String start) {`), na falha com incidente e na falha capturada; teste que põe um valor conhecido na entrada e confere que ele não aparece em linha nenhuma; `incident-text.spec.ts`; e2e da falha com o motivo na tela. No fechamento, no ambiente local: um script que divide por zero, o incidente na lista e a linha achada pelo `requestId` do pedido que iniciou a execução (D26).
 - **Prova por requisito:**
   - 07:07-132: e2e: montar, publicar e executar o Script Task.
   - 07:07-133: caso: o script roda na ativação e a tarefa conclui quando ele termina.
@@ -696,6 +929,13 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
   - Worker de atividades: AW/internal/catalog/ (aceitar os campos novos).
   - process e run: PC/application/service/ListActivityTypes.java, PC/domain/model/ActivityIssues.java, RW/adapters/in/engine/ActivityCatalog.java.
   - Painel e e2e: FE/properties/block-fields.tsx e activity-fields.tsx, FE/block-symbol.tsx (indicador), FE/activity-choices.ts, E2E/process-activities.spec.ts.
+- **Observabilidade:** nenhum sinal novo; a fatia prova os que já existem. O implementation é conferido na publicação e não muda o que executa: a atividade continua escolhendo o conector.
+  - Publicação recusada: 422 na `request_completed` do `process` e do BFF e nas medidas da rota (`PA/in/rest/ErrorMapper.java:64` `case INVALID_GRAPH, INVALID_DESTINATION -> UNPROCESSABLE;`). O motivo aparece no bloco, e não no log: é recusa de regra (`apps/backend/.agents/skills/skill-error-handling/SKILL.md:104` `erro esperado, sem log`).
+  - Catálogo com os campos novos: a partida do `run-worker` já escreve as versões carregadas (`RW/adapters/in/engine/EngineWorker.java:73` `"Worker do Temporal ouvindo a fila de tarefas %s no namespace %s, versão %s, atividades %s",`), e um catálogo quebrado impede os dois workers de subir (`AW/internal/catalog/catalog.go:46` `para o worker não subir com o catálogo quebrado`).
+  - Medida: a duração e a falha continuam por `Connector` e `activity`. O `implementation` não vira propriedade, porque a versão da atividade já o determina.
+  - Trace e painel: nada a escrever.
+  - Arquivos: nenhum além dos da fatia.
+  - Prova: teste do `process` que confere o 422 com o problema do bloco; `ActivityCatalogTest` no `run-worker` e `catalog_test.go` no `activity-worker`, com os campos novos e com a entrada inválida; e2e com o problema no bloco. No fechamento, no ambiente local: a linha de partida dos dois workers e a publicação recusada no dashboard **Serviço**, na rota das versões.
 - **Prova por requisito:**
   - 01:01-153: e2e: o envio não mostra canal, destinatário nem conteúdo soltos; o marcador vem da 8.1.
   - 01:01-336: teste e e2e do implementation da User Task criado pela fatia 9.8.
@@ -712,9 +952,9 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 
 - **Objetivo:** Envio e recebimento com Message têm um só Data Input ou Data Output, do tipo da Message; sem Data Input a mensagem segue vazia; sem Data Output a carga não entra no processo.
 - **Depende de:** a F4 (#182) e a F5 (#183); D13.
-- **Estimativa:** 5. Conta: regras de Data Input e Data Output (2), marcador do recebimento e painel (1), casos (1), e2e (1).
-- **Toca arquivos do primeiro pacote da parte 1:** sim: NodeTypes.java (receive-task, criado pela F4), as duas cópias de node-types.json, block-notation.ts, properties/ e o openapi do process.
-- **Projetos:** process-graph, process-core, process, backoffice, backoffice-e2e.
+- **Estimativa:** 5. Conta: regras de Data Input e Data Output (2), marcador do recebimento e painel (1), casos (1), e2e (1), linha da carga descartada com teste (0,5). Dá 5,5; o valor mais próximo da escala é 5.
+- **Toca arquivos do primeiro pacote da parte 1:** sim: NodeTypes.java (receive-task, criado pela F4), as duas cópias de node-types.json, block-notation.ts, properties/ e o openapi do process; pela observabilidade, também InterpreterWorkflow.java.
+- **Projetos:** process-graph, process-core, process, run-worker, backoffice, backoffice-e2e.
 - **Requisitos (16):** 01:01-156, 01:01-157, 01:01-158, 07:07-094, 07:07-104, 07:07-105, 07:07-111, 07:07-235, 08:08-194, 08:08-195, 09:09-095, 09:09-096, 09:09-097, 09:09-098, 09:09-099, 09:09-100.
 - **Casos da suíte de conformidade (6):** 07:07-105, 07:07-235, 08:08-194, 08:08-195, 09:09-097, 09:09-100.
 - **Ordem dentro da fatia:** Regras e testes; casos; painel; e2e.
@@ -723,6 +963,13 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
   - Validação: PC/domain/model/ActivityIssues.java e MessageTaskRules.java (novo).
   - Painel: FE/model/block-notation.ts (envelope vazado do recebimento), FE/properties/block-fields.tsx e data-mappings-editor.tsx.
   - Suíte e e2e: PGT/conformance/TaskCases.java, E2E/process-message-tasks.spec.ts (novo).
+- **Observabilidade:**
+  - Sozinho: no envio, os fatos e a linha da atividade, como hoje. No recebimento, os fatos da espera e da chegada são da F4 (#182) e não foram conferidos.
+  - Log: `INFO` `Carga da mensagem fora do processo: a tarefa não tem Data Output`, com `run`, `operação` e `ativação`. O código recebe um dado e o deixa de fora: sem a linha, quem procura o dado não acha o motivo. O nível é o do vizinho que não muda nada (`RW/adapters/in/engine/InterpreterWorkflow.java:1685` `log.info("Atividade encerrada depois de a etapa sair; nada muda run={}"`). A carga não vai para o log.
+  - A mensagem que sai vazia, sem Data Input, não ganha linha: nenhum dado se perde, e o envio já tem o fato e a linha da tentativa.
+  - Medida, trace e painel: nada a escrever. A recusa das regras de Data Input e Data Output é o 422 da publicação.
+  - Arquivos: `RW/adapters/in/engine/InterpreterWorkflow.java`.
+  - Prova: teste do workflow que confere a linha com o `CapturedLog` na tarefa sem Data Output e a ausência dela na tarefa com Data Output, e que o corpo não aparece; história gravada nas duas listas de replay, se a F4 não trouxer a dela. No fechamento, no ambiente local: a mesma mensagem nas duas tarefas, e a linha só numa.
 - **Prova por requisito:**
   - 01:01-156: e2e: a Receive Task montada, publicada e concluída pela mensagem.
   - 01:01-157: teste de ida e volta, sobre o id.
@@ -745,9 +992,9 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 
 - **Objetivo:** A tarefa de serviço aponta uma Operation, tem um só Data Input e um só Data Output do tipo das Messages dela, e o fault do serviço vira erro interruptivo.
 - **Depende de:** a F7 (#185), a F4 e a F1; D15.
-- **Estimativa:** 5. Conta: regras de Operation (2), painel (1), casos e e2e (2).
-- **Toca arquivos do primeiro pacote da parte 1:** sim: properties/ e o openapi do process.
-- **Projetos:** process-graph, process-core, process, backoffice, backoffice-e2e.
+- **Estimativa:** 5. Conta: regras de Operation (2), painel (1), casos e e2e (2), linha do erro na borda com teste (0,5). Dá 5,5; o valor mais próximo da escala é 5.
+- **Toca arquivos do primeiro pacote da parte 1:** sim: properties/ e o openapi do process; pela observabilidade, também InterpreterWorkflow.java, se a linha da borda ainda não existir.
+- **Projetos:** process-graph, process-core, process, run-worker, backoffice, backoffice-e2e.
 - **Requisitos (14):** 01:01-077, 01:01-078, 01:01-079, 01:01-344, 01:01-345, 01:01-347, 07:07-081, 07:07-083, 07:07-231, 07:07-232, 08:08-192, 08:08-193, 09:09-093, 09:09-094.
 - **Casos da suíte de conformidade (4):** 07:07-231, 07:07-232, 08:08-192, 08:08-193.
 - **Ordem dentro da fatia:** Regras; casos; painel; e2e.
@@ -755,6 +1002,13 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
   - Validação: PC/domain/model/InterfaceRules.java (da F7) e ActivityIssues.java.
   - Painel: FE/properties/activity-fields.tsx.
   - Suíte e e2e: PGT/conformance/TaskCases.java, E2E/process-activities.spec.ts e process-run-activity.spec.ts.
+- **Observabilidade:**
+  - Sozinho: os fatos da atividade, a linha por tentativa com `kind` e `code` (`AW/cmd/activity-worker/activities.go:110` `logger.WarnContext(ctx, "activity_failed", "durationMs", durationMs, "kind", activityErr.Kind,`), a duração e a falha por conector (`AW/cmd/activity-worker/connector_metrics.go:63` `{name: metricCallDuration, unit: unitMilliseconds, value: elapsed.Milliseconds()},`) e o span da atividade.
+  - Log: o fault que a borda captura escreve `WARN` `Erro da etapa seguiu pela borda`, com a origem `activity`, o código do fault e a borda; sem captura, vale a linha do incidente, que já existe. Quem entrar primeiro, esta fatia ou a 8.5, escreve a linha, se a F1 não a trouxer.
+  - Medida, trace e painel: nada novo. O fault conta como falha do conector, com `outcome` `refused`, `unanswered` ou `not_sent`.
+  - Tela: a Operation escolhida aparece no bloco; na linha do tempo, "Atividade iniciada" segue com o título e a conexão.
+  - Arquivos: `RW/adapters/in/engine/InterpreterWorkflow.java`, só se a linha ainda não existir.
+  - Prova: teste do workflow com o fault capturado e o não capturado, conferindo a linha de cada caso e que ela não traz o corpo da resposta; e2e com a borda de erro. No fechamento, no ambiente local: um destino que devolve erro, a linha com o código e o caminho da borda na linha do tempo.
 - **Prova por requisito:**
   - 01:01-077: e2e que já monta e executa a tarefa de serviço.
   - 01:01-078: o mesmo e2e, sobre o id.
@@ -785,6 +1039,15 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
   - Interpretador: PG/LifecycleState.java (novo, se ninguém o tiver criado), RunStepStates.java, RunState.java, Interpreter.java, RunEffect.java, RunExpressions.java; PGP/ExpressionEngine.java.
   - Execução: RW/adapters/in/engine/InterpreterWorkflow.java, packages/run-persistence, apps/backend/run/openapi/openapi.yaml.
   - Painel e e2e: FE/execucao/run-step-states.ts e run-diagram.tsx, E2E/support/run-service/, E2E/process-runs.spec.ts.
+- **Observabilidade:**
+  - Sozinho: o estado de cada etapa vai em toda projeção (`RW/adapters/in/engine/RunActivityCalls.java:90` `StepStatesView.of(plan, state, unchecked)));`), e o painel o lê em tempo real pelo registro de mudanças do fato.
+  - A escrever: a transição sem efeito não chama a projeção (`RW/adapters/in/engine/RunActivityCalls.java:85` `if (effects.isEmpty()) {`) e não chegaria à tela. Cada transição da Figura 13.2 que a tela mostra sai com um efeito, do mesmo `RunEffect.java` que a fatia já altera.
+  - Log: nenhuma linha por transição. O fato que a causou (tarefa, decisão, incidente ou fim) já é o registro, e uma linha por etapa seria ruído. A falha que leva a Terminated já tem o fato do incidente ou o `run.closed.v1`, com o motivo.
+  - Medida: nenhuma. O tempo em cada estado é monitoramento por elemento, decisão da parte 15 (D08 de `15-processo-raias-instancias.md`).
+  - Trace e painel: nada a escrever; quem opera vê o estado no diagrama e nos detalhes da etapa.
+  - Cuidado: na projeção e em qualquer linha, o valor vai em minúsculas, como os de hoje (`RW/adapters/in/engine/StepStatesView.java:90` `.toLowerCase(Locale.ROOT));`); com maiúscula, o Collector o corta no Loki (`OBS/config/collector.yaml:143` `(?i:\\b(?:code|state)`).
+  - Arquivos: os da fatia, mais `RW/adapters/in/engine/StepStatesView.java`.
+  - Prova: teste do workflow com um passo em que a única mudança é a transição, conferindo que ela é projetada; teste do valor em minúsculas; `run-step-states.spec.ts`; e2e com o estado no diagrama. No fechamento, no ambiente local: uma execução do começo ao fim, com o estado mudando na tela sem recarregar.
 - **Prova por requisito:**
   - 07:07-027: caso e teste: expressão lê atividades.<chave>.state.
   - 07:07-028: teste: state nasce None e segue os valores da Figura 13.2.
@@ -797,9 +1060,9 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 
 - **Objetivo:** A pessoa desenha a Business Rule Task, escolhe a atividade ou Operation do motor de regras e mapeia a entrada; o resultado vira o dado da etapa. Até a 8.11, a publicação recusa ##unspecified com o motivo.
 - **Depende de:** D09; a F1 (erro); o implementation da 8.6.
-- **Estimativa:** 8. Conta: catálogo e validação (2), execução pela atividade (2), painel (2), casos e e2e (2).
+- **Estimativa:** 8. Conta: catálogo e validação (2), execução pela atividade (2), painel (2), casos e e2e (2), quadro dos conectores (0,5). Dá 8,5; o valor mais próximo da escala é 8.
 - **Toca arquivos do primeiro pacote da parte 1:** sim: NodeTypes.java, RunStep.java, as duas cópias de node-types.json, block-specs.ts, block-notation.ts, properties/ e o openapi do process.
-- **Projetos:** process-graph, process-core, process, run-worker, backoffice, backoffice-e2e.
+- **Projetos:** process-graph, process-core, process, run-worker, infra-local-observability, backoffice, backoffice-e2e.
 - **Requisitos (5):** 07:07-127, 07:07-130, 07:07-131, 07:07-241, 08:08-201.
 - **Casos da suíte de conformidade (2):** 07:07-241, 08:08-201.
 - **Ordem dentro da fatia:** Catálogo e validação; casos; execução; painel; e2e.
@@ -807,6 +1070,14 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
   - Catálogo e interpretador: PG/NodeKind.java, NodeTypes.java (aceita borda de erro), RunStep.java, ActivityBlocks.java.
   - Validação: PC/domain/model/BusinessRuleRules.java (novo).
   - Painel e e2e: FE/model/block-specs.ts e block-notation.ts, FE/properties/block-fields.tsx, E2E/process-business-rule-task.spec.ts (novo), PGT/conformance/TaskCases.java.
+- **Observabilidade:**
+  - Sozinho: a regra externa é uma atividade do catálogo e traz tudo o que ela tem: os fatos com o título e a conexão, a linha por tentativa com `activity`, `runId` e `activationId`, a duração e a falha do conector, o span e, na falha, a linha e o incidente (`RW/adapters/in/engine/InterpreterWorkflow.java:1670` `log.warn("Atividade parou num incidente run={} ativação={} origem={}"`).
+  - Log: nenhuma linha nova; o erro capturado usa a linha da borda, da 8.5 ou da 8.8. A publicação que recusa `##unspecified` é 422, com o motivo no bloco.
+  - Medida: nenhuma nova. A chamada ao motor se separa das outras por `activity` e, na execução, por `activationId` (`AW/cmd/activity-worker/connector_metrics.go:53` `"activity":     request.Activity.TaskName(),`).
+  - Trace: nada a escrever; a história gravada da tarefa entra nas duas listas de replay.
+  - Painel (D22): quadro "Conectores por atividade".
+  - Arquivos: `OBS/config/grafana-dashboard-runs.json`.
+  - Prova: teste do workflow que confere os fatos de início e fim no tipo novo e o incidente na falha; o teste do conector que já existe (`AW/cmd/activity-worker/connector_metrics_test.go:150` `func TestConnectorsMedemCadaConectorComOTipoDaConexao(t *testing.T) {`) não muda; e2e com a frase da atividade na linha do tempo. No fechamento, no ambiente local: a regra num receptor de teste, a medida no quadro e o trace do pedido até a chamada.
 - **Prova por requisito:**
   - 07:07-127: e2e: montar, publicar e executar com o motor externo simulado.
   - 07:07-130: teste do catálogo: atributos de Activity mais implementation.
@@ -818,9 +1089,9 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 
 - **Objetivo:** Com ##unspecified, a Business Rule Task usa uma tabela de decisão escrita na tela, guardada na versão do processo e avaliada pela plataforma.
 - **Depende de:** D09 a D12; a F1 (declarações e diálogo Definições); a 8.10.
-- **Estimativa:** 21. Conta: porta, lib e adaptador (3), declarações, documento e validação (3), execução no worker (3), editor de tabela (8), simulação (1), casos e e2e (3).
+- **Estimativa:** 21. Conta: porta, lib e adaptador (3), declarações, documento e validação (3), execução no worker (3), editor de tabela (8), simulação (1), casos e e2e (3), medidas, fatos, falha sem repetição e quadro (1,5). Dá 22,5; o valor mais próximo da escala é 21.
 - **Toca arquivos do primeiro pacote da parte 1:** sim: Graph.java (declarações da F1), DocumentReader.java, DocumentWriter.java, NodeField.java, RunCompiler.java, RunStep.java e o openapi do process.
-- **Projetos:** process-graph, process-dmn (novo), process-document, process-core, process, run-worker, backoffice, backoffice-e2e.
+- **Projetos:** process-graph, process-dmn (novo), process-document, process-core, process, outbox, run-worker, infra-local-observability, backoffice, backoffice-e2e.
 - **Requisitos (5):** 07:07-127, 07:07-130, 07:07-131, 07:07-241, 08:08-201.
 - **Casos da suíte de conformidade (0):** nenhum caso novo.
 - **Ordem dentro da fatia:** Porta, lib e testes; declarações e validação; worker; editor; simulação; e2e.
@@ -830,6 +1101,16 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
   - Documento e validação: PD/DocumentReader.java e DocumentWriter.java; PC/domain/model/DecisionRules.java (novo).
   - Execução: RW/adapters/in/engine/ (atividade EvaluateDecision e marcador bpmn-decisions em InterpreterWorkflow.java).
   - Painel e e2e: FE/definitions/ (aba Decisões e o editor), E2E/process-decision-tables.spec.ts (novo).
+- **Observabilidade:**
+  - Sozinho: os spans da atividade `EvaluateDecision`, no trace do início da execução, e a falha de cada tentativa em `WARN`, pelo SDK.
+  - Fatos: os da atividade, sem tipo novo. O início leva o nome da tabela como título e "Motor de regras da plataforma" como conexão, porque o núcleo exige um nome (`RC/domain/model/InterpreterEffect.java:238` `Texts.require(connectionName, "o nome da conexão");`). O fim leva no resumo as regras que casaram, ou que nenhuma casou; nenhum valor de entrada ou de saída entra no fato.
+  - Falha: código `decision_error`, sem repetição, com texto no painel e a linha do incidente que já existe. As atividades Java do workflow tentam de novo sem limite (`RW/adapters/in/engine/RunActivityCalls.java:41` `WHY: a atividade tenta de novo sem limite`): a tabela com erro repetiria o aviso para sempre, sem incidente. A atividade nova tem política própria, e a falha da tabela sai como `ActivityFailed` (`RW/adapters/in/engine/ActivityFailures.java:32` `static final String FAILED = "ActivityFailed";`).
+  - Log: nenhuma linha de sucesso; o fato e a medida já dizem o resultado.
+  - Medida (D25): `DecisionEvaluationDuration` e `DecisionEvaluationFailures`, escritas pela atividade. O bloco de log que as separa já existe no `run-worker` (`apps/backend/run/worker/src/main/resources/application.properties:22` `quarkus.log.handler.console."emf".format=%s%n`).
+  - Trace: nada a escrever; a história gravada entra nas duas listas de replay.
+  - Painel (D22): quadro "Tabelas de decisão".
+  - Arquivos: `OUT/MetricLines.java`, `RW/adapters/in/engine/EngineActivities.java`, `RunActivityCalls.java` e `ActivityFailures.java`, `SH/process/incident-text.ts`, `OBS/config/grafana-dashboard-runs.json`, `docs/guides/desempenho-e-recursos.md` (a tabela de medidas) e `docs/guides/observabilidade-de-recurso-novo.md` (o inventário).
+  - Prova: teste da atividade que recebe as linhas numa lista, no molde de `packages/run-persistence/src/test/java/dev/processplatform/run/persistence/DynamoRunsMetricTest.java:36` `void countsTheRevisionsOfTheRunWhenItCloses() throws Exception {`, com regra que casou, nenhuma regra e falha; teste do workflow com a falha que abre o incidente na primeira tentativa; teste que confere que a entrada não aparece no fato, na linha nem na medida; `incident-text.spec.ts`; e2e com as regras na linha do tempo. No fechamento, no ambiente local: a linha com o `_aws` na raiz do JSON, o quadro preenchido e a memória do container do `run-worker` sob carga.
 - **Prova por requisito:**
   - 07:07-127: e2e: escrever a tabela, publicar e executar.
   - 07:07-130: teste do catálogo, com decisionRef.
@@ -841,7 +1122,7 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 
 - **Objetivo:** Os atributos que as tarefas herdam das outras partes são provados em cada tipo de tarefa, e as linhas passam a "atendido".
 - **Depende de:** partes 2 (#189 e #190), 6 (#161), 9 (fatias 9.4 e 9.8), 10 (#165), 13 (#168), 14 (#169) e 18 (#173); as fatias 8.3 a 8.11.
-- **Estimativa:** 5. Conta: casos e e2e (4), listas e documentação (1).
+- **Estimativa:** 5. Conta: casos e e2e (4), listas e documentação (1), conferência dos sinais no ambiente local (1). Dá 6; o valor mais próximo da escala é 5.
 - **Toca arquivos do primeiro pacote da parte 1:** não (só testes, suíte e documentação).
 - **Projetos:** process-graph, backoffice-e2e.
 - **Requisitos (22):** 01:01-022, 01:01-332, 01:01-335, 01:01-337, 01:01-338, 01:01-339, 01:01-340, 01:01-341, 01:01-342, 01:01-343, 01:01-348, 01:01-349, 01:01-350, 01:01-351, 01:01-352, 01:01-560, 01:01-605, 07:07-003, 07:07-077, 07:07-209, 09:09-101, 09:09-103.
@@ -849,6 +1130,12 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 - **Ordem dentro da fatia:** Um bloco de provas por parte que entrar; atualização da lista.
 - **Arquivos por camada:**
   - Suíte e e2e: PGT/conformance/TaskCases.java, E2E/process-task-types.spec.ts (novo) e a lista de requisitos da parte (tarefas.md).
+- **Observabilidade:** nenhum sinal novo; a fatia só tem casos, e2e e documentação, e confere os sinais das outras no ambiente local.
+  - Roteiro, com a pilha no ar e os serviços implantados de novo (GUIA, seção "Conferir no ambiente local"): uma execução com todos os tipos de tarefa, e uma linha para cada elemento da tabela "Como quem opera vê cada elemento", da seção 4.11, com o funcionamento, a recusa e a falha.
+  - Para cada elemento: o `X-Request-Id` do pedido, a linha achada no dashboard **Logs**, o trace, o fato na linha do tempo e o quadro do dashboard **Execuções**.
+  - Falhas provocadas: script que divide por zero, destino que devolve erro, tabela com erro, dados acima do teto e mensagem sem Data Output. Depois, a DLQ da `task-inbox` e a da `run-inbox` vazias, pelo passo 1 do runbook de reprocessamento.
+  - Arquivos: `docs/guides/observabilidade-de-recurso-novo.md`, com as consultas que esta parte acrescenta e já executadas.
+  - Prova: o resultado de cada linha registrado na issue #163, com o id do trace; o que não aparecer volta para a fatia dona antes de a parte ser dada por concluída.
 - **Prova por requisito:**
   - 01:01-022: e2e: um processo com todos os tipos de Task, do editor à execução.
   - 01:01-332: e2e: User Task com implementation, renderings, resources, dados, laço e borda (partes 2, 9, 10 e 14).
@@ -897,6 +1184,11 @@ No sentido contrário, o plano faz a 9, a 10 e a 14 dependerem da 8 (`PLAN/13-ca
 - Os desenhos 02, 03, 04, 05, 09 e 15 foram lidos só nos trechos citados; o 01, por inteiro.
 - O conteúdo do trabalho em andamento da parte 1 não foi lido (o worktree é de outra sessão); os nomes de arquivo dela vêm do desenho.
 - Os nomes de arquivos, classes e campos novos são propostos; os existentes foram conferidos no repositório.
+- Observabilidade (seção 4.11): nenhum sinal foi visto rodando, porque a pilha local estava desligada; as consultas do Loki, inclusive as que leem as linhas de medida, não foram executadas.
+- O que as fatias F1, F4, F5 e F7 da parte 1 já registram (linhas, fatos e histórias) não foi conferido; os itens das fatias dizem onde isso importa.
+- Se o `CapturedLog` pega a linha do logger do workflow: hoje ele só é usado no cliente do Temporal e nas rotas da fila.
+- Se a task definition do Grafana aceita mais um JSON de painel no ambiente dela.
+- O que a etapa faz quando nenhuma regra da tabela casa não está definido neste desenho; a seção 4.11 só diz como isso aparece.
 
 ## Anexo: os 103 requisitos, com estado, citação e fatia
 

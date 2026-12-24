@@ -6,15 +6,16 @@ Primeiro passo da parte: conferência dos requisitos na `main` (commit `8adf06af
 
 - Requisitos da parte: 93. Ausentes: 47. Parciais: 34. Atendidos: 12. Nenhum estado mudou em relação à lista de 24/12.
 - A plataforma não tem, no código, `LaneSet`, sub-raias, matriz, `partitionElement`, `processType`, `isExecutable`, `isClosed` de processo (o `ProcessRun.isClosed` que existe diz que a execução foi encerrada), `supports`, `Auditing`, `Monitoring` nem instância de escopo como entidade. A raia é `id` e `name` (`PG/Lane.java:9` `public record Lane(String id, String name) {`) e o desenho é uma lista plana (`PG/Graph.java:18` `public record Graph(List<Node> nodes, List<Edge> edges, List<Lane> lanes) {`).
-- Divisão: 13 fatias, soma de 108 pontos, contra os 13 registrados para a parte (D33).
+- Divisão: 13 fatias, soma de 110 pontos, contra os 13 registrados para a parte (D33 e D43).
+- **Observabilidade** acrescentada em 24/12/2026, depois da cobrança do mantenedor: a seção 4.11, um item em cada fatia e as decisões D34 a D43. O total era de 108 pontos; só a F2 mudou, de 3 para 5.
 - Dependência do plano (parte 9, #164): só a F5 (04:04-172, 173, 176 e 177) precisa dela, pelo `Resource`. Os outros 89 requisitos não dependem. A F1 pode começar já; a F2 também, com um arquivo dentro de `properties/`. As demais esperam o merge da F1 da jarvis (#179), porque mexem em `Graph.java`, `DocumentReader.java`, `DocumentWriter.java`, `document.ts` e `properties/`.
 - A premissa da divisão entre as sessões não se confirma por inteiro: as raias e os atributos do processo moram em arquivos que o primeiro pacote da jarvis altera. Nenhuma fatia da parte 15, além da F1, fica fora deles.
-- Há dez decisões que só o mantenedor fecha: D02, D07, D08, D10, D20, D21, D22, D24, D32 e D33. Cada uma tem a recomendada, que vale enquanto ele não responder.
+- Há catorze decisões que só o mantenedor fecha: D02, D07, D08, D10, D20, D21, D22, D24, D32, D33 e, da observabilidade, D34, D35, D36 e D37. Cada uma tem a recomendada, que vale enquanto ele não responder.
 
 | Fatia | Título                                                  | Requisitos | Pontos | Depende de                                                                                                                                                                        | Toca arquivos da jarvis |
 | ----- | ------------------------------------------------------- | ---------: | -----: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | F1    | Raia na forma do BPMN (retângulo fechado e rótulo)      |          3 |      2 | nenhuma                                                                                                                                                                           | não                     |
-| F2    | Atributos da instância nas expressões (processo.estado) |          1 |      3 | nenhuma (os valores além de Active chegam com as partes que criam os estados, ver F13); mexe nos mesmos arquivos de expressão da fatia 9.5 (raiz atividades): uma depois da outra | sim                     |
+| F2    | Atributos da instância nas expressões (processo.estado) |          1 |      5 | nenhuma (os valores além de Active chegam com as partes que criam os estados, ver F13); mexe nos mesmos arquivos de expressão da fatia 9.5 (raiz atividades): uma depois da outra | sim                     |
 | F3    | Conjuntos de raias, sub-raias e raias em subprocesso    |         22 |     13 | F1 da parte 1 (#179) na main; F1 desta parte                                                                                                                                      | sim                     |
 | F4    | Raias horizontais e em matriz                           |          6 |      8 | F3 desta parte; parte 16 para o que depende de Pool                                                                                                                               | sim                     |
 | F5    | Elemento de partição da raia                            |          4 |      8 | F3 desta parte; fatias 9.3 (Resource declarado) e 9.4 (ResourceRole nos nós) da parte 9 (#164); outros tipos entram com as partes 1 (F7), 16 e 19                                 | sim                     |
@@ -26,31 +27,45 @@ Primeiro passo da parte: conferência dos requisitos na `main` (commit `8adf06af
 | F11   | Auditing, Monitoring e atributos de FlowElement         |         14 |     13 | F6 desta parte; D02, D07 e D08; parte 19 para categoryValueRef e documentation dos elementos; parte 20 para a forma XML                                                           | sim                     |
 | F12   | Atividade sem Sequence Flow de entrada                  |          2 |      3 | F1 da parte 3 (Início implícito, jarvis); F1 da parte 1 (#179); exceções fecham com as partes 11 e 13                                                                             | sim                     |
 | F13   | Estado da instância e instâncias de escopo              |          8 |     13 | F2 desta parte; partes 1, 2, 5, 10, 11 e 13 para os estados; partes 14, 16, 17 e 18 para o conteúdo do escopo                                                                     | sim                     |
-| Total |                                                         |         93 |    108 |                                                                                                                                                                                   |                         |
+| Total |                                                         |         93 |    110 |                                                                                                                                                                                   |                         |
 
 Abreviações de caminho usadas neste documento:
 
-| Sigla | Caminho                                                                                  |
-| ----- | ---------------------------------------------------------------------------------------- |
-| PG    | `packages/process-graph/src/main/java/dev/processplatform/process/graph/domain/model`    |
-| PP    | `packages/process-graph/src/main/java/dev/processplatform/process/graph/domain/port/out` |
-| PD    | `packages/process-document/src/main/java/dev/processplatform/process/document`           |
-| CEL   | `packages/process-cel/src/main/java/dev/processplatform/process/cel`                     |
-| CF    | `packages/process-graph/src/test/java/dev/processplatform/process/graph/conformance`     |
-| PC    | `apps/backend/process/core/src/main/java/dev/processplatform/process/core`               |
-| PA    | `apps/backend/process/src/main/java/dev/processplatform/process/adapters`                |
-| RC    | `apps/backend/run/core/src/main/java/dev/processplatform/run/core`                       |
-| RA    | `apps/backend/run/src/main/java/dev/processplatform/run/adapters`                        |
-| RW    | `apps/backend/run/worker/src/main/java/dev/processplatform/run/worker`                   |
-| BC    | `apps/backend/board/core/src/main/java/dev/processplatform/board/core`                   |
-| BA    | `apps/backend/board/src/main/java/dev/processplatform/board/adapters`                    |
-| IC    | `apps/backend/integration/core/src/main/java/dev/processplatform/integration/core`       |
-| TK    | `apps/backend/task/core/src/main/java/dev/processplatform/task/core`                     |
-| CT    | `packages/contracts`                                                                     |
-| FE    | `apps/frontend/backoffice/src/app/(painel)/processos`                                    |
-| SCSS  | `apps/frontend/backoffice/src/scss`                                                      |
-| TF    | `infra/terraform/envs/local/data/main.tf`                                                |
-| SPEC  | `tmp/bpmn-13/bpmn-spec/bpmn-2.0-formal-2011-01-03.txt`                                   |
+| Sigla | Caminho                                                                                    |
+| ----- | ------------------------------------------------------------------------------------------ |
+| PG    | `packages/process-graph/src/main/java/dev/processplatform/process/graph/domain/model`      |
+| PP    | `packages/process-graph/src/main/java/dev/processplatform/process/graph/domain/port/out`   |
+| PD    | `packages/process-document/src/main/java/dev/processplatform/process/document`             |
+| CEL   | `packages/process-cel/src/main/java/dev/processplatform/process/cel`                       |
+| CF    | `packages/process-graph/src/test/java/dev/processplatform/process/graph/conformance`       |
+| PC    | `apps/backend/process/core/src/main/java/dev/processplatform/process/core`                 |
+| PA    | `apps/backend/process/src/main/java/dev/processplatform/process/adapters`                  |
+| RC    | `apps/backend/run/core/src/main/java/dev/processplatform/run/core`                         |
+| RA    | `apps/backend/run/src/main/java/dev/processplatform/run/adapters`                          |
+| RW    | `apps/backend/run/worker/src/main/java/dev/processplatform/run/worker`                     |
+| BC    | `apps/backend/board/core/src/main/java/dev/processplatform/board/core`                     |
+| BA    | `apps/backend/board/src/main/java/dev/processplatform/board/adapters`                      |
+| IC    | `apps/backend/integration/core/src/main/java/dev/processplatform/integration/core`         |
+| TK    | `apps/backend/task/core/src/main/java/dev/processplatform/task/core`                       |
+| CT    | `packages/contracts`                                                                       |
+| FE    | `apps/frontend/backoffice/src/app/(painel)/processos`                                      |
+| SCSS  | `apps/frontend/backoffice/src/scss`                                                        |
+| TF    | `infra/terraform/envs/local/data/main.tf`                                                  |
+| SPEC  | `tmp/bpmn-13/bpmn-spec/bpmn-2.0-formal-2011-01-03.txt`                                     |
+| ADR   | `docs/adr`                                                                                 |
+| GUIA  | `docs/guides`                                                                              |
+| OB    | `packages/outbox/src/main/java/dev/processplatform/outbox`                                 |
+| RE    | `packages/rest-errors/src/main`                                                            |
+| RP    | `packages/run-persistence/src/main/java/dev/processplatform/run/persistence`               |
+| TP    | `packages/task-persistence/src/main/java/dev/processplatform/task/persistence`             |
+| RWT   | `apps/backend/run/worker/src/test/java/dev/processplatform/run/worker`                     |
+| TX    | `apps/backend/task/consumer/src/main/java/dev/processplatform/task/consumer`               |
+| IA    | `apps/backend/integration/src/main/java/dev/processplatform/integration/adapters`          |
+| IX    | `apps/backend/integration/consumer/src/main/java/dev/processplatform/integration/consumer` |
+| BFF   | `apps/backend/backoffice-bff/cmd/backoffice-bff`                                           |
+| SH    | `apps/frontend/backoffice/src/shared`                                                      |
+| INT   | `apps/frontend/backoffice/src/app/(painel)/administracao/integracoes`                      |
+| OST   | `infra/terraform/modules/observability-stack`                                              |
 
 ## 2. Conferência do estado na `main`
 
@@ -182,6 +197,7 @@ Cada decisão traz as opções, a recomendada, o porquê e a fonte. As linhas `L
 - **Escolhida:** B (recomendada).
 - **Por quê:** Monitoramento sem comparação com um esperado não informa nada; B mede sem criar série nova. A decisão é de produto.
 - **Fonte:** `SPEC:14314` `attributes is out of scope of this specification. BPMN 2.0 implementations can define their own set`; `SPEC:14423` `<xsd:complexType name="tMonitoring">`; ADR 0051.
+- **Ver também:** a D36, que propõe a medida com o formato que a base já tem.
 
 ### 3.2 Perguntas em aberto e escolhas de desenho
 
@@ -430,11 +446,127 @@ Cada decisão traz as opções, a recomendada, o porquê e a fonte. As linhas `L
 **Precisa da resposta do mantenedor. Vale a recomendada enquanto ele não responder.**
 
 - **Opções:**
-  - A. Registrar 108 pontos, por fatia, no lugar dos 13. Ganha: tamanho medido. Perde: o total da entrega sobe.
+  - A. Registrar 110 pontos, por fatia, no lugar dos 13 (108 antes da observabilidade, D43). Ganha: tamanho medido. Perde: o total da entrega sobe.
   - B. Comprimir as fatias para somar 13. Ganha: total igual. Perde: número sem base.
 - **Escolhida:** A (recomendada).
 - **Por quê:** São 81 requisitos a implementar, em até oito camadas, contra 13 pontos registrados.
 - **Fonte:** `plans/backend/13-catalogo-de-nos-bpmn.md:65` `[Processo, raias e instâncias]`; relatório da entrega, 24/12 12:50 (parte 1: 34 para 128).
+
+#### D34. Painel e alerta do que a parte registra
+
+**Precisa da resposta do mantenedor. Vale a recomendada enquanto ele não responder.** A pergunta é a mesma nas outras partes da entrega.
+
+- **Opções:**
+  - A. Um dashboard local de execuções, no Grafana que já existe, que lê do Loki os avisos e as linhas de medida, sem alarme. É um só para a entrega: a primeira fatia que precisar cria o arquivo, e as outras acrescentam quadros. Ganha: quem opera vê a recusa e o atraso sem saber a consulta, e nenhuma ferramenta entra. Perde: pede uma frase nova no ADR 0051, guarda só 24 h e usa consultas que ninguém executou ainda.
+  - B. O dashboard e também alarmes. Ganha: a falha avisa alguém. Perde: contraria o ADR 0011, que segura alarmes até haver serviço em produção, e no ambiente local não há a quem avisar.
+  - C. Nenhum dos dois; as consultas ficam no guia. Ganha: nada a manter. Perde: quem opera precisa saber o que procurar.
+- **Escolhida:** A (recomendada).
+- **Por quê:** A rule de observabilidade pede o painel ou o alerta já no plano, e o ADR 0051 libera a pilha local. O alarme continua à espera do gatilho.
+- **Fonte:** `.agents/rules/observability-delivery.md:19` `(log, medida, trace, painel ou alerta)`; `ADR/0011-estrutura-profissional-do-terraform.md:37` `Alarmes e observabilidade`; `ADR/0051-pilha-local-de-observabilidade.md:12` `Alarmes, retenção longa e AWS real seguem no gatilho do ADR 0011`; `ADR/0051-pilha-local-de-observabilidade.md:19` `- **Painéis**: serviços, um serviço em detalhe e a pilha`.
+
+#### D35. As lacunas da base que esta parte atravessa
+
+**Precisa da resposta do mantenedor. Vale a recomendada enquanto ele não responder.** A pergunta é a mesma nas outras partes da entrega. As lacunas que aparecem aqui:
+
+1. O `process` e o `integration` não põem `workspaceId` nem `operationId` na linha do pedido (F3, F5, F6, F7 e F12). O `LogContext` mora na lib `outbox`, que não está entre as seis libs que o `process` usa, a partir de `apps/backend/process/build.gradle:29` `implementation project(':process-core')`.
+2. O `code` da recusa não está em log nem em medida: um `409` ou um `422` não diz a regra (F3, F5, F6, F7, F9, F10 e F11).
+3. O `integration-consumer` não mede a idade da mensagem (F9).
+4. O workflow que falha ao carregar a versão fecha a execução sem linha de log: `RW/adapters/in/engine/InterpreterWorkflow.java:669` `private boolean fail(String reason) {` (F6 e F12). Esta não está na lista do guia.
+5. O valor inicial de campo que não se calcula fica em branco, sem registro: `PG/RunOpenSteps.java:110` `expressão, o que não pôde ser calculado e o valor que não serve ao tipo` (F2). Esta também não está.
+
+- **Opções:**
+  - A. Uma issue só para a base, antes da F3. Ganha: as partes não mexem nos mesmos arquivos, e o conserto vale também para o que já existe. Perde: uma issue a mais antes da fatia.
+  - B. Cada fatia conserta o que toca. Ganha: nada espera. Perde: conserto repetido e conflito entre as duas sessões.
+  - C. Aceitar as lacunas. Ganha: nada a fazer. Perde: contraria a rule de observabilidade.
+- **Escolhida:** A (recomendada).
+- **Por quê:** As lacunas estão em libs e adaptadores comuns a todas as partes. As fatias daqui não esperam por ela: a linha que cada uma escreve já leva os ids e o motivo no texto.
+- **Fonte:** `GUIA/observabilidade-de-recurso-novo.md:530` ``4. **`process`, `access` e `integration` sem `workspaceId` e `operationId` no `mdc`.**``; `GUIA/observabilidade-de-recurso-novo.md:538` ``12. **O `code` da recusa não está em log nem em medida**``; `GUIA/observabilidade-de-recurso-novo.md:536` ``10. **A `MessageAge` não existe no `integration-consumer`**``; `apps/backend/.agents/skills/skill-error-handling/SKILL.md:104` `` `domain`: erro esperado, sem log ``.
+
+#### D36. A medida do Monitoring, diante da base que já existe
+
+**Precisa da resposta do mantenedor. Vale a recomendada enquanto ele não responder.** Completa a D08, que recusou a métrica por causa da cardinalidade.
+
+- **Opções:**
+  - A. Uma medida só, `MonitoredElementDuration` (ms), escrita quando termina um elemento ou processo com `monitoring`. A única dimensão é `Service`; o elemento, o processo, o esperado e se passou do esperado vão como propriedades da linha. Ganha: duração e atraso por elemento na busca, sem uma série por processo, e só do que a pessoa mandou monitorar. Perde: uma constante na lib `outbox`, e a etapa que passou do esperado e não terminou só aparece na tela.
+  - B. Só a marca na tela, como está na D08. Ganha: nada novo. Perde: o monitoramento declarado no desenho não chega ao log, à medida nem ao trace.
+  - C. A, mais um aviso no instante em que o esperado vence, por timer no workflow. Ganha: o atraso é registrado na hora. Perde: um timer por elemento monitorado, com comando novo no histórico, marcador e replay.
+- **Escolhida:** A (recomendada).
+- **Por quê:** O que a opção C da D08 perdia não acontece no formato da base: a propriedade fica na linha e não vira dimensão. A linha sai da gravação da projeção, e não do workflow, porque a linha de medida não se cala no replay.
+- **Fonte:** `OB/MetricLines.java:120` `dimensions.addArray().add(SERVICE);`; `OB/MetricLines.java:49` `private static final Logger LOG = Logger.getLogger(CATEGORY);`; `GUIA/observabilidade-de-recurso-novo.md:92` `As propriedades ficam na linha e não viram dimensão.`; `RP/DynamoRuns.java:158` `metrics.count(MetricLines.RUN_TRANSITIONS, stored.value(),`.
+
+#### D37. Como achar a linha do workflow pelo pedido que a causou
+
+**Precisa da resposta do mantenedor. Vale a recomendada enquanto ele não responder.** A pergunta é a mesma nas outras partes da entrega.
+
+- **Opções:**
+  - A. As linhas novas do workflow levam `run={}` e `operação={}`, com o `correlationId` que já está na entrada dele. Ganha: a busca pelo `requestId` acha a linha, sem mexer no motor. Perde: as linhas antigas continuam sem ele.
+  - B. Um propagador de contexto do SDK do Temporal, que põe as chaves em toda linha. Ganha: vale para as antigas. Perde: entra no cabeçalho do histórico e pede prova de replay; é da base, e não desta parte.
+  - C. Só `run={}`, como hoje. Ganha: linhas iguais às vizinhas. Perde: quem parte do pedido precisa descobrir a execução antes.
+- **Escolhida:** A (recomendada).
+- **Por quê:** O valor já está na mão, e a linha mantém o formato das vizinhas.
+- **Fonte:** `RW/adapters/in/engine/RunActivityCalls.java:89` `effects, cause, input.correlationId(),`; `RW/adapters/in/engine/InterpreterWorkflow.java:1366` `log.warn("Resposta de marco sem espera; o processo não muda run={}"`; `GUIA/observabilidade-de-recurso-novo.md:532` ``6. **Linhas do workflow e das atividades sem `operationId`.**``.
+
+#### D38. A regra e o mapeamento que não se calculam na execução real
+
+- **Opções:**
+  - A. Uma linha `WARN` no worker para cada um dos dois efeitos que o interpretador já produz (a decisão deixada para a pessoa e o mapeamento não calculado). Ganha: o motivo deixa de se perder, sem comando novo no histórico. Perde: quem recebe a tarefa não vê o motivo na tela.
+  - B. Um fato novo na linha do tempo, com o motivo. Ganha: aparece na tela. Perde: muda a projeção de toda decisão automática, inclusive das versões publicadas; pede efeito, corpo, texto e marcador, fora do tamanho da F2.
+  - C. Deixar como está. Ganha: nada a fazer. Perde: a simulação mostra o motivo, e a execução real o descarta em silêncio.
+- **Escolhida:** A (recomendada).
+- **Por quê:** A F2 cria mais um dado que uma condição pode ler, e a condição que falha hoje vira tarefa sem explicação. O próprio interpretador promete o motivo na trilha.
+- **Fonte:** `RW/adapters/in/engine/InterpreterWorkflow.java:1477` `default -> List.of();`; `PG/RunRules.java:47` `calculada, a ficha para e a escolha fica com uma pessoa, com o motivo na`; `PC/domain/model/Simulation.java:150` `if (effect instanceof RunEffect.DecisionLeftToPerson(String step, String name, String reason)) {`.
+
+#### D39. O que a recusa do início registra, além do fato
+
+- **Opções:**
+  - A. O caso de uso devolve o que fez (iniciou, recusou com o motivo, já existia), e a rota da fila escreve uma linha `WARN` na recusa, com as chaves da mensagem. Ganha: a recusa aparece no log e no quadro de avisos, também para a versão ausente e a desativada, que hoje passam caladas. Perde: a linha acompanha um fato que já diz o motivo.
+  - B. Só o fato `run.closed.v1`, com o motivo, que já vai para a linha do tempo. Ganha: nada a escrever. Perde: a execução que nasce recusada não deixa linha nem medida.
+  - C. Contar a recusa também na `RunTransitions`. Ganha: entra na medida que existe. Perde: uma execução com uma revisão só distorce a contagem.
+- **Escolhida:** A (recomendada).
+- **Por quê:** A medida só sai na gravação seguinte à criação, e a recusa é gravada na criação. A linha distingue a recusa da mensagem repetida, que também encontra a execução encerrada.
+- **Fonte:** `RC/domain/model/ProcessRun.java:274` `private static Optional<String> startRefusal(`; `RW/adapters/in/queue/StartRequestedRoute.java:41` `.replaceWithVoid();`; `RP/DynamoRuns.java:147` `.invoke(() -> measureTransitions(change, stored));`; `RW/adapters/in/queue/ExternalSignalRequestedRoute.java:49` `.invoke(verdict -> LogContext.during(message.logFields(),`.
+
+#### D40. O registro de quem leu os processos públicos de fora
+
+- **Opções:**
+  - A. Uma linha `INFO` por leitura atendida, com o workspace, a integração e quantos processos saíram. Ganha: responde quem leu, porque a `request_completed` só traz o modelo da rota. Perde: uma linha a mais por leitura.
+  - B. Só a `request_completed`. Ganha: nada a escrever. Perde: não diz qual integração leu.
+  - C. Um registro durável por leitura, como a recepção de um evento. Ganha: sobrevive ao log. Perde: gravação em rota de leitura e tela para mostrá-la, sem pedido para isso.
+- **Escolhida:** A (recomendada).
+- **Por quê:** É a primeira rota em que o token de máquina lê dado do workspace; quem investiga precisa saber por qual credencial o dado saiu.
+- **Fonte:** `RE/resources/META-INF/microprofile-config.properties:6` `quarkus.http.access-log.pattern=request_completed method=%m route=%{d,route} status=%s durationMs=%D`; `OB/LogContext.java:37` `static final List<String> KEYS = List.of(WORKSPACE_ID, CARD_ID, RUN_ID,`; D20.
+
+#### D41. Que medidas a interação, a avulsa e o webhook suprimido ganham
+
+- **Opções:**
+  - A. Nenhuma medida nova. A `HumanWaitTime` ganha a propriedade `adHoc`, a linha do fan-out ganha quantas entregas foram suprimidas, e a interação tem o fato e a linha dela. Ganha: tudo se conta na busca, com o que já é escrito. Perde: não há série própria.
+  - B. Uma medida para cada um. Ganha: série na AWS. Perde: três nomes novos sem quem os acompanhe, e o `integration-consumer` não tem o bloco que faz a linha de medida sair crua.
+  - C. Nada além dos fatos. Ganha: menos código. Perde: a espera da avulsa se mistura à das etapas do desenho, e o webhook que não saiu some do log.
+- **Escolhida:** A (recomendada).
+- **Por quê:** O guia pede medida quando o fato fecha um intervalo ou uma contagem que alguém acompanha. O único intervalo aqui é o da avulsa, e a medida dele já existe.
+- **Fonte:** `TP/DynamoTasks.java:171` `Map.of("stepKind", task.form().kind().name())));`; `IX/adapters/in/queue/InboxHandler.java:104` `LOG.infof("Inbox message fanned out messageId=%s eventId=%s type=%s"`; `GUIA/observabilidade-de-recurso-novo.md:221` `A medida, se o fato fecha um intervalo ou uma contagem que alguém acompanha`.
+
+#### D42. A instância de escopo vira fato da linha do tempo?
+
+- **Opções:**
+  - A. Só a do subprocesso embutido, com `run.scope-opened.v1` e `run.scope-closed.v1`. O processo já tem `run.started.v1` e `run.closed.v1`, a atividade tem os fatos de abertura e de fim, e o corpo de multi-instância é da parte 10. Ganha: a história fica completa sem fato repetido. Perde: quem lê a linha do tempo junta fatos de tipos diferentes.
+  - B. Um par de fatos para todo escopo. Ganha: uma regra só. Perde: dobra a linha do tempo de cada atividade.
+  - C. Nenhum fato: só o estado na projeção. Ganha: nada a traduzir. Perde: a mudança sem fato não entra no registro de mudanças, e a tela aberta não se atualiza.
+- **Escolhida:** A (recomendada).
+- **Por quê:** Hoje a entrada e a saída do subprocesso embutido são descartadas pelo worker: é o único escopo sem registro nenhum.
+- **Fonte:** `OB/OutboxItem.java:97` `ChangeLog.write(item, workspaceId, event, recordedAt, change);`; `RW/adapters/in/engine/InterpreterWorkflow.java:1477` `default -> List.of();`; `PG/RunRules.java:87` `flow.addEffect(new RunEffect.SubprocessEntered(place.ref(),`; `RC/domain/model/RunFact.java:510` `return "run.closed.v1";`.
+
+#### D43. O peso da observabilidade na estimativa
+
+Fecha junto com a D33, que é do mantenedor.
+
+- **Opções:**
+  - A. Mostrar na conta de cada fatia o que a observabilidade soma e ficar no degrau mais próximo da escala (1, 2, 3, 5, 8, 13, 21). Ganha: a escala continua a mesma, e o número está à vista. Perde: 8 dos 10 pontos medidos ficam dentro do arredondamento (118 na conta, 110 na escala).
+  - B. Subir toda fatia que ganhou trabalho para o degrau seguinte. Ganha: folga. Perde: a parte iria a 154 pontos, muito acima do que a conta mede.
+  - C. Uma fatia própria de observabilidade. Ganha: conta separada. Perde: a rule proíbe deixar a observabilidade para outra fatia.
+- **Escolhida:** A (recomendada).
+- **Por quê:** Só a F2 muda de degrau (de 3 para 5). Nas outras a soma não passa do meio do caminho: 8 mais 1 ou 2 é 9 ou 10; 13 mais 1 é 14.
+- **Fonte:** as linhas "Estimativa" da seção 5; `.agents/rules/github-tracking.md:64` `escala Fibonacci estendida`; `.agents/rules/observability-delivery.md:12` `deixar a observabilidade para depois, para outra fatia ou para outra entrega`; D33.
 
 ### 3.3 Onde cada pergunta em aberto que toca a parte é respondida
 
@@ -594,6 +726,161 @@ Nenhuma rota, item de menu ou permissão nova (D29); o menu Processos já tem as
 | Entrega "Suprimida (processo fechado)" e permissão de ler públicos                                                 | `/administracao/integracoes`              | `workspace:manage`                                                                                                     | o da tela            | o da tela                                                   | o da tela                                       | F7, F9          |
 | Forma da raia                                                                                                      | `/processos` e `/processos/execucao`      | as de hoje                                                                                                             | não se aplica        | não se aplica                                               | não se aplica                                   | F1              |
 
+### 4.11 Observabilidade
+
+Acrescentada em 24/12/2026, depois da cobrança do mantenedor. A régua é a rule `observability-delivery` (`.agents/rules/observability-delivery.md:9` `todo recurso novo ou alterado (rota, comando, fato, evento, mensagem, workflow, atividade, sinal, efeito do worker, tela, recurso de infraestrutura) é planejado e entregue`) e o [guia da observabilidade de recurso novo](../../../docs/guides/observabilidade-de-recurso-novo.md). Quatro regras da base valem para tudo aqui:
+
+- o núcleo não loga: devolve o que decidiu como valor, e o adaptador escreve a linha (`GUIA/observabilidade-de-recurso-novo.md:198` `O resultado como valor (um veredito, uma contagem, um relatório), e a linha no adaptador que chama`);
+- o fato gravado já é o registro durável: nenhuma linha repete que ele foi gravado (`GUIA/observabilidade-de-recurso-novo.md:224` `O fato já é o registro durável`);
+- o workflow não abre span (`apps/backend/run/AGENTS.md:7` `nada novo nele pode abrir um`), e a linha dele sai pelo logger que se cala no replay (`RW/adapters/in/engine/InterpreterWorkflow.java:265` `private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);`);
+- só ids, chaves de etapa, códigos e contagens vão para o log. Nome de raia, nome de processo, texto de interação, documentação, extensão e valor de formulário ficam fora: aparecem no fato ou na tela, que pedem permissão.
+
+#### Núcleo, libs puras e `process` (F2 a F8, F11 e F12)
+
+**A base registra sozinha**, para gravar o rascunho, validar, comparar, publicar e simular, que são rotas que já existem (`BFF/process_routes.go:21` `"POST /panel-api/v1/workspaces/{workspaceId}/processes/{processId}/validations",`):
+
+- a `request_completed` com a rota, o status e a duração, e o `requestId` (`RE/resources/META-INF/microprofile-config.properties:6` `quarkus.http.access-log.pattern=request_completed method=%m route=%{d,route} status=%s durationMs=%D`);
+- o span com o modelo da rota e as medidas de volume, erro e latência;
+- o erro inesperado, uma vez, em `ERROR` (`RE/java/dev/processplatform/rest/errors/CommonErrorMapper.java:45` `LOG.errorf(failure, "request_failed requestId=%s", requestId);`). É assim que aparece a quebra do hash do risco 2 (`PC/domain/model/ProcessDefinition.java:164` `private static void requireSameGraph(DraftRevision draft, Graph graph) {`): 500 na rota de publicar, no quadro "Erros do serviço" do dashboard **Logs**.
+
+**A parte escreve:**
+
+- nenhuma linha de log para problema de validação: o código, a mensagem e o elemento vão na resposta, para quem desenha. O serviço não loga erro esperado (`apps/backend/.agents/skills/skill-error-handling/SKILL.md:104` `` `domain`: erro esperado, sem log ``), e a falta do `code` no log é da base (D35);
+- a leitura do documento antigo como um LaneSet implícito (D12) também não vira linha: é a mesma leitura toda vez, e não uma alternativa depois de falha;
+- o `code` novo da recusa de simular (`process_not_executable`, F6), com status e texto no painel (`SH/api/process-errors.ts:23` `export const PROCESS_ERROR_MESSAGES: Readonly<`);
+- a rota de leitura dos públicos (F7), com `{workspaceId}` no caminho.
+
+#### Linhas de log novas
+
+| Linha                                                            | Onde sai                   | Nível  | Campos                                                | Quando                                                         | Fatia |
+| ---------------------------------------------------------------- | -------------------------- | ------ | ----------------------------------------------------- | -------------------------------------------------------------- | ----- |
+| "Regra não decidiu; a decisão fica com uma pessoa"               | `run-worker`, workflow     | `WARN` | `run`, `operação`, `etapa`, `motivo`                  | a condição não se calcula, ou nenhuma saída serve (D38)        | F2    |
+| "Mapeamento não calculado; a etapa segue sem o valor"            | `run-worker`, workflow     | `WARN` | `run`, `operação`, `etapa`, `código`                  | a entrada ou a saída de um subprocesso não se calcula (D38)    | F2    |
+| "Execução recusada no início"                                    | `run-worker`, rota da fila | `WARN` | `execução`, `processo`, `versão`, `motivo`, `eventId` | a versão não existe, está desativada ou não é executável (D39) | F6    |
+| "Public processes read"                                          | `integration`              | `INFO` | `workspaceId`, `integrationId`, `processes`           | a integração leu os públicos (D40)                             | F7    |
+| "Process service did not list the public processes"              | `integration`              | `WARN` | `workspaceId` e a falha                               | o `process` não respondeu                                      | F7    |
+| "Versão apoiada não foi lida; a conferência fica sem resultado"  | `run`, a API               | `WARN` | `processo`, `versão` e a falha                        | o `process` não respondeu na conferência de `supports`         | F8    |
+| "Interação não modelada registrada"                              | `run-worker`, rota da fila | `INFO` | `execução`, `integração`, `eventId`                   | o processo aberto aceitou um sinal que o desenho não tem       | F9    |
+| "Sinal externo recusado sem repetir" (já existe)                 | `run-worker`, rota da fila | `WARN` | ganha o motivo `process_closed`                       | o processo fechado recusou a interação                         | F9    |
+| "Inbox message fanned out" (já existe)                           | `integration-consumer`     | `INFO` | ganha `suppressed`                                    | o evento de um processo fechado não foi entregue aos webhooks  | F9    |
+| "Fluxo terminado com atividade avulsa aberta; a execução espera" | `run-worker`, workflow     | `INFO` | `run`, `operação`, `avulsas`                          | o caminho do desenho acabou e a avulsa segura a execução (D23) | F10   |
+
+- Cada linha fica no idioma das vizinhas do serviço: português no `run`, inglês no `integration`.
+- Na rota da fila, a linha reabre as chaves da mensagem, porque o caso de uso responde em outra thread (`RW/adapters/in/queue/ExternalSignalRequestedRoute.java:49` `.invoke(verdict -> LogContext.during(message.logFields(),`). O teste vizinho confere as chaves (`RWT/adapters/in/queue/ExternalSignalRequestedRouteTest.java:126` `log.assertCorrelated("Sinal externo recusado", "ws-1",`).
+- O motivo da regra é o texto seguro que o interpretador já devolve (`PP/ExpressionEngine.java:19` `valor, nunca como exceção, com o motivo seguro para exibir. Não faz I/O e`). No mapeamento vai só o código, porque a mensagem junta o texto de vários campos (`PG/RunRules.java:19` `static final String INPUTS_NOT_EVALUATED = "inputs-not-evaluated";`).
+- Nenhuma linha usa `code=` nem `state=` com valor que tenha maiúscula ou hífen: o Collector troca esse valor por `[redacted]` (`OST/config/collector.yaml:143` `((?i:\\b(?:code|state)\\s*=\\s*))[a-z_]*`). O estado do BPMN (`Completing`) cai nesse caso; se um dia for para o log, vai como `estado={}`.
+
+#### Fatos da execução (`run-core` e `run-persistence`)
+
+**A base registra sozinha**, para todo fato: a linha do tempo, a outbox com a correlação e o `traceparent`, e o registro de mudanças que atualiza a tela, na mesma transação (`RP/CommandRecords.java:119` `OutboxItem.of(workspace, facts.get(position),` e `RP/CommandRecords.java:126` `TimelineItem.of(workspace, written.run(), facts.get(position),`).
+
+**A parte escreve** o tipo, o corpo em `RP/EventBodies.java` e o texto em `SH/process/timeline-text.ts`. Sem o texto, a tela mostra o nome do tipo (`SH/process/timeline-text.ts:279` `return text === undefined ? entry.type : text(entry);`).
+
+| Fato (nomes propostos)                                                                  | Diz                                                                 | Sai do serviço                             | Fatia |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------ | ----- |
+| `run.interaction-recorded.v1`                                                           | o nome da interação e quem a registrou: a pessoa ou a integração    | não: sem esquema, fica na outbox           | F9    |
+| `run.ad-hoc-activity-requested.v1`                                                      | a etapa ativa escolhida, o nome da tarefa e quem pediu              | sim, para a `run-inbox`, com esquema (4.7) | F10   |
+| `run.ad-hoc-activity-cancel-requested.v1`                                               | a avulsa e quem pediu o cancelamento                                | sim, para a `run-inbox`, com esquema       | F10   |
+| `run.ad-hoc-activity-rejected.v1`                                                       | o motivo: execução encerrada, etapa que já saiu ou processo fechado | não                                        | F10   |
+| campo `adHoc` em `task.dispatched.v1` (4.7)                                             | a etapa aberta é avulsa                                             | sim, como hoje                             | F10   |
+| valores de entrada e de saída nos fatos de abertura e de fim, só com `recordData` (D07) | o que a etapa recebeu e gravou                                      | não acrescenta destino                     | F11   |
+| duração e esperado no fato de fim, só com `monitoring` (D08)                            | quanto durou e quanto se esperava                                   | não acrescenta destino                     | F11   |
+| `run.scope-opened.v1` e `run.scope-closed.v1`                                           | o subprocesso embutido, a passagem e o estado final (D42)           | não                                        | F13   |
+
+- Só sai do serviço o tipo com esquema ou da lista de comandos (`OB/Messages.java:32` `return commands.contains(type) || ContractSchemas.exists(type);`).
+- O cancelamento da avulsa é rota na 4.6 e também chega ao motor por mensagem; a 4.7 só lista o tipo do pedido. O segundo tipo leva esquema, exemplos e destino, como o primeiro: sem o esquema, o trace o mostra como `unknown` (`OB/MessageSpan.java:75` `return ContractSchemas.exists(type) ? type : UNKNOWN_TYPE;`).
+- Os corpos usam os nomes `runId` e `activationId`, que são os que viram chave de log (`OB/LogContext.java:77` `fields.put(ACTIVATION_ID, textOf(body, ACTIVATION_ID));`).
+- O passo sem efeito não chama a atividade da projeção (`RW/adapters/in/engine/RunActivityCalls.java:85` `if (effects.isEmpty()) {`). Um fato de escopo num passo desses é comando novo no histórico: por isso ele só sai atrás do marcador `bpmn-scopes` da 4.5.
+
+#### Medidas
+
+**A base registra sozinha**: a `MessageAge` de cada mensagem no `run-worker` e no `task-consumer`, com o tipo (`RW/adapters/in/queue/InboxPoller.java:232` `measureAge(parsed, message);`), a `HumanWaitTime` da decisão, a `OutboxPending` da varredura e a `RunTransitions` do encerramento.
+
+**A parte escreve:**
+
+- `MonitoredElementDuration`, em ms, na F11 (D36): a constante em `OB/MetricLines.java` e a escrita em `RP/DynamoRuns.java`, ao lado da `RunTransitions`. As propriedades são `processId`, `element`, `kind` (`process` ou `step`), `expectedMs` e `exceeded`. O `run-worker` já tem o bloco que faz a linha sair crua (`apps/backend/run/worker/src/main/resources/application.properties:22` `quarkus.log.handler.console."emf".format=%s%n`).
+- A propriedade `adHoc` na `HumanWaitTime`, na F10 (D41).
+
+Duas atenções:
+
+- a medida precisa do instante em que a etapa abriu, e a ativação não o guarda (`RC/domain/model/Activation.java:30` `public record Activation(ActivationId id, String step, String stepName,`). A marca de "acima do esperado" da tela precisa do mesmo dado, então o campo entra uma vez só. A ativação gravada antes dele fica sem medida;
+- a `RunTransitions` conta as revisões gravadas (`RP/DynamoRuns.java:158` `metrics.count(MetricLines.RUN_TRANSITIONS, stored.value(),`). Com os escopos da F13, a execução com subprocesso pode gravar mais revisões, e o número sobe sem que nada tenha piorado. A tabela de medidas diz isso.
+
+A tabela de medidas do guia de desempenho (`docs/guides/desempenho-e-recursos.md:161` `Da abertura à decisão da tarefa, em ms`) e a do guia da observabilidade ganham a medida nova e a propriedade.
+
+#### Consumidores: `run-inbox`, `task` e `integration`
+
+- **`run-inbox`**, **sozinho**: por mensagem, as chaves, a idade, o span com link e a falha (`RW/adapters/in/queue/InboxPoller.java:258` `try (MessageSpan span = MessageSpan.process(parsed.type(), origin)) {`). A mensagem entregue não tem linha própria. **A parte escreve** o resultado, nas rotas da tabela de linhas, e o fato da recusa da avulsa, porque uma pessoa espera a resposta na tela.
+- **`task`**, **sozinho**: o span, as chaves, a idade e o `WARN` da falha de cada mensagem (`TX/adapters/in/queue/CommandsHandler.java:137` `"Inbox message failed; it returns to the queue messageId=%s"`). **A parte escreve** o `code` da decisão sem justificativa (`reason_required`, F11), com texto no painel. Os valores de `recordData` não entram em linha nenhuma.
+- **`integration-consumer`**, **sozinho**: o span, as chaves e a linha por evento, com quantas inscrições o receberam (`IX/adapters/in/queue/InboxHandler.java:104` `LOG.infof("Inbox message fanned out messageId=%s eventId=%s type=%s"`). **A parte escreve** a contagem das suprimidas: o caso de uso hoje devolve um número só (`IC/application/service/FanOutEvent.java:60` `/** Quantas inscrições receberam o evento. */`) e passa a devolver os dois. A entrega suprimida fica na lista de entregas, com estado e texto próprios (`INT/webhook-delivery-view.ts:6` `const STATE_LABELS: Readonly<Record<DeliveryState, string>> = {`).
+- **DLQ**: nenhuma fila nova. A regra do runbook sobre o sinal que ninguém espera (`docs/runbooks/reprocessar-dlq-e-falhas-de-lote.md:23` `execução que não existe ou que não espera o evento) é reconhecida e não vai para a DLQ`) muda na F9: no processo aberto ele passa a ser registrado, e a repetição não o registra duas vezes.
+
+#### `board`
+
+- **Sozinho**: o vínculo recusado sai com o status na `request_completed`, e a falha ao ler a versão no `process` tem linha (`BA/out/rest/ProcessPublishedVersions.java:63` `"Process service did not describe the version processId=%s"`).
+- **A parte escreve** só o texto da recusa por campo (`BC/domain/model/BindingActivation.java:104` `private void refuseProcess(BindingTerms terms, List<FieldRefusal> refusals) {`). É erro esperado: sem linha.
+
+#### Traces
+
+**A base registra sozinha:**
+
+- o span de cada rota nova, no trace do BFF, e o da consulta ao `process`. O cliente novo do `integration` leva o `@RegisterClientHeaders`, como o do `run` (`RA/out/rest/ProcessClient.java:25` `@RegisterClientHeaders`);
+- `publish <tipo>` e `process <tipo>`, com link, para as duas mensagens da avulsa, porque têm esquema;
+- `UpdateWorkflow:<nome>`, dentro do consumo da mensagem, para o update da avulsa (`RWT/adapters/in/engine/WorkflowTracingReplayTest.java:208` `assertTrue(names.stream().anyMatch(n -> n.startsWith("UpdateWorkflow:")),`), e `RunActivity:` para cada projeção.
+
+**A parte escreve:**
+
+- nenhum span e nenhum atributo: a lista do Collector é fechada (`OST/config/collector.yaml:58` `allow_all_keys: false`);
+- os contratos: `run.ad-hoc-activity-requested.v1` e o do cancelamento, com o campo `traceparent` (`CT/schemas/run.external-signal-requested.v1.json:70` `"traceparent": {`) e um exemplo `with-traceparent.json`. Os três esquemas que ganham campo opcional já o têm (`CT/schemas/task.dispatched.v1.json:80` `"traceparent": {`);
+- a rota de leitura dos públicos (F7) na lista que não aceita o trace de quem chama de fora: ela sai do `tenant-paths` (`apps/backend/integration/src/main/resources/application.properties:25` `processplatform.tracing.untrusted-paths=${quarkus.oidc.ingest.tenant-paths}`), e o caminho novo entra nele;
+- as histórias novas (F10 e F13) nas **duas** listas de replay (`RWT/adapters/in/engine/RecordedHistoriesReplayTest.java:63` `private static final List<String> HISTORIES = List.of("person-steps",` e `RWT/adapters/in/engine/WorkflowTracingReplayTest.java:65` `private static final List<String> HISTORIES = List.of("person-steps",`): a segunda prova que nenhum span se repete, e esquecê-la não quebra teste nenhum.
+
+#### BFF e painel
+
+- **BFF**, **sozinho**: uma `request_completed` por pedido, com `workspaceId`, `cardId` e `runId` do caminho (`BFF/router.go:87` `var correlationPathValues = []string{"workspaceId", "cardId", "runId"}`), o span e a falha do repasse (`BFF/run_routes.go:50` `logEvent: "run_relay_failed",`). **A parte escreve** só as rotas na lista (F9, F10 e F13), com esses nomes de parâmetro.
+- **Painel**: do navegador não sai sinal nenhum (`GUIA/observabilidade-de-recurso-novo.md:342` `Do navegador não sai sinal nenhum.`). **A parte escreve** o texto de cada fato e de cada `code` novo (`process_closed` em `SH/api/run-errors.ts`, `process_not_executable` em `SH/api/process-errors.ts`, `reason_required` em `SH/api/task-errors.ts` e `target_not_executable` em `SH/api/migration-block-texts.ts`) e os estados de falha da tabela da 4.10.
+
+#### Painel do Grafana e alerta
+
+O dashboard local de execuções (D34) nasce na F2, ou na primeira fatia de outra parte que precisar dele: `OST/config/grafana-dashboard-runs.json` (novo) e, em `OST/main.tf`, a variável e o `printf` que gravam o arquivo, como os quatro de hoje (`OST/main.tf:222` `STACK_DASHBOARD                       = file("${path.module}/config/grafana-dashboard-stack.json")`). Quadros desta parte:
+
+| Quadro                      | Mostra                                                                                                         | Consulta ao Loki  | Fatia                            |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------- | -------------------------------- |
+| Avisos das execuções        | regra que não decidiu, mapeamento não calculado, início recusado, interação recusada e versão apoiada não lida | a primeira abaixo | F2; F6, F8 e F9 só aparecem nele |
+| Leituras de fora            | quem leu os processos públicos                                                                                 | a segunda         | F7                               |
+| Interações não modeladas    | as aceitas, com a execução                                                                                     | a terceira        | F9                               |
+| Webhooks suprimidos         | os eventos de processo fechado que não saíram                                                                  | a quarta          | F9                               |
+| Espera das avulsas          | o tempo até a decisão, em ms                                                                                   | a quinta          | F10                              |
+| Elementos acima do esperado | quantos passaram do esperado, por processo                                                                     | a sexta           | F11                              |
+
+```logql
+{service_name=~"run|run-worker", level="WARN"}
+{service_name="integration"} |= `Public processes read`
+{service_name="run-worker"} |= `Interação não modelada registrada`
+{service_name="integration-consumer"} |= `Inbox message fanned out` != `suppressed=0`
+max_over_time({service_name=~"task.*"} |= `CloudWatchMetrics` |= `HumanWaitTime` | json adHoc="adHoc", wait="HumanWaitTime" | adHoc="true" | unwrap wait [$__range])
+sum by (processId) (count_over_time({service_name="run-worker"} |= `CloudWatchMetrics` |= `MonitoredElementDuration` | json processId="processId", exceeded="exceeded" | exceeded="true" [$__range]))
+```
+
+Nenhum alarme: espera o gatilho do ADR 0011. As consultas não foram executadas.
+
+#### Como quem opera vê cada elemento
+
+| Elemento                                                      | Funcionou                                                                                        | Foi recusado, ficou de fora ou parou                                                                                                            |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Forma, conjuntos, orientação e matriz das raias (F1, F3 e F4) | tela do editor e da execução; mudança na comparação de revisões                                  | problema de validação na tela; hash quebrado: `request_failed` do `process`                                                                     |
+| Elemento de partição (F5)                                     | a pertença calculada na tela                                                                     | `lane-partition-*` na lista de problemas; `422` na rota de publicar                                                                             |
+| `processo.estado` (F2)                                        | o ramo seguido, no fato da decisão automática                                                    | linha "Regra não decidiu" ou "Mapeamento não calculado"                                                                                         |
+| `processType` e `isExecutable` (F6)                           | o tipo na versão; vínculo e início como hoje                                                     | texto no campo do vínculo e na simulação; execução que nasce encerrada, com o motivo na linha do tempo, e a linha "Execução recusada no início" |
+| Processo público (F7)                                         | linha "Public processes read"                                                                    | `public-process-executable` e `public-internal-activity` na tela; `403` na rota de leitura; `WARN` quando o `process` não responde              |
+| `supports` (F8)                                               | o resultado da conferência na tela da execução                                                   | o passo que não casou, na tela; "não conferido" na tela e a linha `WARN`                                                                        |
+| `isClosed` (F9)                                               | fato da interação na linha do tempo e linha `INFO`                                               | recusa com `process_closed` na tela e na linha; entrega "Suprimida" na lista e `suppressed` na linha do fan-out                                 |
+| Tarefa avulsa (F10)                                           | fato do pedido, tarefa marcada "Avulsa", decisão na linha do tempo e `HumanWaitTime` com `adHoc` | fato da recusa com o motivo; "Fluxo terminado com atividade avulsa aberta" quando ela segura a execução                                         |
+| Auditing (F11)                                                | valores e justificativa na linha do tempo                                                        | `reason_required` na tela da tarefa                                                                                                             |
+| Monitoring (F11)                                              | duração e esperado no fato de fim; `MonitoredElementDuration`                                    | marca na tela enquanto a etapa está aberta; `exceeded` na medida quando ela termina                                                             |
+| Atividade sem entrada (F12)                                   | o fato de abertura dela junto com o início                                                       | problema de validação nos outros tipos de nó                                                                                                    |
+| Estado e escopos (F13)                                        | estado e lista de escopos na tela; fatos do subprocesso                                          | o estado final `Failed` ou `Terminated` do escopo, na tela e no fato                                                                            |
+
 ## 5. Fatias
 
 Cada fatia é sub-issue da #170, cabe num PR e entrega o que lista de ponta a ponta. A ordem começa pelo que não toca os arquivos do primeiro pacote da jarvis. Os casos de execução entram na suíte de conformidade (`plans/backend/13-catalogo-de-nos-bpmn.md:88` `cada requisito de execução ganha um caso`).
@@ -615,6 +902,10 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 - **Toca arquivos da jarvis:** Não.
 - **Projetos:** backoffice, backoffice-e2e.
 - **Arquivos:** FE/lanes-layer.tsx, FE/lanes-layer.spec.tsx, SCSS/_custom.scss, apps/frontend/backoffice-e2e/src/process-editor.spec.ts.
+- **Observabilidade:** sem sinal novo.
+  - **O que já se registra:** a raia é desenho no navegador. Ela não faz pedido, não grava fato e não trata erro, e do navegador não sai sinal nenhum (`GUIA/observabilidade-de-recurso-novo.md:342` `Do navegador não sai sinal nenhum.`). O BFF registra o que a tela já pedia, uma `request_completed` por pedido, com a rota, o status, a duração e o `workspaceId` (`BFF/router.go:78` `slog.Log(r.Context(), level, "request_completed", append(summary, correlationOf(r)...)...)`): ler e gravar o rascunho no editor (`BFF/process_routes.go:19` `"PUT /panel-api/v1/workspaces/{workspaceId}/processes/{processId}/draft",`) e ler a execução (`BFF/run_routes.go:13` `"GET /panel-api/v1/workspaces/{workspaceId}/runs/{runId}",`), que leva também o `runId`.
+  - **Por que nada mais:** a fatia já foi feita (PR #227), e o commit `b611714ef` toca só `FE/lanes-layer.tsx`, o teste dele e `SCSS/_custom.scss`. Nenhum pedido, corpo ou erro mudou.
+  - **Prova:** o teste do BFF que já confere os ids do caminho na linha (`BFF/router_test.go:173` `func TestRouterLevaOsIdentificadoresDaRotaNaLinhaDoPedido(t *testing.T) {`). No fechamento: abrir o editor e uma execução pela tela e achar as duas linhas no dashboard **Logs**, pelo `X-Request-Id`.
 - **Requisitos (3) e prova de cada um:**
 
 | Requisito | Prova                                                                                 |
@@ -627,10 +918,17 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 
 - **Objetivo:** A pessoa escreve processo.estado numa condição ou num mapeamento; a publicação aceita, a simulação e a execução avaliam.
 - **Depende de:** nenhuma (os valores além de Active chegam com as partes que criam os estados, ver F13); mexe nos mesmos arquivos de expressão da fatia 9.5 (raiz atividades): uma depois da outra.
-- **Estimativa:** 3. Conta: porta de expressão, CEL e validação (2), painel, casos e e2e (1).
+- **Estimativa:** 5. Conta: porta de expressão, CEL e validação (2), painel, casos e e2e (1); observabilidade: linhas do worker com teste (1) e dashboard local de execuções (1). Eram 3 antes da observabilidade.
 - **Toca arquivos da jarvis:** Sim, só em `properties/available-data.tsx` (acrescentar o dado à lista de dados disponíveis). Nenhum dos arquivos Java da lista.
-- **Projetos:** process-graph, process-cel, process-core, backoffice, backoffice-e2e.
+- **Projetos:** process-graph, process-cel, process-core, run-worker, infra/terraform, backoffice, backoffice-e2e.
 - **Arquivos:** PP/ExpressionEngine.java, PG/RunExpressions.java, PG/ProcessState.java (novo), CEL/CelExpressionEngine.java, PC/domain/model/ExpressionFinding.java, CF/ProcessCases.java, FE/model/expression-roots.ts, FE/properties/available-data.tsx, apps/frontend/backoffice-e2e/src/process-data-flow.spec.ts.
+- **Observabilidade:** o motivo da expressão que falha deixa de se perder na execução real (D38).
+  - **Já vem da base:** publicar e simular são rotas que existem, e a simulação já mostra o motivo (`PC/domain/model/Simulation.java:151` `issues.add(nodeIssue(RunRules.UNDECIDED, step, name, reason));`). Na execução, os dois efeitos são descartados (`RW/adapters/in/engine/InterpreterWorkflow.java:1477` `default -> List.of();`).
+  - **Log:** duas linhas `WARN` no workflow, "Regra não decidiu; a decisão fica com uma pessoa" e "Mapeamento não calculado; a etapa segue sem o valor", com `run={}` e `operação={}` (D37). Valem para toda expressão, e não só para `processo.estado`. Se a 9.5 entrar antes com elas, a F2 só confere.
+  - **Medida e trace:** nenhum novo. A projeção do passo já tem o span `RunActivity:`, e a linha de log não é comando do workflow, então o histórico não muda.
+  - **Painel:** cria o dashboard local de execuções (D34), com o quadro "Avisos das execuções", ou só acrescenta o quadro, se outra parte já o criou.
+  - **Arquivos a mais:** RW/adapters/in/engine/InterpreterWorkflow.java, RWT/adapters/in/engine/InterpreterWorkflowTest.java, OST/config/grafana-dashboard-runs.json (novo), OST/main.tf, ADR/0051-pilha-local-de-observabilidade.md, docs/guides/observabilidade-local.md.
+  - **Prova:** teste do workflow com uma condição que não se calcula e outro com um mapeamento, cada um conferindo a linha com o `CapturedLog` (`RWT/CapturedLog.java:39` `public ExtLogRecord lineStartingWith(String start) {`); nenhum teste confere hoje uma linha do workflow, e este é o primeiro. As duas listas de replay passam sem história nova. No fechamento: publicar um processo com uma condição que junta `processo.estado` ao dado de uma etapa que ficou sem preencher, iniciar pelo quadro de cartões e ver a linha nos avisos.
 - **Requisitos (1) e prova de cada um:**
 
 | Requisito | Prova                                                                                                                                                          |
@@ -645,6 +943,11 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 - **Toca arquivos da jarvis:** Sim: `Graph.java`, `DocumentReader.java`, `DocumentWriter.java`, `RunCompiler.java`, `openapi.yaml` do process, `document.ts` e `properties/`.
 - **Projetos:** process-graph, process-document, process-core, process, backoffice, backoffice-e2e.
 - **Arquivos:** PG/LaneSet.java (novo), PG/BaseDetails.java (novo), PG/Lane.java, PG/Graph.java, PG/RunCompiler.java, PD/DocumentReader.java, PD/DocumentWriter.java, PC/domain/model/LaneRules.java, PC/domain/model/CanonicalGraph.java, PC/domain/model/RevisionDiff.java, PC/domain/model/LaneChange.java, PA/in/rest/ComparisonResponse.java, apps/backend/process/openapi/openapi.yaml, FE/model/document.ts, FE/model/draft.ts, FE/document-payload.ts, FE/properties/lanes-editor.tsx, FE/lanes-layer.tsx, FE/process-editor.tsx, FE/viewer/run-canvas.tsx, apps/frontend/backoffice-e2e/src/process-editor-operations.spec.ts, apps/frontend/backoffice-e2e/src/support/process-service/revision-diff.ts, apps/frontend/backoffice-e2e/src/process-lanes.spec.ts (novo).
+- **Observabilidade:** sem sinal novo no log, na medida ou no trace.
+  - **Já vem da base:** gravar, validar, comparar e publicar são rotas que existem no `process` e no BFF, com a `request_completed`, o span e as medidas por rota. A quebra do hash (risco 2) sai como 500 e uma linha `ERROR` com o `requestId` (`RE/java/dev/processplatform/rest/errors/CommonErrorMapper.java:45` `LOG.errorf(failure, "request_failed requestId=%s", requestId);`).
+  - **O que se escreve:** o código de cada recusa (`unknown-flow-node` e os outros da 4.3) na resposta da validação, com a raia e o conjunto; a mudança de conjunto e de sub-raia na comparação de revisões, que é onde se vê uma raia perdida no salvamento (risco 3).
+  - **Por que nada mais:** o `process` não loga erro esperado (`apps/backend/.agents/skills/skill-error-handling/SKILL.md:104` `` `domain`: erro esperado, sem log ``), a raia não muda a execução (D10), e a leitura do documento antigo não é alternativa depois de falha. A linha do `process` sem `workspaceId` é da issue da base (D35), que entra antes desta fatia.
+  - **Prova:** o teste da comparação de revisões com raia removida e com conjunto novo; o teste do hash de referência da 4.1. No fechamento: publicar com uma raia inválida e achar o `422` na rota de versões, no dashboard **Serviço** do `process`.
 - **Requisitos (22) e prova de cada um:**
 
 | Requisito | Prova                                                                                                                |
@@ -680,6 +983,10 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 - **Toca arquivos da jarvis:** Sim: `document.ts` e `properties/`.
 - **Projetos:** backoffice, backoffice-e2e.
 - **Arquivos:** FE/model/document.ts, FE/model/auto-layout.ts, FE/model/arrange.ts, FE/lanes-layer.tsx, FE/properties/lanes-editor.tsx, FE/viewer/run-arrangement.ts, SCSS/_custom.scss, apps/frontend/backoffice-e2e/src/process-lanes.spec.ts (novo na F3).
+- **Observabilidade:** sem sinal novo.
+  - **O que já se registra:** só o painel muda. A orientação vai no documento, pelo mesmo pedido de gravar o rascunho, e o BFF e o `process` registram esse pedido (`BFF/process_routes.go:19` `"PUT /panel-api/v1/workspaces/{workspaceId}/processes/{processId}/draft",`). A escolha da matriz fica no navegador e não chega ao servidor.
+  - **Por que nada mais:** a orientação é apresentação, fora do modelo e do hash (D15): não há decisão de serviço nem de execução para registrar.
+  - **Prova:** nenhum teste de sinal; os e2e da fatia. No fechamento: mudar a orientação, salvar e achar a gravação do rascunho no dashboard **Logs**.
 - **Requisitos (6) e prova de cada um:**
 
 | Requisito | Prova                                                                 |
@@ -699,6 +1006,11 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 - **Toca arquivos da jarvis:** Sim: `DocumentReader.java`, `DocumentWriter.java`, `document.ts` e `properties/`.
 - **Projetos:** process-graph, process-document, process-core, backoffice, backoffice-e2e.
 - **Arquivos:** PG/Lane.java, PG/PartitionElement.java (novo), PG/LanePartitions.java (novo), PD/DocumentReader.java, PD/DocumentWriter.java, PC/domain/model/LaneRules.java, PC/domain/model/CanonicalGraph.java, FE/properties/lanes-editor.tsx, FE/model/document.ts, CF/ProcessCases.java, apps/frontend/backoffice-e2e/src/process-lanes.spec.ts (novo na F3).
+- **Observabilidade:** sem sinal novo no log, na medida ou no trace.
+  - **Já vem da base:** a recusa de publicar sai como `422` na rota de versões (`PA/in/rest/ErrorMapper.java:64` `case INVALID_GRAPH, INVALID_DESTINATION -> UNPROCESSABLE;`).
+  - **O que se escreve:** os códigos `lane-partition-type`, `lane-partition-both` e `lane-partition-mismatch` na resposta, com a raia; na divergência, também os nós que sobram e os que faltam, para a pessoa ver por que a ferramenta discorda dela (D16).
+  - **Por que nada mais:** a pertença é calculada no editor e conferida na publicação; a execução não a lê.
+  - **Prova:** o teste de cada código confere a raia e, na divergência, a lista de nós. No fechamento: publicar com uma divergência e ver a mensagem na lista de problemas e o `422` no dashboard **Serviço** do `process`.
 - **Requisitos (4) e prova de cada um:**
 
 | Requisito | Prova                                                                                       |
@@ -712,10 +1024,18 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 
 - **Objetivo:** A pessoa diz se o processo é privado, público ou indefinido e se é executável, na mesma seção em que ficam os recursos do processo (fatia 9.7); o não executável publica como documentação e nenhum caminho o inicia. As recusas de errorCode e escalationCode que as partes 1, 4 e 5 criarem passam a valer só para o executável.
 - **Depende de:** F1 da parte 1 (#179) na main; usa o membro process da fatia 9.7 (ou o cria, se vier antes).
-- **Estimativa:** 13. Conta: atributos no documento e na forma canônica (2), perfil de validação (3), recusa de partida no process, no board, no run e na migração (3), tela de propriedades (3), contratos, e2e e casos (2).
+- **Estimativa:** 13. Conta: atributos no documento e na forma canônica (2), perfil de validação (3), recusa de partida no process, no board, no run e na migração (3), tela de propriedades (3), contratos, e2e e casos (2); observabilidade (1). São 14 na conta e 13 no degrau mais próximo (D43).
 - **Toca arquivos da jarvis:** Sim: `Graph.java`, `DocumentReader.java`, `DocumentWriter.java`, `openapi.yaml` do process e do run, `document.ts`.
 - **Projetos:** process-graph, process-document, process-core, process, board-core, board, run-core, run-worker, run, backoffice, backoffice-e2e.
 - **Arquivos:** PG/ProcessAttributes.java (novo), PG/Graph.java, PD/DocumentReader.java, PD/DocumentWriter.java, PC/domain/model/CanonicalGraph.java, PC/domain/model/GraphValidator.java, PC/domain/model/ProcessAttributeRules.java (novo), PC/domain/model/CallRules.java, PC/domain/model/EventRules.java (novo na parte 1), PC/application/service/SimulateProcess.java, PA/in/rest/VersionSummaryResponse.java, apps/backend/process/openapi/openapi.yaml, BC/domain/model/PublishedVersion.java, BC/domain/model/BindingActivation.java, BA/out/rest/ProcessPublishedVersions.java, RC/domain/model/PublishedVersion.java, RC/domain/model/ProcessRun.java, RW/adapters/out/rest/ProcessApi.java, RW/adapters/out/migration/ProcessMigrationTargets.java, apps/backend/run/openapi/openapi.yaml, FE/process-properties-dialog.tsx (novo), FE/process-editor.tsx, FE/model/document.ts, FE/model/draft.ts, CF/ProcessCases.java, apps/frontend/backoffice-e2e/src/support/process-service/, apps/frontend/backoffice-e2e/src/process-attributes.spec.ts (novo).
+- **Observabilidade:** a execução recusada no início passa a deixar linha (D39).
+  - **Já vem da base:** o fato `run.closed.v1`, com o motivo, e o texto "Falha ao executar" na linha do tempo (`SH/process/timeline-text.ts:65` `return withReason('Falha ao executar', reason);`); a idade e o span da mensagem de início; o status do vínculo e da simulação recusados. A `RunTransitions` não conta essa execução, porque a medida só sai na gravação seguinte à criação (`RP/DynamoRuns.java:147` `.invoke(() -> measureTransitions(change, stored));`).
+  - **Log:** `WARN` "Execução recusada no início", na rota da fila, com o motivo. Vale também para a versão ausente e a desativada, que hoje passam caladas: a rota descarta o resultado (`RW/adapters/in/queue/StartRequestedRoute.java:41` `.replaceWithVoid();`).
+  - **Recusas na tela:** `process_not_executable` na simulação, o texto no campo da versão no vínculo, `call-not-executable` na publicação e `target_not_executable` na migração, ao lado do motivo que já existe (`RC/domain/model/MigrationBlock.java:40` `TARGET_INACTIVE("target_inactive",`).
+  - **Medida e trace:** nenhum novo.
+  - **Painel:** a linha entra no quadro "Avisos das execuções".
+  - **Arquivos a mais:** RC/application/service/RecordRunStart.java, RW/adapters/in/queue/StartRequestedRoute.java, RWT/adapters/in/queue/StartRequestedRouteTest.java (novo), RC/domain/model/MigrationBlock.java, SH/api/process-errors.ts, SH/api/migration-block-texts.ts.
+  - **Prova:** teste da rota no molde de `RWT/adapters/in/queue/ExternalSignalRequestedRouteTest.java:119` `void keepsTheKeysOfTheMessageInTheRefusal() {`: a recusa escreve a linha com as chaves, e a mensagem repetida de uma execução já encerrada não escreve. No fechamento: a tela não deixa vincular o não executável, então a recusa é provocada desativando a versão de um vínculo e movendo o cartão; conferir a linha no quadro e o motivo na linha do tempo.
 - **Requisitos (14) e prova de cada um:**
 
 | Requisito | Prova                                                                                                        |
@@ -739,10 +1059,18 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 
 - **Objetivo:** O processo público contém só o que comunica, nunca inicia instância e é visível a quem de fora tem permissão.
 - **Depende de:** F6 desta parte; parte 16 para usar o público num Pool; parte 4 para o temporizador por definição de evento; D20.
-- **Estimativa:** 8. Conta: perfil público de validação (2), leitura externa pelo integration (3), tela (1), e2e e casos (2).
+- **Estimativa:** 8. Conta: perfil público de validação (2), leitura externa pelo integration (3), tela (1), e2e e casos (2); observabilidade (1). São 9 na conta e 8 no degrau mais próximo (D43).
 - **Toca arquivos da jarvis:** Sim: `openapi.yaml` do process (rota de leitura dos públicos).
-- **Projetos:** process-core, process, integration-core, integration, backoffice, backoffice-e2e.
+- **Projetos:** process-core, process, integration-core, integration, infra/terraform, backoffice, backoffice-e2e.
 - **Arquivos:** PC/domain/model/ProcessAttributeRules.java (novo na F6), PA/in/rest/VersionsResource.java, apps/backend/process/openapi/openapi.yaml, apps/backend/integration/openapi/openapi.yaml, apps/backend/integration/serverless.yml, IC/application/service/ListPublicProcesses.java (novo), FE/process-properties-dialog.tsx (novo na F6), apps/frontend/backoffice/src/app/(painel)/administracao/integracoes/inbound-form-dialog.tsx, CF/ProcessCases.java, apps/frontend/backoffice-e2e/src/inbound-integrations.spec.ts.
+- **Observabilidade:** a leitura de fora diz quem leu (D40).
+  - **Já vem da base:** a `request_completed`, o span e as medidas da rota nova no `integration`, e a consulta ao `process` como span de cliente no mesmo trace.
+  - **Log:** `INFO` "Public processes read", com `workspaceId`, `integrationId` e quantos processos saíram; `WARN` "Process service did not list the public processes" quando o `process` não responde, no molde do `board` (`BA/out/rest/ProcessPublishedVersions.java:62` `LOG.warnf(failure,`). A recusa por permissão é erro esperado: fica no `403` da rota.
+  - **Trace:** o caminho novo entra no `tenant-paths` do token de ingestão, de onde sai a lista de quem não escolhe o trace da plataforma (`apps/backend/integration/src/main/resources/application.properties:25` `processplatform.tracing.untrusted-paths=${quarkus.oidc.ingest.tenant-paths}`). O cliente do `process` leva o `@RegisterClientHeaders`, para o `requestId` seguir.
+  - **Medida:** nenhuma; o volume e o erro da rota já saem do trace.
+  - **Painel:** quadro "Leituras de fora".
+  - **Arquivos a mais:** apps/backend/integration/src/main/resources/application.properties, IA/in/rest/PublicProcessesResource.java (novo), IA/out/rest/ProcessClient.java (novo), IA/out/rest/PublishedPublicProcesses.java (novo), OST/config/grafana-dashboard-runs.json (novo na F2).
+  - **Prova:** teste do recurso com a linha e os ids; teste do adaptador com o `process` fora do ar; caso do trace no molde de `apps/backend/integration/src/test/java/dev/processplatform/integration/adapters/in/rest/TracingTest.java:110` `void startsANewTraceForTheRouteCalledFromOutside() {`. No fechamento: ler os públicos com o token de uma integração e ver a linha no quadro e o trace novo, com o `process` dentro.
 - **Requisitos (6) e prova de cada um:**
 
 | Requisito | Prova                                                           |
@@ -758,10 +1086,18 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 
 - **Objetivo:** A pessoa declara quais processos este apoia, e cada execução mostra se os passos dela valem para o processo apoiado.
 - **Depende de:** F6 e F7 desta parte; F4 da parte 1 (#182) para Receive Task e mensagens; parte 4 para o lançamento de mensagem; D21.
-- **Estimativa:** 8. Conta: atributo e validação (1), conferência de instância como função pura (3), leitura no run e tela (3), e2e e casos (1).
+- **Estimativa:** 8. Conta: atributo e validação (1), conferência de instância como função pura (3), leitura no run e tela (3), e2e e casos (1); observabilidade (1). São 9 na conta e 8 no degrau mais próximo (D43).
 - **Toca arquivos da jarvis:** Sim: `DocumentReader.java`, `DocumentWriter.java` e `openapi.yaml` do run.
 - **Projetos:** process-graph, process-document, process-core, run-core, run, backoffice, backoffice-e2e.
 - **Arquivos:** PG/ProcessAttributes.java (novo na F6), PG/SupportCheck.java (novo), PD/DocumentReader.java, PD/DocumentWriter.java, PC/domain/model/ProcessAttributeRules.java (novo na F6), RC/application/service/ViewRun.java, apps/backend/run/openapi/openapi.yaml, FE/process-properties-dialog.tsx (novo na F6), FE/viewer/process-run-viewer.tsx, CF/ProcessCases.java, apps/frontend/backoffice-e2e/src/process-attributes.spec.ts (novo na F6).
+- **Observabilidade:** a conferência que não pôde ser feita aparece como tal.
+  - **Já vem da base:** o span da consulta à versão apoiada, dentro do trace do pedido; a demora dela entra na latência da rota da execução.
+  - **O que se escreve:** a resposta distingue três resultados: vale, não vale (com o passo que não casou) e não conferido (com o motivo: sem permissão, versão que não existe ou `process` fora do ar). Sem isso, uma falha do `process` derruba a leitura da execução inteira: o adaptador de hoje só trata `404` e `403` (`RA/out/rest/ProcessGraphsAdapter.java:47` `.onFailure(ProcessGraphsAdapter::isForbidden)`).
+  - **Log:** `WARN` "Versão apoiada não foi lida; a conferência fica sem resultado", com o processo e a versão, só para a dependência fora do ar. "Não vale" é resultado, e não erro: sem linha.
+  - **Medida:** nenhuma; a conferência roda na leitura e não fecha intervalo.
+  - **Painel:** a linha entra no quadro "Avisos das execuções", que lê também o `run`.
+  - **Arquivos a mais:** RA/out/rest/ProcessGraphsAdapter.java, apps/backend/run/src/test/java/dev/processplatform/run/adapters/out/rest/ProcessGraphsAdapterTest.java.
+  - **Prova:** teste do adaptador com o `process` fora do ar (a linha e o resultado "não conferido") e e2e da tela com esse resultado. No fechamento: abrir uma execução com `supports` e ver, no trace do pedido, a consulta ao `process`.
 - **Requisitos (7) e prova de cada um:**
 
 | Requisito | Prova                                                                         |
@@ -778,10 +1114,19 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 
 - **Objetivo:** O processo aberto aceita e registra interação que o desenho não tem; o fechado recusa e não avisa sistemas de fora.
 - **Depende de:** F6 desta parte; F3 e F4 da parte 1 (#181, #182) para sinais e mensagens; D24.
-- **Estimativa:** 8. Conta: atributo (1), entrada e registro no run (3), supressão de webhooks por contrato (2), telas e e2e (2).
+- **Estimativa:** 8. Conta: atributo (1), entrada e registro no run (3), supressão de webhooks por contrato (2), telas e e2e (2); observabilidade (1). São 9 na conta e 8 no degrau mais próximo (D43).
 - **Toca arquivos da jarvis:** Sim: `DocumentReader.java`, `DocumentWriter.java` e `openapi.yaml` do run.
-- **Projetos:** process-graph, process-document, run-core, run-worker, run, run-persistence, contracts, task-core, task-consumer, task-persistence, integration-core, integration, backoffice-bff, backoffice, backoffice-e2e.
+- **Projetos:** process-graph, process-document, run-core, run-worker, run, run-persistence, contracts, task-core, task-consumer, task-persistence, integration-core, integration, integration-consumer, infra/terraform, backoffice-bff, backoffice, backoffice-e2e.
 - **Arquivos:** PG/ProcessAttributes.java (novo na F6), PD/DocumentReader.java, PD/DocumentWriter.java, RC/application/service/DeliverExternalSignal.java, RC/application/service/RecordInteraction.java (novo), RA/in/rest/RunInteractionsResource.java (novo), apps/backend/task/consumer/src/main/java/dev/processplatform/task/consumer/adapters/in/queue/Dispatches.java, RW/adapters/in/engine/EffectViews.java, apps/backend/run/openapi/openapi.yaml, CT/schemas/task.dispatched.v1.json, CT/schemas/task.decided.v1.json, CT/schemas/run.closed.v1.json, TK/domain/model/HumanTask.java, IC/application/service/FanOutEvent.java, IC/domain/model/WebhookDelivery.java, apps/backend/integration/openapi/openapi.yaml, RC/domain/model/ProcessRun.java, RC/domain/model/PublishedVersion.java, RC/domain/model/RunFact.java, packages/run-persistence, apps/backend/backoffice-bff/cmd/backoffice-bff/run_routes.go, FE/viewer/run-step-panel.tsx, apps/frontend/backoffice/src/app/(painel)/administracao/integracoes/webhook-deliveries-dialog.tsx, apps/frontend/backoffice/src/app/(painel)/administracao/integracoes/webhook-delivery-view.ts, apps/frontend/backoffice-e2e/src/support/run-service/, CF/ProcessCases.java, apps/frontend/backoffice-e2e/src/inbound-integrations.spec.ts.
+- **Observabilidade:** a interação aceita, a recusada e o webhook que não saiu ficam visíveis.
+  - **Já vem da base:** a idade, as chaves e o span da mensagem do sinal externo; a linha da recusa, com o motivo (`RW/adapters/in/queue/ExternalSignalRequestedRoute.java:57` `LOG.warnf("Sinal externo recusado sem repetir: motivo=%s execução=%s"`); a `request_completed` da rota de interações.
+  - **Fato:** `run.interaction-recorded.v1`, com o nome da interação e quem a registrou, e o texto dele na linha do tempo. É o mesmo fato para o sinal de fora e para a pessoa na tela.
+  - **Log:** `INFO` "Interação não modelada registrada" para o sinal de fora; o motivo `process_closed` na linha da recusa, para o fechado não se confundir com a etapa que não espera (`RC/domain/model/ExternalSignalVerdict.java:29` `ACTIVATION_NOT_WAITING("activation_not_waiting"),`); `suppressed=%d` na linha do fan-out.
+  - **Tela:** a entrega suprimida com estado próprio na lista de entregas, e o texto de `process_closed`.
+  - **Medida:** nenhuma (D41). **Trace:** nenhum novo; os três contratos já têm o `traceparent`.
+  - **Painel:** quadros "Interações não modeladas" e "Webhooks suprimidos".
+  - **Arquivos a mais:** RC/domain/model/ExternalSignalVerdict.java, RW/adapters/in/queue/ExternalSignalRequestedRoute.java, RWT/adapters/in/queue/ExternalSignalRequestedRouteTest.java, IX/adapters/in/queue/InboxHandler.java, RP/EventBodies.java, SH/process/timeline-text.ts, SH/api/run-errors.ts, OST/config/grafana-dashboard-runs.json (novo na F2), docs/runbooks/reprocessar-dlq-e-falhas-de-lote.md.
+  - **Prova:** teste da rota da fila com o processo aberto (a linha `INFO` com as chaves) e fechado (o motivo na linha); teste do `InboxHandler` com a contagem das suprimidas, ao lado do que já confere as chaves (`apps/backend/integration/consumer/src/test/java/dev/processplatform/integration/consumer/adapters/in/queue/InboxHandlerTest.java:93` `void keepsTheKeysOfTheEventInTheLogOnlyWhileItIsHandled() throws Exception {`); teste do corpo e do texto do fato. No fechamento: mandar o mesmo sinal a um processo aberto e a um fechado e ver as duas linhas, o fato e a entrega suprimida na tela.
 - **Requisitos (5) e prova de cada um:**
 
 | Requisito | Prova                                                                               |
@@ -796,10 +1141,20 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 
 - **Objetivo:** Na execução de um processo aberto, a pessoa cria uma tarefa que não está no desenho, durante uma etapa ativa, sem mudar o processo.
 - **Depende de:** F9 desta parte; F1 da parte 1 (#179); D22.
-- **Estimativa:** 8. Conta: interpretador e worker (3), API do run e task (2), telas (2), e2e e casos (1).
+- **Estimativa:** 8. Conta: interpretador e worker (3), API do run e task (2), telas (2), e2e e casos (1); observabilidade (2). São 10 na conta e 8 no degrau mais próximo (D43).
 - **Toca arquivos da jarvis:** Sim: `Interpreter.java`, `RunEvent.java`, `RunEffect.java` e `openapi.yaml` do run.
-- **Projetos:** process-graph, run-core, run-worker, run, contracts, task-core, task-consumer, task-persistence, infra/terraform, backoffice-bff, backoffice, backoffice-e2e.
+- **Projetos:** process-graph, run-core, run-worker, run, run-persistence, contracts, task-core, task-consumer, task-persistence, infra/terraform, backoffice-bff, backoffice, backoffice-e2e.
 - **Arquivos:** PG/RunEvent.java, PG/RunEffect.java, PG/Interpreter.java, PG/RunState.java, RC/application/service/RequestAdHocActivity.java (novo), RA/in/rest/RunAdHocActivitiesResource.java (novo), RW/adapters/in/queue/AdHocActivityRequestedRoute.java (novo), RW/adapters/in/engine/InterpreterWorkflow.java, apps/backend/run/openapi/openapi.yaml, TK/domain/model/HumanTask.java, apps/backend/task/consumer/src/main/java/dev/processplatform/task/consumer/adapters/in/queue/Dispatches.java, packages/task-persistence, CT/schemas/task.dispatched.v1.json, CT/schemas/run.ad-hoc-activity-requested.v1.json (novo), TF, apps/backend/backoffice-bff/cmd/backoffice-bff/run_routes.go, apps/frontend/backoffice-e2e/src/support/run-service/, FE/viewer/run-step-panel.tsx, FE/tarefas/task-table.tsx, CF/ProcessCases.java, apps/frontend/backoffice-e2e/src/process-ad-hoc-activity.spec.ts (novo).
+- **Observabilidade:** o pedido, a recusa, a abertura e o fim da avulsa contam a história dela.
+  - **Já vem da base:** a publicação, o consumo e o span com nome das duas mensagens, porque têm esquema; o update no trace; a mensagem `task.dispatched.v1` como a de qualquer tarefa.
+  - **Fatos:** `run.ad-hoc-activity-requested.v1`, `run.ad-hoc-activity-cancel-requested.v1` e `run.ad-hoc-activity-rejected.v1`, com corpo e texto na linha do tempo. A recusa é fato, e não linha de log, porque a pessoa espera a resposta na tela, como na recusa do sinal (`RW/adapters/in/engine/RunActivityCalls.java:114` `void rejectSignal(SignalInput signal, String reason) {`).
+  - **Log:** `INFO` "Fluxo terminado com atividade avulsa aberta; a execução espera", com quantas são. É o que explica a execução que não conclui (risco 6).
+  - **Medida:** a `HumanWaitTime` ganha a propriedade `adHoc` (`TP/DynamoTasks.java:171` `Map.of("stepKind", task.form().kind().name())));`).
+  - **Trace:** nenhum span escrito; a história gravada da avulsa entra nas duas listas de replay.
+  - **Contratos:** os dois tipos novos com `traceparent`, exemplos válidos e inválidos e uma linha cada em `message_destinations`. Tipo sem destino é publicado e não chega a ninguém, sem erro (`GUIA/observabilidade-de-recurso-novo.md:467` `Tipo sem destino é publicado e não chega a ninguém, sem erro.`).
+  - **Painel:** quadro "Espera das avulsas".
+  - **Arquivos a mais:** RC/domain/model/RunFact.java, RP/EventBodies.java, TP/DynamoTasks.java, packages/task-persistence/src/test/java/dev/processplatform/task/persistence/DynamoTasksMetricTest.java, CT/schemas/run.ad-hoc-activity-cancel-requested.v1.json (novo), CT/examples dos dois tipos (novo), SH/process/timeline-text.ts, SH/api/run-errors.ts, apps/backend/run/worker/src/test/resources/histories/ad-hoc-activity.json (novo), RWT/adapters/in/engine/RecordedHistoriesReplayTest.java, RWT/adapters/in/engine/WorkflowTracingReplayTest.java, OST/config/grafana-dashboard-runs.json (novo na F2).
+  - **Prova:** teste do workflow com a linha da espera; teste da medida com `adHoc`, no molde de `packages/task-persistence/src/test/java/dev/processplatform/task/persistence/DynamoTasksMetricTest.java:43` `void measuresTheHumanWaitFromTheOpeningToTheDecision() throws Exception {`; teste do corpo e do texto dos três fatos; o replay com os traces. No fechamento: criar, concluir e cancelar uma avulsa pela tela, terminar o fluxo com outra aberta e ver a linha, os fatos e a mensagem com nome no trace.
 - **Requisitos (1) e prova de cada um:**
 
 | Requisito | Prova                                                                                                                     |
@@ -810,10 +1165,20 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 
 - **Objetivo:** O processo, os nós e as ligações declaram auditing e monitoring, e a execução os aplica.
 - **Depende de:** F6 desta parte; D02, D07 e D08; parte 19 para categoryValueRef e documentation dos elementos; parte 20 para a forma XML.
-- **Estimativa:** 13. Conta: catálogo, documento e ligação (3), efeito na execução (4), painel (4), contratos, e2e e casos (2).
+- **Estimativa:** 13. Conta: catálogo, documento e ligação (3), efeito na execução (4), painel (4), contratos, e2e e casos (2); observabilidade (1). São 14 na conta e 13 no degrau mais próximo (D43).
 - **Toca arquivos da jarvis:** Sim: `NodeField.java`, `NodeType.java`, `NodeTypes.java`, `DocumentReader.java`, `DocumentWriter.java`, `openapi.yaml` do run, `node-types.json` e a cópia do e2e, `properties/`.
-- **Projetos:** process-graph, process-document, process-core, process, run-core, run-worker, run, task-core, task, backoffice, backoffice-e2e.
+- **Projetos:** process-graph, process-document, process-core, process, run-core, run-worker, run, run-persistence, outbox, infra/terraform, task-core, task, backoffice, backoffice-e2e.
 - **Arquivos:** PG/Auditing.java (novo), PG/Monitoring.java (novo), PG/NodeField.java, PG/NodeType.java, PG/NodeTypes.java, PG/Edge.java, PG/ProcessAttributes.java (novo na F6), PD/DocumentReader.java, PD/DocumentWriter.java, PC/domain/model/CanonicalGraph.java, RC/application/service/ProjectRunEffects.java, apps/backend/run/openapi/openapi.yaml, CT/schemas/task.dispatched.v1.json, apps/backend/task/consumer/src/main/java/dev/processplatform/task/consumer/adapters/in/queue/Dispatches.java, TK/domain/model/HumanTask.java, apps/backend/process/src/test/resources/node-types.json, apps/frontend/backoffice-e2e/src/support/process-service/node-types.json, FE/properties/block-fields.tsx, FE/properties/edge-properties.tsx, FE/process-properties-dialog.tsx (novo na F6), FE/viewer/run-step-panel.tsx, apps/frontend/backoffice-e2e/src/process-audit.spec.ts (novo).
+- **Observabilidade:** o `monitoring` do desenho chega à medida, e o `auditing` fica na linha do tempo e fora do log.
+  - **Já vem da base:** os fatos de abertura e de fim de cada etapa; o status da decisão recusada.
+  - **Fato:** os valores de `recordData` e a justificativa no corpo; a duração e o esperado no fato de fim.
+  - **Medida:** `MonitoredElementDuration` (D36), escrita na gravação da projeção. O instante de abertura entra na ativação, que não o tem (`RC/domain/model/Activation.java:30` `public record Activation(ActivationId id, String step, String stepName,`), e serve também à marca da tela.
+  - **Log:** nenhuma linha nova. O valor gravado por `recordData` não entra em log nenhum (risco 10): ele só existe no fato, que pede `executions:read`.
+  - **Tela:** o texto de `reason_required`; a marca de "acima do esperado" enquanto a etapa está aberta, porque a medida só sai no fim.
+  - **Trace:** nenhum novo.
+  - **Painel:** quadro "Elementos acima do esperado".
+  - **Arquivos a mais:** OB/MetricLines.java, RP/DynamoRuns.java, RP/EventBodies.java, RC/domain/model/Activation.java, packages/run-persistence/src/test/java/dev/processplatform/run/persistence/DynamoRunsMetricTest.java, SH/api/task-errors.ts, SH/process/timeline-text.ts, OST/config/grafana-dashboard-runs.json (novo na F2), docs/guides/desempenho-e-recursos.md, docs/guides/observabilidade-de-recurso-novo.md.
+  - **Prova:** teste da medida no molde de `packages/run-persistence/src/test/java/dev/processplatform/run/persistence/DynamoRunsMetricTest.java:36` `void countsTheRevisionsOfTheRunWhenItCloses() throws Exception {`, com três casos: dentro do esperado, acima dele e elemento sem `monitoring`, que não escreve nada; teste de que o corpo do fato leva o valor e a linha de medida não. No fechamento: uma etapa com esperado de um minuto, concluída depois disso, e a linha com `exceeded` no quadro.
 - **Requisitos (14) e prova de cada um:**
 
 | Requisito | Prova                                                                                        |
@@ -841,6 +1206,10 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 - **Toca arquivos da jarvis:** Sim: `RunCompiler.java` e `Interpreter.java`.
 - **Projetos:** process-graph, process-core, backoffice-e2e.
 - **Arquivos:** PC/domain/model/NodeRules.java, PG/RunCompiler.java, PG/Interpreter.java, CF/ProcessCases.java, apps/frontend/backoffice-e2e/src/process-editor-operations.spec.ts.
+- **Observabilidade:** sem sinal novo.
+  - **O que já se registra:** a atividade sem entrada abre pelo mesmo efeito das outras, e cada ficha vira o fato de abertura dela na linha do tempo, na mesma projeção do início (`RW/adapters/in/engine/InterpreterWorkflow.java:1470` `List.of(dispatch(open.get(opened.token())));`). A tarefa, a mensagem, a medida e o span são os de qualquer etapa.
+  - **Por que nada mais:** não há decisão nova na execução: o plano já diz quais atividades começam junto. A execução que não consegue começar fecha com o motivo no fato; a linha de log que falta nesse caminho é da base (D35).
+  - **Prova:** o caso da suíte confere as duas aberturas; as duas listas de replay passam sem história nova. No fechamento: iniciar um processo com uma atividade sem entrada e ver as duas etapas abertas na linha do tempo e duas mensagens `task.dispatched.v1` no trace.
 - **Requisitos (2) e prova de cada um:**
 
 | Requisito | Prova                                                                          |
@@ -852,10 +1221,18 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 
 - **Objetivo:** A execução mostra o state da instância e as instâncias de escopo dela, com o ciclo de vida de cada uma.
 - **Depende de:** F2 desta parte; partes 1, 2, 5, 10, 11 e 13 para os estados; partes 14, 16, 17 e 18 para o conteúdo do escopo.
-- **Estimativa:** 13. Conta: entidade de escopo no interpretador e no worker (5), projeção e API no run (3), tela (3), casos e e2e (2).
+- **Estimativa:** 13. Conta: entidade de escopo no interpretador e no worker (5), projeção e API no run (3), tela (3), casos e e2e (2); observabilidade (1). São 14 na conta e 13 no degrau mais próximo (D43).
 - **Toca arquivos da jarvis:** Sim: `Interpreter.java`, `RunEffect.java` e `openapi.yaml` do run.
 - **Projetos:** process-graph, run-core, run-worker, run-persistence, run, backoffice-bff, backoffice, backoffice-e2e.
 - **Arquivos:** PG/ScopeInstance.java (novo), PG/RunState.java, PG/RunEffect.java, PG/Interpreter.java, RW/adapters/in/engine/InterpreterWorkflow.java, RC/application/service/ViewRun.java, RA/in/rest/RunScopesResource.java (novo), packages/run-persistence, apps/backend/run/openapi/openapi.yaml, FE/viewer/process-run-viewer.tsx, FE/viewer/run-step-panel.tsx, apps/backend/backoffice-bff/cmd/backoffice-bff/run_routes.go, apps/frontend/backoffice-e2e/src/support/run-service/, CF/ProcessCases.java, apps/frontend/backoffice-e2e/src/process-run-scopes.spec.ts (novo).
+- **Observabilidade:** o estado e os escopos aparecem na tela e, no subprocesso embutido, também na linha do tempo (D42).
+  - **Já vem da base:** os fatos de início e de fim da execução e de cada atividade; o span da projeção; a `request_completed` da rota de escopos.
+  - **Fatos:** `run.scope-opened.v1` e `run.scope-closed.v1`, com o subprocesso, a passagem e o estado final, corpo e texto. Cada elo é escrito: `EffectView`, a tradução, `InterpreterEffect`, `ProcessRun`, `RunFact` e `EventBodies` (`RW/adapters/in/engine/EffectTranslation.java:135` `case EffectView.ChildStarted(` é o exemplo).
+  - **Log:** nenhuma linha nova. O estado do BPMN tem maiúscula e sairia cortado se fosse escrito como `state=`.
+  - **Medida:** nenhuma nova. A `RunTransitions` pode subir na execução com subprocesso, porque o fato do escopo pode pedir mais uma gravação, e a tabela de medidas passa a dizer isso.
+  - **Trace:** a história gravada dos escopos entra nas duas listas de replay. A F13 acrescenta uma projeção ao passo em que o escopo é o único efeito, e a segunda lista prova que o span dela não se repete.
+  - **Arquivos a mais:** RW/adapters/in/engine/EffectView.java, RW/adapters/in/engine/EffectTranslation.java, RC/domain/model/InterpreterEffect.java, RC/domain/model/ProcessRun.java, RC/domain/model/RunFact.java, RP/EventBodies.java, SH/process/timeline-text.ts, apps/backend/run/worker/src/test/resources/histories/bpmn-scopes.json (novo), RWT/adapters/in/engine/RecordedHistoriesReplayTest.java, RWT/adapters/in/engine/WorkflowTracingReplayTest.java, docs/guides/desempenho-e-recursos.md.
+  - **Prova:** teste do corpo e do texto dos dois fatos; o replay com os traces (`RWT/adapters/in/engine/WorkflowTracingReplayTest.java:65` `private static final List<String> HISTORIES = List.of("person-steps",`). No fechamento: rodar um processo com subprocesso e conferir a lista de escopos, os dois fatos na linha do tempo e a tela aberta se atualizando sozinha.
 - **Requisitos (8) e prova de cada um:**
 
 | Requisito | Prova                                                                                          |
@@ -895,6 +1272,10 @@ O plano diz que a parte 15 depende da 9. O que desta parte precisa dela:
 - Não conferi se o `integration` já tem cliente e permissão de SSM para chamar o `process`: o `serverless.yml` dele não tem o parâmetro `processUrl`.
 - Não medi o efeito das raias em matriz no desempenho do canvas.
 - Os nomes de arquivo marcados com "(novo)" são propostos.
+- Da observabilidade: nenhum sinal foi visto rodando, porque a pilha local está desligada. As consultas da 4.11 não foram executadas, nem as que tiram campo de uma linha de medida.
+- O `CapturedLog` numa linha do workflow: nenhum teste de hoje o usa com o logger do SDK do Temporal.
+- O `traceparent` no item que uma atividade do workflow grava, que é o caso dos fatos da F10 e da F13: não há teste dele (`GUIA/observabilidade-de-recurso-novo.md`, seção "O que não foi conferido").
+- Os nomes de fato, de `code`, de medida e de linha da 4.11 são propostos.
 
 ## Anexo: os 93 requisitos, com estado, citação e fatia
 
