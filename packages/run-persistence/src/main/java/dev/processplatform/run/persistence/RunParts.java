@@ -22,6 +22,7 @@ import dev.processplatform.run.core.domain.model.Intervention;
 import dev.processplatform.run.core.domain.model.Outcome;
 import dev.processplatform.run.core.domain.model.ResolutionKind;
 import dev.processplatform.run.core.domain.model.RunId;
+import dev.processplatform.run.core.domain.model.SignalListener;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
@@ -160,27 +161,38 @@ final class RunParts {
       String reason, String at) {
   }
 
-  /** NOTE: {@code signal} sai do JSON na inscrição em qualquer sinal. */
-  record SignalEntry(String step, String token,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String signal) {
+  /**
+   * NOTE: {@code signal} sai do JSON na escuta de qualquer sinal, e
+   * {@code exception}, a borda que escuta, na espera da própria etapa.
+   */
+  record SignalEntry(String step, String stepName, String token,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String signal,
+      @JsonInclude(JsonInclude.Include.NON_NULL) ExceptionEntry exception) {
   }
 
   private RunParts() {
   }
 
-  static String signals(List<SignalSubscription> subscriptions) {
-    return JsonText.write(subscriptions.stream()
-        .map(one -> new SignalEntry(one.step(), one.token(), one.signal()))
-        .toList());
+  static String signals(List<SignalListener> listeners) {
+    List<SignalEntry> entries = new ArrayList<>();
+    for (SignalListener listener : listeners) {
+      SignalSubscription subscription = listener.subscription();
+      entries.add(new SignalEntry(subscription.step(), listener.stepName(),
+          subscription.token(), subscription.signal(),
+          listener.exception().map(RunParts::exceptionEntry).orElse(null)));
+    }
+    return JsonText.write(entries);
   }
 
-  static List<SignalSubscription> signals(String json) {
-    List<SignalSubscription> subscriptions = new ArrayList<>();
+  static List<SignalListener> signals(String json) {
+    List<SignalListener> listeners = new ArrayList<>();
     for (SignalEntry entry : JsonText.read(json, SignalEntry[].class)) {
-      subscriptions.add(new SignalSubscription(entry.step(), entry.token(),
-          entry.signal()));
+      listeners.add(new SignalListener(
+          new SignalSubscription(entry.step(), entry.token(), entry.signal()),
+          entry.stepName(),
+          Optional.ofNullable(entry.exception()).map(RunParts::exceptionOf)));
     }
-    return subscriptions;
+    return listeners;
   }
 
   static String activations(List<Activation> activations) {
@@ -288,8 +300,7 @@ final class RunParts {
     }
     List<ExceptionEntry> exceptions = new ArrayList<>();
     for (TaskForm.ExceptionOption exception : form.exceptions()) {
-      exceptions.add(new ExceptionEntry(exception.id(), exception.name(),
-          exception.interrupting()));
+      exceptions.add(exceptionEntry(exception));
     }
     return new FormEntry(form.kind().value(), form.resolution().value(),
         choices, exceptions, fieldEntries(form.fields()),
@@ -297,6 +308,17 @@ final class RunParts {
         form.item().map(item -> new ItemEntry(item.index(), item.value()))
             .orElse(null),
         form.description().orElse(null));
+  }
+
+  private static ExceptionEntry exceptionEntry(
+      TaskForm.ExceptionOption exception) {
+    return new ExceptionEntry(exception.id(), exception.name(),
+        exception.interrupting());
+  }
+
+  private static TaskForm.ExceptionOption exceptionOf(ExceptionEntry entry) {
+    return new TaskForm.ExceptionOption(entry.id(), entry.name(),
+        entry.interrupting());
   }
 
   private static List<FieldEntry> fieldEntries(
@@ -326,8 +348,7 @@ final class RunParts {
     }
     List<TaskForm.ExceptionOption> exceptions = new ArrayList<>();
     for (ExceptionEntry exception : entry.exceptions()) {
-      exceptions.add(new TaskForm.ExceptionOption(exception.id(),
-          exception.name(), exception.interrupting()));
+      exceptions.add(exceptionOf(exception));
     }
     return new TaskForm(
         RunTable.stored(TaskForm.StepKind.values(), TaskForm.StepKind::value,
