@@ -20,7 +20,7 @@ Projeto Nx `backoffice`, com tags `scope:backoffice` e `type:app`. Os testes de 
 | `/administracao/integracoes` | Administração › Integrações | "Integrações", com duas abas no serviço `integration`: Webhooks, as inscrições de saída do workspace ativo (lista, cria com o segredo exibido uma vez, edita, liga ou desliga, exclui e mostra as entregas com reenvio), e Entradas, as integrações que recebem eventos de fora (lista, cria com a credencial exibida uma vez, liga ou desliga, revoga e mostra as últimas recepções) (`workspace:manage`). |
 | `/sem-acesso`                | fora do menu                | Destino de quem não tem workspace e de quem abre uma área que o workspace ativo não libera.                                                                                                                                                                                                                                                                                                                 |
 
-"Quadro" e "Processos" levam o selo "Beta" no menu. O processo é desenhado e publicado em `/processos` e executado nos cards de `/quadro`. As seções [Quadro](#quadro), [Processos](#processos) e [Onde os dados ficam](#onde-os-dados-ficam) detalham cada parte.
+"Quadro" e "Processos" levam o selo "Beta" no menu. O processo é desenhado e publicado em `/processos` e executado nos cards de `/quadro`. As seções [Quadro](#quadro) e [Onde os dados ficam](#onde-os-dados-ficam) detalham cada parte.
 
 ## Comandos
 
