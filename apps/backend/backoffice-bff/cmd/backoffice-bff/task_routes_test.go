@@ -118,6 +118,7 @@ func TestTaskRoutesAceitamOIdDaTarefaComPonto(t *testing.T) {
 		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/claims"},
 		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/claims/current"},
 		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/assignments"},
+		{http.MethodPut, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/priority"},
 	}
 	for _, test := range cases {
 		t.Run(test.method+" "+test.path, func(t *testing.T) {
@@ -154,6 +155,9 @@ func TestTaskRoutesRecusamComNotFoundOQueNaoEstaNaLista(t *testing.T) {
 		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/tasks/t-1/claims/outra"},
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/tasks/t-1/assignments"},
 		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/tasks/t-1/assignments"},
+		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/tasks/t-1/priority"},
+		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/t-1/priority"},
+		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/tasks/t-1/priority"},
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/me"},
 		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/me/tasks"},
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/me/tasks/t-1"},
@@ -214,11 +218,12 @@ func TestTaskRoutesLevamOsCabecalhosCertosNaIdaENaVolta(t *testing.T) {
 	}
 }
 
-func TestTaskRoutesLevamAChaveAoAssumirDevolverEReatribuir(t *testing.T) {
+func TestTaskRoutesLevamAChaveAoAssumirDevolverReatribuirEPriorizar(t *testing.T) {
 	cases := []struct{ method, path, body string }{
 		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/claims", ""},
 		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/claims/current", ""},
 		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/assignments", `{"kind":"role","id":"r-1"}`},
+		{http.MethodPut, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/priority", `{"priority":0}`},
 	}
 	for _, test := range cases {
 		t.Run(test.method+" "+test.path, func(t *testing.T) {
@@ -239,6 +244,28 @@ func TestTaskRoutesLevamAChaveAoAssumirDevolverEReatribuir(t *testing.T) {
 			}
 			if sent.Get("Idempotency-Key") != "chave-1" || sent.Get("Authorization") != "Bearer token-da-ana" {
 				t.Fatalf("o task deveria receber a chave e o Bearer da sessão: %v", sent)
+			}
+		})
+	}
+}
+
+func TestTaskRoutesDevolvemOsAtributosDaTarefaComoVieram(t *testing.T) {
+	const task = `{"taskId":"run-1.act-1","state":"open","priority":0,"activityState":"active","actualOwner":null}`
+	cases := []struct{ label, method, path, body string }{
+		{"a caixa", http.MethodGet, "/panel-api/v1/workspaces/ws-1/me/tasks", `{"items":[` + task + `],"nextCursor":null}`},
+		{"a lista", http.MethodGet, "/panel-api/v1/workspaces/ws-1/tasks", `{"items":[` + task + `],"nextCursor":null}`},
+		{"a tarefa", http.MethodGet, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1", task},
+		{"a prioridade nova", http.MethodPut, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/priority", task},
+	}
+	for _, test := range cases {
+		t.Run(test.label, func(t *testing.T) {
+			service := &stubRelay{reply: relay.Reply{Status: http.StatusOK, Header: jsonHeader(), Body: []byte(test.body)}}
+
+			response := taskThrough(service, writingFromPanel(httptest.NewRequest(test.method, test.path, nil)))
+
+			body, _ := io.ReadAll(response.Body)
+			if response.StatusCode != http.StatusOK || string(body) != test.body {
+				t.Fatalf("esperava o corpo do task como veio, recebido %d %s", response.StatusCode, body)
 			}
 		})
 	}
@@ -276,6 +303,10 @@ func TestTaskRoutesRepassamOErroDoTaskComoVeio(t *testing.T) {
 			`{"error":{"code":"field_check_refused","message":"CNPJ não encontrado","requestId":"r-11","fields":[{"name":"f-1","message":"CNPJ não encontrado"}]}}`},
 		{"limite de conferências", http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/field-checks", http.StatusTooManyRequests,
 			`{"error":{"code":"too_many_checks","message":"Muitas conferências em pouco tempo.","requestId":"r-12"}}`},
+		{"prioridade fora da escala", http.MethodPut, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/priority", http.StatusBadRequest,
+			`{"error":{"code":"invalid_input","message":"Entrada inválida","requestId":"r-13","fields":[{"name":"priority","message":"Fora da escala"}]}}`},
+		{"priorizar sem permissão", http.MethodPut, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/priority", http.StatusForbidden,
+			`{"error":{"code":"forbidden","message":"Sem permissão","requestId":"r-14"}}`},
 	}
 	for _, test := range cases {
 		t.Run(test.label, func(t *testing.T) {
