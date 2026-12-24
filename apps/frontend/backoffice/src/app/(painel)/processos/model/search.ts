@@ -1,5 +1,6 @@
 import { blockName, kindOf, specOf } from './block-specs';
 import type { Graph } from './blocks';
+import { normalizedText } from './text-match';
 
 export interface SearchResult {
   readonly nodeId: string;
@@ -7,15 +8,6 @@ export interface SearchResult {
   readonly name: string;
   /** Por que ele apareceu: o tipo, o ramo ou o responsável que casou com a busca. */
   readonly detail: string;
-}
-
-/** Texto comparável: minúsculo e sem acento, para "decisao" achar "Decisão". */
-function normalized(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
 }
 
 export interface SearchParams {
@@ -26,7 +18,7 @@ export interface SearchParams {
 /** Blocos cujo nome, ramo ou responsável contém o texto buscado, na ordem do canvas. */
 export function searchProcess(params: SearchParams): SearchResult[] {
   const { graph, query } = params;
-  const wanted = normalized(query);
+  const wanted = normalizedText(query);
   if (wanted === '') {
     return [];
   }
@@ -36,13 +28,13 @@ export function searchProcess(params: SearchParams): SearchResult[] {
     const kindLabel = specOf(kindOf(node)).label;
     const role = node.data.role ?? '';
     const branch = (node.data.branches ?? []).find((candidate) =>
-      normalized(candidate.label).includes(wanted),
+      normalizedText(candidate.label).includes(wanted),
     );
-    if (normalized(name).includes(wanted)) {
+    if (normalizedText(name).includes(wanted)) {
       results.push({ nodeId: node.id, name, detail: kindLabel });
     } else if (branch) {
       results.push({ nodeId: node.id, name, detail: `Ramo ${branch.label}` });
-    } else if (role !== '' && normalized(role).includes(wanted)) {
+    } else if (role !== '' && normalizedText(role).includes(wanted)) {
       results.push({ nodeId: node.id, name, detail: `Responsável: ${role}` });
     }
   }

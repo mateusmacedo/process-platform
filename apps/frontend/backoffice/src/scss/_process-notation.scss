@@ -1,0 +1,94 @@
+// Símbolo da notação inspirada em BPMN. O traço segue a cor do texto de quem o contém, que já vem do tema: o símbolo
+// acompanha o tema claro, o escuro e o botão sob o ponteiro.
+.process-symbol {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+// Eventos: círculo de traço fino no início, duplo no intermediário e no de borda, grosso no fim.
+.process-symbol--start-event,
+.process-symbol--intermediate-event,
+.process-symbol--boundary-event,
+.process-symbol--end-event {
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+}
+
+.process-symbol--end-event {
+  border-width: 3px;
+}
+
+// WHY: o segundo traço herda o estilo do primeiro, para o evento que não interrompe ficar tracejado nos dois.
+.process-symbol--intermediate-event::before,
+.process-symbol--boundary-event::before {
+  position: absolute;
+  inset: 2px;
+  border: 1px solid currentcolor;
+  border-style: inherit;
+  border-radius: inherit;
+  content: '';
+}
+
+.process-symbol--non-interrupting {
+  border-style: dashed;
+}
+
+// Atividades: retângulo de cantos arredondados; a de chamada tem traço grosso.
+.process-symbol--task,
+.process-symbol--subprocess,
+.process-symbol--call-activity {
+  border: 1px solid currentcolor;
+  border-radius: var(--cui-border-radius);
+}
+
+.process-symbol--call-activity {
+  border-width: 3px;
+}
+
+// O "+" do subprocesso e as barras da multi-instância ficam na base da atividade, como no BPMN.
+.process-symbol--marker-collapsed,
+.process-symbol--marker-multi-instance {
+  align-items: flex-end;
+  padding-bottom: 0.125rem;
+}
+
+.process-symbol--marker-multi-instance {
+  font-size: 0.75rem;
+}
+
+// Desvios: o losango. WHY: o sinal usa a cor de texto do tema, e não a de quem contém o símbolo, porque fica sobre o
+// preenchimento e sumiria no botão sob o ponteiro.
+.process-symbol--gateway {
+  background: var(--cui-secondary-bg);
+  color: var(--cui-body-color);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+
+// Nota: o colchete da anotação de texto do BPMN, à esquerda.
+.process-symbol--annotation::before {
+  position: absolute;
+  inset: 0.25rem auto 0.25rem 0.5rem;
+  width: 0.625rem;
+  border: 1px solid currentcolor;
+  border-right: 0;
+  content: '';
+}
+
+// Dica e legenda de um tipo de bloco, na biblioteca e no seletor.
+.process-catalog-entry__note {
+  color: var(--cui-secondary-color);
+}
+
+// WHY: com o ponteiro, o foco ou o clique, o botão do seletor troca o fundo, e a cor secundária fica ilegível nele.
+.process-picker-item:is(:hover, :focus-visible, :active, .active)
+  .process-catalog-entry__note {
+  color: inherit;
+}
