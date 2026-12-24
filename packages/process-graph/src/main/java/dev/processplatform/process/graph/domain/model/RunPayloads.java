@@ -58,10 +58,16 @@ final class RunPayloads {
    */
   static void keep(RunFlow flow, RunPlace at, RunStep.Boundary boundary,
       RunStep.Catch caught, Map<String, Object> thrown, String problemTitle) {
+    keep(flow, at, RunRefs.of(at.scope(), boundary.id()), caught, thrown,
+        problemTitle);
+  }
+
+  /** Guarda a carga no endereço de quem a capturou, a borda ou a espera. */
+  static void keep(RunFlow flow, RunPlace at, String ref, RunStep.Catch caught,
+      Map<String, Object> thrown, String problemTitle) {
     if (caught.key() == null) {
       return;
     }
-    String ref = RunRefs.of(at.scope(), boundary.id());
     String prefix = caught.key() + PATH_SEPARATOR;
     Map<String, Object> values = new LinkedHashMap<>();
     RunStepData before = flow.data().get(ref);

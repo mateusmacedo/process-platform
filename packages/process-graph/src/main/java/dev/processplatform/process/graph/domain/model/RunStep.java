@@ -29,7 +29,8 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     List<Boundary> boundaries, List<StepField> fields,
     List<Mapping> dataInputs, List<Mapping> dataOutputs, RunLevel inner,
     List<String> innerLoops, CalledProcess child, List<Thrown> thrown,
-    List<ThrownEscalation> escalations) {
+    List<ThrownEscalation> escalations, List<ThrownSignal> signals,
+    List<Catch> signalCatches) {
 
   /** Como uma etapa que pede ação é resolvida. */
   public enum Resolution {
@@ -72,6 +73,18 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     innerLoops = List.copyOf(innerLoops);
     thrown = List.copyOf(thrown);
     escalations = List.copyOf(escalations);
+    signals = List.copyOf(signals);
+    signalCatches = List.copyOf(signalCatches);
+  }
+
+  /** A etapa que não lança nem escuta sinal. */
+  public RunStep(Node node, String key, String role, List<Exit> exits,
+      List<Boundary> boundaries, List<StepField> fields,
+      List<Mapping> dataInputs, List<Mapping> dataOutputs, RunLevel inner,
+      List<String> innerLoops, CalledProcess child, List<Thrown> thrown,
+      List<ThrownEscalation> escalations) {
+    this(node, key, role, exits, boundaries, fields, dataInputs, dataOutputs,
+        inner, innerLoops, child, thrown, escalations, List.of(), List.of());
   }
 
   /** A etapa que não lança escalação. */
@@ -85,7 +98,8 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
 
   RunStep withInnerLoops(List<String> loops) {
     return new RunStep(node, key, role, exits, boundaries, fields, dataInputs,
-        dataOutputs, inner, loops, child, thrown, escalations);
+        dataOutputs, inner, loops, child, thrown, escalations, signals,
+        signalCatches);
   }
 
   public String id() {
@@ -474,12 +488,14 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
    * Um evento de exceção preso à etapa: um desvio que só vale enquanto ela
    * está ativa. {@code trigger} é {@code error} ou {@code timeout}, e
    * {@code timeout} só existe no gatilho por tempo, quando é válido;
-   * {@code catches} são os erros e {@code escalationCatches} as escalações que
-   * ela captura, nas semânticas que os lançam.
+   * {@code catches} são os erros, {@code escalationCatches} as escalações e
+   * {@code signalCatches} os sinais que ela captura, nas semânticas que os
+   * lançam.
    */
   public record Boundary(String id, String name, String trigger,
       boolean interrupting, Duration timeout, String target,
-      List<Catch> catches, List<Catch> escalationCatches) implements Way {
+      List<Catch> catches, List<Catch> escalationCatches,
+      List<Catch> signalCatches) implements Way {
 
     public static final String TIMEOUT_TRIGGER = "timeout";
 
@@ -489,6 +505,15 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
       Objects.requireNonNull(trigger, "trigger");
       catches = List.copyOf(catches);
       escalationCatches = List.copyOf(escalationCatches);
+      signalCatches = List.copyOf(signalCatches);
+    }
+
+    /** A exceção que não captura sinal. */
+    public Boundary(String id, String name, String trigger,
+        boolean interrupting, Duration timeout, String target,
+        List<Catch> catches, List<Catch> escalationCatches) {
+      this(id, name, trigger, interrupting, timeout, target, catches,
+          escalationCatches, List.of());
     }
 
     /** A exceção que não captura escalação. */
@@ -510,19 +535,20 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     }
 
     /**
-     * A borda com definição de erro ou de escalação, que só o lançamento
-     * aciona: ninguém a aciona à mão.
+     * A borda com definição de erro, de escalação ou de sinal, que só o
+     * lançamento aciona: ninguém a aciona à mão.
      */
     public boolean thrownOnly() {
-      return !escalationCatches.isEmpty() || catches.stream()
-          .anyMatch(caught -> caught.definitionId() != null);
+      return !escalationCatches.isEmpty() || !signalCatches.isEmpty()
+          || catches.stream()
+              .anyMatch(caught -> caught.definitionId() != null);
     }
   }
 
   /**
-   * Um erro ou uma escalação que a borda captura. Sem {@code code}, qualquer
-   * um; sem
-   * {@code definitionId}, é a exceção de erro sem definição, que também pode
+   * Um erro, uma escalação ou um sinal que a borda ou a espera captura;
+   * {@code code} é o código ou, no sinal, o nome. Sem {@code code}, qualquer
+   * um; sem {@code definitionId}, é a exceção de erro sem definição, que também pode
    * ser acionada à mão; sem {@code key}, a carga não é guardada.
    */
   public record Catch(String definitionId, String code, String key,
@@ -561,6 +587,21 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
       List<ActivityField> payload, List<Mapping> mappings) {
 
     public ThrownEscalation {
+      Objects.requireNonNull(definitionId, "definitionId");
+      Objects.requireNonNull(name, "name");
+      payload = List.copyOf(payload);
+      mappings = List.copyOf(mappings);
+    }
+  }
+
+  /**
+   * Um sinal que o fim ou o evento intermediário difunde: o nome do Signal, os
+   * campos da estrutura dele e a expressão de cada um.
+   */
+  public record ThrownSignal(String definitionId, String name,
+      List<ActivityField> payload, List<Mapping> mappings) {
+
+    public ThrownSignal {
       Objects.requireNonNull(definitionId, "definitionId");
       Objects.requireNonNull(name, "name");
       payload = List.copyOf(payload);

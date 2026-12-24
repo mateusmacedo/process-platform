@@ -86,7 +86,23 @@ class DeclarationsTest {
     assertEquals(Optional.empty(), ItemDeclaration.Kind.fromValue("x"));
     assertEquals(Optional.of(EventDefinition.Type.ERROR),
         EventDefinition.Type.fromValue("error"));
-    assertEquals(Optional.empty(), EventDefinition.Type.fromValue("signal"));
+    assertEquals(Optional.of(EventDefinition.Type.SIGNAL),
+        EventDefinition.Type.fromValue("signal"));
+    assertEquals(Optional.empty(), EventDefinition.Type.fromValue("timer"));
+  }
+
+  @Test
+  void findsTheSignalOfADefinition() {
+    Declarations declarations = SignalGraphs.declarations();
+    EventDefinition named = EventDefinition.SignalDefinition.of("d",
+        "parada");
+    EventDefinition any = EventDefinition.SignalDefinition.of("d", null);
+
+    assertEquals(SignalGraphs.STOP,
+        declarations.signalOf(named).orElseThrow().name());
+    assertEquals(Optional.empty(), declarations.signalOf(any));
+    assertEquals(Optional.empty(), declarations.errorOf(named));
+    assertFalse(declarations.isEmpty());
   }
 
   @Test

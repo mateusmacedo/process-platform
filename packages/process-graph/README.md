@@ -45,6 +45,16 @@ A Escalation do BPMN 2.0 entra na mesma semântica: sinaliza uma situação sem 
 - **Sem captura**: fica registrada (`EscalationUnresolved`) e o caminho segue. Na execução filha, sai `EscalationPropagated` no momento do lançamento, e quem executa a entrega à etapa que chamou com `RunEvent.ChildEscalated`.
 - A borda com definição de escalação não se aciona à mão: a recusa é `thrown-only`.
 
+## Sinais (semântica 4)
+
+O Signal do BPMN 2.0 é difundido pelo nome, sem alvo: recebe quem estiver escutando no momento, e sem ouvinte ele é descartado.
+
+- **Declarações**: `SignalDeclaration` (nome e `structureRef`) e `EventDefinition.SignalDefinition`; sem `signalRef`, a captura pega qualquer sinal.
+- **Nós**: o Fim e o "Lançar evento" lançam; a espera por evento e a borda com gatilho `error` capturam, a borda interrompendo ou não.
+- **Entrega na execução**: `SignalThrown` leva o nome e a carga, e o interpretador entrega às capturas da própria execução depois das chegadas que já estavam a caminho. Quem executa a versão entrega o sinal às **outras** execuções e ao que vem de fora com `RunEvent.SignalReceived`, por ativação.
+- **Inscrições**: `RunSubscriptions.of` diz o que a execução escuta num estado, e `SubscriptionOpened` e `SubscriptionClosed` dizem o que mudou em cada passo. No "para cada", as bordas escutam uma vez, pela ficha do item aberto mais antigo.
+- **Ordem**: primeiro as bordas que não interrompem, depois as que interrompem, da atividade de fora para a de dentro e, na mesma, a do nome antes da de qualquer sinal, e por fim as esperas.
+
 ## Uso
 
 No `build.gradle` do projeto que usa a lib:

@@ -40,9 +40,11 @@ final class RunSettle {
 
   /** Um passo automático; {@code false} quando não há mais nada a mover. */
   private static boolean advanceOnce(RunFlow flow) {
-    RunPlace place = flow.nextArrival();
-    if (place != null) {
-      arrive(flow, place);
+    if (flow.hasPending()) {
+      RunPlace place = flow.nextArrival();
+      if (place != null) {
+        arrive(flow, place);
+      }
       return true;
     }
     FinishedScope scope = finishedScope(flow);
@@ -65,6 +67,7 @@ final class RunSettle {
   private static void arrive(RunFlow flow, RunPlace place) {
     RunStep step = place.step();
     flow.reachMilestone(place);
+    RunSignalEvents.throwAt(flow, place);
     boolean interrupted = !step.escalations().isEmpty() && RunEscalations
         .throwAt(flow, place, !step.thrown().isEmpty());
     if (!step.thrown().isEmpty()) {

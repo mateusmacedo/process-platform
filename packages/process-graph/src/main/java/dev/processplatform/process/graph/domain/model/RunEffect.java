@@ -24,7 +24,8 @@ public sealed interface RunEffect {
     PERSON,
     ACTIVITY,
     DEADLINE,
-    MESSAGE
+    MESSAGE,
+    SIGNAL
   }
 
   /** A execução começou no Início do processo principal. */
@@ -160,6 +161,41 @@ public sealed interface RunEffect {
     public EscalationPropagated {
       values = ordered(values);
     }
+  }
+
+  /**
+   * O fim ou o evento intermediário difundiu um sinal. As capturas da própria
+   * execução já o recebem no passo; quem executa a versão o entrega às outras
+   * execuções inscritas.
+   */
+  record SignalThrown(String step, String name, String signalName,
+      Map<String, Object> values) implements RunEffect {
+
+    public SignalThrown {
+      values = ordered(values);
+    }
+  }
+
+  /** A borda da atividade capturou o sinal. */
+  record SignalCaught(String step, String name, String exception,
+      String exceptionName, String signalName, boolean interrupting)
+      implements
+        RunEffect {
+  }
+
+  /**
+   * A ativação passou a escutar o sinal; {@code signalName} é {@code null} na
+   * captura de qualquer sinal.
+   */
+  record SubscriptionOpened(String step, String token, String signalName)
+      implements
+        RunEffect {
+  }
+
+  /** A ativação deixou de escutar o sinal. */
+  record SubscriptionClosed(String step, String token, String signalName)
+      implements
+        RunEffect {
   }
 
   /** A execução entrou no canvas do subprocesso, com as entradas. */
