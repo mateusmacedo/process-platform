@@ -1,0 +1,9 @@
+heavy-run: slot acquired (MemoryMax=4G CPUQuota=300%, 11722MB available)
+apps/frontend/backoffice/src/app/(painel)/processos/tarefas/task-table.tsx(261,48): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/app/(painel)/quadro/task-facts.tsx(27,50): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/shared/process/reassign-dialog.tsx(30,57): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/shared/process/task-handling.ts(34,15): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/shared/process/task-handling.ts(41,23): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/shared/process/task-handling.ts(56,12): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/shared/process/task-handling.ts(59,12): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/shared/process/use-task-commands.ts(60,39): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'TaskAssignment'.

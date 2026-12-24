@@ -1,0 +1,79 @@
+Pedido ao agente "tela-de-tarefas-2" (fatia 9.2, issue #228), em 24/12/2026, 19:53.
+
+OBJETIVO
+Terminar a tela de tarefas e o e2e da fatia 9.2 da parte 9 da entrega 13 ("Diretório do espaço e vários donos potenciais na tarefa"). Quem distribui indica para uma tarefa um ou vários candidatos (pessoa, papel, grupo, cargo, unidade ou qualquer membro); qualquer candidato assume; e o painel deixa de repetir a regra de quem responde pela tarefa, porque passa a ler o campo `eligible` que o serviço `task` devolve. O agente anterior desta parte foi interrompido às 18:50, sem retorno. Este pedido substitui o dele (função `taskScreenPrompt` de `plans/backend/13-levantamento/pedidos/friday-228-implementacao-fatia-9-2.txt`), que fica só como contexto: a lista de arquivos que vale é a deste pedido.
+
+ONDE VOCÊ TRABALHA
+Na worktree em que a sessão está: a raiz dela é o diretório atual, e todos os caminhos deste pedido partem dela. Outra sessão (jarvis) trabalha ao mesmo tempo em outra worktree: não leia nem toque em nada fora desta.
+
+LEIA ANTES, por faixas
+1. Desenho: `plans/backend/13-partes/09-recursos-e-interacao-humana.md`: o resumo, as siglas de caminho, a seção "9.2", as decisões D07, D08, D24, D25, D37 e D38 e as que a seção citar, e a seção 4 no que toca o painel e o e2e, inclusive a 4.11 (observabilidade). Valem as opções RECOMENDADAS de cada decisão, inclusive as marcadas "precisa da resposta do mantenedor".
+2. Contrato do serviço de tarefas: `tmp/friday-13/pacote-228/retorno-9-2-task.md` (seções "Contrato final" e "Necessário fora da minha lista") e `apps/backend/task/openapi/openapi.yaml`. Em caso de diferença, vale o `openapi.yaml`.
+3. Diretório no painel e no e2e: `tmp/friday-13/pacote-228/retorno-9-2-diretorio-tela.md` (seções "Contrato do que o painel expõe" e "Mudanças necessárias fora da minha lista") e `apps/backend/access/openapi/openapi.yaml`.
+4. Convenções: o `AGENTS.md` da raiz, de `apps/frontend`, do `backoffice` e do `backoffice-e2e`; as rules `typescript`, `testing-conventions`, `file-size-limits` e `file-organization` (em `.agents/rules/`); as skills `skill-react-best-practices`, `skill-react-component-structure` e `skill-clean-code`, no que se aplicarem; e o guia `docs/guides/observabilidade-de-recurso-novo.md`: o "Checklist por tipo de mudança" e as seções "Tela ou ação nova no painel" e "Erro novo".
+
+O QUE JÁ ESTÁ ESCRITO NESTA WORKTREE (não refaça; confira e complete)
+- Backend (`apps/backend/access`, `apps/backend/task`, `packages/task-persistence`), BFF, tela e e2e do diretório: prontos, por outros agentes.
+- A camada `apps/frontend/backoffice/src/shared/api/task-*`, escrita pelo agente interrompido: `task-contract.ts`, `task-contract-readers.ts`, `task-candidates-contract.ts` e `task-candidates-contract.spec.ts` (novos), `task-api.ts`, `task-api.spec.ts`, `task-api-fake.ts`, `task-api-fake.spec.ts`, `task-api-fake-rules.ts` e `task-errors.ts`. O código dela compila. Os testes dela não foram rodados nem lidos por ninguém, e o trabalho pode ter parado no meio de um arquivo. Confira cada um contra o contrato, campo a campo (`candidates`, `eligible`, o pedido `{"candidates":[...]}`, `anyone` sozinho e sem `id`, os fatos `task.assigned.v1` e `task.inherited.v1` novos e os gravados antes com `assignee`, o `assignee_not_member` com `fields`), e complete o que faltar, inclusive os testes.
+- No e2e, o diretório: `board.defineGroup({ kind, id, name, members })`, `board.groups` e `board.groupsOf(personId)`, em `support/board-service/world.ts`; o `GET /access/workspaces/{id}` do `board` simulado já traz `groups` no espaço e em cada membro.
+
+O QUE O COMPILADOR ACUSA HOJE (rodado pela sessão entre 19:46 e 19:49; você não roda)
+- Código (`tsc --noEmit -p apps/frontend/backoffice/tsconfig.json`), 8 erros, todos "Property 'assignee' does not exist": `app/(painel)/processos/tarefas/task-table.tsx:261`; `app/(painel)/quadro/task-facts.tsx:27`; `shared/process/reassign-dialog.tsx:30`; `shared/process/task-handling.ts:34`, `:41`, `:56` e `:59`; `shared/process/use-task-commands.ts:60` (`assignee` em `TaskAssignment`).
+- Testes (`tsconfig.spec.json`), pela mesma causa: `processos/tarefas/task-inbox-actions.spec.tsx:110`, `:116`, `:224` e `:272`; `quadro/details/process-section-tasks.spec.tsx:344`; `quadro/details/step-task-offers.spec.ts:31`; `quadro/pending-steps-view.spec.tsx:185`, `:217`, `:223`, `:251` e `:278`; `shared/process/task-handling.spec.ts` (9 pontos).
+- Pelo diretório: `processos/properties/assignee-field.spec.tsx:27` e `:28` (faltam `status`, `groups` e `attributes` nos membros de exemplo, e `groups` no espaço).
+- Os outros erros de tipo que os testes do painel têm (em `administracao/`, `perfil/`, `form-builder/`, `viewer/`, `automacoes/`, `bindings/`, `shared/hooks/` e `file-download-button.spec.tsx`, além de `step-task-offers.spec.ts:10`, que pede `updateBoard`) não são desta fatia: não mexa neles.
+O compilador não vê tudo: o que lê o responsável por outro caminho (texto de tela, histórico, o e2e, que fala o formato do contrato) só aparece com busca. Procure por `assignee`, `candidates`, `eligible`, `task-handling`, `not_eligible`, `not_assignee` e `task.assigned` no painel e no e2e.
+
+SUA PARTE
+1. Minhas tarefas (`processos/tarefas/**`): a janela de reatribuir escolhe um ou vários candidatos (qualquer membro, pessoas, papéis, grupos, cargos e unidades), lendo os agrupamentos do espaço; a coluna do responsável mostra os candidatos, com o nome de cada pessoa, papel e agrupamento; as ações de assumir e de decidir seguem o campo `eligible` do `task` (D24). A regra repetida em `shared/process/task-handling.ts` sai, com os testes ajustados e a explicação no retorno. O que o `eligible` não diz (tarefa livre, prazo, pausa, permissão `tasks:complete`) a tela continua conferindo.
+2. O espaço lido pela tela (`shared/process/workspace-directory.tsx`): `groups` em `DirectoryDetails` e em `WorkspaceDirectory`, para o seletor de candidatos e para o nome do agrupamento na coluna.
+3. Histórico da tarefa (`shared/process/task-activity-text.ts`): o texto de `task.assigned.v1` e de `task.inherited.v1` com vários candidatos, e o dos fatos gravados antes, com `assignee`.
+4. Texto das recusas (`shared/api/task-errors.ts`): `not_eligible` e `not_assignee` valem também para grupo, cargo e unidade; `assignee_not_member` diz quem não participa do espaço (`error.fields`, um item por pessoa). Nenhuma recusa em silêncio.
+5. Onde mais o painel lê o responsável de uma tarefa ou a elegibilidade: `quadro/task-facts.tsx`, `quadro/details/use-step-tasks.ts`, `step-task-offers.ts`, `delegated-step-section.tsx`, `process-section.tsx`, `process-steps.tsx`, `quadro/pending-steps-table.tsx` e `pending-steps-view.tsx`, e em `shared/process/` o `task-decision-dialog.tsx`, o `use-task-to-decide.ts` e o `use-open-tasks.ts`. Confira com busca e ajuste o que estiver na sua lista; o que estiver fora, descreva.
+6. E2E: o `task` simulado responde o contrato novo (toda tarefa com `candidates` e `eligible`; o pedido `{"candidates":[...]}`; o corpo antigo com `400 invalid_input`; `assignee_not_member` com `fields`; os fatos com a lista de chaves no histórico), conferido contra o OpenAPI do `task`. `process-task-assignment.spec.ts` ganha: a tarefa indicada a um grupo, um candidato do grupo assumindo, quem não é candidato sem a ação, e a reatribuição a vários candidatos pela janela. `process-tasks.spec.ts` e `process-task-history.spec.ts` acompanham o que mudou na tela.
+7. Observabilidade da tela, pelo guia: o que a fatia registra na tela (o texto de cada `code`, o motivo de cada recusa) e o teste de cada um.
+
+O E2E E O ARQUIVO CONGELADO
+- `apps/frontend/backoffice-e2e/src/support/execution/records.ts` é alterado pela outra sessão: NÃO edite. O `TaskRecord` continua com `assignee`.
+- Os candidatos de uma tarefa ficam num registro à parte, no padrão de `support/task-service/task-priorities.ts` (um `WeakMap` por `ExecutionWorld`, com o `NOTE:` que diz por quê). Se a regra de `support/execution/task-rules.ts` precisar ler esse registro, ele pode morar num arquivo NOVO de `support/execution/` com o nome `task-candidates.ts`, para a dependência continuar apontando do `task-service` para o `execution`. Escolha o desenho menor e mais coeso e registre a decisão, com as opções.
+- Você PODE editar, se a regra pedir: `support/execution/task-rules.ts`, `task-claims.ts`, `task-expiry.ts` e `task-opening.ts`, e a função `callerOf` de `support/session-test.ts` (os agrupamentos de quem pede saem de `board.groupsOf(personId)`). A outra sessão não altera esses arquivos (conferido às 19:48 na lista dela).
+- NÃO edite nenhum outro arquivo de `support/execution/`, nem `support/board-service/`, `support/access-service/`, `support/process-service/` e `support/run-service/`. Se algum deles precisar mudar, descreva no retorno, com arquivo, trecho e motivo.
+- Diga no retorno o que muda quando o `records.ts` for liberado (o registro à parte entra no `TaskRecord`).
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS (em `apps/frontend/`)
+- `backoffice/src/app/(painel)/processos/tarefas/**`
+- `backoffice/src/shared/api/task-*.ts`
+- `backoffice/src/shared/process/task-*.ts` e `task-*.tsx`, MENOS `task-kind-text.ts` (a outra sessão o altera)
+- `backoffice/src/shared/process/reassign-dialog.tsx`, `use-reassignment.ts`, `use-task-commands.ts`, `use-task-viewer.ts`, `use-task-activity.ts`, `use-task-decision.ts`, `use-task-to-decide.ts`, `use-open-tasks.ts` e `workspace-directory.tsx`, com os testes de cada um (crie o teste que faltar, ao lado)
+- `backoffice/src/app/(painel)/quadro/**`, só no que lê o responsável da tarefa ou a elegibilidade
+- `backoffice/src/app/(painel)/processos/properties/assignee-field.spec.tsx`, só os dados de exemplo
+- `backoffice-e2e/src/process-task-assignment.spec.ts`, `process-tasks.spec.ts` e `process-task-history.spec.ts`
+- `backoffice-e2e/src/support/task-service/**`
+- `backoffice-e2e/src/support/execution/task-rules.ts`, `task-claims.ts`, `task-expiry.ts`, `task-opening.ts` e o novo `task-candidates.ts`
+- `backoffice-e2e/src/support/session-test.ts`, só a função `callerOf` e o que ela usa
+NÃO edite: `apps/frontend/backoffice/README.md` e `AGENTS.md` e `apps/frontend/backoffice-e2e/AGENTS.md` (escreva no retorno as frases a acrescentar ou trocar, com o lugar); qualquer outro arquivo de `processos/` fora de `tarefas/` e do `assignee-field.spec.tsx`; `shared/process/task-kind-text.ts`, `timeline-text.ts`, `incident-text.ts`, `step-marks.ts` e `error-timeline-text.ts`; `shared/api/process-*`, `run-*` e `access-*`; `administracao/**`; `apps/backend`, `packages/`, `infra/`, `docs/` e `plans/`.
+
+LIMITES (valem do início ao fim)
+- Edite SÓ os arquivos da sua lista. Mudança necessária fora dela: NÃO edite; descreva no retorno, com arquivo, trecho e motivo.
+- NÃO rode validação: nada de gradle, gradlew, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. O ambiente local (Floci) está parado e não pode ser religado. Quem valida é a sessão que orquestra, pela trava da máquina. Escreva o código e os testes até o fim, com cuidado redobrado na leitura (assinaturas, imports, tipos, nomes), porque você não vai compilar. Diga no retorno o que não foi testado.
+- Memória da máquina: NÃO use o Serena (nenhuma ferramenta `mcp__serena__*`, em especial `activate_project`: ela sobe os language servers do monorepo, que ocuparam 5 GB e derrubaram uma sessão hoje). Use Read, Grep, Glob, Edit e Write. Não grave nada grande em `/tmp`.
+- Não faça commit, add, stash, checkout nem push. `git diff`, `git status` e `git log` podem, só nesta worktree.
+- Não crie issue, PR nem comentário no GitHub. Não abra subagentes nem tarefas em segundo plano; termine no seu turno, com o retorno gravado.
+- Leitura de arquivo grande: leia por faixas (`offset` e `limit`). zsh: padrão com `*` ou `?` como argumento vai entre aspas simples.
+
+DEFINIÇÕES DO MANTENEDOR, inegociáveis
+- Nada deduzido, suposto ou pressuposto: confira no código antes de usar (assinatura, nome de campo, convenção). O que não der para conferir vai dito como "não conferido" no retorno.
+- 100% do funcionamento, do painel ao motor: nada conceitual e nada podado. Não entregue versão menor de um item; o que não couber na sua lista de arquivos vai dito no retorno.
+- Recurso operado por pessoa nasce com a tela (rule `frontend-delivery`) e com a observabilidade dele (rule `observability-delivery`).
+- Convenções do repositório à risca, e o código vizinho do mesmo tipo como modelo. O painel fala com os serviços só pelo BFF.
+- Biblioteca ou ferramenta nova NÃO entra: use o que o repositório já tem (CoreUI e os componentes de `shared/ui`); se algo pedir dependência nova, descreva no retorno.
+- Comentários: o padrão é nenhum. Comentário só do porquê, acima da declaração, com `WHY:` ou `NOTE:`, nunca dentro do corpo. Código em inglês; texto de tela, descrição de teste e comentário em português do Brasil, com acentuação correta. Nenhuma menção a ferramenta de geração em código, teste ou documento.
+- Tela: estados carregando, vazio e erro; acessível por teclado; rótulos em português; arquivo com cerca de 300 linhas e função com cerca de 80 no máximo (divida por papel, sem quebra mecânica).
+- Testes: cada camada com os testes dela, ao lado do código, no padrão dos vizinhos; cobertura de linhas e de ramos acima de 90% no código novo. Não altere teste existente só para passar; se um teste existente precisa mudar porque o contrato mudou, mude e explique no retorno. Não apague teste que falha.
+- Dados gravados antes continuam lidos (padrão na leitura), com teste.
+
+DECISÕES
+Toda escolha sua que o desenho não fecha entra no retorno com: questão, opções (o que cada uma ganha e perde), escolhida, por quê e fonte (arquivo e linha). Escolha a opção que segue a convenção existente; diante de lacuna ou contradição de convenção, escolha a recomendada, marque "precisa do mantenedor" e siga.
+
+RETORNO
+Grave o retorno completo em `tmp/friday-13/pacote-228/retorno-9-2-tela-de-tarefas.md`, com: o que foi feito; arquivos alterados e criados, por projeto; o que encontrou na camada `shared/api/task-*` e o que completou nela; decisões; o que a tela registra e a prova de cada item; testes que já existiam e mudaram, e por quê; o que não foi testado; o que não foi conferido; mudanças necessárias fora da sua lista (com as frases para os README e AGENTS); o que muda quando o `records.ts` for liberado; e os comandos de validação que a sessão deve rodar, um por vez. Grave o arquivo de retorno aos poucos (uma primeira versão assim que tiver a lista de arquivos, e a final no fim, com a linha "Situação: FINAL" no topo; antes disso, "Situação: PARCIAL"), para o trabalho não se perder se a sessão cair. Na mensagem final, só um resumo de até 40 linhas, com o caminho do retorno e a lista de arquivos alterados por projeto.

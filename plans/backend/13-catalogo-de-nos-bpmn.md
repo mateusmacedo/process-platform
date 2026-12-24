@@ -128,6 +128,7 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 - [ ] 13.22 Parte 8 (#163): tarefas, em doze fatias (87 pontos, com a observabilidade). Desenho: [13-partes/08-tarefas.md](./13-partes/08-tarefas.md). A dependência medida no desenho: a parte 1; o fecho dos 103 requisitos pede também as partes 2, 6, 9, 10, 13, 14 e 18 (fatia 8.12).
 - [ ] 13.23 Parte 9 (#164): recursos e interação humana, em nove fatias (75 pontos). Desenho: [13-partes/09-recursos-e-interacao-humana.md](./13-partes/09-recursos-e-interacao-humana.md). A dependência medida no desenho: a parte 1; a parte 8 só na fatia 9.9.
   - [x] 9.1 ([#224](https://github.com/mateusmacedo/process-platform/issues/224), 5 pontos): atributos de instância e ciclo de vida da tarefa.
+  - [x] 9.2 ([#228](https://github.com/mateusmacedo/process-platform/issues/228), 13 pontos): diretório do espaço e vários donos potenciais na tarefa.
 - [ ] 13.24 Parte 10 (#165): laço padrão e multi-instância, em doze fatias (107 pontos). Desenho: [13-partes/10-lacos-e-multi-instancia.md](./13-partes/10-lacos-e-multi-instancia.md). A dependência medida no desenho: as partes 1 e 2 (eventos); a parte 8 só na fatia 10.12; a parte 14 fecha 11 requisitos.
 - [ ] 13.25 Parte 11 (#166): subprocessos.
 - [ ] 13.26 Parte 12 (#167): atividade de chamada e tarefas globais.

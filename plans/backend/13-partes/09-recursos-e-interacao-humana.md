@@ -513,7 +513,7 @@ A lista da parte marca um (D01). D02 a D04 são contradições ou lacunas do tex
 
 - **Questão**: O `access` não põe `workspaceId` nem `operationId` no log, e as rotas dele no BFF usam `{id}`, nome que o log não procura (lacuna 4 do mapa). As rotas do diretório nasceriam sem dizer de que espaço são.
 - **Opções**:
-  - A. A 9.2 leva ao `access` o filtro que o `task` tem, lendo `workspaceId` ou, nas rotas antigas, `id`, e escreve as rotas novas do BFF com `{workspaceId}`. Ganha: toda rota do `access` sai com o espaço no log dele. Perde: as rotas antigas do BFF ficam como estão até a correção da base.
+  - A. A 9.2 leva ao `access` o filtro que o `task` tem, lendo `id`, o nome do espaço em todas as rotas do serviço (as do diretório também nasceram com `{id}`: relatório de decisões, 24/12 18:22 e 18:46), e escreve as rotas novas do BFF com `{workspaceId}`. Ganha: toda rota do `access` sai com o espaço no log dele. Perde: as rotas antigas do BFF ficam como estão até a correção da base.
   - B. Esperar uma issue só para as lacunas da base. Ganha: um conserto para todos os serviços. Perde: o recurso novo nasce sem o sinal, o que a rule proíbe.
   - C. Trocar `{id}` por `{workspaceId}` em todas as rotas do `access`. Perde: mexe no contrato inteiro do serviço por causa de rotas novas.
 - **Escolhida**: A (recomendada).
