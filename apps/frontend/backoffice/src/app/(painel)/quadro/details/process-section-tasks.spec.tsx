@@ -7,6 +7,7 @@ import {
   fakeTimelineEntry,
 } from '@/shared/api/run-api-fake';
 import { fakeTask, fakeTaskApi } from '@/shared/api/task-api-fake';
+import { ANY_MEMBER } from '@/shared/api/task-candidates-contract';
 
 import type { BoardCard } from '../model/board';
 import { ProcessSection } from './process-section';
@@ -162,7 +163,7 @@ describe('ProcessSection: a tarefa da etapa', () => {
 
     expect(
       await screen.findByText(
-        'Esta etapa é de outra pessoa ou de um papel que você não tem neste espaço.',
+        'Esta etapa é de outra pessoa, ou de um papel, grupo, cargo ou unidade de que você não faz parte neste espaço.',
       ),
     ).toBeTruthy();
     expect(
@@ -211,7 +212,7 @@ describe('ProcessSection: a tarefa da etapa', () => {
     );
     expect(tasks.assignments[0]).toMatchObject({
       taskId: 'run-1.a-1',
-      assignee: { kind: 'anyone', id: null },
+      candidates: [ANY_MEMBER],
     });
   });
 
@@ -239,7 +240,7 @@ describe('ProcessSection: a tarefa da etapa', () => {
     expect(await screen.findByText('Aguardando decisão')).toBeTruthy();
     expect(
       screen.getByText(
-        'A etapa é de outra pessoa ou de um papel que você não tem: quem responde por ela decide.',
+        'A etapa é de outra pessoa, ou de um papel, grupo, cargo ou unidade de que você não faz parte: quem responde por ela decide.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText('Aguardando sua decisão')).toBeNull();
@@ -276,7 +277,7 @@ describe('ProcessSection: a tarefa da etapa', () => {
 
     expect(
       await screen.findByText(
-        'Esta etapa é de outra pessoa ou de um papel que você não tem neste espaço.',
+        'Esta etapa é de outra pessoa, ou de um papel, grupo, cargo ou unidade de que você não faz parte neste espaço.',
       ),
     ).toBeTruthy();
     expect(
@@ -337,11 +338,11 @@ describe('ProcessSection: a tarefa da etapa', () => {
     ).toHaveLength(2);
   });
 
-  it('com tasks:assign, oferece delegar a etapa de outra pessoa', async () => {
+  it('com tasks:assign, oferece delegar a etapa de outra pessoa, sem dizer que a decisão é sua', async () => {
     renderProcessScreen({
       runs: fakeRunApi([fakeRun()]),
       tasks: fakeTaskApi([
-        fakeTask({ assignee: { kind: 'person', id: 'p-2' } }),
+        fakeTask({ candidates: [{ kind: 'person', id: 'p-2' }] }),
       ]),
       permissions: [...ALL_PROCESS_PERMISSIONS, 'tasks:assign'],
       children: section(),
@@ -353,5 +354,9 @@ describe('ProcessSection: a tarefa da etapa', () => {
     expect(
       screen.getByRole('button', { name: 'Delegar a um cartão filho' }),
     ).toBeTruthy();
+    expect(screen.getByText('Aguardando decisão')).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Decidir a etapa' }),
+    ).toBeNull();
   });
 });

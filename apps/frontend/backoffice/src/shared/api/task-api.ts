@@ -17,10 +17,10 @@ import {
   toFieldCheckVerdict,
 } from './field-check-contract';
 import type { FileDownload, HttpClient } from './http-client';
+import type { TaskCandidate } from './task-candidates-contract';
 import type {
   DecisionAction,
   DecisionReceipt,
-  TaskAssignee,
   TaskData,
   TaskState,
   TaskValue,
@@ -57,9 +57,10 @@ export interface TaskCommand extends OnTask {
   readonly idempotencyKey: string;
 }
 
-/** Reatribuir a tarefa a uma pessoa, a um papel ou a qualquer membro; quem a tinha assumido a solta. */
+/** Trocar os candidatos da tarefa; quem a tinha assumido a solta. */
 export interface TaskAssignment extends TaskCommand {
-  readonly assignee: TaskAssignee;
+  /** A lista inteira, que substitui a que a tarefa tinha: de 1 a 20 candidatos, ou qualquer membro sozinho. */
+  readonly candidates: readonly TaskCandidate[];
 }
 
 /** Alterar a prioridade da tarefa, de 0, a mais alta, a 10, a mais baixa. */
@@ -177,12 +178,13 @@ function activityPath(listing: TaskActivityListing): string {
   return withQuery({ path: `${taskPath(listing)}/activity`, query });
 }
 
-/** O responsável no corpo da reatribuição: sem `id` em qualquer membro. */
-function assignmentBody(assignee: TaskAssignee): object {
-  if (assignee.kind === 'anyone' || assignee.id === null) {
-    return { kind: 'anyone' };
-  }
-  return { kind: assignee.kind, id: assignee.id };
+/** Os candidatos no corpo da reatribuição: sem `id` em qualquer membro. */
+function assignmentBody({ candidates }: TaskAssignment): object {
+  return {
+    candidates: candidates.map(({ kind, id }) =>
+      id === null ? { kind } : { kind, id },
+    ),
+  };
 }
 
 function decisionBody(decision: TaskDecision): object {
@@ -290,7 +292,7 @@ export function createTaskApi(client: HttpClient): TaskApi {
         request: {
           method: 'POST',
           path: `${taskPath(assignment)}/assignments`,
-          body: assignmentBody(assignment.assignee),
+          body: assignmentBody(assignment),
           idempotencyKey: assignment.idempotencyKey,
         },
         read: toTask,

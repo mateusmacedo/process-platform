@@ -3,23 +3,26 @@ import { useState } from 'react';
 import type { ApiResult } from '@/shared/api/api-result';
 import { usePanelApi } from '@/shared/api/panel-api-context';
 import type { TaskApi } from '@/shared/api/task-api';
-import type { TaskAssignee, TaskData } from '@/shared/api/task-contract';
-import { taskErrorMessage } from '@/shared/api/task-errors';
+import type { TaskCandidate } from '@/shared/api/task-candidates-contract';
+import type { TaskData } from '@/shared/api/task-contract';
+import { refusedPeopleOf, taskErrorMessage } from '@/shared/api/task-errors';
 
-/** O pedido sobre a tarefa: assumir, devolver ou reatribuir a outro responsável. */
+/** O pedido sobre a tarefa: assumir, devolver ou reatribuir a outros candidatos. */
 export type TaskCommandRequest =
   | { readonly kind: 'claim'; readonly task: TaskData }
   | { readonly kind: 'release'; readonly task: TaskData }
   | {
       readonly kind: 'assign';
       readonly task: TaskData;
-      readonly assignee: TaskAssignee;
+      readonly candidates: readonly TaskCandidate[];
     };
 
 /** O que a tela mostra depois do pedido: o aviso de que deu certo ou o motivo da recusa, já com o nome da etapa. */
 export interface TaskCommandOutcome {
   readonly ok: boolean;
   readonly message: string;
+  /** O id de cada pessoa indicada que não participa do espaço; vazio fora da reatribuição recusada por isso. */
+  readonly refusedPeople: readonly string[];
 }
 
 export interface TaskCommands {
@@ -57,7 +60,7 @@ function send({
   if (request.kind === 'release') {
     return api.releaseTask(command);
   }
-  return api.assignTask({ ...command, assignee: request.assignee });
+  return api.assignTask({ ...command, candidates: request.candidates });
 }
 
 /** Assumir, devolver e reatribuir as tarefas do workspace pelo `task`, um pedido por vez. */
@@ -71,9 +74,14 @@ export function useTaskCommands(workspaceId: string): TaskCommands {
     setBusyTaskId(null);
     const step = request.task.stepName;
     if (result.ok) {
-      return { ok: true, message: `${step}: ${DONE_TEXT[request.kind]}` };
+      const message = `${step}: ${DONE_TEXT[request.kind]}`;
+      return { ok: true, message, refusedPeople: [] };
     }
-    return { ok: false, message: `${step}: ${taskErrorMessage(result.error)}` };
+    return {
+      ok: false,
+      message: `${step}: ${taskErrorMessage(result.error)}`,
+      refusedPeople: refusedPeopleOf(result.error),
+    };
   }
 
   return { busyTaskId, run };

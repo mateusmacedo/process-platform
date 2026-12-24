@@ -1,4 +1,6 @@
+import type { GroupReference } from './access-contract';
 import { type ApiFailure, failed, kindOfStatus } from './api-result';
+import type { ProblemField } from './problem';
 import type {
   TaskAssignment,
   TaskDecision,
@@ -6,6 +8,7 @@ import type {
   TasksListing,
 } from './task-api';
 import type { TaskActivityState } from './task-attributes-contract';
+import type { TaskCandidate } from './task-candidates-contract';
 import type {
   DecisionReceipt,
   TaskData,
@@ -18,12 +21,15 @@ export const FAKE_DECIDED_AT = '2026-12-10T12:00:00.000Z';
 export const FAKE_CLAIMED_AT = '2026-12-10T11:00:00.000Z';
 
 /**
- * Quem chama o falso, como o `task` o vê: a pessoa, os papéis dela no workspace e se ela distribui as tarefas
- * (`tasks:assign`). O padrão é a pessoa do painel de teste, sem papéis, que distribui as tarefas e por isso vê todas.
+ * Quem chama o falso, como o `task` o vê: a pessoa, os papéis e os agrupamentos dela no workspace e se ela distribui as
+ * tarefas (`tasks:assign`). O padrão é a pessoa do painel de teste, sem papéis nem agrupamentos, que distribui as
+ * tarefas e por isso vê todas.
  */
 export interface FakeCaller {
   readonly personId: string;
   readonly roles: readonly string[];
+  /** Os grupos, os cargos e as unidades em que a pessoa está; sem a lista, nenhum. */
+  readonly groups?: readonly GroupReference[];
   readonly assigns: boolean;
 }
 
@@ -48,15 +54,17 @@ export interface TaskRefusalParams {
   readonly code: string;
   /** O motivo que o serviço escreveu; sem ele, o próprio `code`. */
   readonly title?: string;
+  /** O que o serviço recusou, item a item, quando ele o lista. */
+  readonly fields?: readonly ProblemField[];
 }
 
 /** Uma recusa do `task` com o `code` e o status dados. */
 export function taskRefusal(params: TaskRefusalParams): ApiFailure {
-  const { status, code, title = code } = params;
+  const { status, code, title = code, fields } = params;
   return failed({
     kind: kindOfStatus(status),
     status,
-    problem: { type: code, title, status },
+    problem: { type: code, title, status, fields },
   });
 }
 
@@ -67,16 +75,35 @@ export interface CallerParams {
   readonly caller: FakeCaller;
 }
 
-/** A regra do `task`: responde pela tarefa a pessoa dela, quem tem o papel dela ou qualquer membro, sem responsável. */
-export function isEligible({ task, caller }: CallerParams): boolean {
-  const { kind, id } = task.assignee;
+interface CandidateParams {
+  readonly candidate: TaskCandidate;
+  readonly caller: FakeCaller;
+}
+
+/** Quem chama é a pessoa indicada, tem o papel, está no agrupamento, ou a tarefa é de qualquer membro. */
+function admits({ candidate, caller }: CandidateParams): boolean {
+  const { kind, id } = candidate;
+  if (kind === 'anyone') {
+    return true;
+  }
   if (kind === 'person') {
     return id === caller.personId;
   }
   if (kind === 'role') {
     return id !== null && caller.roles.includes(id);
   }
-  return true;
+  const groups = caller.groups ?? [];
+  return groups.some((group) => group.kind === kind && group.id === id);
+}
+
+/** A regra do `task`: responde pela tarefa quem é um dos candidatos dela. */
+export function isEligible({ task, caller }: CallerParams): boolean {
+  return task.candidates.some((candidate) => admits({ candidate, caller }));
+}
+
+/** A tarefa como o `task` a devolve a quem chama, com a conta de quem responde por ela. */
+export function seenBy(params: CallerParams): TaskData {
+  return { ...params.task, eligible: isEligible(params) };
 }
 
 /** Vê a tarefa quem responde por ela ou quem distribui as tarefas. */
@@ -265,21 +292,38 @@ interface AssignParams extends RuleParams {
   readonly assignment: TaskAssignment;
 }
 
-/** Reatribui a tarefa que não terminou e solta quem a tinha assumido; a pessoa precisa participar do workspace. */
+/** O que o `task` diz de cada pessoa indicada que não participa do workspace, pelo id dela. */
+function outsidersOf({ assignment, context }: AssignParams): ProblemField[] {
+  const { members } = context;
+  const outsiders: ProblemField[] = [];
+  if (members === undefined) {
+    return outsiders;
+  }
+  for (const { kind, id } of assignment.candidates) {
+    if (kind === 'person' && id !== null && !members.includes(id)) {
+      outsiders.push({ name: id, message: 'Não participa deste espaço.' });
+    }
+  }
+  return outsiders;
+}
+
+/** Troca os candidatos da tarefa que não terminou e a solta; toda pessoa indicada precisa participar do workspace. */
 export function assigned(params: AssignParams): TaskChange<TaskData> {
   const { task, context, assignment } = params;
   if (FINAL_STATES.has(task.state)) {
     return endedRefusal(task.state);
   }
-  const { assignee } = assignment;
-  const outsider =
-    assignee.kind === 'person' &&
-    context.members !== undefined &&
-    !context.members.includes(assignee.id ?? '');
-  if (outsider) {
-    return taskRefusal({ status: 422, code: 'assignee_not_member' });
+  const fields = outsidersOf(params);
+  if (fields.length > 0) {
+    return taskRefusal({ status: 422, code: 'assignee_not_member', fields });
   }
-  const next: TaskData = { ...task, assignee, claim: null, actualOwner: null };
+  const reassigned: TaskData = {
+    ...task,
+    candidates: assignment.candidates,
+    claim: null,
+    actualOwner: null,
+  };
+  const next = seenBy({ task: reassigned, caller: context.caller });
   return changed({ task: next, response: next });
 }
 
@@ -287,7 +331,7 @@ interface PrioritizeParams extends RuleParams {
   readonly prioritization: TaskPrioritization;
 }
 
-/** Altera a prioridade da tarefa que não terminou, sem mexer no responsável nem em quem a assumiu. */
+/** Altera a prioridade da tarefa que não terminou, sem mexer nos candidatos nem em quem a assumiu. */
 export function prioritized(params: PrioritizeParams): TaskChange<TaskData> {
   const { task, prioritization } = params;
   if (FINAL_STATES.has(task.state)) {

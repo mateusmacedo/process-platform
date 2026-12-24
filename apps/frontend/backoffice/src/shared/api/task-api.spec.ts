@@ -1,7 +1,8 @@
 import { failed } from './api-result';
 import { apiResponse, clientAnswering } from './api-test-kit';
 import { createTaskApi } from './task-api';
-import { taskErrorMessage } from './task-errors';
+import { ANY_MEMBER } from './task-candidates-contract';
+import { refusedPeopleOf, taskErrorMessage } from './task-errors';
 
 const TASK_BODY = {
   taskId: 'run-1.a-1',
@@ -30,6 +31,8 @@ const TASK_BODY = {
   initialValues: { 'f-2': '1000' },
   decision: null,
   openedAt: '2026-12-10T09:30:00Z',
+  candidates: [{ kind: 'anyone', id: null }],
+  eligible: true,
   priority: 5,
   activityState: 'active',
   actualOwner: null,
@@ -374,13 +377,18 @@ describe('createTaskApi: caixa, posse e responsável', () => {
     expect(lastSent().url).toBe('/panel-api/v1/workspaces/w-1/me/tasks');
   });
 
-  it('lê o responsável, quem assumiu, o prazo e o estado vencido da tarefa', async () => {
+  it('lê os candidatos, se quem pede responde, quem assumiu, o prazo e o estado vencido da tarefa', async () => {
+    const candidates = [
+      { kind: 'group', id: 'g-1' },
+      { kind: 'person', id: 'p-1' },
+    ];
     const { client } = clientAnswering(() =>
       apiResponse({
         body: {
           ...TASK_BODY,
           state: 'expired',
-          assignee: { kind: 'role', id: 'r-1' },
+          candidates,
+          eligible: false,
           claim: { personId: 'p-1', claimedAt: '2026-12-10T10:00:00Z' },
           dueAt: '2026-12-12T09:30:00Z',
         },
@@ -396,19 +404,19 @@ describe('createTaskApi: caixa, posse e responsável', () => {
       ok: true,
       value: {
         state: 'expired',
-        assignee: { kind: 'role', id: 'r-1' },
+        candidates,
+        eligible: false,
         claim: { personId: 'p-1', claimedAt: '2026-12-10T10:00:00Z' },
         dueAt: '2026-12-12T09:30:00Z',
       },
     });
   });
 
-  it('lê como qualquer membro, livre e sem prazo a tarefa sem esses campos ou fora do formato', async () => {
+  it('lê como livre e sem prazo a tarefa sem esses campos ou com eles fora do formato', async () => {
     const bodies = [
       TASK_BODY,
-      { ...TASK_BODY, assignee: { kind: 'person' }, claim: { claimedAt: 'x' } },
-      { ...TASK_BODY, assignee: { kind: 'group', id: 'g' }, dueAt: '' },
-      { ...TASK_BODY, assignee: 'r-1', claim: { personId: 'p-1' } },
+      { ...TASK_BODY, claim: { claimedAt: 'x' }, dueAt: '' },
+      { ...TASK_BODY, claim: { personId: 'p-1' } },
     ];
     const { client } = clientAnswering(() =>
       apiResponse({ body: { items: bodies, nextCursor: null } }),
@@ -421,17 +429,27 @@ describe('createTaskApi: caixa, posse e responsável', () => {
     if (!result.ok) {
       throw new Error('a página não foi lida');
     }
-    const [plain, personless, unknown, loose] = result.value.items;
-    expect(plain).toMatchObject({
-      assignee: { kind: 'anyone', id: null },
-      claim: null,
-      dueAt: null,
+    const [plain, personless, undated] = result.value.items;
+    expect(plain).toMatchObject({ claim: null, dueAt: null });
+    expect(personless).toMatchObject({ claim: null, dueAt: null });
+    expect(undated?.claim).toEqual({ personId: 'p-1', claimedAt: '' });
+  });
+
+  it.each([
+    ['sem candidatos', { candidates: undefined }],
+    ['com um candidato fora do contrato', { candidates: [{ kind: 'team' }] }],
+    ['sem dizer se quem pede responde por ela', { eligible: undefined }],
+  ])('recusa como inesperada a tarefa %s', async (_name, missing) => {
+    const { client } = clientAnswering(() =>
+      apiResponse({ body: { ...TASK_BODY, ...missing } }),
+    );
+
+    const result = await createTaskApi(client).viewTask({
+      workspaceId: 'w-1',
+      taskId: 'run-1.a-1',
     });
-    expect(personless?.assignee).toEqual({ kind: 'anyone', id: null });
-    expect(personless?.claim).toBeNull();
-    expect(unknown?.assignee).toEqual({ kind: 'anyone', id: null });
-    expect(unknown?.dueAt).toBeNull();
-    expect(loose?.claim).toEqual({ personId: 'p-1', claimedAt: '' });
+
+    expect(result).toMatchObject({ ok: false, error: { kind: 'unexpected' } });
   });
 
   it('assume e devolve com a chave da intenção e lê a tarefa da resposta', async () => {
@@ -467,7 +485,7 @@ describe('createTaskApi: caixa, posse e responsável', () => {
     expect(released.ok).toBe(true);
   });
 
-  it('reatribui a uma pessoa, a um papel e a qualquer membro, sem id em qualquer membro', async () => {
+  it('reatribui com a lista inteira de candidatos, sem id em qualquer membro', async () => {
     const { client, lastSent } = clientAnswering(() =>
       apiResponse({ body: TASK_BODY }),
     );
@@ -478,21 +496,29 @@ describe('createTaskApi: caixa, posse e responsável', () => {
       idempotencyKey: 'key-1',
     };
 
-    await api.assignTask({ ...base, assignee: { kind: 'person', id: 'p-2' } });
-    const person = lastSent();
-    await api.assignTask({ ...base, assignee: { kind: 'role', id: 'r-1' } });
-    const role = lastSent();
-    await api.assignTask({ ...base, assignee: { kind: 'anyone', id: null } });
+    await api.assignTask({
+      ...base,
+      candidates: [
+        { kind: 'person', id: 'p-2' },
+        { kind: 'unit', id: 'u-1' },
+      ],
+    });
+    const several = lastSent();
+    await api.assignTask({ ...base, candidates: [ANY_MEMBER] });
     const anyone = lastSent();
 
-    expect(person).toMatchObject({
+    expect(several).toMatchObject({
       method: 'POST',
       url: '/panel-api/v1/workspaces/w-1/tasks/run-1.a-1/assignments',
-      body: { kind: 'person', id: 'p-2' },
     });
-    expect(person.headers['idempotency-key']).toBe('key-1');
-    expect(role.body).toEqual({ kind: 'role', id: 'r-1' });
-    expect(anyone.body).toEqual({ kind: 'anyone' });
+    expect(several.headers['idempotency-key']).toBe('key-1');
+    expect(several.body).toEqual({
+      candidates: [
+        { kind: 'person', id: 'p-2' },
+        { kind: 'unit', id: 'u-1' },
+      ],
+    });
+    expect(anyone.body).toEqual({ candidates: [{ kind: 'anyone' }] });
   });
 });
 
@@ -659,9 +685,11 @@ describe('taskErrorMessage', () => {
     }
 
     expect(messageOf('not_eligible', 403)).toBe(
-      'Esta tarefa é de outra pessoa ou de um papel que você não tem neste espaço.',
+      'Esta tarefa é de outra pessoa, ou de um papel, grupo, cargo ou unidade de que você não faz parte neste espaço.',
     );
-    expect(messageOf('not_assignee', 403)).toContain('outra pessoa');
+    expect(messageOf('not_assignee', 403)).toBe(
+      'Esta tarefa está com outra pessoa, ou é de um papel, grupo, cargo ou unidade de que você não faz parte. Atualize a lista para ver quem responde por ela.',
+    );
     expect(messageOf('task_already_claimed', 409)).toBe(
       'Outra pessoa assumiu esta tarefa antes. Atualize a lista para ver quem está com ela.',
     );
@@ -670,8 +698,40 @@ describe('taskErrorMessage', () => {
     );
     expect(messageOf('task_superseded', 409)).toContain('superada');
     expect(messageOf('assignee_not_member', 422)).toBe(
-      'A pessoa escolhida não participa deste espaço. Escolha outra pessoa ou um papel.',
+      'Uma das pessoas escolhidas não participa mais deste espaço. Tire-a da escolha e tente de novo.',
     );
+  });
+});
+
+describe('refusedPeopleOf', () => {
+  it('dá o id de cada pessoa que o task recusou como candidata', () => {
+    const fields = [{ name: 'p-2', message: 'Não participa.' }];
+    const refused = failed({
+      kind: 'invalid',
+      status: 422,
+      problem: { type: 'assignee_not_member', title: 'x', status: 422, fields },
+    }).error;
+    const unnamed = failed({
+      kind: 'invalid',
+      status: 422,
+      problem: { type: 'assignee_not_member', title: 'x', status: 422 },
+    }).error;
+
+    expect(refusedPeopleOf(refused)).toEqual(['p-2']);
+    expect(refusedPeopleOf(unnamed)).toEqual([]);
+  });
+
+  it('não aponta ninguém nos outros erros, nem na falha sem resposta', () => {
+    const fields = [{ name: 'f-1', message: 'Preencha.' }];
+    const invalid = failed({
+      kind: 'invalid',
+      status: 400,
+      problem: { type: 'invalid_input', title: 'x', status: 400, fields },
+    }).error;
+    const offline = failed({ kind: 'network' }).error;
+
+    expect(refusedPeopleOf(invalid)).toEqual([]);
+    expect(refusedPeopleOf(offline)).toEqual([]);
   });
 });
 

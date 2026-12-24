@@ -43,6 +43,47 @@ describe('taskActivityText', () => {
   });
 
   it.each([
+    [['GROUP#g-1', 'PERSON#p-1', 'ROLE#r-1'], '3 candidatos'],
+    [['UNIT#g-3'], '1 candidato'],
+    [['ANYONE'], 'qualquer membro'],
+  ])('diz para quantos candidatos a tarefa ficou (%s)', (candidates, text) => {
+    const assigned = entryOf('task.assigned.v1');
+    const inherited = entryOf('task.inherited.v1');
+
+    expect(taskActivityText({ ...assigned, body: { candidates } })).toBe(
+      `Responsável definido: ${text}`,
+    );
+    expect(
+      taskActivityText({ ...inherited, body: { candidates, priority: 1 } }),
+    ).toBe(
+      `Tarefa herdada da execução migrada, com prioridade 1, para ${text}`,
+    );
+  });
+
+  it('lê o registro gravado quando a tarefa tinha um responsável só', () => {
+    const assigned = entryOf('task.assigned.v1');
+    const inherited = entryOf('task.inherited.v1');
+
+    expect(
+      taskActivityText({ ...assigned, body: { assignee: 'ROLE#r-1' } }),
+    ).toBe('Responsável definido: 1 candidato');
+    expect(
+      taskActivityText({ ...assigned, body: { assignee: 'ANYONE' } }),
+    ).toBe('Responsável definido: qualquer membro');
+    expect(
+      taskActivityText({ ...inherited, body: { assignee: 'PERSON#p-1' } }),
+    ).toBe('Tarefa herdada da execução migrada, para 1 candidato');
+  });
+
+  it('não fala de candidato no registro de outro tipo', () => {
+    const claimed = entryOf('task.claimed.v1');
+
+    expect(
+      taskActivityText({ ...claimed, body: { candidates: ['ROLE#r-1'] } }),
+    ).toBe('Tarefa assumida');
+  });
+
+  it.each([
     ['task.opened.v1', 'Tarefa aberta'],
     ['task.assigned.v1', 'Responsável definido'],
     ['task.claimed.v1', 'Tarefa assumida'],

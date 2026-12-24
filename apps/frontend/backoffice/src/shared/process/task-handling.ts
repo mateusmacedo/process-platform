@@ -1,5 +1,4 @@
 import type {
-  TaskAssignee,
   TaskClaim,
   TaskData,
   TaskState,
@@ -9,57 +8,12 @@ import { entryName, type WorkspaceDirectory } from './workspace-directory';
 
 /** Quem olha a tarefa, com o que a tela precisa para mostrar só as ações que o `task` aceita. */
 export interface TaskViewer {
-  /** O id da pessoa na sessão; sem ele, a tela não sabe se a tarefa ou a posse dela são da pessoa. */
+  /** O id da pessoa na sessão; sem ele, a tela não sabe se a posse da tarefa é da pessoa. */
   readonly personId?: string;
-  /** Os papéis da pessoa no workspace; `null` enquanto a lista do espaço não foi lida. */
-  readonly roles: readonly string[] | null;
   /** `tasks:complete`: assumir, devolver e decidir. */
   readonly completes: boolean;
-  /** `tasks:assign`: reatribuir, alterar a prioridade e ver as tarefas de outras pessoas e papéis. */
+  /** `tasks:assign`: reatribuir, alterar a prioridade e ver as tarefas pelas quais outros respondem. */
   readonly assigns: boolean;
-}
-
-/** Se a pessoa responde pela tarefa; `unknown` quando o dado para saber ainda falta. */
-export type Eligibility = 'eligible' | 'not-eligible' | 'unknown';
-
-export interface ViewedTaskParams {
-  readonly task: TaskData;
-  readonly viewer: TaskViewer;
-}
-
-function personEligibility({ task, viewer }: ViewedTaskParams): Eligibility {
-  if (viewer.personId === undefined) {
-    return 'unknown';
-  }
-  return task.assignee.id === viewer.personId ? 'eligible' : 'not-eligible';
-}
-
-function roleEligibility({ task, viewer }: ViewedTaskParams): Eligibility {
-  if (viewer.roles === null) {
-    return 'unknown';
-  }
-  const roleId = task.assignee.id;
-  return roleId !== null && viewer.roles.includes(roleId)
-    ? 'eligible'
-    : 'not-eligible';
-}
-
-/**
- * A regra do `task`: responde pela tarefa a pessoa dela, quem tem o papel dela ou qualquer membro, na tarefa sem
- * responsável.
- *
- * WHY: sem `tasks:assign`, o `task` só mostra a tarefa a quem responde por ela; a tarefa que a tela recebeu já é dela,
- * e a lista do espaço não precisa ser lida para saber.
- */
-export function eligibilityOf(params: ViewedTaskParams): Eligibility {
-  const { task, viewer } = params;
-  if (task.assignee.kind === 'anyone' || !viewer.assigns) {
-    return 'eligible';
-  }
-  if (task.assignee.kind === 'person') {
-    return personEligibility(params);
-  }
-  return roleEligibility(params);
 }
 
 /** As ações que a tela oferece; a que o `task` recusaria não aparece. */
@@ -121,23 +75,24 @@ export function isClaimedByViewer({
   );
 }
 
-export interface TaskActionsParams extends ViewedTaskParams {
+export interface TaskActionsParams {
+  readonly task: TaskData;
+  readonly viewer: TaskViewer;
   readonly now: Date;
 }
 
 /**
- * O que a pessoa pode fazer com a tarefa, pelas mesmas conferências do `task`: assumir e decidir pedem
- * `tasks:complete`, a tarefa pendente, no prazo e de quem responde por ela (decidir, também livre ou com a pessoa, e
- * fora da pausa); devolver, a tarefa com a pessoa; reatribuir e alterar a prioridade, `tasks:assign` e a tarefa que
- * não terminou.
+ * O que a pessoa pode fazer com a tarefa: assumir e decidir pedem `tasks:complete`, a tarefa pendente, no prazo e de
+ * quem responde por ela (decidir, também livre ou com a pessoa, e fora da pausa); devolver, a tarefa com a pessoa;
+ * reatribuir e alterar a prioridade, `tasks:assign` e a tarefa que não terminou. Quem responde pela tarefa é o `task`
+ * que diz (`eligible`).
  */
 export function taskActionsOf(params: TaskActionsParams): TaskActions {
   const { task, viewer, now } = params;
   const pending = isPending(task.state);
   const mine = isClaimedByViewer({ claim: task.claim, viewer });
-  const responds = eligibilityOf(params) !== 'not-eligible';
   const canWork =
-    viewer.completes && pending && responds && !isOverdue({ task, now });
+    viewer.completes && pending && task.eligible && !isOverdue({ task, now });
   const decidable = canWork && (task.claim === null || mine);
   const distributable = viewer.assigns && !FINAL_STATES.has(task.state);
   return {
@@ -148,33 +103,6 @@ export function taskActionsOf(params: TaskActionsParams): TaskActions {
     reassign: distributable,
     prioritize: distributable,
   };
-}
-
-export interface AssigneeTextParams {
-  readonly assignee: TaskAssignee;
-  readonly directory: WorkspaceDirectory | null;
-  readonly viewer: TaskViewer;
-}
-
-/** O responsável na tela: "Qualquer membro", "Papel <nome>", o nome da pessoa ou "Você". */
-export function assigneeText(params: AssigneeTextParams): string {
-  const { assignee, directory, viewer } = params;
-  if (assignee.kind === 'anyone' || assignee.id === null) {
-    return 'Qualquer membro';
-  }
-  if (assignee.kind === 'role') {
-    const name = directory
-      ? entryName({ entries: directory.roles, id: assignee.id })
-      : undefined;
-    return name === undefined ? 'Um papel do espaço' : `Papel ${name}`;
-  }
-  if (assignee.id === viewer.personId) {
-    return 'Você';
-  }
-  const name = directory
-    ? entryName({ entries: directory.people, id: assignee.id })
-    : undefined;
-  return name ?? 'Uma pessoa do espaço';
 }
 
 export interface OwnerTextParams {

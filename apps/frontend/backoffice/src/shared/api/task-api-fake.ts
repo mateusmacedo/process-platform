@@ -30,11 +30,13 @@ import {
   prioritized,
   type RuleParams,
   released,
+  seenBy,
   type TaskChange,
   taskRefusal,
 } from './task-api-fake-rules';
 import { DEFAULT_PRIORITY } from './task-attributes-contract';
-import { ANYONE, type TaskData } from './task-contract';
+import { ANY_MEMBER } from './task-candidates-contract';
+import type { TaskData } from './task-contract';
 
 /** Quando as tarefas do falso abriram. */
 export const FAKE_TASK_OPENED_AT = '2026-12-10T09:30:00.000Z';
@@ -53,10 +55,10 @@ export interface FakeTaskOptions {
 
 /**
  * O serviço `task` simulado em memória, com as regras que a tela sente (`task-api-fake-rules.ts`): estado, prazo,
- * responsável, posse e página.
+ * candidatos, posse e página. O `eligible` de cada tarefa sai de quem chama, e não da semente, como no `task`.
  */
 export interface FakeTaskApi extends TaskApi {
-  /** As tarefas guardadas, na ordem em que entraram. */
+  /** As tarefas guardadas, na ordem em que entraram, como quem chama as vê. */
   readonly tasks: () => readonly TaskData[];
   /** As decisões recebidas, como chegaram, na ordem. */
   readonly decisions: readonly TaskDecision[];
@@ -87,8 +89,9 @@ export interface FakeTaskApi extends TaskApi {
 }
 
 /**
- * Uma tarefa aberta de etapa simples, sem responsável, sem prazo, livre e na prioridade padrão, com o que o teste não
- * informar; o estado do ciclo de vida e o dono efetivo saem do estado e da posse, como no `task`.
+ * Uma tarefa aberta de etapa simples, de qualquer membro, sem prazo, livre e na prioridade padrão, pela qual quem a lê
+ * responde, com o que o teste não informar; o estado do ciclo de vida e o dono efetivo saem do estado e da posse, como
+ * no `task`.
  */
 export function fakeTask(overrides: Partial<TaskData> = {}): TaskData {
   const taskId = overrides.taskId ?? 'run-1.a-1';
@@ -112,7 +115,8 @@ export function fakeTask(overrides: Partial<TaskData> = {}): TaskData {
     decision: null,
     openedAt: FAKE_TASK_OPENED_AT,
     rejection: null,
-    assignee: ANYONE,
+    candidates: [ANY_MEMBER],
+    eligible: true,
     claim: null,
     dueAt: null,
     priority: DEFAULT_PRIORITY,
@@ -138,7 +142,7 @@ export function fakeTaskApi(
   options: FakeTaskOptions = {},
 ): FakeTaskApi {
   const { caller = FAKE_CALLER, members, now = () => new Date() } = options;
-  const store: TaskData[] = [...seeds];
+  const store: TaskData[] = seeds.map((task) => seenBy({ task, caller }));
   const failures = new Map<TaskOperation, ApiFailure>();
   const decisions: TaskDecision[] = [];
   const listings: TasksListing[] = [];
@@ -221,7 +225,7 @@ export function fakeTaskApi(
       activities.set(taskId, entries);
     },
     add: (task) => {
-      store.push(task);
+      store.push(seenBy({ task, caller }));
     },
     listTasks: async (listing) => {
       listings.push(listing);

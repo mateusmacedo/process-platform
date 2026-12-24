@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
-import type { TaskAssignee, TaskData } from '@/shared/api/task-contract';
+import type { TaskCandidate } from '@/shared/api/task-candidates-contract';
+import type { TaskData } from '@/shared/api/task-contract';
 
 import { useTaskCommands } from './use-task-commands';
 
@@ -11,9 +12,11 @@ export interface Reassignment {
   readonly busy: boolean;
   /** Por que a última reatribuição não seguiu; vazio sem problema. */
   readonly problem: string;
+  /** O id de cada pessoa recusada na última reatribuição, por não participar do espaço. */
+  readonly refused: readonly string[];
   readonly open: (task: TaskData) => void;
   readonly close: () => void;
-  readonly confirm: (assignee: TaskAssignee) => Promise<void>;
+  readonly confirm: (candidates: readonly TaskCandidate[]) => Promise<void>;
 }
 
 export interface UseReassignmentParams {
@@ -22,21 +25,29 @@ export interface UseReassignmentParams {
   readonly onDone: (message: string) => void;
 }
 
+/** A recusa da última reatribuição: o motivo e as pessoas que o causaram. */
+interface Refusal {
+  readonly problem: string;
+  readonly refused: readonly string[];
+}
+
+const NO_REFUSAL: Refusal = { problem: '', refused: [] };
+
 /** Reatribuir uma tarefa do workspace pelo `task`, numa janela, para a caixa, o cartão e a visão "Etapas". */
 export function useReassignment(params: UseReassignmentParams): Reassignment {
   const { workspaceId, onDone } = params;
   const commands = useTaskCommands(workspaceId);
   const [task, setTask] = useState<TaskData | null>(null);
-  const [problem, setProblem] = useState('');
+  const [refusal, setRefusal] = useState<Refusal>(NO_REFUSAL);
 
-  async function confirm(assignee: TaskAssignee): Promise<void> {
+  async function confirm(candidates: readonly TaskCandidate[]): Promise<void> {
     if (task === null) {
       return;
     }
-    setProblem('');
-    const outcome = await commands.run({ kind: 'assign', task, assignee });
+    setRefusal(NO_REFUSAL);
+    const outcome = await commands.run({ kind: 'assign', task, candidates });
     if (!outcome.ok) {
-      setProblem(outcome.message);
+      setRefusal({ problem: outcome.message, refused: outcome.refusedPeople });
       return;
     }
     setTask(null);
@@ -44,11 +55,11 @@ export function useReassignment(params: UseReassignmentParams): Reassignment {
   }
 
   return {
+    ...refusal,
     task,
     busy: commands.busyTaskId !== null,
-    problem,
     open: (next) => {
-      setProblem('');
+      setRefusal(NO_REFUSAL);
       setTask(next);
     },
     close: () => setTask(null),

@@ -7,8 +7,8 @@ import {
   activityStateText,
   priorityText,
 } from '@/shared/process/task-attributes-text';
+import { candidatesText } from '@/shared/process/task-candidates-text';
 import {
-  assigneeText,
   dueText,
   isOverdue,
   momentText,
@@ -65,7 +65,7 @@ export interface TaskTableProps extends TaskRowHandlers {
   readonly tasks: readonly TaskData[];
   readonly subjects: CardSubjects;
   readonly viewer: TaskViewer;
-  /** Os papéis e as pessoas do espaço, para os nomes; `null` enquanto não foram lidos. */
+  /** As pessoas, os papéis e os agrupamentos do espaço, para os nomes; `null` enquanto não foram lidos. */
   readonly directory: WorkspaceDirectory | null;
   /** A hora de referência do prazo. */
   readonly now: Date;
@@ -207,8 +207,8 @@ function TaskButtons(props: Readonly<TaskButtonsProps>) {
 }
 
 /**
- * Tabela das tarefas da caixa, uma por linha: a etapa, o processo, o cartão e o quadro, a prioridade, o estado, o
- * responsável, o dono efetivo, o prazo e as ações que o `task` aceita para quem olha.
+ * Tabela das tarefas da caixa, uma por linha: a etapa, o processo, o cartão e o quadro, a prioridade, o estado, os
+ * candidatos, o dono efetivo, o prazo e as ações que o `task` aceita para quem olha.
  */
 export function TaskTable(props: Readonly<TaskTableProps>) {
   const { tasks, subjects, viewer, directory, now, busyTaskId } = props;
@@ -258,7 +258,11 @@ export function TaskTable(props: Readonly<TaskTableProps>) {
               <td>{subjects.boardName(task.boardId) ?? '—'}</td>
               <AttributeCells task={task} />
               <td>
-                {assigneeText({ assignee: task.assignee, directory, viewer })}
+                {candidatesText({
+                  candidates: task.candidates,
+                  directory,
+                  viewer,
+                })}
               </td>
               <td>
                 {ownerText({ owner: task.actualOwner, directory, viewer })}

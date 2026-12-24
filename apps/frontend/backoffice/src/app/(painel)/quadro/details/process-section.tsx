@@ -10,7 +10,6 @@ import { RunControls } from '@/shared/process/run-controls';
 import { runDiagramHref } from '@/shared/process/run-links';
 import { useLinkedRunVersions } from '@/shared/process/use-linked-run-version';
 import { useRunIncidents } from '@/shared/process/use-run-incidents';
-import { useTaskViewer } from '@/shared/process/use-task-viewer';
 import { RealtimeNote } from '@/shared/ui/realtime-note';
 import { ErrorState, LoadingState } from '@/shared/ui/states';
 
@@ -67,7 +66,6 @@ function LoadedProcess({
     workspaceId,
     activations: run?.activations ?? NO_ACTIVATIONS,
   });
-  const { viewer } = useTaskViewer();
   const incidents = useRunIncidents({ workspaceId, run });
   const linkedVersions = useLinkedRunVersions({
     workspaceId,
@@ -80,7 +78,7 @@ function LoadedProcess({
     linkedVersions,
     latest: reading.timeline[0],
     canDecide: permissions.decide,
-    respondsToStep: respondsToAStep({ run, readings, viewer }),
+    respondsToStep: respondsToAStep({ run, readings }),
     capacityWait: card.capacityWait,
     lanes,
     canRetryWait: permissions.updateBoard,

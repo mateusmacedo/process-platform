@@ -192,6 +192,7 @@ function BoardSteps(props: Readonly<BoardStepsProps>) {
         task={reassignment.task}
         busy={reassignment.busy}
         problem={reassignment.problem}
+        refused={reassignment.refused}
         onConfirm={reassignment.confirm}
         onCancel={reassignment.close}
       />

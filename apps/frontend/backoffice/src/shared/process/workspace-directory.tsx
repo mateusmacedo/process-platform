@@ -10,21 +10,25 @@ import {
 } from 'react';
 
 import { accessErrorMessage, createAccessApi } from '@/shared/api/access-api';
-import { displayNameOf } from '@/shared/api/access-contract';
+import { displayNameOf, type GroupKind } from '@/shared/api/access-contract';
 import type { ApiResult } from '@/shared/api/api-result';
 
-/** Um papel ou uma pessoa que o responsável pode apontar: o id que o documento grava e o nome da tela. */
+/** Um papel, um agrupamento ou uma pessoa que o responsável pode apontar: o id gravado e o nome da tela. */
 export interface DirectoryEntry {
   readonly id: string;
   readonly name: string;
 }
 
-/** Os papéis e as pessoas que participam do workspace ativo, em ordem de nome, e os papéis de cada pessoa. */
+/** Um grupo, cargo ou unidade que um candidato pode apontar. */
+export interface DirectoryGroup extends DirectoryEntry {
+  readonly kind: GroupKind;
+}
+
+/** Os papéis, as pessoas e os agrupamentos do workspace ativo, cada lista em ordem de nome. */
 export interface WorkspaceDirectory {
   readonly roles: readonly DirectoryEntry[];
   readonly people: readonly DirectoryEntry[];
-  /** Os ids dos papéis de cada membro, pelo id da pessoa; vazio quando a leitura não trouxe os papéis. */
-  readonly rolesByPerson: ReadonlyMap<string, readonly string[]>;
+  readonly groups: readonly DirectoryGroup[];
 }
 
 /** A lista como o campo a vê: fora do editor de um workspace, em leitura, a falha com a nova tentativa, ou pronta. */
@@ -46,15 +50,16 @@ export interface DirectoryMember {
   readonly roles?: readonly string[];
 }
 
-/** O que a lista lê do workspace: os papéis, quando a leitura os traz, e os membros. */
+/** O que a lista lê do workspace: os membros e, quando a leitura os traz, os papéis e os agrupamentos. */
 export interface DirectoryDetails {
   readonly roles?: readonly DirectoryEntry[];
+  readonly groups?: readonly DirectoryGroup[];
   readonly members: readonly DirectoryMember[];
 }
 
 /**
- * O que o painel lê do `access` (`GET /access/workspaces/{id}`, que qualquer membro pode ler): os papéis e os membros
- * do workspace. O cliente do `access` e as pessoas que o quadro já recebe servem.
+ * O que o painel lê do `access` (`GET /access/workspaces/{id}`, que qualquer membro pode ler): os papéis, os
+ * agrupamentos e os membros do workspace. O cliente do `access` e as pessoas que o quadro já recebe servem.
  */
 export interface WorkspaceDetailsReader {
   readonly workspace: (
@@ -94,28 +99,31 @@ function byName(left: DirectoryEntry, right: DirectoryEntry): number {
   return left.name.localeCompare(right.name, 'pt-BR');
 }
 
-/** Os papéis pelo id e os membros pelo id interno da pessoa, cada um com o nome da tela, em ordem de nome. */
+/** Os papéis e os agrupamentos pelo id e os membros pelo id interno da pessoa, com o nome da tela, em ordem de nome. */
 export function directoryOf(details: DirectoryDetails): WorkspaceDirectory {
   const roles: DirectoryEntry[] = [];
   for (const role of details.roles ?? []) {
     roles.push({ id: role.id, name: role.name });
   }
+  const groups: DirectoryGroup[] = [];
+  for (const group of details.groups ?? []) {
+    groups.push({ kind: group.kind, id: group.id, name: group.name });
+  }
   const people: DirectoryEntry[] = [];
-  const rolesByPerson = new Map<string, readonly string[]>();
   for (const member of details.members) {
     const name = displayNameOf({
       name: member.name,
       email: member.email ?? '',
     });
     people.push({ id: member.personId, name });
-    rolesByPerson.set(member.personId, member.roles ?? []);
   }
   roles.sort(byName);
+  groups.sort(byName);
   people.sort(byName);
-  return { roles, people, rolesByPerson };
+  return { roles, groups, people };
 }
 
-/** O nome de um papel ou de uma pessoa pelo id, quando a lista o tem. */
+/** O nome de um papel, de um agrupamento ou de uma pessoa pelo id, quando a lista o tem. */
 export interface EntryNameParams {
   readonly entries: readonly DirectoryEntry[];
   readonly id: string;
@@ -134,8 +142,8 @@ export interface WorkspaceDirectoryProviderProps {
 }
 
 /**
- * Lê os papéis e os membros do workspace na primeira vez que um campo pede a lista, e guarda o que leu para os blocos
- * seguintes. A falha fica como valor, com nova tentativa.
+ * Lê os papéis, os agrupamentos e os membros do workspace na primeira vez que um campo pede a lista, e guarda o que leu
+ * para os blocos seguintes. A falha fica como valor, com nova tentativa.
  */
 export function WorkspaceDirectoryProvider({
   source,
@@ -174,8 +182,8 @@ export function WorkspaceDirectoryProvider({
 }
 
 /**
- * Os papéis e as pessoas do workspace ativo, para a tela que precisa deles: usar o hook começa a leitura. Fora de um
- * provedor (o editor, a caixa de tarefas ou o quadro de um workspace), a lista não existe.
+ * Os papéis, as pessoas e os agrupamentos do workspace ativo, para a tela que precisa deles: usar o hook começa a
+ * leitura. Fora de um provedor (o editor, a caixa de tarefas ou o quadro de um workspace), a lista não existe.
  */
 export function useWorkspaceDirectory(): DirectoryReading {
   const context = useContext(DirectoryContext);

@@ -34,9 +34,9 @@ export const TASK_ERROR_MESSAGES: Readonly<Record<TaskErrorCode, string>> = {
     'Esta tarefa já recebeu arquivos demais (limite de 50 envios).',
   forbidden: 'Você não tem permissão para fazer isso neste espaço.',
   not_eligible:
-    'Esta tarefa é de outra pessoa ou de um papel que você não tem neste espaço.',
+    'Esta tarefa é de outra pessoa, ou de um papel, grupo, cargo ou unidade de que você não faz parte neste espaço.',
   not_assignee:
-    'Esta tarefa está com outra pessoa, ou não é sua. Atualize a lista para ver quem responde por ela.',
+    'Esta tarefa está com outra pessoa, ou é de um papel, grupo, cargo ou unidade de que você não faz parte. Atualize a lista para ver quem responde por ela.',
   not_found: 'Esta tarefa não está mais no espaço.',
   conflict:
     'Outra pessoa mexeu nesta tarefa ao mesmo tempo. Atualize a lista e tente de novo.',
@@ -58,7 +58,7 @@ export const TASK_ERROR_MESSAGES: Readonly<Record<TaskErrorCode, string>> = {
   idempotency_key_reused:
     'Esta ação já foi enviada com outros dados. Faça a decisão de novo.',
   assignee_not_member:
-    'A pessoa escolhida não participa deste espaço. Escolha outra pessoa ou um papel.',
+    'Uma das pessoas escolhidas não participa mais deste espaço. Tire-a da escolha e tente de novo.',
   unauthenticated: SESSION_EXPIRED_MESSAGE,
 };
 
@@ -75,6 +75,14 @@ const UPLOAD_MESSAGES: Readonly<Partial<Record<string, string>>> = {
 /** O texto de um erro no envio de um arquivo, onde o da decisão não cabe. */
 export function uploadErrorMessage(error: ApiError): string {
   return UPLOAD_MESSAGES[error.problem?.type ?? ''] ?? taskErrorMessage(error);
+}
+
+/** O id de cada pessoa que o `task` recusou como candidata, por não participar do espaço; vazio nos outros erros. */
+export function refusedPeopleOf(error: ApiError): readonly string[] {
+  if (error.problem?.type !== 'assignee_not_member') {
+    return [];
+  }
+  return (error.problem.fields ?? []).map((field) => field.name);
 }
 
 /**

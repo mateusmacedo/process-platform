@@ -1,6 +1,6 @@
 import type { TaskData } from '@/shared/api/task-contract';
+import { candidatesText } from '@/shared/process/task-candidates-text';
 import {
-  assigneeText,
   claimText,
   dueText,
   isOverdue,
@@ -11,7 +11,7 @@ import type { WorkspaceDirectory } from '@/shared/process/workspace-directory';
 export interface TaskFactsProps {
   readonly task: TaskData;
   readonly viewer: TaskViewer;
-  /** Os papéis e as pessoas do espaço, para os nomes; `null` enquanto não foram lidos. */
+  /** As pessoas, os papéis e os agrupamentos do espaço, para os nomes; `null` enquanto não foram lidos. */
   readonly directory: WorkspaceDirectory | null;
   /** A hora de referência do prazo. */
   readonly now: Date;
@@ -24,7 +24,8 @@ export function TaskFacts({
   directory,
   now,
 }: Readonly<TaskFactsProps>) {
-  const responds = assigneeText({ assignee: task.assignee, directory, viewer });
+  const { candidates } = task;
+  const responds = candidatesText({ candidates, directory, viewer });
   const holder = claimText({ claim: task.claim, directory, viewer });
   return (
     <span className="d-block small text-body-secondary">

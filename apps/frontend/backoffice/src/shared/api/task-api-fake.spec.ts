@@ -1,6 +1,7 @@
 import type { ApiResult } from './api-result';
 import type { TaskCommand } from './task-api';
 import { fakeTask, fakeTaskApi } from './task-api-fake';
+import { ANY_MEMBER } from './task-candidates-contract';
 import type { TaskData } from './task-contract';
 
 const WS = 'w-1';
@@ -13,9 +14,18 @@ function command(taskId: string): TaskCommand {
 
 function seeds(): TaskData[] {
   return [
-    fakeTask({ taskId: 'mine.1', assignee: { kind: 'person', id: 'p-1' } }),
-    fakeTask({ taskId: 'role.1', assignee: { kind: 'role', id: 'r-1' } }),
-    fakeTask({ taskId: 'other.1', assignee: { kind: 'person', id: 'p-2' } }),
+    fakeTask({
+      taskId: 'mine.1',
+      candidates: [
+        { kind: 'group', id: 'g-9' },
+        { kind: 'person', id: 'p-1' },
+      ],
+    }),
+    fakeTask({ taskId: 'role.1', candidates: [{ kind: 'role', id: 'r-1' }] }),
+    fakeTask({
+      taskId: 'other.1',
+      candidates: [{ kind: 'person', id: 'p-2' }],
+    }),
     fakeTask({
       taskId: 'held.1',
       claim: { personId: 'p-2', claimedAt: PAST },
@@ -45,6 +55,47 @@ describe('fakeTaskApi: quem vê e quem responde', () => {
     ]);
     expect(all.ok && all.value.items).toHaveLength(5);
     expect(codeOf(hidden)).toBe('not_found');
+  });
+
+  it('entrega a tarefa de um grupo, cargo ou unidade a quem está nele', async () => {
+    const position = { kind: 'position', id: 'c-1' } as const;
+    const tasks = [
+      fakeTask({ taskId: 'position.1', candidates: [position] }),
+      fakeTask({
+        taskId: 'unit.1',
+        candidates: [{ kind: 'unit', id: 'c-1' }],
+      }),
+    ];
+    const api = fakeTaskApi(tasks, {
+      caller: { ...CALLER, groups: [position] },
+    });
+
+    const mine = await api.listMyTasks({ workspaceId: WS });
+
+    expect(mine.ok && mine.value.items.map((task) => task.taskId)).toEqual([
+      'position.1',
+    ]);
+  });
+
+  it('diz a quem distribui as tarefas por quais ele responde, na semente e na que entra depois', async () => {
+    const api = fakeTaskApi(seeds(), { caller: { ...CALLER, assigns: true } });
+    api.add(
+      fakeTask({ taskId: 'new.1', candidates: [{ kind: 'role', id: 'r-9' }] }),
+    );
+
+    const all = await api.listTasks({ workspaceId: WS });
+
+    const eligible =
+      all.ok && all.value.items.map((task) => [task.taskId, task.eligible]);
+    expect(eligible).toEqual([
+      ['mine.1', true],
+      ['role.1', true],
+      ['other.1', false],
+      ['held.1', true],
+      ['late.1', true],
+      ['gone.1', true],
+      ['new.1', false],
+    ]);
   });
 });
 
@@ -182,7 +233,7 @@ describe('fakeTaskApi: atributos de instância', () => {
 });
 
 describe('fakeTaskApi: reatribuir', () => {
-  it('reatribui com tasks:assign, solta quem tinha assumido e recusa quem não participa', async () => {
+  it('troca os candidatos com tasks:assign, solta quem tinha assumido e recusa quem não participa', async () => {
     const api = fakeTaskApi(seeds(), {
       caller: { ...CALLER, assigns: true },
       members: ['p-1', 'p-2'],
@@ -190,28 +241,56 @@ describe('fakeTaskApi: reatribuir', () => {
 
     const assigned = await api.assignTask({
       ...command('held.1'),
-      assignee: { kind: 'role', id: 'r-1' },
+      candidates: [
+        { kind: 'role', id: 'r-1' },
+        { kind: 'person', id: 'p-2' },
+      ],
     });
     const outsider = await api.assignTask({
       ...command('mine.1'),
-      assignee: { kind: 'person', id: 'p-9' },
+      candidates: [
+        { kind: 'person', id: 'p-2' },
+        { kind: 'person', id: 'p-9' },
+      ],
     });
     const ended = await api.assignTask({
       ...command('gone.1'),
-      assignee: { kind: 'anyone', id: null },
+      candidates: [ANY_MEMBER],
     });
     const missing = await api.assignTask({
       ...command('nada.1'),
-      assignee: { kind: 'anyone', id: null },
+      candidates: [ANY_MEMBER],
     });
 
     expect(assigned.ok && assigned.value).toMatchObject({
-      assignee: { kind: 'role', id: 'r-1' },
+      candidates: [
+        { kind: 'role', id: 'r-1' },
+        { kind: 'person', id: 'p-2' },
+      ],
       claim: null,
     });
     expect(codeOf(outsider)).toBe('assignee_not_member');
+    expect(!outsider.ok && outsider.error.problem?.fields).toEqual([
+      { name: 'p-9', message: 'Não participa deste espaço.' },
+    ]);
     expect(codeOf(ended)).toBe('task_superseded');
     expect(codeOf(missing)).toBe('not_found');
+  });
+
+  it('diz se quem reatribuiu ainda responde pela tarefa', async () => {
+    const api = fakeTaskApi(seeds(), { caller: { ...CALLER, assigns: true } });
+
+    const given = await api.assignTask({
+      ...command('mine.1'),
+      candidates: [{ kind: 'person', id: 'p-9' }],
+    });
+    const kept = await api.assignTask({
+      ...command('mine.1'),
+      candidates: [ANY_MEMBER],
+    });
+
+    expect(given.ok && given.value.eligible).toBe(false);
+    expect(kept.ok && kept.value.eligible).toBe(true);
   });
 
   it('recusa reatribuir sem tasks:assign', async () => {
@@ -219,7 +298,7 @@ describe('fakeTaskApi: reatribuir', () => {
 
     const refused = await api.assignTask({
       ...command('mine.1'),
-      assignee: { kind: 'anyone', id: null },
+      candidates: [ANY_MEMBER],
     });
 
     expect(codeOf(refused)).toBe('forbidden');

@@ -132,6 +132,7 @@ const PAST = '2000-01-01T12:00:00.000Z';
 
 const SPACE: DirectoryDetails = {
   roles: [{ id: 'r-dir', name: 'Diretoria' }],
+  groups: [{ kind: 'group', id: 'g-tax', name: 'Fiscal' }],
   members: [
     { personId: 'p-1', name: 'Ana', roles: ['r-dir'] },
     { personId: 'p-2', name: 'Bruno', roles: [] },
@@ -145,7 +146,13 @@ interface WatchedParams {
 
 /** A visão com a pessoa `p-1` (papel "Diretoria") e a lista do espaço lida do `access` simulado. */
 function renderWatched({ seeds, permissions }: WatchedParams): FakeTaskApi {
-  const tasks = fakeTaskApi(seeds);
+  const tasks = fakeTaskApi(seeds, {
+    caller: {
+      personId: 'p-1',
+      roles: ['r-dir'],
+      assigns: permissions.includes('tasks:assign'),
+    },
+  });
   const session: Session = {
     ...sessionWith(permissions),
     user: { displayName: 'Ana', personId: 'p-1' },
@@ -182,7 +189,10 @@ describe('PendingStepsView: responsável, posse e prazo', () => {
           taskId: 'run-1.a-1',
           cardId: 'card-1',
           stepName: 'Aprovar compra',
-          assignee: { kind: 'role', id: 'r-dir' },
+          candidates: [
+            { kind: 'group', id: 'g-tax' },
+            { kind: 'role', id: 'r-dir' },
+          ],
           claim: { personId: 'p-2', claimedAt: PAST },
         }),
         fakeTask({
@@ -196,7 +206,7 @@ describe('PendingStepsView: responsável, posse e prazo', () => {
 
     await waitFor(() =>
       expect(stepRow(/Aprovar compra/).textContent).toContain(
-        'Responde: Papel Diretoria · Com: Bruno · Prazo: Sem prazo',
+        'Responde: Grupo Fiscal, Papel Diretoria · Com: Bruno · Prazo: Sem prazo',
       ),
     );
     const late = stepRow(/Conferir nota/);
@@ -214,13 +224,13 @@ describe('PendingStepsView: responsável, posse e prazo', () => {
           taskId: 'run-1.a-1',
           cardId: 'card-1',
           stepName: 'Minha etapa',
-          assignee: { kind: 'role', id: 'r-dir' },
+          candidates: [{ kind: 'role', id: 'r-dir' }],
         }),
         fakeTask({
           taskId: 'run-1.a-2',
           cardId: 'card-1',
           stepName: 'Etapa do Bruno',
-          assignee: { kind: 'person', id: 'p-2' },
+          candidates: [{ kind: 'person', id: 'p-2' }],
         }),
         fakeTask({
           taskId: 'run-1.a-3',
@@ -248,10 +258,10 @@ describe('PendingStepsView: reatribuir', () => {
     taskId: 'run-1.a-1',
     cardId: 'card-1',
     stepName: 'Minha etapa',
-    assignee: { kind: 'role', id: 'r-dir' },
+    candidates: [{ kind: 'role', id: 'r-dir' }],
   });
 
-  it('com tasks:assign, reatribui a etapa a uma pessoa do espaço e avisa', async () => {
+  it('com tasks:assign, acrescenta uma pessoa do espaço aos candidatos da etapa e avisa', async () => {
     const tasks = renderWatched({
       permissions: ['tasks:read', 'tasks:assign'],
       seeds: [MINE],
@@ -263,22 +273,18 @@ describe('PendingStepsView: reatribuir', () => {
     const dialog = await screen.findByRole('dialog', {
       name: 'Reatribuir: Minha etapa',
     });
-    fireEvent.change(within(dialog).getByLabelText('Para quem'), {
-      target: { value: 'person' },
-    });
-    await within(dialog).findByRole('option', { name: 'Bruno' });
-    fireEvent.change(within(dialog).getByLabelText('Pessoa'), {
-      target: { value: 'p-2' },
-    });
+    fireEvent.click(
+      await within(dialog).findByRole('checkbox', { name: 'Bruno' }),
+    );
     fireEvent.click(within(dialog).getByRole('button', { name: 'Reatribuir' }));
 
     expect(
       await screen.findByText('Minha etapa: tarefa reatribuída.'),
     ).toBeTruthy();
-    expect(tasks.assignments[0]?.assignee).toEqual({
-      kind: 'person',
-      id: 'p-2',
-    });
+    expect(tasks.assignments[0]?.candidates).toEqual([
+      { kind: 'role', id: 'r-dir' },
+      { kind: 'person', id: 'p-2' },
+    ]);
     expect(
       screen.queryByRole('button', { name: 'Decidir: Minha etapa' }),
     ).toBeNull();

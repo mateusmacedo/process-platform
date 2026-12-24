@@ -68,8 +68,8 @@ export interface RunSituationParams {
   /** Se quem vê pode decidir a etapa (`tasks:complete`). */
   readonly canDecide: boolean;
   /**
-   * Se quem vê responde por alguma etapa que espera uma pessoa (a pessoa dela, o papel dela ou qualquer membro); sem
-   * ele, vale a permissão.
+   * Se quem vê responde por alguma etapa que espera uma pessoa, como o `task` diz em cada tarefa (`eligible`); sem ele,
+   * vale a permissão.
    */
   readonly respondsToStep?: boolean;
   /** A espera do card por vaga na coluna do marco, como o `board` a guarda. */

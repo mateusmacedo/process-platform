@@ -72,6 +72,7 @@ function MyTasksScreen({ workspaceId }: Readonly<MyTasksScreenProps>) {
         task={actions.reassignment.task}
         busy={actions.reassignment.busy}
         problem={actions.reassignment.problem}
+        refused={actions.reassignment.refused}
         onConfirm={actions.reassignment.confirm}
         onCancel={actions.reassignment.close}
       />
@@ -108,9 +109,9 @@ function TasksContent({ reading, table }: Readonly<TasksContentProps>) {
     return (
       <EmptyState message="Nenhuma tarefa para você neste espaço.">
         <p className="small mb-2">
-          Aparecem aqui as tarefas suas, as dos papéis que você tem neste espaço
-          e as sem responsável, quando um cartão chega a uma etapa que pede uma
-          pessoa.
+          Aparecem aqui as tarefas suas, as dos papéis, grupos, cargos e
+          unidades de que você faz parte neste espaço e as de qualquer membro,
+          quando um cartão chega a uma etapa que pede uma pessoa.
         </p>
         <Link className="btn btn-outline-primary" href={BOARDS_HREF}>
           Ir para o quadro
@@ -122,15 +123,15 @@ function TasksContent({ reading, table }: Readonly<TasksContentProps>) {
 }
 
 export interface TaskInboxProps {
-  /** Os papéis e os membros do espaço, para os nomes e a reatribuição; por padrão, os do `access` do painel. */
+  /** Os membros, os papéis e os agrupamentos do espaço, para os nomes e a reatribuição; por padrão, os do `access`. */
   readonly people?: WorkspaceDetailsReader;
 }
 
 /**
- * "Minhas tarefas": as tarefas abertas pelas quais a pessoa logada responde no workspace ativo (as dela, as dos papéis
- * dela e as sem responsável), lidas do serviço `task`, com a prioridade, o estado, o responsável, o dono efetivo e o
- * prazo de cada uma, e as ações que o `task` aceita: assumir, devolver e decidir, com `tasks:complete`, e reatribuir e
- * alterar a prioridade, com `tasks:assign`.
+ * "Minhas tarefas": as tarefas abertas pelas quais a pessoa logada responde no workspace ativo (as dela, as dos papéis,
+ * grupos, cargos e unidades dela e as de qualquer membro), lidas do serviço `task`, com a prioridade, o estado, os
+ * candidatos, o dono efetivo e o prazo de cada uma, e as ações que o `task` aceita: assumir, devolver e decidir, com
+ * `tasks:complete`, e reatribuir e alterar a prioridade, com `tasks:assign`.
  *
  * WHY: a página ocupa a altura da janela; a lista comprida rola dentro do contêiner e não empurra o rodapé.
  */
