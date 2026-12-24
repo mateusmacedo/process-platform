@@ -33,6 +33,36 @@ export function processWithEvents(
   return { ...seed, draft, versions: [] };
 }
 
+interface DraftGraph {
+  readonly nodes: readonly Readonly<Record<string, unknown>>[];
+  readonly edges: readonly unknown[];
+}
+
+interface SeedWithDraft {
+  readonly draft: Readonly<Record<string, unknown>>;
+}
+
+interface StepKindChange<Seed extends SeedWithDraft> {
+  readonly seed: Seed;
+  /** O tipo do bloco no documento, como `automated-task` ou `subprocess`. */
+  readonly kind: string;
+}
+
+/**
+ * A "Primeira etapa" da base com outro tipo de bloco. A Etapa sem papel não aceita Evento de exceção na borda; a
+ * tarefa automatizada e o subprocesso aceitam.
+ */
+export function withStepKind<Seed extends SeedWithDraft>({
+  seed,
+  kind,
+}: StepKindChange<Seed>): Seed {
+  const graph = seed.draft.graph as DraftGraph;
+  const nodes = graph.nodes.map((node) =>
+    node.id === EVENT_STEP.step ? { ...node, type: kind } : node,
+  );
+  return { ...seed, draft: { ...seed.draft, graph: { ...graph, nodes } } };
+}
+
 interface OpenStepSimulation {
   readonly kind: string;
   /** O que a trilha traz depois de abrir a etapa. */
