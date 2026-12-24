@@ -94,7 +94,7 @@ export function AvailableData({
         </>
       ) : null}
       {offering.map((step) => (
-        <div key={step.nodeId}>
+        <div key={`${step.nodeId}:${step.key}`}>
           <p className="small fw-semibold mt-2 mb-1">{step.name}</p>
           <ul className="list-unstyled d-grid gap-1 mb-0">
             {step.data.map((data) => {

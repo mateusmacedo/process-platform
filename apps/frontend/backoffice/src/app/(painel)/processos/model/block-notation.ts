@@ -20,6 +20,8 @@ export type NotationMarker =
   | 'message'
   | 'timer'
   | 'error'
+  | 'multiple'
+  | 'multiple-throw'
   | 'user'
   | 'approval'
   | 'service'
@@ -214,7 +216,39 @@ function exceptionNotation(data: BlockData): BlockNotation {
       interrupting,
     };
   }
+  if (definitionCount(data) > 1) {
+    return {
+      ...exception,
+      marker: 'multiple',
+      bpmnName: 'Evento de borda múltiplo',
+      interrupting,
+    };
+  }
   return { ...exception, interrupting, adapted: !interrupting };
+}
+
+function definitionCount(data: BlockData): number {
+  return (
+    (data.eventDefinitions?.length ?? 0) +
+    (data.eventDefinitionRefs?.length ?? 0)
+  );
+}
+
+// NOTE: no BPMN, o fim com mais de uma definição lança todas e leva o pentágono cheio no lugar do raio.
+function endNotation(data: BlockData): BlockNotation {
+  const end = notationOf('end');
+  const count = definitionCount(data);
+  if (count === 0) {
+    return end;
+  }
+  if (count === 1) {
+    return { ...end, marker: 'error', bpmnName: 'Evento de fim de erro' };
+  }
+  return {
+    ...end,
+    marker: 'multiple-throw',
+    bpmnName: 'Evento de fim múltiplo',
+  };
 }
 
 function subprocessNotation(data: BlockData): BlockNotation {
@@ -242,6 +276,9 @@ export function nodeNotation(
   }
   if (kind === 'subprocess') {
     return subprocessNotation(node.data);
+  }
+  if (kind === 'end') {
+    return endNotation(node.data);
   }
   return notationOf(kind);
 }

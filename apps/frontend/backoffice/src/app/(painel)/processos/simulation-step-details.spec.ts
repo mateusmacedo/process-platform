@@ -265,3 +265,44 @@ describe('simulationStepDetails', () => {
     expect(details.get('a')?.events).toHaveLength(2);
   });
 });
+
+describe('simulationStepDetails: erros', () => {
+  it('registra o erro lançado, capturado e sem captura na etapa', () => {
+    const error = {
+      step: 'a',
+      name: 'a',
+      errorName: 'Recusado',
+      errorCode: 'REC',
+    };
+    const result = resultOf({
+      trail: [
+        { ...error, type: 'error-thrown', origin: 'activity' },
+        {
+          type: 'error-caught',
+          step: 'a',
+          name: 'a',
+          exception: 'borda',
+          exceptionName: 'Recusa',
+          errorCode: 'REC',
+        },
+        { ...error, type: 'error-unresolved', token: 't1', origin: 'activity' },
+        {
+          type: 'error-propagated',
+          errorName: 'Recusado',
+          errorCode: null,
+          values: {},
+        },
+      ],
+    });
+
+    const details = simulationStepDetails({ steps: LINEAR, result });
+
+    expect(
+      details.get('a')?.events.map((event) => [event.kind, event.detail]),
+    ).toEqual([
+      ['error-thrown', 'Recusado (REC)'],
+      ['error-caught', 'pela borda Recusa'],
+      ['rule', 'Recusado (REC) sem captura'],
+    ]);
+  });
+});

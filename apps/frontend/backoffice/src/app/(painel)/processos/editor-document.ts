@@ -1,5 +1,6 @@
 import { kindOf } from './model/block-specs';
 import type { Graph } from './model/blocks';
+import type { Declarations } from './model/declarations';
 import {
   DOCUMENT_VERSION,
   type Lane,
@@ -24,13 +25,19 @@ export type EditorDocument = ProcessDocument<ProcessNode, ProcessEdge>;
 export interface CreateDocumentParams {
   readonly graph: Graph;
   readonly lanes?: readonly Lane[];
+  readonly declarations?: Declarations;
 }
 
 export function createEditorDocument(
   params: CreateDocumentParams,
 ): EditorDocument {
-  const { graph, lanes = [] } = params;
-  return { version: DOCUMENT_VERSION, lanes, graph: toProcessGraph(graph) };
+  const { graph, lanes = [], declarations } = params;
+  return {
+    version: DOCUMENT_VERSION,
+    lanes,
+    graph: toProcessGraph(graph),
+    ...(declarations === undefined ? {} : { declarations }),
+  };
 }
 
 /**

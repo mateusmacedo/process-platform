@@ -4,6 +4,7 @@ import type {
   SimulationAnswer,
   SimulationResult,
 } from '@/shared/api/process-simulation-contract';
+import type { Declarations } from './model/declarations';
 import { SimulationStep } from './simulation-step';
 import { simulationStepDetails } from './simulation-step-details';
 import { SimulationTrail } from './simulation-trail';
@@ -33,6 +34,7 @@ function expiresByExit({ steps, step }: ExpiryParams): boolean {
 export interface SimulationRunProps {
   /** O desenho em edição, no texto em que o editor o grava. */
   readonly documentText: string;
+  readonly declarations?: Declarations;
   readonly result: SimulationResult;
   readonly busy: boolean;
   readonly onAct: (answer: SimulationAnswer) => void;
@@ -46,6 +48,7 @@ export interface SimulationRunProps {
  */
 export function SimulationRun({
   documentText,
+  declarations,
   result,
   busy,
   onAct,
@@ -87,6 +90,7 @@ export function SimulationRun({
                 busy={busy}
                 onAct={onAct}
                 expiresByExit={expiresByExit({ steps, step: step.step })}
+                declarations={declarations}
               />
             ))}
           </ul>

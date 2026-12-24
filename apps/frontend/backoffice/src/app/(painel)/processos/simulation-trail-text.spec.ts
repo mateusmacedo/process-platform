@@ -246,3 +246,77 @@ describe('trailLines', () => {
     ]);
   });
 });
+
+describe('trailLines: erros', () => {
+  const base = { step: 'fim', name: 'Falhou', errorName: 'Recusado' };
+
+  it('diz quem lançou e captura o erro', () => {
+    const thrown = lineOf({
+      ...base,
+      type: 'error-thrown',
+      errorCode: 'REC',
+      origin: 'event',
+    });
+    const fromActivity = lineOf({
+      ...base,
+      type: 'error-thrown',
+      errorCode: 'Recusado',
+      origin: 'activity',
+    });
+    const caught = lineOf({
+      type: 'error-caught',
+      step: 'a',
+      name: 'Pagamento',
+      exception: 'b',
+      exceptionName: 'Recusa',
+      errorCode: 'REC',
+    });
+    const anyCaught = lineOf({
+      type: 'error-caught',
+      step: 'a',
+      name: 'Pagamento',
+      exception: 'b',
+      exceptionName: 'Recusa',
+      errorCode: null,
+    });
+
+    expect(thrown.text).toBe('Falhou: erro Recusado (REC) lançado pelo fim.');
+    expect(fromActivity.text).toBe(
+      'Falhou: erro Recusado lançado pela atividade.',
+    );
+    expect(caught.text).toBe(
+      'Pagamento: erro REC capturado pela borda Recusa.',
+    );
+    expect(anyCaught.text).toBe('Pagamento: erro capturado pela borda Recusa.');
+  });
+
+  it('diz o que acontece sem captura', () => {
+    const end = lineOf({
+      ...base,
+      type: 'error-unresolved',
+      token: 't1',
+      errorCode: null,
+      origin: 'child',
+    });
+    const activity = lineOf({
+      ...base,
+      type: 'error-unresolved',
+      token: 't1',
+      errorCode: null,
+      origin: 'activity',
+    });
+    const propagated = lineOf({
+      type: 'error-propagated',
+      errorName: 'Recusado',
+      errorCode: 'REC',
+      values: { motivo: 'x' },
+    });
+
+    expect(end.text).toContain('confirme o fim do caminho');
+    expect(activity.text).toContain('abre uma intervenção');
+    expect(propagated.text).toBe(
+      'Erro Recusado (REC) sem captura: sobe para o processo que chamou.',
+    );
+    expect(propagated.details).toEqual(['motivo: x']);
+  });
+});

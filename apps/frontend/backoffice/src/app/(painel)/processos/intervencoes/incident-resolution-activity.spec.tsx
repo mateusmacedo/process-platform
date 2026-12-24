@@ -15,6 +15,7 @@ import {
 } from '@/shared/api/run-activity-fake';
 import { fakeRun, fakeRunApi } from '@/shared/api/run-api-fake';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
+import { fakeIncident } from '@/shared/api/run-incident-fake';
 import { WorkspaceDirectoryProvider } from '@/shared/process/workspace-directory';
 
 import { IncidentResolutionDialog } from './incident-resolution-dialog';
@@ -177,5 +178,43 @@ describe('IncidentResolutionDialog: efeito incerto', () => {
     expect(
       (confirmButton(dialog, 'Repetir etapa') as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+});
+
+describe('IncidentResolutionDialog: erros', () => {
+  it('registra a falha do efeito incerto', async () => {
+    const incident = fakeUncertainEffectIncident({
+      allowedResolutions: ['retry', 'confirm', 'fail'],
+    });
+    const { runs, onResolved, dialog } = await renderDialog(incident);
+
+    choose(dialog, 'fail');
+    fireEvent.click(confirmButton(dialog, 'Registrar falha'));
+
+    await waitFor(() => expect(onResolved).toHaveBeenCalled());
+    expect(runs.resolutions).toEqual([
+      expect.objectContaining({ kind: 'fail' }),
+    ]);
+  });
+
+  it('encerra o caminho do erro sem captura sem pedir valores', async () => {
+    const incident = fakeIncident({
+      cause: 'unhandled-error',
+      stepName: 'Falhou',
+      allowedResolutions: ['confirm'],
+      detail: { code: 'REC', message: 'O erro "Recusado" não foi capturado.' },
+    });
+    const { runs, onResolved, dialog } = await renderDialog(incident);
+
+    expect(
+      within(dialog).getByText(
+        'O erro "Recusado" não foi capturado. Código: REC.',
+      ),
+    ).toBeTruthy();
+    choose(dialog, 'confirm');
+    fireEvent.click(confirmButton(dialog, 'Encerrar caminho'));
+
+    await waitFor(() => expect(onResolved).toHaveBeenCalled());
+    expect(runs.resolutions).toHaveLength(1);
   });
 });

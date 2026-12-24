@@ -242,7 +242,7 @@ export function ConditionBuilder({
             <ConditionValueControl
               label={`Valor da condição do ramo ${name}`}
               type={choice.data.type}
-              options={optionsOf(choice.data.fieldId)}
+              options={choice.data.options ?? optionsOf(choice.data.fieldId)}
               text={draft.text}
               onChange={(text) => apply({ ...draft, text }, choice)}
             />

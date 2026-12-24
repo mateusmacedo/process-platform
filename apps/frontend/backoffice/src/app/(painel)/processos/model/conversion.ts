@@ -90,7 +90,14 @@ export const FIELDS_BY_KIND: Readonly<
   'parallel-split': ['description', 'branches'],
   'parallel-join': ['description', 'pairId'],
   loop: ['description', 'maxPasses'],
-  exception: ['exceptionTrigger', 'timeout', 'interrupting'],
+  exception: [
+    'exceptionTrigger',
+    'timeout',
+    'interrupting',
+    'eventDefinitions',
+    'eventDefinitionRefs',
+    'eventOutputs',
+  ],
   subprocess: [
     'description',
     'key',
@@ -104,7 +111,14 @@ export const FIELDS_BY_KIND: Readonly<
     'cancelPropagation',
     'milestone',
   ],
-  end: ['outcome', 'outcomeLabel', 'milestone'],
+  end: [
+    'outcome',
+    'outcomeLabel',
+    'eventDefinitions',
+    'eventDefinitionRefs',
+    'eventInputs',
+    'milestone',
+  ],
   annotation: [],
 };
 
@@ -143,6 +157,10 @@ export const FIELD_LABEL: Readonly<Record<BlockField, string>> = {
   exceptionTrigger: 'Gatilho da exceção',
   timeout: 'Tempo limite',
   interrupting: 'Interrompe a atividade',
+  eventDefinitions: 'Erros do evento',
+  eventDefinitionRefs: 'Definições reutilizáveis',
+  eventInputs: 'Dados lançados com o erro',
+  eventOutputs: 'Dados capturados do erro',
   goal: 'Objetivo',
   process: 'Canvas interno',
   called: 'Chamada a outro processo',
@@ -165,6 +183,8 @@ const KIND_FIELD_LABEL: Readonly<
   Partial<Record<BlockKind, Partial<Record<BlockField, string>>>>
 > = {
   approval: { role: 'Papel aprovador' },
+  end: { eventDefinitions: 'Erros lançados' },
+  exception: { eventDefinitions: 'Erros capturados' },
   'for-each': { fields: 'Campos do resultado de cada item' },
 };
 

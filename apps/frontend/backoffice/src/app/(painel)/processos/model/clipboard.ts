@@ -61,13 +61,40 @@ function remapBranches(params: RemapDataParams): Branch[] | undefined {
 }
 
 /**
- * Dados da cópia: ramos com ids novos e referências ao trecho (par, ramo padrão, canvas interno) remapeadas.
+ * As definições contidas ganham ids novos, porque o id é único no documento inteiro, e a carga e a captura passam a
+ * apontar para eles; a definição reutilizável continua a mesma.
+ */
+function remapDefinitions({ data, createId }: RemapDataParams): BlockData {
+  if (data.eventDefinitions === undefined) {
+    return data;
+  }
+  const ids = new Map<string, string>();
+  const eventDefinitions = data.eventDefinitions.map((definition) => {
+    const id = createId();
+    ids.set(definition.id, id);
+    return { ...definition, id };
+  });
+  const renamed = <T extends { readonly definitionId: string }>(entry: T) => ({
+    ...entry,
+    definitionId: ids.get(entry.definitionId) ?? entry.definitionId,
+  });
+  return {
+    ...data,
+    eventDefinitions,
+    ...(data.eventInputs && { eventInputs: data.eventInputs.map(renamed) }),
+    ...(data.eventOutputs && { eventOutputs: data.eventOutputs.map(renamed) }),
+  };
+}
+
+/**
+ * Dados da cópia: ramos e definições de evento com ids novos e referências ao trecho (par, ramo padrão, canvas interno)
+ * remapeadas.
  *
  * NOTE: par fora do trecho continua apontando para o original; só referência interna ganha o id da cópia.
  */
 function remapData(params: RemapDataParams): BlockData {
   const { data, nodeIds, branchIds, createId } = params;
-  let copy: BlockData = { ...data };
+  let copy: BlockData = { ...remapDefinitions(params) };
   const branches = remapBranches(params);
   if (branches !== undefined) {
     copy = { ...copy, branches };

@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 
+import { createDeclarationCommands } from './declaration-commands';
 import {
   type ClipboardRef,
   createBranchCommands,
@@ -8,6 +9,7 @@ import {
 import { createEditorDocument } from './editor-document';
 import { createMappingCommands } from './mapping-commands';
 import type { Graph } from './model/blocks';
+import { type Declarations, EMPTY_DECLARATIONS } from './model/declarations';
 import type { Lane } from './model/document';
 import { serializeDocument } from './model/draft';
 import { ownerAt } from './model/subprocess';
@@ -29,6 +31,7 @@ function defaultCreateId(): string {
 export interface UseProcessEditorParams {
   readonly initial: Graph;
   readonly lanes?: readonly Lane[];
+  readonly declarations?: Declarations;
   readonly createId?: () => string;
   /** Valida o desenho a cada edição; sem ele, o editor não mostra problemas. */
   readonly validator?: DocumentValidator;
@@ -42,7 +45,11 @@ export interface UseProcessEditorParams {
 export function useProcessEditor(params: UseProcessEditorParams) {
   const createId = params.createId ?? defaultCreateId;
   const history = useDocumentHistory(() =>
-    createEditorDocument({ graph: params.initial, lanes: params.lanes }),
+    createEditorDocument({
+      graph: params.initial,
+      lanes: params.lanes,
+      declarations: params.declarations,
+    }),
   );
   const clipboard: ClipboardRef = useRef(null);
   const { document, graph, change, changeDocument, path } = history;
@@ -71,6 +78,11 @@ export function useProcessEditor(params: UseProcessEditorParams) {
     createId,
     path,
   });
+  const definitions = createDeclarationCommands({
+    changeDocument,
+    createId,
+    path,
+  });
 
   const editorValidation: EditorValidation = {
     status: validation.status,
@@ -90,6 +102,9 @@ export function useProcessEditor(params: UseProcessEditorParams) {
     ...stepFields,
     ...mappings,
     ...structure,
+    ...definitions,
+    declarations: document.declarations ?? EMPTY_DECLARATIONS,
+    createId,
     owner,
   };
 }

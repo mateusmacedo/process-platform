@@ -113,6 +113,31 @@ describe('RevisionCompare', () => {
     expect(await screen.findByText(/mesmo processo/)).toBeTruthy();
   });
 
+  it('mostra as definições que mudaram', async () => {
+    const api = setup();
+    api.respondComparison(({ from, to }) => ({
+      from,
+      to,
+      nodes: { added: [], removed: [], changed: [] },
+      edges: { added: [], removed: [], changed: [] },
+      declarations: {
+        added: [{ declarationId: 'e-1', name: 'Recusado', kindLabel: 'Erro' }],
+        removed: [{ declarationId: 'i-1', name: 'i-1', kindLabel: '' }],
+        changed: [],
+      },
+    }));
+    renderCompare(api);
+    openCompare();
+
+    fireEvent.click(compareButton());
+
+    const definitions = await screen.findByRole('region', {
+      name: 'Definições (2)',
+    });
+    expect(within(definitions).getByText('Recusado')).toBeTruthy();
+    expect(within(definitions).getByText('· Erro')).toBeTruthy();
+  });
+
   it('mostra a conexão que mudou com os nomes das pontas', async () => {
     const api = setup();
     api.respondComparison(({ from, to }) => ({

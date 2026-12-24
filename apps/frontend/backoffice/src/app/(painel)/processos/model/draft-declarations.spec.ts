@@ -1,0 +1,142 @@
+import { SAMPLE_DECLARATIONS } from './declarations-test-kit';
+import {
+  readDeclarations,
+  readDefinitionRefs,
+  readEventDefinitions,
+  readEventInputs,
+  readEventOutputs,
+  type Tally,
+} from './draft-declarations';
+
+function read(value: unknown) {
+  const tally: Tally = { count: 0 };
+  return { declarations: readDeclarations(value, tally), tally };
+}
+
+describe('readDeclarations', () => {
+  it('lê as definições sem ajuste, com a documentação e as extensões', () => {
+    const value = {
+      ...SAMPLE_DECLARATIONS,
+      errors: [
+        {
+          ...SAMPLE_DECLARATIONS.errors[0],
+          documentation: [{ text: 'Recusa', textFormat: 'text/plain' }],
+          extensionElements: { origem: 'x' },
+        },
+      ],
+    };
+
+    const { declarations, tally } = read(value);
+
+    expect(tally.count).toBe(0);
+    expect(declarations).toEqual(value);
+  });
+
+  it('não dá definições quando o documento não as traz ou não as lê', () => {
+    expect(read(undefined).declarations).toBeUndefined();
+
+    const broken = read('x');
+
+    expect(broken.declarations).toBeUndefined();
+    expect(broken.tally.count).toBe(1);
+  });
+
+  it('descarta o que está fora do formato e conta cada ajuste', () => {
+    const { declarations, tally } = read({
+      itemDefinitions: [
+        1,
+        { id: '' },
+        {
+          id: 'i',
+          kind: 'outro',
+          collection: 'sim',
+          structure: {
+            type: 'object',
+            $schema: 'outro',
+            additionalProperties: true,
+            properties: {
+              ' ': { type: 'string' },
+              ok: { type: 'string', format: 'email', enum: [], title: 1 },
+              ruim: { type: 'array' },
+            },
+            required: ['ok', 'sumiu'],
+          },
+        },
+        { id: 'j', structure: { type: 'string' } },
+        { id: 'k', structure: { type: 'object', properties: 'x' } },
+      ],
+      errors: [{ id: 'e' }, { id: 'f', name: 'F', documentation: [{}] }],
+      eventDefinitions: [{ id: 'd', type: 'timer' }, 'x'],
+    });
+
+    expect(declarations?.itemDefinitions.map((item) => item.id)).toEqual([
+      'i',
+      'j',
+      'k',
+    ]);
+    expect(declarations?.itemDefinitions[0].structure).toEqual({
+      type: 'object',
+      properties: { ok: { type: 'string' } },
+      required: ['ok'],
+    });
+    expect(declarations?.errors).toEqual([{ id: 'f', name: 'F' }]);
+    expect(declarations?.eventDefinitions).toEqual([]);
+    expect(tally.count).toBeGreaterThan(8);
+  });
+
+  it('conta como ajuste a lista que não é lista', () => {
+    const { declarations, tally } = read({ errors: 'x' });
+
+    expect(declarations?.errors).toEqual([]);
+    expect(tally.count).toBe(1);
+  });
+});
+
+describe('leitura dos campos de evento do bloco', () => {
+  it('lê definições, referências, cargas e capturas', () => {
+    const definitions = readEventDefinitions([
+      { id: 'd', type: 'error', errorRef: 'e' },
+    ]);
+    const refs = readDefinitionRefs(['r', '']);
+    const inputs = readEventInputs([
+      {
+        definitionId: 'd',
+        mappings: [
+          { id: 'm', key: 'motivo', expression: '1' },
+          { id: 'n', key: 'x' },
+          { key: 'sem id' },
+        ],
+      },
+      { mappings: [] },
+    ]);
+    const outputs = readEventOutputs([{ definitionId: 'd', key: 'k' }, {}]);
+
+    expect(definitions).toEqual({
+      value: [{ id: 'd', type: 'error', errorRef: 'e' }],
+      adjusted: false,
+    });
+    expect(refs).toEqual({ value: ['r'], adjusted: true });
+    expect(inputs.value).toEqual([
+      {
+        definitionId: 'd',
+        mappings: [{ id: 'm', key: 'motivo', expression: '1' }],
+      },
+    ]);
+    expect(inputs.adjusted).toBe(true);
+    expect(outputs).toEqual({
+      value: [{ definitionId: 'd', key: 'k' }],
+      adjusted: true,
+    });
+  });
+
+  it('não dá valor para o campo ausente ou vazio', () => {
+    expect(readEventDefinitions(undefined)).toEqual({
+      value: undefined,
+      adjusted: false,
+    });
+    expect(readDefinitionRefs([])).toEqual({
+      value: undefined,
+      adjusted: false,
+    });
+  });
+});

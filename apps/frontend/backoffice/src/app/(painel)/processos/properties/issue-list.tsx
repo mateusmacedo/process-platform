@@ -1,7 +1,7 @@
 import { cilInfo, cilWarning } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 
-import type { ProcessIssue } from '../model/issues';
+import { isDeclarationIssue, type ProcessIssue } from '../model/issues';
 
 export interface IssueListProps {
   readonly issues: readonly ProcessIssue[];
@@ -48,11 +48,14 @@ export function IssueList({
   return (
     <ul className="process-issue-list small">
       {ordered.map((issue) => {
-        const target = issue.nodeId ?? issue.edgeId;
+        const selectable =
+          issue.nodeId !== undefined ||
+          issue.edgeId !== undefined ||
+          isDeclarationIssue(issue);
         const className = `process-issue process-issue--${issue.severity}`;
         return (
           <li key={issue.key} className={className}>
-            {onSelect && target !== undefined ? (
+            {onSelect && selectable ? (
               <button
                 type="button"
                 className="btn btn-link btn-sm p-0 text-start process-issue__button"

@@ -5,6 +5,7 @@ import { isDataKey } from '@/shared/process/data-keys';
 
 import { activityResultOf } from '../activity-choices';
 import { useActivityChoicesContext } from '../activity-choices-context';
+import { useDeclarations } from '../declarations-context';
 import { nodeNotation, notationCaption } from '../model/block-notation';
 import {
   hasBranches,
@@ -14,6 +15,7 @@ import {
 } from '../model/block-specs';
 import type { GraphNode } from '../model/blocks';
 import { hasDataKey, offeredSteps, upstreamIds } from '../model/data-catalog';
+import { hasEventDefinitions } from '../model/declarations';
 import { declaredInputs } from '../model/declared-inputs';
 import type { Lane } from '../model/document';
 import type { ProcessIssue } from '../model/issues';
@@ -24,12 +26,21 @@ import { BlockFields } from './block-fields';
 import { BranchEditor, type RuleSupport } from './branch-editor';
 import type { DataPick } from './condition-builder';
 import { DataMappingsEditor } from './data-mappings-editor';
+import { EventDefinitions } from './event-definitions';
 import { ForEachFields } from './for-each-fields';
 import { IssueList } from './issue-list';
 import type { PanelCommands } from './panel-commands';
 import { SelectionActions } from './selection-actions';
 import { StepFieldsSummary } from './step-fields-summary';
 import { SubprocessCallField } from './subprocess-call-field';
+
+/** A borda captura erros; a de prazo só mostra os que sobraram, para serem removidos. */
+function showsCapture(node: ProcessNode): boolean {
+  return (
+    kindOf(node) === 'exception' &&
+    (node.data.exceptionTrigger !== 'timeout' || hasEventDefinitions(node.data))
+  );
+}
 
 export interface BlockPropertiesProps {
   readonly node: ProcessNode;
@@ -63,10 +74,13 @@ export function BlockProperties({
   const updateLabel = (label: string) =>
     commands.updateBlock({ nodeId: node.id, patch: { label } });
   const activityResult = activityResultOf(useActivityChoicesContext());
+  const declarations = useDeclarations();
   const upstream = upstreamIds({ graph, nodeId: node.id });
-  const available = offeredSteps({ graph, activityResult }).filter((step) =>
-    upstream.has(step.nodeId),
-  );
+  const available = offeredSteps({
+    graph,
+    activityResult,
+    declarations,
+  }).filter((step) => upstream.has(step.nodeId));
   const inputs = owner === undefined ? [] : [...declaredInputs(owner)];
 
   function pinKeys(pick: DataPick) {
@@ -76,7 +90,7 @@ export function BlockProperties({
     if (picked === undefined) {
       return;
     }
-    if (!isDataKey(picked.data.key?.trim())) {
+    if (hasDataKey(kindOf(picked)) && !isDataKey(picked.data.key?.trim())) {
       commands.updateBlock({
         nodeId: picked.id,
         patch: { key: pick.stepKey },
@@ -142,6 +156,18 @@ export function BlockProperties({
         issues={issues}
         commands={commands}
       />
+      {kind === 'end' || showsCapture(node) ? (
+        <EventDefinitions
+          block={{
+            node,
+            graph,
+            role: kind === 'end' ? 'throw' : 'catch',
+            declarations,
+            issues,
+            commands,
+          }}
+        />
+      ) : null}
       {kind === 'for-each' ? (
         <ForEachFields
           node={node}

@@ -114,6 +114,7 @@ export function SimulationDialog({
         {result && result.status !== 'not-started' ? (
           <SimulationRun
             documentText={documentText}
+            declarations={document.declarations}
             result={result}
             busy={busy}
             onAct={simulation.act}

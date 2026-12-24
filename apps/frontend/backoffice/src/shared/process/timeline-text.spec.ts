@@ -503,3 +503,48 @@ describe('timelineText: compensação', () => {
     expect(timelineText(completed)).toBe('Compensação concluída');
   });
 });
+
+describe('timelineText: erros', () => {
+  const fact = (type: string, body: Readonly<Record<string, unknown>>) =>
+    timelineText(fakeTimelineEntry({ type, body }));
+
+  it('diz quem lançou o erro, com o código', () => {
+    const text = fact('run.error-thrown.v1', {
+      stepName: 'Cobrar',
+      errorName: 'Recusado',
+      errorCode: 'REC',
+      origin: 'activity',
+    });
+
+    expect(text).toBe(
+      'Erro "Recusado" (código REC) lançado na etapa "Cobrar" pela falha da atividade',
+    );
+  });
+
+  it('diz o que sabe quando o fato vem sem nome, código ou origem', () => {
+    expect(fact('run.error-thrown.v1', { step: 'fim' })).toBe(
+      'Erro lançado na etapa "fim"',
+    );
+    expect(fact('run.error-thrown.v1', {})).toBe(
+      'Erro lançado na etapa "sem nome"',
+    );
+  });
+
+  it('diz a borda que capturou e o erro que sobe', () => {
+    expect(
+      fact('run.error-caught.v1', {
+        stepName: 'Cobrar',
+        errorCode: 'REC',
+        exceptionName: 'Recusa',
+      }),
+    ).toBe(
+      'Erro de código REC capturado pela borda "Recusa" na etapa "Cobrar"',
+    );
+    expect(fact('run.error-caught.v1', { step: 'a' })).toBe(
+      'Erro capturado pela borda "sem nome" na etapa "a"',
+    );
+    expect(
+      fact('run.error-propagated.v1', { errorName: 'Recusado' }),
+    ).toContain('sobe para o processo que chamou');
+  });
+});

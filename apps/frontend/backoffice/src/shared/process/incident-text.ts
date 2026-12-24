@@ -14,6 +14,7 @@ const INCIDENT_CAUSE_TEXT: Readonly<Record<IncidentCause, string>> = {
     'A atividade automática falhou e não será repetida sozinha.',
   'uncertain-effect':
     'Não se sabe se o efeito aconteceu: confira no destino antes de repetir.',
+  'unhandled-error': 'Um erro foi lançado e nenhuma borda o capturou.',
 };
 
 /** O motivo que o painel escreve para cada código de falha do worker que ele conhece. */
@@ -36,13 +37,24 @@ function activityFailureReason(detail: IncidentDetail | undefined): string {
   return known ?? detail.message ?? '';
 }
 
+/** A mensagem do serviço sobre o erro sem captura, com o código dele quando o erro tem um. */
+function unhandledErrorText(detail: IncidentDetail | undefined): string {
+  const message = detail?.message ?? INCIDENT_CAUSE_TEXT['unhandled-error'];
+  return detail?.code === undefined
+    ? message
+    : `${message} Código: ${detail.code}.`;
+}
+
 /**
  * A causa do incidente em uma frase, para a coluna da lista, a janela de resolver e a situação do cartão; na falha da
- * atividade, com o motivo quando o serviço o informa.
+ * atividade e no erro sem captura, com o motivo quando o serviço o informa.
  */
 export function incidentCauseText(
   incident: Pick<IncidentData, 'cause' | 'detail'>,
 ): string {
+  if (incident.cause === 'unhandled-error') {
+    return unhandledErrorText(incident.detail);
+  }
   const text = INCIDENT_CAUSE_TEXT[incident.cause];
   if (incident.cause !== 'activity-failed') {
     return text;
@@ -58,6 +70,7 @@ export const INCIDENT_CAUSE_SHORT: Readonly<Record<IncidentCause, string>> = {
   'child-failed': 'execução filha com falha',
   'activity-failed': 'atividade automática com falha',
   'uncertain-effect': 'efeito da atividade incerto',
+  'unhandled-error': 'erro sem captura',
 };
 
 /** O que cada resolução fez com a etapa, para a linha do tempo. */
@@ -68,6 +81,7 @@ export const RESOLUTION_DONE_TEXT: Readonly<
   skip: 'etapa pulada',
   confirm: 'resultado confirmado',
   reassign: 'tarefa reatribuída',
+  fail: 'efeito registrado como falha',
 };
 
 /** O que se pediu para a etapa, para a linha do tempo. */
@@ -78,6 +92,7 @@ export const RESOLUTION_ASKED_TEXT: Readonly<
   skip: 'pular a etapa',
   confirm: 'confirmar o resultado',
   reassign: 'reatribuir a tarefa',
+  fail: 'registrar o efeito como falha',
 };
 
 /** O nome de cada resolução na lista de escolhas e no botão de confirmar. */
@@ -88,6 +103,7 @@ export const RESOLUTION_LABEL: Readonly<
   skip: 'Pular a etapa',
   confirm: 'Confirmar o resultado',
   reassign: 'Reatribuir a tarefa',
+  fail: 'Registrar como falha',
 };
 
 const RETRY_HELP: Readonly<Record<IncidentCause, string>> = {
@@ -101,6 +117,7 @@ const RETRY_HELP: Readonly<Record<IncidentCause, string>> = {
     'A atividade é chamada de novo, como uma nova tentativa do efeito.',
   'uncertain-effect':
     'A atividade é chamada de novo e pode repetir o efeito, como enviar a mesma mensagem duas vezes. Confira no destino antes.',
+  'unhandled-error': 'A etapa abre de novo.',
 };
 
 const CONFIRM_HELP: Readonly<Partial<Record<IncidentCause, string>>> = {
@@ -108,6 +125,8 @@ const CONFIRM_HELP: Readonly<Partial<Record<IncidentCause, string>>> = {
     'A etapa conclui com o resultado que você informar, como se a atividade tivesse dado certo.',
   'uncertain-effect':
     'A etapa conclui com o resultado que o destino registrou, que você informa aqui.',
+  'unhandled-error':
+    'O caminho em que o erro saiu termina aqui, sem dados. Para parar o processo inteiro, cancele a execução.',
 };
 
 export interface ResolutionHelpParams {
@@ -129,5 +148,15 @@ export function resolutionHelp(params: ResolutionHelpParams): string {
       CONFIRM_HELP[cause] ?? 'A etapa conclui com os valores que você informar.'
     );
   }
+  if (kind === 'fail') {
+    return 'A etapa falha com o código effect_uncertain, e segue pela borda que captura esse erro. Confira no destino antes.';
+  }
   return 'A tarefa reabre com o responsável que você escolher.';
+}
+
+/** O nome da resolução para a causa: no erro sem captura, confirmar encerra o caminho. */
+export function resolutionLabel({ kind, cause }: ResolutionHelpParams): string {
+  return kind === 'confirm' && cause === 'unhandled-error'
+    ? 'Encerrar o caminho'
+    : RESOLUTION_LABEL[kind];
 }

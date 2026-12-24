@@ -4,6 +4,7 @@ import { CButton, CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
 
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
+import { useDeclarations } from '../declarations-context';
 import {
   acceptsExceptions,
   blockName,
@@ -175,6 +176,7 @@ function ExceptionOwner({ node, graph, commands }: Readonly<ActionProps>) {
 /** As exceções presas à etapa, cada uma com o gatilho e o atalho para selecioná-la. */
 function AttachedExceptions({ node, graph, commands }: Readonly<ActionProps>) {
   const titleId = useId();
+  const declarations = useDeclarations();
   const attached = exceptionsOf({ nodes: graph.nodes, ownerId: node.id });
   if (attached.length === 0) {
     return null;
@@ -195,7 +197,7 @@ function AttachedExceptions({ node, graph, commands }: Readonly<ActionProps>) {
               {blockName(exception)}
             </button>
             <span className="text-body-secondary">
-              {` · ${exceptionTriggerText(exception)}`}
+              {` · ${exceptionTriggerText({ data: exception.data, declarations })}`}
             </span>
           </li>
         ))}

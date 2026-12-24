@@ -1,0 +1,498 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { useRef, useState } from 'react';
+
+import type { DeclarationChange } from '../declaration-commands';
+import type { Graph } from '../model/blocks';
+import { type Declarations, EMPTY_DECLARATIONS } from '../model/declarations';
+import { SAMPLE_DECLARATIONS } from '../model/declarations-test-kit';
+import type { ProcessIssue } from '../model/issues';
+import { DefinitionsButton } from './definitions-button';
+import { DefinitionsDialog } from './definitions-dialog';
+
+const EMPTY_GRAPH: Graph = { nodes: [], edges: [] };
+
+const GRAPH_WITH_USES: Graph = {
+  nodes: [
+    {
+      id: 'borda',
+      type: 'exception',
+      position: { x: 0, y: 0 },
+      data: {
+        label: 'Recusa',
+        eventDefinitions: [{ id: 'd-1', type: 'error', errorRef: 'e-estoque' }],
+        eventDefinitionRefs: ['r-1'],
+      },
+    },
+  ],
+  edges: [],
+};
+
+interface HarnessProps {
+  readonly initial: Declarations;
+  readonly graph?: Graph;
+  readonly issues?: readonly ProcessIssue[];
+  readonly readOnly?: boolean;
+  readonly seen: { current: Declarations };
+  readonly onClose?: () => void;
+}
+
+function Harness({
+  initial,
+  graph = EMPTY_GRAPH,
+  issues = [],
+  readOnly = false,
+  seen,
+  onClose = () => {},
+}: Readonly<HarnessProps>) {
+  const [declarations, setDeclarations] = useState(initial);
+  const created = useRef(0);
+  seen.current = declarations;
+  return (
+    <DefinitionsDialog
+      declarations={declarations}
+      graph={graph}
+      issues={issues}
+      readOnly={readOnly}
+      onClose={onClose}
+      editor={{
+        changeDeclarations: ({ update }: DeclarationChange) =>
+          setDeclarations(update),
+        createId: () => `novo-${++created.current}`,
+        canUndo: false,
+        canRedo: false,
+        undo: () => {},
+        redo: () => {},
+      }}
+    />
+  );
+}
+
+function open(props: Omit<HarnessProps, 'seen'>) {
+  const seen = { current: props.initial };
+  render(<Harness {...props} seen={seen} />);
+  return seen;
+}
+
+function commit(input: HTMLElement, value: string) {
+  fireEvent.change(input, { target: { value } });
+  fireEvent.blur(input);
+}
+
+const region = (name: string) => screen.getByRole('region', { name });
+
+describe('DefinitionsDialog: itens de dados', () => {
+  it('começa vazio e cria um item com campos', () => {
+    const seen = open({ initial: EMPTY_DECLARATIONS });
+
+    expect(screen.getByText(/Nenhum item de dados definido/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Novo item de dados' }));
+    const card = region('Item de dados estrutura_1');
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'Adicionar campo' }),
+    );
+
+    expect(seen.current.itemDefinitions[0].structure?.properties).toEqual({
+      campo_1: { type: 'string' },
+    });
+  });
+
+  it('renomeia o item com os erros que apontam para ele, recusando o nome inválido', () => {
+    const seen = open({ initial: SAMPLE_DECLARATIONS });
+    const card = region('Item de dados pedido_invalido');
+    const identifier = within(card).getByLabelText('Identificador');
+
+    commit(identifier, '1 erro');
+    expect(within(card).getByText(/começando por letra/)).toBeDefined();
+    commit(identifier, 'e-estoque');
+    expect(
+      within(card).getByText('Outra definição já usa esse identificador.'),
+    ).toBeDefined();
+    fireEvent.change(identifier, { target: { value: 'recusa' } });
+    fireEvent.keyDown(identifier, { key: 'Enter' });
+
+    expect(seen.current.itemDefinitions[0].id).toBe('recusa');
+    expect(seen.current.errors[0].structureRef).toBe('recusa');
+    expect(region('Item de dados recusa')).toBe(card);
+  });
+
+  it('grava a natureza, a coleção e a documentação', () => {
+    const seen = open({ initial: SAMPLE_DECLARATIONS });
+    const card = region('Item de dados pedido_invalido');
+
+    fireEvent.change(within(card).getByLabelText('Natureza'), {
+      target: { value: 'physical' },
+    });
+    fireEvent.click(within(card).getByRole('checkbox', { name: /coleção/ }));
+    fireEvent.change(within(card).getByLabelText('Documentação'), {
+      target: { value: 'O pedido' },
+    });
+
+    expect(seen.current.itemDefinitions[0]).toMatchObject({
+      kind: 'physical',
+      collection: true,
+      documentation: [{ text: 'O pedido' }],
+    });
+    fireEvent.change(within(card).getByLabelText('Natureza'), {
+      target: { value: 'information' },
+    });
+    fireEvent.change(within(card).getByLabelText('Documentação'), {
+      target: { value: '' },
+    });
+    expect(seen.current.itemDefinitions[0].kind).toBe('information');
+    expect(seen.current.itemDefinitions[0].documentation).toBeUndefined();
+  });
+
+  it('edita o nome, o título, o tipo, as opções e a obrigatoriedade do campo', () => {
+    const seen = open({ initial: SAMPLE_DECLARATIONS });
+    const field = () => screen.getByRole('listitem', { name: 'Campo valor' });
+    const name = within(field()).getByLabelText('Nome do campo');
+
+    commit(name, 'com espaço');
+    expect(within(field()).getByText(/até 40 letras/)).toBeDefined();
+    commit(name, 'motivo');
+    expect(
+      within(field()).getByText('Outro campo já tem esse nome.'),
+    ).toBeDefined();
+    commit(name, 'total');
+    const total = screen.getByRole('listitem', { name: 'Campo total' });
+    fireEvent.change(within(total).getByLabelText('Título'), {
+      target: { value: 'Total' },
+    });
+    fireEvent.change(within(total).getByLabelText('Tipo'), {
+      target: { value: 'choice' },
+    });
+    const options = within(total).getByLabelText('Opções (uma por linha)');
+    commit(options, '  \n');
+    expect(
+      within(total).getByText('Informe ao menos uma opção.'),
+    ).toBeDefined();
+    commit(options, 'a\nb\na\n');
+    fireEvent.click(
+      within(total).getByRole('checkbox', { name: 'Obrigatório' }),
+    );
+
+    const structure = seen.current.itemDefinitions[0].structure;
+    expect(structure?.properties.total).toEqual({
+      type: 'string',
+      title: 'Total',
+      enum: ['a', 'b'],
+    });
+    expect(structure?.required).toContain('total');
+  });
+
+  it('tira a estrutura com o último campo e remove o item sem uso', () => {
+    const seen = open({
+      initial: {
+        ...EMPTY_DECLARATIONS,
+        itemDefinitions: [
+          {
+            id: 'so',
+            structure: {
+              type: 'object',
+              properties: { x: { type: 'boolean' } },
+            },
+          },
+        ],
+      },
+    });
+    const card = region('Item de dados so');
+
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'Remover o campo x' }),
+    );
+    expect(seen.current.itemDefinitions[0].structure).toBeUndefined();
+    expect(within(card).getByText(/Sem campos/)).toBeDefined();
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'Remover o item so' }),
+    );
+
+    expect(seen.current.itemDefinitions).toEqual([]);
+  });
+
+  it('recusa remover o item em uso e mostra os problemas dele', () => {
+    const seen = open({
+      initial: SAMPLE_DECLARATIONS,
+      issues: [
+        {
+          key: 'item-property-title:pedido_invalido',
+          code: 'item-property-title',
+          severity: 'error',
+          itemId: 'pedido_invalido.motivo',
+          message: 'Título longo demais.',
+        },
+      ],
+    });
+    const card = region('Item de dados pedido_invalido');
+
+    fireEvent.click(
+      within(card).getByRole('button', { name: /Remover o item/ }),
+    );
+
+    expect(within(card).getByRole('alert').textContent).toContain(
+      'erro "Pedido inválido"',
+    );
+    expect(within(card).getByText('Título longo demais.')).toBeDefined();
+    expect(seen.current.itemDefinitions).toHaveLength(1);
+  });
+});
+
+function openErrors(props: Omit<HarnessProps, 'seen'>) {
+  const seen = open(props);
+  fireEvent.click(screen.getByRole('tab', { name: 'Erros' }));
+  return seen;
+}
+
+describe('DefinitionsDialog: erros', () => {
+  it('começa vazio, cria um erro e edita os dados dele', () => {
+    const seen = openErrors({
+      initial: {
+        ...EMPTY_DECLARATIONS,
+        itemDefinitions: SAMPLE_DECLARATIONS.itemDefinitions,
+      },
+    });
+
+    expect(screen.getByText(/Nenhum erro definido/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Novo erro' }));
+    const card = region('Erro erro_1');
+    fireEvent.change(within(card).getByLabelText('Nome'), {
+      target: { value: '' },
+    });
+    const renamed = region('Erro sem nome');
+    fireEvent.change(within(renamed).getByLabelText('Código'), {
+      target: { value: '' },
+    });
+    fireEvent.change(within(renamed).getByLabelText('Dados que o erro leva'), {
+      target: { value: 'pedido_invalido' },
+    });
+    fireEvent.change(within(renamed).getByLabelText('Documentação'), {
+      target: { value: 'Quando usar' },
+    });
+
+    expect(seen.current.errors[0]).toEqual({
+      id: 'novo-1',
+      name: '',
+      structureRef: 'pedido_invalido',
+      documentation: [{ text: 'Quando usar' }],
+    });
+    fireEvent.change(within(renamed).getByLabelText('Código'), {
+      target: { value: 'X1' },
+    });
+    fireEvent.change(within(renamed).getByLabelText('Dados que o erro leva'), {
+      target: { value: '' },
+    });
+    expect(seen.current.errors[0].errorCode).toBe('X1');
+    expect(seen.current.errors[0].structureRef).toBeUndefined();
+  });
+
+  it('mostra a estrutura inválida e recusa remover o erro em uso', () => {
+    const seen = openErrors({
+      initial: {
+        ...SAMPLE_DECLARATIONS,
+        itemDefinitions: [],
+      },
+      graph: GRAPH_WITH_USES,
+    });
+    const card = region('Erro Sem estoque');
+
+    expect(
+      within(region('Erro Pedido inválido')).getByRole('option', {
+        name: 'pedido_invalido (inválido)',
+      }),
+    ).toBeDefined();
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'Remover o erro Sem estoque' }),
+    );
+
+    expect(within(card).getByRole('alert').textContent).toContain(
+      'bloco "Recusa"',
+    );
+    expect(seen.current.errors).toHaveLength(2);
+  });
+
+  it('remove o erro sem uso', () => {
+    const seen = openErrors({
+      initial: {
+        ...EMPTY_DECLARATIONS,
+        errors: SAMPLE_DECLARATIONS.errors,
+      },
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remover o erro Sem estoque' }),
+    );
+
+    expect(seen.current.errors.map((error) => error.id)).toEqual(['e-pedido']);
+  });
+
+  it('cria, escolhe o erro e remove uma definição reutilizável', () => {
+    const seen = openErrors({
+      initial: {
+        ...EMPTY_DECLARATIONS,
+        errors: SAMPLE_DECLARATIONS.errors,
+      },
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Nova definição reutilizável' }),
+    );
+    const select = () =>
+      screen.getByRole('combobox', { name: /^Definição reutilizável 1:/ });
+    fireEvent.change(select(), { target: { value: 'e-estoque' } });
+    expect(seen.current.eventDefinitions[0].errorRef).toBe('e-estoque');
+    fireEvent.change(select(), { target: { value: '' } });
+    expect(seen.current.eventDefinitions[0]).toEqual({
+      id: 'novo-1',
+      type: 'error',
+    });
+    const row = screen.getByRole('listitem', {
+      name: 'Definição reutilizável 1: qualquer erro',
+    });
+    fireEvent.change(within(row).getByLabelText('Documentação'), {
+      target: { value: 'Geral' },
+    });
+    fireEvent.click(within(row).getByRole('button', { name: /^Remover:/ }));
+
+    expect(seen.current.eventDefinitions).toEqual([]);
+  });
+
+  it('recusa remover a definição referida e mostra a referência perdida', () => {
+    const seen = openErrors({
+      initial: {
+        ...EMPTY_DECLARATIONS,
+        eventDefinitions: [{ id: 'r-1', type: 'error', errorRef: 'sumiu' }],
+      },
+      graph: GRAPH_WITH_USES,
+    });
+    const row = screen.getByRole('listitem', {
+      name: 'Definição reutilizável 1: erro que não existe',
+    });
+
+    expect(
+      within(row).getByRole('option', { name: 'Erro que não existe' }),
+    ).toBeDefined();
+    fireEvent.click(within(row).getByRole('button', { name: /^Remover:/ }));
+
+    expect(within(row).getByRole('alert')).toBeDefined();
+    expect(seen.current.eventDefinitions).toHaveLength(1);
+  });
+});
+
+describe('DefinitionsDialog: só leitura', () => {
+  it('mostra sem edição e fecha', () => {
+    const onClose = vi.fn();
+    openErrors({ initial: EMPTY_DECLARATIONS, readOnly: true, onClose });
+
+    expect(screen.getByText(/só pode ler este processo/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Novo erro' })).toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Definições reutilizáveis' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('desliga os campos dos itens', () => {
+    open({ initial: SAMPLE_DECLARATIONS, readOnly: true });
+
+    expect(
+      screen.queryByRole('button', { name: 'Novo item de dados' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Remover/ })).toBeNull();
+    expect(
+      screen.getByLabelText('Identificador').hasAttribute('disabled'),
+    ).toBe(true);
+  });
+});
+
+describe('DefinitionsDialog: troca de tipo do campo', () => {
+  it('tira as opções ao deixar de ser lista de opções', () => {
+    const seen = open({ initial: SAMPLE_DECLARATIONS });
+    const type = () =>
+      within(
+        screen.getByRole('listitem', { name: 'Campo valor' }),
+      ).getByLabelText('Tipo');
+
+    const value = () =>
+      seen.current.itemDefinitions[0].structure?.properties.valor;
+
+    fireEvent.change(type(), { target: { value: 'choice' } });
+    expect(value()).toEqual({ type: 'string', enum: ['Opção 1'] });
+    fireEvent.change(type(), { target: { value: 'number' } });
+
+    expect(value()).toEqual({ type: 'number' });
+  });
+});
+
+describe('DefinitionsDialog: nomes em branco', () => {
+  const unnamed: Declarations = {
+    itemDefinitions: [
+      {
+        id: 'i-1',
+        structure: {
+          type: 'object',
+          properties: { '': { type: 'string' } },
+        },
+      },
+    ],
+    errors: [{ id: 'e-vazio', name: '' }],
+    eventDefinitions: [{ id: 'r-1', type: 'error', errorRef: 'e-vazio' }],
+  };
+
+  it('rotula o campo e o erro sem nome, e a leitura não remove', () => {
+    open({ initial: unnamed, readOnly: true });
+
+    expect(
+      screen.getByRole('listitem', { name: 'Campo sem nome' }),
+    ).toBeDefined();
+    fireEvent.click(screen.getByRole('tab', { name: 'Erros' }));
+
+    expect(screen.getByRole('option', { name: 'Erro sem nome' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /^Remover/ })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Nova definição reutilizável' }),
+    ).toBeNull();
+  });
+});
+
+describe('DefinitionsButton', () => {
+  const issue: ProcessIssue = {
+    key: 'missing-error-name:e-1',
+    code: 'missing-error-name',
+    severity: 'error',
+    itemId: 'e-1',
+    message: 'Erro sem nome.',
+  };
+
+  it('conta só os problemas das definições', () => {
+    const onOpen = vi.fn();
+    render(
+      <DefinitionsButton
+        issues={[issue, { ...issue, key: 'n', nodeId: 'n' }]}
+        onOpen={onOpen}
+      />,
+    );
+
+    const button = screen.getByRole('button', { name: /Definições/ });
+    fireEvent.click(button);
+
+    expect(button.textContent).toContain('1 problema');
+    expect(onOpen).toHaveBeenCalled();
+  });
+
+  it('não mostra aviso sem problemas e usa o plural', () => {
+    const { rerender } = render(
+      <DefinitionsButton issues={[]} onOpen={() => {}} />,
+    );
+    expect(screen.getByRole('button').textContent).toBe('Definições');
+
+    rerender(
+      <DefinitionsButton
+        issues={[issue, { ...issue, key: 'x', itemId: 'e-2' }]}
+        onOpen={() => {}}
+      />,
+    );
+
+    expect(screen.getByRole('button').textContent).toContain('2 problemas');
+  });
+});

@@ -2,6 +2,7 @@ import type { NodeProps } from '@xyflow/react';
 import type { CSSProperties } from 'react';
 
 import { BlockSymbol } from '../block-symbol';
+import { useDeclarations } from '../declarations-context';
 import { useElementIssues } from '../issues-context';
 import { nodeNotation } from '../model/block-notation';
 import { blockName, kindOf, specOf } from '../model/block-specs';
@@ -27,6 +28,7 @@ export function EventNode({ id, type, data }: NodeProps<ProcessNode>) {
   const spec = specOf(kind);
   const issues = useElementIssues(id);
   const link = useExceptionLink(id);
+  const declarations = useDeclarations();
   const node: PortNode = { type: kind, data };
   const name = blockName(node);
 
@@ -43,7 +45,7 @@ export function EventNode({ id, type, data }: NodeProps<ProcessNode>) {
         <span className="process-exception__caption" style={slot}>
           <span className="visually-hidden">{`${spec.label}: `}</span>
           <strong>{name}</strong>
-          <span>{exceptionTriggerText({ data })}</span>
+          <span>{exceptionTriggerText({ data, declarations })}</span>
         </span>
         <IssueMarker issues={issues} />
         <BlockPorts id={id} node={node} />
@@ -51,7 +53,7 @@ export function EventNode({ id, type, data }: NodeProps<ProcessNode>) {
     );
   }
 
-  const detail = nodeDetail(node);
+  const detail = nodeDetail({ ...node, declarations });
   return (
     <div className={`${blockClassName({ kind, issues })} process-event`}>
       <BlockBody node={node}>

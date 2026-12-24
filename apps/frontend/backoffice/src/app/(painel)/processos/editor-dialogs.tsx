@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 
 import { BlockPicker, type PickerRequest } from './block-picker';
+import { DefinitionsDialog } from './definitions/definitions-dialog';
 import { FormBuilderDialog } from './form-builder/form-builder-dialog';
 import { hasStepFields, kindOf } from './model/block-specs';
 import type { BlockKind } from './model/blocks';
@@ -10,7 +11,8 @@ import type { ProcessGraph } from './process-graph';
 import type { ProcessEditorState } from './use-process-editor';
 
 /**
- * Os diálogos do editor: o seletor de bloco filtrado, a confirmação do Limpar e o construtor do formulário de um bloco.
+ * Os diálogos do editor: o seletor de bloco filtrado, a confirmação do Limpar, o construtor do formulário de um bloco e
+ * as definições do processo.
  *
  * NOTE: o construtor fecha quando o bloco dele sai do canvas ou deixa de ter campos, como ao desfazer a criação do bloco.
  */
@@ -18,6 +20,7 @@ export function useEditorDialogs(graph: ProcessGraph) {
   const [pickRequest, setPickRequest] = useState<PickerRequest | null>(null);
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [formNodeId, setFormNodeId] = useState<string | null>(null);
+  const [definitionsOpen, setDefinitionsOpen] = useState(false);
   const formNode = graph.nodes.find(
     (node) => node.id === formNodeId && hasStepFields(kindOf(node)),
   );
@@ -38,6 +41,9 @@ export function useEditorDialogs(graph: ProcessGraph) {
     formNode,
     openForm: setFormNodeId,
     closeForm: () => setFormNodeId(null),
+    definitionsOpen,
+    openDefinitions: () => setDefinitionsOpen(true),
+    closeDefinitions: () => setDefinitionsOpen(false),
   };
 }
 
@@ -110,6 +116,16 @@ export function EditorDialogs({
           onClose={dialogs.closeForm}
         />
       )}
+      {dialogs.definitionsOpen ? (
+        <DefinitionsDialog
+          declarations={editor.declarations}
+          graph={editor.document.graph}
+          issues={editor.issues}
+          editor={editor}
+          readOnly={!canSave}
+          onClose={dialogs.closeDefinitions}
+        />
+      ) : null}
     </>
   );
 }

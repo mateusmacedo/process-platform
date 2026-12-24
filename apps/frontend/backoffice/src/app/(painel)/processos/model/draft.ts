@@ -5,7 +5,13 @@ import type {
   GraphNode,
   LinkData,
 } from './blocks';
+import {
+  type Declarations,
+  isEmptyDeclarations,
+  TYPE_LANGUAGE,
+} from './declarations';
 import { DOCUMENT_VERSION, type Lane, type ProcessDocument } from './document';
+import { readDeclarations } from './draft-declarations';
 import { sanitizeBlockData } from './draft-fields';
 
 /** Nó como fica salvo: sem o que é só da tela (seleção, medidas, arraste). */
@@ -65,6 +71,22 @@ function savedGraph(graph: Graph<GraphNode, EdgeWithData>): Graph {
   };
 }
 
+// WHY: sem nada declarado, o membro fica de fora, como o `process` grava; o desenho antigo continua com o mesmo texto.
+function savedDeclarations(declarations: Declarations | undefined) {
+  if (declarations === undefined || isEmptyDeclarations(declarations)) {
+    return {};
+  }
+  const { itemDefinitions, errors, eventDefinitions } = declarations;
+  return {
+    declarations: {
+      typeLanguage: TYPE_LANGUAGE,
+      itemDefinitions,
+      errors,
+      eventDefinitions,
+    },
+  };
+}
+
 /** Texto do rascunho: o documento inteiro, inclusive os subprocessos, sem estado de tela. */
 export function serializeDocument(
   document: ProcessDocument<GraphNode, EdgeWithData>,
@@ -73,6 +95,7 @@ export function serializeDocument(
     version: document.version,
     lanes: document.lanes,
     graph: savedGraph(document.graph),
+    ...savedDeclarations(document.declarations),
   });
 }
 
@@ -220,6 +243,12 @@ export function parseDocument(text: string): DraftReading | null {
   if (graph === null) {
     return null;
   }
-  const document: ProcessDocument = { version: DOCUMENT_VERSION, lanes, graph };
+  const declarations = readDeclarations(value.declarations, adjustments);
+  const document: ProcessDocument = {
+    version: DOCUMENT_VERSION,
+    lanes,
+    graph,
+    ...(declarations === undefined ? {} : { declarations }),
+  };
   return { document, adjusted: adjustments.count };
 }

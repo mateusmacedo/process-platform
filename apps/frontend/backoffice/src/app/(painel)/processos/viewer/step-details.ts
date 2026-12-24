@@ -10,6 +10,7 @@ import {
 } from '@/shared/process/step-marks';
 
 import { blockName, kindOf, specOf } from '../model/block-specs';
+import type { Declarations } from '../model/declarations';
 import { exceptionsOf, exceptionTriggerText } from '../model/exceptions';
 import type { EdgeDisplay, ProcessGraph, ProcessNode } from '../process-graph';
 import type { RunMark } from './run-marks';
@@ -131,6 +132,8 @@ export interface BlockInfoParams {
   readonly nodeId: string;
   readonly marks: LevelMarks;
   readonly displays: ReadonlyMap<string, EdgeDisplay>;
+  /** De onde vêm os nomes dos erros capturados pelas exceções. */
+  readonly declarations?: Declarations;
 }
 
 function connectionLabel(display: EdgeDisplay | undefined): string {
@@ -152,11 +155,12 @@ interface LevelNamesParams {
 interface AttachedParams extends LevelNamesParams {
   readonly ownerId: string;
   readonly marks: LevelMarks;
+  readonly declarations: Declarations | undefined;
 }
 
 /** As exceções presas à etapa, com o gatilho, o desvio da execução e os blocos a que cada uma leva. */
 function attachedExceptions(params: AttachedParams): AttachedException[] {
-  const { level, names, ownerId, marks } = params;
+  const { level, names, ownerId, marks, declarations } = params;
   const exceptions: AttachedException[] = [];
   for (const exception of exceptionsOf({ nodes: level.nodes, ownerId })) {
     const leadsTo: string[] = [];
@@ -168,7 +172,7 @@ function attachedExceptions(params: AttachedParams): AttachedException[] {
     exceptions.push({
       nodeId: exception.id,
       name: blockName(exception),
-      trigger: exceptionTriggerText(exception),
+      trigger: exceptionTriggerText({ data: exception.data, declarations }),
       raised: marks.nodes.get(exception.id) === 'raised',
       leadsTo,
     });
@@ -195,7 +199,7 @@ function ownerOf({ node, names }: OwnerParams): BlockRef | undefined {
  * exceção, a etapa dona; `undefined` quando o bloco não existe mais.
  */
 export function blockInfoOf(params: BlockInfoParams): BlockInfo | undefined {
-  const { level, nodeId, marks, displays } = params;
+  const { level, nodeId, marks, displays, declarations } = params;
   const node = level.nodes.find((candidate) => candidate.id === nodeId);
   if (node === undefined) {
     return undefined;
@@ -234,6 +238,12 @@ export function blockInfoOf(params: BlockInfoParams): BlockInfo | undefined {
     incoming,
     outgoing,
     owner: ownerOf({ node, names }),
-    exceptions: attachedExceptions({ level, names, ownerId: nodeId, marks }),
+    exceptions: attachedExceptions({
+      level,
+      names,
+      ownerId: nodeId,
+      marks,
+      declarations,
+    }),
   };
 }

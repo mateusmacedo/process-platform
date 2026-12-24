@@ -1,6 +1,7 @@
 import { CButton } from '@coreui/react';
 
 import { useSignalRegistration } from '@/shared/process/signal-registration';
+import { DeclarationsProvider } from '../declarations-context';
 import { RunPrint } from '../print/run-print';
 import { SubprocessBreadcrumb } from '../subprocess-breadcrumb';
 import { RunCanvas } from './run-canvas';
@@ -94,18 +95,20 @@ export function RunLevels({
       ) : null}
       <div className="process-run-viewer__body">
         <div className="process-run-viewer__canvas">
-          <RunCanvas
-            key={key}
-            level={level}
-            nodes={arrangement.nodes}
-            lanes={arrangement.lanes}
-            marks={marks}
-            selectedId={selectedId}
-            focus={focus}
-            onNodesChange={handleNodesChange}
-            onResizeLane={resizeLaneOnScreen}
-            onOpenSubprocess={(nodeId) => openLevel([...path, nodeId])}
-          />
+          <DeclarationsProvider value={document.declarations}>
+            <RunCanvas
+              key={key}
+              level={level}
+              nodes={arrangement.nodes}
+              lanes={arrangement.lanes}
+              marks={marks}
+              selectedId={selectedId}
+              focus={focus}
+              onNodesChange={handleNodesChange}
+              onResizeLane={resizeLaneOnScreen}
+              onOpenSubprocess={(nodeId) => openLevel([...path, nodeId])}
+            />
+          </DeclarationsProvider>
         </div>
         <RunStepPanel
           block={block}

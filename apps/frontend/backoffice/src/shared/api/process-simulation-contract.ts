@@ -3,6 +3,7 @@ import type { FieldValues, StepField } from '@/shared/process/fields';
 import type { StepProgress, StepState } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 import type { ProcessDocumentPayload } from './process-contract';
+import type { ErrorEffect } from './process-simulation-error-contract';
 
 /** Dados de exemplo: por etapa (o endereço dela) e por campo (o id), o valor que preenche o que a resposta não traz. */
 export type SimulationInput = Readonly<Record<string, FieldValues>>;
@@ -48,6 +49,14 @@ export interface DeadlineAnswer extends AnswerOnStep {
   readonly exception?: string;
 }
 
+/** A atividade que a etapa espera falhou de vez, com o código do erro e a carga dele. */
+export interface ActivityFailedAnswer extends AnswerOnStep {
+  readonly type: 'activity-failed';
+  readonly code: string;
+  /** Os campos da estrutura do erro, pelo nome. */
+  readonly values?: UnknownRecord;
+}
+
 /** A mensagem que a etapa esperava chegou. */
 export interface MessageAnswer extends AnswerOnStep {
   readonly type: 'message';
@@ -59,6 +68,7 @@ export type SimulationAnswer =
   | ChooseAnswer
   | RaiseAnswer
   | ActivityResultAnswer
+  | ActivityFailedAnswer
   | DeadlineAnswer
   | MessageAnswer;
 
@@ -202,10 +212,14 @@ export type SimulationEffect =
   | LoopPassedEffect
   | PathEndedEffect
   | ProcessFinishedEffect
-  | NodeProblemEffect;
+  | NodeProblemEffect
+  | ErrorEffect;
 
-/** `pending` espera uma ação, `waiting` espera os outros caminhos numa junção e `scope` é um subprocesso aberto. */
-export type OpenState = 'pending' | 'waiting' | 'scope';
+/**
+ * `pending` espera uma ação, `waiting` espera os outros caminhos numa junção, `scope` é um subprocesso aberto e
+ * `failed` parou num erro sem captura, que uma pessoa confirma.
+ */
+export type OpenState = 'pending' | 'waiting' | 'scope' | 'failed';
 
 /** A ação que resolve a etapa: concluir ou escolher a saída. */
 export type OpenResolution = 'complete' | 'choose';
