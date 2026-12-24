@@ -1,7 +1,10 @@
 package dev.processplatform.run.core.domain.model;
 
 import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -12,7 +15,8 @@ import java.util.Optional;
  * sinal, a decisão tomada, a etapa que saiu sem decisão, o marco alcançado,
  * o marco resolvido, o incidente aberto, resolvido ou retirado, a execução
  * filha iniciada e fechada, a atividade iniciada e concluída pelo worker, a
- * compensação aberta e concluída e o fim.
+ * compensação aberta e concluída, os sinais escutados, lançados e capturados
+ * e o fim.
  *
  * <p>
  * NOTE: {@code step} é o endereço da etapa no desenho e {@code stepName} o
@@ -424,6 +428,43 @@ public sealed interface InterpreterEffect {
     public EscalationPropagated {
       escalationCode = Texts.optional(escalationCode);
       Texts.require(escalationName, "o nome da escalação");
+    }
+  }
+
+  /** Os sinais que a execução escuta depois do passo, todos. */
+  record SignalSubscriptions(List<SignalSubscription> subscriptions)
+      implements
+        InterpreterEffect {
+
+    public SignalSubscriptions {
+      subscriptions = List.copyOf(subscriptions);
+    }
+  }
+
+  /** A etapa lançou o sinal, que outras execuções podem escutar. */
+  record SignalThrown(String step, String stepName, String signalName,
+      Map<String, Object> values) implements InterpreterEffect {
+
+    public SignalThrown {
+      requireStep(step, stepName);
+      Texts.require(signalName, "o nome do sinal");
+      values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
+    }
+  }
+
+  /**
+   * A borda da etapa capturou o sinal; {@code interrupting} diz se a
+   * atividade saiu.
+   */
+  record SignalCaught(String step, String stepName, String exception,
+      String exceptionName, String signalName, boolean interrupting)
+      implements
+        InterpreterEffect {
+
+    public SignalCaught {
+      requireStep(step, stepName);
+      requireStep(exception, exceptionName);
+      Texts.require(signalName, "o nome do sinal");
     }
   }
 

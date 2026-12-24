@@ -15,6 +15,7 @@ import dev.processplatform.run.core.domain.model.CommandContext;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunFact;
 import dev.processplatform.run.core.domain.model.RunId;
+import dev.processplatform.run.core.domain.model.SignalListening;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import dev.processplatform.run.core.domain.port.out.Runs;
 import io.smallrye.mutiny.Uni;
@@ -239,7 +240,8 @@ public class InMemoryRuns implements Runs {
         run.trigger(), run.cardAssignee(), run.startedBy(), run.startedAt(),
         run.lifecycle(), run.activations(), run.incidents(), run.steps(),
         run.pending(), run.closing(), run.revision().next(), run.parent(),
-        run.chain(), run.migratedFrom(), run.migratedTo());
+        run.chain(), run.migratedFrom(), run.migratedTo(),
+        SignalListening.of(run.listening().current()));
   }
 
   private Map<RunId, ProcessRun> of(WorkspaceId workspace) {

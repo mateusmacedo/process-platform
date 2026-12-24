@@ -31,6 +31,9 @@ import dev.processplatform.run.core.domain.model.InterpreterEffect.IncidentResol
 import dev.processplatform.run.core.domain.model.InterpreterEffect.IncidentWithdrawn;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MilestoneReached;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MilestoneSettled;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalCaught;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalSubscriptions;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalThrown;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalWaitStarted;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.StepOpened;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.StepWithdrawn;
@@ -91,7 +94,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Optional<StepStates> steps,
     Optional<Intervention> pending, Optional<Closing> closing,
     Revision revision, Optional<ParentRun> parent, CausalChain chain,
-    Optional<RunId> migratedFrom, Optional<RunId> migratedTo) {
+    Optional<RunId> migratedFrom, Optional<RunId> migratedTo,
+    SignalListening listening) {
 
   private static final String VERSION_MISSING = "A versão publicada do"
       + " processo não foi encontrada.";
@@ -156,6 +160,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Objects.requireNonNull(chain, "chain");
     Objects.requireNonNull(migratedFrom, "migratedFrom");
     Objects.requireNonNull(migratedTo, "migratedTo");
+    Objects.requireNonNull(listening, "listening");
     if (closing.isPresent() != (lifecycle == Lifecycle.CLOSED)) {
       throw new IllegalArgumentException(
           "só a execução encerrada tem encerramento: " + id.value());
@@ -164,6 +169,22 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       throw new IllegalArgumentException(
           "o pedido pendente não cabe no ciclo de vida: " + id.value());
     }
+  }
+
+  /** A execução sem escuta de sinal, na forma de antes dos sinais. */
+  public ProcessRun(RunId id, WorkspaceId workspace, CardId card,
+      BoardId board, ProcessRef process, Optional<String> processName,
+      BindingRef binding, List<String> milestones, Trigger trigger,
+      Optional<PersonId> cardAssignee, Actor startedBy, Instant startedAt,
+      Lifecycle lifecycle, List<Activation> activations,
+      List<Incident> incidents, Optional<StepStates> steps,
+      Optional<Intervention> pending, Optional<Closing> closing,
+      Revision revision, Optional<ParentRun> parent, CausalChain chain,
+      Optional<RunId> migratedFrom, Optional<RunId> migratedTo) {
+    this(id, workspace, card, board, process, processName, binding,
+        milestones, trigger, cardAssignee, startedBy, startedAt, lifecycle,
+        activations, incidents, steps, pending, closing, revision, parent,
+        chain, migratedFrom, migratedTo, SignalListening.none());
   }
 
   /** A execução que não foi migrada, na forma de antes da migração. */
@@ -318,6 +339,9 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case EscalationCaught caught -> recordEscalation(caught, by);
       case EscalationUnresolved unresolved -> recordEscalation(unresolved, by);
       case EscalationPropagated propagated -> recordEscalation(propagated, by);
+      case SignalSubscriptions subscriptions -> listen(subscriptions);
+      case SignalThrown thrown -> recordSignal(thrown, by);
+      case SignalCaught caught -> recordSignal(caught, by);
       case Finished(Outcome outcome) -> close(Closing.Cause.COMPLETED,
           Optional.of(outcome), Optional.empty(), by);
     };
@@ -1278,14 +1302,14 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt, next,
         activations, incidents, steps, request, closing, revision, parent,
-        chain, migratedFrom, migratedTo);
+        chain, migratedFrom, migratedTo, listening);
   }
 
   private ProcessRun withSteps(StepStates next) {
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, activations, incidents, Optional.of(next), pending, closing,
-        revision, parent, chain, migratedFrom, migratedTo);
+        revision, parent, chain, migratedFrom, migratedTo, listening);
   }
 
   private ProcessRun closedAs(Closing closed, Optional<RunId> migratedInto) {
@@ -1293,14 +1317,15 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         Lifecycle.CLOSED, List.of(), closedIncidents(),
         steps.map(StepStates::settled), Optional.empty(), Optional.of(closed),
-        revision, parent, chain, migratedFrom, migratedInto);
+        revision, parent, chain, migratedFrom, migratedInto,
+        listening.to(List.of()));
   }
 
   private ProcessRun withActivations(List<Activation> next) {
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, next, incidents, steps, pending, closing, revision,
-        parent, chain, migratedFrom, migratedTo);
+        parent, chain, migratedFrom, migratedTo, listening);
   }
 
   private ProcessRun withIncidents(List<Activation> nextActivations,
@@ -1308,7 +1333,46 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, nextActivations, nextIncidents, steps, pending, closing,
-        revision, parent, chain, migratedFrom, migratedTo);
+        revision, parent, chain, migratedFrom, migratedTo, listening);
+  }
+
+  private ProcessRun withListening(SignalListening next) {
+    return new ProcessRun(id, workspace, card, board, process, processName,
+        binding, milestones, trigger, cardAssignee, startedBy, startedAt,
+        lifecycle, activations, incidents, steps, pending, closing, revision,
+        parent, chain, migratedFrom, migratedTo, next);
+  }
+
+  /**
+   * Troca a escuta de sinais da execução. Sozinha não é fato: a gravação
+   * acontece mesmo sem fatos ({@code ProjectRunEffects}).
+   */
+  private Change<ProcessRun> listen(SignalSubscriptions effect) {
+    if (isClosed()) {
+      return Change.none(this);
+    }
+    return Change.none(withListening(listening.to(effect.subscriptions())));
+  }
+
+  private Change<ProcessRun> recordSignal(InterpreterEffect effect,
+      Authorship by) {
+    if (isClosed()) {
+      return Change.none(this);
+    }
+    return Change.of(this, signalFact(effect, by));
+  }
+
+  private RunFact signalFact(InterpreterEffect effect, Authorship by) {
+    return switch (effect) {
+      case SignalThrown thrown -> new RunFact.SignalThrown(occurrence(by),
+          thrown.step(), thrown.stepName(), thrown.signalName(),
+          thrown.values());
+      case SignalCaught caught -> new RunFact.SignalCaught(occurrence(by),
+          caught.step(), caught.stepName(), caught.exception(),
+          caught.exceptionName(), caught.signalName(), caught.interrupting());
+      default -> throw new IllegalStateException(
+          "o efeito não é de sinal: " + effect);
+    };
   }
 
   private List<Activation> adding(Activation activation) {

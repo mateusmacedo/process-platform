@@ -30,6 +30,8 @@ import dev.processplatform.run.core.domain.model.InterpreterEffect.MilestoneReac
 import dev.processplatform.run.core.domain.model.InterpreterEffect.StepOpened;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunFact;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalSubscriptions;
+import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
@@ -87,6 +89,19 @@ class ProjectRunEffectsTest {
         runs.facts().stream().map(RunFact::type).toList());
     assertEquals(List.of(context(Actor.system(), "evt-step")),
         runs.contexts());
+  }
+
+  @Test
+  void savesTheListeningOfTheRunEvenWithoutFacts() {
+    SignalSubscription subscription = new SignalSubscription("esperar",
+        "token-1", "parada");
+
+    ProcessRun run = await(projectRunEffects
+        .execute(effects(new SignalSubscriptions(List.of(subscription)))));
+
+    assertEquals(List.of(subscription), run.listening().current());
+    assertEquals(1, runs.writes());
+    assertEquals(List.of(), runs.facts());
   }
 
   @Test
