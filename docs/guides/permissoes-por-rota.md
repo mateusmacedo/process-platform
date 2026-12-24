@@ -179,6 +179,7 @@ Caminhos relativos a `/v1/workspaces/{workspaceId}`. A pessoa vê a tarefa quand
 | POST   | `/tasks/{taskId}/field-checks`           | `tasks:complete`                  | 403 `forbidden` | As mesmas regras de decidir; acima de 20 conferências por minuto, 429 `too_many_checks`          |
 | POST   | `/tasks/{taskId}/files`                  | `tasks:complete`                  | 403 `forbidden` | As mesmas regras de decidir; o conteúdo em base64 é lido antes da permissão: inválido, 400       |
 | GET    | `/tasks/{taskId}/files/{fileId}/content` | `tasks:read` ou `executions:read` | 403 `forbidden` | Com `tasks:read`, só quem vê a tarefa; só o arquivo que está na decisão: os demais respondem 404 |
+| PUT    | `/tasks/{taskId}/priority`               | `tasks:assign`                    | 403 `forbidden` | -                                                                                                |
 
 ## access
 
