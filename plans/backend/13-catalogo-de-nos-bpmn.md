@@ -53,7 +53,7 @@ Cada parte é uma sub-issue da [#151](https://github.com/mateusmacedo/process-pl
 | 3   | [Eventos de início e instanciação do processo](./13-requisitos/inicio-por-evento.md)                           | [#158](https://github.com/mateusmacedo/process-platform/issues/158) | 105        | 90            | 2                | 13         | 1          | não iniciada |
 | 4   | [Eventos intermediários de captura e de lançamento](./13-requisitos/eventos-intermediarios.md)                 | [#159](https://github.com/mateusmacedo/process-platform/issues/159) | 150        | 130           | 7                | 21         | 1          | não iniciada |
 | 5   | [Eventos de fim e término da instância](./13-requisitos/eventos-de-fim.md)                                     | [#160](https://github.com/mateusmacedo/process-platform/issues/160) | 81         | 66            | 2                | 13         | 1, 2       | não iniciada |
-| 6   | [Fluxos de sequência: condicional, padrão e regras de conexão](./13-requisitos/fluxos-de-sequencia.md)         | [#161](https://github.com/mateusmacedo/process-platform/issues/161) | 156        | 88            | 7                | 13         | -          | não iniciada |
+| 6   | [Fluxos de sequência: condicional, padrão e regras de conexão](./13-requisitos/fluxos-de-sequencia.md)         | [#161](https://github.com/mateusmacedo/process-platform/issues/161) | 156        | 88            | 7                | 69         | 1          | desenhada    |
 | 7   | [Gateways: exclusivo, inclusivo, paralelo, baseado em eventos e complexo](./13-requisitos/gateways.md)         | [#162](https://github.com/mateusmacedo/process-platform/issues/162) | 188        | 133           | 19               | 21         | 4, 6       | não iniciada |
 | 8   | [Tarefas: serviço, envio, recebimento, usuário, manual, script e regra de negócio](./13-requisitos/tarefas.md) | [#163](https://github.com/mateusmacedo/process-platform/issues/163) | 103        | 77            | 9                | 87         | 1          | desenhada    |
 | 9   | [Recursos e interação humana](./13-requisitos/recursos-e-interacao-humana.md)                                  | [#164](https://github.com/mateusmacedo/process-platform/issues/164) | 72         | 62            | 1                | 75         | 1          | em andamento |
@@ -66,7 +66,7 @@ Cada parte é uma sub-issue da [#151](https://github.com/mateusmacedo/process-pl
 | 16  | [Colaboração: pools, participantes e fluxo de mensagem](./13-requisitos/colaboracao.md)                        | [#171](https://github.com/mateusmacedo/process-platform/issues/171) | 168        | 168           | 3                | 21         | 1, 14      | não iniciada |
 | 17  | [Conversações](./13-requisitos/conversacoes.md)                                                                | [#172](https://github.com/mateusmacedo/process-platform/issues/172) | 90         | 90            | 2                | 13         | 16         | não iniciada |
 | 18  | [Coreografia](./13-requisitos/coreografia.md)                                                                  | [#173](https://github.com/mateusmacedo/process-platform/issues/173) | 381        | 379           | 22               | 55         | 16         | não iniciada |
-| 19  | [Artefatos e notação: anotação, grupo, associação e marcadores](./13-requisitos/artefatos-e-notacao.md)        | [#174](https://github.com/mateusmacedo/process-platform/issues/174) | 263        | 203           | 10               | 34         | -          | não iniciada |
+| 19  | [Artefatos e notação: anotação, grupo, associação e marcadores](./13-requisitos/artefatos-e-notacao.md)        | [#174](https://github.com/mateusmacedo/process-platform/issues/174) | 263        | 203           | 10               | 112        | 1          | desenhada    |
 | 20  | [Conformidade e intercâmbio de diagramas](./13-requisitos/conformidade-e-intercambio.md)                       | [#175](https://github.com/mateusmacedo/process-platform/issues/175) | 82         | 63            | 9                | 13         | 1 a 19     | não iniciada |
 
 Issues de apoio, também sub-issues da entrega:
@@ -123,7 +123,7 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 - [ ] 13.17 Parte 3 (#158): eventos de início e instanciação.
 - [ ] 13.18 Parte 4 (#159): eventos intermediários.
 - [ ] 13.19 Parte 5 (#160): eventos de fim.
-- [ ] 13.20 Parte 6 (#161): fluxos de sequência.
+- [ ] 13.20 Parte 6 (#161): fluxos de sequência, em dez fatias (69 pontos). Desenho: [13-partes/06-fluxos-de-sequencia.md](./13-partes/06-fluxos-de-sequencia.md). A dependência medida no desenho: a parte 1, da fatia 6.3 em diante (a 6.1 e a 6.2 começam sem outra parte); o fecho dos 156 requisitos pede também as partes 7, 11, 13, 14, 15, 16, 18, 19 e 20 (fatia 6.10).
 - [ ] 13.21 Parte 7 (#162): gateways.
 - [ ] 13.22 Parte 8 (#163): tarefas, em doze fatias (87 pontos, com a observabilidade). Desenho: [13-partes/08-tarefas.md](./13-partes/08-tarefas.md). A dependência medida no desenho: a parte 1; o fecho dos 103 requisitos pede também as partes 2, 6, 9, 10, 13, 14 e 18 (fatia 8.12).
 - [ ] 13.23 Parte 9 (#164): recursos e interação humana, em nove fatias (75 pontos). Desenho: [13-partes/09-recursos-e-interacao-humana.md](./13-partes/09-recursos-e-interacao-humana.md). A dependência medida no desenho: a parte 1; a parte 8 só na fatia 9.9.
@@ -138,7 +138,7 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 - [ ] 13.30 Parte 16 (#171): colaboração.
 - [ ] 13.31 Parte 17 (#172): conversações.
 - [ ] 13.32 Parte 18 (#173): coreografia.
-- [ ] 13.33 Parte 19 (#174): artefatos e notação.
+- [ ] 13.33 Parte 19 (#174): artefatos e notação, em treze fatias (112 pontos). Desenho: [13-partes/19-artefatos-e-notacao.md](./13-partes/19-artefatos-e-notacao.md). A dependência medida no desenho: a parte 1, da fatia 19.3 em diante (a 19.1 e a 19.2 começam sem outra parte); 101 requisitos fecham com as outras partes, nas fatias 19.11, 19.12 e 19.13.
 - [ ] 13.34 Parte 20 (#175): conformidade e intercâmbio.
 - [ ] 13.35 Fechamento: conferência no Floci com um processo por elemento, status update no Project e milestone fechada.
 
