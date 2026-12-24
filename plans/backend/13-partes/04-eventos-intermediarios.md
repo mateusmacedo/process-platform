@@ -383,6 +383,96 @@ Sem ADR novo. No PR da fatia que muda o que dizem: o ADR 0057 da parte 1 (None c
 
 Todo texto é PT-BR com rótulo acessível; caixa de marcação usa o `CheckField`, como manda o `AGENTS.md` do painel. Os símbolos saem de `FE/model/block-notation.ts` e `FE/block-symbol.tsx`, com marcador preenchido no lançamento (D19). Os blocos `wait-event` e `timer` continuam no menu atual do editor.
 
+### 4.11 Observabilidade
+
+O que cada coisa nova da parte precisa mostrar quando roda. Valem as [regras das linhas e das medidas](./01-mensagens-sinais-erros.md#regras-das-linhas-e-das-medidas-valem-para-as-partes-1-a-5) da seção 4.11 da parte 1, e as mesmas fontes: o guia `docs/guides/observabilidade-de-recurso-novo.md`, os ADRs 0051, 0052, 0055 e 0056 e o código citado.
+
+Esta parte quase não cria caminho novo: mensagem, sinal e escalação usam o que a parte 1 registra, e tempo, condição e gatilho múltiplo usam o que a parte 2 registra. O que é só dela são três esperas (condição, ciclo e várias definições) e dois eventos que passam sem esperar (o None e o link).
+
+#### O que a parte cria, contra o checklist do guia
+
+| O que a parte cria                                                  | Tipo no checklist              | Vem sozinho (mecanismo)                                                                                                                                                      | Tem de ser escrito                                                                                                                                                       | Onde (fatia)                                                                              |
+| ------------------------------------------------------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| None de lançamento com marco                                        | efeito que já existe           | `card.milestone-requested.v1`, `run.milestone-settled.v1`, a medida `MilestoneToCardDelay` no `board` e o `WARN` "Marco recusado pelo board" (InterpreterWorkflow.java:2465) | nada                                                                                                                                                                     | (I1)                                                                                      |
+| None sem marco e passagem pelo link                                 | efeito do interpretador        | nada em log, e é o certo: é passo a passo                                                                                                                                    | a passagem visível no diagrama da execução (ponto em aberto 1)                                                                                                           | FE/viewer/step-details.ts (I1), FE/viewer/run-graph.ts (I6)                               |
+| Escalação, sinal e mensagem lançados no fluxo normal                | fato e mensagem da parte 1     | os fatos `run.escalation-thrown.v1` e `run.signal-thrown.v1`, o da mensagem (F4), a publicação e o rastro                                                                    | nada além da parte 1; o fato aponta para o bloco de lançamento                                                                                                           | (I1, I2, I3)                                                                              |
+| Captura de mensagem e de sinal                                      | consumidor da parte 1          | as linhas do resultado, `MessageDeliveries` e `SignalBroadcastReach`                                                                                                         | nada: é uma espera como as outras                                                                                                                                        | (I2, I3)                                                                                  |
+| Captura de timer com data, duração ou ciclo                         | timer                          | o fato `run.timer-started.v1`, com o vencimento; o timer em si não aparece em trace nem em log                                                                               | as linhas da data já passada e do ciclo sem ocorrência; a medida `TimerFireDelay` com `intermediate`                                                                     | InterpreterWorkflow.java, RP/DynamoRuns.java (I4)                                         |
+| Espera `condition`                                                  | efeito do interpretador e fato | nada: hoje cada espera tem o próprio fato de início (`run.timer-started.v1`, `run.signal-wait-started.v1`)                                                                   | o fato do começo e o da retirada da espera, cada elo e o texto. Tipos propostos: `run.condition-wait-started.v1` e `run.condition-wait-withdrawn.v1` (ponto em aberto 2) | RC/domain/model/RunFact.java, RP/EventBodies.java, `shared/process/timeline-text.ts` (I5) |
+| Captura com vários gatilhos                                         | efeito do interpretador        | a gravação da ativação                                                                                                                                                       | os gatilhos esperados e os ocorridos na ativação; as linhas do que ainda não basta e do repetido                                                                         | RC/domain/model/Activation.java, InterpreterWorkflow.java (I7)                            |
+| Lançamento com várias definições                                    | efeito do interpretador        | um fato por definição, na ordem da D14                                                                                                                                       | nada: a ordem dos fatos é a prova                                                                                                                                        | (I7)                                                                                      |
+| `waiting: condition` no contrato do `run`                           | erro novo                      | `request_completed` da rota                                                                                                                                                  | a ordem de implantação da seção 4.7: o leitor do painel recusa o valor desconhecido, e o navegador não registra nada (lacuna 16 do guia)                                 | SH/api/run-contract-readers.ts (I5)                                                       |
+| Códigos de recusa da seção 4.3                                      | erro novo                      | `request_completed` das rotas do `process`                                                                                                                                   | o texto de cada código; recusa de regra não é logada (lacuna 12)                                                                                                         | PC, FE (I1, I4 a I7)                                                                      |
+| Marcadores `getVersion` e as quatro histórias `intermediate-*.json` | workflow                       | o replay com os interceptors, quando a história está na segunda lista                                                                                                        | cada história nas duas listas                                                                                                                                            | `apps/backend/run/worker/src/test` (I2, I4, I5, I7)                                       |
+| Telas do editor, da simulação e da execução                         | tela                           | o pedido, a partir do BFF; nenhuma rota nova                                                                                                                                 | texto dos fatos e dos códigos; estado de falha                                                                                                                           | FE (I1 a I7)                                                                              |
+
+#### Recusas, descartes e decisões que levam linha de log
+
+Todas saem do workflow, com `run` e `operationId` no texto. As de gatilho e de tempo usam o mesmo texto das da parte 2, com a etapa no lugar da borda.
+
+| Caso, com a decisão do desenho                                                                   | Nível  | Campos da linha, além de `run` e `operationId`                     | Fatia  |
+| ------------------------------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------ | ------ |
+| Data já passada na chegada: dispara em seguida (D12, E11 da parte 2)                             | `INFO` | etapa, ficha, instante previsto                                    | I4     |
+| Ciclo sem ocorrência futura: dispara em seguida (D12)                                            | `INFO` | etapa, ficha, motivo (ciclo esgotado)                              | I4     |
+| Vencimento que o interpretador recusa                                                            | `WARN` | etapa, ficha; a linha que já existe (InterpreterWorkflow.java:853) | I4     |
+| Condição que falha ao ser avaliada (ponto em aberto 3)                                           | `WARN` | etapa, ficha, código do erro                                       | I5     |
+| Limite de passos automáticos alcançado por condição ou por link em laço (`AUTOMATIC_STEP_LIMIT`) | `WARN` | etapa, limite; a linha da B6                                       | I5, I6 |
+| Gatilho que chega e ainda não basta, na captura que exige todos                                  | `INFO` | etapa, ficha, gatilho, quantos faltam                              | I7     |
+| Gatilho repetido, que conta uma vez (E20 da parte 2)                                             | `INFO` | etapa, ficha, gatilho                                              | I7     |
+| Vencimento, mensagem ou sinal que chega depois de outro gatilho ter liberado a captura           | `INFO` | etapa, ficha, gatilho                                              | I7     |
+
+Sem linha nova, e por quê:
+
+- **Condição já verdadeira na chegada** (D13): a etapa sai no mesmo passo, e o fato da saída conta.
+- **Condição avaliada e falsa**: é passo a passo.
+- **Salto do link**: equivale a uma ligação direta, que também não tem linha.
+- **Lançamento dentro de um laço** (risco 9): cada passagem publica e grava o próprio fato. A repetição aparece na contagem de `MessageDeliveries` e de `SignalBroadcastReach`.
+- **Ciclo por link sem o bloco Laço** (D09): é recusa de publicação, na tela.
+
+#### Medidas
+
+| Medida                                       | Situação              | Unidade e valor                                          | Quando conta                                             | Propriedades                       | Onde (fatia)                       |
+| -------------------------------------------- | --------------------- | -------------------------------------------------------- | -------------------------------------------------------- | ---------------------------------- | ---------------------------------- |
+| `TimerFireDelay`                             | da parte 2 (proposta) | `Milliseconds`, com a regra de lá para a data já passada | na gravação da saída da etapa que esperava o relógio     | `timerKind` igual a `intermediate` | `RP/DynamoRuns.java` (I4; I7)      |
+| `MessageDeliveries` e `SignalBroadcastReach` | da parte 1            | as de lá                                                 | a captura e o lançamento intermediários já contam        | as de lá                           | rotas do `run-worker` (I2, I3, I7) |
+| `EscalationThrown`, `SignalThrown`           | da parte 1            | as de lá                                                 | o lançamento intermediário já conta, na gravação do fato | as de lá                           | `run-persistence` (I1, I3, I7)     |
+| `MilestoneToCardDelay`                       | já existe             | as de hoje                                               | o None com marco já conta                                | `messageType`                      | `CommandsHandler` do `board` (I1)  |
+
+Nenhuma medida nova: não há contagem para condição, porque a espera aberta aparece na lista de execuções e o laço aparece no `WARN` do limite.
+
+#### Rastro
+
+Nada novo. O lançamento sai pela outbox com o `traceparent` do item; a captura de mensagem e de sinal abre o span do update; a de tempo e a de condição não abrem span, e o que vem depois delas fica no trace do início da execução (ADR 0056).
+
+#### O que não vai para log nem para medida
+
+Os dados da captura (`EventOutput`) e do lançamento (`EventInput`), os valores lidos pela condição e o texto dela. Vão a etapa, a ficha, o tipo do gatilho, o nome da mensagem, do sinal ou do link e as contagens.
+
+#### Painel local
+
+Nenhum quadro novo: o atraso dos timers da parte 2 já separa por `timerKind`, e a mensagem e o sinal já estão no painel "Execução".
+
+#### Como conferir na pilha local, no fechamento
+
+O processo da I8, com todos os eventos intermediários, serve de roteiro; um processo por elemento cobre o resto.
+
+| Processo de prova                                                           | O que conferir                                                                                                    |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| None com marco e sem marco                                                  | cartão movido e `MilestoneToCardDelay`; sem marco, a passagem no diagrama e nenhuma linha                         |
+| Mensagem e sinal, de uma execução para outra                                | linhas e medidas da parte 1, com um trace por ponta e o link entre eles                                           |
+| Timer por data futura, por data passada, por duração e por ciclo sem futuro | `TimerFireDelay` com `intermediate` em cada disparo; a linha `INFO` nos dois casos que disparam em seguida        |
+| Condição falsa que passa a verdadeira                                       | "esperando a condição" na tela da execução, com texto na linha do tempo; a busca pelo valor do dado não acha nada |
+| Link para a frente e link de volta num bloco Laço                           | os dois eventos marcados como percorridos; nenhum `WARN` do limite                                                |
+| Multiple e Parallel Multiple, com dois timers e um gatilho repetido         | gatilhos ocorridos na tela; linhas do que falta, da repetição e do que chegou tarde                               |
+| Lançamento com várias definições                                            | um fato por definição, na ordem da lista                                                                          |
+
+#### Pontos em aberto de observabilidade
+
+1. **Que registro mostra a passagem pelo None sem marco e pelo link** (I1 e I6): a D11 cita o "histórico de passagem" e a seção 4.10 promete a passagem no diagrama, mas o link não tem efeito (4.4) e nenhuma das duas fatias lista arquivo da projeção. Falta dizer de onde o visor tira a marcação (risco 3).
+2. **Fato da espera por condição** (I5): o desenho cita o valor novo de `waiting`, e não o fato. As outras esperas têm um fato de início e um de retirada; a proposta segue esse padrão.
+3. **Condição que falha ao ser avaliada** (I5): é o ponto 2 da seção 4.11 da parte 2 e se decide junto com ele.
+4. **Qual gatilho liberou a captura** (I7): `run.step-decided.v1` leva as saídas da etapa, e no Multiple todos os gatilhos têm a mesma saída. Falta dizer se o fato ganha o gatilho.
+
 ## 5. Fatias
 
 Cada fatia é sub-issue da #159, na milestone da entrega, e cabe num PR; fatias prontas na mesma frente podem sair num PR só, com um `Closes` por issue (rule `local-ci-first`). Ordem: I1; I6 logo depois, porque só depende da parte 1; I2 e I3 depois da F4 e da F3; I4 e I5 depois da B2, B3 e B6; I7 depois da B7; I8 por último. Todo requisito da parte aparece em uma única fatia (conferido por programa), e os 17 casos de execução do índice `requirements.tsv` para esta parte estão distribuídos entre elas.
@@ -402,6 +492,12 @@ Cada fatia é sub-issue da #159, na milestone da entrega, e cabe num PR; fatias 
   - Contratos: apps/backend/process/openapi/openapi.yaml, apps/backend/process/src/test/resources/node-types.json.
   - Painel: FE/model/block-specs.ts, FE/model/block-notation.ts, FE/model/block-notation-keywords.ts, FE/block-symbol.tsx, FE/nodes/event-node.tsx, FE/properties/event-fields.tsx, FE/viewer/step-details.ts.
   - E2E: E2E/process-intermediate-throw.spec.ts (novo), E2E/support/process-service/node-types.json.
+  - Observabilidade: nenhuma linha nem medida nova: o None com marco usa o fato, a medida `MilestoneToCardDelay` e as linhas do marco de hoje, e a escalação usa as da F2 da parte 1. Entram os textos dos códigos novos e a passagem do evento no visor da execução.
+- **Critério de aceite de observabilidade:**
+  - O None com marco grava o mesmo fato e conta na mesma medida de hoje, provado por teste do worker.
+  - A passagem pelo None sem marco aparece na execução, pela fonte que fechar o ponto em aberto 1 da seção 4.11.
+  - A escalação lançada no fluxo normal grava os fatos da F2 com o nome do evento de lançamento.
+  - Cada código novo de validação tem texto no painel, com teste.
 
 ### I2. Mensagens no fluxo normal: captura e lançamento
 
@@ -419,6 +515,12 @@ Cada fatia é sub-issue da #159, na milestone da entrega, e cabe num PR; fatias 
   - Conformidade: CF/EventCases.java.
   - Painel: FE/model/draft-legacy.ts, FE/model/block-notation.ts, FE/block-symbol.tsx, FE/properties/event-fields.tsx, FE/simulation-step.tsx, FE/viewer/run-step-signals.tsx.
   - E2E: E2E/process-intermediate-messages.spec.ts (novo), E2E/support/execution/waits.ts.
+  - Observabilidade: nenhuma linha nem medida nova: captura e lançamento de mensagem usam as da F4 da parte 1. `intermediate-messages.json` nas duas listas de replay.
+- **Critério de aceite de observabilidade:**
+  - A captura e o lançamento no fluxo normal contam em `MessageDeliveries` e escrevem a linha do resultado, provado por teste com o evento intermediário.
+  - O lançamento dentro de um laço grava um fato e publica uma vez por passagem, provado por teste.
+  - Os dados de entrada e de saída da mensagem não aparecem em linha de log, provado por teste.
+  - `intermediate-messages.json` está em `RecordedHistoriesReplayTest` e em `WorkflowTracingReplayTest`.
 
 ### I3. Sinais no fluxo normal: captura e lançamento
 
@@ -434,6 +536,10 @@ Cada fatia é sub-issue da #159, na milestone da entrega, e cabe num PR; fatias 
   - Conformidade: CF/EventCases.java.
   - Painel: FE/model/block-notation.ts, FE/block-symbol.tsx, FE/properties/event-fields.tsx, FE/viewer/run-step-signals.tsx.
   - E2E: E2E/process-intermediate-signals.spec.ts (novo), E2E/support/execution/waits.ts.
+  - Observabilidade: nenhuma linha nem medida nova: captura e lançamento de sinal usam as da F3 da parte 1.
+- **Critério de aceite de observabilidade:**
+  - A captura no fluxo normal conta em `SignalBroadcastReach`, e o sinal sem ninguém à escuta conta zero e tem linha, provado por teste com o evento intermediário.
+  - O lançamento dentro de um laço grava um fato e publica uma vez por passagem, provado por teste.
 
 ### I4. Timer intermediário com TimerEventDefinition: data, duração e ciclo
 
@@ -451,6 +557,13 @@ Cada fatia é sub-issue da #159, na milestone da entrega, e cabe num PR; fatias 
   - Contratos: apps/backend/process/openapi/openapi.yaml.
   - Painel: FE/properties/event-fields.tsx, FE/model/draft-legacy.ts, FE/model/block-specs.ts, FE/model/block-notation.ts, FE/viewer/run-step-timers.tsx.
   - E2E: E2E/process-intermediate-timers.spec.ts (novo), E2E/support/execution/waits.ts.
+  - Observabilidade: linhas da data já passada e do ciclo sem ocorrência em RW/adapters/in/engine/InterpreterWorkflow.java; `TimerFireDelay` com `intermediate` em RP/DynamoRuns.java; `intermediate-timers.json` nas duas listas de replay.
+- **Critério de aceite de observabilidade:**
+  - Cada captura de tempo que dispara conta uma vez em `TimerFireDelay` com `timerKind` igual a `intermediate`, e a data já passada não vira atraso falso, provado por teste no molde de `DynamoRunsMetricTest`.
+  - A data já passada e o ciclo sem ocorrência futura escrevem `INFO` com `run`, `operationId` e etapa, provado por teste.
+  - `run.timer-started.v1` mostra o vencimento calculado, inclusive o da próxima ocorrência do ciclo.
+  - A versão publicada antes da fatia, com o bloco `timer` antigo, também conta na medida.
+  - `intermediate-timers.json` está nas duas listas de replay.
 
 ### I5. Captura condicional no fluxo normal
 
@@ -469,6 +582,13 @@ Cada fatia é sub-issue da #159, na milestone da entrega, e cabe num PR; fatias 
   - Contratos: apps/backend/run/openapi/openapi.yaml, apps/backend/process/openapi/openapi.yaml.
   - Painel: FE/properties/condition-builder.tsx, FE/properties/event-fields.tsx, FE/model/block-notation.ts, FE/execucao/run-wait-marks.ts, FE/viewer/step-details.ts, SH/api/run-contract.ts, SH/api/run-contract-readers.ts.
   - E2E: E2E/process-intermediate-conditions.spec.ts (novo), E2E/support/execution/waits.ts.
+  - Observabilidade: fatos do começo e da retirada da espera por condição (`run.condition-wait-started.v1` e `run.condition-wait-withdrawn.v1`, propostas) em RC/domain/model/RunFact.java e RP/EventBodies.java, com o texto em `shared/process/timeline-text.ts`; `WARN` da condição que falha em RW/adapters/in/engine/InterpreterWorkflow.java; `intermediate-conditions.json` nas duas listas de replay. Nenhuma medida nova.
+- **Critério de aceite de observabilidade:**
+  - A execução parada numa condição mostra o que espera, na etapa e na linha do tempo, com texto e teste.
+  - A condição que falha tem comportamento decidido (ponto em aberto 3 da seção 4.11) e escreve `WARN` com `run`, `operationId` e etapa, sem os valores nem o texto da condição.
+  - A condição em laço que passa do limite de passos automáticos escreve o `WARN` da B6, provado por teste.
+  - O painel que lê `condition` está implantado antes do `run` que o emite.
+  - `intermediate-conditions.json` está nas duas listas de replay.
 
 ### I6. Link: lançamento, captura, par pelo nome e salto
 
@@ -485,6 +605,11 @@ Cada fatia é sub-issue da #159, na milestone da entrega, e cabe num PR; fatias 
   - Contratos: apps/backend/process/openapi/openapi.yaml, apps/backend/process/src/test/resources/node-types.json.
   - Painel: FE/model/connections.ts, FE/model/ports.ts, FE/model/auto-layout.ts, FE/model/block-specs.ts, FE/model/block-notation.ts, FE/block-symbol.tsx, FE/nodes/event-node.tsx, FE/properties/event-fields.tsx, FE/viewer/run-graph.ts.
   - E2E: E2E/process-links.spec.ts (novo), E2E/support/process-service/node-types.json, E2E/support/execution/step-graph.ts.
+  - Observabilidade: nenhuma linha nem medida nova: o salto equivale a uma ligação direta. Entram os textos dos códigos novos e a marcação dos dois eventos no visor da execução.
+- **Critério de aceite de observabilidade:**
+  - Os dois eventos do par aparecem como percorridos no diagrama da execução, provado por teste do visor e no e2e.
+  - O link de volta num bloco Laço respeita o teto de passagens sem o `WARN` do limite de passos, provado por teste.
+  - Cada código novo de validação (nome, par, conexões, borda e combinação) tem texto no painel, com teste.
 
 ### I7. Multiple e Parallel Multiple no fluxo normal
 
@@ -503,6 +628,13 @@ Cada fatia é sub-issue da #159, na milestone da entrega, e cabe num PR; fatias 
   - Contratos: apps/backend/run/openapi/openapi.yaml, apps/backend/process/openapi/openapi.yaml.
   - Painel: FE/properties/event-fields.tsx, FE/model/block-notation.ts, FE/block-symbol.tsx, FE/execucao/run-wait-marks.ts, FE/simulation-step.tsx, SH/api/run-contract.ts, SH/api/run-contract-readers.ts.
   - E2E: E2E/process-intermediate-multiple.spec.ts (novo), E2E/support/execution/waits.ts.
+  - Observabilidade: linhas do gatilho que ainda não basta, do repetido e do que chega tarde em RW/adapters/in/engine/InterpreterWorkflow.java; gatilhos esperados e ocorridos na ativação; `intermediate-multiple.json` nas duas listas de replay. Nenhuma medida nova.
+- **Critério de aceite de observabilidade:**
+  - Cada gatilho que chega sem liberar a captura escreve `INFO` com etapa, gatilho e quantos faltam; o repetido e o que chega tarde escrevem `INFO`; os três provados por teste.
+  - A tela mostra os gatilhos esperados e os já ocorridos, e a linha do tempo diz qual liberou a captura (ponto em aberto 4 da seção 4.11).
+  - Com dois timers na mesma captura, `TimerFireDelay` conta só o que disparou.
+  - O lançamento com várias definições grava um fato por definição, na ordem da lista, provado por teste.
+  - `intermediate-multiple.json` está nas duas listas de replay.
 
 ### I8. Fechamento do evento intermediário e dos requisitos gerais
 
@@ -517,6 +649,11 @@ Cada fatia é sub-issue da #159, na milestone da entrega, e cabe num PR; fatias 
   - Painel: FE/model/block-notation.ts, FE/model/block-search.ts.
   - E2E: E2E/process-intermediate-events.spec.ts (novo).
   - Documentação: docs/adr/README.md, apps/frontend/backoffice/README.md.
+  - Observabilidade: nenhuma linha nem medida nova: a fatia prova o conjunto, com o roteiro "Como conferir na pilha local" da seção 4.11.
+- **Critério de aceite de observabilidade:**
+  - O processo com todos os eventos intermediários roda na pilha local, e cada linha do roteiro da seção 4.11 é conferida e anotada na issue.
+  - A busca no Loki pelos valores usados na carga, nos campos e na condição não acha nada.
+  - As DLQs da `run-inbox` e da `board-inbox` ficam vazias depois da rodada.
 
 ## 6. Riscos
 

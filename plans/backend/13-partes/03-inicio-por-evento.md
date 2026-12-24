@@ -462,6 +462,117 @@ A versão do catálogo (`PG/NodeTypes.java`) sobe na fatia que muda campos, na s
 | Rotas no BFF                                          | `BFF/run_routes.go`                                                                         |
 | Casos da suíte                                        | `CF/EventCases.java`, `CF/ConformanceCases.java`                                            |
 
+### 4.12 Observabilidade
+
+O que cada coisa nova da parte precisa mostrar quando roda. Valem as [regras das linhas e das medidas](./01-mensagens-sinais-erros.md#regras-das-linhas-e-das-medidas-valem-para-as-partes-1-a-5) da seção 4.11 da parte 1, e as mesmas fontes: o guia `docs/guides/observabilidade-de-recurso-novo.md`, os ADRs 0051, 0052, 0055 e 0056 e o código citado.
+
+O início por evento acontece sem ninguém na tela. Entre a ocorrência e a execução há dois saltos no barramento (`run` para `board`, `board` para `run`), e uma ocorrência que não vira instância não deixa execução para abrir: o log, a medida e o vínculo são os únicos lugares em que ela aparece.
+
+#### O que a parte cria, contra o checklist do guia
+
+| O que a parte cria                                                                              | Tipo no checklist            | Vem sozinho (mecanismo)                                                                                                                                                           | Tem de ser escrito                                                                                                                                                                           | Onde (fatia)                                                                          |
+| ----------------------------------------------------------------------------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Fatos `binding.activated.v1` e `binding.removed.v1` no barramento                               | mensagem no barramento       | o fato já é gravado na outbox do `board` (BC/domain/model/BindingFact.java); com esquema, span `publish <tipo>` com link, varredura e `ERROR` da recusa pelo esquema              | os dois esquemas com `traceparent`, o exemplo `with-traceparent.json`, o destino em `message_destinations` e a linha no runbook da DLQ                                                       | CT/schemas, CT/examples, TF, `docs/runbooks/reprocessar-dlq-e-falhas-de-lote.md` (F2) |
+| Comando `card.start-requested.v1`                                                               | mensagem no barramento       | o mesmo                                                                                                                                                                           | o mesmo                                                                                                                                                                                      | CT, TF, runbook (F2; sinal, mensagem e valores na F3 e na F4)                         |
+| Mensagem `run.environment-changed.v1`                                                           | mensagem no barramento       | o mesmo                                                                                                                                                                           | o mesmo; o corpo leva o **nome** da variável, e o valor fica na tabela                                                                                                                       | CT, TF, runbook (F6)                                                                  |
+| `run.start-requested.v1` com ponto de início, valores, `occurrenceId` e `trigger: event`        | mensagem que já existe       | publicação, `MessageAge`, `process run.start-requested.v1`, a linha "Workflow iniciado" com as chaves (`RW/adapters/out/engine/TemporalExecutionEngine.java:215`)                 | os campos novos no exemplo; os valores fora de qualquer linha                                                                                                                                | CT (F1, F2, F4)                                                                       |
+| Rotas `BindingActivatedRoute`, `BindingRemovedRoute` e `EnvironmentChangedRoute`                | consumidor                   | chaves no MDC, `MessageAge`, span `process <tipo>` com link, `WARN` da falha, linha do lote (`InboxPoller`)                                                                       | a linha do resultado de cada uma, com as contagens                                                                                                                                           | RW/adapters/in/queue (F2 e F6)                                                        |
+| `card.start-requested.v1` no `CommandsHandler` do `board`                                       | consumidor de fila em Lambda | span, chaves, `MessageAge` e a linha `Inbox message handled` com `result` e `detail` (`BW/in/queue/CommandsHandler.java:131`), porque o handler é comum aos comandos              | o resultado do comando novo como `Handling`: criado, repetido, à espera de vaga, recusado e por quê (D23)                                                                                    | BC/application/service/CreateCardForEventStart.java, BW (F2)                          |
+| Ocorrência (`FireStartOccurrence`)                                                              | caso de uso no núcleo        | nada no núcleo; o contexto de trace de quem chama                                                                                                                                 | o resultado como valor, com a linha na rota ou na atividade que chama, e a medida `StartOccurrences` (proposta)                                                                              | RC/application/service, RW (F2 a F4, F6 a F9)                                         |
+| `TimerStartWorkflow` e `TimerStartActivities`                                                   | workflow, atividade e timer  | `StartWorkflow:` dentro do `process binding.activated.v1`; `RunActivity:` de cada atividade; falha de atividade em `WARN` pelo SDK. O timer em si não aparece em trace nem em log | as linhas das ocorrências perdidas, da data passada e do encerramento; `TimerFireDelay`; a história nas duas listas de replay; o teste do trace ao longo das ocorrências (ponto em aberto 2) | RW/adapters/in/engine (F2)                                                            |
+| Update `startOccurred` numa execução aberta                                                     | update do Temporal           | span `UpdateWorkflow:`                                                                                                                                                            | as linhas da repetição e da recusa; história nas duas listas; texto do fato na linha do tempo                                                                                                | InterpreterWorkflow.java (F4)                                                         |
+| Item do vínculo que a tela lê (estado, próximo disparo, última ocorrência, recusas, pendências) | registro de quem opera       | nada                                                                                                                                                                              | a recusa gravada com código estável, e o texto dela no painel                                                                                                                                | RP/DynamoStartSubscriptions.java, QB/binding-item.tsx (F2)                            |
+| Conversation (reserva por valor de correlação)                                                  | tabela                       | nada                                                                                                                                                                              | a linha da reserva perdida na corrida, com o **nome** da chave                                                                                                                               | RP, RW (F4)                                                                           |
+| `PendingStart`                                                                                  | tabela                       | nada                                                                                                                                                                              | as linhas de criada, completada, repetida, vencida e descartada                                                                                                                              | RC, RP, RW (F7)                                                                       |
+| Rotas `StartSubscriptionsResource` e `VariablesResource`                                        | rota HTTP em serviço Java    | `request_completed`, `requestId`, trace, medidas por rota, `workspaceId` no MDC (`RequestCapture` do `run`)                                                                       | as rotas em `BFF/run_routes.go`, com `{workspaceId}`; os códigos de recusa e os textos. O quadro e o vínculo não são chaves do MDC (lacuna 18 do guia) e vão no texto da linha               | RA/in/rest, BFF (F2, F6 e F7)                                                         |
+| Entrada externa que altera variável                                                             | rota HTTP que já existe      | `request_completed` e trace                                                                                                                                                       | o código da recusa; sem `workspaceId` no log do `integration` (lacuna 4)                                                                                                                     | IC (F6)                                                                               |
+| Execução com o ponto de início e o tipo de gatilho                                              | fato que já existe           | `run.started.v1` na linha do tempo                                                                                                                                                | o texto: "Iniciada por tempo, mensagem, sinal ou condição" e o Início usado                                                                                                                  | RC, RP, `shared/process/timeline-text.ts`, FE/execucao (F1 a F4, F6)                  |
+| Validação, catálogo, simulação com escolha do Início                                            | erro novo                    | `request_completed` das rotas do `process` e do `board`                                                                                                                           | o texto de cada código novo; recusa de regra não é logada (lacuna 12)                                                                                                                        | PC, BC, FE, QB (F1 a F10)                                                             |
+
+#### Recusas, descartes e decisões que levam linha de log
+
+"Chaves" são as do MDC. O vínculo, o quadro e o nó de Início vão sempre no texto, porque ainda não existe execução.
+
+| Caso, com a decisão do desenho                                                       | Nível           | Campos da linha                                                                                    | Quem escreve                    | Fatia  |
+| ------------------------------------------------------------------------------------ | --------------- | -------------------------------------------------------------------------------------------------- | ------------------------------- | ------ |
+| Vínculo ativado ou atualizado (D04)                                                  | `INFO`          | chaves, vínculo, processo, versão, inscrições gravadas por tipo e inscrições trocadas; zero também | `BindingActivatedRoute`         | F2     |
+| Vínculo removido                                                                     | `INFO`          | chaves, vínculo, inscrições removidas, timers encerrados                                           | `BindingRemovedRoute`           | F2     |
+| Workspace excluído: timers de início encerrados                                      | `INFO`          | a contagem, na linha que a `WorkspaceDeletedRoute` já escreve                                      | `WorkspaceDeletedRoute`         | F2     |
+| Resultado de uma ocorrência                                                          | `INFO`          | chaves, vínculo, nó, tipo de gatilho, `occurrenceId`, resultado, `runId` derivado                  | a rota ou a atividade que chama | F2     |
+| Ocorrência repetida, pelo `occurrenceId`                                             | `INFO`          | a mesma linha, com o resultado `repeated`                                                          | idem                            | F2     |
+| Versão desativada na hora do disparo (D04)                                           | `WARN`          | a mesma linha, com `refused` e o código; e a recusa no vínculo                                     | idem                            | F2     |
+| Disparos perdidos numa parada, recuperados em ordem (D09, risco 4)                   | `WARN`          | vínculo, nó, quantos, o primeiro e o último instante; uma linha por recuperação, e não por disparo | `TimerStartWorkflow`            | F2     |
+| `timeDate` já passado na primeira ativação: dispara uma vez (D09)                    | `INFO`          | vínculo, nó, instante previsto                                                                     | `TimerStartWorkflow`            | F2     |
+| Timer de início encerrado                                                            | `INFO`          | vínculo, nó, motivo (ciclo esgotado, vínculo trocado ou removido, workspace excluído)              | `TimerStartWorkflow`            | F2     |
+| Cartão da ocorrência: criado, repetido, à espera de vaga ou recusado (D23)           | `INFO`          | a linha `Inbox message handled` que já existe, com `result` e `detail`                             | `CommandsHandler` do `board`    | F2     |
+| Cadeia acima do máximo (`chainDepth` maior que 5, D24)                               | `WARN`          | chaves, vínculo, nó, profundidade, nome do sinal ou da mensagem; e a recusa no vínculo             | a rota                          | F3, F4 |
+| Sinal que não acha execução nem Início à escuta                                      | `INFO`          | a linha da difusão da parte 1, com a contagem de Inícios disparados ao lado da de execuções        | as rotas do sinal               | F3     |
+| Destino da mensagem: instância aberta, Início ou guardada (D14)                      | `INFO`          | a linha do resultado da parte 1, com o resultado novo `started`                                    | a rota da mensagem              | F4     |
+| Reserva da Conversation perdida para outra ocorrência: segue para a que ganhou (D13) | `INFO`          | chaves, vínculo, `occurrenceId`, execução que ganhou, **nome** da chave de correlação              | a rota da mensagem              | F4     |
+| `startOccurred` repetido, ou recusado pelo interpretador                             | `INFO` e `WARN` | `run`, `operationId`, nó, `occurrenceId`                                                           | workflow                        | F4     |
+| Variável alterada: condições reavaliadas                                             | `INFO`          | chaves, **nome** da variável, inscrições avaliadas, disparadas e que falharam; zero também         | `EnvironmentChangedRoute`       | F6     |
+| Condição que falha ao ser avaliada                                                   | `WARN`          | vínculo, nó, código do erro, sem o valor nem o texto da condição (ponto em aberto 5)               | `EnvironmentChangedRoute`       | F6     |
+| Pendência criada, e gatilho que ainda não basta                                      | `INFO`          | chaves, vínculo, nó, gatilho, quantos faltam, quando vence                                         | a rota ou a atividade que chama | F7     |
+| Gatilho repetido numa pendência: conta uma vez, com o último dado (D15)              | `INFO`          | vínculo, nó, gatilho                                                                               | idem                            | F7     |
+| Pendência vencida sem todos os gatilhos (D15)                                        | `WARN`          | vínculo, nó, gatilhos que chegaram, desde quando                                                   | ponto em aberto 1               | F7     |
+| Pendência descartada pela tela                                                       | `INFO`          | chaves, vínculo, nó, quantos gatilhos tinha                                                        | `StartSubscriptionsResource`    | F7     |
+
+Sem linha nova, e por quê:
+
+- **Nome de mensagem em uso (D12)** e as outras recusas na ativação: saem como `4xx` na hora, com o código no corpo e o texto na tela.
+- **Condição que continua falsa ou continua verdadeira**: entra na contagem da linha da reavaliação.
+- **Próxima ocorrência calculada**: é passo a passo; a tela do vínculo a mostra.
+- **Início escolhido pelo vínculo ou implícito** (F1): está em `run.started.v1`.
+- **Evento que o gateway paralelo ainda espera** (F9): é uma espera aberta da execução, com a ativação na tela.
+
+#### Medidas
+
+| Medida                 | Situação                | Unidade e valor                                                                                                                    | Quando conta                                                 | Propriedades                                                                                                                                | Onde (fatia)                                             |
+| ---------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `StartOccurrences`     | proposta                | `Count`: 1 por ocorrência e inscrição                                                                                              | quando a ocorrência é resolvida, junto da linha do resultado | `trigger` (`timer`, `signal`, `message` ou `condition`) e `result` (`fired`, `delivered`, `pending`, `repeated` ou `refused`)               | `run-worker` (F2; os outros gatilhos na F3, F4, F6 e F7) |
+| `TimerFireDelay`       | da parte 2 (proposta)   | `Milliseconds`: do instante previsto até o disparo; numa parada, o atraso é o verdadeiro                                           | a cada disparo do timer de início                            | `timerKind` igual a `start`; na F10, `event-subprocess`                                                                                     | `TimerStartActivities` (F2); gravação do fato (F10)      |
+| `SignalBroadcastReach` | da parte 1 (M5)         | conta também as instâncias que o sinal cria: uma instância criada é uma execução que recebeu o sinal, e o laço da D24 passa por aí | como na parte 1                                              | as de lá                                                                                                                                    | rotas do sinal (F3)                                      |
+| `MessageDeliveries`    | da parte 1 (proposta)   | como na parte 1                                                                                                                    | como na parte 1                                              | `result` ganha `started`                                                                                                                    | rota da mensagem (F4)                                    |
+| `MessageAge`           | já existe; nada a fazer | as de hoje                                                                                                                         | em cada um dos dois saltos                                   | `messageType` igual a `card.start-requested.v1` no `board` e a `run.start-requested.v1` no `run`: a soma é a demora entre ocorrer e iniciar | `CommandsHandler` e `InboxPoller` (F2)                   |
+
+#### Rastro
+
+- A cadeia da ocorrência atravessa três traces, ligados por link (ADR 0055): o de quem lançou o sinal, a mensagem ou a variável; o do `process card.start-requested.v1` no `board`; e o do `process run.start-requested.v1`, onde nasce o trace da execução. A consulta `{ link:traceID = "<id>" }` dá um salto por vez.
+- O `occurrenceId` e o `runId` derivado dele vão nas linhas dos dois serviços: com eles a cadeia inteira se acha no Loki, sem depender dos links.
+- O workflow de tempo é iniciado dentro do `process binding.activated.v1`. Pela regra do ADR 0056 (tudo fica no trace do início), as ocorrências de meses cairiam no trace da ativação do vínculo, ao contrário das agendas do Temporal, que ficam sem trace. O `continueAsNew` leva o contexto adiante (`StartContinueAsNewWorkflow`, lido no `temporal-opentracing` 1.42.0). Nenhum teste cobre isso: ponto em aberto 2.
+
+#### O que não vai para log nem para medida
+
+Os valores que o gatilho traz (carga do sinal e da mensagem, dados da saída do Início e da pendência); o **valor** da variável de ambiente e o texto da condição; o valor da chave da Conversation, inclusive dentro de uma chave de tabela citada em mensagem de erro; o título e os campos do cartão criado. Vão o vínculo, o quadro, o processo, a versão, o nó, o nome da variável, da mensagem e da chave, o `occurrenceId` e as contagens.
+
+#### Painel local
+
+Quadros novos no painel "Execução", da parte 1, sem alarme (M1): ocorrências por `trigger` e `result`, em que uma recusa que se repete e uma rajada depois de uma parada aparecem (F2); atraso dos timers de início, no quadro da parte 2 (F2).
+
+#### Como conferir na pilha local, no fechamento
+
+| Processo de prova                                                            | O que conferir                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vínculo por evento com Início por data e por ciclo curto                     | linha da ativação com as inscrições; por ocorrência, a linha do resultado, `StartOccurrences` com `timer` e `fired`, `TimerFireDelay` com `start` e `Inbox message handled` no `board`; execução "Iniciada por tempo" |
+| Parar o `run-worker` por três ocorrências e subir de novo                    | uma linha `WARN` com a quantidade recuperada; três instâncias; o atraso verdadeiro na medida                                                                                                                          |
+| Versão desativada com o vínculo ativo; coluna cheia com "esperar"            | `WARN` e `refused`, com a recusa na tela do vínculo; `result` da espera no `board`                                                                                                                                    |
+| Sinal com dois processos inscritos, e dois processos que se disparam em laço | duas ocorrências e `SignalBroadcastReach` igual a 2; no laço, o `WARN` da cadeia na sexta volta                                                                                                                       |
+| Mensagem que cria a instância, e a segunda da mesma Conversation             | `started` e depois `delivered`, sem o valor da chave em lugar nenhum                                                                                                                                                  |
+| Variável que torna a condição verdadeira, mantém e volta                     | três linhas de reavaliação, com uma disparada só                                                                                                                                                                      |
+| Parallel Multiple completo, incompleto e descartado                          | linhas da pendência; a vencida com `WARN`                                                                                                                                                                             |
+
+A busca no Loki é pelo `occurrenceId` da linha. No fim, as DLQs da `run-inbox` e da `board-inbox` estão vazias (passo 1 do runbook).
+
+#### Pontos em aberto de observabilidade
+
+1. **Quem percebe a pendência que vence** (F7): é o mesmo vazio da mensagem guardada da parte 1. Se for só o TTL, o vencimento some sem linha e sem aviso no vínculo.
+2. **Trace do workflow de tempo** (F2): ficar no trace da ativação do vínculo, por toda a vida dele, ou cada ocorrência começar sem trace, como as agendas. A escolha entra no ADR novo desta parte ou no 0056.
+3. **`correlationId` da ocorrência de tempo** (F2): não há pedido HTTP de onde tirá-lo. Proposta: o `occurrenceId`, para o `operationId` das linhas achar a cadeia.
+4. **Mensagem que chega antes de a execução existir** (F4): a seção 4.5 conta com a reentrega da fila. Para o `InboxPoller`, isso é uma falha: um `WARN` a cada volta e a DLQ no fim das tentativas. Falta decidir se o caso esperado ganha tratamento próprio.
+5. **Condição que falha ao ser avaliada** (F6): o desenho não diz se conta como falsa e se aparece no vínculo.
+6. **Quem mudou uma variável de ambiente, e quando** (F6): não há linha do tempo fora da execução, e o desenho não diz se a tela mostra o histórico.
+7. **Onde fica a recusa que vem do `board`** (F2, D23): o item que a tela lê é do `run`, e a coluna cheia é percebida no `board`; falta dizer como a recusa chega ao vínculo.
+
 ## 5. Fatias
 
 Ordem: F1, F2, depois F3, F4 e F6 (independentes entre si), F5, F7, F8, F9 e F10. A cobertura foi conferida por programa: cada um dos 105 requisitos está em exatamente uma fatia, e os 30 do índice `requirements.tsv` desta parte têm um caso em exatamente uma fatia. Cada fatia é um PR com menos de 100 commits.
@@ -480,6 +591,11 @@ Ordem: F1, F2, depois F3, F4 e F6 (independentes entre si), F5, F7, F8, F9 e F10
   - Execução e quadro: RC/domain/model/ProcessRun.java, StartRequest.java; RW/adapters/in/engine/RunInput.java, InterpreterWorkflow.java; RW/adapters/in/queue/StartRequestedRoute.java; BC/domain/model/BindingTerms.java, BindingActivation.java, CardRunning.java; BA/in/rest/BindingRequest.java, BindingResponse.java; BP/BindingItem.java; CT/schemas/run.start-requested.v1.json; apps/backend/board/openapi/openapi.yaml.
   - Painel: FE/model/connections.ts, conversion.ts, block-specs.ts; FE/simulation-dialog.tsx, use-simulation.ts; QB/binding-form.tsx, binding-choice-fields.tsx, binding-draft.ts; API/binding-api.ts, binding-api-fake.ts.
   - E2E: E2E/process-service/start-multiple.spec.ts (novo); E2E/support/binding-screen.ts.
+  - Observabilidade: nenhuma linha de log nem medida nova: a escolha do Início é um campo da execução. Entram o ponto de início em `run.started.v1`, com o texto em `shared/process/timeline-text.ts`, os textos dos códigos novos de validação e a história do caminho novo do workflow nas duas listas de replay.
+- **Critério de aceite de observabilidade:**
+  - A linha do tempo diz por qual Início a execução começou, ou que ele é implícito, com teste do texto.
+  - Cada código novo de validação e de recusa do vínculo tem texto no painel, com teste.
+  - A história do ponto de início novo está em `RecordedHistoriesReplayTest` e em `WorkflowTracingReplayTest`.
 
 ### F2. Ativação por vínculo de evento e Início por tempo
 
@@ -497,6 +613,17 @@ Ordem: F1, F2, depois F3, F4 e F6 (independentes entre si), F5, F7, F8, F9 e F10
   - Contratos e infraestrutura: CT/schemas/binding.activated.v1.json, binding.removed.v1.json, card.start-requested.v1.json (novos), run.start-requested.v1.json; TF (message_destinations); apps/backend/run/openapi/openapi.yaml, board/openapi/openapi.yaml; BFF/run_routes.go.
   - Painel: FE/properties/event-fields.tsx, time-inputs.tsx; FE/model/draft-legacy.ts, block-notation.ts; QB/binding-form.tsx, binding-item.tsx, binding-choice-fields.tsx; API/binding-api.ts, run-api.ts (e os falsos); FE/execucao/run-texts.ts, run-situation.tsx.
   - E2E: E2E/process-service/start-timer.spec.ts, E2E/run-service/event-binding.spec.ts (novos).
+  - Observabilidade: linhas do resultado em RW/adapters/in/queue/BindingActivatedRoute.java e BindingRemovedRoute.java, da ocorrência em RW/adapters/in/engine/TimerStartActivities.java e das perdidas, da data passada e do encerramento em TimerStartWorkflow.java; timers encerrados na linha da WorkspaceDeletedRoute.java; resultado do comando novo como `Handling` no `board`; medidas `StartOccurrences` (proposta) e `TimerFireDelay` com `start`; `traceparent` e exemplo nos três esquemas novos; as três mensagens no runbook da DLQ; quadros no painel "Execução".
+- **Critério de aceite de observabilidade:**
+  - Ativar, atualizar e remover o vínculo escrevem cada um uma linha `INFO` com o vínculo, a versão e as contagens de inscrições, inclusive zero, provadas por teste com `CapturedLog.assertCorrelated`.
+  - Cada ocorrência escreve uma linha com vínculo, nó, gatilho, `occurrenceId`, resultado e `runId`, e conta uma vez em `StartOccurrences` com `trigger` e `result`; o teste cobre `fired`, `repeated` e `refused`.
+  - A versão desativada na hora do disparo escreve `WARN` e aparece no vínculo com texto.
+  - Os disparos perdidos escrevem uma linha `WARN` por recuperação, com a quantidade e os instantes, provada por teste com salto de tempo.
+  - Cada disparo conta em `TimerFireDelay` com `timerKind` igual a `start`.
+  - O `board` escreve `Inbox message handled` para `card.start-requested.v1` com o resultado certo em cada caso (criado, repetido, à espera de vaga, recusado), provado por teste.
+  - `binding.activated.v1`, `binding.removed.v1` e `card.start-requested.v1` têm esquema com `traceparent`, exemplo `with-traceparent.json`, destino em `message_destinations` e linha no runbook da DLQ.
+  - Os pontos em aberto 2 e 3 da seção 4.12 estão decididos, e um teste prova em que trace cai uma ocorrência depois de um `continueAsNew`.
+  - A história do workflow de tempo está nas duas listas de replay; o painel mostra as ocorrências por resultado e o atraso dos timers de início.
 
 ### F3. Início por sinal
 
@@ -512,6 +639,11 @@ Ordem: F1, F2, depois F3, F4 e F6 (independentes entre si), F5, F7, F8, F9 e F10
   - Execução: RW/adapters/in/queue/SignalThrownRoute.java, SignalPublicationRequestedRoute.java (criadas em P1-F3); RC/application/service/ActivateStartSubscriptions.java, FireStartOccurrence.java; RP/DynamoStartSubscriptions.java; teste do worker com dois processos inscritos no mesmo sinal.
   - Painel: FE/properties/event-fields.tsx, FE/model/block-notation.ts (marcador de triângulo); QB/binding-item.tsx.
   - E2E: E2E/process-service/start-signal.spec.ts (novo).
+  - Observabilidade: contagem de Inícios disparados na linha da difusão das duas rotas do sinal; instâncias criadas em `SignalBroadcastReach`; `StartOccurrences` com `signal`; `WARN` da cadeia acima do máximo.
+- **Critério de aceite de observabilidade:**
+  - A linha da difusão traz execuções alcançadas e Inícios disparados, e `SignalBroadcastReach` soma os dois, provado por teste com dois processos inscritos e com nenhum.
+  - A cadeia acima do máximo escreve `WARN` com a profundidade e o nome do sinal, conta como `refused` e aparece no vínculo com texto, provado por teste.
+  - Os valores do sinal não aparecem em linha nem em medida, provado por teste.
 
 ### F4. Início por mensagem e Conversation
 
@@ -528,6 +660,14 @@ Ordem: F1, F2, depois F3, F4 e F6 (independentes entre si), F5, F7, F8, F9 e F10
   - Contratos: CT/schemas/card.start-requested.v1.json, run.start-requested.v1.json; apps/backend/run/openapi/openapi.yaml.
   - Painel: FE/properties/event-fields.tsx (Message das Definições, correlação, dados); FE/execucao/run-situation.tsx ("Iniciada pela mensagem"); QB/binding-item.tsx (recusa por nome em uso).
   - E2E: E2E/process-service/start-message.spec.ts (novo); E2E/integration-service (publicação de mensagem que cria instância).
+  - Observabilidade: resultado `started` na linha da mensagem e em `MessageDeliveries`; `StartOccurrences` com `message`; linha da reserva perdida da Conversation; linhas do `startOccurred` repetido e recusado em RW/adapters/in/engine/InterpreterWorkflow.java, com a história nas duas listas de replay; `WARN` da cadeia acima do máximo.
+- **Critério de aceite de observabilidade:**
+  - A mesma mensagem cai em `started`, `delivered` ou `retained` conforme a D14, com uma linha e uma medida por caso, provado por teste.
+  - A reserva perdida na corrida escreve `INFO` com a execução que ganhou e o **nome** da chave; um teste procura o valor da chave em todas as linhas e medidas e não o acha.
+  - `startOccurred` repetido escreve `INFO` e o recusado escreve `WARN`, com `run`, `operationId`, nó e `occurrenceId`.
+  - A mensagem que chega antes de a execução existir tem comportamento decidido (ponto em aberto 4 da seção 4.12), sem encher o log de `WARN` nem terminar na DLQ no caso esperado.
+  - A recusa do nome de mensagem em uso (D12) tem texto na tela e diz qual vínculo o usa.
+  - A execução mostra "Iniciada pela mensagem" com o nome, sem a carga.
 
 ### F5. Receive Task instanciadora
 
@@ -543,6 +683,10 @@ Ordem: F1, F2, depois F3, F4 e F6 (independentes entre si), F5, F7, F8, F9 e F10
   - Execução e quadro: RC/application/service/ActivateStartSubscriptions.java; BC/domain/model/BindingActivation.java (aceita versão só com Receive Task instanciadora).
   - Painel: FE/properties (campo "Instancia o processo"), FE/model/block-specs.ts, block-notation.ts (envelope com o contorno de Início).
   - E2E: E2E/process-service/start-receive-task.spec.ts (novo).
+  - Observabilidade: nenhuma linha nem medida nova: a Receive Task instanciadora usa a inscrição, a ocorrência e a mensagem da F2 e da F4, e entra nelas como mais um nó de Início.
+- **Critério de aceite de observabilidade:**
+  - A ocorrência de uma Receive Task instanciadora escreve a linha e conta em `StartOccurrences` com `message`, com o nó dela, provado por teste.
+  - Cada código novo de validação tem texto no painel, com teste.
 
 ### F6. Início condicional e variáveis de ambiente
 
@@ -559,6 +703,13 @@ Ordem: F1, F2, depois F3, F4 e F6 (independentes entre si), F5, F7, F8, F9 e F10
   - Contratos e infraestrutura: CT/schemas/run.environment-changed.v1.json (novo); TF; apps/backend/run/openapi/openapi.yaml; BFF/run_routes.go; IC/domain/model/InboundKind.java (entrada externa que altera variável).
   - Painel: FE/ambiente/page.tsx e tela (novos), menu em apps/frontend/backoffice/src/layout/nav.ts e routes.ts; FE/properties/event-fields.tsx (condição); apps/frontend/backoffice/src/app/(painel)/administracao/integracoes (tipo de entrada).
   - E2E: E2E/run-service/environment-variables.spec.ts, E2E/process-service/start-conditional.spec.ts (novos).
+  - Observabilidade: linha da reavaliação em RW/adapters/in/queue/EnvironmentChangedRoute.java, com as contagens, e `WARN` da condição que falha; `StartOccurrences` com `condition`; `traceparent` e exemplo em `run.environment-changed.v1`, destino e linha no runbook da DLQ; rotas de variáveis em `BFF/run_routes.go`.
+- **Critério de aceite de observabilidade:**
+  - Cada mudança de variável escreve uma linha `INFO` com o nome dela e quantas condições foram avaliadas, dispararam e falharam, inclusive zero, provada por teste.
+  - O valor da variável e o texto da condição não aparecem em log, em medida nem no corpo de `run.environment-changed.v1`, provado por teste.
+  - A condição que falha tem comportamento decidido (ponto em aberto 5 da seção 4.12) e linha `WARN` com vínculo, nó e código.
+  - O disparo conta em `StartOccurrences` com `condition`; a condição que continua verdadeira não conta, provado por teste.
+  - As rotas de variáveis saem na `request_completed` do BFF e do `run` com o modelo da rota; a recusa tem código e texto.
 
 ### F7. Multiple e Parallel Multiple Start
 
@@ -575,6 +726,13 @@ Ordem: F1, F2, depois F3, F4 e F6 (independentes entre si), F5, F7, F8, F9 e F10
   - Contratos: apps/backend/run/openapi/openapi.yaml; BFF/run_routes.go.
   - Painel: FE/properties/event-fields.tsx (lista de definições e "Exigir todos"), FE/model/block-notation.ts (pentágono e cruz); QB/binding-item.tsx (pendências).
   - E2E: E2E/process-service/start-multiple-definitions.spec.ts (novo).
+  - Observabilidade: linhas da pendência (criada, incompleta, repetida, descartada) onde a ocorrência é resolvida e em RA/in/rest/StartSubscriptionsResource.java; registro do vencimento, pelo mecanismo que fechar o ponto em aberto 1; `StartOccurrences` com `pending`.
+- **Critério de aceite de observabilidade:**
+  - O gatilho que não completa o conjunto escreve `INFO` com quantos faltam e quando vence, e conta como `pending`; o que completa conta como `fired`; os dois provados por teste.
+  - O gatilho repetido escreve `INFO` e não conta de novo como disparo.
+  - O ponto em aberto 1 da seção 4.12 está decidido antes do código, e a pendência vencida deixa `WARN` e aparece no vínculo, provado por teste.
+  - O descarte pela tela escreve `INFO`, tem código e texto na recusa, e a rota está em `BFF/run_routes.go`.
+  - Os dados guardados na pendência não aparecem em log, provado por teste.
 
 ### F8. Event-Based Gateway instanciador exclusivo
 
@@ -590,6 +748,11 @@ Ordem: F1, F2, depois F3, F4 e F6 (independentes entre si), F5, F7, F8, F9 e F10
   - Execução e quadro: RC/application/service/ActivateStartSubscriptions.java (uma inscrição por alvo), FireStartOccurrence.java (grupos da mesma Conversation); BC/domain/model/BindingActivation.java.
   - Painel: FE/properties (campo "Instancia o processo" no gateway), FE/model/block-notation.ts (marcador de Multiple Start).
   - E2E: E2E/process-service/start-event-gateway.spec.ts (novo).
+  - Observabilidade: nenhuma linha nem medida nova: cada alvo do gateway é uma inscrição, e a ocorrência usa a linha e a medida da F2, com o gateway e o alvo no lugar do nó. O texto do ponto de início ganha o gateway.
+- **Critério de aceite de observabilidade:**
+  - A ocorrência diz o gateway e o alvo que disparou, na linha de log e na linha do tempo, provado por teste.
+  - A segunda ocorrência da mesma Conversation cai em `delivered`, com o caso dos vários grupos coberto por teste.
+  - Cada código novo de validação tem texto no painel, com teste.
 
 ### F9. Event-Based Gateway instanciador paralelo
 
@@ -605,6 +768,11 @@ Ordem: F1, F2, depois F3, F4 e F6 (independentes entre si), F5, F7, F8, F9 e F10
   - Execução: RC/application/service/FireStartOccurrence.java (Conversation).
   - Painel: FE/properties (tipo do gateway), FE/model/block-notation.ts (marcador de Parallel Multiple Start).
   - E2E: E2E/process-service/start-parallel-event-gateway.spec.ts (novo).
+  - Observabilidade: nenhuma linha nem medida nova: os eventos que faltam ao gateway paralelo são esperas abertas da execução.
+- **Critério de aceite de observabilidade:**
+  - A execução iniciada pelo primeiro evento mostra na tela quais eventos ainda espera, provado no e2e.
+  - As mensagens seguintes caem em `delivered`, com a linha e a medida da F4, provado por teste.
+  - Cada código novo de validação tem texto no painel, com teste.
 
 ### F10. Início do Event Sub-Process
 
@@ -620,6 +788,12 @@ Ordem: F1, F2, depois F3, F4 e F6 (independentes entre si), F5, F7, F8, F9 e F10
   - Execução: RC/application/service/ActivateStartSubscriptions.java (inscrição por ativação do escopo); RW/adapters/in/engine/InterpreterWorkflow.java (marcador próprio e história de replay).
   - Painel: FE/properties (campo "Interrompe o processo pai"), FE/model/block-notation.ts (contorno tracejado no não interruptivo).
   - E2E: E2E/process-service/event-subprocess-start.spec.ts (novo).
+  - Observabilidade: `TimerFireDelay` com `event-subprocess`; texto dos fatos do escopo iniciado e do pai interrompido em `shared/process/timeline-text.ts`; a história do marcador próprio nas duas listas de replay. As recusas e os descartes são as linhas das partes 1 e 2.
+- **Critério de aceite de observabilidade:**
+  - O disparo dentro de uma execução mostra na linha do tempo o gatilho, o subprocesso e se o pai foi interrompido, com texto.
+  - O timer do escopo conta em `TimerFireDelay` com `timerKind` igual a `event-subprocess`, contado da ativação do escopo.
+  - O gatilho que chega com o escopo já encerrado escreve a linha `INFO` da parte 1 ou da parte 2, provado por teste.
+  - A história do caminho novo está nas duas listas de replay.
 
 ## 6. Riscos
 
