@@ -1,3 +1,4 @@
+import { normalizedText } from '@/shared/process/text-match';
 import type {
   Duration,
   DurationUnit,
@@ -6,14 +7,6 @@ import type {
 } from './blocks';
 import { ABSENT, DROPPED, kept, type Reading, readText } from './draft-reading';
 import { isChannel, isDuration, isOutcome } from './fields';
-
-function normalized(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
-}
 
 interface LegacyUnit {
   readonly pattern: RegExp;
@@ -29,7 +22,7 @@ const LEGACY_UNITS: readonly LegacyUnit[] = [
 
 /** Converte o texto livre da versão 1 ("48 horas", "2 dias") em duração; o que não casar fica de fora. */
 export function legacyDuration(text: string): Duration | undefined {
-  const match = /^(\d+)\s*([a-z]+)$/.exec(normalized(text));
+  const match = /^(\d+)\s*([a-z]+)$/.exec(normalizedText(text));
   if (!match) {
     return undefined;
   }
@@ -82,7 +75,9 @@ export function readChannel(value: unknown): Reading<MessageChannel> {
     return value === undefined ? ABSENT : kept(value);
   }
   const known =
-    typeof value === 'string' ? LEGACY_CHANNELS[normalized(value)] : undefined;
+    typeof value === 'string'
+      ? LEGACY_CHANNELS[normalizedText(value)]
+      : undefined;
   return { value: known, adjusted: true };
 }
 
@@ -101,7 +96,7 @@ export function readOutcome(raw: Record<string, unknown>): OutcomeReading {
   if (typeof value !== 'string' || value.trim() === '') {
     return { outcome: DROPPED, outcomeLabel: label };
   }
-  const known = LEGACY_OUTCOMES[normalized(value)];
+  const known = LEGACY_OUTCOMES[normalizedText(value)];
   if (known !== undefined) {
     return { outcome: { value: known, adjusted: true }, outcomeLabel: label };
   }

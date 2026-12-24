@@ -1,3 +1,4 @@
+import { foldedText } from '@/shared/process/text-match';
 import type { Board } from './board';
 import { createBoard } from './board-state';
 import {
@@ -8,7 +9,7 @@ import {
   toggleCardLabel,
   updateLabel,
 } from './labels';
-import { cardMatchesLabels, cardMatchesQuery, normalizeText } from './search';
+import { cardMatchesLabels, cardMatchesQuery } from './search';
 
 const board: Board = createBoard({
   lanes: [
@@ -111,7 +112,7 @@ describe('etiquetas', () => {
 
 describe('busca', () => {
   it('compara sem maiúsculas nem acentos', () => {
-    expect(normalizeText('Ação ÉPICA')).toBe('acao epica');
+    expect(foldedText('Ação ÉPICA')).toBe('acao epica');
   });
 
   it('procura cada palavra no título, descrição, código, etiquetas e checklist', () => {

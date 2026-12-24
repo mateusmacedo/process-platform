@@ -1,6 +1,6 @@
+import { normalizedText } from '@/shared/process/text-match';
 import { blockName, kindOf, specOf } from './block-specs';
 import type { Graph } from './blocks';
-import { normalizedText } from './text-match';
 
 export interface SearchResult {
   readonly nodeId: string;

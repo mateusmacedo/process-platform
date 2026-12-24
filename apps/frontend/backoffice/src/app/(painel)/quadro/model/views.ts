@@ -1,5 +1,5 @@
+import { foldedText } from '@/shared/process/text-match';
 import type { BoardCard, BoardLane } from './board';
-import { normalizeText } from './search';
 
 /** Os cards de uma coluna que pertencem a uma linha. */
 export interface GroupCell {
@@ -136,7 +136,7 @@ function compareOptional(params: OptionalComparison): number {
   if (b === undefined) {
     return -1;
   }
-  return collator.compare(normalizeText(a), normalizeText(b)) * direction;
+  return collator.compare(foldedText(a), foldedText(b)) * direction;
 }
 
 interface RowComparison {

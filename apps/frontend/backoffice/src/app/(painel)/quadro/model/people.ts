@@ -1,3 +1,4 @@
+import { foldedText } from '@/shared/process/text-match';
 import type {
   ArchiveEntry,
   Board,
@@ -7,7 +8,6 @@ import type {
 } from './board';
 import { updateCardIn } from './board';
 import { nextId } from './ids';
-import { normalizeText } from './search';
 
 export interface ValidPersonNameParams {
   readonly people: readonly BoardPerson[];
@@ -18,7 +18,7 @@ export interface ValidPersonNameParams {
 export function validPersonName(params: ValidPersonNameParams): string | null {
   const name = params.name.trim();
   const taken = params.people.some(
-    (person) => normalizeText(person.name) === normalizeText(name),
+    (person) => foldedText(person.name) === foldedText(name),
   );
   return name && !taken ? name : null;
 }

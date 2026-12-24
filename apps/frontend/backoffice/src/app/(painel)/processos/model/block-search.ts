@@ -1,6 +1,6 @@
+import { normalizedText } from '@/shared/process/text-match';
 import { notationOf } from './block-notation';
 import type { BlockSpec } from './blocks';
-import { normalizedText } from './text-match';
 
 export interface BlockSearchParams {
   readonly specs: readonly BlockSpec[];
