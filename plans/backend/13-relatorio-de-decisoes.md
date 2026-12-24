@@ -497,3 +497,38 @@ Escolhas erradas, corrigidas pelo mantenedor no mesmo dia. Ficam como registro d
 - **Fato**: o primeiro commit da worktree da #154 rodou fora da trava; o commitlint monta o grafo do Nx (que chama o Gradle) e falhou depois de 201 s, e os arquivos já preparados entraram no commit seguinte, com a mensagem errada.
 - **Correção**: os dois commits locais foram desfeitos (`git reset --soft`), sem nada enviado, e refeitos na ordem certa; o primeiro commit de worktree nova passa a rodar pela trava e pelo `heavy-run`, como a rule `agent-orchestration` manda.
 - **Fonte**: saída do commit de 12:33 e de 12:36.
+
+#### Retomada (24/12 12:45): decisões do agente da suíte de conformidade (#153)
+
+- Pacote novo `conformance`, só com a API pública do modelo; casos divididos por assunto, com um registro único; leitura do índice com a biblioteca padrão; relatório gravado no `@AfterAll` da suíte (o `build.gradle` não muda), o que faz um resultado vindo do cache não recriar o relatório.
+- 64 casos para 60 dos 64 requisitos já atendidos. Sem caso, com o motivo no código e no relatório: 07:07-146 e 07:07-163 (o comportamento é do serviço `task`), 07:07-229 e 08:08-188 (é do workflow do `run`).
+- Um caso por comportamento quando o requisito tem mais de um (12:12-042, 12:12-074 e 04:04-160). Onde a citação atravessa serviços, o caso prova só a parte do interpretador.
+- **Provas fracas**: 07:07-205 (por determinismo, porque o interpretador não recebe relógio) e 10:10-025 (a mensagem recebida não tem conteúdo).
+- **Contradição apontada**: o código do `process-graph` usa Javadoc descritivo, e a regra do `AGENTS.md` pede comentário só do porquê; o agente seguiu a regra no código novo.
+- **Validação de quem orquestra**: `spotlessApply` e `testClasses` do `process-graph` passaram de primeira (12:48). Os casos rodam na esteira do PR #178.
+- **Fonte**: retorno do agente, com as 15 decisões.
+
+#### Retomada (24/12 12:50): primeiro passo da parte 1 (#156): nove fatias e 128 pontos
+
+- **Fato conferido pelo agente**: os 199 requisitos da parte foram conferidos de novo na `main` (148 ausentes, 51 parciais, nenhum atendido), sem mudança de estado; as 461 citações da matriz batem.
+- **Divisão**: nove fatias, F1 a F9 (erros; escalações; sinais; mensagens; correlação por chave; correlação por contexto; Interface e Operation; WSDL e EndPoint; colaboração definicional), cada requisito em exatamente uma. Sub-issues #179 a #187 da #156, criadas pelo `issue-create.mjs`.
+- **Tamanho**: as fatias somam 128 pontos, contra os 34 registrados para a parte. A estimativa da #156 passou a 0, e os pontos ficam nas fatias.
+- **Decisões do desenho**: 13 pontos estavam marcados como "precisa da resposta do mantenedor". Adotada a opção recomendada em cada um, pela meta de 11:10; as opções, a recomendada, o porquê e a fonte de cada um ficam no documento da parte, que entra no repositório com a fatia F1.
+- **Fonte**: `tmp/bpmn-13/partes/01-mensagens-sinais-erros.md` (seções 3 e 5); saída do `issue-create.mjs` de 12:53.
+
+#### Retomada (24/12 12:55): falhas de infraestrutura na esteira
+
+- **Fato**: o check `PR rules` do PR #177 ficou 11 minutos preso e falhou com erro do grafo do Nx (plugin do Gradle); o check `Análise` do PR #178 falhou com "Received status code 429" do Maven Central. Nenhuma das duas falhas é do código do PR.
+- **Opções**: 1) commit vazio para disparar de novo; 2) `gh run rerun <id> --failed`.
+- **Escolhida**: 2, como a rule `local-ci-first` manda. O `PR rules` do #177 passou na segunda rodada, e o PR foi mesclado (`5ef9ec906`).
+- **Fonte**: `gh run view 51616468089 --log-failed`; `gh run view 51618920813 --log-failed`.
+
+#### Retomada (24/12 12:58): decisões do agente dos achados do Escoteiro (#155)
+
+- Arranjo: a largura medida é lida por uma interface local em `auto-layout.ts`, sem mudar o chamador nem importar o React Flow; a coluna usa a largura do bloco mais largo dela; com tudo em 180 px as posições são as de antes.
+- Normalização: as três funções não eram iguais (a do quadro não fazia `trim`). Ficaram duas exportações em `src/shared/process/text-match.ts`: `foldedText` (sem `trim`) e `normalizedText` (com `trim`), para cada chamador manter o comportamento.
+- README do painel: o link para uma seção "Processos" que não existe saiu da frase. ADR 0016: as regras de edição ficam em `processos/model`, e a validação do grafo é do serviço `process`.
+- **Validação**: 11 specs rodados, um por vez, todos passaram; `tsc --noEmit` do painel sem erro (12:57).
+- **Não testado**: e2e e navegador; as larguras de 214 e 194 px são as do levantamento da primeira passagem.
+- **Achado fora do escopo**: `processos/model/document.ts:442` normaliza de outro jeito (com acento).
+- **Fonte**: retorno do agente, com as 7 decisões.
