@@ -117,8 +117,8 @@ describe('contratos do projeto', () => {
     const report = checkContracts(readContractSources(PROJECT_ROOT));
 
     expect(report.problems).toEqual([]);
-    expect(report.schemas).toBe(21);
-    expect(report.examples).toBe(284);
+    expect(report.schemas).toBe(23);
+    expect(report.examples).toBe(298);
   });
 
   it('mantém o mesmo envelope em todos os esquemas', () => {
@@ -312,6 +312,8 @@ describe('readContractSources', () => {
       'schemas/run.migrated.v1.json',
       'schemas/run.paused.v1.json',
       'schemas/run.resumed.v1.json',
+      'schemas/run.signal-publication-requested.v1.json',
+      'schemas/run.signal-thrown.v1.json',
       'schemas/run.start-requested.v1.json',
       'schemas/task.completion-requested.v1.json',
       'schemas/task.decided.v1.json',
