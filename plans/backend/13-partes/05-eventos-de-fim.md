@@ -338,6 +338,92 @@ Sem número novo (D11). Versões publicadas não têm término, resultado no Fim
 
 Modelo do marcador que depende dos dados do nó: `FE/model/block-notation.ts`, `exceptionNotation`. Modelo do editor de definições: `FE/properties/event-fields.tsx`, com o diálogo Definições da parte 1. Textos da linha do tempo: `FS/shared/process/timeline-text.ts` e `FS/shared/process/activity-text.ts`.
 
+### 4.11 Observabilidade
+
+O que cada coisa nova da parte precisa mostrar quando roda. Valem as [regras das linhas e das medidas](./01-mensagens-sinais-erros.md#regras-das-linhas-e-das-medidas-valem-para-as-partes-1-a-5) da seção 4.11 da parte 1, e as mesmas fontes: o guia `docs/guides/observabilidade-de-recurso-novo.md`, os ADRs 0051, 0052, 0055 e 0056 e o código citado.
+
+O término é o único comando do desenho que descarta trabalho em curso sem perguntar nem compensar. Quem abre a execução depois precisa achar três respostas: o que foi encerrado, por qual Fim, e o que pode ter ficado feito fora da plataforma.
+
+#### O que a parte cria, contra o checklist do guia
+
+| O que a parte cria                                                                          | Tipo no checklist              | Vem sozinho (mecanismo)                                                                                                                                 | Tem de ser escrito                                                                                                                                                                                                        | Onde (fatia)                                                                |
+| ------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Efeito `ScopeTerminated` e o fato de escopo terminado                                       | efeito do interpretador e fato | linha do tempo, outbox, registro de mudanças, correlação e `traceparent`; span `RunActivity:` da projeção                                               | cada elo do efeito ao fato e o texto, com o Fim, o nível e as contagens do que saiu (etapas, itens de "para cada", chegadas que não foram processadas, D14). Tipo proposto: `run.scope-terminated.v1` (ponto em aberto 1) | RC, RP, `FS/shared/process/timeline-text.ts` (T1)                           |
+| `termination` no encerramento e em `run.closed.v1`                                          | fato e mensagem que já existem | publicação, webhook, medida `RunTransitions` por causa                                                                                                  | o membro opcional no esquema e um exemplo com ele; a contagem do término; o texto "Encerrada por término"                                                                                                                 | CT/schemas/run.closed.v1.json, CT/examples, `packages/run-persistence` (T1) |
+| Motivo `terminated` nas retiradas                                                           | fato e mensagem que já existem | `task.withdrawn.v1` e os fatos `run.*-withdrawn.v1`; a falha no `task` em `WARN` (`Inbox message failed`)                                               | o valor no esquema, o exemplo e o texto do motivo em cada fato de retirada. Implantar o `task` antes: com o consumidor antigo, a recusa vira `WARN` a cada volta e a mensagem acaba na DLQ                                | CT, TK/WithdrawalReason.java, `FS/shared/process/activity-text.ts` (T1)     |
+| Sinal `terminate` da mãe para as filhas                                                     | sinal do Temporal              | span `SignalExternalWorkflow:`; a linha "Filha já encerrada; o sinal fica sem destino" (InterpreterWorkflow.java:1234), que é do envio a qualquer filha | as linhas da filha que recebe e da mãe que espera                                                                                                                                                                         | InterpreterWorkflow.java, RunWorkflow.java (T1)                             |
+| Cancelamento da atividade automática                                                        | workflow e atividade           | `activity_failed` ou `activity_completed` no `activity-worker`; "Atividade encerrada depois de a etapa sair; nada muda" (linha 2025)                    | o fato e o `WARN` de que o efeito pode ter ocorrido, a regra única da F4 da parte 1                                                                                                                                       | InterpreterWorkflow.java (T1)                                               |
+| Fim de mensagem, de sinal, de erro e de escalação                                           | fato e mensagem da parte 1     | os fatos, a publicação, as linhas do resultado e as medidas da parte 1                                                                                  | nada além; o fato aponta para o Fim                                                                                                                                                                                       | (T2, T3)                                                                    |
+| Multiple End                                                                                | efeito do interpretador        | um fato por definição, na ordem da D08                                                                                                                  | nada; o erro sem captura abre incidente por último, com o `WARN` da F1 da parte 1                                                                                                                                         | (T4)                                                                        |
+| Fim implícito                                                                               | fato que já existe             | `run.closed.v1` e `RunTransitions`                                                                                                                      | nada; o desfecho passa a ser "Concluído"                                                                                                                                                                                  | (T5)                                                                        |
+| Marcadores `bpmn-terminate` e `bpmn-end-results`, com `terminate.json` e `end-results.json` | workflow                       | o replay com os interceptors, quando a história está na segunda lista                                                                                   | cada história nas duas listas                                                                                                                                                                                             | `apps/backend/run/worker/src/test` (T1, T2)                                 |
+| `end-message-flow-result`, `missing-end` e as recusas do Fim                                | erro novo                      | `request_completed` das rotas do `process`                                                                                                              | o texto de cada código; recusa de regra não é logada (lacuna 12 do guia)                                                                                                                                                  | PC, FE (T1 a T5)                                                            |
+| Passo "Término" da simulação e telas da execução                                            | tela                           | o pedido, a partir do BFF; nenhuma rota nova                                                                                                            | texto do passo, do fato e do encerramento; estado de falha                                                                                                                                                                | FE (T1, T4, T5)                                                             |
+
+#### Recusas, descartes e decisões que levam linha de log
+
+Todas saem do workflow, com `run` e `operationId` no texto.
+
+| Caso, com a decisão do desenho                                             | Nível  | Campos da linha, além de `run` e `operationId`                                              | Fatia  |
+| -------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------- | ------ |
+| Atividade automática cancelada pelo término, com o efeito possível (D05)   | `WARN` | etapa, ativação, Fim, atividade                                                             | T1     |
+| Mãe que espera as filhas antes de encerrar (4.5)                           | `INFO` | quantas filhas receberam o término e quantas seguem sozinhas por `let-finish`; uma linha só | T1     |
+| Filha que recebe o término: encerra sem compensar, mesmo pausada (D04)     | `INFO` | mãe, se estava pausada, quantas compensações deixaram de rodar                              | T1     |
+| Término que chega de novo, ou a uma filha que já está encerrando           | `INFO` | mãe                                                                                         | T1     |
+| Término alcançado com a execução pausada: fica retido até a retomada (4.5) | `INFO` | Fim, nível                                                                                  | T1     |
+| Conclusão de atividade ou de filha que chega depois do término             | `INFO` | as linhas que já existem (InterpreterWorkflow.java:2025 e :2105)                            | T1     |
+| Erro do Fim que ninguém captura                                            | `WARN` | a linha do incidente da F1 da parte 1: etapa, ativação, origem e código do erro             | T3, T4 |
+
+Sem linha nova, e por quê:
+
+- **Etapas, tarefas, temporizadores, esperas e incidentes retirados**: cada um tem o fato de retirada com o motivo `terminated`, e o fato do término traz as contagens.
+- **Término que encerra só o subprocesso** (D02): é o fato; o processo de fora segue.
+- **Desfecho decidido pelo último Fim** (D07) e **ordem do Multiple End** (D08): a sequência dos fatos mostra.
+- **Fim implícito** (D10): é uma conclusão como as outras.
+
+#### Medidas
+
+| Medida                                            | Situação                                                         | Unidade e valor                  | Quando conta                                                      | Propriedades                                                                                 | Onde (fatia)                   |
+| ------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------ |
+| `ScopeTerminated`                                 | proposta, no padrão da parte 1 (uma contagem por fato de evento) | `Count`: 1 por término alcançado | na gravação do fato; na raiz, o do encerramento com `termination` | `level` (`process` ou `subprocess`)                                                          | `run-persistence` (T1)         |
+| `ErrorThrown`, `EscalationThrown`, `SignalThrown` | da parte 1                                                       | as de lá                         | o lançamento pelo Fim já conta, na gravação do fato               | as de lá                                                                                     | `run-persistence` (T3)         |
+| `RunTransitions`                                  | já existe; nada a fazer                                          | as de hoje                       | no encerramento                                                   | `cause`: o término na raiz conta como `completed` (D03), e por isso a contagem própria acima | `RP/DynamoRuns.java`           |
+| `MessageDeliveries`, `SignalBroadcastReach`       | da parte 1                                                       | as de lá                         | a mensagem e o sinal do Fim já contam em quem recebe              | as de lá                                                                                     | rotas do `run-worker` (T2, T3) |
+
+#### Rastro
+
+- O sinal `terminate` da mãe abre o span `SignalExternalWorkflow:` no trace dela; o recebimento na filha é silenciado, como todo sinal (RW/adapters/out/engine/WorkflowTracing.java:32), e o que a filha grava depois fica no trace do início dela. Quem liga as duas é o id da mãe na linha e no motivo do encerramento.
+- A mensagem do Fim sai pela outbox com o `traceparent` do item, mesmo com a execução já encerrada quando a outra ponta a recebe.
+
+#### O que não vai para log nem para medida
+
+Os dados da mensagem, do sinal, do erro e da escalação do Fim (`inputMappings`), e os dados que o nível encerrado guardava. Vão o Fim, o nível, o nome da declaração, os códigos, os ids e as contagens.
+
+#### Painel local
+
+Um quadro no painel "Execução", sem alarme (M1): términos por nível (T1). O `WARN` do efeito possível já aparece no quadro da parte 1.
+
+#### Como conferir na pilha local, no fechamento
+
+| Processo de prova                                                              | O que conferir                                                                                                                                           |
+| ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Término na raiz, com tarefa, timer, espera e "para cada" abertos em outro ramo | "Encerrada por término", com um fato de retirada por item e o motivo; `ScopeTerminated` com `process`; a tarefa fora da caixa; DLQ da `task-inbox` vazia |
+| Término em subprocesso, com o processo de fora em curso                        | o fato com o nível; `ScopeTerminated` com `subprocess`; a execução segue                                                                                 |
+| Término com atividade automática em voo                                        | `WARN` no `run-worker`, o fato do efeito possível e a linha do `activity-worker` com o mesmo `runId`                                                     |
+| Término com uma filha de `cancel`, uma de `let-finish` e uma já encerrada      | a linha da espera com as contagens; na filha, a linha sem compensar e nenhum `run.compensation-started.v1`; "Filha já encerrada" para a terceira         |
+| Término alcançado durante a pausa                                              | a linha do retido, e o encerramento só depois da retomada                                                                                                |
+| Fim de mensagem, de sinal, de erro e de escalação, um por processo             | as linhas e medidas da parte 1 em quem recebe; incidente com `WARN` no erro sem captura                                                                  |
+| Multiple End com mensagem, sinal, término e erro                               | os fatos na ordem da D08                                                                                                                                 |
+| Nível sem Início e sem Fim                                                     | desfecho "Concluído", e nada conta em `ScopeTerminated`                                                                                                  |
+
+#### Pontos em aberto de observabilidade
+
+1. **Tipo e corpo do fato de escopo terminado** (T1): a seção 4.6 o cita sem nome. Proposta: `run.scope-terminated.v1`, com o Fim, o nível e as contagens. Falta dizer também se ele é gravado no término da raiz, ao lado do encerramento com `termination`.
+2. **Filha que não encerra** (T1): a mãe espera sem prazo. Se uma filha ficar presa, a mãe aparece aberta com um término já alcançado, e só a linha da espera diz por quê. Falta decidir se a tela mostra "encerrando" e se há limite.
+3. **O que o `activity-worker` escreve quando a tentativa é cancelada** (T1): é o ponto 4 da seção 4.11 da parte 2.
+4. **Qual instância terminou num Sub-Process multi-instância** (T6): o índice do item no fato depende do desenho da parte 10.
+5. **Fatos, linhas e medidas de cancelamento, compensação e transação** (T7): são da parte 13; a T7 só confere.
+
 ## 5. Fatias
 
 Cada fatia é sub-issue da #160 e cabe num PR (até 100 commits); pela rule `local-ci-first`, as fatias prontas da mesma frente saem num PR só, com um `Closes #<n>` por issue, para não repetir a esteira. Todo requisito da parte aparece em uma única fatia (conferido por programa). Os casos de conformidade entram na suíte já existente em `CF/`, só para identificadores do índice `requirements.tsv`. Os demais são provados por teste do `core` (os de validação, como 02:02-142 e 10:10-183), do interpretador, do documento, do worker e e2e.
@@ -358,6 +444,15 @@ Cada fatia é sub-issue da #160 e cabe num PR (até 100 commits); pela rule `loc
   - Contratos: apps/backend/process/openapi/openapi.yaml, apps/backend/run/openapi/openapi.yaml, CT/schemas/run.closed.v1.json, CT/schemas/task.withdrawn.v1.json.
   - Painel: FE/properties/event-fields.tsx, FE/model/block-notation.ts, FE/block-symbol.tsx, FE/model/draft-reading.ts, FE/simulation-step-details.ts, FE/execucao/run-texts.ts, FS/shared/api/run-contract.ts, FS/shared/api/run-contract-readers.ts, FS/shared/api/process-simulation-contract.ts, FS/shared/api/process-simulation-readers.ts, FS/shared/process/timeline-text.ts, FS/shared/process/activity-text.ts.
   - E2E e documentação: E2E/process-terminate.spec.ts (novo), E2E/support/process-service/, E2E/support/run-service/, E2E/support/execution/, CF/EventCases.java, docs/adr/ (ADR novo, D02 a D11).
+  - Observabilidade: fato de escopo terminado (`run.scope-terminated.v1`, proposta) em RC/domain/model/RunFact.java e RP/EventBodies.java, com o texto em `FS/shared/process`; linhas do término (efeito possível, espera das filhas, filha sem compensar, repetido e retido na pausa) em RW/adapters/in/engine/InterpreterWorkflow.java; medida `ScopeTerminated` (proposta) na gravação do fato, em `packages/run-persistence`; exemplos de `run.closed.v1` com `termination` e de `task.withdrawn.v1` com `terminated`; quadro dos términos no painel "Execução"; `terminate.json` nas duas listas de replay.
+- **Critério de aceite de observabilidade:**
+  - O término grava um fato com o Fim, o nível e as contagens do que saiu, e cada retirada leva o motivo `terminated`; todos com texto na linha do tempo e teste.
+  - A atividade automática cancelada escreve `WARN` com `run`, `operationId`, etapa, ativação e atividade, e o fato diz que o efeito pode ter ocorrido.
+  - A mãe escreve uma linha `INFO` com quantas filhas espera e quantas seguem sozinhas; a filha escreve `INFO` com a mãe e quantas compensações deixaram de rodar; as duas provadas por teste.
+  - O término repetido e o retido na pausa escrevem `INFO`, provado por teste.
+  - Cada término conta uma vez em `ScopeTerminated`, com `level` igual a `process` ou `subprocess`, provado em `DynamoRunsMetricTest`.
+  - Os exemplos dos dois contratos passam na validação, e o `task` que aceita `terminated` está implantado antes do worker.
+  - `terminate.json` está em `RecordedHistoriesReplayTest` e em `WorkflowTracingReplayTest`; o painel mostra os términos por nível.
 
 ### T2. Message End Event, com dados
 
@@ -374,6 +469,11 @@ Cada fatia é sub-issue da #160 e cabe num PR (até 100 commits); pela rule `loc
   - Contratos: apps/backend/process/openapi/openapi.yaml.
   - Painel: FE/properties/event-fields.tsx, FE/properties/data-mappings-editor.tsx, FE/model/block-notation.ts, FE/viewer/step-details.ts.
   - E2E e testes do interpretador: E2E/process-end-results.spec.ts (novo), E2E/support/process-service/, E2E/support/execution/, packages/process-graph/src/test/.
+  - Observabilidade: nenhuma linha nem medida nova: o envio usa o fato e a mensagem da F4 da parte 1, e o resultado aparece em quem recebe. `end-results.json` nas duas listas de replay.
+- **Critério de aceite de observabilidade:**
+  - A mensagem do Fim grava o fato com o nome dela e o do Fim, publica com o `traceparent` do item e conta em `MessageDeliveries` em quem recebe, provado por teste.
+  - Os dados de `inputMappings` não aparecem em linha de log, provado por teste.
+  - `end-results.json` está nas duas listas de replay.
 
 ### T3. Fim de erro, de escalação e de sinal
 
@@ -388,6 +488,11 @@ Cada fatia é sub-issue da #160 e cabe num PR (até 100 commits); pela rule `loc
   - Validação: PC/domain/model/EventRules.java (da P1).
   - Painel: FE/model/block-notation.ts, FE/block-symbol.tsx, FE/model/block-factory.ts, FE/model/block-notation-keywords.ts.
   - E2E: E2E/process-end-results.spec.ts (novo na T2), CF/EventCases.java.
+  - Observabilidade: nenhuma linha nem medida nova: erro, escalação e sinal lançados pelo Fim usam os fatos, as linhas e as medidas da parte 1.
+- **Critério de aceite de observabilidade:**
+  - Cada um dos três fins grava o fato da parte 1 com o nome do Fim e o código ou o nome da declaração, provado por teste.
+  - O Fim de erro sem captura abre o incidente e escreve o `WARN` com origem e código, provado por teste.
+  - O sinal do Fim conta em `SignalBroadcastReach`, inclusive zero, provado por teste.
 
 ### T4. Multiple End Event e fluxos de mensagem
 
@@ -402,6 +507,11 @@ Cada fatia é sub-issue da #160 e cabe num PR (até 100 commits); pela rule `loc
   - Validação: PC/domain/model/EventRules.java (da P1), PC/domain/model/GraphValidator.java.
   - Painel: FE/properties/event-fields.tsx, FE/model/block-notation.ts, FE/block-symbol.tsx.
   - E2E: E2E/process-end-results.spec.ts (novo na T2), CF/EventCases.java.
+  - Observabilidade: nenhuma linha nem medida nova: cada definição usa o próprio fato, e a ordem deles mostra a da D08. Entram os textos dos códigos novos, como `end-message-flow-result`.
+- **Critério de aceite de observabilidade:**
+  - A linha do tempo de um Multiple End mostra um fato por definição, na ordem da D08, provado por teste.
+  - O erro sem captura abre o incidente por último, com o `WARN`, e os outros resultados já aparecem como lançados, provado por teste.
+  - Cada código novo de validação tem texto no painel, com teste.
 
 ### T5. Fim sem resultado e fim implícito
 
@@ -416,6 +526,11 @@ Cada fatia é sub-issue da #160 e cabe num PR (até 100 commits); pela rule `loc
   - Validação: PC/domain/model/NodeRules.java, PC/domain/model/GraphValidator.java, PC/domain/model/GraphPaths.java, PC/domain/model/PairRules.java.
   - Painel: FE/model/connections.ts, FE/model/issues.ts, FE/simulation-trail-text.ts.
   - E2E: E2E/process-implicit-end.spec.ts (novo), CF/EventCases.java.
+  - Observabilidade: nenhuma linha nem medida nova: o fim implícito encerra pelo caminho de hoje. Entram os textos dos códigos novos, como `missing-end`.
+- **Critério de aceite de observabilidade:**
+  - O nível sem Início e sem Fim encerra com o desfecho "Concluído" na linha do tempo, em `run.closed.v1` e na tela, provado por teste.
+  - A escolha sem saída continua aparecendo como "Caminho sem continuação", provado por teste.
+  - Cada código novo de validação tem texto no painel, com teste.
 
 ### T6. Conclusão da instância por nível
 
@@ -428,6 +543,10 @@ Cada fatia é sub-issue da #160 e cabe num PR (até 100 commits); pela rule `loc
 - **Arquivos por camada:**
   - Interpretador: PG/RunFlow.java, PG/RunSettle.java.
   - E2E: E2E/process-terminate.spec.ts (novo na T1), CF/EventCases.java.
+  - Observabilidade: nenhuma linha nem medida nova; se a parte 10 der o índice da instância, ele entra no fato de escopo terminado (T1).
+- **Critério de aceite de observabilidade:**
+  - O término num Sub-Process multi-instância mostra qual instância terminou e que as outras seguem, provado por teste.
+  - A execução que espera os eventos do gateway instanciador paralelo mostra o que falta para concluir, provado por teste ou no e2e.
 
 ### T7. Os nove tipos: Cancel, compensação e Transaction
 
@@ -441,6 +560,10 @@ Cada fatia é sub-issue da #160 e cabe num PR (até 100 commits); pela rule `loc
   - Catálogo: PG/NodeTypes.java.
   - Painel: FE/model/block-notation.ts, FE/block-symbol.tsx.
   - E2E: E2E/process-end-results.spec.ts (novo na T2), CF/EventCases.java.
+  - Observabilidade: nenhuma linha nem medida nova: as de cancelamento, compensação e transação são da parte 13; a fatia confere os nove tipos.
+- **Critério de aceite de observabilidade:**
+  - Cada um dos nove tipos de Fim grava um fato com texto na linha do tempo, provado por um caso por tipo.
+  - O roteiro "Como conferir na pilha local" da seção 4.11 é percorrido com os nove tipos e anotado na issue.
 
 ### T8. Fim de Choreography
 
@@ -452,6 +575,9 @@ Cada fatia é sub-issue da #160 e cabe num PR (até 100 commits); pela rule `loc
 - **Casos novos na suíte de conformidade:** nenhum, porque a fatia não tem identificador no índice; a prova é pelos outros testes.
 - **Arquivos por camada:**
   - Documentação: docs/adr/ (registro no ADR da parte 18).
+  - Observabilidade: nada a observar: a fatia só registra a conferência no ADR da parte 18.
+- **Critério de aceite de observabilidade:**
+  - A conferência diz se o Fim da coreografia usa os fatos desta parte ou se a parte 18 criou os próprios.
 
 ## 6. Riscos
 

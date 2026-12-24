@@ -560,12 +560,12 @@ Sem linha nova, e por quê:
 
 #### Medidas
 
-| Medida                                       | Situação                           | Unidade e valor                                                                                                                                                                                   | Quando conta                                                               | Propriedades                                                             | Onde (fatia)                                                           |
-| -------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
-| `TimerFireDelay`                             | proposta; as partes 3 e 4 a reusam | `Milliseconds`: do instante em que o timer devia disparar até disparar. Com a data já passada ao armar (E11), conta do instante em que foi armado, para um prazo antigo não virar um atraso falso | a cada disparo, inclusive em cada ocorrência do ciclo, na gravação do fato | `timerKind` (`boundary` nesta parte; `start` na 3 e `intermediate` na 4) | `RP/DynamoRuns.java`, no molde da `RunTransitions` (B2; o ciclo na B3) |
-| `MessageDeliveries` e `SignalBroadcastReach` | da parte 1; nada a fazer           | as de lá                                                                                                                                                                                          | a borda é uma espera como as outras e já conta                             | as de lá                                                                 | rotas do `run-worker` (B5)                                             |
-
-A medida sai da gravação do fato, e não do workflow: no código do workflow, cada replay a repetiria.
+| Medida                                             | Situação                                                         | Unidade e valor                                                                                                                                                                                   | Quando conta                                                                           | Propriedades                                                             | Onde (fatia)                                                           |
+| -------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------- |
+| `TimerFireDelay`                                   | proposta; as partes 3 e 4 a reusam                               | `Milliseconds`: do instante em que o timer devia disparar até disparar. Com a data já passada ao armar (E11), conta do instante em que foi armado, para um prazo antigo não virar um atraso falso | a cada disparo, inclusive em cada ocorrência do ciclo, na gravação do fato             | `timerKind` (`boundary` nesta parte; `start` na 3 e `intermediate` na 4) | `RP/DynamoRuns.java`, no molde da `RunTransitions` (B2; o ciclo na B3) |
+| `BoundaryTriggered`                                | proposta, no padrão da parte 1 (uma contagem por fato de evento) | `Count`: 1 por disparo                                                                                                                                                                            | na gravação do fato da borda                                                           | `trigger` e `interrupting`                                               | `run-persistence` (B2; mensagem na B5, condição na B6, múltiplo na B7) |
+| `ErrorCaught`, `EscalationCaught` e `SignalCaught` | da parte 1; nada a fazer                                         | as de lá                                                                                                                                                                                          | a captura na borda já conta por elas, e não em `BoundaryTriggered` (ponto em aberto 1) | as de lá                                                                 | `run-persistence` (B1, B4 e B5)                                        |
+| `MessageDeliveries` e `SignalBroadcastReach`       | da parte 1; nada a fazer                                         | as de lá                                                                                                                                                                                          | a borda é uma espera como as outras e já conta                                         | as de lá                                                                 | rotas do `run-worker` (B5)                                             |
 
 #### Rastro
 
@@ -579,7 +579,7 @@ Os dados capturados pela borda (`dataOutputAssociations`), os valores que a cond
 
 #### Painel local
 
-Quadros novos no painel "Eventos de processo", da parte 1, sem alarme (M1): atraso dos disparos por `timerKind` (B2), com a contagem de disparos ao lado, que mostra se os timers estão disparando. Os `WARN` já aparecem no quadro da parte 1.
+Quadros novos no painel "Execução", da parte 1, sem alarme (M1): atraso dos disparos por `timerKind` (B2), com a contagem de disparos ao lado, que mostra se os timers estão disparando; bordas disparadas por gatilho (B2). Os `WARN` já aparecem no quadro da parte 1.
 
 #### Como conferir na pilha local, no fechamento
 
@@ -648,9 +648,10 @@ Nos arquivos, "(novo)" é o que a fatia cria, e "(da F1)" ou "(da B2)" é o que 
   - Contratos: apps/backend/process/openapi/openapi.yaml, apps/backend/run/openapi/openapi.yaml, CT/schemas/task.dispatched.v1.json.
   - Painel: FE/properties/event-fields.tsx, FE/properties/time-inputs.tsx, FE/model/draft-legacy.ts, FE/model/draft-reading.ts, FE/simulation-answers.ts, FE/simulation-step.tsx, FE/viewer/run-step-boundaries.tsx (novo), FE/viewer/step-details.ts, FE/execucao/run-diagram.tsx, FE/execucao/run-wait-marks.ts, FE/execucao/run-texts.ts, FS/shared/process/task-decision-dialog.tsx.
   - E2E: E2E/process-boundary-timer.spec.ts (novo), E2E/support/execution/task-opening.ts, E2E/support/execution/waits.ts, E2E/support/run-service/run-handlers.ts.
-  - Observabilidade: fato do disparo (`run.boundary-triggered.v1`, proposta) em RC/domain/model/RunFact.java e RP/EventBodies.java, com o texto em `shared/process`; linhas do vencimento tardio e da data já passada em RW/adapters/in/engine/InterpreterWorkflow.java; medida `TimerFireDelay` (proposta) em `MetricLines.java`, emitida por RP/DynamoRuns.java na gravação do fato; quadro dela no painel "Eventos de processo"; `boundary-timers.json` nas duas listas de replay.
+  - Observabilidade: fato do disparo (`run.boundary-triggered.v1`, proposta) em RC/domain/model/RunFact.java e RP/EventBodies.java, com o texto em `shared/process`; linhas do vencimento tardio e da data já passada em RW/adapters/in/engine/InterpreterWorkflow.java; medidas `TimerFireDelay` e `BoundaryTriggered` (propostas) em `MetricLines.java`, emitidas em `packages/run-persistence` na gravação do fato; quadros delas no painel "Execução"; `boundary-timers.json` nas duas listas de replay.
 - **Critério de aceite de observabilidade:**
   - Cada disparo por tempo conta uma vez em `TimerFireDelay`, com `timerKind` igual a `boundary`, e a data já passada ao armar não vira atraso falso, provado por teste no molde de `DynamoRunsMetricTest`.
+  - Cada borda disparada conta uma vez em `BoundaryTriggered`, com `trigger` e `interrupting`, provado por teste.
   - O vencimento que chega depois de a atividade sair e a data já passada ao armar escrevem `INFO` com `run`, `operationId`, etapa e borda, provado por teste.
   - A borda armada aparece na ativação com o vencimento, e o mesmo instante continua depois de reatribuir, pausar e migrar.
   - O disparo da borda grava um fato com borda, gatilho, se interrompeu e o instante previsto, com texto na linha do tempo e, no "para cada", a quantidade de itens cancelados.
@@ -717,7 +718,7 @@ Nos arquivos, "(novo)" é o que a fatia cria, e "(da F1)" ou "(da B2)" é o que 
   - E2E: E2E/process-boundary-messages.spec.ts (novo).
   - Observabilidade: nenhuma linha nem medida nova: a borda é uma espera da parte 1, com a linha do resultado, `MessageDeliveries` e `SignalBroadcastReach`. `boundary-messages.json` nas duas listas de replay.
 - **Critério de aceite de observabilidade:**
-  - Um teste prova que a mensagem e o sinal que chegam à borda contam em `MessageDeliveries` e `SignalBroadcastReach` como as outras esperas.
+  - Um teste prova que a mensagem e o sinal que chegam à borda contam em `MessageDeliveries` e `SignalBroadcastReach` como as outras esperas, e que a borda de mensagem conta em `BoundaryTriggered`.
   - A mensagem ou o sinal que chega com a atividade já concluída cai nas linhas da parte 1 (`not_waiting` e "não escuta mais"), provado por teste.
   - O fato do disparo mostra o nome da mensagem ou do sinal, sem a carga.
   - `boundary-messages.json` está nas duas listas de replay.
@@ -737,11 +738,11 @@ Nos arquivos, "(novo)" é o que a fatia cria, e "(da F1)" ou "(da B2)" é o que 
   - Contratos: apps/backend/process/openapi/openapi.yaml, apps/backend/run/openapi/openapi.yaml.
   - Painel: FE/properties/event-fields.tsx, FE/properties/condition-builder.tsx, FE/model/block-notation.ts, FE/viewer/run-step-boundaries.tsx (da B2).
   - E2E: E2E/process-boundary-conditions.spec.ts (novo).
-  - Observabilidade: linha `WARN` do limite de passos automáticos em RW/adapters/in/engine/InterpreterWorkflow.java, com a etapa e a borda; `boundary-conditions.json` nas duas listas de replay. A avaliação que dá falso não tem linha. Nenhuma medida nova.
+  - Observabilidade: linha `WARN` do limite de passos automáticos em RW/adapters/in/engine/InterpreterWorkflow.java, com a etapa e a borda; `conditional` em `BoundaryTriggered`; `boundary-conditions.json` nas duas listas de replay. A avaliação que dá falso não tem linha.
 - **Critério de aceite de observabilidade:**
   - A condição que se alimenta e passa do limite escreve `WARN` com `run`, `operationId`, etapa, borda e limite, provado por teste.
   - A condição que falha ao ser avaliada tem comportamento decidido (ponto em aberto 2 da seção 4.11) e linha com a etapa e a borda, sem os valores lidos nem o texto da condição.
-  - O disparo pela condição grava o fato da borda (da B2), com o gatilho `conditional` e texto.
+  - O disparo pela condição grava o fato da borda (da B2), com o gatilho `conditional` e texto, e conta em `BoundaryTriggered`.
   - `boundary-conditions.json` está nas duas listas de replay.
 
 ### B7. Multiple e Parallel Multiple na borda
