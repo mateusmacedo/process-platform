@@ -68,10 +68,12 @@ public record InboundDefinition(String name, InboundKind kind,
     if (kind == null) {
       return new InboundTarget(null, null);
     }
-    if (kind == InboundKind.SIGNAL_RUN) {
+    if (kind != InboundKind.CREATE_CARD) {
       if (boardId != null || columnId != null) {
         refusals.add(new FieldRefusal("target",
-            "Sinalizar execução não aceita quadro nem coluna."));
+            kind == InboundKind.SIGNAL_RUN
+                ? "Sinalizar execução não aceita quadro nem coluna."
+                : "Publicar sinal não aceita quadro nem coluna."));
       }
       return new InboundTarget(null, null);
     }
