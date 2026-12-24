@@ -200,8 +200,7 @@ class GraphDocumentDeclarationTest {
             "properties.a"),
         Arguments.of("{\"errors\":[{\"id\":\"a\"}]}",
             "declarations.errors[0].name"),
-        Arguments.of(
-            "{\"eventDefinitions\":[{\"id\":\"a\",\"type\":\"signal\"}]}",
+        Arguments.of("{\"eventDefinitions\":[{\"id\":\"a\",\"type\":\"x\"}]}",
             "declarations.eventDefinitions[0].type"));
   }
 
