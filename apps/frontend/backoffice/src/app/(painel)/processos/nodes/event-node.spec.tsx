@@ -7,6 +7,8 @@ import type { ExceptionLink } from '../model/exceptions';
 import { mockReactFlow } from '../react-flow-test-setup';
 import { EventNode } from './event-node';
 import { ExceptionLinksProvider } from './exception-links-context';
+import { nodeTypes } from './node-types';
+import { symbolClasses } from './symbol-test-kit';
 
 mockReactFlow();
 
@@ -25,7 +27,7 @@ function renderEvent({ type, data, link }: RenderEventParams) {
   if (link) {
     links.set('event', link);
   }
-  render(
+  return render(
     <ReactFlowProvider>
       <CanvasActionsProvider
         value={{
@@ -108,5 +110,126 @@ describe('EventNode do início e do fim', () => {
     renderEvent({ type: 'end', data: { label: 'Fim' } });
 
     expect(screen.getAllByText('Fim')).toHaveLength(1);
+  });
+});
+
+describe('EventNode com o símbolo da notação', () => {
+  it.each([
+    ['manual', 'none'],
+    ['message', 'message'],
+    ['schedule', 'timer'],
+  ] as const)(
+    'desenha o Início de gatilho %s com o marcador %s',
+    (trigger, marker) => {
+      const { container } = renderEvent({
+        type: 'start',
+        data: { label: 'Início', trigger },
+      });
+
+      expect(symbolClasses(container)).toEqual([
+        'process-symbol',
+        'process-symbol--start-event',
+        `process-symbol--marker-${marker}`,
+      ]);
+    },
+  );
+
+  it('desenha o Fim como evento de fim, sem marcador', () => {
+    const { container } = renderEvent({ type: 'end', data: { label: 'Fim' } });
+
+    expect(symbolClasses(container)).toEqual([
+      'process-symbol',
+      'process-symbol--end-event',
+      'process-symbol--marker-none',
+    ]);
+  });
+
+  it.each([
+    ['error', 'error'],
+    ['timeout', 'timer'],
+  ] as const)(
+    'segue o gatilho %s da exceção com o marcador %s',
+    (exceptionTrigger, marker) => {
+      const { container } = renderEvent({
+        type: 'exception',
+        data: { label: 'Falha', exceptionTrigger },
+      });
+
+      expect(symbolClasses(container)).toEqual([
+        'process-symbol',
+        'process-symbol--boundary-event',
+        `process-symbol--marker-${marker}`,
+      ]);
+      expect(
+        container.querySelector('.process-exception--interrupting'),
+      ).toBeTruthy();
+    },
+  );
+
+  it('traceja o círculo e o símbolo da exceção que não interrompe', () => {
+    const { container } = renderEvent({
+      type: 'exception',
+      data: { label: 'Lembrete', interrupting: false },
+    });
+
+    expect(symbolClasses(container)).toContain(
+      'process-symbol--non-interrupting',
+    );
+    expect(
+      container.querySelector('.process-exception--non-interrupting'),
+    ).toBeTruthy();
+  });
+});
+
+describe('EventNode dos eventos intermediários', () => {
+  it.each(['wait-event', 'timer'] as const)(
+    'é o nó usado no canvas para %s',
+    (kind) => {
+      expect(nodeTypes[kind]).toBe(EventNode);
+    },
+  );
+
+  it('desenha o Aguardar evento com o prazo e as duas saídas com nome', () => {
+    const { container } = renderEvent({
+      type: 'wait-event',
+      data: {
+        label: 'Aguardar o pagamento',
+        deadline: { amount: 48, unit: 'hours' },
+      },
+    });
+
+    expect(symbolClasses(container)).toEqual([
+      'process-symbol',
+      'process-symbol--intermediate-event',
+      'process-symbol--marker-message',
+    ]);
+    expect(screen.getByText('Aguardar evento')).toBeTruthy();
+    expect(screen.getByText('Prazo: 48 horas')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Saída Evento recebido de Aguardar o pagamento'),
+    ).toBeTruthy();
+    expect(
+      screen.getByLabelText('Saída Prazo expirado de Aguardar o pagamento'),
+    ).toBeTruthy();
+  });
+
+  it('desenha o Temporizador com a duração e a saída única', () => {
+    const { container } = renderEvent({
+      type: 'timer',
+      data: {
+        label: 'Esperar a compensação',
+        duration: { amount: 2, unit: 'days' },
+      },
+    });
+
+    expect(symbolClasses(container)).toEqual([
+      'process-symbol',
+      'process-symbol--intermediate-event',
+      'process-symbol--marker-timer',
+    ]);
+    expect(screen.getByText('Espera 2 dias')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Saída de Esperar a compensação'),
+    ).toBeTruthy();
   });
 });

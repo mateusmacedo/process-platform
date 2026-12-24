@@ -1,24 +1,24 @@
-import { cilBolt, cilMediaPlay, cilMediaStop } from '@coreui/icons';
-import CIcon from '@coreui/icons-react';
 import type { NodeProps } from '@xyflow/react';
 import type { CSSProperties } from 'react';
 
+import { BlockSymbol } from '../block-symbol';
 import { useElementIssues } from '../issues-context';
+import { nodeNotation } from '../model/block-notation';
 import { blockName, kindOf, specOf } from '../model/block-specs';
 import { exceptionTriggerText } from '../model/exceptions';
 import type { PortNode } from '../model/ports';
 import type { ProcessNode } from '../process-graph';
+import { BlockBody } from './block-body';
 import { BlockPorts } from './block-node';
 import { useExceptionLink } from './exception-links-context';
 import { blockClassName, IssueMarker } from './issue-marker';
 import { nodeDetail } from './node-details';
 
-const ICON = { start: cilMediaPlay, end: cilMediaStop, exception: cilBolt };
-
 /**
- * Início, Fim e Evento de exceção. A exceção é um círculo pequeno preso à borda da tarefa: traço contínuo quando
- * interrompe a atividade, tracejado quando abre um caminho a mais sem interromper. Ao lado do círculo vão o nome dela
- * e o gatilho, e as exceções da mesma etapa empilham os rótulos em vez de cobri-los.
+ * Início, Fim, os eventos intermediários (Aguardar evento e Temporizador) e o Evento de exceção. A exceção é um círculo
+ * pequeno preso à borda da tarefa: traço contínuo quando interrompe a atividade, tracejado quando abre um caminho a mais
+ * sem interromper. Ao lado do círculo vão o nome dela e o gatilho, e as exceções da mesma etapa empilham os rótulos em
+ * vez de cobri-los.
  *
  * NOTE: a posição do rótulo sai do CSS, que só precisa saber em que lugar da fila a exceção está.
  */
@@ -29,7 +29,6 @@ export function EventNode({ id, type, data }: NodeProps<ProcessNode>) {
   const link = useExceptionLink(id);
   const node: PortNode = { type: kind, data };
   const name = blockName(node);
-  const icon = kind === 'start' || kind === 'end' ? ICON[kind] : ICON.exception;
 
   if (kind === 'exception') {
     const mode =
@@ -40,7 +39,7 @@ export function EventNode({ id, type, data }: NodeProps<ProcessNode>) {
         className={`${blockClassName({ kind, issues })} process-exception process-exception--${mode}`}
         title={link ? `${name}, presa a ${link.ownerName}` : name}
       >
-        <CIcon icon={icon} aria-hidden="true" />
+        <BlockSymbol notation={nodeNotation(node)} />
         <span className="process-exception__caption" style={slot}>
           <span className="visually-hidden">{`${spec.label}: `}</span>
           <strong>{name}</strong>
@@ -55,16 +54,11 @@ export function EventNode({ id, type, data }: NodeProps<ProcessNode>) {
   const detail = nodeDetail(node);
   return (
     <div className={`${blockClassName({ kind, issues })} process-event`}>
-      <CIcon icon={icon} aria-hidden="true" className="process-event__icon" />
-      <span>
-        {name === spec.label ? null : (
-          <span className="process-block__kind">{spec.label}</span>
-        )}
-        <strong className="process-block__label">{name}</strong>
+      <BlockBody node={node}>
         {detail ? (
           <span className="process-block__description">{detail}</span>
         ) : null}
-      </span>
+      </BlockBody>
       <IssueMarker issues={issues} />
       <BlockPorts id={id} node={node} />
     </div>
