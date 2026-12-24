@@ -1,0 +1,179 @@
+export const meta = {
+  name: 'entrega-13-fatia-9-2-implementacao',
+  description: 'Implementar a fatia 9.2 (diretorio do espaco no access e varios donos potenciais na tarefa), com a observabilidade dela, sem rodar validacao',
+  phases: [
+    { title: 'Access', detail: 'dominio, persistencia, API, contrato e observabilidade do diretorio', model: 'opus' },
+    { title: 'Task e telas do diretório', detail: 'em paralelo: candidatos no task; BFF, tela e e2e do diretorio', model: 'opus' },
+    { title: 'Tela de tarefas e e2e', detail: 'reatribuicao a varios candidatos, elegibilidade vinda do task e e2e', model: 'opus' },
+  ],
+}
+
+const W = args.worktree
+const OUT = args.out
+const ISSUE = args.issue
+const OPTS = { model: 'opus', effort: 'xhigh' }
+const DESENHO = `${W}/plans/backend/13-partes/09-recursos-e-interacao-humana.md`
+const GUIA = `${W}/docs/guides/observabilidade-de-recurso-novo.md`
+
+const COMMON = `
+CONTEXTO
+Entrega 13 do Process Platform (paleta BPMN 2.0 completa e executavel). Voce implementa parte da fatia 9.2 da parte 9 (issue #${ISSUE}): "Diretorio do espaco e varios donos potenciais na tarefa", na worktree ${W}. Outra sessao (jarvis) trabalha ao mesmo tempo em outra worktree, em outros arquivos (motor, run, process, editor de processos).
+
+O QUE A FATIA ENTREGA (secao "9.2" do desenho ${DESENHO}; leia tambem o resumo, as siglas de caminho, as decisoes D07, D08, D24, D25, D37 e D38 e as que a secao citar, a secao 4 no que toca a sua camada, inclusive a 4.11 de observabilidade, por faixas)
+A pessoa cadastra grupos, cargos, unidades e atributos de membro no espaco (um diretorio no servico access, sem dar permissao a quem so esta num grupo); quem distribui indica para uma tarefa um ou varios candidatos (pessoa, papel, grupo, cargo, unidade); qualquer candidato assume. O task passa a dizer, em cada tarefa, se quem pergunta responde por ela (eligible), e o painel deixa de repetir a regra.
+Valem as opcoes RECOMENDADAS de cada decisao do desenho, inclusive as marcadas "precisa da resposta do mantenedor".
+
+LIMITES (valem do inicio ao fim)
+- Trabalhe SO dentro de ${W}. Nao leia nem toque em outras worktrees, nem edite o checkout principal.
+- Edite SO os arquivos da sua lista exclusiva. Mudanca necessaria fora da lista: NAO edite; descreva no retorno, com arquivo, trecho e motivo.
+- NAO rode validacao: nada de gradle, gradlew, nx, pnpm, tsc, vitest, biome, go test, go vet, go build, playwright, docker. O ambiente local (Floci) esta parado e nao pode ser religado. Quem valida e a sessao que orquestra, pela trava da maquina. Escreva o codigo e os testes ate o fim, com cuidado redobrado na leitura (assinaturas, imports, tipos, nomes), porque voce nao vai compilar. Diga no retorno o que nao foi testado.
+- Nao faca commit, add, stash, checkout nem push. git diff, status e log podem.
+- Nao crie issue, PR nem comentario no GitHub. Nao abra subagentes nem tarefas em segundo plano; termine no seu turno, com o retorno gravado.
+- Serena: o projeto ativo do servico compartilhado e o checkout principal, nao esta worktree; use Read, Grep, Glob, Edit e Write com caminho absoluto dentro de ${W} e nao troque o projeto ativo.
+- Leitura de arquivo grande: o Read recusa arquivo acima de ~32 KB de uma vez; leia por faixas. zsh: padrao com * ou ? como argumento vai entre aspas simples.
+
+DEFINICOES DO MANTENEDOR, inegociaveis
+- Nada deduzido, suposto ou pressuposto: confira no codigo antes de usar (assinatura, nome de campo, convencao). O que nao der para conferir vai dito como "nao conferido" no retorno.
+- 100% do funcionamento, do painel ao motor: nada conceitual e nada podado. Nao entregue versao menor de um item; o que nao couber na sua lista de arquivos vai dito no retorno.
+- Recurso operado por pessoa nasce com a tela (rule frontend-delivery) e com a observabilidade dele (rule observability-delivery): leia ${GUIA}, ache o tipo de cada mudanca sua no "Checklist por tipo de mudanca" e entregue o que "tem de ser escrito", no padrao do exemplo vizinho, com o teste que o vizinho tem. O item "Observabilidade" da secao 9.2 do desenho diz o que esta fatia registra. Nada recusado, ignorado ou repetido em silencio.
+- Convencoes do repositorio a risca: AGENTS.md da raiz e de cada escopo que tocar, as rules e as skills do escopo (skill-ddd, skill-error-handling, skill-architecture-patterns, skill-go, skill-go-http-patterns, skill-go-testing, skill-react-best-practices, skill-react-component-structure, as que se aplicarem) e o codigo vizinho do mesmo tipo. Nucleo puro, portas e adapters; BFF so sessao, traducao e composicao; servico consulta servico so para leitura.
+- Biblioteca ou ferramenta nova NAO entra: use o que o repositorio ja tem; se algo pedir dependencia nova, descreva no retorno.
+- Dado que sobrevive ao codigo e do Terraform: se a fatia pedir tabela, indice ou parametro novo de infraestrutura, NAO edite infra/: descreva no retorno, com o motivo, e desenhe a persistencia para caber no que a tabela do servico ja tem sempre que isso nao podar o requisito.
+- Comentarios: o padrao e nenhum. Comentario so do porque, acima da declaracao, com WHY: ou NOTE:, nunca dentro do corpo. Codigo em ingles; texto de tela em portugues do Brasil com acentuacao correta.
+- Testes: cada camada com os testes dela, ao lado do codigo, no padrao dos vizinhos; cobertura de linhas e de ramos acima de 90% no codigo novo. Nao altere teste existente so para passar; se um teste existente precisa mudar porque o contrato mudou, mude e explique no retorno.
+- Dados gravados antes continuam lidos (padrao na leitura), com teste.
+
+DECISOES
+Toda escolha sua que o desenho nao fecha entra no retorno com: questao, opcoes (o que cada uma ganha e perde), escolhida, por que e fonte (arquivo e linha). Escolha a opcao que segue a convencao existente; diante de lacuna ou contradicao de convencao, escolha a recomendada, marque "precisa do mantenedor" e siga.
+
+RETORNO
+Grave o retorno completo no arquivo indicado abaixo (crie a pasta com mkdir -p) com: o que foi feito, arquivos alterados e criados por projeto, o contrato final do que voce expoe, decisoes, o que a fatia registra (log, fato, medida, trace) e onde, o que nao foi testado, o que nao foi conferido, mudancas necessarias fora da sua lista e os comandos de validacao que a sessao deve rodar. No retorno estruturado, um resumo curto.
+`
+
+const RET_SCHEMA = {
+  type: 'object',
+  properties: {
+    arquivoRetorno: { type: 'string' },
+    resumo: { type: 'string', description: 'ate 15 linhas' },
+    arquivosAlterados: { type: 'array', items: { type: 'string' } },
+    arquivosCriados: { type: 'array', items: { type: 'string' } },
+    contrato: { type: 'string', description: 'o contrato final que os proximos agentes usam: rotas, corpos, campos, codigos de erro, permissoes' },
+    decisoes: { type: 'array', items: { type: 'string' } },
+    precisamDoMantenedor: { type: 'array', items: { type: 'string' } },
+    foraDaLista: { type: 'array', items: { type: 'string' } },
+    naoTestado: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['arquivoRetorno', 'resumo', 'arquivosAlterados', 'arquivosCriados', 'contrato', 'decisoes', 'precisamDoMantenedor', 'foraDaLista', 'naoTestado'],
+}
+
+const accessPrompt = `Voce implementa o SERVICO ACCESS da fatia 9.2: o diretorio do espaco.
+${COMMON}
+SUA PARTE
+- Dominio, casos de uso, persistencia e API do diretorio: agrupamentos do tipo grupo, cargo ou unidade, com membros; atributos de membro (chave e valor); a organizacao e o espaco inteiro. Um caso de uso por classe, no molde dos que ja existem para papeis e membros. Permissao de quem administra o espaco, como nas rotas vizinhas.
+- A leitura que o task e o painel usam (membros com os agrupamentos e os atributos de cada um) no contrato que ja existe para papeis e membros, estendido sem quebrar quem ja le.
+- Contrato OpenAPI (apps/backend/access/openapi/openapi.yaml e gerado pelo build do Quarkus: edite a mao no formato do gerado; a sessao gera de novo).
+- Observabilidade (D37 e D38): o filtro das chaves de correlacao no access (RequestCapture, copiado do task, lendo workspaceId ou, nas rotas antigas, id), com o teste RequestCaptureLogContextTest copiado do task; as linhas INFO directory_group_changed e directory_member_attributes_changed, sem pessoa e sem valor de atributo, com o teste que confere a linha; o nome do span da rota nova no padrao do TracingTest do access.
+- README e AGENTS.md do access e os guias de docs/ que enumeram as rotas e as permissoes (docs/guides/permissoes-por-rota.md e o guia da API), so no que descreve o diretorio.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- ${W}/apps/backend/access/** (core, aplicacao, adapters, openapi, testes, README, AGENTS.md, serverless.yml se a rota nova pedir)
+- ${W}/docs/guides/permissoes-por-rota.md e ${W}/docs/guides/backoffice-api.md, so nas linhas do access
+NAO edite: apps/backend/task, packages/, apps/backend/backoffice-bff, apps/frontend, infra/, plans/.
+
+ARQUIVO DE RETORNO: ${OUT}/retorno-9-2-access.md
+No campo "contrato", descreva com exatidao, para os proximos agentes: cada rota nova ou alterada (metodo, caminho no access e o caminho que o BFF deve expor, cabecalhos, corpo do pedido, corpo da resposta com nome e tipo de cada campo, codigos de erro e status, permissao exigida) e como a leitura dos membros passou a trazer agrupamentos e atributos.`
+
+function taskPrompt(access) {
+  return `Voce implementa o SERVICO DE TAREFAS da fatia 9.2: varios donos potenciais na tarefa.
+${COMMON}
+O QUE JA FOI FEITO NESTA WORKTREE
+O agente do access ja escreveu o diretorio. Retorno dele: ${access.arquivoRetorno}. Contrato informado:
+${access.contrato}
+Confira no ${W}/apps/backend/access/openapi/openapi.yaml antes de usar; em caso de diferenca, vale o arquivo.
+
+SUA PARTE
+- A tarefa aceita um ou varios candidatos (pessoa, papel, grupo, cargo, unidade): dominio (TaskAssignee, HumanTask, WorkspaceMember, Caller), elegibilidade calculada no servidor, a caixa de cada pessoa (ListMyTasks e as chaves da persistencia, D25), a reatribuicao (AssignTask e o pedido de assignments) e a leitura dos agrupamentos da pessoa no access (AccessClient e AccessPeople).
+- O campo eligible em cada tarefa devolvida (D24).
+- O fato task.assigned.v1 leva a lista de candidatos (corpo em EventBodies), e o historico diz quantos sao. Fatos gravados antes continuam lidos.
+- Contrato OpenAPI do task (gerado pelo build; edite a mao no formato do gerado). O contrato da fila task.dispatched.v1 NAO muda nesta fatia (a tarefa despachada pelo run continua com um responsavel; varios candidatos pelo desenho do processo sao da fatia 9.4).
+- Testes do nucleo (candidato de grupo assume; quem nao e candidato nao assume), da persistencia (item antigo com uma chave continua lido) e do REST.
+- README do task e da task-persistence e os guias de docs/ so nas linhas do task.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- ${W}/apps/backend/task/** e ${W}/packages/task-persistence/**
+- ${W}/docs/guides/permissoes-por-rota.md e ${W}/docs/guides/backoffice-api.md, so nas linhas do task (outro agente pode ter mexido nas do access: releia antes de editar)
+NAO edite: apps/backend/access, packages/contracts, packages/outbox, apps/backend/run, apps/backend/backoffice-bff, apps/frontend, infra/, plans/.
+
+ARQUIVO DE RETORNO: ${OUT}/retorno-9-2-task.md
+No campo "contrato", descreva com exatidao o contrato final do task para o agente da tela: o pedido de reatribuicao com varios candidatos, o formato do responsavel na resposta, o campo eligible, os codigos de erro novos e o corpo novo do fato task.assigned.v1 no historico.`
+}
+
+function directoryScreenPrompt(access) {
+  return `Voce implementa o BFF, a TELA e o E2E do DIRETORIO do espaco, da fatia 9.2.
+${COMMON}
+O QUE JA FOI FEITO NESTA WORKTREE
+O agente do access ja escreveu o diretorio. Retorno dele: ${access.arquivoRetorno}. Contrato informado:
+${access.contrato}
+Confira no ${W}/apps/backend/access/openapi/openapi.yaml antes de usar; em caso de diferenca, vale o arquivo. Ao mesmo tempo que voce, outro agente altera apps/backend/task e packages/task-persistence: nao toque neles.
+
+SUA PARTE
+- BFF: as rotas novas do access na lista do repasse, escritas com {workspaceId} (D37), com os testes do BFF no padrao das rotas vizinhas.
+- Painel, administracao do espaco: a aba Diretorio (grupos, cargos e unidades, com os membros de cada um) e os atributos de cada membro, com criar, alterar e remover, permissao de quem administra o espaco, estados carregando, vazio e erro, acessivel por teclado, rotulos em portugues. Cliente da API em shared/api (access-api.ts e os arquivos de contrato ao lado), com o texto de cada code novo (accessErrorMessage). Testes de unidade ao lado do codigo.
+- E2E: access-directory.spec.ts (novo), com o servico access simulado (support/access-service/) respondendo as rotas novas, conferidas contra o OpenAPI do access; e a leitura dos membros que o board simulado responde (support/board-service/, GET /access/workspaces/{id}) com os campos novos, se o contrato os trouxer.
+- README e AGENTS.md do painel e do e2e, so no que descreve a administracao do espaco e o access simulado.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- ${W}/apps/backend/backoffice-bff/** (so o que trata as rotas do access e os testes delas, e o README)
+- ${W}/apps/frontend/backoffice/src/app/(painel)/administracao/espacos/** (e a rota vizinha da administracao do espaco, se a aba morar em outro arquivo dessa area; NAO toque em administracao/integracoes/, que e da outra sessao)
+- ${W}/apps/frontend/backoffice/src/shared/api/access-*.ts
+- ${W}/apps/frontend/backoffice-e2e/src/access-directory.spec.ts (novo), ${W}/apps/frontend/backoffice-e2e/src/support/access-service/**, ${W}/apps/frontend/backoffice-e2e/src/support/access-seeds.ts e, so para a leitura dos membros, ${W}/apps/frontend/backoffice-e2e/src/support/board-service/**
+- ${W}/apps/frontend/backoffice/README.md e AGENTS.md e ${W}/apps/frontend/backoffice-e2e/AGENTS.md: NAO edite; descreva no retorno as frases a acrescentar (a outra sessao altera linhas vizinhas desses arquivos).
+NAO edite: qualquer arquivo de apps/frontend/backoffice/src/app/(painel)/processos/, shared/process/, shared/api/task-*, e2e support/execution/, support/process-service/, support/run-service/, support/task-service/, apps/backend/access, apps/backend/task, packages/, infra/, plans/.
+
+ARQUIVO DE RETORNO: ${OUT}/retorno-9-2-diretorio-tela.md
+No campo "contrato", diga o que o painel passou a expor para a tela de tarefas usar: como ler os agrupamentos do espaco (funcao, tipo e arquivo), para o seletor de candidatos.`
+}
+
+function taskScreenPrompt(task, directory) {
+  return `Voce implementa a TELA DE TAREFAS e o E2E da fatia 9.2: reatribuir a varios candidatos e a elegibilidade vinda do task.
+${COMMON}
+O QUE JA FOI FEITO NESTA WORKTREE
+- Servico de tarefas: retorno ${task.arquivoRetorno}. Contrato informado:
+${task.contrato}
+- Diretorio no painel e no e2e: retorno ${directory.arquivoRetorno}. O que o painel expoe:
+${directory.contrato}
+Confira nos openapi.yaml do task e do access antes de usar; em caso de diferenca, vale o arquivo.
+
+SUA PARTE
+- Minhas tarefas: a janela de reatribuir escolhe um ou varios candidatos (qualquer membro, papel, pessoa, grupo, cargo, unidade), lendo os agrupamentos do espaco; a coluna do responsavel mostra os candidatos; as acoes de assumir e decidir passam a seguir o campo eligible do task (D24), e a regra repetida em shared/process/task-handling.ts sai, com os testes ajustados e a explicacao no retorno.
+- Historico da tarefa: o texto de task.assigned.v1 com varios candidatos. Texto de cada code novo do task (task-errors.ts), inclusive not_eligible com grupo, cargo e unidade.
+- Onde mais o painel le o responsavel de uma tarefa ou a elegibilidade (quadro, detalhes do card, delegacao): confira com busca e ajuste o que estiver na sua lista; o que estiver fora, descreva.
+- E2E: process-task-assignment.spec.ts com a tarefa indicada a um grupo, um candidato do grupo assumindo e quem nao e candidato sem a acao; o task simulado (support/task-service/) responde o contrato novo, conferido contra o OpenAPI do task.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- ${W}/apps/frontend/backoffice/src/app/(painel)/processos/tarefas/**
+- ${W}/apps/frontend/backoffice/src/shared/api/task-*.ts
+- ${W}/apps/frontend/backoffice/src/shared/process/task-*.ts(x) e ${W}/apps/frontend/backoffice/src/shared/process/workspace-directory.tsx (e o teste dele)
+- ${W}/apps/frontend/backoffice/src/app/(painel)/quadro/** so no que le o responsavel da tarefa ou a elegibilidade
+- ${W}/apps/frontend/backoffice-e2e/src/process-task-assignment.spec.ts, process-tasks.spec.ts e ${W}/apps/frontend/backoffice-e2e/src/support/task-service/**
+NAO edite: apps/frontend/backoffice/README.md e AGENTS.md e apps/frontend/backoffice-e2e/AGENTS.md (descreva as frases no retorno), qualquer outro arquivo de processos/ fora de tarefas/, shared/process/timeline-text.ts, incident-text.ts, step-marks.ts, error-timeline-text.ts, shared/api/process-* e run-*, e2e support/execution/, support/process-service/, support/run-service/, support/access-service/, apps/backend, packages/, plans/. Se a regra de elegibilidade simulada do e2e morar em support/execution/task-rules.ts (da outra sessao), NAO edite: descreva a mudanca e implemente o que for preciso dentro de support/task-service/.
+
+ARQUIVO DE RETORNO: ${OUT}/retorno-9-2-tela-de-tarefas.md`
+}
+
+phase('Access')
+const access = await agent(accessPrompt, { label: 'access:9.2', phase: 'Access', schema: RET_SCHEMA, ...OPTS })
+if (!access) return { erro: 'o agente do access nao voltou' }
+log(`access: ${access.arquivosAlterados.length} alterados, ${access.arquivosCriados.length} criados; fora da lista: ${access.foraDaLista.length}`)
+
+phase('Task e telas do diretório')
+const [task, directory] = await parallel([
+  () => agent(taskPrompt(access), { label: 'task:9.2', phase: 'Task e telas do diretório', schema: RET_SCHEMA, ...OPTS }),
+  () => agent(directoryScreenPrompt(access), { label: 'diretorio-tela:9.2', phase: 'Task e telas do diretório', schema: RET_SCHEMA, ...OPTS }),
+])
+if (!task || !directory) return { access, task, directory, erro: 'um dos agentes da segunda etapa nao voltou' }
+
+phase('Tela de tarefas e e2e')
+const taskScreen = await agent(taskScreenPrompt(task, directory), { label: 'tela-de-tarefas:9.2', phase: 'Tela de tarefas e e2e', schema: RET_SCHEMA, ...OPTS })
+
+return { access, task, directory, taskScreen }
