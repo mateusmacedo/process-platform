@@ -63,6 +63,7 @@ O sinal lançado por outra execução, ou publicado de fora, chega ao workflow p
 - O workflow o entrega à execução inteira, num passo só, por `Interpreter.receive`. Quem o recebe, e em que ordem, é regra da `process-graph`, a mesma do sinal que a própria execução lança.
 - O passo sai numa projeção só, com a causa `<runId>/signal-received-<n>`: a espera que recebeu o sinal sai como a decisão da própria ativação, e a etapa que a borda interrompeu, como retirada (`interrupted`).
 - Sem ninguém à escuta, o interpretador recusa e nada é projetado.
+- Quando a escuta muda, a projeção do passo leva quem escuta cada sinal: a espera da etapa ou cada borda dela, com o nome tirado do plano da versão (`SignalOrigins`). É o que a API do `run` mostra em `signalSubscriptions`.
 
 ### Worker Versioning
 

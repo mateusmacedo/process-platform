@@ -277,6 +277,11 @@ final class EffectViews {
     return name;
   }
 
+  static ExceptionView exceptionOf(RunStep.Boundary boundary) {
+    return new ExceptionView(boundary.id(),
+        nameOr(boundary.name(), boundary.id()), boundary.interrupting());
+  }
+
   private static FormView formOf(RunOpenStep open) {
     List<OptionView> choices = new ArrayList<>();
     for (RunOpenStep.Choice choice : open.choices()) {
@@ -285,8 +290,7 @@ final class EffectViews {
     }
     List<ExceptionView> exceptions = new ArrayList<>();
     for (RunStep.Boundary boundary : open.exceptions()) {
-      exceptions.add(new ExceptionView(boundary.id(),
-          nameOr(boundary.name(), boundary.id()), boundary.interrupting()));
+      exceptions.add(exceptionOf(boundary));
     }
     RunOpenStep.Item item = open.item();
     return new FormView(open.kind().value(),
