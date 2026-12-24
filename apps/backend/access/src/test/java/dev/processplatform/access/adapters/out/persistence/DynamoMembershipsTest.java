@@ -3,6 +3,7 @@ package dev.processplatform.access.adapters.out.persistence;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.await;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,10 +13,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.access.core.AccessError;
+import dev.processplatform.access.core.domain.model.DirectoryGroup;
+import dev.processplatform.access.core.domain.model.GroupId;
+import dev.processplatform.access.core.domain.model.GroupKind;
+import dev.processplatform.access.core.domain.model.MemberAttributes;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.MembershipStatus;
 import dev.processplatform.access.core.domain.model.PersonId;
@@ -23,8 +29,10 @@ import dev.processplatform.access.core.domain.model.RoleId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
-import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.Delete;
+import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 
 class DynamoMembershipsTest {
 
@@ -52,6 +60,32 @@ class DynamoMembershipsTest {
     dynamo.reads(row(MembershipItem.class, MembershipItem.of(pending)));
 
     assertEquals(pending, await(memberships.find(LEGAL, ANA)));
+  }
+
+  @Test
+  void keepsTheAttributesOfTheMember() {
+    Membership described = ANA_IN_LEGAL.withAttributes(
+        new MemberAttributes(Map.of("regiao", "Sul", "filial", "Curitiba")));
+    dynamo.reads(row(MembershipItem.class, MembershipItem.of(described)));
+    dynamo.acceptsWrites();
+
+    await(memberships.save(described));
+
+    assertEquals(described, await(memberships.find(LEGAL, ANA)));
+    assertEquals(Map.of("regiao", AttributeValue.fromS("Sul"), "filial",
+        AttributeValue.fromS("Curitiba")),
+        dynamo.put().item().get("attributes").m());
+  }
+
+  @Test
+  void readsAMembershipStoredBeforeTheDirectoryAsHavingNoAttributes() {
+    Map<String, AttributeValue> legacy = row(MembershipItem.class,
+        MembershipItem.of(ANA_IN_LEGAL));
+    dynamo.reads(legacy);
+
+    assertFalse(legacy.containsKey("attributes"));
+    assertEquals(MemberAttributes.none(),
+        await(memberships.find(LEGAL, ANA)).attributes());
   }
 
   @Test
@@ -153,20 +187,66 @@ class DynamoMembershipsTest {
   void removesAMembershipOnlyIfItDidNotChange() {
     dynamo.acceptsWrites();
 
-    await(memberships.remove(ANA_IN_LEGAL));
+    await(memberships.remove(ANA_IN_LEGAL, List.of()));
 
-    DeleteItemRequest sent = dynamo.delete();
-    assertEquals("#version = :version", sent.conditionExpression());
-    assertEquals("2", sent.expressionAttributeValues().get(":version").n());
+    List<TransactWriteItem> sent = dynamo.transaction().transactItems();
+    assertEquals(1, sent.size());
+    Delete member = sent.getFirst().delete();
+    assertEquals(AttributeValue.fromS("MEMBER#p-ana"), member.key().get("sk"));
+    assertEquals("#version = :version", member.conditionExpression());
+    assertEquals("2", member.expressionAttributeValues().get(":version").n());
   }
 
   @Test
-  void refusesRemovingAMembershipChangedSinceItWasRead() {
-    dynamo.refusesWrites(
-        ConditionalCheckFailedException.builder().message("stale").build());
+  void savesTheGroupsThePersonLeftInTheSameTransaction() {
+    dynamo.acceptsWrites();
+
+    await(memberships.remove(ANA_IN_LEGAL, groups(2)));
+
+    List<TransactWriteItem> sent = dynamo.transaction().transactItems();
+    assertEquals(3, sent.size());
+    Put first = sent.get(1).put();
+    assertEquals("WORKSPACE#w-1", first.item().get("pk").s());
+    assertEquals("GROUP#g-0", first.item().get("sk").s());
+    assertEquals("5", first.item().get("version").n());
+    assertTrue(first.expressionAttributeValues()
+        .containsValue(AttributeValue.fromN("4")));
+    assertEquals("GROUP#g-1", sent.get(2).put().item().get("sk").s());
+  }
+
+  @Test
+  void refusesRemovingAMembershipOrLeavingAGroupChangedSinceTheRead() {
+    for (String[] reasons : List.of(
+        new String[]{"ConditionalCheckFailed", "None"},
+        new String[]{"None", "ConditionalCheckFailed"},
+        new String[]{"None", "TransactionConflict"})) {
+      dynamo.refusesWrites(MockedDynamo.canceled(reasons));
+
+      AccessError refused = assertThrows(AccessError.class,
+          () -> await(memberships.remove(ANA_IN_LEGAL, groups(1))));
+      assertEquals(AccessError.Code.CONFLICT, refused.code());
+    }
+  }
+
+  @Test
+  void refusesToLeaveMoreGroupsThanATransactionHolds() {
+    dynamo.acceptsWrites();
+    List<DirectoryGroup> most = groups(DynamoMemberships.MAX_GROUPS_LEFT);
+    List<DirectoryGroup> tooMany = groups(
+        DynamoMemberships.MAX_GROUPS_LEFT + 1);
 
     AccessError refused = assertThrows(AccessError.class,
-        () -> await(memberships.remove(ANA_IN_LEGAL)));
+        () -> await(memberships.remove(ANA_IN_LEGAL, tooMany)));
+    await(memberships.remove(ANA_IN_LEGAL, most));
+
     assertEquals(AccessError.Code.CONFLICT, refused.code());
+    assertEquals(100, dynamo.transaction().transactItems().size());
+  }
+
+  private static List<DirectoryGroup> groups(int howMany) {
+    return IntStream.range(0, howMany)
+        .mapToObj(index -> new DirectoryGroup(new GroupId("g-" + index),
+            GroupKind.GROUP, "Grupo " + index, Set.of(), 4))
+        .toList();
   }
 }

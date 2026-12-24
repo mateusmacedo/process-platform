@@ -5,11 +5,15 @@ import java.util.Set;
 import java.util.UUID;
 
 import dev.processplatform.access.adapters.out.identity.InMemoryIdentityAdministration;
+import dev.processplatform.access.adapters.out.persistence.InMemoryGroups;
 import dev.processplatform.access.adapters.out.persistence.InMemoryMemberships;
 import dev.processplatform.access.adapters.out.persistence.InMemoryPeople;
 import dev.processplatform.access.adapters.out.persistence.InMemoryRoles;
 import dev.processplatform.access.adapters.out.persistence.InMemoryWorkspaces;
+import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.ExternalIdentity;
+import dev.processplatform.access.core.domain.model.GroupId;
+import dev.processplatform.access.core.domain.model.GroupKind;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.Permission;
 import dev.processplatform.access.core.domain.model.Person;
@@ -31,16 +35,18 @@ public class AccessSeeds {
   private final InMemoryWorkspaces workspaces;
   private final InMemoryRoles roles;
   private final InMemoryMemberships memberships;
+  private final InMemoryGroups groups;
 
   AccessSeeds(InMemoryPeople people,
       InMemoryIdentityAdministration identities,
       InMemoryWorkspaces workspaces, InMemoryRoles roles,
-      InMemoryMemberships memberships) {
+      InMemoryMemberships memberships, InMemoryGroups groups) {
     this.people = people;
     this.identities = identities;
     this.workspaces = workspaces;
     this.roles = roles;
     this.memberships = memberships;
+    this.groups = groups;
   }
 
   PersonId person(String name) {
@@ -104,6 +110,11 @@ public class AccessSeeds {
     RoleId role = role(workspace, granted);
     memberships.save(Membership.create(workspace, person, Set.of(role)))
         .await().indefinitely();
+  }
+
+  void group(WorkspaceId workspace, String name, PersonId member) {
+    groups.add(workspace, DirectoryGroup.create(new GroupId(newId()),
+        GroupKind.GROUP, name, Set.of(member))).await().indefinitely();
   }
 
   void invited(ExternalIdentity identity, String email, WorkspaceId workspace,

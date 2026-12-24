@@ -2,9 +2,11 @@ package dev.processplatform.access.adapters.out.persistence;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import dev.processplatform.access.core.domain.model.MemberAttributes;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.MembershipStatus;
 import dev.processplatform.access.core.domain.model.PersonId;
@@ -36,6 +38,7 @@ public class MembershipItem {
   private Long version;
   private String status;
   private String invitedAt;
+  private Map<String, String> attributes;
 
   static Key key(WorkspaceId workspace, PersonId person) {
     return AccessTable.key(AccessTable.workspace(workspace),
@@ -57,11 +60,15 @@ public class MembershipItem {
     item.invitedAt = membership.invitedAt() == null
         ? null
         : membership.invitedAt().toString();
+    item.attributes = membership.attributes().values().isEmpty()
+        ? null
+        : membership.attributes().values();
     return item;
   }
 
-  // NOTE: o vínculo gravado antes do estado existir não tem o atributo, e vale
-  // como ativo.
+  // NOTE: o vínculo gravado antes do estado existir não tem o status, e vale
+  // como ativo; o gravado antes do diretório, ou sem atributo nenhum, não tem
+  // attributes, e vale como sem atributos.
   Membership toMembership() {
     Set<RoleId> assigned = roles.stream().map(RoleId::new)
         .collect(Collectors.toSet());
@@ -69,8 +76,11 @@ public class MembershipItem {
         ? MembershipStatus.ACTIVE
         : MembershipStatus.valueOf(status);
     Instant invited = invitedAt == null ? null : Instant.parse(invitedAt);
+    MemberAttributes described = attributes == null
+        ? MemberAttributes.none()
+        : new MemberAttributes(attributes);
     return new Membership(new WorkspaceId(workspaceId),
-        new PersonId(personId), assigned, version, state, invited);
+        new PersonId(personId), assigned, version, state, invited, described);
   }
 
   @DynamoDbPartitionKey
@@ -156,5 +166,13 @@ public class MembershipItem {
 
   public void setInvitedAt(String invitedAt) {
     this.invitedAt = invitedAt;
+  }
+
+  public Map<String, String> getAttributes() {
+    return attributes;
+  }
+
+  public void setAttributes(Map<String, String> attributes) {
+    this.attributes = attributes;
   }
 }

@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import dev.processplatform.access.core.AccessError;
+import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
@@ -18,6 +19,11 @@ import jakarta.enterprise.context.ApplicationScoped;
 public class InMemoryMemberships implements Memberships {
 
   private final Map<Key, Membership> stored = new ConcurrentHashMap<>();
+  private final InMemoryGroups groups;
+
+  InMemoryMemberships(InMemoryGroups groups) {
+    this.groups = groups;
+  }
 
   @Override
   public Uni<Membership> find(WorkspaceId workspace, PersonId person) {
@@ -44,12 +50,13 @@ public class InMemoryMemberships implements Memberships {
   }
 
   @Override
-  public Uni<Void> remove(Membership membership) {
+  public Uni<Void> remove(Membership membership, List<DirectoryGroup> left) {
     return Uni.createFrom().item(() -> {
       stored.compute(keyOf(membership), (key, current) -> {
         requireCurrentVersion(current, membership);
         return null;
       });
+      left.forEach(group -> groups.write(membership.workspace(), group));
       return null;
     });
   }

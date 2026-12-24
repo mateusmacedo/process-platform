@@ -98,7 +98,7 @@ public class WorkspacesResource {
   }
 
   @APIResponse(responseCode = "200",
-      description = "O workspace, os papéis e os membros",
+      description = "O workspace, os papéis, os agrupamentos e os membros",
       content = @Content(
           schema = @Schema(implementation = WorkspaceDetailsResponse.class)))
   @APIResponse(responseCode = "403", description = "Sem permissão",

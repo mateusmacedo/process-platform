@@ -19,6 +19,7 @@ import io.quarkus.test.junit.TestProfile;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
 import io.quarkus.test.security.oidc.OidcSecurity;
+import io.restassured.http.ContentType;
 import jakarta.inject.Inject;
 import java.util.Map;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.Test;
 class TracingTest {
 
   private static final String PATH = "/workspaces/w-1/members/pessoa-1";
+  private static final String GROUP = "/workspaces/w-1/groups/grupo-1";
 
   @Inject
   RecordedSpans recorded;
@@ -68,6 +70,23 @@ class TracingTest {
     assertEquals(PARENT_ID, server.getParentSpanId());
     assertEquals("DELETE /workspaces/{id}/members/{personId}",
         server.getName());
+  }
+
+  @Test
+  void namesTheSpansOfTheDirectoryByTheirRoutes() {
+    String group = newTraceId();
+    String attributes = newTraceId();
+
+    given().header("traceparent", traceparent(group, "01")).when()
+        .delete(GROUP);
+    given().header("traceparent", traceparent(attributes, "01"))
+        .contentType(ContentType.JSON).body("{\"attributes\":{}}").when()
+        .put(PATH + "/attributes");
+
+    assertEquals("DELETE /workspaces/{id}/groups/{groupId}",
+        recorded.await(group, SpanKind.SERVER).getName());
+    assertEquals("PUT /workspaces/{id}/members/{personId}/attributes",
+        recorded.await(attributes, SpanKind.SERVER).getName());
   }
 
   @Test

@@ -4,10 +4,13 @@ import java.time.Clock;
 import java.util.UUID;
 
 import dev.processplatform.access.core.application.service.AssignMember;
+import dev.processplatform.access.core.application.service.ChangeMemberAttributes;
+import dev.processplatform.access.core.application.service.CreateGroup;
 import dev.processplatform.access.core.application.service.CreatePerson;
 import dev.processplatform.access.core.application.service.CreateRole;
 import dev.processplatform.access.core.application.service.CreateWorkspace;
 import dev.processplatform.access.core.application.service.DeactivatePerson;
+import dev.processplatform.access.core.application.service.DeleteGroup;
 import dev.processplatform.access.core.application.service.DeleteRole;
 import dev.processplatform.access.core.application.service.DeleteWorkspace;
 import dev.processplatform.access.core.application.service.GrantPlatformAdmin;
@@ -23,12 +26,15 @@ import dev.processplatform.access.core.application.service.RenameWorkspace;
 import dev.processplatform.access.core.application.service.ResolveGrants;
 import dev.processplatform.access.core.application.service.RevokePlatformAdmin;
 import dev.processplatform.access.core.application.service.SearchPeople;
+import dev.processplatform.access.core.application.service.UpdateGroup;
 import dev.processplatform.access.core.application.service.UpdateRole;
 import dev.processplatform.access.core.application.service.ViewMember;
 import dev.processplatform.access.core.application.service.ViewWorkspace;
+import dev.processplatform.access.core.domain.model.GroupId;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.RoleId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
+import dev.processplatform.access.core.domain.port.out.Groups;
 import dev.processplatform.access.core.domain.port.out.IdentityAdministration;
 import dev.processplatform.access.core.domain.port.out.Memberships;
 import dev.processplatform.access.core.domain.port.out.People;
@@ -90,15 +96,15 @@ public class UseCases {
   @Produces
   @ApplicationScoped
   ViewWorkspace viewWorkspace(ResolveGrants resolveGrants,
-      Memberships memberships, People people) {
-    return new ViewWorkspace(resolveGrants, memberships, people);
+      Memberships memberships, People people, Groups groups) {
+    return new ViewWorkspace(resolveGrants, memberships, people, groups);
   }
 
   @Produces
   @ApplicationScoped
   ViewMember viewMember(ResolveGrants resolveGrants, Memberships memberships,
-      People people) {
-    return new ViewMember(resolveGrants, memberships, people);
+      People people, Groups groups) {
+    return new ViewMember(resolveGrants, memberships, people, groups);
   }
 
   @Produces
@@ -150,16 +156,45 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
+  CreateGroup createGroup(ResolveGrants resolveGrants,
+      Memberships memberships, Groups groups) {
+    return new CreateGroup(resolveGrants, memberships, groups,
+        () -> new GroupId(newId()));
+  }
+
+  @Produces
+  @ApplicationScoped
+  UpdateGroup updateGroup(ResolveGrants resolveGrants,
+      Memberships memberships, Groups groups) {
+    return new UpdateGroup(resolveGrants, memberships, groups);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DeleteGroup deleteGroup(ResolveGrants resolveGrants, Groups groups) {
+    return new DeleteGroup(resolveGrants, groups);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ChangeMemberAttributes changeMemberAttributes(ResolveGrants resolveGrants,
+      Memberships memberships, People people, Groups groups) {
+    return new ChangeMemberAttributes(resolveGrants, memberships, people,
+        groups);
+  }
+
+  @Produces
+  @ApplicationScoped
   AssignMember assignMember(ResolveGrants resolveGrants, People people,
-      Memberships memberships) {
-    return new AssignMember(resolveGrants, people, memberships);
+      Memberships memberships, Groups groups) {
+    return new AssignMember(resolveGrants, people, memberships, groups);
   }
 
   @Produces
   @ApplicationScoped
   RemoveMember removeMember(ResolveGrants resolveGrants,
-      Memberships memberships) {
-    return new RemoveMember(resolveGrants, memberships);
+      Memberships memberships, Groups groups) {
+    return new RemoveMember(resolveGrants, memberships, groups);
   }
 
   @Produces
