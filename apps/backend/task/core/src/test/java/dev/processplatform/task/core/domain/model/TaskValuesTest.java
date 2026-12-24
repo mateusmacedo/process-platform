@@ -194,12 +194,15 @@ class TaskValuesTest {
         new TaskFact.TaskClosed(AT), new TaskFact.TaskClaimed(AT),
         new TaskFact.TaskUnclaimed(AT),
         new TaskFact.TaskAssigned(AT, "ANYONE"),
-        new TaskFact.TaskExpired(AT));
+        new TaskFact.TaskExpired(AT),
+        new TaskFact.TaskInherited(AT, "r-0.a", "ANYONE", 5),
+        new TaskFact.TaskPrioritized(AT, 1));
 
     assertEquals(List.of("task.opened.v1", "task.decided.v1",
         "task.blocked.v1", "task.released.v1", "task.reopened.v1",
         "task.superseded.v1", "task.closed.v1", "task.claimed.v1",
-        "task.unclaimed.v1", "task.assigned.v1", "task.expired.v1"),
+        "task.unclaimed.v1", "task.assigned.v1", "task.expired.v1",
+        "task.inherited.v1", "task.prioritized.v1"),
         facts.stream().map(TaskFact::type).toList());
   }
 }

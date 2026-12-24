@@ -117,9 +117,12 @@ public sealed interface TaskFact {
     }
   }
 
-  /** NOTE: {@code predecessor} é o {@code taskId} da tarefa antiga. */
+  /**
+   * NOTE: {@code predecessor} é o {@code taskId} da tarefa antiga, e
+   * {@code priority}, a prioridade herdada dela, de 0 a 10.
+   */
   record TaskInherited(Occurrence occurrence, String predecessor,
-      String assignee) implements TaskFact {
+      String assignee, int priority) implements TaskFact {
 
     @Override
     public String type() {

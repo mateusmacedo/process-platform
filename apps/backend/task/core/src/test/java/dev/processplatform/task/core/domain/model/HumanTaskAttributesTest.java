@@ -26,6 +26,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.processplatform.task.core.TaskError.Code;
+import dev.processplatform.task.core.domain.model.TaskFact.TaskInherited;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskPrioritized;
 import dev.processplatform.task.core.domain.model.TaskForm.Resolution;
 import dev.processplatform.task.core.domain.model.TaskForm.StepKind;
@@ -210,6 +211,8 @@ class HumanTaskAttributesTest {
 
     assertEquals(URGENT, inherited.state().priority());
     assertEquals(1, inherited.facts().size());
+    TaskInherited fact = (TaskInherited) inherited.facts().get(0);
+    assertEquals(1, fact.priority());
   }
 
   @Test
