@@ -112,6 +112,75 @@ describe('fakeTaskApi: assumir, devolver e decidir', () => {
   });
 });
 
+describe('fakeTaskApi: atributos de instância', () => {
+  it('nasce ativa, na prioridade padrão e sem dono, e segue a posse e a decisão', async () => {
+    const api = fakeTaskApi(seeds(), { caller: CALLER });
+
+    const [free] = api.tasks();
+    const claimed = await api.claimTask(command('mine.1'));
+    const released = await api.releaseTask(command('mine.1'));
+    await api.decideTask({ ...command('mine.1'), action: 'complete' });
+    const decided = await api.viewTask(command('mine.1'));
+
+    expect(free).toMatchObject({
+      priority: 5,
+      activityState: 'active',
+      actualOwner: null,
+    });
+    expect(claimed.ok && claimed.value.actualOwner).toBe('p-1');
+    expect(released.ok && released.value.actualOwner).toBeNull();
+    expect(decided.ok && decided.value).toMatchObject({
+      activityState: 'completed',
+      actualOwner: 'p-1',
+    });
+  });
+
+  it('lê do estado e da posse da semente o ciclo de vida e o dono', () => {
+    const api = fakeTaskApi(seeds());
+
+    const attributes = api
+      .tasks()
+      .filter((task) => ['held.1', 'gone.1'].includes(task.taskId))
+      .map((task) => [task.activityState, task.actualOwner]);
+
+    expect(attributes).toEqual([
+      ['active', 'p-2'],
+      ['terminated', null],
+    ]);
+  });
+
+  it('muda a prioridade com tasks:assign, sem soltar a tarefa, e recusa a que terminou', async () => {
+    const api = fakeTaskApi(seeds(), { caller: { ...CALLER, assigns: true } });
+
+    const changed = await api.prioritizeTask({
+      ...command('held.1'),
+      priority: 0,
+    });
+    const ended = await api.prioritizeTask({
+      ...command('gone.1'),
+      priority: 0,
+    });
+
+    expect(changed.ok && changed.value).toMatchObject({
+      priority: 0,
+      actualOwner: 'p-2',
+    });
+    expect(codeOf(ended)).toBe('task_superseded');
+  });
+
+  it('recusa mudar a prioridade sem tasks:assign', async () => {
+    const api = fakeTaskApi(seeds(), { caller: CALLER });
+
+    const refused = await api.prioritizeTask({
+      ...command('mine.1'),
+      priority: 0,
+    });
+
+    expect(codeOf(refused)).toBe('forbidden');
+    expect(api.prioritizations).toHaveLength(1);
+  });
+});
+
 describe('fakeTaskApi: reatribuir', () => {
   it('reatribui com tasks:assign, solta quem tinha assumido e recusa quem não participa', async () => {
     const api = fakeTaskApi(seeds(), {

@@ -3,6 +3,7 @@ import type { FieldCheck } from '@/shared/process/field-check';
 import type { DataRow, FieldValues } from '@/shared/process/fields';
 import type { FileReference, FileRules } from '@/shared/process/file-reference';
 import type { DataItem, ListItemType } from '@/shared/process/item-values';
+import type { TaskAttributes } from './task-attributes-contract';
 
 /**
  * Onde a tarefa está: aberta, bloqueada pela pausa da execução, decidida, superada pelo processo, fechada ou vencida
@@ -118,7 +119,7 @@ export interface TaskDecisionData {
  * A tarefa humana como o serviço `task` a devolve, sem dado técnico do motor. O `taskId` tem a forma
  * `<runId>.<activationId>`.
  */
-export interface TaskData {
+export interface TaskData extends TaskAttributes {
   readonly taskId: string;
   readonly runId: string;
   readonly cardId: string;

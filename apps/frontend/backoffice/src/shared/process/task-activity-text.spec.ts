@@ -26,6 +26,14 @@ describe('taskActivityText', () => {
     ).toBe('Tarefa decidida');
   });
 
+  it('diz para qual prioridade a tarefa mudou', () => {
+    const prioritized = entryOf('task.prioritized.v1');
+
+    expect(taskActivityText({ ...prioritized, body: { priority: 0 } })).toBe(
+      'Prioridade alterada para 0 (a mais alta)',
+    );
+  });
+
   it.each([
     ['task.opened.v1', 'Tarefa aberta'],
     ['task.assigned.v1', 'Responsável definido'],
@@ -38,6 +46,7 @@ describe('taskActivityText', () => {
     ['task.reopened.v1', 'Tarefa reaberta'],
     ['task.superseded.v1', 'Tarefa substituída'],
     ['task.closed.v1', 'Tarefa encerrada'],
+    ['task.prioritized.v1', 'Prioridade alterada'],
   ])('traduz %s para "%s"', (type, text) => {
     expect(taskActivityText(entryOf(type))).toBe(text);
   });

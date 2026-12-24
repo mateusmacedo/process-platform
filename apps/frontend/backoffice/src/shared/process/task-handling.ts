@@ -15,7 +15,7 @@ export interface TaskViewer {
   readonly roles: readonly string[] | null;
   /** `tasks:complete`: assumir, devolver e decidir. */
   readonly completes: boolean;
-  /** `tasks:assign`: reatribuir, e ver as tarefas de outras pessoas e papéis. */
+  /** `tasks:assign`: reatribuir, alterar a prioridade e ver as tarefas de outras pessoas e papéis. */
   readonly assigns: boolean;
 }
 
@@ -73,6 +73,7 @@ export interface TaskActions {
    */
   readonly decideAfterResume: boolean;
   readonly reassign: boolean;
+  readonly prioritize: boolean;
 }
 
 const FINAL_STATES: ReadonlySet<TaskState> = new Set([
@@ -127,7 +128,8 @@ export interface TaskActionsParams extends ViewedTaskParams {
 /**
  * O que a pessoa pode fazer com a tarefa, pelas mesmas conferências do `task`: assumir e decidir pedem
  * `tasks:complete`, a tarefa pendente, no prazo e de quem responde por ela (decidir, também livre ou com a pessoa, e
- * fora da pausa); devolver, a tarefa com a pessoa; reatribuir, `tasks:assign` e a tarefa que não terminou.
+ * fora da pausa); devolver, a tarefa com a pessoa; reatribuir e alterar a prioridade, `tasks:assign` e a tarefa que
+ * não terminou.
  */
 export function taskActionsOf(params: TaskActionsParams): TaskActions {
   const { task, viewer, now } = params;
@@ -137,12 +139,14 @@ export function taskActionsOf(params: TaskActionsParams): TaskActions {
   const canWork =
     viewer.completes && pending && responds && !isOverdue({ task, now });
   const decidable = canWork && (task.claim === null || mine);
+  const distributable = viewer.assigns && !FINAL_STATES.has(task.state);
   return {
     claim: canWork && task.claim === null,
     release: viewer.completes && pending && mine,
     decide: decidable && task.state === 'open',
     decideAfterResume: decidable && task.state === 'blocked',
-    reassign: viewer.assigns && !FINAL_STATES.has(task.state),
+    reassign: distributable,
+    prioritize: distributable,
   };
 }
 
@@ -173,6 +177,28 @@ export function assigneeText(params: AssigneeTextParams): string {
   return name ?? 'Uma pessoa do espaço';
 }
 
+export interface OwnerTextParams {
+  /** O id de quem assumiu a tarefa; `null` enquanto ela está livre. */
+  readonly owner: string | null;
+  readonly directory: WorkspaceDirectory | null;
+  readonly viewer: TaskViewer;
+}
+
+/** O dono efetivo da tarefa: "Ninguém", "Você" ou o nome de quem assumiu. */
+export function ownerText(params: OwnerTextParams): string {
+  const { owner, directory, viewer } = params;
+  if (owner === null) {
+    return 'Ninguém';
+  }
+  if (owner === viewer.personId) {
+    return 'Você';
+  }
+  const name = directory
+    ? entryName({ entries: directory.people, id: owner })
+    : undefined;
+  return name ?? 'Outra pessoa';
+}
+
 export interface ClaimTextParams {
   readonly claim: TaskClaim | null;
   readonly directory: WorkspaceDirectory | null;
@@ -182,16 +208,7 @@ export interface ClaimTextParams {
 /** Quem está com a tarefa: "Ninguém", "Você" ou o nome de quem assumiu. */
 export function claimText(params: ClaimTextParams): string {
   const { claim, directory, viewer } = params;
-  if (claim === null) {
-    return 'Ninguém';
-  }
-  if (isClaimedByViewer({ claim, viewer })) {
-    return 'Você';
-  }
-  const name = directory
-    ? entryName({ entries: directory.people, id: claim.personId })
-    : undefined;
-  return name ?? 'Outra pessoa';
+  return ownerText({ owner: claim?.personId ?? null, directory, viewer });
 }
 
 const MOMENT = new Intl.DateTimeFormat('pt-BR', {

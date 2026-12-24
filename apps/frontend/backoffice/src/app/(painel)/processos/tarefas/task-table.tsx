@@ -4,11 +4,15 @@ import Link from 'next/link';
 import type { TaskData } from '@/shared/api/task-contract';
 import { collectionItemText } from '@/shared/process/collection-item';
 import {
+  activityStateText,
+  priorityText,
+} from '@/shared/process/task-attributes-text';
+import {
   assigneeText,
-  claimText,
   dueText,
   isOverdue,
   momentText,
+  ownerText,
   type TaskViewer,
   taskActionsOf,
 } from '@/shared/process/task-handling';
@@ -54,6 +58,7 @@ export interface TaskRowHandlers {
   readonly onRelease: (task: TaskData) => void;
   readonly onDecide: (task: TaskData) => void;
   readonly onReassign: (task: TaskData) => void;
+  readonly onPrioritize: (task: TaskData) => void;
 }
 
 export interface TaskTableProps extends TaskRowHandlers {
@@ -82,6 +87,24 @@ function DueCell({ task, now }: Readonly<DueCellProps>) {
         <span className="badge text-bg-danger ms-2">Vencida</span>
       ) : null}
     </td>
+  );
+}
+
+interface AttributeCellsProps {
+  readonly task: TaskData;
+}
+
+/** A prioridade e o estado da tarefa no ciclo de vida da atividade. */
+function AttributeCells({ task }: Readonly<AttributeCellsProps>) {
+  return (
+    <>
+      <td>
+        <span className="badge text-bg-secondary">
+          {priorityText(task.priority)}
+        </span>
+      </td>
+      <td>{activityStateText(task.activityState)}</td>
+    </>
   );
 }
 
@@ -128,7 +151,11 @@ function TaskButtons(props: Readonly<TaskButtonsProps>) {
   const actions = taskActionsOf({ task, viewer, now });
   const step = task.stepName;
   const any =
-    actions.claim || actions.release || actions.decide || actions.reassign;
+    actions.claim ||
+    actions.release ||
+    actions.decide ||
+    actions.reassign ||
+    actions.prioritize;
   if (!any) {
     return <span className="text-body-secondary">—</span>;
   }
@@ -167,13 +194,21 @@ function TaskButtons(props: Readonly<TaskButtonsProps>) {
           onClick={() => props.onReassign(task)}
         />
       ) : null}
+      {actions.prioritize ? (
+        <TaskButton
+          label="Alterar prioridade"
+          step={step}
+          busy={busy}
+          onClick={() => props.onPrioritize(task)}
+        />
+      ) : null}
     </div>
   );
 }
 
 /**
- * Tabela das tarefas da caixa, uma por linha: a etapa, o processo, o cartão e o quadro, o responsável, quem assumiu, o
- * prazo e as ações que o `task` aceita para quem olha.
+ * Tabela das tarefas da caixa, uma por linha: a etapa, o processo, o cartão e o quadro, a prioridade, o estado, o
+ * responsável, o dono efetivo, o prazo e as ações que o `task` aceita para quem olha.
  */
 export function TaskTable(props: Readonly<TaskTableProps>) {
   const { tasks, subjects, viewer, directory, now, busyTaskId } = props;
@@ -189,8 +224,10 @@ export function TaskTable(props: Readonly<TaskTableProps>) {
             <th scope="col">Processo</th>
             <th scope="col">Cartão</th>
             <th scope="col">Quadro</th>
+            <th scope="col">Prioridade</th>
+            <th scope="col">Estado</th>
             <th scope="col">Responsável</th>
-            <th scope="col">Com quem</th>
+            <th scope="col">Dono efetivo</th>
             <th scope="col">Prazo</th>
             <th scope="col">Esperando desde</th>
             <th scope="col">Histórico</th>
@@ -219,10 +256,13 @@ export function TaskTable(props: Readonly<TaskTableProps>) {
                 <TaskCard task={task} subjects={subjects} />
               </td>
               <td>{subjects.boardName(task.boardId) ?? '—'}</td>
+              <AttributeCells task={task} />
               <td>
                 {assigneeText({ assignee: task.assignee, directory, viewer })}
               </td>
-              <td>{claimText({ claim: task.claim, directory, viewer })}</td>
+              <td>
+                {ownerText({ owner: task.actualOwner, directory, viewer })}
+              </td>
               <DueCell task={task} now={now} />
               <td className="text-nowrap">
                 <Moment at={task.openedAt} />

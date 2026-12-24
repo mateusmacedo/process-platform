@@ -17,6 +17,7 @@ import type { Page } from './board-contract';
 import { toPage } from './board-contract-readers';
 import { toCollectionItem } from './collection-item-contract';
 import { toFieldValues } from './field-values-contract';
+import { toTaskAttributes } from './task-attributes-contract';
 import {
   ANYONE,
   type DecisionAction,
@@ -325,6 +326,7 @@ export function toTask(value: unknown): TaskData | null {
   }
   const identity = identityOf(value);
   const lists = listsOf(value);
+  const attributes = toTaskAttributes(value);
   const state = knownOption({ value: value.state, options: TASK_STATES });
   const resolution = knownOption({
     value: value.resolution,
@@ -333,6 +335,7 @@ export function toTask(value: unknown): TaskData | null {
   if (
     identity === null ||
     lists === null ||
+    attributes === null ||
     state === undefined ||
     resolution === undefined ||
     !isFilledText(value.nodeKind)
@@ -341,6 +344,7 @@ export function toTask(value: unknown): TaskData | null {
   }
   return {
     ...identity,
+    ...attributes,
     stepName: isFilledText(value.stepName) ? value.stepName : identity.step,
     state,
     nodeKind: value.nodeKind,

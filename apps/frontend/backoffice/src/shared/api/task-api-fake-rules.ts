@@ -1,5 +1,11 @@
 import { type ApiFailure, failed, kindOfStatus } from './api-result';
-import type { TaskAssignment, TaskDecision, TasksListing } from './task-api';
+import type {
+  TaskAssignment,
+  TaskDecision,
+  TaskPrioritization,
+  TasksListing,
+} from './task-api';
+import type { TaskActivityState } from './task-attributes-contract';
 import type {
   DecisionReceipt,
   TaskData,
@@ -25,6 +31,16 @@ export const FAKE_CALLER: FakeCaller = {
   personId: 'person-1',
   roles: [],
   assigns: true,
+};
+
+/** O estado do ciclo de vida que o `task` tira do estado da tarefa. */
+export const ACTIVITY_STATES: Readonly<Record<TaskState, TaskActivityState>> = {
+  open: 'active',
+  blocked: 'active',
+  decided: 'completed',
+  superseded: 'terminated',
+  closed: 'terminated',
+  expired: 'terminated',
 };
 
 export interface TaskRefusalParams {
@@ -196,9 +212,15 @@ export function decided(params: DecideParams): TaskChange<DecisionReceipt> {
   const keepsOpen =
     decision.action === 'raise' && raised?.interrupting === false;
   const state = keepsOpen ? 'open' : 'decided';
+  const held: TaskData = { ...task, claim, actualOwner: claim.personId };
   const next: TaskData = keepsOpen
-    ? { ...task, claim }
-    : { ...task, state: 'decided', decision: decisionData, claim };
+    ? held
+    : {
+        ...held,
+        state: 'decided',
+        activityState: ACTIVITY_STATES.decided,
+        decision: decisionData,
+      };
   return changed({
     task: next,
     response: { taskId: task.taskId, state, decision: decisionData },
@@ -219,7 +241,7 @@ export function claimed(params: RuleParams): TaskChange<TaskData> {
     personId: context.caller.personId,
     claimedAt: FAKE_CLAIMED_AT,
   };
-  const next: TaskData = { ...task, claim };
+  const next: TaskData = { ...task, claim, actualOwner: claim.personId };
   return changed({ task: next, response: next });
 }
 
@@ -235,7 +257,7 @@ export function released(params: RuleParams): TaskChange<TaskData> {
   if (!isActionable(task.state)) {
     return endedRefusal(task.state);
   }
-  const next: TaskData = { ...task, claim: null };
+  const next: TaskData = { ...task, claim: null, actualOwner: null };
   return changed({ task: next, response: next });
 }
 
@@ -257,6 +279,20 @@ export function assigned(params: AssignParams): TaskChange<TaskData> {
   if (outsider) {
     return taskRefusal({ status: 422, code: 'assignee_not_member' });
   }
-  const next: TaskData = { ...task, assignee, claim: null };
+  const next: TaskData = { ...task, assignee, claim: null, actualOwner: null };
+  return changed({ task: next, response: next });
+}
+
+interface PrioritizeParams extends RuleParams {
+  readonly prioritization: TaskPrioritization;
+}
+
+/** Altera a prioridade da tarefa que não terminou, sem mexer no responsável nem em quem a assumiu. */
+export function prioritized(params: PrioritizeParams): TaskChange<TaskData> {
+  const { task, prioritization } = params;
+  if (FINAL_STATES.has(task.state)) {
+    return endedRefusal(task.state);
+  }
+  const next: TaskData = { ...task, priority: prioritization.priority };
   return changed({ task: next, response: next });
 }
