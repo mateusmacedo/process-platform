@@ -16,6 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import java.time.Duration;
 import java.util.List;
@@ -26,11 +29,19 @@ import org.junit.jupiter.api.Test;
 
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.domain.model.Actor;
+import dev.processplatform.task.core.domain.model.Authorship;
 import dev.processplatform.task.core.domain.model.Change;
 import dev.processplatform.task.core.domain.model.CommandContext;
+import dev.processplatform.task.core.domain.model.GroupId;
+import dev.processplatform.task.core.domain.model.GroupKind;
+import dev.processplatform.task.core.domain.model.GroupRef;
 import dev.processplatform.task.core.domain.model.HumanTask;
+import dev.processplatform.task.core.domain.model.IdempotencyKey;
 import dev.processplatform.task.core.domain.model.Revision;
+import dev.processplatform.task.core.domain.model.RoleId;
 import dev.processplatform.task.core.domain.model.RunStatus;
+import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskFact;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskBlocked;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskDecided;
@@ -55,6 +66,16 @@ class DynamoTasksTest {
       "c-1", "b-1", "p-buy", 2, "approve", "Aprovar");
   private static final TaskFact BLOCKED = new TaskBlocked(
       TaskSamples.occurrence("system", "evt-pause"), 7);
+
+  private static final TaskAssignee LEGAL = TaskAssignee
+      .group(new GroupRef(GroupKind.GROUP, new GroupId("g-legal")));
+  /** NOTE: do grupo, o primeiro candidato, e de um papel. */
+  private static final HumanTask SHARED = TaskSamples.claimedTask(TASK,
+      new TaskCandidates(
+          List.of(LEGAL, TaskAssignee.role(new RoleId("role-buyers")))),
+      0);
+  private static final Authorship BY_ANA = new Authorship(WORKSPACE,
+      TaskSamples.ANA, new IdempotencyKey("k-1"), TaskSamples.OPENED);
 
   private final MockedDynamo dynamo = new MockedDynamo();
   private final DynamoTasks tasks = dynamo.tasks();
@@ -168,6 +189,73 @@ class DynamoTasksTest {
     Put index = dynamo.puts().get(1);
     assertEquals(indexed(TaskSamples.openTask()), index.item());
     assertNull(index.conditionExpression());
+  }
+
+  @Test
+  void createsTheTaskWithThePlaceOfEachOtherCandidate() {
+    dynamo.acceptsWrites();
+    HumanTask fresh = TaskSamples.revised(SHARED, Revision.unsaved());
+
+    HumanTask created = await(tasks.create(WORKSPACE,
+        Change.of(fresh, OPENED), RunStatus.unknown(RUN), DISPATCH));
+
+    List<Put> puts = dynamo.puts();
+    assertEquals(SHARED.candidates(), created.candidates());
+    assertEquals(CandidateItem.of(WORKSPACE, SHARED),
+        List.of(puts.get(2).item()));
+    assertNull(puts.get(2).conditionExpression());
+    assertEquals("WS#w-1#IDEMPOTENCY#system#evt-dispatch",
+        puts.get(3).item().get("pk").s());
+  }
+
+  @Test
+  void savesThePlaceOfEachOtherCandidateInTheStateTheTaskIsIn() {
+    dynamo.acceptsWrites();
+    Change<HumanTask> closing = SHARED.close(BY_ANA);
+
+    await(tasks.save(WORKSPACE, closing, PAUSE));
+
+    Map<String, AttributeValue> place = dynamo.puts().get(1).item();
+    assertEquals("CANDIDATE#ROLE#role-buyers", place.get("sk").s());
+    assertEquals("closed#2026-12-10T09:30:00.500000000Z#r-1.token-1",
+        place.get("gsi4sk").s());
+    assertEquals(List.of(), dynamo.deletes());
+    verify(dynamo.client, never()).query(any(QueryRequest.class));
+  }
+
+  @Test
+  void removesThePlacesOfTheCandidatesTheTaskLeaves() {
+    dynamo.acceptsWrites();
+    dynamo.answersByPartition(Map.of("WS#w-1#TASK#r-1.token-1",
+        QueryResponse.builder().items(CandidateItem.of(WORKSPACE, SHARED))
+            .build()));
+
+    HumanTask saved = await(tasks.save(WORKSPACE,
+        SHARED.reassign(TaskCandidates.of(LEGAL), BY_ANA), PAUSE));
+
+    QueryRequest read = dynamo.queries().get(0);
+    assertEquals(TaskCandidates.of(LEGAL), saved.candidates());
+    assertTrue(read.consistentRead());
+    assertEquals("pk = :partition AND begins_with(sk, :place)",
+        read.keyConditionExpression());
+    assertEquals("CANDIDATE#",
+        read.expressionAttributeValues().get(":place").s());
+    assertEquals(1, dynamo.deletes().size());
+    assertEquals(
+        Map.of("pk", AttributeValue.fromS("WS#w-1#TASK#r-1.token-1"), "sk",
+            AttributeValue.fromS("CANDIDATE#ROLE#role-buyers")),
+        dynamo.deletes().get(0).key());
+  }
+
+  @Test
+  void refusesAReassignmentOverATaskThatChangedSinceItWasRead() {
+    dynamo.answersByPartition(Map.of());
+    dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE, NONE, NONE));
+
+    assertConflict("A tarefa mudou desde a leitura. Recarregue e tente de"
+        + " novo.",
+        tasks.save(WORKSPACE, TaskSamples.openTask()
+            .reassign(SHARED.candidates(), BY_ANA), PAUSE));
   }
 
   @Test

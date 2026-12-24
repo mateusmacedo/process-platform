@@ -57,12 +57,14 @@ class TaskHistoryRecordsTest {
         new TaskReopened(BY_ANA, "blocked", "run_paused", Optional.empty()),
         new TaskSuperseded(BY_ANA, "run_closed"), new TaskClosed(BY_ANA),
         new TaskClaimed(BY_ANA), new TaskUnclaimed(BY_ANA),
-        new TaskAssigned(BY_ANA, "ROLE#role-buyers"), new TaskExpired(BY_ANA),
-        new TaskInherited(BY_ANA, "r-0.token-1", "ANYONE", 1),
+        new TaskAssigned(BY_ANA, List.of("GROUP#g-legal", "ROLE#role-buyers")),
+        new TaskExpired(BY_ANA),
+        new TaskInherited(BY_ANA, "r-0.token-1", List.of("ANYONE"), 1),
         new TaskPrioritized(BY_ANA, 1));
   }
 
   private List<Put> saved(TaskFact... facts) {
+    dynamo.answersByPartition(Map.of());
     dynamo.acceptsWrites();
     await(tasks.save(WORKSPACE,
         new Change<>(TaskSamples.openTask(), List.of(facts)), CONTEXT));
@@ -101,7 +103,7 @@ class TaskHistoryRecordsTest {
   @Test
   void writesTheOutboxOfEveryFactBeforeTheirHistory() {
     List<Put> puts = saved(new TaskClaimed(BY_ANA),
-        new TaskAssigned(BY_ANA, "PERSON#p-ana"));
+        new TaskAssigned(BY_ANA, List.of("PERSON#p-ana")));
 
     assertEquals(List.of("EVENT", "EVENT"),
         List.of(puts.get(2).item().get("sk").s(),

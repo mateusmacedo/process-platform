@@ -23,11 +23,15 @@ import dev.processplatform.task.core.domain.model.ActivityState;
 import dev.processplatform.task.core.domain.model.Actor;
 import dev.processplatform.task.core.domain.model.Authorship;
 import dev.processplatform.task.core.domain.model.Decided;
+import dev.processplatform.task.core.domain.model.GroupId;
+import dev.processplatform.task.core.domain.model.GroupKind;
+import dev.processplatform.task.core.domain.model.GroupRef;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.IdempotencyKey;
 import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.RoleId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskDecision;
 import dev.processplatform.task.core.domain.model.TaskForm;
 import dev.processplatform.task.core.domain.model.TaskForm.ExceptionOption;
@@ -78,6 +82,41 @@ class TaskItemTest {
   }
 
   @Test
+  void keepsEveryCandidateAndIndexesTheFirst() {
+    HumanTask task = TaskSamples.claimedTask(TaskSamples.TASK,
+        new TaskCandidates(List.of(
+            TaskAssignee.role(new RoleId("role-buyers")),
+            TaskAssignee.group(
+                new GroupRef(GroupKind.POSITION, new GroupId("pos-1"))),
+            TaskAssignee.person(new PersonId("p-bruno")))),
+        0);
+
+    Map<String, AttributeValue> item = TaskItem.of(WORKSPACE, task, STORED);
+
+    assertEquals("PERSON#p-bruno", item.get("assigneeKey").s());
+    assertEquals("WS#w-1#ASSIGNEE#PERSON#p-bruno", item.get("gsi4pk").s());
+    assertEquals(
+        List.of(AttributeValue.fromS("PERSON#p-bruno"),
+            AttributeValue.fromS("POSITION#pos-1"),
+            AttributeValue.fromS("ROLE#role-buyers")),
+        item.get("candidateKeys").l());
+    assertEquals(TaskSamples.revised(task, STORED), readBack(task));
+  }
+
+  @Test
+  void readsAnItemStoredBeforeSeveralCandidatesWithItsOnlyOne() {
+    HumanTask task = TaskSamples.claimedTask(TaskSamples.TASK,
+        TaskAssignee.role(new RoleId("role-buyers")), 0);
+
+    Map<String, AttributeValue> item = TaskItem.of(WORKSPACE, task, STORED);
+
+    assertFalse(item.containsKey("candidateKeys"));
+    assertEquals(
+        TaskCandidates.of(TaskAssignee.role(new RoleId("role-buyers"))),
+        TaskItem.toTask(item).candidates());
+  }
+
+  @Test
   void readsBackTheAssigneeTheClaimAndTheDueDate() {
     HumanTask task = TaskSamples.claimedTask(TaskSamples.TASK,
         TaskAssignee.person(new PersonId("p-bruno")), 0);
@@ -119,7 +158,7 @@ class TaskItemTest {
 
     HumanTask task = TaskItem.toTask(item);
 
-    assertEquals(TaskAssignee.anyone(), task.assignee());
+    assertEquals(TaskCandidates.anyone(), task.candidates());
     assertEquals(Optional.empty(), task.claim());
     assertEquals(Optional.empty(), task.dueAt());
   }

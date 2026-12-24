@@ -4,7 +4,9 @@ import static dev.processplatform.task.persistence.TaskTable.number;
 import static dev.processplatform.task.persistence.TaskTable.text;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -18,6 +20,7 @@ import dev.processplatform.task.core.domain.model.Revision;
 import dev.processplatform.task.core.domain.model.RunId;
 import dev.processplatform.task.core.domain.model.RunPause;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskClaim;
 import dev.processplatform.task.core.domain.model.TaskId;
 import dev.processplatform.task.core.domain.model.TaskPriority;
@@ -31,9 +34,11 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  * em texto JSON ({@link TaskParts}), a decisão fora do item quando ausente, e
  * o texto da recusa do processo ({@code rejection}), quem assumiu
  * ({@code claimedBy} e {@code claimedAt}) e o prazo ({@code dueAt}) só quando
- * há. O item gravado antes do responsável lê como a tarefa sem responsável,
- * sem quem a assumiu e sem prazo, e o gravado antes da prioridade, como o de
- * prioridade padrão.
+ * há. A chave do primeiro candidato fica em {@code assigneeKey}, a do
+ * {@code gsi4}, e as de todos em {@code candidateKeys}, só quando são vários.
+ * O item gravado antes dos vários candidatos lê com o único que tem, o gravado
+ * antes do responsável, como a tarefa de qualquer membro, sem quem a assumiu e
+ * sem prazo, e o gravado antes da prioridade, como o de prioridade padrão.
  */
 final class TaskItem {
 
@@ -56,6 +61,7 @@ final class TaskItem {
   private static final String REJECTION = "rejection";
   private static final String REVISION = "revision";
   private static final String ASSIGNEE = "assigneeKey";
+  private static final String CANDIDATES = "candidateKeys";
   private static final String CLAIMED_BY = "claimedBy";
   private static final String CLAIMED_AT = "claimedAt";
   private static final String DUE_AT = "dueAt";
@@ -69,18 +75,17 @@ final class TaskItem {
   /** A tarefa como fica gravada, com a revisão que a gravação cria. */
   static Map<String, AttributeValue> of(WorkspaceId workspace, HumanTask task,
       Revision stored) {
-    String listed = task.state().value() + TaskTable.SEPARATOR
-        + TaskTable.sortable(task.openedAt()) + TaskTable.SEPARATOR
-        + task.id().value();
+    String listed = listedAt(task);
+    TaskAssignee first = task.candidates().assignees().get(0);
     Map<String, AttributeValue> item = new HashMap<>(TaskTable.keyOf(
         TaskTable.task(workspace, task.id()), TaskTable.TASK_SORT_KEY));
     item.put("gsi1pk", text(TaskTable.tasks(workspace)));
     item.put("gsi1sk", text(listed));
     item.put("gsi2pk", text(TaskTable.tasksOfBoard(workspace, task.board())));
     item.put("gsi2sk", text(listed));
-    item.put("gsi4pk",
-        text(TaskTable.tasksOfAssignee(workspace, task.assignee())));
-    item.put("gsi4sk", text(listed));
+    item.put(TaskInbox.PARTITION_KEY,
+        text(TaskTable.tasksOfAssignee(workspace, first)));
+    item.put(TaskInbox.SORT_KEY, text(listed));
     item.put(WORKSPACE, text(workspace.value()));
     item.put(TASK, text(task.id().value()));
     item.put(RUN, text(task.run().value()));
@@ -99,7 +104,8 @@ final class TaskItem {
         decided -> item.put(DECIDED, text(TaskParts.decided(decided))));
     task.rejection().ifPresent(message -> item.put(REJECTION, text(message)));
     item.put(OPENED_AT, text(task.openedAt().toString()));
-    item.put(ASSIGNEE, text(task.assignee().key()));
+    item.put(ASSIGNEE, text(first.key()));
+    putCandidates(item, task.candidates().keys());
     task.claim().ifPresent(claim -> {
       item.put(CLAIMED_BY, text(claim.person().value()));
       item.put(CLAIMED_AT, text(claim.at().toString()));
@@ -111,6 +117,25 @@ final class TaskItem {
     item.put(PRIORITY, number(task.priority().value()));
     item.put(REVISION, number(stored.value()));
     return item;
+  }
+
+  /** A chave de ordenação da tarefa nas listas e nas caixas. */
+  static String listedAt(HumanTask task) {
+    return task.state().value() + TaskTable.SEPARATOR
+        + TaskTable.sortable(task.openedAt()) + TaskTable.SEPARATOR
+        + task.id().value();
+  }
+
+  private static void putCandidates(Map<String, AttributeValue> item,
+      List<String> keys) {
+    if (keys.size() == 1) {
+      return;
+    }
+    List<AttributeValue> stored = new ArrayList<>();
+    for (String key : keys) {
+      stored.add(text(key));
+    }
+    item.put(CANDIDATES, AttributeValue.fromL(stored));
   }
 
   /** O item que põe a tarefa na partição da execução, para o {@code ofRun}. */
@@ -142,7 +167,7 @@ final class TaskItem {
         Instant.parse(item.get(OPENED_AT).s()),
         new Revision(Long.parseLong(item.get(REVISION).n())),
         Optional.ofNullable(item.get(REJECTION)).map(AttributeValue::s),
-        assigneeOf(item), claimOf(item), dueOf(item), successorOf(item),
+        candidatesOf(item), claimOf(item), dueOf(item), successorOf(item),
         handedOverOf(item), priorityOf(item));
   }
 
@@ -171,12 +196,18 @@ final class TaskItem {
         .map(TaskId::new);
   }
 
-  private static TaskAssignee assigneeOf(Map<String, AttributeValue> item) {
-    AttributeValue stored = item.get(ASSIGNEE);
-    if (stored == null) {
-      return TaskAssignee.anyone();
+  private static TaskCandidates candidatesOf(
+      Map<String, AttributeValue> item) {
+    AttributeValue several = item.get(CANDIDATES);
+    if (several != null) {
+      return TaskCandidates.ofKeys(
+          several.l().stream().map(AttributeValue::s).toList());
     }
-    return TaskAssignee.ofKey(stored.s());
+    AttributeValue only = item.get(ASSIGNEE);
+    if (only == null) {
+      return TaskCandidates.anyone();
+    }
+    return TaskCandidates.of(TaskAssignee.ofKey(only.s()));
   }
 
   private static Optional<TaskClaim> claimOf(

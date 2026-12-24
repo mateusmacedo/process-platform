@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -84,6 +85,22 @@ class DynamoTaskActivitiesTest {
         sent.expressionAttributeValues().get(":partition").s());
     assertEquals("ACTIVITY#",
         sent.expressionAttributeValues().get(":prefix").s());
+  }
+
+  @Test
+  void readsTheAssignmentRecordedBeforeSeveralCandidatesAsItIs() {
+    String recorded = "{\"taskId\":\"r-1.token-1\","
+        + "\"assignee\":\"ROLE#role-buyers\"}";
+    Map<String, AttributeValue> item = new HashMap<>(claimed());
+    item.put("type", AttributeValue.fromS("task.assigned.v1"));
+    item.put("body", AttributeValue.fromS(recorded));
+    dynamo.queryPages(QueryResponse.builder().items(List.of(item)).build());
+
+    TaskActivities.Results page = await(activities.list(WORKSPACE,
+        new TaskActivities.Listing(TASK, null, 20)));
+
+    assertEquals("task.assigned.v1", page.entries().get(0).type());
+    assertEquals(recorded, page.entries().get(0).body());
   }
 
   @Test

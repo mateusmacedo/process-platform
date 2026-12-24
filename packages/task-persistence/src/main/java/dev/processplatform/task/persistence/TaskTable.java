@@ -28,7 +28,10 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
  * quadro, sob {@code WS#<ws>#BOARD#<boardId>#TASKS}, os dois ordenados por
  * {@code <estado>#<abertaEm>#<taskId>}; o {@code gsi4} lista as tarefas de cada
  * responsável, sob {@code WS#<ws>#ASSIGNEE#<chave do responsável>} e na mesma
- * ordem. O recibo da chave do contexto fica em
+ * ordem: o item da tarefa leva a chave do primeiro candidato, e cada um dos
+ * outros tem um item na partição da tarefa, em
+ * {@code CANDIDATE#<chave do responsável>}. O recibo da chave do contexto fica
+ * em
  * {@code WS#<ws>#IDEMPOTENCY#<autor>#<chave>} / {@code TASK#<taskId>} (ou
  * {@code RUN#<runId>}, o do registro da execução), e cada
  * evento da outbox, o item da lib {@code outbox}, em
@@ -129,6 +132,12 @@ final class TaskTable {
   static TransactWriteItem put(String table, Map<String, AttributeValue> item) {
     return TransactWriteItem.builder()
         .put(put -> put.tableName(table).item(item)).build();
+  }
+
+  static TransactWriteItem delete(String table,
+      Map<String, AttributeValue> key) {
+    return TransactWriteItem.builder()
+        .delete(delete -> delete.tableName(table).key(key)).build();
   }
 
   /** O autor gravado: o id da pessoa ou {@code system}. */

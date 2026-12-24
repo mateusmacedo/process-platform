@@ -22,6 +22,7 @@ import dev.processplatform.task.core.domain.model.Revision;
 import dev.processplatform.task.core.domain.model.RunId;
 import dev.processplatform.task.core.domain.model.RunPause;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
+import dev.processplatform.task.core.domain.model.TaskCandidates;
 import dev.processplatform.task.core.domain.model.TaskClaim;
 import dev.processplatform.task.core.domain.model.TaskDecision;
 import dev.processplatform.task.core.domain.model.TaskForm;
@@ -102,7 +103,7 @@ final class TaskSamples {
         task.activation(), task.card(), task.board(), task.process(),
         task.step(), task.stepName(), task.form(), task.state(),
         task.runPause(), task.decided(), task.openedAt(), revision,
-        task.rejection(), task.assignee(), task.claim(), task.dueAt(),
+        task.rejection(), task.candidates(), task.claim(), task.dueAt(),
         task.successor(), task.handedOver(), task.priority());
   }
 
@@ -112,6 +113,12 @@ final class TaskSamples {
    */
   static HumanTask claimedTask(TaskId id, TaskAssignee assignee,
       int minutesAfter) {
+    return claimedTask(id, TaskCandidates.of(assignee), minutesAfter);
+  }
+
+  /** A mesma tarefa, com vários candidatos. */
+  static HumanTask claimedTask(TaskId id, TaskCandidates candidates,
+      int minutesAfter) {
     HumanTask open = task(id, TaskState.OPEN, RunPause.unknown(),
         Optional.empty());
     return new HumanTask(open.id(), open.workspace(), open.run(),
@@ -119,7 +126,7 @@ final class TaskSamples {
         open.step(), open.stepName(), open.form(), open.state(),
         open.runPause(), open.decided(),
         OPENED.plusSeconds(60L * minutesAfter), open.revision(),
-        Optional.empty(), assignee,
+        Optional.empty(), candidates,
         Optional.of(new TaskClaim(new PersonId("p-ana"),
             Instant.parse("2026-12-10T10:00:00Z"))),
         Optional.of(Instant.parse("2026-12-11T09:30:00Z")));
