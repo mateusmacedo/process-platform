@@ -17,6 +17,7 @@ import dev.processplatform.task.core.domain.model.TaskFact.TaskDecided;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskExpired;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskInherited;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskOpened;
+import dev.processplatform.task.core.domain.model.TaskFact.TaskPrioritized;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskReleased;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskReopened;
 import dev.processplatform.task.core.domain.model.TaskFact.TaskSuperseded;
@@ -25,7 +26,7 @@ import dev.processplatform.task.core.domain.model.TaskFact.TaskUnclaimed;
 /**
  * A tarefa humana de uma etapa de execução (ADR 0030 e ADR 0040): aberta à
  * decisão, bloqueada pela pausa, decidida, superada, fechada ou vencida, com o
- * responsável, quem a assumiu e o prazo.
+ * responsável, quem a assumiu, o prazo e a prioridade.
  *
  * <p>
  * NOTE: a decisão da pessoa confere, nesta ordem, o que não muda mais e depois
@@ -45,7 +46,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     RunPause runPause, Optional<Decided> decided, Instant openedAt,
     Revision revision, Optional<String> rejection, TaskAssignee assignee,
     Optional<TaskClaim> claim, Optional<Instant> dueAt,
-    Optional<TaskId> successor, boolean handedOver) {
+    Optional<TaskId> successor, boolean handedOver, TaskPriority priority) {
 
   private static final String MIGRATED_REASON = "migrated";
   private static final String MIGRATED = "A execução foi migrada para outra"
@@ -87,13 +88,17 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     Objects.requireNonNull(claim, "claim");
     Objects.requireNonNull(dueAt, "dueAt");
     Objects.requireNonNull(successor, "successor");
+    Objects.requireNonNull(priority, "priority");
     if (state == TaskState.DECIDED && decided.isEmpty()) {
       throw new IllegalArgumentException(
           "a tarefa decidida guarda a decisão: " + id.value());
     }
   }
 
-  /** A tarefa que ainda não foi superada por migração de versão. */
+  /**
+   * A tarefa que ainda não foi superada por migração de versão, com a
+   * prioridade padrão.
+   */
   public HumanTask(TaskId id, WorkspaceId workspace, RunId run,
       ActivationId activation, CardId card, BoardId board, ProcessRef process,
       String step, String stepName, TaskForm form, TaskState state,
@@ -102,7 +107,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
       Optional<TaskClaim> claim, Optional<Instant> dueAt) {
     this(id, workspace, run, activation, card, board, process, step, stepName,
         form, state, runPause, decided, openedAt, revision, rejection, assignee,
-        claim, dueAt, Optional.empty(), false);
+        claim, dueAt, Optional.empty(), false, TaskPriority.DEFAULT);
   }
 
   /** A tarefa sem responsável, sem quem a assumiu e sem prazo. */
@@ -159,7 +164,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
         dispatch.stepName(), dispatch.form(), initial, status.pause(),
         Optional.empty(), by.at(), Revision.unsaved(), Optional.empty(),
         dispatch.assignee(), Optional.empty(), dispatch.dueAt(), successor,
-        false);
+        false, TaskPriority.DEFAULT);
     TaskOpened opened = new TaskOpened(task.occurrence(by), task.run.value(),
         task.activation.value(), task.card.value(), task.board.value(),
         task.process.processId(), task.process.version(), task.step,
@@ -199,7 +204,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     return all;
   }
 
-  /** Herda da antiga o responsável, a assunção e o prazo. */
+  /** Herda da antiga o responsável, a assunção, o prazo e a prioridade. */
   public Change<HumanTask> inherit(HumanTask predecessor, Authorship by) {
     if (state.isFinal() || state == TaskState.DECIDED || handedOver
         || claim.isPresent()) {
@@ -207,13 +212,14 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     }
     if (assignee.equals(predecessor.assignee)
         && claim.equals(predecessor.claim)
-        && dueAt.equals(predecessor.dueAt)) {
+        && dueAt.equals(predecessor.dueAt)
+        && priority.equals(predecessor.priority)) {
       return Change.none(this);
     }
     HumanTask next = new HumanTask(id, workspace, run, activation, card, board,
         process, step, stepName, form, state, runPause, decided, openedAt,
         revision, rejection, predecessor.assignee, predecessor.claim,
-        predecessor.dueAt, successor, true);
+        predecessor.dueAt, successor, true, predecessor.priority);
     return Change.of(next, new TaskInherited(occurrence(by),
         predecessor.id.value(), predecessor.assignee.key()));
   }
@@ -227,7 +233,7 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     HumanTask next = new HumanTask(id, workspace, run, activation, card, board,
         process, step, stepName, form, TaskState.SUPERSEDED, runPause, decided,
         openedAt, revision, rejection, assignee, claim, dueAt,
-        Optional.of(successorTask), handedOver);
+        Optional.of(successorTask), handedOver, priority);
     return Change.of(next, new TaskSuperseded(occurrence(by), MIGRATED_REASON,
         Optional.of(successorTask.value())));
   }
@@ -238,6 +244,19 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
    */
   public boolean isEligible(Caller caller) {
     return assignee.admits(caller.person(), caller.roles());
+  }
+
+  /**
+   * O dono efetivo da tarefa, o {@code actualOwner} da User Task: quem a
+   * assumiu, inclusive ao decidir.
+   */
+  public Optional<PersonId> actualOwner() {
+    return claim.map(TaskClaim::person);
+  }
+
+  /** O {@code state} da atividade no ciclo de vida do BPMN. */
+  public ActivityState activityState() {
+    return ActivityState.of(state);
   }
 
   /** Vê a tarefa quem responde por ela ou quem distribui as tarefas. */
@@ -303,6 +322,22 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
     }
     return Change.of(handledBy(next, Optional.empty()),
         new TaskAssigned(occurrence(by), next.key()));
+  }
+
+  /**
+   * Troca a prioridade; a tarefa em estado final recusa com o erro do estado,
+   * e a que já tem essa prioridade fica como está.
+   */
+  public Change<HumanTask> prioritize(TaskPriority next, Authorship by) {
+    Objects.requireNonNull(next, "next");
+    if (state.isFinal()) {
+      throw endedBy(state);
+    }
+    if (priority.equals(next)) {
+      return Change.none(this);
+    }
+    return Change.of(prioritized(next),
+        new TaskPrioritized(occurrence(by), next.value()));
   }
 
   /**
@@ -568,13 +603,19 @@ public record HumanTask(TaskId id, WorkspaceId workspace, RunId run,
       Optional<Decided> decision, Optional<String> shown) {
     return new HumanTask(id, workspace, run, activation, card, board, process,
         step, stepName, form, next, pause, decision, openedAt, revision, shown,
-        assignee, claim, dueAt, successor, handedOver);
+        assignee, claim, dueAt, successor, handedOver, priority);
   }
 
   private HumanTask handledBy(TaskAssignee nextAssignee,
       Optional<TaskClaim> nextClaim) {
     return new HumanTask(id, workspace, run, activation, card, board, process,
         step, stepName, form, state, runPause, decided, openedAt, revision,
-        rejection, nextAssignee, nextClaim, dueAt, successor, true);
+        rejection, nextAssignee, nextClaim, dueAt, successor, true, priority);
+  }
+
+  private HumanTask prioritized(TaskPriority next) {
+    return new HumanTask(id, workspace, run, activation, card, board, process,
+        step, stepName, form, state, runPause, decided, openedAt, revision,
+        rejection, assignee, claim, dueAt, successor, true, next);
   }
 }

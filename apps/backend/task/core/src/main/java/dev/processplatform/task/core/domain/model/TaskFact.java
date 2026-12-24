@@ -164,6 +164,17 @@ public sealed interface TaskFact {
     }
   }
 
+  /** NOTE: {@code priority} é a prioridade nova, de 0 a 10. */
+  record TaskPrioritized(Occurrence occurrence, int priority)
+      implements
+        TaskFact {
+
+    @Override
+    public String type() {
+      return "task.prioritized.v1";
+    }
+  }
+
   /** O prazo da tarefa venceu antes da decisão. */
   record TaskExpired(Occurrence occurrence) implements TaskFact {
 
