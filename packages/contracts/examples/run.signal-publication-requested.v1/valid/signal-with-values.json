@@ -1,0 +1,23 @@
+{
+  "eventId": "7f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7",
+  "type": "run.signal-publication-requested.v1",
+  "workspaceId": "4a1f7c2e-9d3b-4e8a-b6c5-1f2e3d4c5b6a",
+  "aggregateId": "int-pagamentos-01",
+  "aggregateVersion": 1,
+  "actor": "integration",
+  "correlationId": "req-2026-12-24-0001",
+  "causationId": "req-2026-12-24-0001",
+  "origin": "integration",
+  "occurredAt": "2026-12-24T12:00:00.250Z",
+  "body": {
+    "workspaceId": "4a1f7c2e-9d3b-4e8a-b6c5-1f2e3d4c5b6a",
+    "integrationId": "int-pagamentos-01",
+    "integrationName": "Gateway de pagamentos",
+    "senderKey": "conta-7731",
+    "signalName": "estoque-baixo",
+    "values": {
+      "produto": "A-1",
+      "saldo": 2
+    }
+  }
+}

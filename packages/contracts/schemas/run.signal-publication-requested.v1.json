@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:process-platform:contracts:run.signal-publication-requested.v1",
+  "title": "run.signal-publication-requested.v1",
+  "description": "Comando do integration para o run: um sistema de fora publicou um sinal no workspace, pela integração de entrada (ADR 0048). O run-worker o difunde a todas as execuções do workspace que o escutam, uma vez por chave integrationId:senderKey.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único desta emissão, gerado pelo integration. Não é a chave de idempotência do sinal: a repetição do mesmo sinal usa outro eventId e a mesma chave no body.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "run.signal-publication-requested.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace da integração que recebeu o sinal. O run-worker só aplica o sinal em execução deste workspace.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Integração de entrada que recebeu o sinal (o mesmo valor de body.integrationId).",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "O comando externo não tem revisão: o integration manda sempre 1.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "integration: o sinal veio de fora, pela integração de entrada.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido externo que originou o sinal, para rastrear a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: o mesmo identificador de pedido externo de correlationId, porque o sinal nasce do pedido e de nenhum fato anterior do barramento.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o comando.",
+      "const": "integration"
+    },
+    "occurredAt": {
+      "description": "Instante em que o integration recebeu o sinal, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "traceparent": {
+      "description": "Contexto W3C do trace que gravou o fato, para o consumidor apontar para ele por link. Ausente quando não há trace amostrado; um valor inválido é ignorado.",
+      "type": "string"
+    },
+    "body": {
+      "description": "O sinal publicado: a integração que o recebeu, o remetente dentro dela, o nome do sinal e os valores.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "integrationId",
+        "integrationName",
+        "senderKey",
+        "signalName",
+        "values"
+      ],
+      "properties": {
+        "workspaceId": {
+          "description": "Workspace da integração. Tem de ser igual ao workspaceId do envelope.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "integrationId": {
+          "description": "Integração de entrada que recebeu o sinal. Sem dois-pontos, para a chave integrationId:senderKey não ficar ambígua.",
+          "type": "string",
+          "pattern": "^[!-9;-~]{1,64}$"
+        },
+        "integrationName": {
+          "description": "Nome da integração, para a linha do tempo mostrar quem agiu.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "senderKey": {
+          "description": "Identificador do remetente dentro da integração, do ponto de vista dela. Com integrationId, forma a chave de idempotência do sinal.",
+          "type": "string",
+          "pattern": "^[!-~]{1,63}$"
+        },
+        "signalName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Nome do sinal, o que as capturas escutam."
+        },
+        "values": {
+          "type": "object",
+          "description": "Valores da carga, pelo nome: texto, número, verdadeiro ou falso, nulo ou lista; vazio sem carga.",
+          "additionalProperties": {
+            "type": ["string", "number", "boolean", "null", "array"]
+          }
+        }
+      }
+    },
+    "chainDepth": {
+      "description": "Profundidade da cadeia de automações: 0 quando uma pessoa causou o fato, e a profundidade de origem mais 1 quando uma automação causou. Ausente vale 0.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "automationId": {
+      "description": "Automação que causou o fato. Ausente quando uma pessoa causou o fato.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

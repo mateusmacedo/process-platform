@@ -1,0 +1,22 @@
+{
+  "eventId": "2b6d0c1e-7a34-4f0a-9c55-0d1e2f3a4b5c",
+  "type": "run.signal-thrown.v1",
+  "workspaceId": "4a1f7c2e-9d3b-4e8a-b6c5-1f2e3d4c5b6a",
+  "aggregateId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b",
+  "aggregateVersion": 4,
+  "actor": "system",
+  "correlationId": "req-2026-12-24-0001",
+  "causationId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b/decision-1",
+  "origin": "run",
+  "occurredAt": "2026-12-24T12:00:00.250Z",
+  "body": {
+    "runId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b",
+    "step": "avisar",
+    "stepName": "Avisar o time",
+    "signalName": "estoque-baixo",
+    "values": {
+      "produto": "A-1",
+      "saldo": 2
+    }
+  }
+}
