@@ -30,6 +30,7 @@ import dev.processplatform.process.graph.domain.model.RunEscalation;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 import dev.processplatform.process.graph.domain.model.RunLevel;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
+import dev.processplatform.process.graph.domain.model.RunSignal;
 import dev.processplatform.process.graph.domain.model.RunState;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.CaughtByCaller;
@@ -200,9 +201,9 @@ import io.temporal.workflow.Workflow;
  * NOTE: nas versões com eventos de sinal, a execução projeta os sinais que
  * escuta a cada passo em que eles mudam, e o sinal lançado vai à outbox para o
  * worker difundi-lo às outras execuções. O sinal difundido chega pelo sinal
- * {@code signalBroadcast}, aplicado uma vez por {@code deliveryId} a cada
- * ativação à escuta naquele momento. No histórico gravado antes do
- * {@link #BPMN_SIGNALS}, nada disso é projetado.
+ * {@code signalBroadcast}, aplicado uma vez por {@code deliveryId} à execução
+ * inteira, num passo só. No histórico gravado antes do {@link #BPMN_SIGNALS},
+ * nada disso é projetado.
  *
  * <p>
  * INVARIANT: nada aqui lê o relógio do sistema, gera número aleatório ou faz
@@ -1319,25 +1320,19 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
-   * Entrega o sinal difundido às ativações que o escutam agora; a que um passo
-   * da própria entrega fechou antes recusa, e nada muda.
+   * Entrega o sinal difundido à execução inteira, num passo só: quem o recebe,
+   * e em que ordem, é regra do interpretador. Sem ninguém à escuta, ele
+   * recusa, e nada muda.
    */
   private void receive(SignalBroadcast broadcast) {
     if (!isRunning() || !signalEventsOn()) {
       return;
     }
-    for (RunSubscription target : SignalTargets.of(plan, state,
-        broadcast.signalName())) {
-      if (!isRunning()) {
-        return;
-      }
-      InterpreterResult result = interpreter.apply(plan, state,
-          new RunEvent.SignalReceived(target.step(), target.token(),
-              broadcast.signalName(), broadcast.values()));
-      if (result instanceof InterpreterResult.Accepted accepted) {
-        advance(accepted,
-            input.runId() + SIGNAL_RECEIVED + (++receptions), null);
-      }
+    InterpreterResult result = interpreter.receive(plan, state,
+        new RunSignal(broadcast.signalName(), broadcast.values()));
+    if (result instanceof InterpreterResult.Accepted accepted) {
+      advance(accepted, input.runId() + SIGNAL_RECEIVED + (++receptions),
+          null);
     }
     reportPauseAtSafePoint();
   }

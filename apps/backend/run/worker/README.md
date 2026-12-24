@@ -55,6 +55,15 @@ O `closedSteps` do `InterpreterWorkflow` devolve as etapas abertas que o passo r
 - A etapa vencida sai sempre como vencida (`expired`), também no passo que encerra a execução, para o `task` fechar a tarefa como vencida ([ADR 0043](../../../../docs/adr/0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)).
 - O temporizador vencido sai como a decisão da própria ativação, sem saídas; a espera por sinal, resolvida pelo sinal ou pelo prazo, sai como a decisão da própria ativação, com a saída tomada.
 
+### Sinal difundido
+
+O sinal lançado por outra execução, ou publicado de fora, chega ao workflow pelo sinal `signalBroadcast` do Temporal ([ADR 0057](../../../../docs/adr/0057-eventos-mensagens-sinais-erros-e-escalacoes.md)).
+
+- O `deliveryId` que a execução já recebeu é ignorado.
+- O workflow o entrega à execução inteira, num passo só, por `Interpreter.receive`. Quem o recebe, e em que ordem, é regra da `process-graph`, a mesma do sinal que a própria execução lança.
+- O passo sai numa projeção só, com a causa `<runId>/signal-received-<n>`: a espera que recebeu o sinal sai como a decisão da própria ativação, e a etapa que a borda interrompeu, como retirada (`interrupted`).
+- Sem ninguém à escuta, o interpretador recusa e nada é projetado.
+
 ### Worker Versioning
 
 O worker do ECS trabalha na versão `run-worker:<tag da imagem>` da deployment `run-worker` do Temporal ([ADR 0029](../../../../docs/adr/0029-motor-de-execucao-temporal-auto-hospedado.md)), e cada workflow fica preso à versão em que começou (`PINNED`). Um workflow novo só vai à versão **corrente**, que a implantação marca depois do `apply` com `pnpm nx promote run-worker` (`scripts/promote-version.sh`: espera a versão aparecer na deployment e roda `temporal worker deployment set-current-version` pela CLI do container do Temporal local). Até essa marca, os workflows novos esperam. A troca da imagem tira do ar a versão antiga, e as execuções abertas nela param até essa versão voltar a ter worker ou serem movidas de versão (`temporal workflow update-options`); no Floci, os dados são locais. Os testes rodam sem versão: com uma versão corrente marcada, o worker sem versão não recebe workflow novo da fila `run-worker`.

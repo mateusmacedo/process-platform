@@ -5,7 +5,10 @@ import static dev.processplatform.process.graph.domain.model.SignalGraphs.CLOSED
 import static dev.processplatform.process.graph.domain.model.SignalGraphs.STOP;
 import static dev.processplatform.process.graph.domain.model.SignalGraphs.catching;
 import static dev.processplatform.process.graph.domain.model.SignalGraphs.guarded;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.parallel;
 import static dev.processplatform.process.graph.domain.model.SignalGraphs.throwing;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.waiting;
+import static dev.processplatform.process.graph.domain.model.SignalGraphs.wrapping;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.end;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
@@ -24,10 +27,13 @@ import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.process.graph.domain.model.SignalGraphs;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.DecisionTaken;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalCaught;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalSubscriptions;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalThrown;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.SignalWaitStarted;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepOpened;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepWithdrawn;
 
 /** Os sinais do processo no workflow: a escuta, o lançamento e a entrega. */
 class InterpreterWorkflowSignalEventsTest {
@@ -47,6 +53,11 @@ class InterpreterWorkflowSignalEventsTest {
         .filter(found -> found.step().equals(step)).findFirst()
         .orElseThrow(() -> new AssertionError(
             "a etapa " + step + " não abriu: " + projection));
+  }
+
+  private static List<String> openedIn(Projection projection) {
+    return projection.effects().stream().filter(StepOpened.class::isInstance)
+        .map(StepOpened.class::cast).map(StepOpened::step).toList();
   }
 
   private static DecisionInput complete(StepOpened step) {
@@ -84,6 +95,48 @@ class InterpreterWorkflowSignalEventsTest {
       RunView done = rig.stub(RUN).getResult(RunView.class);
       assertEquals(RunView.COMPLETED, done.status());
       rig.recordHistory(RUN, "signal-broadcast");
+    }
+  }
+
+  @Test
+  void theOuterBoundaryWinsOverTheInnerWaitOnABroadcastSignal() {
+    Graph drawn = guarded(wrapping("sp", waiting("w", "parada")),
+        catching("b", "sp", "parada"));
+
+    try (WorkflowRig rig = WorkflowRig.of(drawn, Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      SignalWaitStarted wait = effectOf(SignalWaitStarted.class,
+          rig.activities().nextProjection());
+      workflow.signalBroadcast(broadcast("d-1", STOP));
+      Projection caught = rig.activities().nextProjection();
+
+      assertEquals("sp/w", wait.step());
+      assertEquals(new StepWithdrawn(wait.activation(), "sp/w", "w",
+          InterpreterWorkflow.INTERRUPTED),
+          effectOf(StepWithdrawn.class, caught));
+      assertEquals(new SignalCaught("sp", "sp", "b", "b", STOP, true),
+          effectOf(SignalCaught.class, caught));
+      assertEquals(List.of("r-b"), openedIn(caught));
+    }
+  }
+
+  @Test
+  void oneBroadcastSignalResolvesEveryWaitInTheSameStep() {
+    Graph drawn = parallel(List.of(waiting("w1", "parada"), task("n1")),
+        List.of(waiting("w2", "parada"), task("n2")));
+
+    try (WorkflowRig rig = WorkflowRig.of(drawn, Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      rig.activities().nextProjection();
+      workflow.signalBroadcast(broadcast("d-1", STOP));
+      Projection received = rig.activities().nextProjection();
+
+      assertEquals(List.of("w1", "w2"),
+          received.effects().stream().filter(DecisionTaken.class::isInstance)
+              .map(DecisionTaken.class::cast).map(DecisionTaken::step)
+              .toList());
+      assertEquals(List.of("n1", "n2"), openedIn(received));
+      assertEquals(RUN + "/signal-received-1", received.cause());
     }
   }
 
