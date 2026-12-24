@@ -1,5 +1,7 @@
 package dev.processplatform.run.worker.adapters.out.engine;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -28,25 +30,24 @@ class SignalDeliveryTest {
   private final WorkflowClient client = mock(WorkflowClient.class);
   private final WorkflowStub stub = mock(WorkflowStub.class);
 
-  private void deliver() {
+  private boolean deliver() {
     when(client.newUntypedWorkflowStub("r-1")).thenReturn(stub);
-    new TemporalExecutionEngine(client, null)
+    return new TemporalExecutionEngine(client, null)
         .deliver(new RunId("r-1"), BROADCAST).await().atMost(WAIT);
   }
 
   @Test
   void signalsTheWorkflowOfTheRun() {
-    deliver();
-
+    assertTrue(deliver());
     verify(stub).signal("signalBroadcast", BROADCAST);
   }
 
   @Test
-  void theClosedRunIsNotAFailure() {
+  void theClosedRunIsNotAFailureAndDidNotReceive() {
     doThrow(new WorkflowNotFoundException(
         WorkflowExecution.getDefaultInstance(), "Interpreter", null))
         .when(stub).signal(any(String.class), any());
 
-    deliver();
+    assertFalse(deliver());
   }
 }

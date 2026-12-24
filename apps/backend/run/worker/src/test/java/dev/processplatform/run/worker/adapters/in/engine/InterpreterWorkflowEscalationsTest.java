@@ -11,9 +11,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.EscalationGraphs;
 import dev.processplatform.process.graph.domain.model.Graph;
@@ -22,6 +24,7 @@ import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.RunGraphs;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.run.worker.CapturedLog;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.ChildClosed;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.EscalationCaught;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.EscalationPropagated;
@@ -30,6 +33,7 @@ import dev.processplatform.run.worker.adapters.in.engine.EffectView.EscalationUn
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepOpened;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepWithdrawn;
 import io.temporal.client.WorkflowFailedException;
+import io.temporal.client.WorkflowStub;
 
 /**
  * As escalações BPMN no workflow (ADR 0043, semântica 4): a captura que
@@ -75,14 +79,19 @@ class InterpreterWorkflowEscalationsTest {
   }
 
   private static WorkflowRig motherRig(Graph called, Node... boundaries) {
-    WorkflowRig rig = WorkflowRig.of(
-        EscalationGraphs.guarded(calling(called), boundaries),
-        Semantics.CURRENT);
+    return motherRigOf(Semantics.CURRENT, calling(called), called,
+        boundaries);
+  }
+
+  private static WorkflowRig motherRigOf(Semantics semantics, Node calling,
+      Graph called, Node... boundaries) {
+    WorkflowRig rig = WorkflowRig
+        .of(EscalationGraphs.guarded(calling, boundaries), semantics);
     rig.activities().version(CALLED.definitionId(), CALLED.version(),
         new VersionDocuments(
             WorkflowRig.document(
                 called.withDeclarations(EscalationGraphs.declarations())),
-            List.of(), Semantics.CURRENT.number()));
+            List.of(), semantics.number()));
     return rig;
   }
 
@@ -216,6 +225,153 @@ class InterpreterWorkflowEscalationsTest {
 
       assertEquals(new EscalationUnresolved("sp", "sp", CODE, NAME, "child"),
           effectOf(EscalationUnresolved.class, recorded));
+    }
+  }
+
+  private static ChildEscalation told(String childRunId) {
+    return new ChildEscalation(childRunId, 1,
+        new RunView.EscalationView(CODE, NAME, Map.of("valor", "9731")));
+  }
+
+  private static String discarded(String childRunId, String reason) {
+    return "Escalação da filha descartada; nada muda run=" + RUN + " filha="
+        + childRunId + " código=" + CODE + " motivo=" + reason + " operação="
+        + WorkflowRig.CORRELATION;
+  }
+
+  @Test
+  void theEscalationThatChangesNothingLeavesALineAndAMeasure() {
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        CapturedMeasures measures = new CapturedMeasures();
+        WorkflowRig rig = motherRig(paymentFlow())) {
+      RunWorkflow mother = rig.start(RUN, List.of());
+      rig.activities().nextProjectionOf(RUN);
+      mother.childEscalated(told("r-other"));
+      StepOpened ship = effectOf(StepOpened.class, payInTheChild(rig));
+      rig.activities().nextProjectionOf(RUN);
+      mother.childEscalated(told(CHILD));
+      rig.client().newWorkflowStub(RunWorkflow.class, CHILD)
+          .decide(complete(CHILD, ship));
+      rig.activities().nextProjectionOf(RUN);
+
+      assertEquals(
+          List.of(discarded("r-other", WorkflowMeasures.NO_CHILD_WAITING),
+              discarded(CHILD, WorkflowMeasures.REPEATED)),
+          log.messagesStartingWith("Escalação da filha descartada"));
+      assertEquals(
+          List.of(WorkflowMeasures.NO_CHILD_WAITING,
+              WorkflowMeasures.REPEATED),
+          measures.reasonsOf(MetricLines.ESCALATION_DISCARDED));
+      assertEquals(CODE, measures.linesOf(MetricLines.ESCALATION_DISCARDED)
+          .get(0).path("escalationCode").asText());
+      assertTrue(
+          log.messages().stream().noneMatch(line -> line.contains("9731")));
+    }
+  }
+
+  /**
+   * NOTE: o resultado da filha pode chegar à mãe antes do sinal, e aí é ele que
+   * traz a escalação; nos dois casos, a que chega depois é a repetida.
+   */
+  @Test
+  void theEscalationAlreadyAppliedIsARepetitionAfterTheChildCloses() {
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        WorkflowRig rig = motherRig(endingFlow(),
+            EscalationGraphs.nonInterrupting(catching("sp")))) {
+      RunWorkflow mother = rig.start(RUN, List.of());
+      rig.activities().nextProjectionOf(RUN);
+      payInTheChild(rig);
+      Projection caught = rig.activities().nextProjectionOf(RUN);
+      Projection closed = rig.activities().nextProjectionOf(RUN);
+      mother.childEscalated(told(CHILD));
+      mother.decide(complete(RUN, effectOf(StepOpened.class, caught)));
+      rig.activities().nextProjectionOf(RUN);
+      mother.decide(complete(RUN, effectOf(StepOpened.class, closed)));
+      rig.stub(RUN).getResult(RunView.class);
+
+      assertEquals(Set.of(discarded(CHILD, WorkflowMeasures.REPEATED)),
+          Set.copyOf(
+              log.messagesStartingWith("Escalação da filha descartada")));
+    }
+  }
+
+  @Test
+  void theVersionWithoutEscalationEventsDiscardsTheOneItReceives() {
+    Graph called = graph(
+        List.of(node("cs", NodeKind.START), task("pagar"), end("ce")),
+        List.of(link("cs", "pagar"), link("pagar", "ce")));
+
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        CapturedMeasures measures = new CapturedMeasures();
+        WorkflowRig rig = motherRigOf(new Semantics(3), calling(called),
+            called)) {
+      RunWorkflow mother = rig.start(RUN, List.of());
+      rig.activities().nextProjectionOf(RUN);
+      StepOpened pay = effectOf(StepOpened.class,
+          rig.activities().nextProjectionOf(CHILD));
+      mother.childEscalated(told(CHILD));
+      rig.client().newWorkflowStub(RunWorkflow.class, CHILD)
+          .decide(complete(CHILD, pay));
+      rig.activities().nextProjectionOf(RUN);
+
+      assertEquals(List.of(discarded(CHILD, WorkflowMeasures.EVENTS_OFF)),
+          log.messagesStartingWith("Escalação da filha descartada"));
+      assertEquals(List.of(WorkflowMeasures.EVENTS_OFF),
+          measures.reasonsOf(MetricLines.ESCALATION_DISCARDED));
+    }
+  }
+
+  @Test
+  void theEscalationOnItsWayWhenTheRunIsCancelledIsDiscardedAsClosed() {
+    Graph drawn = paymentFlow()
+        .withDeclarations(EscalationGraphs.declarations());
+
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        WorkflowRig rig = WorkflowRig.of(drawn, Semantics.CURRENT)) {
+      rig.activities().holdProjections();
+      RunWorkflow workflow = rig.start(RUN, List.of());
+      rig.activities().awaitProjectionHeld();
+      workflow.childEscalated(told(CHILD));
+      WorkflowStub run = rig.stub(RUN);
+      run.cancel();
+      rig.activities().nextResult();
+      rig.activities().releaseProjections();
+      assertThrows(WorkflowFailedException.class,
+          () -> run.getResult(RunView.class));
+
+      assertEquals(List.of(discarded(CHILD, WorkflowMeasures.RUN_CLOSED)),
+          log.messagesStartingWith("Escalação da filha descartada"));
+    }
+  }
+
+  @Test
+  void theChildTellsHowManyEscalationsTheClosedMotherLost() {
+    Node calling = calling(paymentFlow())
+        .with(NodeField.CANCEL_PROPAGATION, "let-finish");
+
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        CapturedMeasures measures = new CapturedMeasures();
+        WorkflowRig rig = motherRigOf(Semantics.CURRENT, calling,
+            paymentFlow())) {
+      rig.start(RUN, List.of());
+      rig.activities().nextProjectionOf(RUN);
+      StepOpened pay = effectOf(StepOpened.class,
+          rig.activities().nextProjectionOf(CHILD));
+      rig.stub(RUN).terminate("teste");
+      RunWorkflow child = rig.client().newWorkflowStub(RunWorkflow.class,
+          CHILD);
+      child.decide(complete(CHILD, pay));
+      child.decide(complete(CHILD, effectOf(StepOpened.class,
+          rig.activities().nextProjectionOf(CHILD))));
+      rig.stub(CHILD).getResult(RunView.class);
+
+      assertEquals(
+          List.of("Mãe já encerrada; as escalações da filha ficam sem destino"
+              + " run=" + CHILD + " mãe=" + RUN + " escalações=1 códigos=["
+              + CODE + "] operação=" + WorkflowRig.CORRELATION),
+          log.messagesStartingWith("Mãe já encerrada; as escalações"));
+      assertEquals(List.of(WorkflowMeasures.MOTHER_CLOSED),
+          measures.reasonsOf(MetricLines.ESCALATION_DISCARDED));
     }
   }
 

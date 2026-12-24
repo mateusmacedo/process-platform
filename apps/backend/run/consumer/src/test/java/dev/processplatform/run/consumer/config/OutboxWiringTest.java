@@ -10,9 +10,11 @@ import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.outbox.Messages;
 import dev.processplatform.outbox.OutboxSettings;
 import dev.processplatform.outbox.PublisherHandler;
 import dev.processplatform.outbox.SweepHandler;
+import dev.processplatform.run.core.domain.model.InternalCommands;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
@@ -50,6 +52,7 @@ class OutboxWiringTest {
   void wiresTheSweepOverTheTableAndTheBusOfTheConsumer() {
     assertNotNull(sweep);
     assertEquals(new OutboxSettings("run-test",
-        "arn:aws:events:us-east-1:000000000000:event-bus/test"), settings);
+        "arn:aws:events:us-east-1:000000000000:event-bus/test",
+        Messages.withSchemasAndCommands(InternalCommands.TYPES)), settings);
   }
 }

@@ -44,7 +44,7 @@ O worker roda só no ECS do Floci, e não no host ([ADR 0050](../../../../docs/a
 
 ### Traces
 
-Cada mensagem da run-inbox abre o próprio trace, com um link para o de quem a publicou ([ADR 0055](../../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)). Com o endereço do Collector, os interceptors oficiais do Temporal levam o contexto da mensagem até as atividades, sem span do workflow e sem id nos spans ([ADR 0056](../../../../docs/adr/0056-traces-no-temporal.md)). Ligar ou desligar pede novo `apply` do `infra-local-services`.
+Cada mensagem da run-inbox abre o próprio trace, com um link para o de quem a publicou ([ADR 0055](../../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)). Com o endereço do Collector, os interceptors oficiais do Temporal levam o contexto da mensagem até as atividades, sem span do workflow e sem id nos spans ([ADR 0056](../../../../docs/adr/0056-traces-no-temporal.md)). O nome do span leva o tipo da mensagem, também o dos comandos internos do `run` (`InternalCommands`, no `run-core`). O sinal difundido aparece como `SignalWorkflow:signalBroadcast`, um por execução, e a escalação que a filha entrega à mãe, como `SignalExternalWorkflow:childEscalated`, no trace das duas. Ligar ou desligar pede novo `apply` do `infra-local-services`.
 
 ### Etapas fechadas pelo passo
 
@@ -59,11 +59,53 @@ O `closedSteps` do `InterpreterWorkflow` devolve as etapas abertas que o passo r
 
 O sinal lançado por outra execução, ou publicado de fora, chega ao workflow pelo sinal `signalBroadcast` do Temporal ([ADR 0057](../../../../docs/adr/0057-eventos-mensagens-sinais-erros-e-escalacoes.md)).
 
-- O `deliveryId` que a execução já recebeu é ignorado.
+- O `deliveryId` que a execução já recebeu é descartado, com uma linha de log.
 - O workflow o entrega à execução inteira, num passo só, por `Interpreter.receive`. Quem o recebe, e em que ordem, é regra da `process-graph`, a mesma do sinal que a própria execução lança.
 - O passo sai numa projeção só, com a causa `<runId>/signal-received-<n>`: a espera que recebeu o sinal sai como a decisão da própria ativação, e a etapa que a borda interrompeu, como retirada (`interrupted`).
-- Sem ninguém à escuta, o interpretador recusa e nada é projetado.
+- Sem ninguém à escuta, o interpretador recusa, nada é projetado e a recusa deixa uma linha de log.
 - Quando a escuta muda, a projeção do passo leva quem escuta cada sinal: a espera da etapa ou cada borda dela, com o nome tirado do plano da versão (`SignalOrigins`). É o que a API do `run` mostra em `signalSubscriptions`.
+
+### Logs e medidas dos erros, das escalações e dos sinais
+
+O que muda a execução vira fato na linha do tempo e medida. O que para uma etapa, ou chega e não muda nada, deixa uma linha de log. Os valores da carga de um erro, de uma escalação ou de um sinal nunca vão para o log nem para a medida.
+
+| O que aconteceu                                                          | Nível  | Como a linha começa                                                                         |
+| ------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------- |
+| O erro que ninguém capturou parou a etapa                                | `WARN` | `Erro sem captura; a etapa para num incidente`, com a ativação, a origem, o código e o nome |
+| O erro sem captura é de uma etapa que outro erro do mesmo passo encerrou | `INFO` | `Erro sem captura numa etapa que já saiu; nada muda`                                        |
+| O efeito incerto foi registrado como falha, e nenhuma borda a captura    | `WARN` | `Efeito incerto registrado como falha; a etapa para num incidente`                          |
+| A mãe não aplicou a escalação da filha                                   | `INFO` | `Escalação da filha descartada; nada muda`, com o código e o motivo                         |
+| O interpretador recusou a escalação da filha                             | `WARN` | `Escalação da filha recusada pelo interpretador; nada muda`                                 |
+| A mãe já tinha encerrado quando a filha escalou                          | `INFO` | `Mãe já encerrada; as escalações da filha ficam sem destino`, com a contagem e os códigos   |
+| O worker difundiu um sinal lançado por uma execução                      | `INFO` | `Sinal difundido`, com as inscritas, as entregues e quais já tinham encerrado               |
+| O worker difundiu um sinal publicado de fora                             | `INFO` | `Sinal externo difundido`, com o mesmo e a integração                                       |
+| A execução não aplicou o sinal difundido                                 | `INFO` | `Sinal difundido descartado; nada muda`, com o motivo                                       |
+
+As linhas do workflow levam `run=` e `operação=` no texto, porque as chaves do `mdc` não chegam a ele; a operação é o `requestId` do pedido que iniciou a execução. As da difusão levam as chaves da mensagem no `mdc` e o `eventId` no texto. "Entregues" conta o que o Temporal aceitou: a execução ainda pode descartar o sinal, com a linha e o motivo dela.
+
+| Motivo             | O que quer dizer                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| `repeated`         | A entrega repetida, que a execução já tinha recebido: nada se perdeu                |
+| `not_listening`    | Nenhuma etapa aberta escuta mais o sinal                                            |
+| `run_closed`       | A execução terminou com o sinal ou a escalação à espera na fila                     |
+| `events_off`       | A versão publicada, ou o histórico, é anterior aos eventos de sinal ou de escalação |
+| `no_child_waiting` | A etapa que chamou a filha já saiu                                                  |
+| `refused`          | O interpretador recusou a escalação                                                 |
+| `mother_closed`    | A mãe já tinha encerrado                                                            |
+
+As medidas são linhas EMF, com a dimensão `Service` igual a `run`. As dos fatos saem do `run-persistence`, depois da gravação; as dos descartes, do `WorkflowMeasures`, pelo logger do Temporal, que cala no replay: o histórico relido não conta de novo.
+
+| Medida                                                                                  | Quando sai                                                              | Propriedades                                                                  |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `ErrorThrown`, `ErrorCaught` e `ErrorPropagated`                                        | Na gravação de cada fato de erro                                        | `errorCode` e, no lançamento, `origin`                                        |
+| `ErrorUnhandled`                                                                        | Na abertura do incidente `unhandled-error`                              | `errorCode`                                                                   |
+| `EscalationThrown`, `EscalationCaught`, `EscalationUnresolved` e `EscalationPropagated` | Na gravação de cada fato de escalação                                   | `escalationCode`, `origin` e, na captura, `interrupting`                      |
+| `SignalThrown` e `SignalCaught`                                                         | Na gravação de cada fato de sinal                                       | `signalName` e, na captura, `interrupting`                                    |
+| `SignalBroadcastReach`                                                                  | Em cada difusão, com o número de execuções que receberam, também o zero | `signalName`, `origin` (`run` ou `integration`), `subscribed` e `workspaceId` |
+| `SignalDiscarded`                                                                       | Em cada sinal descartado                                                | `signalName` e `reason`                                                       |
+| `EscalationDiscarded`                                                                   | Em cada escalação descartada                                            | `escalationCode` e `reason`                                                   |
+
+O painel **Execução** do Grafana local ([módulo `observability-stack`](../../../../infra/terraform/modules/observability-stack/README.md)) soma essas medidas pelo Loki. Não há alarme. Como não há proteção contra laço de sinais entre processos, é em **Difusões por sinal** que um laço aparece.
 
 ### Worker Versioning
 

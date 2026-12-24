@@ -33,7 +33,7 @@ class BroadcastSignalTest {
     return (run, broadcast) -> Uni.createFrom().item(() -> {
       delivered.add(run);
       broadcasts.add(broadcast);
-      return null;
+      return true;
     });
   }
 
@@ -48,10 +48,13 @@ class BroadcastSignalTest {
         List.of(new RunId("r-1"), new RunId("r-2"), new RunId("r-3")),
         recording());
 
-    int heard = useCase.execute(command(Optional.of(new RunId("r-2"))))
-        .await().indefinitely();
+    BroadcastSignal.Reach reach = useCase
+        .execute(command(Optional.of(new RunId("r-2")))).await()
+        .indefinitely();
 
-    assertEquals(2, heard);
+    assertEquals(new BroadcastSignal.Reach(
+        List.of(new RunId("r-1"), new RunId("r-3")), List.of()), reach);
+    assertEquals(2, reach.subscribed());
     assertEquals(List.of(new RunId("r-1"), new RunId("r-3")), delivered);
     assertEquals(new SignalBroadcast("evt-1", "parada",
         Map.of("motivo", "chuva")), broadcasts.get(0));
@@ -62,20 +65,37 @@ class BroadcastSignalTest {
     BroadcastSignal useCase = broadcastTo(List.of(new RunId("r-1")),
         recording());
 
-    int heard = useCase.execute(command(Optional.empty())).await()
-        .indefinitely();
+    BroadcastSignal.Reach reach = useCase.execute(command(Optional.empty()))
+        .await().indefinitely();
 
-    assertEquals(1, heard);
+    assertEquals(List.of(new RunId("r-1")), reach.received());
+  }
+
+  @Test
+  void tellsTheRunsThatHadAlreadyClosedFromTheOnesThatReceived() {
+    BroadcastSignal useCase = broadcastTo(
+        List.of(new RunId("r-1"), new RunId("r-2"), new RunId("r-3")),
+        (run, broadcast) -> Uni.createFrom()
+            .item(!run.equals(new RunId("r-2"))));
+
+    BroadcastSignal.Reach reach = useCase.execute(command(Optional.empty()))
+        .await().indefinitely();
+
+    assertEquals(List.of(new RunId("r-1"), new RunId("r-3")),
+        reach.received());
+    assertEquals(List.of(new RunId("r-2")), reach.closed());
+    assertEquals(3, reach.subscribed());
   }
 
   @Test
   void theSignalWithoutListenersIsLost() {
     BroadcastSignal useCase = broadcastTo(List.of(), recording());
 
-    int heard = useCase.execute(command(Optional.empty())).await()
-        .indefinitely();
+    BroadcastSignal.Reach reach = useCase.execute(command(Optional.empty()))
+        .await().indefinitely();
 
-    assertEquals(0, heard);
+    assertEquals(new BroadcastSignal.Reach(List.of(), List.of()), reach);
+    assertEquals(0, reach.subscribed());
     assertEquals(List.of(), delivered);
   }
 

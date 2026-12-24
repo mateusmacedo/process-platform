@@ -1,14 +1,18 @@
 package dev.processplatform.run.worker.adapters.in.queue;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.jboss.logging.Logger;
 
 import dev.processplatform.outbox.LogContext;
+import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.run.core.application.service.BroadcastSignal;
+import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 /**
  * O sinal publicado de fora pela integração
@@ -26,9 +30,17 @@ public class SignalPublicationRequestedRoute implements InboxRoute {
       SignalPublicationRequestedRoute.class);
 
   private final BroadcastSignal broadcastSignal;
+  private final SignalReach reached;
 
+  @Inject
   public SignalPublicationRequestedRoute(BroadcastSignal broadcastSignal) {
+    this(broadcastSignal, MetricLines.ofThisApplication());
+  }
+
+  SignalPublicationRequestedRoute(BroadcastSignal broadcastSignal,
+      MetricLines metrics) {
     this.broadcastSignal = broadcastSignal;
+    this.reached = new SignalReach(metrics);
   }
 
   @Override
@@ -49,10 +61,18 @@ public class SignalPublicationRequestedRoute implements InboxRoute {
             new WorkspaceId(message.workspaceId()), Optional.empty(),
             signalName, body.values("values"),
             integrationId + ":" + body.text("senderKey")))
-        .invoke(heard -> LogContext.during(message.logFields(),
-            () -> LOG.infof("Sinal externo difundido: sinal=%s execuções=%d"
-                + " integração=%s eventId=%s", signalName, heard,
-                integrationId, message.eventId())))
+        .invoke(reach -> register(message, integrationId, signalName, reach))
         .replaceWithVoid();
+  }
+
+  private void register(InboxMessage message, String integrationId,
+      String signalName, BroadcastSignal.Reach reach) {
+    List<String> closed = reach.closed().stream().map(RunId::value).toList();
+    LogContext.during(message.logFields(),
+        () -> LOG.infof("Sinal externo difundido: sinal=%s inscritas=%d"
+            + " entregues=%d encerradas=%s integração=%s eventId=%s",
+            signalName, reach.subscribed(), reach.received().size(), closed,
+            integrationId, message.eventId()));
+    reached.measure(message, SignalReach.FROM_INTEGRATION, signalName, reach);
   }
 }

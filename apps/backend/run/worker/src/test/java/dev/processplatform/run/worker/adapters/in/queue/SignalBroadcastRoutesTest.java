@@ -1,21 +1,29 @@
 package dev.processplatform.run.worker.adapters.in.queue;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.run.core.application.service.BroadcastSignal;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
+import dev.processplatform.run.worker.CapturedLog;
 import io.smallrye.mutiny.Uni;
 
 /** As duas mensagens de sinal que o worker difunde. */
@@ -28,14 +36,24 @@ class SignalBroadcastRoutesTest {
 
   private final List<RunId> delivered = new ArrayList<>();
   private final List<SignalBroadcast> broadcasts = new ArrayList<>();
+  private final Set<RunId> closed = new HashSet<>();
+  private final List<RunId> hearing = new ArrayList<>(
+      List.of(new RunId("r-1"), new RunId("r-2")));
+  private final List<String> measures = new ArrayList<>();
+  private final MetricLines metrics = new MetricLines("run-worker",
+      Clock.systemUTC(), measures::add);
   private final BroadcastSignal useCase = new BroadcastSignal(
-      (workspace, signal) -> Uni.createFrom()
-          .item(List.of(new RunId("r-1"), new RunId("r-2"))),
+      (workspace, signal) -> Uni.createFrom().item(List.copyOf(hearing)),
       (run, broadcast) -> Uni.createFrom().item(() -> {
         delivered.add(run);
         broadcasts.add(broadcast);
-        return null;
+        return !closed.contains(run);
       }));
+
+  private JsonNode onlyMeasure() throws JsonProcessingException {
+    assertEquals(1, measures.size());
+    return JSON.readTree(measures.get(0));
+  }
 
   private static InboxMessage message(String type, String origin,
       ObjectNode body) {
@@ -54,13 +72,18 @@ class SignalBroadcastRoutesTest {
     return body;
   }
 
-  @Test
-  void theThrownSignalReachesTheOtherRuns() {
-    SignalThrownRoute route = new SignalThrownRoute(useCase);
+  private static ObjectNode thrown() {
     ObjectNode body = JSON.createObjectNode().put("runId", "r-1")
         .put("step", "x").put("stepName", "Avisar")
         .put("signalName", "parada");
     body.putObject("values");
+    return body;
+  }
+
+  @Test
+  void theThrownSignalReachesTheOtherRuns() {
+    SignalThrownRoute route = new SignalThrownRoute(useCase, metrics);
+    ObjectNode body = thrown();
 
     route.deliver(message(THROWN, "run", body)).await().atMost(WAIT);
 
@@ -73,7 +96,7 @@ class SignalBroadcastRoutesTest {
   @Test
   void thePublishedSignalReachesEveryRunUnderTheSenderKey() {
     SignalPublicationRequestedRoute route = new SignalPublicationRequestedRoute(
-        useCase);
+        useCase, metrics);
 
     route.deliver(message(PUBLISHED, "integration", published("ws-1")))
         .await().atMost(WAIT);
@@ -85,9 +108,67 @@ class SignalBroadcastRoutesTest {
   }
 
   @Test
+  void theLineTellsWhoReceivedFromWhoHadAlreadyClosed() throws Exception {
+    hearing.add(new RunId("r-3"));
+    closed.add(new RunId("r-2"));
+    InboxMessage message = message(THROWN, "run", thrown());
+
+    try (CapturedLog log = CapturedLog.of(SignalThrownRoute.class)) {
+      new SignalThrownRoute(useCase, metrics).deliver(message).await()
+          .atMost(WAIT);
+
+      log.assertCorrelated("Sinal difundido", "ws-1",
+          message.context().correlationId());
+      assertEquals(List.of("Sinal difundido: sinal=parada inscritas=2"
+          + " entregues=1 encerradas=[r-2] lançou=r-1 eventId=evt-9"),
+          log.messages());
+    }
+    assertEquals("run", onlyMeasure().path("origin").asText());
+  }
+
+  @Test
+  void theSignalNobodyHearsIsLoggedAndMeasuredAsZero() throws Exception {
+    hearing.clear();
+    InboxMessage message = message(PUBLISHED, "integration",
+        published("ws-1"));
+
+    try (CapturedLog log = CapturedLog
+        .of(SignalPublicationRequestedRoute.class)) {
+      new SignalPublicationRequestedRoute(useCase, metrics).deliver(message)
+          .await().atMost(WAIT);
+
+      log.assertCorrelated("Sinal externo difundido", "ws-1",
+          message.context().correlationId());
+      assertEquals(List.of("Sinal externo difundido: sinal=parada inscritas=0"
+          + " entregues=0 encerradas=[] integração=int-01 eventId=evt-9"),
+          log.messages());
+    }
+    JsonNode measure = onlyMeasure();
+    assertEquals(0, measure.path("SignalBroadcastReach").asInt(-1));
+    assertEquals("integration", measure.path("origin").asText());
+    assertEquals("0", measure.path("subscribed").asText());
+  }
+
+  @Test
+  void measuresTheReachWithoutTheValuesOfTheSignal() throws Exception {
+    closed.add(new RunId("r-2"));
+
+    new SignalPublicationRequestedRoute(useCase, metrics)
+        .deliver(message(PUBLISHED, "integration", published("ws-1")))
+        .await().atMost(WAIT);
+
+    JsonNode measure = onlyMeasure();
+    assertEquals(1, measure.path("SignalBroadcastReach").asInt());
+    assertEquals("2", measure.path("subscribed").asText());
+    assertEquals("ws-1", measure.path("workspaceId").asText());
+    assertEquals("parada", measure.path("signalName").asText());
+    assertFalse(measures.get(0).contains("chuva"));
+  }
+
+  @Test
   void refusesAPublicationForAnotherWorkspace() {
     SignalPublicationRequestedRoute route = new SignalPublicationRequestedRoute(
-        useCase);
+        useCase, metrics);
     InboxMessage foreign = message(PUBLISHED, "integration",
         published("ws-2"));
 

@@ -22,8 +22,10 @@ import com.fasterxml.jackson.databind.node.MissingNode;
 
 import dev.processplatform.outbox.LogContext;
 import dev.processplatform.outbox.MessageSpan;
+import dev.processplatform.outbox.Messages;
 import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.outbox.TraceParent;
+import dev.processplatform.run.core.domain.model.InternalCommands;
 import dev.processplatform.run.worker.config.LifecycleOrder;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
@@ -62,6 +64,8 @@ public class InboxPoller implements HealthCheck {
   private static final Logger LOG = Logger.getLogger(InboxPoller.class);
 
   private static final String NAME = "run-inbox";
+  private static final Messages MESSAGES = Messages
+      .withSchemasAndCommands(InternalCommands.TYPES);
   // WHY: o recebimento espera até a espera do long polling; a margem cobre a
   // ida e a volta sem cortar a resposta que chega no fim da espera.
   private static final Duration RECEIVE_MARGIN = Duration.ofSeconds(10);
@@ -255,7 +259,8 @@ public class InboxPoller implements HealthCheck {
   // o span.
   private Uni<Void> traced(InboxRoute route, InboxMessage parsed,
       Optional<String> origin) {
-    try (MessageSpan span = MessageSpan.process(parsed.type(), origin)) {
+    try (MessageSpan span = MessageSpan.process(parsed.type(), origin,
+        MESSAGES)) {
       return awaited(route, parsed, span);
     }
   }

@@ -19,13 +19,18 @@ public final class CapturedLog implements AutoCloseable {
   private final Handler handler = new InMemory(lines);
   private final Logger logger;
 
-  private CapturedLog(Class<?> source) {
-    logger = Logger.getLogger(source.getName());
+  private CapturedLog(String category) {
+    logger = Logger.getLogger(category);
     logger.addHandler(handler);
   }
 
   public static CapturedLog of(Class<?> source) {
-    return new CapturedLog(source);
+    return new CapturedLog(source.getName());
+  }
+
+  /** As linhas de uma categoria que não é uma classe, como a das medidas. */
+  public static CapturedLog of(String category) {
+    return new CapturedLog(category);
   }
 
   /** A linha que começa assim leva o workspace e a operação da mensagem. */
@@ -34,6 +39,16 @@ public final class CapturedLog implements AutoCloseable {
     ExtLogRecord line = lineStartingWith(start);
     assertEquals(workspace, line.getMdc(LogContext.WORKSPACE_ID));
     assertEquals(operation, line.getMdc(LogContext.OPERATION_ID));
+  }
+
+  /** O texto de cada linha, na ordem. */
+  public List<String> messages() {
+    return lines.stream().map(ExtLogRecord::getFormattedMessage).toList();
+  }
+
+  public List<String> messagesStartingWith(String start) {
+    return messages().stream().filter(line -> line.startsWith(start))
+        .toList();
   }
 
   public ExtLogRecord lineStartingWith(String start) {
