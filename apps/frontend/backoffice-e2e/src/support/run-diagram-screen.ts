@@ -11,6 +11,17 @@ export interface CurrentStepParams {
   readonly step: string;
 }
 
+/** Seleciona o bloco da etapa atual no diagrama e devolve o painel com os detalhes dele. */
+export async function openCurrentStep({
+  page,
+  step,
+}: CurrentStepParams): Promise<Locator> {
+  await runDiagram(page)
+    .getByLabel(new RegExp(`${step}.*, etapa atual$`))
+    .click();
+  return page.getByRole('complementary', { name: step });
+}
+
 /** Espera o diagrama marcar o bloco como a etapa atual. */
 export async function expectCurrentStep({
   page,

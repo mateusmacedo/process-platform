@@ -170,6 +170,16 @@ export interface ProgressRecord {
   readonly total: number;
 }
 
+/** Um sinal que uma etapa da parada escuta, lido do bloco dela na abertura. */
+export interface ListeningRecord {
+  /** O endereço da etapa no desenho. */
+  readonly step: string;
+  /** O nome do sinal; `null` é a escuta de qualquer um. */
+  readonly signalName: string | null;
+  /** A borda que escuta; `null` quando quem escuta é a própria etapa. */
+  readonly exception: ExceptionRecord | null;
+}
+
 /** A execução como o `run` a guarda; `stop` é a parada do roteiro em que ela está. */
 export interface RunRecord {
   readonly runId: string;
@@ -186,6 +196,8 @@ export interface RunRecord {
   readonly startedAt: string;
   readonly lifecycle: RunLifecycle;
   readonly activations: readonly ActivationRecord[];
+  /** Os sinais que as etapas da parada escutam enquanto estão em curso; sem ele, nenhum. */
+  readonly listening?: readonly ListeningRecord[];
   readonly pending: PendingRecord | null;
   readonly closing: ClosingRecord | null;
   /** Os dados do processo, pelo endereço da etapa, na ordem em que as etapas os deixaram. */

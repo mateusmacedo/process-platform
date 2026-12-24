@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 
 import { openBoard } from './support/board-screen';
+import { seedBinding } from './support/board-setup';
 import { openCardProcess } from './support/card-process-screen';
 import { seedActivityRun, startActivityRun } from './support/process-activity';
 import { MAIN_PROCESS_ID } from './support/process-documents';
@@ -15,7 +16,22 @@ import {
   openStepSimulation,
   processWithEvents,
 } from './support/process-events';
+import {
+  CLOSE_ID,
+  CLOSE_STEP,
+  LISTEN_ID,
+  LISTEN_STEP,
+  LISTENING_PROCESS_ID,
+  listeningProcess,
+  NOTICE_BOUNDARY,
+  PAID_SIGNAL,
+  SEPARATE_ID,
+  SEPARATE_STEP,
+  STOP_BOUNDARY,
+  STOP_SIGNAL,
+} from './support/process-listening';
 import { dialog, saveDraft } from './support/process-workspace-screen';
+import { openCurrentStep } from './support/run-diagram-screen';
 import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
@@ -152,6 +168,68 @@ test.describe('processos: sinais na execução', () => {
     await expect(section).toContainText(
       `Sinal "${SIGNAL}" capturado pela borda "Pago" na etapa "Registrar", sem interromper a atividade`,
     );
+  });
+});
+
+test.describe('processos: sinais que a execução escuta', () => {
+  test.beforeEach(({ board, processes }) => {
+    processes.seed(listeningProcess());
+    seedBinding({
+      board,
+      binding: { triggerColumnId: 'done', processId: LISTENING_PROCESS_ID },
+    });
+  });
+
+  test('o painel da etapa diz os sinais das bordas dela, com o nome e se interrompem', async ({
+    page,
+    runs,
+  }) => {
+    runs.script({
+      processId: LISTENING_PROCESS_ID,
+      stops: [[SEPARATE_ID], [CLOSE_ID]],
+    });
+    const runId = runs.startOnCard({
+      cardId: 'item-4',
+      bindingKey: LISTENING_PROCESS_ID,
+    });
+    await page.goto(`/processos/execucao?run=${runId}`);
+    const panel = await openCurrentStep({ page, step: SEPARATE_STEP });
+
+    await expect(
+      panel.getByRole('region', { name: 'Sinal' }).getByRole('listitem'),
+    ).toHaveText([
+      `Aguarda o sinal "${STOP_SIGNAL}" pela borda "${STOP_BOUNDARY}", que interrompe a atividade.`,
+      `Aguarda qualquer sinal pela borda "${NOTICE_BOUNDARY}", sem interromper a atividade.`,
+    ]);
+  });
+
+  test('a espera diz os sinais que aceita, e a etapa seguinte, que não escuta, fica sem a seção', async ({
+    page,
+    runs,
+  }) => {
+    runs.script({
+      processId: LISTENING_PROCESS_ID,
+      stops: [[{ step: LISTEN_ID, wait: { kind: 'signal' } }], [CLOSE_ID]],
+    });
+    const runId = runs.startOnCard({
+      cardId: 'item-4',
+      bindingKey: LISTENING_PROCESS_ID,
+    });
+    await page.goto(`/processos/execucao?run=${runId}`);
+    const listening = await openCurrentStep({ page, step: LISTEN_STEP });
+    const signals = listening.getByRole('region', { name: 'Sinal' });
+    await expect(signals).toContainText(`Aguarda o sinal "${PAID_SIGNAL}".`);
+    await expect(signals).toContainText(`Aguarda o sinal "${STOP_SIGNAL}".`);
+
+    runs.signalElsewhere({
+      runId,
+      activationId: runs.activationIdOf({ runId, stepName: LISTEN_STEP }),
+      eventName: PAID_SIGNAL,
+    });
+    await page.reload();
+    const closing = await openCurrentStep({ page, step: CLOSE_STEP });
+
+    await expect(closing.getByRole('region', { name: 'Sinal' })).toHaveCount(0);
   });
 });
 
