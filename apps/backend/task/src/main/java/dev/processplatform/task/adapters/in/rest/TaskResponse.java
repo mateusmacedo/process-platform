@@ -10,6 +10,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 
 import dev.processplatform.task.core.domain.model.Decided;
 import dev.processplatform.task.core.domain.model.HumanTask;
+import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
 import dev.processplatform.task.core.domain.model.TaskClaim;
 import dev.processplatform.task.core.domain.model.TaskForm;
@@ -26,6 +27,10 @@ import dev.processplatform.task.core.domain.model.TaskId;
  * a assumiu ({@code claim}), quando ela vence ({@code dueAt}), na tarefa
  * de um item de um "para cada", o item ({@code item}) e, na tarefa com
  * descrição, como a de compensação (ADR 0043), o texto ({@code description}).
+ * Os atributos de instância da User Task do BPMN são a prioridade
+ * ({@code priority}, de 0, a mais alta, a 10), o estado no ciclo de vida de
+ * Activity ({@code activityState}, derivado de {@code state}) e o dono efetivo
+ * ({@code actualOwner}, o ID interno de quem assumiu a tarefa).
  *
  * <p>
  * NOTE: sem dado técnico do motor: a ficha da ativação, a pausa da execução
@@ -51,7 +56,11 @@ public record TaskResponse(String taskId, String runId, String cardId,
     @Schema(nullable = true) String dueAt,
     @Schema(nullable = true) String successor,
     @Schema(nullable = true) Item item,
-    @Schema(nullable = true) String description) {
+    @Schema(nullable = true) String description,
+    @Schema(minimum = "0", maximum = "10") int priority,
+    @Schema(enumeration = {
+        "active", "completed", "terminated"}) String activityState,
+    @Schema(nullable = true) String actualOwner) {
 
   /**
    * O item de um "para cada" que a tarefa conclui: a posição na lista da
@@ -177,7 +186,9 @@ public record TaskResponse(String taskId, String runId, String cardId,
         task.successor().map(TaskId::value).orElse(null),
         form.item().map(item -> new Item(item.index(), item.value()))
             .orElse(null),
-        form.description().orElse(null));
+        form.description().orElse(null), task.priority().value(),
+        task.activityState().value(),
+        task.actualOwner().map(PersonId::value).orElse(null));
   }
 
   private static List<StepException> exceptions(

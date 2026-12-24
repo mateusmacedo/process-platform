@@ -150,5 +150,9 @@ response="$(request "${missing_task}/assignments" -X POST -H "${bearer}" -H "Ide
   -H 'Content-Type: application/json' --data '{"kind":"anyone"}')"
 expect "reatribuir uma tarefa que não existe responde 404" "$(status_of "${response}")" 404
 expect "a recusa de reatribuir diz not_found" "$(body_of "${response}" | jq -r .error.code)" not_found
+response="$(request "${missing_task}/priority" -X PUT -H "${bearer}" -H "Idempotency-Key: ${smoke_key}-priority" \
+  -H 'Content-Type: application/json' --data '{"priority":1}')"
+expect "priorizar uma tarefa que não existe responde 404" "$(status_of "${response}")" 404
+expect "a recusa de priorizar diz not_found" "$(body_of "${response}" | jq -r .error.code)" not_found
 
 exit "${failed}"
