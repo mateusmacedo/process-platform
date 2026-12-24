@@ -9,6 +9,7 @@ import type {
   TimerMode,
 } from '../model/blocks';
 import { type BlockField, FIELD_LABEL } from '../model/conversion';
+import { hasEventDefinitions } from '../model/declarations';
 import {
   DEFAULT_DURATION,
   DEFAULT_SCHEDULE,
@@ -86,12 +87,18 @@ export function timerModePatch(timerMode: TimerMode): Partial<BlockData> {
     : { timerMode, duration: DEFAULT_DURATION, until: undefined };
 }
 
-/** Tempo esgotado exige tempo limite; erro técnico não tem um. */
+/** Tempo esgotado exige tempo limite e não captura erro; o erro técnico não tem tempo limite. */
 export function exceptionPatch(
   exceptionTrigger: ExceptionTrigger,
 ): Partial<BlockData> {
   return exceptionTrigger === 'timeout'
-    ? { exceptionTrigger, timeout: DEFAULT_DURATION }
+    ? {
+        exceptionTrigger,
+        timeout: DEFAULT_DURATION,
+        eventDefinitions: undefined,
+        eventDefinitionRefs: undefined,
+        eventOutputs: undefined,
+      }
     : { exceptionTrigger, timeout: undefined };
 }
 
@@ -119,14 +126,25 @@ function UntilField({ node, update }: Readonly<FieldProps>) {
 
 function InterruptingField({ node, update }: Readonly<FieldProps>) {
   const id = useId();
+  const noteId = useId();
+  const interrupting = node.data.interrupting !== false;
+  const locked = interrupting && hasEventDefinitions(node.data);
   return (
-    <CheckField
-      id={id}
-      className="mb-3"
-      label="Interrompe a atividade (sem marcar, abre um caminho a mais)"
-      checked={node.data.interrupting !== false}
-      onChange={(checked) => update({ interrupting: checked })}
-    />
+    <div className="mb-3">
+      <CheckField
+        id={id}
+        label="Interrompe a atividade (sem marcar, abre um caminho a mais)"
+        checked={interrupting}
+        disabled={locked}
+        describedBy={locked ? noteId : undefined}
+        onChange={(checked) => update({ interrupting: checked })}
+      />
+      {locked ? (
+        <div id={noteId} className="form-text">
+          A captura de um erro sempre interrompe a atividade.
+        </div>
+      ) : null}
+    </div>
   );
 }
 

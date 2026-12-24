@@ -1,4 +1,10 @@
 import type { BlockData, Schedule } from './blocks';
+import {
+  readDefinitionRefs,
+  readEventDefinitions,
+  readEventInputs,
+  readEventOutputs,
+} from './draft-declarations';
 import { readChannel, readDuration, readOutcome } from './draft-legacy';
 import {
   isCancelPropagation,
@@ -98,6 +104,10 @@ export function sanitizeBlockData({
     ),
     timeout: take(readDuration(raw.timeout)),
     interrupting: take(readBoolean(raw.interrupting)),
+    eventDefinitions: take(readEventDefinitions(raw.eventDefinitions)),
+    eventDefinitionRefs: take(readDefinitionRefs(raw.eventDefinitionRefs)),
+    eventInputs: take(readEventInputs(raw.eventInputs)),
+    eventOutputs: take(readEventOutputs(raw.eventOutputs)),
     goal: take(readText(raw.goal)),
     called: take(readCalled(raw.called)),
     cancelPropagation: take(

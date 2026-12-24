@@ -1,5 +1,6 @@
 import { hasRole, kindOf } from './block-specs';
 import type { Graph, GraphEdge, GraphNode } from './blocks';
+import type { Declarations } from './declarations';
 import { BLOCK_SIZE, GRID_STEP, snapToGrid } from './geometry';
 
 /** Coluna de um papel responsável; as raias ficam lado a lado a partir de x = 0, na ordem da lista. */
@@ -20,6 +21,7 @@ export interface ProcessDocument<
   readonly version: typeof DOCUMENT_VERSION;
   readonly lanes: readonly Lane[];
   readonly graph: Graph<N, E>;
+  readonly declarations?: Declarations;
 }
 
 export const LANE_WIDTH = 256;

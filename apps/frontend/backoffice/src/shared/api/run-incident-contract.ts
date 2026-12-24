@@ -26,7 +26,8 @@ export type IncidentCause =
   | 'capacity-expired'
   | 'child-failed'
   | 'activity-failed'
-  | 'uncertain-effect';
+  | 'uncertain-effect'
+  | 'unhandled-error';
 
 const CAUSES: readonly IncidentCause[] = [
   'task-expired',
@@ -34,6 +35,7 @@ const CAUSES: readonly IncidentCause[] = [
   'child-failed',
   'activity-failed',
   'uncertain-effect',
+  'unhandled-error',
 ];
 
 /** O incidente espera uma pessoa (`open`), já foi resolvido (`resolved`) ou foi retirado com a etapa (`closed`). */
@@ -42,13 +44,19 @@ export type IncidentState = 'open' | 'resolved' | 'closed';
 const STATES: readonly IncidentState[] = ['open', 'resolved', 'closed'];
 
 /** O que uma pessoa faz com a etapa parada: repetir, pular, confirmar o resultado ou reatribuir a tarefa. */
-export type IncidentResolutionKind = 'retry' | 'skip' | 'confirm' | 'reassign';
+export type IncidentResolutionKind =
+  | 'retry'
+  | 'skip'
+  | 'confirm'
+  | 'reassign'
+  | 'fail';
 
 const RESOLUTION_KINDS: readonly IncidentResolutionKind[] = [
   'retry',
   'skip',
   'confirm',
   'reassign',
+  'fail',
 ];
 
 /**

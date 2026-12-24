@@ -56,6 +56,10 @@ function eventText(event: RunEvent): string {
       return withDetail({ text: 'Regra', detail });
     case 'loop':
       return withDetail({ text: 'Passagem pelo laço', detail });
+    case 'error-thrown':
+      return withDetail({ text: 'Erro lançado', detail });
+    case 'error-caught':
+      return withDetail({ text: 'Erro capturado', detail });
   }
 }
 

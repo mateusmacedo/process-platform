@@ -105,12 +105,28 @@ export interface ItemChanges {
   readonly changed: readonly ChangedItem[];
 }
 
+/** Uma definição do processo que mudou: o nome é o do erro, ou o id nas demais. */
+export interface ChangedDeclaration {
+  readonly declarationId: string;
+  readonly name: string;
+  /** O que ela é, em PT-BR, como o serviço informa. */
+  readonly kindLabel: string;
+}
+
+export interface DeclarationChanges {
+  readonly added: readonly ChangedDeclaration[];
+  readonly removed: readonly ChangedDeclaration[];
+  readonly changed: readonly ChangedDeclaration[];
+}
+
 /** O que mudou entre dois lados da comparação: `draft` ou o número de uma versão. */
 export interface RevisionComparison {
   readonly from: string;
   readonly to: string;
   readonly nodes: ItemChanges;
   readonly edges: ItemChanges;
+  /** As definições do processo que mudaram; sem o campo, nenhuma. */
+  readonly declarations?: DeclarationChanges;
 }
 
 /** Resumo de uma versão publicada, que não muda depois de publicada. */

@@ -113,7 +113,13 @@ export function useRunLevels({
   const block =
     selectedId === null
       ? null
-      : (blockInfoOf({ level, nodeId: selectedId, marks, displays }) ?? null);
+      : (blockInfoOf({
+          level,
+          nodeId: selectedId,
+          marks,
+          displays,
+          declarations: document.declarations,
+        }) ?? null);
   const selectedRef =
     selectedId === null
       ? undefined

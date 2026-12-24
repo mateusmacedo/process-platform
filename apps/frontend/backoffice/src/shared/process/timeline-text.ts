@@ -5,6 +5,11 @@ import {
   activityWithdrawnText,
 } from './activity-text';
 import {
+  errorCaughtText,
+  errorPropagatedText,
+  errorThrownText,
+} from './error-timeline-text';
+import {
   INCIDENT_CAUSE_SHORT,
   RESOLUTION_ASKED_TEXT,
   RESOLUTION_DONE_TEXT,
@@ -271,6 +276,9 @@ const TEXTS: Readonly<Record<string, EntryText>> = {
   'run.activity-started.v1': activityStartedText,
   'run.activity-completed.v1': activityCompletedText,
   'run.activity-withdrawn.v1': activityWithdrawnText,
+  'run.error-thrown.v1': errorThrownText,
+  'run.error-caught.v1': errorCaughtText,
+  'run.error-propagated.v1': errorPropagatedText,
 };
 
 /** O fato da linha do tempo da execução em uma frase para a tela; tipo desconhecido vira o próprio nome. */

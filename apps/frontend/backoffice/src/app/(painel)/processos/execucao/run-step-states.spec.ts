@@ -365,3 +365,21 @@ describe('runMarks', () => {
     expect(marks.details.get('step-1')?.name).toBe('Revisar contrato');
   });
 });
+
+describe('runMarks: erros', () => {
+  it('registra o erro capturado na etapa e na borda', () => {
+    const caught = fakeTimelineEntry({
+      type: 'run.error-caught.v1',
+      body: { step: 'review', exception: 'borda', exceptionName: 'Recusa' },
+    });
+
+    const marks = runMarks({
+      run: fakeRun({ activations: [] }),
+      timeline: [caught, caught],
+      steps: STEPS,
+    });
+
+    expect(marks.details.get('review')?.events).toHaveLength(2);
+    expect(marks.details.get('borda')?.name).toBe('Recusa');
+  });
+});

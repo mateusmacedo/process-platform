@@ -79,7 +79,9 @@ export type RunEventKind =
   | 'paused'
   | 'resumed'
   | 'milestone'
-  | 'loop';
+  | 'loop'
+  | 'error-thrown'
+  | 'error-caught';
 
 /** Um registro do que aconteceu numa etapa, como o painel do diagrama o mostra. */
 export interface RunEvent {

@@ -4,7 +4,11 @@ import {
 } from '@/shared/api/run-activity-fake';
 import { fakeIncident } from '@/shared/api/run-incident-fake';
 
-import { incidentCauseText, resolutionHelp } from './incident-text';
+import {
+  incidentCauseText,
+  resolutionHelp,
+  resolutionLabel,
+} from './incident-text';
 
 describe('incidentCauseText', () => {
   it('mantém a frase das causas que já existiam', () => {
@@ -110,6 +114,46 @@ describe('resolutionHelp, atividade', () => {
   it('mantém a ajuda do confirmar nas causas que já existiam', () => {
     expect(resolutionHelp({ kind: 'confirm', cause: 'task-expired' })).toBe(
       'A etapa conclui com os valores que você informar.',
+    );
+  });
+});
+
+describe('erro sem captura e falha do efeito incerto', () => {
+  it('mostra a mensagem do erro com o código', () => {
+    const incident = fakeIncident({
+      cause: 'unhandled-error',
+      detail: { code: 'REC', message: 'O erro "Recusado" não foi capturado.' },
+    });
+
+    expect(incidentCauseText(incident)).toBe(
+      'O erro "Recusado" não foi capturado. Código: REC.',
+    );
+  });
+
+  it('usa a frase da causa sem detalhe', () => {
+    expect(
+      incidentCauseText(fakeIncident({ cause: 'unhandled-error' })),
+    ).not.toBe('');
+  });
+
+  it('explica o fim do caminho e o registro da falha', () => {
+    expect(
+      resolutionHelp({ kind: 'confirm', cause: 'unhandled-error' }),
+    ).toContain('cancele a execução');
+    expect(
+      resolutionHelp({ kind: 'fail', cause: 'uncertain-effect' }),
+    ).toContain('effect_uncertain');
+    expect(resolutionHelp({ kind: 'retry', cause: 'unhandled-error' })).toBe(
+      'A etapa abre de novo.',
+    );
+  });
+
+  it('chama o confirmar do erro sem captura de encerrar o caminho', () => {
+    expect(resolutionLabel({ kind: 'confirm', cause: 'unhandled-error' })).toBe(
+      'Encerrar o caminho',
+    );
+    expect(resolutionLabel({ kind: 'fail', cause: 'uncertain-effect' })).toBe(
+      'Registrar como falha',
     );
   });
 });

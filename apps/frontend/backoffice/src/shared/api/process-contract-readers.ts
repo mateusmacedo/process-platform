@@ -9,7 +9,9 @@ import {
 import { listOf } from './access-contract';
 import type { Page } from './board-contract';
 import type {
+  ChangedDeclaration,
   ChangedItem,
+  DeclarationChanges,
   DraftRevision,
   ItemChanges,
   LevelIssues,
@@ -256,6 +258,31 @@ function toItemChanges(value: unknown): ItemChanges | null {
   return { added, removed, changed };
 }
 
+function toChangedDeclaration(value: unknown): ChangedDeclaration | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const declarationId = text(value.declarationId);
+  if (declarationId === null) {
+    return null;
+  }
+  const name = text(value.name) ?? declarationId;
+  return { declarationId, name, kindLabel: text(value.kindLabel) ?? '' };
+}
+
+function toDeclarationChanges(value: unknown): DeclarationChanges | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const added = listOf(value.added ?? [], toChangedDeclaration);
+  const removed = listOf(value.removed ?? [], toChangedDeclaration);
+  const changed = listOf(value.changed ?? [], toChangedDeclaration);
+  if (added === null || removed === null || changed === null) {
+    return null;
+  }
+  return { added, removed, changed };
+}
+
 export function toComparison(value: unknown): RevisionComparison | null {
   if (!isRecord(value)) {
     return null;
@@ -267,7 +294,12 @@ export function toComparison(value: unknown): RevisionComparison | null {
   if (from === null || to === null || nodes === null || edges === null) {
     return null;
   }
-  return { from, to, nodes, edges };
+  const comparison = { from, to, nodes, edges };
+  if (value.declarations === undefined || value.declarations === null) {
+    return comparison;
+  }
+  const declarations = toDeclarationChanges(value.declarations);
+  return declarations === null ? null : { ...comparison, declarations };
 }
 
 export function toVersionSummary(value: unknown): VersionSummary | null {

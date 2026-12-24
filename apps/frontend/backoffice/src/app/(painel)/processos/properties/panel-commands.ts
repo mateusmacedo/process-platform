@@ -1,5 +1,5 @@
 import type { FieldType } from '@/shared/process/fields';
-
+import type { NewErrorChange } from '../declaration-commands';
 import type { BlockData, Branch } from '../model/blocks';
 import type { MappingList, MappingPatch } from '../model/data-mappings';
 import type { ProcessIssue } from '../model/issues';
@@ -15,6 +15,11 @@ import type {
 export interface UpdateBlockChange {
   readonly nodeId: string;
   readonly patch: Partial<BlockData>;
+  /**
+   * O que está sendo digitado, para o desfazer juntar só a digitação dele; `null` grava um passo próprio. Sem valor,
+   * junta as mudanças seguidas nos mesmos campos.
+   */
+  readonly typing?: string | null;
 }
 
 export interface RenameBranchChange {
@@ -143,6 +148,10 @@ export interface PanelCommands
   readonly focusIssue: (issue: ProcessIssue) => void;
   /** Seleciona e enquadra o bloco, como a etapa a que uma exceção está presa. */
   readonly focusBlock: (nodeId: string) => void;
+  /** Id novo para uma definição de evento ou uma expressão da carga. */
+  readonly createId: () => string;
+  /** Cria um erro do processo e o escolhe na definição do bloco, num passo só. */
+  readonly createErrorFor: (change: NewErrorChange) => void;
 }
 
 /** A parte dos comandos que o editor de entradas e saídas de dados usa. */

@@ -56,6 +56,20 @@ export interface EditCommandsParams {
   readonly clipboard: ClipboardRef;
 }
 
+// NOTE: a chave junta no desfazer as mudanças seguidas do mesmo tipo; sem chave, o passo fica sozinho.
+function blockKey({
+  nodeId,
+  patch,
+  typing,
+}: Readonly<UpdateBlockChange>): string | undefined {
+  if (typing === null) {
+    return undefined;
+  }
+  const fields = Object.keys(patch).join(',');
+  const suffix = typing === undefined ? '' : `:${typing}`;
+  return `block:${nodeId}:${fields}${suffix}`;
+}
+
 /**
  * Comandos de edição que a barra, a biblioteca e o painel chamam. Cada um vira um passo do histórico; a `key` junta a
  * digitação seguida no mesmo campo num passo só.
@@ -82,11 +96,10 @@ export function createEditCommands({
     });
   }
 
-  function updateBlock({ nodeId, patch }: Readonly<UpdateBlockChange>) {
-    const fields = Object.keys(patch).join(',');
+  function updateBlock({ nodeId, patch, typing }: Readonly<UpdateBlockChange>) {
     change({
       update: (current) => updateBlockData({ graph: current, nodeId, patch }),
-      key: `block:${nodeId}:${fields}`,
+      key: blockKey({ nodeId, patch, typing }),
     });
   }
 

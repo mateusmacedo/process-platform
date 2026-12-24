@@ -5,6 +5,7 @@ import type {
   StepWaiting,
   TakenExit,
 } from '@/shared/api/process-simulation-contract';
+import type { ErrorOrigin } from '@/shared/api/process-simulation-error-contract';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
 /** Uma linha da trilha: o que aconteceu e os detalhes dela (valores, condição, observação). */
@@ -44,6 +45,25 @@ export function loopPassDetail(effect: LoopPassedEffect): string {
 function loopPassLine(effect: LoopPassedEffect): string {
   const exit = effect.exhausted ? 'Limite atingido' : 'Repetir';
   return `${effect.name}: ${loopPassDetail(effect)}, segue por ${exit}.`;
+}
+
+const ORIGIN_TEXT: Readonly<Record<ErrorOrigin, string>> = {
+  event: 'pelo fim',
+  activity: 'pela atividade',
+  child: 'pelo subprocesso chamado',
+};
+
+export interface ErrorNameParams {
+  readonly errorName: string;
+  readonly errorCode: string | null;
+}
+
+/** O erro pelo nome, com o código quando ele diz algo a mais. */
+export function errorLabel(params: ErrorNameParams): string {
+  const { errorName, errorCode } = params;
+  return errorCode === null || errorCode === errorName
+    ? errorName
+    : `${errorName} (${errorCode})`;
 }
 
 function exitNames(exits: readonly TakenExit[]): string {
@@ -149,6 +169,32 @@ function lineOf(effect: SimulationEffect): Line {
       return { text: `Fim do processo: ${effect.outcome.label}.` };
     case 'node-problem':
       return { text: `${effect.name}: ${effect.message}` };
+    case 'error-thrown': {
+      const origin = ORIGIN_TEXT[effect.origin];
+      return {
+        text: `${effect.name}: erro ${errorLabel(effect)} lançado ${origin}.`,
+      };
+    }
+    case 'error-caught': {
+      const code = effect.errorCode === null ? '' : ` ${effect.errorCode}`;
+      return {
+        text: `${effect.name}: erro${code} capturado pela borda ${effect.exceptionName}.`,
+      };
+    }
+    case 'error-unresolved': {
+      const next =
+        effect.origin === 'activity'
+          ? 'na execução, abre uma intervenção'
+          : 'confirme o fim do caminho';
+      return {
+        text: `${effect.name}: erro ${errorLabel(effect)} sem captura; ${next}.`,
+      };
+    }
+    case 'error-propagated':
+      return {
+        text: `Erro ${errorLabel(effect)} sem captura: sobe para o processo que chamou.`,
+        details: valueDetails(effect.values),
+      };
   }
 }
 

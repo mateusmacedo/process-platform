@@ -54,6 +54,10 @@ const SEPARATE_FIELDS = new Set<BlockField>([
   'maxConcurrency',
   'connectionId',
   'inputMappings',
+  'eventDefinitions',
+  'eventDefinitionRefs',
+  'eventInputs',
+  'eventOutputs',
 ]);
 
 /** Campos que são de fato texto: nomes de sistema, operação, destinatário, evento e objetivo. */

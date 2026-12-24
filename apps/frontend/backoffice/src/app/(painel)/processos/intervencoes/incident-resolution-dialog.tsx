@@ -14,8 +14,8 @@ import { AssigneeFields } from '@/shared/process/assignee-fields';
 import { FormRuleStatus } from '@/shared/process/form-rule-status';
 import {
   incidentCauseText,
-  RESOLUTION_LABEL,
   resolutionHelp,
+  resolutionLabel,
 } from '@/shared/process/incident-text';
 import { NotCheckedNotice } from '@/shared/process/not-checked-notice';
 import { TaskFieldInput } from '@/shared/process/task-field-input';
@@ -35,7 +35,23 @@ const CONFIRM_LABEL: Readonly<Record<IncidentResolutionKind, string>> = {
   skip: 'Pular etapa',
   confirm: 'Confirmar resultado',
   reassign: 'Reatribuir',
+  fail: 'Registrar falha',
 };
+
+/** O rótulo do botão de confirmar; no erro sem captura, confirmar encerra o caminho. */
+function confirmLabelOf({ kind, cause }: ConfirmLabelParams): string {
+  if (kind === null) {
+    return 'Resolver';
+  }
+  return kind === 'confirm' && cause === 'unhandled-error'
+    ? 'Encerrar caminho'
+    : CONFIRM_LABEL[kind];
+}
+
+interface ConfirmLabelParams {
+  readonly kind: IncidentResolutionKind | null;
+  readonly cause: IncidentData['cause'];
+}
 
 interface ResolutionFormProps {
   readonly form: IncidentResolutionForm;
@@ -70,7 +86,7 @@ function KindChoice({ incident, form }: Readonly<ResolutionPartProps>) {
     >
       {incident.allowedResolutions.map((option) => (
         <option key={option} value={option}>
-          {RESOLUTION_LABEL[option]}
+          {resolutionLabel({ kind: option, cause: incident.cause })}
         </option>
       ))}
     </CFormSelect>
@@ -130,6 +146,9 @@ function FileNotice({ fields }: Readonly<FileNoticeProps>) {
 }
 
 function ConfirmFields({ incident, form }: Readonly<ResolutionPartProps>) {
+  if (incident.cause === 'unhandled-error') {
+    return null;
+  }
   if (incident.fields.length === 0) {
     return (
       <>
@@ -239,7 +258,10 @@ function ResolutionModal({
     <ConfirmModal
       visible
       title={`Resolver: ${incident.stepName}`}
-      confirmLabel={form.kind === null ? 'Resolver' : CONFIRM_LABEL[form.kind]}
+      confirmLabel={confirmLabelOf({
+        kind: form.kind,
+        cause: incident.cause,
+      })}
       busy={form.busy}
       confirmDisabled={
         form.kind === null ||

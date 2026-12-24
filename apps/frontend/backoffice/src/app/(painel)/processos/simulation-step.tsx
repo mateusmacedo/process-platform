@@ -10,12 +10,14 @@ import { FormRuleStatus } from '@/shared/process/form-rule-status';
 import { type FormRules, useFormRules } from '@/shared/process/use-form-rules';
 import type { FieldChange } from '@/shared/process/use-task-decision';
 import { CheckField } from '@/shared/ui/check-field';
+import { type Declarations, EMPTY_DECLARATIONS } from './model/declarations';
 import {
   filledValues,
   groupsProblem,
   noteOf,
   withoutHidden,
 } from './simulation-answers';
+import { ActivityFailure } from './simulation-failure';
 import { FieldInput } from './simulation-field-input';
 
 export interface SimulationStepProps {
@@ -28,6 +30,8 @@ export interface SimulationStepProps {
    * abrir uma intervenção ou reatribuir, que a simulação não faz e recusa. Sem ele, vale verdadeiro.
    */
   readonly expiresByExit?: boolean;
+  /** Os erros do processo, de onde vêm o código e a carga de uma falha de atividade. */
+  readonly declarations?: Declarations;
 }
 
 interface StepActionsProps extends SimulationStepProps {
@@ -308,12 +312,57 @@ function StepFields({
   );
 }
 
+/** A etapa parada num erro sem captura: uma pessoa confirma o fim do caminho. */
+function FailedStep({ open, busy, onAct }: Readonly<SimulationStepProps>) {
+  const id = useId();
+  const [note, setNote] = useState('');
+  return (
+    <li>
+      <section
+        aria-labelledby={`${id}-title`}
+        className="border border-danger rounded p-2 d-grid gap-2"
+      >
+        <h4 id={`${id}-title`} className="h6 mb-0">
+          {open.name}
+        </h4>
+        <p className="small mb-0">
+          O erro não foi capturado. Confirme para encerrar o caminho aqui.
+        </p>
+        <CFormInput
+          id={`${id}-note`}
+          size="sm"
+          label="Observação"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
+        <CButton
+          size="sm"
+          color="danger"
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            onAct({
+              type: 'complete',
+              step: open.step,
+              token: open.token,
+              note: noteOf(note),
+            })
+          }
+        >
+          Confirmar erro
+        </CButton>
+      </section>
+    </li>
+  );
+}
+
 /** Uma etapa aberta da simulação: os campos dela e as ações que o serviço aceita ali. */
 export function SimulationStep({
   open,
   busy,
   onAct,
   expiresByExit,
+  declarations = EMPTY_DECLARATIONS,
 }: Readonly<SimulationStepProps>) {
   const id = useId();
   const [values, setValues] = useState<FieldValues>(open.initialValues);
@@ -337,8 +386,15 @@ export function SimulationStep({
     );
   }
 
+  if (open.state === 'failed') {
+    return <FailedStep open={open} busy={busy} onAct={onAct} />;
+  }
+
   function act(answer: SimulationAnswer) {
-    const refused = 'values' in answer && problem !== undefined;
+    const refused =
+      answer.type !== 'activity-failed' &&
+      'values' in answer &&
+      problem !== undefined;
     setChecked(refused);
     if (!refused) {
       onAct(answer);
@@ -391,6 +447,14 @@ export function SimulationStep({
           </p>
         ) : null}
         <StepActions {...actions} />
+        {open.waiting === 'activity' ? (
+          <ActivityFailure
+            open={open}
+            busy={busy}
+            declarations={declarations}
+            onAct={act}
+          />
+        ) : null}
         {open.waiting === 'person' &&
         open.resolution === 'choose' &&
         open.multiple ? (

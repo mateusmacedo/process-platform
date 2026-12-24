@@ -10,6 +10,7 @@ import {
 import type { StepField } from '@/shared/process/fields';
 
 import { EditorDialogs, useEditorDialogs } from './editor-dialogs';
+import { EMPTY_DECLARATIONS } from './model/declarations';
 import type { ProcessIssue } from './model/issues';
 import { block } from './model/test-graph';
 import { type ProcessGraph, toProcessGraph } from './process-graph';
@@ -62,6 +63,10 @@ function editorMock(issues: readonly ProcessIssue[]) {
     canRedo: false,
     undo: vi.fn(),
     redo: vi.fn(),
+    declarations: EMPTY_DECLARATIONS,
+    document: { graph: { nodes: [], edges: [] } },
+    changeDeclarations: vi.fn(),
+    createId: vi.fn(),
     insertStepField: vi.fn(),
     moveStepField: vi.fn(),
     createFieldId: vi.fn(),
@@ -166,6 +171,21 @@ describe('EditorDialogs', () => {
     fireEvent.click(within(confirm).getByRole('button', { name: 'Limpar' }));
 
     expect(editor.clear).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('EditorDialogs nas definições do processo', () => {
+  it('abre e fecha as definições', async () => {
+    const { result, refresh } = renderDialogs();
+
+    act(() => result.current.openDefinitions());
+    refresh();
+    const window = await screen.findByRole('dialog', {
+      name: 'Definições do processo',
+    });
+    fireEvent.click(within(window).getByRole('button', { name: 'Fechar' }));
+
+    expect(result.current.definitionsOpen).toBe(false);
   });
 });
 

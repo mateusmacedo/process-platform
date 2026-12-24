@@ -1,5 +1,7 @@
 import type { StepField } from '@/shared/process/fields';
 
+import type { EventDefinition } from './declarations';
+
 export type BlockKind =
   | 'start'
   | 'task'
@@ -95,6 +97,19 @@ export interface DataMapping {
   readonly expression: string;
 }
 
+/** A carga que um Fim de erro lança por uma definição: uma expressão por campo da estrutura do erro. */
+export interface EventInput {
+  readonly definitionId: string;
+  /** A `key` de cada expressão é o nome do campo na estrutura. */
+  readonly mappings: readonly DataMapping[];
+}
+
+/** Os dados que uma borda captura por uma definição, lidos depois como `etapas.<chave>.<campo>`. */
+export interface EventOutput {
+  readonly definitionId: string;
+  readonly key: string;
+}
+
 /** Grafo interno de um subprocesso, salvo dentro do próprio bloco. */
 export type InnerProcess = {
   readonly nodes: readonly GraphNode[];
@@ -169,6 +184,11 @@ export type BlockData = {
   /** Limite de tempo da tarefa, quando a exceção é por tempo esgotado. */
   readonly timeout?: Duration;
   readonly interrupting?: boolean;
+  /** As definições contidas no bloco valem antes das referidas. */
+  readonly eventDefinitions?: readonly EventDefinition[];
+  readonly eventDefinitionRefs?: readonly string[];
+  readonly eventInputs?: readonly EventInput[];
+  readonly eventOutputs?: readonly EventOutput[];
   readonly goal?: string;
   readonly process?: InnerProcess;
   /** O subprocesso chama esta versão publicada; editar o desenho de dentro desliga a chamada. */

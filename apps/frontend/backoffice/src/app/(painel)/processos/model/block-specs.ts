@@ -132,7 +132,7 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
   exception: {
     kind: 'exception',
     label: 'Evento de exceção',
-    hint: 'Desvio por erro técnico ou tempo esgotado de uma tarefa.',
+    hint: 'Desvio de uma tarefa por um erro, capturado ou acionado por alguém, ou por tempo esgotado.',
     category: 'events',
     input: 'none',
     output: 'single',
@@ -148,7 +148,7 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
   end: {
     kind: 'end',
     label: 'Fim',
-    hint: 'Encerra o processo com um desfecho.',
+    hint: 'Encerra o caminho com um desfecho ou lança um erro para quem o captura.',
     category: 'events',
     input: 'many',
     output: 'none',

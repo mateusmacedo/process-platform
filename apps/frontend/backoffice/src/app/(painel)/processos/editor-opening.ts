@@ -1,4 +1,5 @@
 import type { Graph } from './model/blocks';
+import type { Declarations } from './model/declarations';
 import type { Lane } from './model/document';
 import { parseDocument } from './model/draft';
 import type { DraftStore } from './use-draft';
@@ -7,6 +8,7 @@ import type { DraftStore } from './use-draft';
 export interface EditorOpening {
   readonly graph: Graph;
   readonly lanes: readonly Lane[];
+  readonly declarations?: Declarations;
   readonly restored: boolean;
   /** Havia rascunho, mas ele não pôde ser lido; a tela avisa e abre o exemplo. */
   readonly unreadable: boolean;
@@ -43,6 +45,7 @@ export function openEditor({ store, sample }: OpenEditorParams): EditorOpening {
   return {
     graph: reading.document.graph,
     lanes: reading.document.lanes,
+    declarations: reading.document.declarations,
     restored: reading.adjusted === 0,
     unreadable: false,
     adjusted: reading.adjusted,

@@ -12,7 +12,7 @@ import type { CollectionItem } from '@/shared/process/collection-item';
 import type { DataEntry, RunEvent } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
-import { loopPassDetail, shown } from './simulation-trail-text';
+import { errorLabel, loopPassDetail, shown } from './simulation-trail-text';
 import type { DocumentStep } from './viewer/document-steps';
 import { type StepDetails, UNNAMED_STEP } from './viewer/step-details';
 
@@ -69,6 +69,18 @@ function eventOf(effect: StepEffect): RunEvent | null {
       return { ...base, kind: 'path-ended', detail: effect.outcome.label };
     case 'node-problem':
       return { ...base, kind: 'rule', detail: effect.message };
+    case 'error-thrown':
+      return { ...base, kind: 'error-thrown', detail: errorLabel(effect) };
+    case 'error-caught':
+      return {
+        ...base,
+        kind: 'error-caught',
+        detail: `pela borda ${effect.exceptionName}`,
+      };
+    case 'error-unresolved': {
+      const detail = `${errorLabel(effect)} sem captura`;
+      return { ...base, kind: 'rule', detail };
+    }
     case 'step-opened':
     case 'subprocess-entered':
     case 'subprocess-finished':

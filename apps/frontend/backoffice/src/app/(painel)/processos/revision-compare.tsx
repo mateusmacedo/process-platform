@@ -78,7 +78,7 @@ interface DiffViewProps {
   readonly view: ComparisonView;
 }
 
-/** O que mudou: blocos e conexões, cada um com o tipo da mudança. */
+/** O que mudou: blocos, conexões e definições, cada um com o tipo da mudança. */
 function DiffView({ view }: Readonly<DiffViewProps>) {
   if (isUnchanged(view)) {
     return (
@@ -111,6 +111,19 @@ function DiffView({ view }: Readonly<DiffViewProps>) {
           <li key={`${connection.change}:${connection.edgeId}`}>
             <ChangeBadge change={connection.change} />
             {connection.description}
+          </li>
+        ))}
+      </DiffSection>
+      <DiffSection title="Definições" count={view.declarations.length}>
+        {view.declarations.map((declaration) => (
+          <li key={`${declaration.change}:${declaration.declarationId}`}>
+            <ChangeBadge change={declaration.change} />
+            <strong>{declaration.name}</strong>
+            {declaration.kindLabel === '' ? null : (
+              <span className="text-body-secondary">
+                {` · ${declaration.kindLabel}`}
+              </span>
+            )}
           </li>
         ))}
       </DiffSection>

@@ -1,14 +1,32 @@
 import { blockName, kindOf } from './block-specs';
-import type { GraphNode } from './blocks';
+import type { BlockData, GraphNode } from './blocks';
+import {
+  type Declarations,
+  EMPTY_DECLARATIONS,
+  errorNames,
+  hasEventDefinitions,
+} from './declarations';
 import { formatDuration } from './fields';
 import { EXCEPTION_LABEL } from './ports';
 
-/** O gatilho da exceção em poucas palavras, como "Tempo esgotado, após 3 dias". */
-export function exceptionTriggerText(node: Pick<GraphNode, 'data'>): string {
-  const trigger = node.data.exceptionTrigger ?? 'error';
+export interface ExceptionTextParams {
+  readonly data: BlockData;
+  /** De onde vêm os nomes dos erros capturados. */
+  readonly declarations?: Declarations;
+}
+
+/** O gatilho da exceção em poucas palavras, como "Tempo esgotado, após 3 dias" ou "Erro: Pagamento recusado". */
+export function exceptionTriggerText({
+  data,
+  declarations = EMPTY_DECLARATIONS,
+}: ExceptionTextParams): string {
+  const trigger = data.exceptionTrigger ?? 'error';
+  if (trigger === 'error' && hasEventDefinitions(data)) {
+    return `Erro: ${errorNames(data, declarations)}`;
+  }
   const text = EXCEPTION_LABEL[trigger];
-  if (trigger === 'timeout' && node.data.timeout) {
-    return `${text}, após ${formatDuration(node.data.timeout)}`;
+  if (trigger === 'timeout' && data.timeout) {
+    return `${text}, após ${formatDuration(data.timeout)}`;
   }
   return text;
 }

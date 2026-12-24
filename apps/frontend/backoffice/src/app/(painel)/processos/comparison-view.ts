@@ -1,4 +1,6 @@
 import type {
+  ChangedDeclaration,
+  DeclarationChanges,
   ProcessDocumentPayload,
   RevisionComparison,
 } from '@/shared/api/process-contract';
@@ -26,14 +28,37 @@ export interface ConnectionChangeView {
   readonly change: ComparisonChange;
 }
 
-/** A comparação como a tela a mostra: os blocos e as conexões que mudaram, com nomes em vez de ids. */
+export interface DeclarationChangeView extends ChangedDeclaration {
+  readonly change: ComparisonChange;
+}
+
+/** A comparação como a tela a mostra: os blocos, as conexões e as definições que mudaram, com nomes em vez de ids. */
 export interface ComparisonView {
   readonly blocks: readonly BlockChangeView[];
   readonly connections: readonly ConnectionChangeView[];
+  readonly declarations: readonly DeclarationChangeView[];
 }
 
 export function isUnchanged(view: ComparisonView): boolean {
-  return view.blocks.length === 0 && view.connections.length === 0;
+  return (
+    view.blocks.length === 0 &&
+    view.connections.length === 0 &&
+    view.declarations.length === 0
+  );
+}
+
+const CHANGES: readonly ComparisonChange[] = ['added', 'removed', 'changed'];
+
+function declarationViews(
+  changes: DeclarationChanges | undefined,
+): DeclarationChangeView[] {
+  const views: DeclarationChangeView[] = [];
+  for (const change of CHANGES) {
+    for (const declaration of changes?.[change] ?? []) {
+      views.push({ ...declaration, change });
+    }
+  }
+  return views;
 }
 
 function graphOf(document: ProcessDocumentPayload | null): Graph | null {
@@ -140,7 +165,7 @@ export interface ComparisonViewParams {
   readonly to: ProcessDocumentPayload | null;
 }
 
-/** Monta o que a tela mostra: os blocos e as conexões da comparação, com o nome de cada um lido dos dois desenhos. */
+/** Monta o que a tela mostra: os blocos, as conexões e as definições da comparação, com o nome de cada um. */
 export function comparisonView(params: ComparisonViewParams): ComparisonView {
   const { comparison } = params;
   const sides: Sides = { from: graphOf(params.from), to: graphOf(params.to) };
@@ -157,5 +182,6 @@ export function comparisonView(params: ComparisonViewParams): ComparisonView {
     ...edges.removed.map((id) => connectionView(sides, id, 'removed')),
     ...edges.changed.map((item) => connectionView(sides, item.id, 'changed')),
   ];
-  return { blocks, connections };
+  const declarations = declarationViews(comparison.declarations);
+  return { blocks, connections, declarations };
 }

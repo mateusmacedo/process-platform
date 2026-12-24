@@ -1,4 +1,5 @@
 import type { RevisionComparison } from '@/shared/api/process-contract';
+import { toComparison } from '@/shared/api/process-contract-readers';
 
 import { comparisonView, isUnchanged } from './comparison-view';
 import { payloadOfText } from './document-payload';
@@ -157,5 +158,58 @@ describe('isUnchanged', () => {
     expect(
       isUnchanged(comparisonView({ comparison, from: null, to: null })),
     ).toBe(false);
+  });
+});
+
+describe('comparação das definições', () => {
+  const groups = {
+    added: [{ declarationId: 'e-1', name: 'Recusado', kindLabel: 'Erro' }],
+    removed: [{ declarationId: 'i-1' }],
+    changed: [],
+  };
+  const response = {
+    from: '1',
+    to: '2',
+    nodes: {},
+    edges: {},
+    declarations: groups,
+  };
+
+  it('lê as definições que mudaram, com o id no lugar do nome que falta', () => {
+    const comparison = toComparison(response);
+
+    expect(comparison?.declarations?.removed).toEqual([
+      { declarationId: 'i-1', name: 'i-1', kindLabel: '' },
+    ]);
+    expect(
+      toComparison({ ...response, declarations: null }),
+    ).not.toHaveProperty('declarations');
+  });
+
+  it('recusa as definições fora do formato', () => {
+    expect(toComparison({ ...response, declarations: 'x' })).toBeNull();
+    expect(
+      toComparison({ ...response, declarations: { added: [{}] } }),
+    ).toBeNull();
+    expect(
+      toComparison({ ...response, declarations: { changed: ['x'] } }),
+    ).toBeNull();
+  });
+
+  it('mostra cada uma com a mudança e conta na comparação', () => {
+    const comparison = toComparison(response) as RevisionComparison;
+
+    const view = comparisonView({ comparison, from: null, to: null });
+
+    expect(view.declarations).toEqual([
+      {
+        declarationId: 'e-1',
+        name: 'Recusado',
+        kindLabel: 'Erro',
+        change: 'added',
+      },
+      { declarationId: 'i-1', name: 'i-1', kindLabel: '', change: 'removed' },
+    ]);
+    expect(isUnchanged(view)).toBe(false);
   });
 });

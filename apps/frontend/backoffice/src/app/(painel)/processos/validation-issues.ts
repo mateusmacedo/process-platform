@@ -13,6 +13,7 @@ function toProcessIssue(issue: ValidationIssue): ProcessIssue {
     severity: issue.severity,
     nodeId: issue.nodeId,
     edgeId: issue.edgeId,
+    itemId: issue.itemId,
   };
 }
 

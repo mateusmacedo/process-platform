@@ -355,6 +355,23 @@ describe('useProcessEditor', () => {
     expect(result.current.graph.nodes[1]?.data.label).toBe('Primeira etapa');
   });
 
+  it('não junta no desfazer a escolha que não é digitação', () => {
+    const { result } = setup();
+    for (const label of ['A', 'B']) {
+      act(() =>
+        result.current.updateBlock({
+          nodeId: 'task-1',
+          patch: { label },
+          typing: null,
+        }),
+      );
+    }
+
+    act(() => result.current.undo());
+
+    expect(result.current.graph.nodes[1]?.data.label).toBe('A');
+  });
+
   it('edita os ramos da Decisão e o rótulo da conexão', () => {
     const { result } = setup();
     act(() =>

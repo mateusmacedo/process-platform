@@ -67,6 +67,15 @@ describe('BlockSymbol', () => {
     expect(symbol.querySelector('svg')?.innerHTML).toBe(drawingOf(icon));
   });
 
+  it.each([
+    ['multiple', 'none'],
+    ['multiple-throw', 'currentColor'],
+  ] as const)('desenha o pentágono do marcador %s', (marker, fill) => {
+    const symbol = symbolFor({ ...notationOf('end'), marker });
+
+    expect(symbol.querySelector('polygon')?.getAttribute('fill')).toBe(fill);
+  });
+
   it.each(['start', 'end', 'task', 'annotation'] as const)(
     'deixa %s sem nada dentro, por não ter marcador',
     (kind) => {

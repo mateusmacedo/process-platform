@@ -36,7 +36,12 @@ const STATUSES: readonly SimulationStatus[] = [
   'running',
   'completed',
 ];
-const OPEN_STATES: readonly OpenState[] = ['pending', 'waiting', 'scope'];
+const OPEN_STATES: readonly OpenState[] = [
+  'pending',
+  'waiting',
+  'scope',
+  'failed',
+];
 const RESOLUTIONS: readonly OpenResolution[] = ['complete', 'choose'];
 const DIAGRAM_STATES: readonly StepState[] = ['active', 'waiting', 'done'];
 

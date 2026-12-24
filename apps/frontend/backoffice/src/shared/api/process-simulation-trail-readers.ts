@@ -25,6 +25,7 @@ import type {
   SubprocessFinishedEffect,
   TakenExit,
 } from './process-simulation-contract';
+import { ERROR_EFFECT_READERS } from './process-simulation-error-readers';
 import {
   nameOf,
   recordOrEmpty,
@@ -261,6 +262,7 @@ const EFFECT_READERS: Readonly<Record<string, EffectReader>> = {
   'path-ended': toPathEnded,
   'process-finished': toProcessFinished,
   'node-problem': toNodeProblem,
+  ...ERROR_EFFECT_READERS,
 };
 
 /**

@@ -10,6 +10,15 @@ import type { FieldType } from '@/shared/process/fields';
 import { blockName, kindOf, usesActivity } from './block-specs';
 import type { BlockKind, Graph, GraphNode } from './blocks';
 import { FIELDS_BY_KIND } from './conversion';
+import {
+  type Declarations,
+  definitionsOf,
+  EMPTY_DECLARATIONS,
+  type ItemProperty,
+  type PropertyType,
+  propertiesOf,
+  structureOf,
+} from './declarations';
 import { nextBlocks, previousBlocks, walk } from './validation-graph';
 
 /** Tipo de um dado oferecido: o do campo ou, no que o motor e as expressões produzem, texto ou o que a expressão der. */
@@ -23,6 +32,8 @@ export interface OfferedData {
   readonly type: OfferedType;
   /** Campo que produz o dado; os dados do motor e as saídas do subprocesso não têm. */
   readonly fieldId?: string;
+  /** Valores possíveis do dado de escolha que não vem de um campo desenhado, como o capturado de um erro. */
+  readonly options?: readonly string[];
 }
 
 /** Um bloco que produz dados, com a chave pela qual as expressões o leem. */
@@ -46,13 +57,36 @@ export function hasDataKey(kind: BlockKind): boolean {
   return FIELDS_BY_KIND[kind].includes('key');
 }
 
+/** As chaves escritas nas capturas dos eventos de borda, que as chaves dos blocos não podem repetir. */
+function capturedKeys(graph: Graph): Set<string> {
+  const keys = new Set<string>();
+  for (const node of graph.nodes) {
+    for (const output of node.data.eventOutputs ?? []) {
+      const key = output.key.trim();
+      if (isDataKey(key)) {
+        keys.add(key);
+      }
+    }
+  }
+  return keys;
+}
+
+/** As chaves de dados em uso no canvas: as dos blocos e as das capturas dos eventos de borda. */
+export function takenDataKeys(graph: Graph): ReadonlySet<string> {
+  const keys = capturedKeys(graph);
+  for (const key of stepKeys(graph).values()) {
+    keys.add(key);
+  }
+  return keys;
+}
+
 /**
  * Chave de cada bloco do canvas que tem chave, pelo id. Vale a que a pessoa escreveu, quando serve; senão, a sugerida
  * pelo título. A repetida ganha um número no fim, na ordem do desenho, para toda chave levar a um bloco só.
  */
 export function stepKeys(graph: Graph): ReadonlyMap<string, string> {
   const keys = new Map<string, string>();
-  const taken = new Set<string>();
+  const taken = capturedKeys(graph);
   for (const node of graph.nodes) {
     if (!hasDataKey(kindOf(node))) {
       continue;
@@ -145,17 +179,70 @@ function offeredData({
   return data;
 }
 
+const PROPERTY_DATA_TYPE: Readonly<Record<PropertyType, OfferedType>> = {
+  text: 'text',
+  date: 'date',
+  choice: 'choice',
+  number: 'number',
+  boolean: 'checkbox',
+};
+
+function propertyData(property: ItemProperty): OfferedData {
+  const data: OfferedData = {
+    key: property.name,
+    label: property.title.trim() === '' ? property.name : property.title,
+    type: PROPERTY_DATA_TYPE[property.type],
+  };
+  return property.type === 'choice'
+    ? { ...data, options: property.options }
+    : data;
+}
+
+interface CapturedParams {
+  readonly node: GraphNode;
+  readonly declarations: Declarations;
+}
+
+/** O que uma borda entrega a cada captura: os campos da estrutura do erro, lidos pela chave escrita nela. */
+function capturedSteps({ node, declarations }: CapturedParams): OfferedStep[] {
+  const definitions = definitionsOf(node.data, declarations);
+  const steps: OfferedStep[] = [];
+  for (const output of node.data.eventOutputs ?? []) {
+    const key = output.key.trim();
+    const definition = definitions.find(
+      (candidate) => candidate.id === output.definitionId,
+    );
+    if (isDataKey(key) && definition !== undefined) {
+      const item = structureOf(definition, declarations);
+      const data = item === undefined ? [] : propertiesOf(item);
+      steps.push({
+        nodeId: node.id,
+        key,
+        name: blockName(node),
+        data: data.map(propertyData),
+      });
+    }
+  }
+  return steps;
+}
+
 export interface OfferedStepsParams {
   readonly graph: Graph;
   /** De onde vêm os campos do resultado das atividades; sem ele, os blocos de atividade não oferecem nenhum. */
   readonly activityResult?: ActivityResult;
+  /** As estruturas dos erros, de onde vêm os dados que as bordas capturam. */
+  readonly declarations?: Declarations;
 }
 
-/** Blocos do canvas que têm chave, com os dados que cada um oferece. */
+/** Blocos do canvas que têm chave, com os dados que cada um oferece, e o que as bordas capturam. */
 export function offeredSteps(
   params: OfferedStepsParams,
 ): readonly OfferedStep[] {
-  const { graph, activityResult = NO_ACTIVITY_RESULT } = params;
+  const {
+    graph,
+    activityResult = NO_ACTIVITY_RESULT,
+    declarations = EMPTY_DECLARATIONS,
+  } = params;
   const keys = stepKeys(graph);
   const steps: OfferedStep[] = [];
   for (const node of graph.nodes) {
@@ -168,6 +255,7 @@ export function offeredSteps(
         data: offeredData({ node, activityResult }),
       });
     }
+    steps.push(...capturedSteps({ node, declarations }));
   }
   return steps;
 }

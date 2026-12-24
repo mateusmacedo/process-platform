@@ -15,6 +15,8 @@ import {
   CallableProcessesProvider,
   NO_CALLABLE_PROCESSES,
 } from './callable-processes';
+import { DeclarationsProvider } from './declarations-context';
+import { DefinitionsButton } from './definitions/definitions-button';
 import { EditorDialogs, useEditorDialogs } from './editor-dialogs';
 import { EditorDraftBar } from './editor-draft-bar';
 import { type EditorOpening, openEditor } from './editor-opening';
@@ -85,20 +87,28 @@ interface EditorSidebarProps {
   readonly editor: ProcessEditorState;
   readonly onFocusNode: (nodeId: string) => void;
   readonly onInsert: (kind: BlockKind) => void;
+  readonly onOpenDefinitions: () => void;
 }
 
-/** Coluna da esquerda: busca, biblioteca e, no processo principal, as raias. */
+/** Coluna da esquerda: busca, biblioteca e, no processo principal, as definições e as raias. */
 function EditorSidebar({
   editor,
   onFocusNode,
   onInsert,
+  onOpenDefinitions,
 }: Readonly<EditorSidebarProps>) {
   return (
     <div className="process-editor__palette">
       <ProcessSearch graph={editor.graph} onSelect={onFocusNode} />
       <BlockPalette onAdd={onInsert} />
       {editor.path.length === 0 ? (
-        <LanesEditor lanes={editor.lanes} commands={editor} />
+        <>
+          <DefinitionsButton
+            issues={editor.issues}
+            onOpen={onOpenDefinitions}
+          />
+          <LanesEditor lanes={editor.lanes} commands={editor} />
+        </>
       ) : null}
     </div>
   );
@@ -127,6 +137,7 @@ function EditorLayout({
   const editor = useProcessEditor({
     initial: opening.graph,
     lanes: opening.lanes,
+    declarations: opening.declarations,
     validator,
   });
   const draft = useDraft({
@@ -156,7 +167,10 @@ function EditorLayout({
   useEditorShortcuts({
     canvasRef,
     commands: editor,
-    scope: dialogs.formNode === undefined ? 'canvas' : 'history',
+    scope:
+      dialogs.formNode === undefined && !dialogs.definitionsOpen
+        ? 'canvas'
+        : 'history',
   });
 
   function insertAtCenter(kind: BlockKind) {
@@ -197,44 +211,47 @@ function EditorLayout({
           void fitView({ maxZoom: 1.2 });
         }}
       />
-      <div className="process-editor__body">
-        <EditorSidebar
-          editor={editor}
-          onFocusNode={focus.focusNode}
-          onInsert={insertAtCenter}
-        />
-        <div className="process-editor__stage">
-          <SubprocessBreadcrumb
-            crumbs={editor.crumbs}
-            onOpenLevel={editor.openLevel}
+      <DeclarationsProvider value={editor.declarations}>
+        <div className="process-editor__body">
+          <EditorSidebar
+            editor={editor}
+            onFocusNode={focus.focusNode}
+            onInsert={insertAtCenter}
+            onOpenDefinitions={dialogs.openDefinitions}
           />
-          {editor.refusal ? (
-            <CAlert
-              color="danger"
-              dismissible
-              onClose={editor.dismissRefusal}
-              className="py-2 small mb-2"
-            >
-              {editor.refusal}
-            </CAlert>
-          ) : null}
-          <div ref={canvasRef} className="process-editor__canvas">
-            <ProcessCanvas
-              editor={editor}
-              onRequestPick={dialogs.requestPick}
+          <div className="process-editor__stage">
+            <SubprocessBreadcrumb
+              crumbs={editor.crumbs}
+              onOpenLevel={editor.openLevel}
+            />
+            {editor.refusal ? (
+              <CAlert
+                color="danger"
+                dismissible
+                onClose={editor.dismissRefusal}
+                className="py-2 small mb-2"
+              >
+                {editor.refusal}
+              </CAlert>
+            ) : null}
+            <div ref={canvasRef} className="process-editor__canvas">
+              <ProcessCanvas
+                editor={editor}
+                onRequestPick={dialogs.requestPick}
+              />
+            </div>
+          </div>
+          <div className="process-editor__properties">
+            <PropertiesPanel
+              graph={graph}
+              lanes={editor.path.length === 0 ? editor.lanes : []}
+              issues={editor.issues}
+              commands={commands}
+              owner={editor.owner}
             />
           </div>
         </div>
-        <div className="process-editor__properties">
-          <PropertiesPanel
-            graph={graph}
-            lanes={editor.path.length === 0 ? editor.lanes : []}
-            issues={editor.issues}
-            commands={commands}
-            owner={editor.owner}
-          />
-        </div>
-      </div>
+      </DeclarationsProvider>
       <EditorDialogs editor={editor} dialogs={dialogs} canSave={canSave} />
     </div>
   );

@@ -30,5 +30,7 @@ export function panelCommandsMock(): PanelCommandsMock {
     requestInsertOnEdge: vi.fn(),
     focusIssue: vi.fn(),
     focusBlock: vi.fn(),
+    createId: vi.fn(() => 'novo'),
+    createErrorFor: vi.fn(),
   };
 }
