@@ -22,6 +22,7 @@ public record ResolutionInput(String deliveryId, String incidentId,
   public static final String SKIP = "skip";
   public static final String CONFIRM = "confirm";
   public static final String REASSIGN = "reassign";
+  public static final String FAIL = "fail";
 
   public static final String RUN_CLOSED = "run_closed";
   public static final String RUN_PAUSED = "run_paused";

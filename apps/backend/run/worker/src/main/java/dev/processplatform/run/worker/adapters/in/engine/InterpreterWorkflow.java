@@ -25,6 +25,7 @@ import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
 import dev.processplatform.process.graph.domain.model.RunEffect;
+import dev.processplatform.process.graph.domain.model.RunError;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 import dev.processplatform.process.graph.domain.model.RunLevel;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
@@ -173,6 +174,14 @@ import io.temporal.workflow.Workflow;
  * tarefa de pessoa.
  *
  * <p>
+ * NOTE: nas versões com eventos de erro, a falha definitiva da atividade
+ * lança o erro no interpretador antes do incidente, para a borda da etapa (ou,
+ * na filha, a mãe) o tratar; o erro sem captura vira o incidente
+ * {@code unhandled-error}, e a resolução {@code fail} registra o efeito
+ * incerto como falha. No histórico gravado antes do {@link #BPMN_ERRORS}, a
+ * falha abre o incidente na hora.
+ *
+ * <p>
  * INVARIANT: nada aqui lê o relógio do sistema, gera número aleatório ou faz
  * I/O fora das atividades; o replay de um histórico gravado tem de dar o
  * mesmo resultado. O vencimento de uma etapa usa o relógio do workflow
@@ -262,6 +271,12 @@ public class InterpreterWorkflow implements RunWorkflow {
   static final String DECISION_REJECTIONS = "decision-rejections";
   private static final int WITH_DECISION_REJECTIONS = 1;
 
+  // WHY: lançar o erro da falha no interpretador antes do incidente muda os
+  // comandos do workflow; o histórico gravado antes dele (sem o marcador)
+  // segue abrindo o incidente no replay.
+  static final String BPMN_ERRORS = "bpmn-errors";
+  private static final int WITH_BPMN_ERRORS = 1;
+
   private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);
   private final RunInterpreter interpreter = new RunInterpreter();
   private final Incidents openIncidents = new Incidents();
@@ -292,6 +307,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   private boolean cancelling;
   private String undoing;
   private String failure;
+  private RunView.ErrorView propagated;
 
   /** O que espera na fila do laço principal. */
   private sealed interface Pending {
@@ -605,18 +621,18 @@ public class InterpreterWorkflow implements RunWorkflow {
   public RunView view() {
     if (failure != null) {
       return new RunView(RunView.FAILED, false, null, null, failure, Map.of(),
-          List.of(), null);
+          List.of(), null, null);
     }
     if (state == null) {
       return new RunView(RunView.STARTING, paused, null, null, null, Map.of(),
-          List.of(), null);
+          List.of(), null, null);
     }
     boolean completed = state.status() == RunState.Status.COMPLETED;
     RunStep.Outcome outcome = state.outcome();
     return new RunView(completed ? RunView.COMPLETED : RunView.RUNNING,
         paused, outcome == null ? null : outcome.kind(),
         outcome == null ? null : outcome.label(), null, dataOf(state),
-        openSteps(), RunInterpreter.offeredBy(plan, state));
+        openSteps(), RunInterpreter.offeredBy(plan, state), propagated);
   }
 
   /** Os valores que cada etapa gravou, pela chave dela. */
@@ -641,6 +657,9 @@ public class InterpreterWorkflow implements RunWorkflow {
     } catch (RunDocuments.InvalidVersion invalid) {
       return fail(invalid.getMessage());
     }
+    if (isChild() && errorsOn()) {
+      plan = plan.asCalled();
+    }
     InterpreterResult first = input.resume() == null
         ? interpreter.start(plan)
         : interpreter.resume(plan, input.resume());
@@ -662,8 +681,22 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   private boolean childAwaitingStart() {
-    return state == null && failure == null
-        && Workflow.getInfo().getParentWorkflowId().isPresent();
+    return state == null && failure == null && isChild();
+  }
+
+  private static boolean isChild() {
+    return Workflow.getInfo().getParentWorkflowId().isPresent();
+  }
+
+  /**
+   * Se a execução lança os erros do processo; o marcador só é consultado nas
+   * semânticas que têm eventos de erro, para os demais históricos não o
+   * ganharem.
+   */
+  private boolean errorsOn() {
+    return plan.semantics().runsErrorEvents()
+        && Workflow.getVersion(BPMN_ERRORS, Workflow.DEFAULT_VERSION,
+            WITH_BPMN_ERRORS) >= WITH_BPMN_ERRORS;
   }
 
   private boolean fail(String reason) {
@@ -881,9 +914,10 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
-   * Na tarefa vencida: reabre a etapa como ativação nova (com o responsável
-   * escolhido, no {@code reassign}), segue sem os valores ou conclui com
-   * eles. A recusa do interpretador volta o incidente a aberto.
+   * Na etapa parada: reabre como ativação nova (com o responsável escolhido,
+   * no {@code reassign}), segue sem os valores, conclui com eles, confirma o
+   * erro sem captura ou registra o efeito incerto como falha. A recusa do
+   * interpretador volta o incidente a aberto.
    */
   private void resolveTask(String id, RunOpenStep step,
       ResolutionInput resolution) {
@@ -896,6 +930,12 @@ public class InterpreterWorkflow implements RunWorkflow {
       return;
     }
     InterpreterResult.Accepted accepted = (InterpreterResult.Accepted) result;
+    if (ResolutionInput.FAIL.equals(resolution.kind()) && !handled(accepted)) {
+      failWithoutCapture(id, step, resolution);
+      return;
+    }
+    boolean completesStep = ResolutionInput.CONFIRM.equals(resolution.kind())
+        && openIncidents.causeOf(id) != Incident.Cause.UNHANDLED_ERROR;
     if (ResolutionInput.RETRY.equals(resolution.kind())) {
       openIncidents.retried(id, reopenedToken(accepted));
     }
@@ -903,7 +943,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     if (ResolutionInput.REASSIGN.equals(resolution.kind())) {
       openIncidents.reassignByResolution(reopenedToken(accepted), resolution);
     }
-    if (ResolutionInput.CONFIRM.equals(resolution.kind())) {
+    if (completesStep) {
       remember(step.step());
     }
     state = accepted.state();
@@ -912,6 +952,22 @@ public class InterpreterWorkflow implements RunWorkflow {
         resolution.kind()));
     start.addAll(closedSteps(accepted, null));
     projectEffects(start, resolution.deliveryId(), accepted.effects());
+  }
+
+  /**
+   * O efeito incerto registrado como falha que nenhuma borda captura: o
+   * incidente incerto sai, e a etapa para no {@code activity-failed}.
+   */
+  private void failWithoutCapture(String id, RunOpenStep step,
+      ResolutionInput resolution) {
+    openIncidents.close(id);
+    String next = openIncidents.openOnStep(Incident.Cause.ACTIVITY_FAILED,
+        step);
+    project(List.of(
+        new EffectView.IncidentResolved(step.token(), id, resolution.kind()),
+        EffectViews.activityIncident(step, next, Incident.Cause.ACTIVITY_FAILED,
+            ActivityFailures.registeredAsFailure(), false)),
+        resolution.deliveryId());
   }
 
   /**
@@ -1308,6 +1364,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   private void projectEffects(List<EffectView> start, String cause,
       List<RunEffect> effects) {
+    keepPropagated(effects);
     if (!effects.isEmpty() && gating()) {
       gate.add(new Gated(List.copyOf(effects)));
       project(start, cause);
@@ -1340,6 +1397,15 @@ public class InterpreterWorkflow implements RunWorkflow {
       }
     }
     project(segment, segmentCause);
+  }
+
+  /** Guarda o erro que a filha sem captura entrega à mãe no resultado. */
+  private void keepPropagated(List<RunEffect> effects) {
+    for (RunEffect effect : effects) {
+      if (effect instanceof RunEffect.ErrorPropagated(var code, var name, var values)) {
+        propagated = new RunView.ErrorView(code, name, values);
+      }
+    }
   }
 
   /**
@@ -1467,24 +1533,54 @@ public class InterpreterWorkflow implements RunWorkflow {
     return switch (effect) {
       case RunEffect.StepOpened opened when open
           .containsKey(opened.token()) ->
-        List.of(dispatch(open.get(opened.token())));
+        dispatch(open.get(opened.token()));
       case RunEffect.DecisionTaken taken -> List.of(
           new EffectView.DecisionTaken(null, taken.step(),
               EffectViews.nameOr(taken.name(), taken.step()),
               exitIds(taken.exits())));
       case RunEffect.ProcessFinished(var outcome) -> List.of(
           new EffectView.Finished(outcome.kind(), outcome.label()));
+      case RunEffect.ErrorThrown thrown ->
+        List.of(EffectViews.errorThrown(thrown));
+      case RunEffect.ErrorCaught caught ->
+        List.of(EffectViews.errorCaught(caught));
+      case RunEffect.ErrorPropagated raised -> List.of(
+          new EffectView.ErrorPropagated(raised.errorCode(),
+              raised.errorName()));
+      case RunEffect.ErrorUnresolved unresolved when unresolved
+          .origin() != RunEffect.ErrorOrigin.ACTIVITY ->
+        unhandled(unresolved);
       default -> List.of();
     };
   }
 
-  private EffectView dispatch(RunOpenStep step) {
+  /**
+   * O erro que ninguém capturou para a ficha num incidente; a ficha que o
+   * mesmo passo já tirou, por uma borda interruptiva, não abre nada.
+   */
+  private List<EffectView> unhandled(RunEffect.ErrorUnresolved error) {
+    for (RunOpenStep failed : interpreter.openSteps(plan, state)) {
+      if (failed.token().equals(error.token())) {
+        String id = openIncidents.openOnStep(Incident.Cause.UNHANDLED_ERROR,
+            failed);
+        return List.of(EffectViews.unhandledErrorIncident(failed, id, error));
+      }
+    }
+    return List.of();
+  }
+
+  private List<EffectView> dispatch(RunOpenStep step) {
     if (step.waiting() == RunStep.Waiting.CHILD) {
-      return startChild(step);
+      return List.of(startChild(step));
     }
     if (runsActivity(step)) {
       return startActivity(step);
     }
+    return List.of(waitFor(step));
+  }
+
+  /** A etapa que passa a esperar o relógio, um sinal ou uma pessoa. */
+  private EffectView waitFor(RunOpenStep step) {
     Instant timerDue = timerDueAt(step);
     if (timerDue != null) {
       dispatched.put(step.token(), new Dispatched(step, timerDue, Wait.TIMER));
@@ -1580,7 +1676,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    * NOTE: a conexão é lida antes da projeção da etapa, porque o nome dela
    * vai para a linha do tempo, como a filha é gravada antes de começar.
    */
-  private EffectView startActivity(RunOpenStep step) {
+  private List<EffectView> startActivity(RunOpenStep step) {
     Node node = plan.stepAt(step.step()).orElseThrow().node();
     ActivityInput values = interpreter.activityInput(plan, state,
         step.step());
@@ -1600,19 +1696,27 @@ public class InterpreterWorkflow implements RunWorkflow {
             ? new ActivityDone(activation, reply.values(), reply.summary())
             : new ActivityStopped(activation, ActivityFailures.causeOf(error),
                 ActivityFailures.detailOf(error))));
-    return EffectViews.activityStarted(step,
+    return List.of(EffectViews.activityStarted(step,
         node.data().text(NodeField.ACTIVITY_TYPE),
         ActivityCatalog.titleOf(node),
         EffectViews.nameOr(connection.name(), connection.connectionId()),
-        calls.effectKey(activation, attempt));
+        calls.effectKey(activation, attempt)));
   }
 
   /**
    * A atividade que não sai do workflow para a etapa no incidente
-   * {@code activity-failed}, com o motivo, na ativação dela.
+   * {@code activity-failed}, com o motivo, na ativação dela; nas versões com
+   * eventos de erro, a falha entra na fila, para a borda a ver antes do
+   * incidente.
    */
-  private EffectView activityRefused(RunOpenStep step,
+  private List<EffectView> activityRefused(RunOpenStep step,
       Incident.Detail detail) {
+    if (errorsOn()) {
+      dispatched.put(step.token(), new Dispatched(step, null, Wait.ACTIVITY));
+      queue.add(new ActivityStopped(step.token(),
+          Incident.Cause.ACTIVITY_FAILED, detail));
+      return List.of();
+    }
     String id = openIncidents.openOnStep(Incident.Cause.ACTIVITY_FAILED,
         step);
     if (log.isWarnEnabled()) {
@@ -1620,31 +1724,33 @@ public class InterpreterWorkflow implements RunWorkflow {
           + " run={} ativação={} código={} motivo={}", input.runId(),
           step.token(), detail.code().orElse(null), detail.message());
     }
-    return EffectViews.activityIncident(step, id,
-        Incident.Cause.ACTIVITY_FAILED, detail);
+    return List.of(EffectViews.activityIncident(step, id,
+        Incident.Cause.ACTIVITY_FAILED, detail, false));
   }
 
   /**
    * A atividade concluiu: a etapa segue com os valores da saída, como o
    * resultado da atividade no interpretador, e entra no que a execução
-   * desfaz se for cancelada; a saída que o formulário do resultado recusa
-   * abre o incidente {@code activity-failed}. O fim da atividade cuja etapa
-   * já saiu por outro caminho não muda nada.
+   * desfaz se for cancelada; a saída que o formulário do resultado recusa é
+   * uma falha da atividade. O fim da atividade cuja etapa já saiu por outro
+   * caminho não muda nada.
    */
   private void activityDone(String activation, Map<String, Object> output,
       String summary) {
-    RunOpenStep step = activityStep(activation);
-    if (step == null) {
+    Dispatched sent = runningActivity(activation);
+    if (sent == null) {
       return;
     }
+    RunOpenStep step = sent.step();
     String cause = input.runId() + ACTIVITY_ENDED + activation;
     InterpreterResult result = interpreter.apply(plan, state,
         new RunEvent.ActivityResult(step.step(), step.token(), output));
     if (result instanceof InterpreterResult.Refused(var refused)) {
-      openActivityIncident(step, Incident.Cause.ACTIVITY_FAILED,
-          ActivityFailures.invalidOutput(refused.message()), cause);
+      activityStopped(activation, Incident.Cause.ACTIVITY_FAILED,
+          ActivityFailures.invalidOutput(refused.message()));
       return;
     }
+    dispatched.remove(activation);
     remember(step.step());
     InterpreterResult.Accepted accepted = (InterpreterResult.Accepted) result;
     state = accepted.state();
@@ -1656,45 +1762,80 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
-   * A atividade parou: a etapa para num incidente na mesma ativação, com a
-   * origem e o motivo do worker (ADR 0044); a ficha fica no interpretador
+   * A atividade parou: a falha definitiva vira erro do processo quando há
+   * quem o trate; senão a etapa para num incidente na mesma ativação, com a
+   * origem e o motivo do worker (ADR 0044), e a ficha fica no interpretador
    * até a resolução.
    */
   private void activityStopped(String activation, Incident.Cause cause,
       Incident.Detail detail) {
-    RunOpenStep step = activityStep(activation);
-    if (step == null) {
+    Dispatched sent = runningActivity(activation);
+    if (sent == null) {
       return;
     }
+    String ended = input.runId() + ACTIVITY_ENDED + activation;
+    if (cause == Incident.Cause.ACTIVITY_FAILED
+        && thrownToProcess(sent.step(), detail, ended)) {
+      return;
+    }
+    dispatched.remove(activation);
     if (log.isWarnEnabled()) {
       log.warn("Atividade parou num incidente run={} ativação={} origem={}"
           + " código={} motivo={}", input.runId(), activation, cause.value(),
           detail.code().orElse(null), detail.message());
     }
-    openActivityIncident(step, cause, detail,
-        input.runId() + ACTIVITY_ENDED + activation);
+    openActivityIncident(sent.step(), cause, detail, ended);
   }
 
   /**
-   * Tira da espera a etapa da atividade que terminou; {@code null} quando a
-   * etapa já saiu por outro caminho, e o fim não muda nada.
+   * A espera da atividade que terminou; {@code null} quando a etapa já saiu
+   * por outro caminho, e o fim não muda nada.
    */
-  private RunOpenStep activityStep(String activation) {
+  private Dispatched runningActivity(String activation) {
     Dispatched sent = dispatched.get(activation);
     if (sent == null || sent.kind() != Wait.ACTIVITY) {
       log.info("Atividade encerrada depois de a etapa sair; nada muda run={}"
           + " ativação={}", input.runId(), activation);
       return null;
     }
-    dispatched.remove(activation);
-    return sent.step();
+    return sent;
+  }
+
+  /**
+   * Lança no interpretador o erro da falha definitiva. Devolve {@code false},
+   * sem mudar nada, quando a versão não tem eventos de erro ou nenhuma borda
+   * (nem a mãe) o trata: aí a falha abre o incidente.
+   */
+  private boolean thrownToProcess(RunOpenStep step, Incident.Detail detail,
+      String cause) {
+    if (!errorsOn()) {
+      return false;
+    }
+    InterpreterResult result = interpreter.apply(plan, state,
+        new RunEvent.ActivityFailed(step.step(), step.token(),
+            ActivityFailures.errorCodeOf(detail),
+            ActivityFailures.errorValues(detail)));
+    if (result instanceof InterpreterResult.Accepted accepted
+        && handled(accepted)) {
+      advance(accepted, cause, null);
+      reportPauseAtSafePoint();
+      return true;
+    }
+    return false;
+  }
+
+  private static boolean handled(InterpreterResult.Accepted accepted) {
+    return accepted.effects().stream()
+        .noneMatch(RunEffect.ErrorUnresolved.class::isInstance);
   }
 
   private void openActivityIncident(RunOpenStep step, Incident.Cause cause,
       Incident.Detail detail, String projectionCause) {
-    String id = openIncidents.openOnStep(cause, step);
-    project(List.of(EffectViews.activityIncident(step, id, cause, detail)),
-        projectionCause);
+    boolean acceptsFailure = cause == Incident.Cause.UNCERTAIN_EFFECT
+        && errorsOn();
+    String id = openIncidents.openOnStep(cause, step, acceptsFailure);
+    project(List.of(EffectViews.activityIncident(step, id, cause, detail,
+        acceptsFailure)), projectionCause);
     reportPauseAtSafePoint();
   }
 
@@ -1742,7 +1883,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       RunOpenStep step = child.step();
       InterpreterResult.Accepted accepted = (InterpreterResult.Accepted) interpreter
           .apply(plan, state, new RunEvent.ChildFinished(step.step(),
-              step.token(), ended.view().offered()));
+              step.token(), ended.view().offered(), errorOf(ended.view())));
       state = accepted.state();
       List<EffectView> start = new ArrayList<>();
       start.add(closed);
@@ -1752,6 +1893,14 @@ public class InterpreterWorkflow implements RunWorkflow {
       openChildIncident(child, closed, cause);
     }
     reportPauseAtSafePoint();
+  }
+
+  /** O erro sem captura que a filha entrega, ou {@code null}. */
+  private static RunError errorOf(RunView view) {
+    RunView.ErrorView error = view.error();
+    return error == null
+        ? null
+        : new RunError(error.code(), error.name(), error.values());
   }
 
   /** O incidente da filha que falhou ou foi cancelada (ADR 0043). */
@@ -2003,13 +2152,15 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * Por que as etapas saíram sem decisão: uma exceção interruptiva acionada no
-   * passo (a da etapa ou o prazo de uma exceção vencido) as interrompeu; sem
-   * ela, o caminho delas terminou.
+   * passo (a da etapa ou o prazo de uma exceção vencido) ou um erro capturado,
+   * ou entregue à mãe, as interrompeu; sem isso, o caminho delas terminou.
    */
   static String withdrawalOf(List<RunEffect> effects) {
     for (RunEffect effect : effects) {
-      if (effect instanceof RunEffect.ExceptionRaised raised
-          && raised.interrupting()) {
+      boolean raised = effect instanceof RunEffect.ExceptionRaised found
+          && found.interrupting();
+      if (raised || effect instanceof RunEffect.ErrorCaught
+          || effect instanceof RunEffect.ErrorPropagated) {
         return INTERRUPTED;
       }
     }

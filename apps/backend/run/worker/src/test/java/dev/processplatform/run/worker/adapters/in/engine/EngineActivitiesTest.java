@@ -560,6 +560,28 @@ class EngineActivitiesTest {
   }
 
   @Test
+  void projectsTheErrorsAndTheUncertainEffectThatAcceptsTheFailure() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(
+            new EffectView.ErrorThrown("reg", "Registrar", "NO_STOCK",
+                "Sem estoque", "activity"),
+            new EffectView.ErrorCaught("reg", "Registrar", "x", "Sem estoque",
+                "NO_STOCK"),
+            new EffectView.ErrorPropagated(null, "Falha"),
+            new EffectView.IncidentOpened("token-3", "incident-1", "send",
+                "Avisar", "uncertain-effect", null, form(),
+                new EffectView.DetailView(null, "Sem resposta."), true)),
+        "evt-1", "corr-1", null));
+
+    assertEquals(List.of("run.error-thrown.v1", "run.error-caught.v1",
+        "run.error-propagated.v1", "run.incident-opened.v1"),
+        runs.facts().stream().map(RunFact::type).toList());
+    assertTrue(runs.get(WORKSPACE, RUN).incidents().get(0).acceptsFailure());
+  }
+
+  @Test
   void recordsTheResolutionThatTheWorkflowRefusedSignedByTheSystem() {
     started();
 
