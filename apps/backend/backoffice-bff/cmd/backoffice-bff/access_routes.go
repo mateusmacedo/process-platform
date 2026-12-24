@@ -3,7 +3,8 @@ package main
 import "apps/backend/backoffice-bff/internal/core"
 
 // NOTE: o painel chama o access pela própria origem, em /access/<caminho do
-// access>.
+// access>. As rotas do diretório escrevem {workspaceId}, o nome que a linha do
+// pedido procura; as anteriores a ele ficam com {id}.
 var accessRoutePatterns = []string{
 	"GET /access/me",
 	"GET /access/permissions",
@@ -25,6 +26,10 @@ var accessRoutePatterns = []string{
 	"PUT /access/workspaces/{id}/members/{personId}",
 	"DELETE /access/workspaces/{id}/members/{personId}",
 	"POST /access/workspaces/{id}/invitations",
+	"POST /access/workspaces/{workspaceId}/groups",
+	"PUT /access/workspaces/{workspaceId}/groups/{groupId}",
+	"DELETE /access/workspaces/{workspaceId}/groups/{groupId}",
+	"PUT /access/workspaces/{workspaceId}/members/{personId}/attributes",
 }
 
 const accessPrefix = "/access"
@@ -33,9 +38,10 @@ const accessPrefix = "/access"
 // ocupe a memória da função.
 const accessMaxRequestBytes = 64 << 10
 
-// WHY: a resposta vem de outro serviço; o teto impede que um corpo fora do
-// esperado ocupe a memória da função.
-const accessMaxReplyBytes = 1 << 20
+// WHY: o espaço volta com os membros, os atributos e o diretório inteiro numa
+// resposta só. O teto fica abaixo dos 6 MB que a Lambda devolve numa invocação
+// síncrona; acima disso a resposta falharia na Lambda de qualquer jeito.
+const accessMaxReplyBytes = 5 << 20
 
 func accessRelay(sessions *core.Sessions, sessionCookies cookies, client relayer) relayRoutes {
 	return relayRoutes{

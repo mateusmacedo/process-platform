@@ -222,7 +222,7 @@ func TestTaskRoutesLevamAChaveAoAssumirDevolverReatribuirEPriorizar(t *testing.T
 	cases := []struct{ method, path, body string }{
 		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/claims", ""},
 		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/claims/current", ""},
-		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/assignments", `{"kind":"role","id":"r-1"}`},
+		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/assignments", `{"candidates":[{"kind":"role","id":"r-1"}]}`},
 		{http.MethodPut, "/panel-api/v1/workspaces/ws-1/tasks/run-1.act-1/priority", `{"priority":0}`},
 	}
 	for _, test := range cases {

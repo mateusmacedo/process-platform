@@ -13,6 +13,7 @@
           "runtime": "go version"
         },
         "{projectRoot}/openapi/openapi.yaml",
+        "{workspaceRoot}/apps/backend/access/openapi/openapi.yaml",
         "{workspaceRoot}/apps/backend/board/openapi/openapi.yaml",
         "{workspaceRoot}/apps/backend/process/openapi/openapi.yaml",
         "{workspaceRoot}/apps/backend/run/openapi/openapi.yaml",
