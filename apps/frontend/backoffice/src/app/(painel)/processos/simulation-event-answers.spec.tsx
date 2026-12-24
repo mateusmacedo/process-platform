@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import { SAMPLE_DECLARATIONS } from './model/declarations-test-kit';
+import {
+  EVENT_DECLARATIONS,
+  SAMPLE_DECLARATIONS,
+} from './model/declarations-test-kit';
 import { SimulationStep } from './simulation-step';
 import { openStep } from './simulation-test-kit';
 
@@ -104,5 +107,85 @@ describe('SimulationStep: erro sem captura', () => {
       token: 't1',
       note: 'ok',
     });
+  });
+});
+
+describe('SimulationStep: escalação do processo chamado', () => {
+  function renderSubprocess() {
+    const onAct = vi.fn();
+    render(
+      <SimulationStep
+        open={openStep({ kind: 'subprocess', resolution: null })}
+        busy={false}
+        onAct={onAct}
+        declarations={EVENT_DECLARATIONS}
+      />,
+    );
+    return onAct;
+  }
+
+  it('manda o código e a carga da escalação', () => {
+    const onAct = renderSubprocess();
+
+    type('Código da escalação', 'ATRASO');
+    type('Motivo (obrigatório)', 'fila');
+    fireEvent.click(screen.getByRole('button', { name: 'Informar escalação' }));
+
+    expect(onAct).toHaveBeenCalledWith({
+      type: 'child-escalated',
+      step: 'a',
+      token: 't1',
+      code: 'ATRASO',
+      values: { motivo: 'fila', urgente: false },
+    });
+  });
+});
+
+describe('SimulationStep: sinal recebido', () => {
+  function renderListening(listened: readonly (string | null)[]) {
+    const onAct = vi.fn();
+    render(
+      <SimulationStep
+        open={openStep({ resolution: null })}
+        busy={false}
+        onAct={onAct}
+        declarations={EVENT_DECLARATIONS}
+        listened={listened}
+      />,
+    );
+    return onAct;
+  }
+
+  const offered = () =>
+    [...document.querySelectorAll('datalist option')].map((option) =>
+      option.getAttribute('value'),
+    );
+
+  it('já vem com o único sinal escutado', () => {
+    const onAct = renderListening(['aviso']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Informar sinal' }));
+
+    expect(onAct).toHaveBeenCalledWith({
+      type: 'signal-received',
+      step: 'a',
+      token: 't1',
+      signal: 'aviso',
+    });
+  });
+
+  it('oferece os declarados quando a etapa escuta qualquer sinal', () => {
+    renderListening(['aviso', null]);
+
+    expect(offered()).toEqual(['aviso', 'pedido-pago']);
+    expect(
+      (screen.getByLabelText('Nome do sinal') as HTMLInputElement).value,
+    ).toBe('');
+  });
+
+  it('não oferece o sinal à etapa que não escuta', () => {
+    renderListening([]);
+
+    expect(screen.queryByText('Sinal recebido')).toBeNull();
   });
 });

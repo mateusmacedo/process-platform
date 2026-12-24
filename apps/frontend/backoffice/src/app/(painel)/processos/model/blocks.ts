@@ -11,6 +11,7 @@ export type BlockKind =
   | 'for-each'
   | 'send-message'
   | 'wait-event'
+  | 'throw-event'
   | 'timer'
   | 'decision'
   | 'merge'

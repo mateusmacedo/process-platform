@@ -6,11 +6,14 @@ import {
   type Declarations,
   type DocumentationEntry,
   type ErrorDeclaration,
+  type EscalationDeclaration,
   type EventDefinition,
+  type EventDefinitionType,
   type ItemDefinition,
   type ItemKind,
   type ItemStructure,
   type SchemaProperty,
+  type SignalDeclaration,
   TYPE_LANGUAGE,
 } from './declarations';
 
@@ -215,7 +218,14 @@ function readItem(value: unknown, tally: Tally): ItemDefinition | null {
   });
 }
 
-function readError(value: unknown, tally: Tally): ErrorDeclaration | null {
+interface DeclarationParams {
+  readonly value: unknown;
+  readonly tally: Tally;
+  /** O nome do membro do código, ausente no sinal. */
+  readonly codeMember?: 'errorCode' | 'escalationCode';
+}
+
+function readDeclared({ value, tally, codeMember }: DeclarationParams) {
   if (!isRecord(value) || !isText(value.name)) {
     return null;
   }
@@ -224,15 +234,14 @@ function readError(value: unknown, tally: Tally): ErrorDeclaration | null {
     return null;
   }
   const record = value;
+  const code =
+    codeMember === undefined
+      ? undefined
+      : optional({ record, member: codeMember, isValid: isText, tally });
   return compact({
     ...base,
     name: value.name,
-    errorCode: optional({
-      record,
-      member: 'errorCode',
-      isValid: isText,
-      tally,
-    }),
+    ...(codeMember === undefined ? {} : { [codeMember]: code }),
     structureRef: optional({
       record,
       member: 'structureRef',
@@ -242,28 +251,43 @@ function readError(value: unknown, tally: Tally): ErrorDeclaration | null {
   });
 }
 
+function readError(value: unknown, tally: Tally): ErrorDeclaration | null {
+  return readDeclared({ value, tally, codeMember: 'errorCode' });
+}
+
+function readEscalation(
+  value: unknown,
+  tally: Tally,
+): EscalationDeclaration | null {
+  return readDeclared({ value, tally, codeMember: 'escalationCode' });
+}
+
+function readSignal(value: unknown, tally: Tally): SignalDeclaration | null {
+  return readDeclared({ value, tally });
+}
+
+function isDefinitionType(value: unknown): value is EventDefinitionType {
+  return value === 'error' || value === 'escalation' || value === 'signal';
+}
+
 /** Uma definição de evento; o tipo que o motor não executa não se lê. */
 export function readDefinition(
   value: unknown,
   tally: Tally,
 ): EventDefinition | null {
-  if (!isRecord(value) || value.type !== 'error') {
+  if (!isRecord(value) || !isDefinitionType(value.type)) {
     return null;
   }
   const base = readBase(value, tally);
   if (base === null) {
     return null;
   }
+  const member = `${value.type}Ref` as const;
   return compact({
     ...base,
-    type: 'error' as const,
-    errorRef: optional({
-      record: value,
-      member: 'errorRef',
-      isValid: isText,
-      tally,
-    }),
-  });
+    type: value.type,
+    [member]: optional({ record: value, member, isValid: isText, tally }),
+  }) as EventDefinition;
 }
 
 /** O que dá para ler dos campos de definição de um bloco e se algo saiu. */
@@ -355,6 +379,12 @@ export function readDeclarations(
       tally,
     }),
     errors: readList({ value: value.errors, read: readError, tally }),
+    escalations: readList({
+      value: value.escalations,
+      read: readEscalation,
+      tally,
+    }),
+    signals: readList({ value: value.signals, read: readSignal, tally }),
     eventDefinitions: readList({
       value: value.eventDefinitions,
       read: readDefinition,

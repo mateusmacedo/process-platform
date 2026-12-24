@@ -2,6 +2,7 @@ import { ReactFlowProvider } from '@xyflow/react';
 import { useMemo } from 'react';
 import type {
   SimulationAnswer,
+  SimulationEffect,
   SimulationResult,
 } from '@/shared/api/process-simulation-contract';
 import type { Declarations } from './model/declarations';
@@ -29,6 +30,26 @@ interface ExpiryParams {
 function expiresByExit({ steps, step }: ExpiryParams): boolean {
   const policy = steps.find((item) => item.stepRef === step)?.onExpiry;
   return policy === undefined || policy === 'expired-path';
+}
+
+/** Os sinais que cada ficha escuta, pelo que a trilha abriu e ainda não fechou. */
+function listenedSignals(
+  trail: readonly SimulationEffect[],
+): ReadonlyMap<string, readonly (string | null)[]> {
+  const listening = new Map<string, (string | null)[]>();
+  for (const effect of trail) {
+    if (effect.type === 'subscription-opened') {
+      const names = listening.get(effect.token) ?? [];
+      listening.set(effect.token, [...names, effect.signalName]);
+    } else if (effect.type === 'subscription-closed') {
+      const names = listening.get(effect.token) ?? [];
+      listening.set(
+        effect.token,
+        names.filter((name) => name !== effect.signalName),
+      );
+    }
+  }
+  return listening;
 }
 
 export interface SimulationRunProps {
@@ -59,6 +80,10 @@ export function SimulationRun({
     [steps, result],
   );
   const open = result.open.filter((step) => step.state !== 'scope');
+  const listening = useMemo(
+    () => listenedSignals(result.trail),
+    [result.trail],
+  );
   const problems = result.issues.filter((issue) => issue.answer === null);
   return (
     <div className="process-simulation">
@@ -91,6 +116,7 @@ export function SimulationRun({
                 onAct={onAct}
                 expiresByExit={expiresByExit({ steps, step: step.step })}
                 declarations={declarations}
+                listened={listening.get(step.token)}
               />
             ))}
           </ul>

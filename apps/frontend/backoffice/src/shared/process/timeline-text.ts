@@ -10,6 +10,14 @@ import {
   errorThrownText,
 } from './error-timeline-text';
 import {
+  escalationCaughtText,
+  escalationPropagatedText,
+  escalationThrownText,
+  escalationUnresolvedText,
+  signalCaughtText,
+  signalThrownText,
+} from './event-timeline-text';
+import {
   INCIDENT_CAUSE_SHORT,
   RESOLUTION_ASKED_TEXT,
   RESOLUTION_DONE_TEXT,
@@ -279,6 +287,12 @@ const TEXTS: Readonly<Record<string, EntryText>> = {
   'run.error-thrown.v1': errorThrownText,
   'run.error-caught.v1': errorCaughtText,
   'run.error-propagated.v1': errorPropagatedText,
+  'run.escalation-thrown.v1': escalationThrownText,
+  'run.escalation-caught.v1': escalationCaughtText,
+  'run.escalation-unresolved.v1': escalationUnresolvedText,
+  'run.escalation-propagated.v1': escalationPropagatedText,
+  'run.signal-thrown.v1': signalThrownText,
+  'run.signal-caught.v1': signalCaughtText,
 };
 
 /** O fato da linha do tempo da execução em uma frase para a tela; tipo desconhecido vira o próprio nome. */

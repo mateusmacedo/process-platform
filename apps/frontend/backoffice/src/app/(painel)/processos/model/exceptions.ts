@@ -3,15 +3,15 @@ import type { BlockData, GraphNode } from './blocks';
 import {
   type Declarations,
   EMPTY_DECLARATIONS,
-  errorNames,
   hasEventDefinitions,
 } from './declarations';
+import { definitionsSummary } from './event-types';
 import { formatDuration } from './fields';
 import { EXCEPTION_LABEL } from './ports';
 
 export interface ExceptionTextParams {
   readonly data: BlockData;
-  /** De onde vêm os nomes dos erros capturados. */
+  /** De onde vêm os nomes do que a borda captura. */
   readonly declarations?: Declarations;
 }
 
@@ -22,7 +22,7 @@ export function exceptionTriggerText({
 }: ExceptionTextParams): string {
   const trigger = data.exceptionTrigger ?? 'error';
   if (trigger === 'error' && hasEventDefinitions(data)) {
-    return `Erro: ${errorNames(data, declarations)}`;
+    return definitionsSummary(data, declarations);
   }
   const text = EXCEPTION_LABEL[trigger];
   if (trigger === 'timeout' && data.timeout) {

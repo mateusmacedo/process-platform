@@ -1,14 +1,9 @@
 import {
-  definitionErrorName,
   definitionsOf,
   EMPTY_DECLARATIONS,
-  errorNames,
-  errorOf,
   hasEventDefinitions,
   isEmptyDeclarations,
   propertiesOf,
-  reusableDefinitionLabel,
-  structureOf,
   withProperties,
 } from './declarations';
 import { ORDER_ITEM, SAMPLE_DECLARATIONS } from './declarations-test-kit';
@@ -85,59 +80,11 @@ describe('definições do evento', () => {
       'r-1',
     ]);
     expect(definitionsOf({}, SAMPLE_DECLARATIONS)).toEqual([]);
-    expect(errorNames(carrier, SAMPLE_DECLARATIONS)).toBe(
-      'qualquer erro, Pedido inválido',
-    );
   });
 
   it('diz quando o bloco tem definição', () => {
     expect(hasEventDefinitions({})).toBe(false);
     expect(hasEventDefinitions({ eventDefinitionRefs: ['r-1'] })).toBe(true);
     expect(hasEventDefinitions(carrier)).toBe(true);
-  });
-
-  it('acha o erro e a estrutura da definição', () => {
-    const [shared] = SAMPLE_DECLARATIONS.eventDefinitions;
-
-    expect(errorOf(shared, SAMPLE_DECLARATIONS)?.id).toBe('e-pedido');
-    expect(structureOf(shared, SAMPLE_DECLARATIONS)).toBe(ORDER_ITEM);
-    expect(
-      structureOf({ id: 'd', type: 'error' }, SAMPLE_DECLARATIONS),
-    ).toBeUndefined();
-  });
-
-  it('nomeia o erro que falta e o sem nome', () => {
-    const declarations = {
-      ...SAMPLE_DECLARATIONS,
-      errors: [{ id: 'e-vazio', name: '  ' }],
-    };
-
-    expect(
-      definitionErrorName(
-        { id: 'd', type: 'error', errorRef: 'e-vazio' },
-        declarations,
-      ),
-    ).toBe('erro sem nome');
-    expect(
-      definitionErrorName(
-        { id: 'd', type: 'error', errorRef: 'sumiu' },
-        declarations,
-      ),
-    ).toBe('erro que não existe');
-  });
-
-  it('rotula a definição reutilizável pela posição e pelo erro', () => {
-    expect(
-      reusableDefinitionLabel({
-        declarations: SAMPLE_DECLARATIONS,
-        definitionId: 'r-1',
-      }),
-    ).toBe('Definição reutilizável 1: Pedido inválido');
-    expect(
-      reusableDefinitionLabel({
-        declarations: SAMPLE_DECLARATIONS,
-        definitionId: 'r-9',
-      }),
-    ).toBe('Definição que não existe');
   });
 });

@@ -361,3 +361,33 @@ describe('EventField: exceção', () => {
     expect(update).toHaveBeenCalledWith({ interrupting: false });
   });
 });
+
+describe('EventField: interrupção por tipo de evento', () => {
+  const checkbox = () =>
+    screen.getByLabelText(
+      'Interrompe a atividade (sem marcar, abre um caminho a mais)',
+    ) as HTMLInputElement;
+  const boundary = (type: 'error' | 'escalation' | 'signal') =>
+    renderField({
+      field: 'interrupting',
+      type: 'exception',
+      data: { label: 'Borda', eventDefinitions: [{ id: 'd', type }] },
+    });
+
+  it('trava a borda de erro, que sempre interrompe', () => {
+    boundary('error');
+
+    expect(checkbox().disabled).toBe(true);
+  });
+
+  it.each(['escalation', 'signal'] as const)(
+    'deixa a borda de %s sem interromper',
+    (type) => {
+      const update = boundary(type);
+
+      fireEvent.click(checkbox());
+
+      expect(update).toHaveBeenCalledWith({ interrupting: false });
+    },
+  );
+});

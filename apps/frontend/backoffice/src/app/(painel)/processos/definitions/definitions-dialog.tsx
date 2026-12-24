@@ -14,19 +14,27 @@ import {
 import { useId, useState } from 'react';
 
 import { HistoryActions } from '../editor-toolbar';
+import type { EventDefinitionType } from '../model/declarations';
+import { DECLARATION_TEXTS } from './declaration-texts';
+import { DeclarationsTab } from './declarations-tab';
 import type { DefinitionsTabProps } from './definitions-types';
-import { ErrorsTab } from './errors-tab';
 import { ItemsTab } from './items-tab';
 
 const ITEMS_TAB = 'items';
-const ERRORS_TAB = 'errors';
+
+/** A ordem das abas é a do desenho: sinais, erros e escalações. */
+const DECLARATION_TABS: readonly EventDefinitionType[] = [
+  'signal',
+  'error',
+  'escalation',
+];
 
 export interface DefinitionsDialogProps extends DefinitionsTabProps {
   readonly onClose: () => void;
 }
 
 /**
- * As definições do processo principal: itens de dados, erros e definições de evento reutilizáveis. Cada mudança vai
+ * As definições do processo principal: itens de dados, sinais, erros, escalações e definições de evento reutilizáveis. Cada mudança vai
  * direto para o rascunho aberto no editor e entra no desfazer dele.
  */
 export function DefinitionsDialog({
@@ -65,15 +73,23 @@ export function DefinitionsDialog({
         <CTabs activeItemKey={tab} onChange={(key) => setTab(String(key))}>
           <CTabList variant="underline">
             <CTab itemKey={ITEMS_TAB}>Itens de dados</CTab>
-            <CTab itemKey={ERRORS_TAB}>Erros</CTab>
+            {DECLARATION_TABS.map((type) => (
+              <CTab key={type} itemKey={type}>
+                {DECLARATION_TEXTS[type].tabLabel}
+              </CTab>
+            ))}
           </CTabList>
           <CTabContent>
             <CTabPanel className="pt-3" itemKey={ITEMS_TAB}>
               {tab === ITEMS_TAB ? <ItemsTab {...props} /> : null}
             </CTabPanel>
-            <CTabPanel className="pt-3" itemKey={ERRORS_TAB}>
-              {tab === ERRORS_TAB ? <ErrorsTab {...props} /> : null}
-            </CTabPanel>
+            {DECLARATION_TABS.map((type) => (
+              <CTabPanel key={type} className="pt-3" itemKey={type}>
+                {tab === type ? (
+                  <DeclarationsTab {...props} type={type} />
+                ) : null}
+              </CTabPanel>
+            ))}
           </CTabContent>
         </CTabs>
       </CModalBody>

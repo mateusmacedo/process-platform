@@ -35,11 +35,11 @@ function itemOf(label: string) {
 }
 
 describe('BlockPalette', () => {
-  it('lista os vinte blocos e insere pelo botão', () => {
+  it('lista os vinte e um blocos e insere pelo botão', () => {
     const onAdd = vi.fn();
     render(<BlockPalette onAdd={onAdd} />);
 
-    expect(screen.getAllByRole('listitem')).toHaveLength(20);
+    expect(screen.getAllByRole('listitem')).toHaveLength(21);
     expect(screen.getByRole('button', { name: 'Inserir Laço' })).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Inserir Decisão exclusiva' }),

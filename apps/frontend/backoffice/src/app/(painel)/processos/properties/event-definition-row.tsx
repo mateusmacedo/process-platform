@@ -3,24 +3,37 @@ import CIcon from '@coreui/icons-react';
 import { CButton, CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
 
-import {
-  type ErrorDeclaration,
-  type EventDefinition,
-  reusableDefinitionLabel,
+import type {
+  EventDeclaration,
+  EventDefinition,
+  EventDefinitionType,
 } from '../model/declarations';
 import {
-  chooseError,
+  chooseDeclaration,
   moveDefinition,
   removeDefinition,
 } from '../model/event-data';
+import {
+  declarationCode,
+  declaredOfType,
+  definitionRef,
+  EVENT_TYPE_SPECS,
+  reusableDefinitionLabel,
+} from '../model/event-types';
 import { applyDefinitionStep, applyStep, type EventBlock } from './event-block';
 import { CaptureKey, ThrownPayload } from './event-payload-fields';
 import { itemIssue } from './expression-input';
-import { NewErrorForm } from './new-error-form';
+import { NewDeclarationForm } from './new-declaration-form';
 
-function errorLabel(error: ErrorDeclaration): string {
-  const name = error.name || 'Erro sem nome';
-  return error.errorCode ? `${name} (${error.errorCode})` : name;
+interface OptionLabelParams {
+  readonly declaration: EventDeclaration;
+  readonly type: EventDefinitionType;
+}
+
+function optionLabel({ declaration, type }: OptionLabelParams): string {
+  const name = declaration.name || EVENT_TYPE_SPECS[type].unnamedOption;
+  const code = declarationCode(declaration, type);
+  return code ? `${name} (${code})` : name;
 }
 
 interface DefinitionChoiceProps {
@@ -29,7 +42,7 @@ interface DefinitionChoiceProps {
   readonly label: string;
 }
 
-/** O erro da definição contida no bloco, com o atalho para criar um erro novo. */
+/** A declaração da definição contida no bloco, com o atalho para criar uma nova. */
 function DefinitionChoice({
   block,
   definition,
@@ -39,15 +52,17 @@ function DefinitionChoice({
   const noteId = useId();
   const [creating, setCreating] = useState(false);
   const { node, declarations, role, issues, commands } = block;
-  const value = definition.errorRef ?? '';
-  const stray =
-    value !== '' && declarations.errors.every((error) => error.id !== value);
+  const { type } = definition;
+  const spec = EVENT_TYPE_SPECS[type];
+  const declared = declaredOfType(declarations, type);
+  const value = definitionRef(definition) ?? '';
+  const stray = value !== '' && declared.every((item) => item.id !== value);
   const issue = itemIssue({
     issues,
     codes: [
-      'unknown-error',
-      'missing-error-reference',
-      'missing-error-code',
+      `unknown-${type}`,
+      `missing-${type}-reference`,
+      `missing-${type}-code`,
       'event-definition-not-allowed',
     ],
     nodeId: node.id,
@@ -66,24 +81,24 @@ function DefinitionChoice({
         onChange={(event) =>
           applyDefinitionStep(
             block,
-            chooseError({
+            chooseDeclaration({
               data: node.data,
               declarations,
               definitionId: definition.id,
-              errorRef: event.target.value || undefined,
+              ref: event.target.value || undefined,
             }),
           )
         }
       >
         <option value="">
-          {role === 'catch' ? 'Qualquer erro' : 'Escolha o erro'}
+          {role === 'catch' ? spec.anyOption : spec.chooseOption}
         </option>
-        {declarations.errors.map((error) => (
-          <option key={error.id} value={error.id}>
-            {errorLabel(error)}
+        {declared.map((declaration) => (
+          <option key={declaration.id} value={declaration.id}>
+            {optionLabel({ declaration, type })}
           </option>
         ))}
-        {stray ? <option value={value}>Erro que não existe</option> : null}
+        {stray ? <option value={value}>{spec.missingOption}</option> : null}
       </CFormSelect>
       {issue ? (
         <div id={noteId} className="invalid-feedback d-block">
@@ -91,15 +106,17 @@ function DefinitionChoice({
         </div>
       ) : null}
       {creating ? (
-        <NewErrorForm
+        <NewDeclarationForm
+          type={type}
           codeRequired={role === 'throw'}
           onCancel={() => setCreating(false)}
-          onCreate={({ name, errorCode }) => {
-            commands.createErrorFor({
+          onCreate={({ name, code }) => {
+            commands.createDeclarationFor({
               nodeId: node.id,
               definitionId: definition.id,
+              type,
               name,
-              errorCode,
+              code,
             });
             setCreating(false);
           }}
@@ -111,7 +128,7 @@ function DefinitionChoice({
           className="p-0"
           onClick={() => setCreating(true)}
         >
-          Novo erro
+          {spec.createButton}
         </CButton>
       )}
     </>
@@ -128,7 +145,7 @@ export interface EventDefinitionRowProps {
   readonly reusable: boolean;
 }
 
-/** Uma definição de erro do evento: o erro, os dados dela, a ordem e a remoção. */
+/** Uma definição do evento: a declaração dela, os dados, a ordem e a remoção. */
 export function EventDefinitionRow({
   block,
   definition,
@@ -137,7 +154,8 @@ export function EventDefinitionRow({
   reusable,
 }: Readonly<EventDefinitionRowProps>) {
   const { node, declarations, role } = block;
-  const label = `Erro ${position}`;
+  const { title, noun, article } = EVENT_TYPE_SPECS[definition.type];
+  const label = `${title} ${position}`;
   const index = siblings.indexOf(definition.id);
   const target = { data: node.data, declarations, definitionId: definition.id };
 
@@ -170,7 +188,7 @@ export function EventDefinitionRow({
               variant="ghost"
               size="sm"
               disabled={index <= 0}
-              aria-label={`Subir o erro ${position}`}
+              aria-label={`Subir ${article} ${noun} ${position}`}
               onClick={() => move(-1)}
             >
               <CIcon icon={cilArrowTop} aria-hidden="true" />
@@ -180,7 +198,7 @@ export function EventDefinitionRow({
               variant="ghost"
               size="sm"
               disabled={index >= siblings.length - 1}
-              aria-label={`Descer o erro ${position}`}
+              aria-label={`Descer ${article} ${noun} ${position}`}
               onClick={() => move(1)}
             >
               <CIcon icon={cilArrowBottom} aria-hidden="true" />
@@ -191,7 +209,7 @@ export function EventDefinitionRow({
           color="danger"
           variant="ghost"
           size="sm"
-          aria-label={`Remover o erro ${position}`}
+          aria-label={`Remover ${article} ${noun} ${position}`}
           onClick={() => applyStep(block, removeDefinition(target))}
         >
           <CIcon icon={cilTrash} aria-hidden="true" />

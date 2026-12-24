@@ -1,6 +1,13 @@
 import { NOTATION_KEYWORDS } from './block-notation-keywords';
 import { kindOf } from './block-specs';
 import type { BlockData, BlockKind, GraphNode } from './blocks';
+import {
+  type Declarations,
+  definitionsOf,
+  EMPTY_DECLARATIONS,
+  type EventDefinitionType,
+} from './declarations';
+import { uniformType } from './event-types';
 
 /** A forma do símbolo, na notação visual inspirada em BPMN. */
 export type NotationShape =
@@ -20,6 +27,10 @@ export type NotationMarker =
   | 'message'
   | 'timer'
   | 'error'
+  | 'escalation'
+  | 'escalation-throw'
+  | 'signal'
+  | 'signal-throw'
   | 'multiple'
   | 'multiple-throw'
   | 'user'
@@ -67,6 +78,12 @@ const NOTATION_BY_KIND: Readonly<Record<BlockKind, NotationDrawing>> = {
     shape: 'intermediate-event',
     marker: 'message',
     bpmnName: 'Evento intermediário de captura',
+    ...EXACT,
+  },
+  'throw-event': {
+    shape: 'intermediate-event',
+    marker: 'none',
+    bpmnName: 'Evento intermediário de lançamento',
     ...EXACT,
   },
   timer: {
@@ -203,9 +220,66 @@ function startNotation(data: BlockData): BlockNotation {
   return start;
 }
 
+interface TypedNotation {
+  readonly marker: NotationMarker;
+  readonly bpmnName: string;
+}
+
+const BOUNDARY_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
+  error: { marker: 'error', bpmnName: 'Evento de borda de erro' },
+  escalation: {
+    marker: 'escalation',
+    bpmnName: 'Evento de borda de escalação',
+  },
+  signal: { marker: 'signal', bpmnName: 'Evento de borda de sinal' },
+};
+
+const END_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
+  error: { marker: 'error', bpmnName: 'Evento de fim de erro' },
+  escalation: {
+    marker: 'escalation-throw',
+    bpmnName: 'Evento de fim de escalação',
+  },
+  signal: { marker: 'signal-throw', bpmnName: 'Evento de fim de sinal' },
+};
+
+const THROW_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
+  error: {
+    marker: 'none',
+    bpmnName: 'Evento intermediário de lançamento',
+  },
+  escalation: {
+    marker: 'escalation-throw',
+    bpmnName: 'Evento intermediário de lançamento de escalação',
+  },
+  signal: {
+    marker: 'signal-throw',
+    bpmnName: 'Evento intermediário de lançamento de sinal',
+  },
+};
+
+interface DefinedEvent {
+  readonly count: number;
+  /** O tipo único das definições; a referência que o processo não declara não conta. */
+  readonly type: EventDefinitionType | undefined;
+}
+
+function definedEvent(
+  data: BlockData,
+  declarations: Declarations,
+): DefinedEvent {
+  const count =
+    (data.eventDefinitions?.length ?? 0) +
+    (data.eventDefinitionRefs?.length ?? 0);
+  return { count, type: uniformType(definitionsOf(data, declarations)) };
+}
+
 // WHY: no BPMN 2.0 o evento de borda de erro sempre interrompe a atividade; o erro que abre um caminho a mais sem
-// interromper é próprio da plataforma, e a notação o marca como adaptação.
-function exceptionNotation(data: BlockData): BlockNotation {
+// interromper é próprio da plataforma, e a notação o marca como adaptação. Escalação e sinal aceitam as duas formas.
+function exceptionNotation(
+  data: BlockData,
+  declarations: Declarations,
+): BlockNotation {
   const exception = notationOf('exception');
   const interrupting = data.interrupting !== false;
   if (data.exceptionTrigger === 'timeout') {
@@ -216,7 +290,8 @@ function exceptionNotation(data: BlockData): BlockNotation {
       interrupting,
     };
   }
-  if (definitionCount(data) > 1) {
+  const { count, type = 'error' } = definedEvent(data, declarations);
+  if (count > 1) {
     return {
       ...exception,
       marker: 'multiple',
@@ -224,31 +299,59 @@ function exceptionNotation(data: BlockData): BlockNotation {
       interrupting,
     };
   }
-  return { ...exception, interrupting, adapted: !interrupting };
+  return {
+    ...exception,
+    ...BOUNDARY_BY_TYPE[type],
+    interrupting,
+    adapted: type === 'error' && !interrupting,
+  };
 }
 
-function definitionCount(data: BlockData): number {
-  return (
-    (data.eventDefinitions?.length ?? 0) +
-    (data.eventDefinitionRefs?.length ?? 0)
-  );
-}
-
-// NOTE: no BPMN, o fim com mais de uma definição lança todas e leva o pentágono cheio no lugar do raio.
-function endNotation(data: BlockData): BlockNotation {
-  const end = notationOf('end');
-  const count = definitionCount(data);
+// NOTE: no BPMN, o evento com mais de uma definição lança todas e leva o pentágono cheio no lugar do marcador.
+function throwingNotation(
+  data: BlockData,
+  declarations: Declarations,
+  kind: 'end' | 'throw-event',
+): BlockNotation {
+  const base = notationOf(kind);
+  const { count, type = 'error' } = definedEvent(data, declarations);
   if (count === 0) {
-    return end;
+    return base;
   }
   if (count === 1) {
-    return { ...end, marker: 'error', bpmnName: 'Evento de fim de erro' };
+    const byType = kind === 'end' ? END_BY_TYPE : THROW_BY_TYPE;
+    return { ...base, ...byType[type] };
   }
   return {
-    ...end,
+    ...base,
     marker: 'multiple-throw',
-    bpmnName: 'Evento de fim múltiplo',
+    bpmnName:
+      kind === 'end'
+        ? 'Evento de fim múltiplo'
+        : 'Evento intermediário de lançamento múltiplo',
   };
+}
+
+// NOTE: a espera sem definição é o evento de captura de mensagem; com sinal, o de captura de sinal.
+function waitNotation(data: BlockData): BlockNotation {
+  const wait = notationOf('wait-event');
+  const count =
+    (data.eventDefinitions?.length ?? 0) +
+    (data.eventDefinitionRefs?.length ?? 0);
+  if (count === 0) {
+    return wait;
+  }
+  return count === 1
+    ? {
+        ...wait,
+        marker: 'signal',
+        bpmnName: 'Evento intermediário de captura de sinal',
+      }
+    : {
+        ...wait,
+        marker: 'multiple',
+        bpmnName: 'Evento intermediário de captura múltiplo',
+      };
 }
 
 function subprocessNotation(data: BlockData): BlockNotation {
@@ -263,22 +366,26 @@ function subprocessNotation(data: BlockData): BlockNotation {
   };
 }
 
-/** A notação de um bloco do canvas: a do tipo, ajustada pelo gatilho, pela interrupção ou pelo processo chamado. */
+/** A notação de um bloco do canvas: a do tipo, ajustada pelo gatilho, pelas definições ou pelo processo chamado. */
 export function nodeNotation(
   node: Pick<GraphNode, 'type' | 'data'>,
+  declarations: Declarations = EMPTY_DECLARATIONS,
 ): BlockNotation {
   const kind = kindOf(node);
   if (kind === 'start') {
     return startNotation(node.data);
   }
   if (kind === 'exception') {
-    return exceptionNotation(node.data);
+    return exceptionNotation(node.data, declarations);
   }
   if (kind === 'subprocess') {
     return subprocessNotation(node.data);
   }
-  if (kind === 'end') {
-    return endNotation(node.data);
+  if (kind === 'end' || kind === 'throw-event') {
+    return throwingNotation(node.data, declarations, kind);
+  }
+  if (kind === 'wait-event') {
+    return waitNotation(node.data);
   }
   return notationOf(kind);
 }

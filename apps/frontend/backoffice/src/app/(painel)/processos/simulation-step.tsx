@@ -17,7 +17,11 @@ import {
   noteOf,
   withoutHidden,
 } from './simulation-answers';
-import { ActivityFailure } from './simulation-failure';
+import {
+  ActivityFailure,
+  ChildEscalation,
+  SignalArrival,
+} from './simulation-event-answers';
 import { FieldInput } from './simulation-field-input';
 
 export interface SimulationStepProps {
@@ -30,9 +34,20 @@ export interface SimulationStepProps {
    * abrir uma intervenção ou reatribuir, que a simulação não faz e recusa. Sem ele, vale verdadeiro.
    */
   readonly expiresByExit?: boolean;
-  /** Os erros do processo, de onde vêm o código e a carga de uma falha de atividade. */
+  /** As declarações do processo, de onde vêm os códigos, os nomes e as cargas do que chega de fora. */
   readonly declarations?: Declarations;
+  /** Os sinais que a etapa escuta agora; `null` é a escuta de qualquer sinal. */
+  readonly listened?: readonly (string | null)[];
 }
+
+const NOTHING_LISTENED: readonly (string | null)[] = [];
+
+/** As respostas que levam a carga do próprio evento, e não os campos da etapa. */
+const EVENT_ANSWERS: readonly SimulationAnswer['type'][] = [
+  'activity-failed',
+  'child-escalated',
+  'signal-received',
+];
 
 interface StepActionsProps extends SimulationStepProps {
   readonly values: FieldValues;
@@ -363,6 +378,7 @@ export function SimulationStep({
   onAct,
   expiresByExit,
   declarations = EMPTY_DECLARATIONS,
+  listened = NOTHING_LISTENED,
 }: Readonly<SimulationStepProps>) {
   const id = useId();
   const [values, setValues] = useState<FieldValues>(open.initialValues);
@@ -392,7 +408,7 @@ export function SimulationStep({
 
   function act(answer: SimulationAnswer) {
     const refused =
-      answer.type !== 'activity-failed' &&
+      !EVENT_ANSWERS.includes(answer.type) &&
       'values' in answer &&
       problem !== undefined;
     setChecked(refused);
@@ -452,6 +468,23 @@ export function SimulationStep({
             open={open}
             busy={busy}
             declarations={declarations}
+            onAct={act}
+          />
+        ) : null}
+        {open.kind === 'subprocess' && open.state === 'pending' ? (
+          <ChildEscalation
+            open={open}
+            busy={busy}
+            declarations={declarations}
+            onAct={act}
+          />
+        ) : null}
+        {listened.length > 0 ? (
+          <SignalArrival
+            open={open}
+            busy={busy}
+            declarations={declarations}
+            listened={listened}
             onAct={act}
           />
         ) : null}

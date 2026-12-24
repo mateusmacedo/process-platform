@@ -496,3 +496,46 @@ describe('DefinitionsButton', () => {
     expect(screen.getByRole('button').textContent).toContain('2 problemas');
   });
 });
+
+describe('DefinitionsDialog: sinais e escalações', () => {
+  function openTab(name: string) {
+    const seen = open({ initial: EMPTY_DECLARATIONS });
+    fireEvent.click(screen.getByRole('tab', { name }));
+    return seen;
+  }
+
+  it('cria o sinal sem campo de código e o remove', () => {
+    const seen = openTab('Sinais');
+
+    expect(screen.getByText(/Nenhum sinal definido/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Novo sinal' }));
+    const card = region('Sinal sinal_1');
+
+    expect(within(card).queryByLabelText('Código')).toBeNull();
+    expect(within(card).getByText(/pelo nome que o sinal/)).toBeDefined();
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'Remover o sinal sinal_1' }),
+    );
+    expect(seen.current.signals).toEqual([]);
+  });
+
+  it('cria a escalação, muda o código e cria a definição reutilizável', () => {
+    const seen = openTab('Escalações');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nova escalação' }));
+    fireEvent.change(
+      within(region('Escalação escalacao_1')).getByLabelText('Código'),
+      { target: { value: 'AT' } },
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Nova definição reutilizável' }),
+    );
+
+    expect(seen.current.escalations).toMatchObject([
+      { name: 'escalacao_1', escalationCode: 'AT' },
+    ]);
+    expect(seen.current.eventDefinitions).toMatchObject([
+      { type: 'escalation' },
+    ]);
+  });
+});

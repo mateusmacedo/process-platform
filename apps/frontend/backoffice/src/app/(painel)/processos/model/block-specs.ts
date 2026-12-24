@@ -60,10 +60,18 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
   'wait-event': {
     kind: 'wait-event',
     label: 'Aguardar evento',
-    hint: 'Espera um evento, com prazo opcional.',
+    hint: 'Espera um evento ou um sinal, com prazo opcional.',
     category: 'events',
     input: 'one',
     output: 'events',
+  },
+  'throw-event': {
+    kind: 'throw-event',
+    label: 'Lançar evento',
+    hint: 'Lança uma escalação ou um sinal e segue o fluxo.',
+    category: 'events',
+    input: 'one',
+    output: 'single',
   },
   timer: {
     kind: 'timer',
@@ -148,7 +156,7 @@ const SPEC_BY_KIND: Readonly<Record<BlockKind, BlockSpec>> = {
   end: {
     kind: 'end',
     label: 'Fim',
-    hint: 'Encerra o caminho com um desfecho ou lança um erro para quem o captura.',
+    hint: 'Encerra o caminho com um desfecho ou lança um erro, uma escalação ou um sinal.',
     category: 'events',
     input: 'many',
     output: 'none',
@@ -180,6 +188,7 @@ export const BLOCK_CATEGORIES: readonly CategorySpec[] = [
 export const BLOCK_SPECS: readonly BlockSpec[] = [
   SPEC_BY_KIND.start,
   SPEC_BY_KIND['wait-event'],
+  SPEC_BY_KIND['throw-event'],
   SPEC_BY_KIND.timer,
   SPEC_BY_KIND.exception,
   SPEC_BY_KIND.end,

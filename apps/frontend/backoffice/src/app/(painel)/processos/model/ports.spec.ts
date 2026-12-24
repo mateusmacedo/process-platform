@@ -270,3 +270,25 @@ describe('nomes acessíveis das portas', () => {
     );
   });
 });
+
+describe('saída da borda de escalação e de sinal', () => {
+  const labelOf = (data: Record<string, unknown>) =>
+    outputPorts(block({ id: 'b', type: 'exception', data }))[0].label;
+
+  it.each([
+    ['Escalação', { eventDefinitions: [{ id: 'd', type: 'escalation' }] }],
+    ['Sinal', { eventDefinitions: [{ id: 'd', type: 'signal' }] }],
+    [
+      'Evento capturado',
+      {
+        eventDefinitions: [
+          { id: 'd', type: 'signal' },
+          { id: 'e', type: 'escalation' },
+        ],
+      },
+    ],
+    ['Evento capturado', { eventDefinitionRefs: ['r-1'] }],
+  ])('rotula como %s', (label, data) => {
+    expect(labelOf({ label: 'Borda', ...data })).toBe(label);
+  });
+});

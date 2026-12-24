@@ -16,7 +16,7 @@ import { blockClassName, IssueMarker } from './issue-marker';
 import { nodeDetail } from './node-details';
 
 /**
- * Início, Fim, os eventos intermediários (Aguardar evento e Temporizador) e o Evento de exceção. A exceção é um círculo
+ * Início, Fim, os eventos intermediários (Aguardar evento, Lançar evento e Temporizador) e o Evento de exceção. A exceção é um círculo
  * pequeno preso à borda da tarefa: traço contínuo quando interrompe a atividade, tracejado quando abre um caminho a mais
  * sem interromper. Ao lado do círculo vão o nome dela e o gatilho, e as exceções da mesma etapa empilham os rótulos em
  * vez de cobri-los.
@@ -41,7 +41,7 @@ export function EventNode({ id, type, data }: NodeProps<ProcessNode>) {
         className={`${blockClassName({ kind, issues })} process-exception process-exception--${mode}`}
         title={link ? `${name}, presa a ${link.ownerName}` : name}
       >
-        <BlockSymbol notation={nodeNotation(node)} />
+        <BlockSymbol notation={nodeNotation(node, declarations)} />
         <span className="process-exception__caption" style={slot}>
           <span className="visually-hidden">{`${spec.label}: `}</span>
           <strong>{name}</strong>
@@ -56,7 +56,7 @@ export function EventNode({ id, type, data }: NodeProps<ProcessNode>) {
   const detail = nodeDetail({ ...node, declarations });
   return (
     <div className={`${blockClassName({ kind, issues })} process-event`}>
-      <BlockBody node={node}>
+      <BlockBody node={node} declarations={declarations}>
         {detail ? (
           <span className="process-block__description">{detail}</span>
         ) : null}

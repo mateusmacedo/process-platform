@@ -81,7 +81,12 @@ export type RunEventKind =
   | 'milestone'
   | 'loop'
   | 'error-thrown'
-  | 'error-caught';
+  | 'error-caught'
+  | 'escalation-thrown'
+  | 'escalation-caught'
+  | 'escalation-unresolved'
+  | 'signal-thrown'
+  | 'signal-caught';
 
 /** Um registro do que aconteceu numa etapa, como o painel do diagrama o mostra. */
 export interface RunEvent {

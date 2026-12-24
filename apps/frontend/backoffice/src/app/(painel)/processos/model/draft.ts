@@ -76,12 +76,15 @@ function savedDeclarations(declarations: Declarations | undefined) {
   if (declarations === undefined || isEmptyDeclarations(declarations)) {
     return {};
   }
-  const { itemDefinitions, errors, eventDefinitions } = declarations;
+  const { itemDefinitions, errors, escalations, signals, eventDefinitions } =
+    declarations;
   return {
     declarations: {
       typeLanguage: TYPE_LANGUAGE,
       itemDefinitions,
       errors,
+      ...(escalations.length === 0 ? {} : { escalations }),
+      ...(signals.length === 0 ? {} : { signals }),
       eventDefinitions,
     },
   };

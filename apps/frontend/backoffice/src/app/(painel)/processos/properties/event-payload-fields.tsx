@@ -9,7 +9,6 @@ import {
   type EventDefinition,
   type ItemProperty,
   propertiesOf,
-  structureOf,
 } from '../model/declarations';
 import {
   needsDataEntry,
@@ -17,6 +16,7 @@ import {
   setOutputKey,
   setPayload,
 } from '../model/event-data';
+import { EVENT_TYPE_SPECS, structureOf } from '../model/event-types';
 import type { EventBlock } from './event-block';
 import { applyStep } from './event-block';
 import { ExpressionInput, itemIssue } from './expression-input';
@@ -26,7 +26,13 @@ export interface EventDataFieldsProps {
   readonly definition: EventDefinition;
 }
 
-/** Uma expressão por campo da estrutura do erro lançado, e as que sobraram de um campo que saiu dela. */
+/** "do erro", "da escalação", "do sinal". */
+function ofNoun({ type }: EventDefinition): string {
+  const { article, noun } = EVENT_TYPE_SPECS[type];
+  return `d${article} ${noun}`;
+}
+
+/** Uma expressão por campo da estrutura do que é lançado, e as que sobraram de um campo que saiu dela. */
 export function ThrownPayload({
   block,
   definition,
@@ -95,7 +101,7 @@ export function ThrownPayload({
       {stale.map((mapping) => (
         <div key={mapping.id} className="d-flex align-items-start gap-2 mt-1">
           <p className="small text-danger mb-0 flex-grow-1">
-            {`"${mapping.key}" não é um campo do erro: ${mapping.expression}`}
+            {`"${mapping.key}" não é um campo ${ofNoun(definition)}: ${mapping.expression}`}
           </p>
           <CButton
             color="danger"
@@ -122,7 +128,7 @@ export function ThrownPayload({
   );
 }
 
-/** A chave com que as etapas seguintes leem os dados do erro capturado. */
+/** A chave com que as etapas seguintes leem os dados capturados. */
 export function CaptureKey({
   block,
   definition,
@@ -191,7 +197,7 @@ export function CaptureKey({
         {issue?.message ??
           (invalid
             ? 'Use letras minúsculas, números e "_", começando por letra.'
-            : `As etapas seguintes leem os dados do erro por esta chave${example}.`)}
+            : `As etapas seguintes leem os dados ${ofNoun(definition)} por esta chave${example}.`)}
       </div>
     </div>
   );

@@ -31,6 +31,6 @@ export function panelCommandsMock(): PanelCommandsMock {
     focusIssue: vi.fn(),
     focusBlock: vi.fn(),
     createId: vi.fn(() => 'novo'),
-    createErrorFor: vi.fn(),
+    createDeclarationFor: vi.fn(),
   };
 }

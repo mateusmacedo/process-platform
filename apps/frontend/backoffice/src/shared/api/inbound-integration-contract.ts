@@ -1,5 +1,9 @@
 /** Os tipos de integração de entrada, como o `integration` os chama no contrato. */
-export const INBOUND_KINDS = ['CREATE_CARD', 'SIGNAL_RUN'] as const;
+export const INBOUND_KINDS = [
+  'CREATE_CARD',
+  'SIGNAL_RUN',
+  'PUBLISH_SIGNAL',
+] as const;
 
 export type InboundKind = (typeof INBOUND_KINDS)[number];
 
@@ -22,7 +26,7 @@ export interface InboundIntegrationData {
   readonly id: string;
   readonly name: string;
   readonly kind: InboundKind;
-  /** Ausente em `SIGNAL_RUN`, onde o contrato não manda alvo. */
+  /** Só `CREATE_CARD` tem alvo; nos outros tipos o contrato não o manda. */
   readonly target: InboundTarget | null;
   readonly enabled: boolean;
   /** Uma revogação falhou no meio: a integração fica marcada e só pode ser revogada de novo. */
@@ -54,7 +58,7 @@ export interface InboundReception {
   readonly outcome: InboundOutcome;
   /** Por que o evento foi aceito ou recusado; `null` quando não há motivo a mostrar. */
   readonly reason: string | null;
-  /** O tipo de integração que recebeu o evento (`CREATE_CARD` ou `SIGNAL_RUN`); `null` quando o serviço não o informa. */
+  /** O tipo de integração que recebeu o evento (`CREATE_CARD`, `SIGNAL_RUN` ou `PUBLISH_SIGNAL`); `null` quando o serviço não o informa. */
   readonly kind: string | null;
   /** O resumo curto da recepção; `null` quando não há o que resumir. */
   readonly summary: string | null;

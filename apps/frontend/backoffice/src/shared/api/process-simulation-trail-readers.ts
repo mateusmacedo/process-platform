@@ -26,6 +26,7 @@ import type {
   TakenExit,
 } from './process-simulation-contract';
 import { ERROR_EFFECT_READERS } from './process-simulation-error-readers';
+import { EVENT_EFFECT_READERS } from './process-simulation-event-readers';
 import {
   nameOf,
   recordOrEmpty,
@@ -44,6 +45,7 @@ const RESOLVERS: readonly ResolvedBy[] = [
   'activity',
   'deadline',
   'message',
+  'signal',
 ];
 
 function toTakenExit(value: unknown): TakenExit | null {
@@ -263,6 +265,7 @@ const EFFECT_READERS: Readonly<Record<string, EffectReader>> = {
   'process-finished': toProcessFinished,
   'node-problem': toNodeProblem,
   ...ERROR_EFFECT_READERS,
+  ...EVENT_EFFECT_READERS,
 };
 
 /**

@@ -1,6 +1,6 @@
 /**
- * Os campos de definição de evento de um bloco: as definições contidas e referidas, a carga lançada por um Fim de erro
- * e os dados capturados por uma borda. Toda mudança devolve o pedaço dos dados do bloco a gravar, com a carga e a
+ * Os campos de definição de evento de um bloco: as definições contidas e referidas, a carga lançada por um evento
+ * e os dados capturados por uma borda ou uma espera. Toda mudança devolve o pedaço dos dados do bloco a gravar, com a carga e a
  * captura na ordem das definições, como o `process` exige.
  */
 
@@ -9,12 +9,15 @@ import type { BlockData, DataMapping, EventInput, EventOutput } from './blocks';
 import {
   type Declarations,
   definitionsOf,
-  type ErrorEventDefinition,
   type EventCarrier,
   type EventDefinition,
-  errorOf,
-  structureOf,
 } from './declarations';
+import {
+  declarationOf,
+  EVENT_TYPE_SPECS,
+  structureOf,
+  withDefinitionRef,
+} from './event-types';
 
 export type EventPatch = Partial<
   Pick<
@@ -84,7 +87,7 @@ function changedPatch({
 }
 
 export interface AddDefinitionParams extends DefinedParams {
-  readonly definition: ErrorEventDefinition;
+  readonly definition: EventDefinition;
 }
 
 export function addDefinition(params: AddDefinitionParams): EventPatch {
@@ -176,27 +179,19 @@ export function moveDefinition(params: MoveDefinitionParams): EventPatch {
   });
 }
 
-export interface ChooseErrorParams extends ReferenceParams {
-  /** Sem erro, a definição vale para qualquer erro. */
-  readonly errorRef: string | undefined;
+export interface ChooseDeclarationParams extends ReferenceParams {
+  /** Sem declaração, a definição vale para qualquer uma do tipo. */
+  readonly ref: string | undefined;
 }
 
-function withError(
-  definition: EventDefinition,
-  errorRef: string | undefined,
-): EventDefinition {
-  const { errorRef: _previous, ...rest } = definition;
-  return errorRef === undefined ? rest : { ...rest, errorRef };
-}
-
-export function chooseError(params: ChooseErrorParams): EventPatch {
-  const { definitionId, errorRef } = params;
+export function chooseDeclaration(params: ChooseDeclarationParams): EventPatch {
+  const { definitionId, ref } = params;
   return changedPatch({
     ...params,
     change: (carrier) => ({
       eventDefinitions: (carrier.eventDefinitions ?? []).map((definition) =>
         definition.id === definitionId
-          ? withError(definition, errorRef)
+          ? withDefinitionRef(definition, ref)
           : definition,
       ),
     }),
@@ -236,7 +231,7 @@ export function setOutputKey(params: OutputKeyParams): EventPatch {
 }
 
 export interface PayloadParams extends ReferenceParams {
-  /** O nome do campo na estrutura do erro. */
+  /** O nome do campo na estrutura da carga. */
   readonly property: string;
   /** Vazia, o campo fica sem preencher. */
   readonly expression: string;
@@ -330,7 +325,7 @@ export function needsDataEntry(params: EntryNeedParams): boolean {
 }
 
 export interface RequiredEntriesParams extends DefinedParams {
-  /** O Fim de erro lança a carga; a borda captura os dados. */
+  /** O evento de lançamento leva a carga; a borda e a espera capturam os dados. */
   readonly role: 'throw' | 'catch';
   /** As chaves de dados já em uso no canvas, que a captura nova não pode repetir. */
   readonly takenKeys: ReadonlySet<string>;
@@ -360,8 +355,9 @@ function suggestedOutputs(params: EntryParams): EventOutput[] {
     if (present.has(definition.id)) {
       continue;
     }
-    const name = errorOf(definition, declarations)?.name ?? '';
-    const base = suggestDataKey(name.trim() === '' ? 'erro' : name);
+    const name = declarationOf(definition, declarations)?.name ?? '';
+    const fallback = EVENT_TYPE_SPECS[definition.type].baseName;
+    const base = suggestDataKey(name.trim() === '' ? fallback : name);
     const key = uniqueDataKey({ base, taken });
     taken.add(key);
     outputs.push({ definitionId: definition.id, key });
@@ -370,8 +366,8 @@ function suggestedOutputs(params: EntryParams): EventOutput[] {
 }
 
 /**
- * A carga vazia do Fim e a chave sugerida da borda para as definições que precisam de dados, pedidas pelo `process`
- * quando há mais de uma definição e alguma estruturada; a borda com um só erro estruturado também ganha a chave.
+ * A carga vazia do lançamento e a chave sugerida da captura para as definições que precisam de dados, pedidas pelo `process`
+ * quando há mais de uma definição e alguma estruturada; a captura com uma só definição estruturada também ganha a chave.
  */
 export function requiredEntries(params: RequiredEntriesParams): EventPatch {
   const { data, declarations, role } = params;

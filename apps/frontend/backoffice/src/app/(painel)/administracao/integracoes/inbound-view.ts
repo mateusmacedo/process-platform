@@ -8,6 +8,7 @@ import {
 export const INBOUND_KIND_LABELS: Readonly<Record<InboundKind, string>> = {
   CREATE_CARD: 'Cria cartão',
   SIGNAL_RUN: 'Sinaliza execução',
+  PUBLISH_SIGNAL: 'Publica sinal',
 };
 
 /** O rótulo do tipo de uma recepção; sem tipo, um traço, e um tipo desconhecido aparece como o serviço o mandou. */
@@ -34,9 +35,11 @@ export const INBOUND_KIND_WARNINGS: Readonly<Record<InboundKind, string>> = {
     'O cartão entra na coluna escolhida, criado pelo sistema em nome da integração.',
   SIGNAL_RUN:
     'O sinal só vale se a execução já espera o evento. Sinal não leva dados. Se a execução não existir, for de outro espaço de trabalho, já tiver terminado ou houver zero ou mais de uma espera por esse evento, o sinal é recusado sem erro para quem enviou.',
+  PUBLISH_SIGNAL:
+    'O sinal é entregue a todas as execuções do espaço de trabalho que escutam o nome naquele momento, inclusive de outros processos. Sem nenhuma escuta, nada acontece.',
 };
 
-/** O aviso que vale para os dois tipos. */
+/** O aviso que vale para todos os tipos. */
 export const INBOUND_IDEMPOTENCY_WARNING =
   'Use uma Idempotency-Key única por evento. Repetir a mesma chave não duplica o efeito.';
 
@@ -73,6 +76,8 @@ export function endpointUrl({
 export const INBOUND_BODY_EXAMPLES: Readonly<Record<InboundKind, string>> = {
   CREATE_CARD: '{"title":"Título do cartão","description":"Texto opcional"}',
   SIGNAL_RUN: '{"runId":"<id da execução>","eventName":"<nome do evento>"}',
+  PUBLISH_SIGNAL:
+    '{"signalName":"<nome do sinal>","values":{"<campo>":"<valor>"}}',
 };
 
 /** Os limites do corpo de cada tipo, para a pessoa ver o que o serviço recusa. */
@@ -81,6 +86,8 @@ export const INBOUND_BODY_NOTES: Readonly<Record<InboundKind, string>> = {
     'O título tem até 80 caracteres e a descrição até 1000. Sem os campos obrigatórios, o evento é recusado.',
   SIGNAL_RUN:
     'Informe a execução pelo id e o evento pelo nome. O sinal não leva campo de dados.',
+  PUBLISH_SIGNAL:
+    'Informe o sinal pelo nome, como está nas definições do processo. O campo values, opcional, leva os dados do sinal.',
 };
 
 /**

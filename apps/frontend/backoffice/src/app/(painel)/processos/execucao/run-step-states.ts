@@ -11,7 +11,7 @@ import { isFilledText } from '@/shared/process/stored-values';
 
 import type { DocumentStep } from '../viewer/document-steps';
 import { type StepDetails, UNNAMED_STEP } from '../viewer/step-details';
-import { errorRecords } from './run-error-events';
+import { eventRecords } from './run-event-records';
 import {
   addCompensation,
   addWaitMarks,
@@ -83,8 +83,8 @@ function addDecided(draft: MarksDraft, entry: TimelineEntry) {
 }
 
 /** O erro lançado ou capturado entra nos registros da etapa e da borda, sem mudar o estado delas. */
-function addErrorRecords(draft: MarksDraft, entry: TimelineEntry) {
-  for (const { stepRef, name, event } of errorRecords(entry)) {
+function addEventRecords(draft: MarksDraft, entry: TimelineEntry) {
+  for (const { stepRef, name, event } of eventRecords(entry)) {
     if (!draft.names.has(stepRef)) {
       draft.names.set(stepRef, name);
     }
@@ -179,7 +179,7 @@ export function runMarks({
     if (entry.type === DECIDED) {
       addDecided(draft, entry);
     }
-    addErrorRecords(draft, entry);
+    addEventRecords(draft, entry);
   }
   if (run.stepStates !== null) {
     applyStepStates(draft, run.stepStates);

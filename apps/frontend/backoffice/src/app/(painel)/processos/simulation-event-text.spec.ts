@@ -1,0 +1,76 @@
+import type { EventTrailEffect } from '@/shared/api/process-simulation-event-contract';
+
+import { escalationLabel, eventLineOf } from './simulation-event-text';
+
+const ON_STEP = { step: 'a', name: 'Cobrar' };
+const CAUGHT = {
+  ...ON_STEP,
+  exception: 'b',
+  exceptionName: 'Borda',
+  interrupting: false,
+};
+const ESCALATION = { escalationName: 'Atraso', escalationCode: 'AT' };
+
+const LINES: readonly (readonly [EventTrailEffect, string])[] = [
+  [
+    { ...ON_STEP, ...ESCALATION, type: 'escalation-thrown', origin: 'event' },
+    'Cobrar: escalação Atraso (AT) lançada pelo evento de lançamento.',
+  ],
+  [
+    { ...CAUGHT, type: 'escalation-caught', escalationCode: 'AT' },
+    'Cobrar: escalação AT capturada, sem interromper a atividade, pela borda Borda.',
+  ],
+  [
+    {
+      ...CAUGHT,
+      type: 'escalation-caught',
+      escalationCode: null,
+      interrupting: true,
+    },
+    'Cobrar: escalação capturada, pela borda Borda.',
+  ],
+  [
+    {
+      ...ON_STEP,
+      ...ESCALATION,
+      type: 'escalation-unresolved',
+      origin: 'child',
+    },
+    'Cobrar: escalação Atraso (AT) sem captura; o caminho segue.',
+  ],
+  [
+    { ...ESCALATION, type: 'escalation-propagated', values: {} },
+    'Escalação Atraso (AT) sem captura: sobe para o processo que chamou.',
+  ],
+  [
+    { ...ON_STEP, type: 'signal-thrown', signalName: 'pago', values: {} },
+    'Cobrar: sinal pago lançado.',
+  ],
+  [
+    { ...CAUGHT, type: 'signal-caught', signalName: 'pago' },
+    'Cobrar: sinal pago capturado, sem interromper a atividade, pela borda Borda.',
+  ],
+  [
+    { type: 'subscription-opened', step: 'a', token: 't', signalName: 'pago' },
+    'Uma etapa passa a escutar o sinal pago.',
+  ],
+  [
+    { type: 'subscription-closed', step: 'a', token: 't', signalName: null },
+    'Uma etapa deixa de escutar qualquer sinal.',
+  ],
+];
+
+describe('eventLineOf', () => {
+  it.each(LINES)('diz em texto %o', (effect, text) => {
+    expect(eventLineOf(effect).text).toBe(text);
+  });
+
+  it('não repete o código igual ao nome nem o código ausente', () => {
+    expect(
+      escalationLabel({ escalationName: 'AT', escalationCode: 'AT' }),
+    ).toBe('AT');
+    expect(
+      escalationLabel({ escalationName: 'Atraso', escalationCode: null }),
+    ).toBe('Atraso');
+  });
+});
