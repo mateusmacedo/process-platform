@@ -1,0 +1,53 @@
+Pedido ao agente "adr-0058" (fatia 9.2, issue #228), em 24/12/2026, 20:01.
+
+OBJETIVO
+Escrever o ADR da parte 9 da entrega 13 no estado em que ela está depois da fatia 9.2, e revisar o ADR 0021 no que a fatia mudou. O desenho da parte (seção 4.9) prevê um ADR novo e a revisão dos ADRs "no PR da fatia que muda o que dizem". A fatia 9.1 (já na `main`) e a 9.2 (nesta worktree, sem commit) tornaram reais estas decisões de arquitetura: o diretório do espaço (grupos, cargos, unidades e atributos de membro) é do serviço `access` e não dá permissão; a tarefa tem um ou vários candidatos; e quem responde por uma tarefa é decidido pelo serviço `task`, que devolve o resultado em cada tarefa (`eligible`).
+
+ONDE VOCÊ TRABALHA
+Na worktree em que a sessão está: a raiz dela é o diretório atual, e todos os caminhos deste pedido partem dela. Outra sessão trabalha em outra worktree: não leia nem toque em nada fora desta. Outro agente escreve ao mesmo tempo em `apps/frontend/`: só leia lá.
+
+REGRA DO CONTEÚDO: SÓ O QUE EXISTE
+- ADR descreve a decisão em vigor e o estado atual (`.agents/rules/process-enforcement.md`), e "roadmap não é realidade" (`AGENTS.md` da raiz). O ADR 0058 descreve o que as fatias 9.1 e 9.2 puseram no código. As fatias 9.3 a 9.9 (Resource e ResourceParameter no processo, papéis de recurso executados, atribuição por expressão, consulta em execução, renderings) NÃO existem: não as descreva como decididas nem como funcionando. No máximo, uma frase em "Consequências" dizendo que o ADR é revisto no PR de cada fatia seguinte da parte.
+- Cada afirmação sai do código desta worktree, conferida por leitura (classe, rota, campo, limite, permissão, item gravado). O desenho e os retornos dos agentes dizem onde procurar; em caso de diferença, vale o código. O que não der para conferir não entra no ADR e vai dito no retorno.
+
+LEIA ANTES, por faixas
+1. `docs/adr/README.md` (as convenções do índice e dos ADRs) e `docs/adr/TEMPLATE.md`; como modelo de tamanho e de tom, `docs/adr/0054-conferencia-de-campo-por-api-externa.md` e `docs/adr/0053-arquivos-do-formulario-no-s3.md`.
+2. Os ADRs que a decisão toca: `0021-identidade-com-cognito-e-servico-access.md` (inteiro), `0024-consulta-entre-servicos-e-operacoes-por-mensagem.md`, `0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md`, `0031-contratos-entre-linguagens.md`.
+3. Desenho: `plans/backend/13-partes/09-recursos-e-interacao-humana.md`: o resumo, as decisões D07, D08, D24, D25, D37 e D38 (seção 3.2), as seções 4.6, 4.7, 4.9 e 4.11 e as fatias "9.1" e "9.2" (seção 5).
+4. Retornos dos agentes da 9.2, em `tmp/friday-13/pacote-228/`: `retorno-9-2-access.md`, `retorno-9-2-access-param.md`, `retorno-9-2-task.md` e `retorno-9-2-diretorio-tela.md` (contrato final, decisões, limites conhecidos).
+5. O relatório de decisões, `plans/backend/13-relatorio-de-decisoes.md`: as entradas "Friday (24/12 15:59)", "(24/12 16:14)", "(24/12 18:20)", "(24/12 18:22)", "(24/12 18:41)", "(24/12 18:42)" e "(24/12 18:46)", que trazem as decisões das fatias 9.1 e 9.2.
+6. O código: `apps/backend/access/` (núcleo em `core/`, recursos REST, persistência, `openapi/openapi.yaml`, `README.md`), `apps/backend/task/` (núcleo, `AssignTask`, `FindEligibleTasks`, `Callers`, `AccessClient`, `AccessPeople`, `TaskReplies`, `openapi/openapi.yaml`, `README.md`, `serverless.yml`) e `packages/task-persistence/` (`CandidateItem`, a caixa pelo `gsi4`). Para a 9.1, o que a `main` já tem do `task` (prioridade e os atributos da tarefa): `git log --oneline origin/main -15 -- apps/backend/task` e os arquivos que os commits citam.
+
+O QUE ESCREVER
+1. `docs/adr/0058-diretorio-do-espaco-e-candidatos-da-tarefa.md` (novo), no formato do `TEMPLATE.md`: título "ADR 0058: Diretório do espaço no `access` e candidatos da tarefa" (ajuste se o que a 9.1 decidiu pedir um título mais largo, e diga no retorno), Status "Aceito", Data 2026-12-24.
+   - Contexto: o problema (a especificação BPMN fala em indivíduo, grupo, cargo e unidade; a plataforma só tinha pessoa e papel, e o papel exige permissão; a tarefa tinha um responsável só, e o painel repetia a regra de quem responde por ela), com os fatos conferidos.
+   - Decisão, em itens numerados e frases afirmativas: de quem é o diretório e o que ele guarda (tipos, membros, atributos, limites, o que NÃO faz: não dá permissão, não tem hierarquia); como é gravado (na tabela do `access`, sem tabela nem índice novo) e por quais rotas e permissões; como o `task` o lê (consulta de leitura ao `access`, ADR 0024; o que acontece se o `access` não responde); os candidatos da tarefa (tipos, de 1 a 20, `anyone` sozinho, o que a reatribuição confere e o que não confere); como ficam gravados (o primeiro no item da tarefa, os demais em itens à parte no `gsi4`, a remoção na mesma transação); a elegibilidade decidida no servidor e devolvida em `eligible`, e o painel sem regra repetida; os fatos `task.assigned.v1` e `task.inherited.v1` com a lista de chaves, e a leitura dos gravados antes; as chaves de correlação e as linhas de log do diretório (D37 e D38); e o que a 9.1 decidiu que seja de arquitetura (confira; se nada for, diga no retorno). As alternativas que ficaram de fora, uma linha cada, com o motivo (as opções B e C das decisões do desenho e dos retornos).
+   - Consequências: ganhos, custos e riscos (os limites conhecidos que os retornos citam: a conferência de membro não atômica no `access`, a tarefa repetida entre páginas da caixa, o agrupamento apagado que deixa a tarefa sem quem a assuma, o `500` com a mudança gravada quando o `access` cai depois da gravação) e o gatilho de revisão: os pontos que seguem a opção recomendada e esperam a resposta do mantenedor (D07, D08 e D38 do desenho, os limites de 1000 pessoas por agrupamento e 20 atributos por membro, e a decisão 8 do retorno do `task`), e as fatias seguintes da parte.
+   - Sem citação a plano, a rascunho, a retorno de agente nem a issue: ADR cita código, contratos, guias de `docs/` e outros ADRs.
+2. `docs/adr/0021-identidade-com-cognito-e-servico-access.md`: a revisão mínima que deixe o ADR verdadeiro depois da 9.2. O item 5 da Decisão diz do que o `access` é dono: acrescente o diretório do espaço, com a referência ao ADR 0058, e diga que o provedor continua guardando só os grupos básicos da plataforma (os grupos do diretório não são grupos do provedor). Confira se outro trecho do 0021 passou a estar errado ou incompleto; mude só o que a 9.2 tornou falso.
+3. `docs/adr/README.md`: a linha do 0058 no índice, depois da do 0056, no mesmo formato das vizinhas (a tabela é alinhada pelo formatador; mantenha as colunas alinhadas como estão). Não mexa em nenhuma outra linha: a outra sessão acrescenta a linha do 0057.
+4. Os ADRs 0024, 0031, 0033, 0039, 0040 e 0043 NÃO são editados. Se a 9.2 tornou falso algum trecho de um deles, descreva no retorno, com arquivo, linha, o trecho e a frase proposta.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `docs/adr/0058-diretorio-do-espaco-e-candidatos-da-tarefa.md` (novo)
+- `docs/adr/0021-identidade-com-cognito-e-servico-access.md`
+- `docs/adr/README.md`, só a linha nova
+NÃO edite nenhum outro arquivo.
+
+LIMITES (valem do início ao fim)
+- NÃO rode validação: nada de gradle, gradlew, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. Quem valida e formata é a sessão que orquestra.
+- Memória da máquina: NÃO use o Serena (nenhuma ferramenta `mcp__serena__*`, em especial `activate_project`). Use Read, Grep, Glob, Edit e Write. Não grave nada grande em `/tmp`.
+- Não faça commit, add, stash, checkout nem push. `git diff`, `git status`, `git log` e `git show` podem, só nesta worktree.
+- Não crie issue, PR nem comentário no GitHub. Não abra subagentes nem tarefas em segundo plano; termine no seu turno, com o retorno gravado.
+- Leitura de arquivo grande: leia por faixas (`offset` e `limit`). zsh: padrão com `*` ou `?` como argumento vai entre aspas simples.
+- Texto em português do Brasil, com acentuação correta, frases diretas, sem termos em inglês além dos nomes do código. Nenhuma menção a ferramenta de geração. Nenhum caminho da máquina: só caminhos a partir da raiz do repositório.
+
+DEFINIÇÕES DO MANTENEDOR, inegociáveis
+- Nada deduzido, suposto ou pressuposto: tudo conferido no código, com a fonte (arquivo e linha) guardada no retorno, afirmação por afirmação. Confiança abaixo de 98% numa afirmação: ela não entra no ADR e vai dita como "não conferido".
+- Nada conceitual nem podado: o ADR cobre todas as decisões de arquitetura que as duas fatias tornaram reais.
+
+DECISÕES
+Toda escolha sua que este pedido não fecha (o título, o que entra como decisão de arquitetura e o que fica só no README do serviço, como dizer os pontos que esperam o mantenedor) entra no retorno com: questão, opções, escolhida, por quê e fonte.
+
+RETORNO
+Grave em `tmp/friday-13/pacote-228/retorno-9-2-adr.md`: o que foi escrito; a tabela "afirmação do ADR -> arquivo e linha que a prova"; decisões; o que não foi conferido e ficou fora; trechos de outros ADRs que a 9.2 tornou falsos (com a frase proposta); e os arquivos alterados e criados. No topo, "Situação: PARCIAL" enquanto escreve e "Situação: FINAL" no fim. Na mensagem final, só um resumo de até 30 linhas, com o caminho do retorno.

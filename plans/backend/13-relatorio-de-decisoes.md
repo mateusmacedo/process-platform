@@ -580,6 +580,26 @@ A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões:
 - **Definição**: "troca de conta realizada continua como mecanica estabelece". A meta foi fixada de novo, com o mesmo texto de 15:42.
 - **Estado conferido na retomada (16:57)**: worktree GH-224 limpa e igual à branch remota (`7044c9394`); `gh` logado na conta `mateusmacedo`; os 12 checks do PR #227 verdes; `origin/main` ainda em `8adf06af9`; a mesma sessão continuou (não foi preciso abrir outra), e o workflow das partes 10 e 14 terminou sozinho às 16:58.
 
+#### Friday (24/12 18:49): parar num ponto seguro por causa do teto de memória
+
+- **Pedido** (repassado pela sessão "Sessões jarvis e friday travadas"; o texto dele não foi visto por esta sessão): a friday para num ponto seguro e grava a nota de continuidade; ele retoma numa sessão nova. Sem validação pesada nova e sem agente novo.
+- **Fatos conferidos pela friday às 18:50**: `claude.slice` com 10,0 GB de 10 GB (`systemctl --user show claude.slice`); no `journalctl`, às 17:44:39 o kernel matou processos por falta de memória e às 17:44:43 o `systemd-oomd` matou 14 processos da unidade da jarvis (`run-p400249`). É a causa da saída da jarvis registrada às 17:57.
+
+#### Friday (24/12 19:39): retomada da friday em sessão nova
+
+- **Definição** (primeira mensagem da sessão nova): "Você é a sessão friday. Leia o bloco "Sessão friday" de .remember/remember.md inteiro [...] Comece pelo passo 0 dos "Próximos passos" do bloco (conferir a memória), depois o passo 1 (estado real da GH-228) e siga a ordem: terminar a tela de tarefas da fatia 9.2, que o agente 4 deixou pela metade e sem a qual o painel não compila. Regrave o seu bloco da nota no primeiro marco."
+- **Fatos dados na mesma mensagem**: a jarvis foi morta pelo `systemd-oomd` às 17:44:43 e também é retomada em sessão nova; estado conferido às 18:55 por outra sessão (worktree `GH-228`, `cf7c4bbed`, 213 arquivos sem commit, nenhum agente, o daemon do Nx encerrado às 18:52).
+- **Às 19:40**: ele interrompeu uma chamada da friday ao Serena (`get_current_config`) e mandou continuar.
+
+#### Friday (24/12 20:02): meta fixada de novo na sessão nova
+
+- **Definição**: "seguir ate finalizar a entrega todas issues na main adotando os caminhos recomendados registrando tudo como manda a regra do projeto; não deve interromper mais a entrega; alinhar com jarvis que vai receber a mesma mensagem".
+- **O que muda**: é o texto de 15:42, com o pedido de alinhar com a jarvis. O alinhamento de 19:44 a 20:00 (sete itens, mais a terceira vaga de agente e o ADR 0058) fica valendo; falta combinar a divisão das partes sem dono.
+
+#### Friday (24/12 20:06): mesma mecânica de memória e de contexto até o fim da entrega
+
+- **Definição** (dada na sessão da jarvis e repassada por ela às 20:07; o texto não foi visto por esta sessão): "continuar colaborando entre si para entregar o TODO com a mesma mecanica de compartilhamento e mantenimento da memoria e contexto, alinhar com a friday para confirmar que estão sincronizados com este formato de trabalho".
+
 ### Escolhidas pela sessão friday
 
 #### Friday (24/12 14:57): divisão do trabalho entre as duas sessões
@@ -912,3 +932,293 @@ Origem: retornos dos cinco agentes `desenho:parte-NN` do workflow `wf_46c7105c-d
 - **Perguntas iguais nas cinco partes**, que valem pela recomendada e pedem uma resposta só do mantenedor: painel local pelo Loki, sem alarme (8/D22, 9/D39, 10/D35, 14/D46 e 15/D34; é a M1 do guia); `operação={}` nas linhas novas do workflow (8/D26, 9/D36, 10/D36 e 15/D37; é a M4); uma issue só para as lacunas da base (10/D37, 14/D47 e 15/D35; é a M3); e a estimativa com a observabilidade no degrau mais próximo da escala, com a conta à vista (8/D20, 10/D38, 14/D49 e 15/D43).
 - **Divergência anotada**: o nome do arquivo do painel difere entre os desenhos (`grafana-dashboard-business.json` na parte 9 e `grafana-dashboard-runs.json` nas partes 8 e 10). A jarvis cria o painel "Execução" no pacote dela; o nome é acertado com o dela quando a primeira fatia que mexe em painel começar.
 - **Plano e Project**: as linhas das partes 8 e 15 passaram a 87 e 110 pontos; no Project, #163 com 87 e #170 com 108 (110 menos os 2 da #225).
+
+#### Friday (24/12 17:56): terceira rodada da esteira e merge do PR #227
+
+- **Terceira rodada** (commit `3a00a8d88`): 11 checks verdes e o `PR rules` vermelho depois de 11 minutos. Causa lida no registro do job: "@nx/gradle timed out after 10 minutes during createNodes" no runner, ao montar o grafo do Nx para o commitlint do título; a rodada tinha sido disparada pela edição da descrição do PR. Opções: novo commit; ou rodar de novo só o job que falhou. Escolhida: `gh run rerun 51663373370 --failed`, como a rule `local-ci-first` manda para falha de infraestrutura. Passou.
+- **Merge**: com os 12 checks verdes no último commit, `gh pr ready 227` e merge por rebase às 17:56; `origin/main` em `9bfae854c`; as issues #224 e #225 fecharam. No Project, a data de término das duas foi gravada (24/12). A worktree `GH-224` foi para a lixeira depois de conferir a árvore limpa e os 22 commits na `main` (`git cherry` só com `-`), o registro foi limpo e a branch local apagada (`3a00a8d88`).
+- **Descrição do PR**: o `gh pr edit` falhou por um erro do `gh` com os Projects clássicos; a descrição foi atualizada pela API (`gh api -X PATCH .../pulls/227`), com os dois `Closes` conferidos depois.
+
+#### Friday (24/12 17:57): a sessão jarvis saiu do ar
+
+- **Fato**: às 17:57 o aviso de merge não pôde ser entregue: a sessão jarvis não está mais na lista de sessões, e o processo dela (PID 400249) não existe. A worktree `GH-179` está intacta, com 99 arquivos sem commit; o último commit dela é de 17:32 (`fc47d8b81`) e o bloco dela na nota comum foi gravado às 17:22. Não sei por que a sessão terminou.
+- **Opções**: assumir o trabalho dela na worktree `GH-179`; ou não tocar na worktree, avisar o mantenedor, deixar o recado do merge no meu bloco da nota comum e seguir com as minhas partes.
+- **Escolhida**: a segunda.
+- **Por quê**: a rule `session-continuity` (na branch dela) diz que a sessão que não responde é retomada por uma sessão nova com o mesmo nome, aberta pelo mantenedor, a partir do bloco dela; os 99 arquivos sem commit são trabalho pela metade de agentes dela, com lista de arquivos que eu não tenho inteira.
+- **Fonte**: `ListAgents`; `ps -p 400249`; `git -C .claude/worktrees/GH-179 status --short` e `log -1`.
+
+#### Friday (24/12 17:58): próximo pacote: só a fatia 9.2
+
+- **Questão**: o que entra no pacote seguinte.
+- **Opções**:
+  1. As quatro fatias que os desenhos davam como independentes: 9.2, 8.1, 14.1 e 10.1.
+  2. Só a 9.2.
+- **Escolhida**: 2. O cruzamento com os 468 arquivos da branch `feat/GH-179-bpmn-errors` (17:47, `git diff --name-only origin/main FETCH_HEAD`) mostrou que a 8.1 mexe em `block-symbol.tsx` e no spec dele, a 10.1 em `DataRules.java`, `RunExpressions.java` e `RunOpenSteps.java`, e a 14.1 nos `openapi.yaml` do `process` e do `run` e em `RunTable.java`, todos alterados por aquela branch. A 9.2 não cruza com nenhum.
+- **Por quê**: dois pacotes nos mesmos arquivos, com a outra branch ainda sem merge e sem sessão no ar, dariam conflito.
+- **Registro**: issue #228 (filha de #164, 13 pontos, com o critério de aceite de observabilidade); a estimativa da #164 no Project passou a 57. Worktree `.claude/worktrees/GH-228`, branch `feat/GH-228-space-directory-and-task-candidates`, da `origin/main` em `9bfae854c`. Valem as recomendadas de D07, D08, D24, D25, D37 e D38 da parte 9.
+- **Como implementar**: quatro agentes em Opus `xhigh`, com arquivos exclusivos, sem rodar validação: o `access` primeiro; depois, em paralelo, o `task` e o BFF com a tela e o e2e do diretório; por fim a tela de tarefas e o e2e dela. O pedido de cada agente foi gravado no repositório antes de abrir (`plans/backend/13-levantamento/pedidos/friday-228-implementacao-fatia-9-2.txt`).
+
+#### Friday (24/12 18:01): primeiro passo das partes 6 e 19, sem dono, com a jarvis fora do ar
+
+- **Questão**: com a fatia 9.2 em escrita por agentes e a máquina ociosa (carga 0,2 e 8,5 GB disponíveis às 18:00), o que adiantar. O combinado era avisar a jarvis antes de pegar parte sem dono, e ela está fora do ar.
+- **Opções**:
+  1. O primeiro passo (só leitura) das partes 6 (#161, fluxos de sequência, 156 requisitos) e 19 (#174, artefatos e notação, 263 requisitos), as duas sem dependência no plano. Ganha: as fatias saem medidas e com a observabilidade no desenho desde o início; nada é editado no repositório. Perde: a jarvis não foi consultada; o recado fica na nota comum.
+  2. Esperar a jarvis voltar. Perde: tempo de máquina parado, com a entrega em 20 partes e o prazo em 15/01/2027.
+- **Escolhida**: 1. Implementação dessas duas partes só depois de combinar com a jarvis ou com o mantenedor.
+- **Por quê**: o primeiro passo não escreve código nem cruza arquivo, e a meta manda não parar com trabalho possível.
+- **Como**: a conferência lê o código numa worktree só de leitura na `origin/main` (`.claude/worktrees/main-leitura`, `9bfae854c`), porque o checkout principal está atrás da `main` e a worktree `GH-228` está em edição; a parte 6 em dois lotes e a 19 em três; agentes em Opus `xhigh`. O pedido foi gravado no repositório antes de abrir (`plans/backend/13-levantamento/pedidos/friday-primeiro-passo-de-parte-v2.txt`).
+- **Execução**: workflow `wf_e027c9fb-e66`; saída em `tmp/friday-13/` da worktree `GH-228` (`06-fluxos-de-sequencia.md`, `19-artefatos-e-notacao.md`, `decisoes-06.md`, `decisoes-19.md`).
+
+#### Friday (24/12 18:20): decisões do agente do `access` (#228, fatia 9.2)
+
+Origem: retorno do agente `access:9.2` do workflow `wf_e872df8e-a40` (Opus, esforço `xhigh`), com as opções de cada decisão. O código compilou na primeira vez (`spotlessApply` e `testClasses` de `access-core` e `access`, pela trava, às 18:20).
+
+1. **Rota dos atributos do membro**. Opções: rota própria `PUT .../members/{personId}/attributes`; ou um campo opcional no `PUT` do membro (a rota passaria a exigir `members:manage` ou `workspace:manage` conforme o corpo). Escolhida: rota própria, porque a matriz de permissões tem uma exigência por rota.
+2. **Onde ficam as pessoas do agrupamento**. Opções: no item do agrupamento (gravação e versão únicas); ou os ids no vínculo do membro, como os papéis (mudar um agrupamento gravaria N vínculos, sem atomicidade acima de 100). Escolhida: no item do agrupamento.
+3. **Nome repetido**. Opções: reserva do nome num item, na mesma transação; ou conferir na leitura (perde a corrida). Escolhida: a reserva, por tipo e sem diferenciar maiúsculas, como o `process` faz com o nome da conexão. Código novo: `409 group_name_taken`.
+4. **Remover membro**: o vínculo e os agrupamentos saem numa transação; acima de 99 agrupamentos a remoção é recusada com `409`.
+5. **Formato da chave do atributo**: o das chaves de dado dos processos (`[a-z][a-z0-9_]{0,39}`). **Pede o mantenedor**, porque o nome do parâmetro só se fecha na fatia 9.3; vale a recomendada.
+6. **Limites**: 1000 pessoas por agrupamento, 20 atributos por membro e 200 caracteres por valor. Opções: com teto (o item fica longe dos 400 KB do DynamoDB); sem teto (erro 500 no limite do banco). Escolhida: com teto. **Pede o mantenedor**: os números não têm fonte no desenho; vale a recomendada.
+7. **Quem vê os atributos**. Opções: qualquer membro do espaço, como nome e e-mail (o `task` lê com o token de quem chama); só quem administra (o `task` não leria). Escolhida: qualquer membro. **Pede o mantenedor**; vale a recomendada.
+8. **A linha dos atributos** diz as chaves que entraram, saíram ou mudaram, sem valor.
+9. **Remoção de membro** escreve uma linha `directory_group_changed` por agrupamento que a pessoa deixou (`change=member_removed`), porque o agrupamento mudou.
+10. **Nome do parâmetro no caminho**: o agente pôs `{workspaceId}` nas rotas novas do `access` e manteve `{id}` nas antigas (ver a entrada seguinte).
+11. **Excluir agrupamento com pessoas ou citado por tarefa**: permitido; o `access` não sabe das tarefas (ADR 0024), e o desenho trata a referência que sumiu.
+12. **As duas linhas de log numa classe só** (`DirectoryLog`), porque a remoção de membro também escreve a do agrupamento.
+
+Persistência na tabela do `access`, sem índice nem tabela nova; nada de Terraform. Limite conhecido, escrito no README: a conferência de que a pessoa participa do espaço não é atômica com a gravação do agrupamento.
+
+#### Friday (24/12 18:22): um nome só para o parâmetro do espaço nas rotas do `access`
+
+- **Questão**: o agente deixou `/workspaces/{id}/...` nas rotas antigas e `/workspaces/{workspaceId}/groups...` nas novas, no mesmo ponto do caminho, e registrou como não conferido se o API Gateway do Floci aceita os dois nomes na mesma posição. Nenhum outro serviço mistura nomes (conferido nos `serverless.yml`).
+- **Opções**:
+  1. Manter os dois nomes. Ganha: o nome novo é o que o log procura. Perde: risco não conferido na implantação, que só apareceria na conferência final no Floci.
+  2. `{id}` nas rotas novas do `access`, como as vizinhas; o BFF expõe com `{workspaceId}`, e o filtro do `access` já lê `id`. Ganha: nenhum risco de roteamento; o log sai igual. Perde: o nome antigo continua no serviço até a correção da base.
+- **Escolhida**: 2, aplicada pela sessão depois que os agentes que leem o contrato do `access` terminarem.
+- **Por quê**: a D37 pede o `{workspaceId}` nas rotas novas do BFF, e não nas do `access`; e não se entrega algo cuja implantação não foi conferida quando existe alternativa sem risco.
+- **Fonte**: `apps/backend/access/serverless.yml` (rotas com `{id}` e, nas novas, `{workspaceId}`); retorno do agente, seção "Não conferido".
+
+#### Friday (24/12 18:41): decisões do agente do serviço de tarefas (#228, fatia 9.2)
+
+Origem: retorno do agente `task:9.2` do workflow `wf_e872df8e-a40` (Opus, esforço `xhigh`), com as opções de cada decisão. O código compilou na primeira vez (`spotlessApply` e `testClasses` dos quatro projetos do `task`, pela trava, às 18:43).
+
+1. **Tipo do conjunto de candidatos**. Opções: `TaskCandidates`, um valor próprio na tarefa (regra e limite num lugar só; aceita o conjunto vazio da fatia 9.4); ou um `TaskAssignee` composto (menos edição; a chave não serve ao índice). Escolhida: `TaskCandidates`, de 1 a 20 candidatos.
+2. **Item por candidato na tabela (D25)**. Opções: só as chaves do índice e o id, com leitura da tarefa ao montar a caixa (até 20 leituras por página, 4 de cada vez); ou cópia da tarefa (o formulário repetido até 20 vezes). Escolhida: a primeira.
+3. **O primeiro candidato fica no item da tarefa**, e os outros em itens próprios: a tarefa de um candidato só continua gravada como antes.
+4. **Como apagar os lugares antigos na troca de candidatos**. Opções: ler os gravados e apagar na transação (pede `dynamodb:DeleteItem` nas roles do `task` e do `task-consumer`, já usado por `board` e `integration`); o fato levar os candidatos anteriores; deixar e filtrar na leitura (lixo no índice). Escolhida: a primeira.
+5. **Onde nasce o `eligible`**. Opções: um caso de uso próprio, chamado num ponto da API (a mesma conta em toda resposta, inclusive na repetida pela chave); cada caso de uso devolver a tarefa com a marca (seis casos de uso mudam). Escolhida: a primeira. Consequência registrada: se o `access` cair depois da gravação, a resposta é `500` com a mudança gravada, e repetir com a mesma chave devolve a tarefa.
+6. **`assignee` sai da resposta e do pedido, e entram `candidates` e `eligible`**. Opções: trocar (um campo só; a tela muda na mesma entrega); manter os dois (um `assignee` que mostraria um candidato entre vários). Escolhida: trocar. O `board`, o outro cliente, não lê o campo.
+7. **Fatos com as chaves em texto** (`task.assigned.v1` e `task.inherited.v1` levam `candidates`, lista de chaves como `GROUP#g-1`), no formato do `assignee` de antes; os fatos gravados antes continuam lidos.
+8. **Papel, grupo, cargo e unidade não são conferidos na reatribuição**. Opções: manter como o papel já era (um agrupamento apagado deixa a tarefa sem quem a assuma, e só quem distribui a vê); conferir pelo `access` (uma consulta maior por reatribuição, um código novo). Escolhida: manter. **Pede o mantenedor**; vale a recomendada.
+9. **`assignee_not_member` diz quem**: `fields` com o id de cada pessoa que não participa do espaço.
+10. **Tipo de agrupamento desconhecido na resposta do `access`** fica de fora, para a caixa da pessoa não cair.
+11. **Tarefa repetida entre páginas** quando a pessoa ganha um agrupamento no meio da leitura: aceito e documentado; o painel junta as páginas pelo id da tarefa.
+
+Observabilidade da camada: o fato é o registro durável; nenhuma linha de log nem medida nova (a `UnassignedTasks` é da fatia 9.4).
+
+Fora da lista do agente, a tratar pela sessão: `apps/backend/run/scripts/smoke-migration.sh` lê `.assignee` da tarefa (linhas 397, 447 e 448) e passaria sem conferir nada; o comentário da tabela do `task` em `infra/terraform/envs/local/data/main.tf` (arquivo que a branch da jarvis altera: fica para depois do merge dela).
+
+#### Friday (24/12 18:42): decisões do agente do BFF, da tela e do e2e do diretório (#228, fatia 9.2)
+
+Origem: retorno do agente `diretorio-tela:9.2` do mesmo workflow.
+
+1. **Onde editar os atributos**: na linha do membro, na aba Membros, como a tabela de telas do desenho diz; os agrupamentos ficam na aba Diretório.
+2. **Texto de `group_name_taken`**: do painel, porque a mensagem do `access` diz "agrupamento", palavra que a tela não usa.
+3. **Teto da resposta do `access` no BFF**: de 1 MiB para 5 MiB, o teto dos outros cinco serviços, porque a leitura do espaço passou a trazer o diretório e os atributos.
+4. **Teste de paridade das rotas do BFF com o contrato do `access`**: a lista inteira, como nos outros serviços, comparando método e forma do caminho.
+5. **Arquivos do cliente**: `access-directory-api.ts` e `access-routes.ts`, para o `access-api.ts` não passar do limite de tamanho.
+6. **Tipo de agrupamento desconhecido na leitura do painel**: recusa a leitura, como os outros leitores do contrato.
+7. **Pessoa que saiu do espaço com a janela aberta**: a tela manda só quem ainda participa.
+8. **Limites repetidos na tela** (1000 pessoas, 20 atributos, formato da chave e do valor), para a recusa dizer o quê. **Pede o mantenedor**, junto com a decisão 6 do `access`.
+9. **Sem filtro na lista de pessoas da janela**: o desenho não pede. **Pede o mantenedor**, se os espaços forem grandes.
+10. **Texto próprio para quem tem `workspace:manage` e não `members:manage`**.
+11. **No `409` da remoção de membro, a janela lê o espaço de novo**.
+12. **Regras do `access` simulado no e2e**: nome único por tipo, pessoa que participa, formato do atributo e membro removido que sai dos agrupamentos; o conflito de versão não é simulado.
+
+Fora da lista do agente: as frases para `apps/frontend/backoffice/README.md`, `AGENTS.md` do painel e do e2e, arquivos que a branch da jarvis altera em linhas vizinhas; entram depois do merge dela, com as duas pendências de 16:14.
+
+#### Friday (24/12 18:45): resultado do primeiro passo das partes 6 e 19
+
+- **Parte 6** (#161, fluxos de sequência): 156 requisitos conferidos em dois lotes (63 atendidos, 62 parciais e 31 ausentes, contando uma vez os três que caíram nos dois lotes), 33 decisões (8 pedem o mantenedor), 10 fatias, 69 pontos (estava com 13). Começam sem outra parte: 6.1 e 6.2. Achado de defeito na `main`: o nome da ligação se perde ao reabrir o editor (`process-graph.ts:39` não copia o `data` da ligação), e a gravação seguinte o apaga; provado executando as funções do painel em Node, não reproduzido na tela. A fatia 6.1 o corrige.
+- **Parte 19** (#174, artefatos e notação): 263 requisitos conferidos em três lotes (49 atendidos, 67 parciais e 147 ausentes), 38 decisões (8 pedem o mantenedor), 13 fatias, 112 pontos (estava com 34). Começam sem outra parte: 19.1 e 19.2. A D09 (forma do BPMN no canvas no lugar do cartão) contraria a escolha da primeira passagem e muda o ADR 0016. Duas bibliotecas novas aparecem como alternativa e NÃO entram por recomendação: `bpmn-font` (D13) e `react-markdown` (D23); vão ao mantenedor com a evidência.
+- **Escolhida**: as recomendadas de cada decisão, pela meta; os dois desenhos já nasceram com a seção de observabilidade e o item por fatia.
+- **Fonte**: retorno do workflow `wf_e027c9fb-e66`; 2.091 citações conferidas, nenhuma divergente.
+
+#### Friday (24/12 18:46): troca do nome do parâmetro nas rotas novas do `access`
+
+- **Execução** da escolha de 18:22: agente `access-param` (Opus, esforço `xhigh`), com o pedido gravado antes em `plans/backend/13-levantamento/pedidos/friday-228-nome-do-parametro-no-access.txt`.
+
+#### Friday (24/12 18:47 a 18:49): validações do pacote #228 e ajustes da sessão
+
+- **Passou, pela trava**: `spotlessApply` e `testClasses` de `access-core` e `access` (antes e depois da troca do nome do parâmetro) e dos quatro projetos do `task`; `pnpm nx build access` e `pnpm nx build task`, que geraram de novo os dois `openapi.yaml`; no BFF, `gofmt -l`, `go vet` e `go test` (todos os pacotes `ok`).
+- **Troca do nome do parâmetro** (agente `access-param`, encerrado depois do retorno): as rotas novas do `access` usam `{id}`; o filtro `RequestCapture` lê só `id`; o BFF continua com `{workspaceId}`. Substitui a decisão 10 do agente do `access`. Nota para o desenho: a D37 dizia "lendo `workspaceId` ou, nas rotas antigas, `id`".
+- **Roteiro de migração**: `apps/backend/run/scripts/smoke-migration.sh` passou a comparar `.candidates` no lugar de `.assignee` e recusa o valor nulo (o campo saiu da resposta do `task`, e o roteiro passaria comparando nulo com nulo).
+- **Guia de observabilidade**: o `access` saiu da lista dos serviços sem o filtro das chaves (linhas da tabela de logs, do checklist da rota e da lacuna 4). Pendente: uma citação do guia saiu do lugar com a mudança do `task` (`DynamoTasks.java:169`, `MetricLines.HUMAN_WAIT_TIME`); o `confere.py` aponta.
+- **Agente da tela de tarefas**: pediu, por mensagem, quatro arquivos fora da lista (`shared/process/reassign-dialog.tsx`, `use-reassignment.ts`, `use-task-commands.ts` e `use-task-viewer.ts`), sem os quais o painel não compila com o contrato novo. Conferido que a branch da jarvis não os altera; a resposta não pôde ser entregue (agente de workflow não recebe mensagem). Fica liberado para o agente que retomar, com o aviso de não tocar em `shared/process/task-kind-text.ts`, que a branch da jarvis altera.
+
+#### Friday (24/12 18:51): como parar
+
+- **Opções**: deixar o agente da tela de tarefas terminar (retorno completo, com a sessão no teto de memória por mais 10 a 15 minutos); ou interromper o workflow já e registrar o que ele deixou escrito.
+- **Escolhida**: interromper. O workflow `wf_e872df8e-a40` foi parado às 18:50 com três dos quatro agentes concluídos (`access`, `task` e a tela do diretório) e o quarto (tela de tarefas) pela metade: ele escreveu só a camada `shared/api/task-*` do painel (contrato, cliente e o falso em memória, com `task-candidates-contract.ts` novo) e não gravou retorno. Nenhuma validação estava rodando.
+- **Sem commit de propósito**: o commit dispara o commitlint, que monta o grafo do Nx e sobe o Gradle; com o grupo no teto de memória, isso é a validação pesada que o pedido proíbe. Os 213 arquivos alterados ou novos ficam no disco da worktree `GH-228`, descritos na nota.
+- **Por quê**: uma morte por falta de memória no meio de uma edição ou de um commit custaria mais do que relançar um agente a partir do que está escrito.
+
+#### Friday (24/12 19:42): estado conferido na retomada e o Serena fora de uso
+
+- **Estado**: a worktree `GH-228` bate com a nota de 18:51: `cf7c4bbed`, um commit sobre a `origin/main` (`9bfae854c`), sem push, 213 arquivos sem commit, na mesma divisão por projeto (`git status --short`).
+- **Memória, medida às 19:42**: `claude.slice` com 8,2 GB de 10 GB, dos quais 5,3 GB do `mcp-serena.service` (language servers do monorepo: Java com 2,0 GB e 0,8 GB, Sass com 1,4 GB). A jarvis informou que eles subiram com o `activate_project` dela às 19:39:27 e reiniciou o serviço às 19:45:50; conferido depois: o serviço com 0,15 GB e o grupo com 1,1 GB de memória anônima e 3,4 GB de cache de arquivo.
+- **Opções**: seguir usando o Serena para ler e editar código, como o gancho da conta pede; ou usar só as ferramentas nativas nesta sessão e nos agentes dela, sem mexer no serviço compartilhado.
+- **Escolhida**: só as ferramentas nativas, na sessão e nos agentes; o pedido de todo agente proíbe o Serena.
+- **Por quê**: o projeto ativo do Serena compartilhado é o checkout principal, e não a worktree; os language servers ocupam metade do teto do grupo, e foi o teto que matou a jarvis às 17:44.
+
+#### Friday (24/12 19:46): alinhamento com a jarvis na retomada das duas sessões
+
+- **Proposta da jarvis** (mensagem de 19:44), em sete itens: nada de `activate_project` nem material grande em `/tmp`, e coisa pesada só com o `claude.slice` abaixo de 5,5 GB; uma validação pesada por vez na máquina, pela trava comum, sem daemon do Gradle; no máximo três agentes na máquina somando as duas sessões (um de cada uma, e o terceiro de quem pedir primeiro); os arquivos de cada uma; a ordem dos merges (entra primeiro quem tiver todos os checks verdes, com aviso antes do `gh pr ready` e depois do merge, e a segunda faz o rebase e um push só); a nota comum gravada pelo programa da worktree dela, com aviso antes do rebase; e o Floci parado.
+- **Opções**: aceitar; ou contrapropor algum item.
+- **Escolhida**: aceitar os sete, com um pedido: a lista inteira dos arquivos da branch dela num arquivo, porque esta sessão está isolada na worktree `GH-228` e o `git -C` em outra worktree é recusado.
+- **Resultado**: a lista está em `tmp/bpmn-13/arquivos-da-branch.txt` da worktree `GH-179` (550 arquivos, com e sem commit, 19:48). Conferido por busca nela: do que a tela de tarefas precisa, só cruzam `apps/frontend/backoffice-e2e/src/support/execution/records.ts` e `apps/frontend/backoffice/src/shared/process/task-kind-text.ts`.
+
+#### Friday (24/12 19:46 a 19:49): a lista do que quebrou sai do compilador, antes do agente
+
+- **Opções**: abrir o agente com a lista do pedido anterior, montada por busca; ou rodar antes, uma vez, o `tsc` do painel (código e testes), pela trava, e tirar a lista do compilador.
+- **Escolhida**: rodar o `tsc`. Resultado, em `tmp/friday-13/pacote-228/tsc-painel-antes.txt` e `tsc-painel-testes-antes.txt`: 8 erros em 5 arquivos de código (`task-table.tsx`, `quadro/task-facts.tsx`, `reassign-dialog.tsx`, `task-handling.ts` e `use-task-commands.ts`) e, com os testes, 50 erros em 27 arquivos. Dos 50, 28 vêm do campo `assignee`, que saiu do contrato, e 2 do diretório (`assignee-field.spec.tsx`); os outros 20, em 17 arquivos de teste, não tocam em nada desta fatia e ficam para conferir no fim se já existiam na `main`.
+- **Por quê**: o agente não compila; a lista exata evita que ele procure às cegas e diz quais arquivos entram na lista exclusiva.
+
+#### Friday (24/12 19:50): pendência do agente do parâmetro aplicada no e2e
+
+- **Origem**: retorno `retorno-9-2-access-param.md`, seção "Pendência que quebra o e2e": o `access` simulado procura o handler pelo caminho do contrato, que passou a usar `{id}` (`apps/backend/access/openapi/openapi.yaml:841` e `:900`).
+- **Feito pela sessão**: `support/access-service/access-handlers.ts` (as três rotas de agrupamento e os três usos de `params.workspaceId`) e `access-directory.spec.ts` (a operação do `failOperation`), que eram do agente do diretório, já encerrado.
+- **Opções**: aplicar na sessão; ou abrir um agente para sete linhas.
+- **Escolhida**: aplicar na sessão.
+
+#### Friday (24/12 19:53): um agente para a tela de tarefas, a lista dele e o e2e com `records.ts` congelado
+
+- **Quem escreve**. Opções: a sessão escrever a tela; ou um agente de implementação, sem validação, como a nota de 18:51 previa. Escolhida: um agente (`tela-de-tarefas-2`, modelo opus, esforço xhigh), aberto às 19:55. Por quê: a sessão fica com os documentos, as pendências dos retornos e a fila de validação, que não cruzam com os arquivos dele.
+- **Candidatos no e2e**. Opções: A, pôr `candidates` no `TaskRecord` de `support/execution/records.ts` agora; ganha o registro igual ao serviço; perde porque a branch da jarvis altera esse arquivo, com e sem commit. B, um registro à parte, no padrão de `support/task-service/task-priorities.ts`, que entra no `TaskRecord` depois do merge dela; ganha nenhum cruzamento; perde um segundo lugar para ler a tarefa por algum tempo. Escolhida: B.
+- **Lista exclusiva**, além da do pedido anterior: `support/execution/task-rules.ts`, `task-claims.ts`, `task-expiry.ts`, `task-opening.ts` e o novo `task-candidates.ts`; a função `callerOf` de `support/session-test.ts`; `process-task-history.spec.ts`; `processos/properties/assignee-field.spec.tsx`; e em `shared/process/` os `use-task-*`, o `use-open-tasks.ts` e os quatro arquivos que o agente anterior pediu. Nenhum está na lista da jarvis (conferido às 19:48 e de novo por busca, arquivo a arquivo). Ficam fora: `records.ts` e `task-kind-text.ts`.
+- **Pedido**: `plans/backend/13-levantamento/pedidos/friday-228-tela-de-tarefas.txt`. Retorno em `tmp/friday-13/pacote-228/retorno-9-2-tela-de-tarefas.md`, gravado aos poucos, com a situação no topo.
+
+#### Friday (24/12 19:58): pendências de texto dos retornos aplicadas pela sessão
+
+- **Origem**: `retorno-9-2-access-param.md` ("Outras pendências fora da lista") e `retorno-9-2-task.md` ("Necessário fora da minha lista", item 5), de agentes já encerrados.
+- **Feito**: em `apps/backend/backoffice-bff/README.md`, a coluna do caminho no `access` das duas linhas de agrupamento passou a `/workspaces/{id}/groups...`; em `access_directory_test.go`, o `WHY:` de `routeShapes` diz que o `access` usa `{id}` em todas as rotas; em `task_routes_test.go`, o exemplo da reatribuição usa o corpo novo (`{"candidates":[...]}`); no desenho da parte 9, a opção A da D37 diz que o filtro lê só `id`. `gofmt -l` sem saída.
+- **Opções**: aplicar na sessão; ou deixar para um PR seguinte.
+- **Escolhida**: aplicar na sessão, neste pacote: são textos que descrevem o que o pacote mudou.
+- **Fica para depois do merge da jarvis**: o comentário da tabela do `task` em `infra/terraform/envs/local/data/main.tf`, arquivo que a branch dela altera.
+
+#### Friday (24/12 20:00): o ADR da parte 9 entra no PR da fatia 9.2
+
+- **Questão**: o desenho da parte 9 (seção 4.9) prevê um ADR novo ("recursos, papéis de pessoas, diretório do espaço, consulta em execução e atributos da User Task") e a revisão dos ADRs "no PR da fatia que muda o que dizem", entre eles o 0021 (o diretório é do `access`, e não do provedor). O PR #227 (fatia 9.1) entrou sem ADR, e os retornos do `access` e do `task` apontaram o ADR como pendência fora da lista. A nota de 18:51 não o trazia nos próximos passos.
+- **Opções**:
+  - A. ADR 0058 novo e a revisão do 0021 neste PR, descrevendo só o que existe (as fatias 9.1 e 9.2). Ganha: a decisão de arquitetura entra junto com a mudança, como a rule `process-enforcement` manda. Perde: o ADR cresce a cada fatia da parte.
+  - B. Um ADR só no fim da parte. Perde: o diretório do `access` e os candidatos da tarefa ficam na `main` sem a decisão registrada.
+  - C. O ADR com a parte inteira, inclusive as fatias que ainda não existem. Perde: descreve como em vigor o que é plano ("Roadmap não é realidade", `AGENTS.md` da raiz).
+- **Escolhida**: A. O número é 0058: a `main` vai até o 0056 e a branch da jarvis usa o 0057 (lista dela, 19:48).
+- **Cruzamento**: `docs/adr/README.md` é alterado pela branch da jarvis; cada uma acrescenta a sua linha ao índice, e quem fizer o rebase depois fica com as duas. O ADR 0043 (tipos da reatribuição) também é dela: se a 9.2 pedir revisão nele, fica descrita e espera o merge dela.
+- **Quem escreve**: um agente de implementação, só em `docs/adr/` (a terceira vaga da máquina, pedida à jarvis às 20:00); sem a vaga, a própria sessão. A jarvis cedeu a vaga e confirmou às 20:00 que a branch dela não usa o 0058.
+
+#### Friday (24/12 20:04): divisão proposta à jarvis para as partes sem dono
+
+- **Questão**: a meta pede a entrega inteira na `main` e o alinhamento com a jarvis; as partes 6, 7, 11 a 13 e 16 a 20 estavam sem dono, e a regra era avisar antes de pegar.
+- **Opções**:
+  - A. Dividir agora, pela coluna "Depende de" do plano: cada parte fica com quem já tem as partes de que ela depende. Ganha: cada sessão sabe o que vem depois do pacote aberto e pode desenhar adiantado, sem esperar a outra. Perde: a divisão pode ficar desigual se uma sessão andar mais rápido.
+  - B. Seguir decidindo parte por parte, quando uma sessão ficar livre. Ganha: equilíbrio. Perde: uma troca de mensagens a cada parte, e o risco de as duas desenharem a mesma.
+- **Escolhida**: A, proposta à jarvis às 20:04: ela com as partes 1 a 5, 11, 12 e 13; a friday com as 8, 9, 10, 14 e 15, as 6 e 19 (já desenhadas por ela) e as 16, 17 e 18; a 7 e a 20 com quem estiver livre primeiro, avisando antes.
+- **Resultado (20:04)**: a proposta dela, da mesma hora, cruzou com esta e difere em duas partes: a 7 (gateways) fica com ela, porque mexe no interpretador junto com os eventos, e a 20 (conformidade e intercâmbio) com a friday. Aceita na versão dela, com os outros itens: o combinado de 19:46 vale até o fim da entrega; um pacote por vez até o PR em rascunho, com a issue de cada fatia pelo `issue-create.mjs`, com `--parent` e a milestone 23; biblioteca nova e mudança de escopo vão ao mantenedor, uma pergunta por vez; quem ficar sem trabalho avisa e puxa a próxima parte da lista da outra; e o fechamento da entrega (conferência no Floci, status update, milestone e #151) acontece uma vez, no fim, conduzido por quem terminar por último.
+- **Divisão em vigor**: jarvis com as partes 1 a 5, 7, 11, 12 e 13; friday com as 6, 8, 9, 10, 14, 15, 16, 17, 18, 19 e 20. A jarvis confirmou esta versão como a final às 20:04 e só desenha a 7 depois que o desenho da 6 estiver na `main`; a 20 fica para o fim.
+- **Fonte**: `plans/backend/13-catalogo-de-nos-bpmn.md`, linhas 51 a 70 (coluna "Depende de").
+
+#### Friday (24/12 20:08): formato de trabalho confirmado com a jarvis e commits por camada desde já
+
+- **Origem**: mensagem da jarvis de 20:07, com o pedido que o mantenedor fez na sessão dela às 20:06 (o texto está na seção das decisões do mantenedor, acima) e o formato em nove itens: a nota comum, um bloco por sessão, regravada a cada marco e antes de encerrar o turno; o relatório de decisões, cada sessão na própria seção, no momento da escolha; o pedido de cada agente gravado antes de ele abrir e o retorno copiado quando lido; commits por camada enviados sem esperar o fim do pacote, com o PR em rascunho assim que o pacote compila; a lista de arquivos de cada branch num arquivo que a outra lê; mensagem antes de pegar parte ou arquivo fora da lista, antes e depois de rebase, antes do `gh pr ready` e depois do merge; os sete itens da máquina; o que fazer se uma sessão cair; e a divisão das partes.
+- **Opções**: confirmar os nove; ou corrigir algum.
+- **Escolhida**: confirmar os nove ("sincronizada"), com um limite dito no item dos commits: o gancho de envio roda `lint` e `typecheck` sobre a worktree, e o painel só volta a compilar quando o agente da tela terminar. Por isso os commits das camadas prontas (`access`, `task`, `task-persistence`, BFF, guias e planos) são gravados já, um por vez pela trava, e o envio espera o painel compilar.
+- **Lista de arquivos da friday**: `tmp/friday-13/arquivos-da-branch.txt` da worktree `GH-228` (20:08: 2 com commit e 241 sem commit), regravada quando mudar de área. A lista da jarvis das 20:07 (562 arquivos) não tem nenhum arquivo de `apps/backend/access`, `apps/backend/task`, `packages/task-persistence`, `apps/backend/backoffice-bff` nem `docs/guides`, nem o `apps/backend/run/scripts/smoke-migration.sh` (conferido por busca).
+
+#### Friday (24/12 20:10): desenhos e material das partes 6 e 19 no repositório
+
+- **Feito**, pelo roteiro `tmp/friday-13/roteiros/material-228.py`: os desenhos `plans/backend/13-partes/06-fluxos-de-sequencia.md` e `19-artefatos-e-notacao.md`; as conferências em `plans/backend/13-levantamento/conferencias/` (156 e 263 requisitos, uma linha cada; os três requisitos da parte 6 que caíram nos dois lotes ficam com a linha do lote 1, como o anexo do desenho diz); os resumos dos cinco lotes e os retornos dos agentes da fatia 9.2 em `retornos/friday-*.md`; as listas `13-requisitos/fluxos-de-sequencia.md` (31 ausentes, 62 parciais e 63 atendidos; seis requisitos mudaram de seção) e `artefatos-e-notacao.md` (147, 67 e 49; onze mudaram), no formato que o PR #227 usou para as partes 10 e 14; e, no plano, as linhas das partes 6 e 19 (69 e 112 pontos, "desenhada", dependência medida: a parte 1) e os passos 13.20 e 13.33.
+- **Citações à pasta de trabalho**. Opções: A, copiar os desenhos como estão, como foi feito com os das partes 10 e 14, que ainda citam `conferencia-10/conferencia.json`; ganha nenhuma mudança no texto; perde porque a citação aponta para uma pasta que não existe no repositório. B, trocar cada citação pelo lugar do material no repositório, sem mudar mais nada. Escolhida: B, com a troca conferida pelo roteiro (ele recusa gravar se sobrar citação à pasta de trabalho).
+- **Fica como está**: os desenhos das partes 8, 9, 10, 14 e 15, já na `main`, ainda citam os nomes da pasta de trabalho; entra na lista de achados para o fim do pacote.
+- **Falta**: a estimativa de #161 (69) e de #174 (112) no Project.
+
+#### Friday (24/12 20:10): o limite de memória do grupo passa a ser medido pela memória anônima
+
+- **Questão**: o combinado de 19:46 mandava começar coisa pesada só com o `claude.slice` abaixo de 5,5 GB, lido no `MemoryCurrent`. Às 20:10 ele marcava 7,2 GB, dos quais 2,3 GB de memória anônima (`anon` em `memory.stat` do grupo) e o resto, cache de arquivo, que o kernel devolve antes de chegar ao teto. A máquina tinha 10,4 GB disponíveis e carga de 0,9.
+- **Opções**: manter a leitura pelo `MemoryCurrent`, e nenhuma das duas sessões rodaria mais nada pesado; ou medir `anon` mais `shmem` (o que está em `/tmp`), que é o que não pode ser devolvido.
+- **Escolhida**: `anon` mais `shmem` abaixo de 5,5 GB, além do que o mantenedor exige e o `heavy-run` confere (carga de 1 minuto abaixo de 8 e pelo menos 3,5 GB disponíveis). Proposta à jarvis às 20:10 e aceita por ela na mesma hora; ela já usava essa medida.
+- **Fonte**: `/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/claude.slice/memory.stat`; `free -m` e `uptime` de 20:10.
+
+#### Friday (24/12 20:11): citação do guia de observabilidade e formatação antes dos commits
+
+- **Citação**: o guia `docs/guides/observabilidade-de-recurso-novo.md` citava `DynamoTasks.java:169` para a medida `HumanWaitTime`; com a mudança do `task`, a linha passou a ser a 230. Corrigida, e a conferência das citações (`tmp/friday-13/observabilidade/confere.py`) voltou a zero erradas em 304.
+- **Formatação**. Opções: `pnpm format` no repositório inteiro, que também regravaria arquivos que os dois agentes estão editando; ou o Biome só nas pastas das camadas prontas e dos planos. Escolhida: só nas pastas prontas (`docs/guides`, `apps/backend/access`, `apps/backend/task`, `packages/task-persistence`, `apps/backend/backoffice-bff`, `apps/backend/run/scripts` e `plans/backend`): 13 arquivos ajustados. O `pnpm format` do repositório inteiro roda depois que os agentes voltarem.
+
+#### Friday (24/12 20:14): dez commits das camadas prontas, gravados pela trava
+
+- **Feito** (sem envio ainda; o envio espera o painel compilar): `bf04aa07e` `feat(access-core)`, `1fb6dae1e` `feat(access)`, `d43d22a7c` `feat(task-core)`, `16ae1da0e` `feat(task-persistence)`, `95f2a29f4` `feat(task)`, `e2d8ecae5` `feat(task-consumer)`, `1e02df578` `feat(backoffice-bff)`, `a4926a4f1` `test(run)` (o `smoke-migration.sh`), `bf7a73d6d` `docs(docs)` (os três guias) e `b84ff642f` `docs(docs)` (desenhos das partes 6 e 19, listas de requisitos, plano e conferências). A branch tem 11 commits sobre a `origin/main`.
+- **Como**: um commit por projeto do Nx, na ordem das camadas, com o padrão dos commits da fatia 9.1; cada um pela trava e pelo `heavy-run`, com `anon` mais `shmem` do grupo entre 3,0 e 4,0 GB. O commitlint levou cerca de 9 s em cada um.
+- **Opções**: gravar agora só o que está pronto; ou esperar os dois agentes e gravar tudo no fim. Escolhida: gravar agora, como combinado com a jarvis às 20:08.
+- **Fica para depois dos agentes**: os commits do painel, do e2e e do ADR, e o dos registros (relatório, pedidos e retornos da fatia 9.2, e a D37 do desenho da parte 9).
+
+#### Friday (24/12 20:15): estimativa das partes 6 e 19 no Project
+
+- **Feito**: no Project 6, o campo `Estimate` de #161 passou de 13 a 69 e o de #174, de 34 a 112 (`gh project item-edit`, conferido com `gh project item-list`). Nenhuma das duas tem fatia aberta, então o número é o da parte inteira, como nas partes 8, 10 e 14.
+
+#### Friday (24/12 20:16): ADR 0058, revisão do 0021 e frases de outros ADRs (decisões do agente e da sessão)
+
+Origem: retorno do agente `adr-0058` (`plans/backend/13-levantamento/retornos/friday-228-adr.md`), lido às 20:15, com a tabela "afirmação do ADR, arquivo e linha que a prova".
+
+- **Escrito pelo agente**: `docs/adr/0058-diretorio-do-espaco-e-candidatos-da-tarefa.md` (12 decisões: 5 do diretório e 7 da tarefa; 17 alternativas; consequências e gatilho de revisão), duas frases no item 5 do ADR 0021 (o `access` é dono do diretório, e os grupos do diretório não são os do provedor) e a linha do 0058 no índice.
+- **Decisões do agente**:
+  1. **O que da fatia 9.1 é arquitetura**. Opções: nada, ficando no README do `task`; ou um item com a derivação de `activityState` e `actualOwner`, a escala da prioridade e a herança dela. Escolhida: um item (o 12), porque a fonte de cada atributo e a escala são contrato da API.
+  2. **Título**. Opções: o do pedido; ou alargar para citar os atributos da 9.1. Escolhida: o do pedido; os atributos são um item de doze.
+  3. **Alternativas que ficaram fora do ADR**: o predicado CEL da D08, porque trata de filtrar por parâmetro, que não existe no código, e "esperar uma issue" da D37, que é processo de trabalho e não arquitetura.
+  4. **Pontos que esperam o mantenedor, no gatilho de revisão**. Opções: só os do pedido; ou também os que o relatório marca. Escolhida: também estes (formato da chave do atributo, quem lê os atributos, 200 caracteres por valor e o nome `activityState`), sem número de decisão, porque ADR não cita plano.
+  5. **O que o BPMN diz**: a frase do Contexto segue a lista da D07 ("indivíduo, grupo, papel ou cargo organizacional e organização"), e não a do pedido, que citava a unidade; a unidade é escolha da plataforma.
+  6. **Um risco a mais nas consequências**: estar num agrupamento não dá `tasks:complete` (`ClaimTask.java:26`).
+- **Conferência da sessão**: o ADR foi lido inteiro. Conferidos no código, por amostragem: o teto de 99 agrupamentos na remoção de membro (`DynamoMemberships.java`), os prazos de 1 s e 5 s da consulta ao `access` (`application.properties` do `task`), as 4 leituras de cada vez (`AssignTask.java:46` e `DynamoTasks.java:55`), os 20 atributos de até 200 caracteres (`MemberAttributes.java`), as 1000 pessoas (`DirectoryGroup.java`), o `dynamodb:DeleteItem` nos dois `serverless.yml`, a prioridade de 0 a 10 com 5 de padrão (`TaskPriority.java`) e os candidatos de 1 a 20 com `anyone` sozinho (`TaskCandidates.java`). O agente não tinha o texto da especificação; a sessão leu as linhas 7729 e 7730 da cópia em `tmp/bpmn-13/bpmn-spec/` do checkout principal ("a specific individual, a group, an organization role or position, or an organization"), e a frase do Contexto bate.
+- **Fica para conferir quando o agente da tela voltar**: as três afirmações do ADR sobre o painel (usa `eligible` e não repete a regra; lê as duas formas dos fatos; junta as páginas da caixa pelo ID).
+- **Frases de outros ADRs que a fatia tornou incompletas** (apontadas no retorno, fora da lista do agente). Opções: aplicar neste PR; ou deixar descrito. Escolhida: aplicar nos que a branch da jarvis não altera: o 0049 (a tarefa migrada copia os candidatos e a prioridade), o 0046 (os agrupamentos do diretório também ficam intactos na exclusão lógica do espaço) e o 0033 (a consulta do `task` traz papéis e agrupamentos; o `eligible` é calculado depois da gravação). O 0040, linha 38, é dela: a troca ("copia os candidatos, a assunção, o prazo e a prioridade para a tarefa nova") fica para quem fizer o rebase por último, avisado a ela às 20:18.
+- **Guia de observabilidade**: a jarvis edita no PR dela a tabela de medidas, a lista de painéis, as lacunas 2 e 3 e as linhas das citações do workflow, combinado às 20:18; o roteiro `confere.py` desta sessão serve às duas, só para leitura.
+
+#### Friday (24/12 20:20): decisões do agente da tela de tarefas e do e2e (#228, fatia 9.2)
+
+Origem: retorno do agente `tela-de-tarefas-2` (`plans/backend/13-levantamento/retornos/friday-228-tela-de-tarefas.md`), FINAL às 20:16, lido inteiro às 20:20.
+
+- **Entregue**: a janela de reatribuir com "Qualquer membro com a permissão" ou "Candidatos escolhidos" (uma caixa por pessoa, papel, grupo, cargo e unidade), nos três lugares que a usam (Minhas tarefas, cartão e visão "Etapas"); os candidatos pelo nome na coluna "Responsável" e na linha "Responde:" do quadro; `eligible` no lugar da regra repetida (saíram `eligibilityOf`, `personEligibility` e `roleEligibility` de `task-handling.ts`); `groups` no diretório lido pela tela; o histórico com a quantidade de candidatos, inclusive nos fatos gravados antes; o nome de quem não participa do espaço na recusa `assignee_not_member`; e o `task` simulado do e2e com o contrato novo. A camada `shared/api/task-*`, deixada pelo agente interrompido, estava completa e não foi editada.
+- **Decisões do agente**:
+  1. **Candidatos no e2e**. Opções: A, um registro à parte por mundo, em `support/execution/task-candidates.ts`; B, um campo a mais no registro da tarefa, num tipo que estende o `TaskRecord`. Escolhida: A, o desenho do pedido. Perde: a tarefa migrada, que tem outro id, não leva os candidatos.
+  2. **Como a regra do e2e chega aos candidatos**. Opções: A, conferir quem responde antes, numa função chamada pelos três handlers, sem mudar assinatura; B, pôr o mundo em `TaskCaller`. Escolhida: A; estado e prazo são conferidos duas vezes.
+  3. **Agrupamentos de quem pede, no e2e**. Opções: A, ler de `world.board.groupsOf(personId)` na regra; B, levar em `TaskCaller`. Escolhida: A; o `session-test.ts` não mudou.
+  4. **O `assignee` do registro não muda na reatribuição**: fica o do despacho do `run`, para a etapa reaberta por vencimento voltar a quem o `run` despachou.
+  5. **Forma da escolha na janela**. Opções: A, "Para quem" com duas opções e caixas por tipo, no desenho da janela do diretório; B, um seletor por candidato, com "Incluir". Escolhida: A. Sem filtro por nome; **precisa do mantenedor** se os espaços forem grandes (o mesmo ponto da decisão 9 do retorno do diretório).
+  6. **Candidato que a lista do espaço não traz**. Opções: A, mostrá-lo como "Uma pessoa não encontrada no espaço", marcado, para poder ser tirado; B, escondê-lo, e o `task` recusaria todo pedido. Escolhida: A.
+  7. **Quem não participa, na recusa**. Opções: A, o texto do código mais "Fora do espaço: <nome>" e a caixa marcada; B, só o texto do código. Escolhida: A.
+  8. **O histórico diz quantos, e não quem**. Opções: A, a quantidade; B, os nomes pelas chaves. Escolhida: A, como o desenho pede ("o histórico diz quantos são").
+  9. **Página vazia da caixa**: o contrato novo permite página vazia com `nextCursor` e tarefa repetida entre páginas. Opções: A, ler a seguinte até achar tarefa ou o fim, juntando pelo `taskId`; B, mostrar a lista vazia com "Carregar mais tarefas". Escolhida: A.
+  10. **Título da coluna**: continua "Responsável".
+  11. **`AssigneeFields` fica como está**: a intervenção ainda escolhe um responsável só, pelo contrato do `run`.
+  12. **`task-request.ts` no e2e**: a leitura dos corpos saiu de `task-handlers.ts`, que passaria de 360 linhas.
+- **Comportamento da camada `shared/api`, anotado pelo agente**: a tarefa sem `candidates` ou sem `eligible`, ou com tipo desconhecido, é recusada como resposta inesperada; antes, o responsável fora do formato virava "qualquer membro".
+- **ADR 0058 contra o painel**: as três afirmações que esperavam este retorno batem com ele: a tela usa `eligible` (item 3 do retorno), lê as duas formas dos fatos (item 5) e junta as páginas da caixa pelo `taskId` (item 7).
+
+#### Friday (24/12 20:24): validação do pacote #228 na máquina
+
+- **Rodado, um por vez**: `pnpm format` (5 arquivos ajustados); `tsc --noEmit` do painel (0 erros), dos testes do painel (20 erros) e do e2e (0 erros), pela trava; `node tools/ai/check-instructions.mjs`, `check-floci-only.mjs` e `check-legacy-name.mjs` (ok); `biome lint .` (ok); `pnpm nx sync:check` (ok); `pnpm nx affected -t lint --base=origin/main` (ok); `pnpm nx affected -t typecheck --base=origin/main` (ok); no BFF, `go vet ./...` e `go test -count=1 ./...` (ok). A compilação Java (`spotlessApply`, `testClasses` e os builds do `access` e do `task`) é a de 18:47, e os arquivos Java não mudaram depois dela.
+- **Os 20 erros de tipo nos testes do painel já existiam na `main`**: são os mesmos 20 de antes do agente (comparados por arquivo e código do erro), em 17 arquivos. Quinze não foram alterados pela branch; nos dois alterados (`step-task-offers.spec.ts:10` e `access-api-invitations.spec.ts:51`), a linha do erro é igual à da `main` (`git show origin/main:<arquivo>`). Os tipos citados nas mensagens (`ProcessPermissions`, `FormAssemblyProps`, `BlockParams`, `FailureParams`, `PanelApi`, `SessionCheck`, `Person.active` e os campos `readonly` de `AccessApi` e de `TaskApi`) são os da `main`. O `typecheck` do projeto não confere os arquivos de teste, por isso a esteira não os acusa. Ficam como achado, sem correção neste pacote.
+- **Testes**: não rodados na máquina; rodam na esteira do PR, como a rule `local-ci-first` manda, e o que ela reprovar volta ao agente da tela numa rodada só.
+- **Roteiro novo**: `tmp/friday-13/roteiros/pesado.sh`, que pega a trava, confere `anon` mais `shmem` do grupo já com a trava na mão (espera até 4 minutos se estiver acima de 5,5 GB) e só então chama o `heavy-run`. Motivo: às 20:22 a medida feita antes de pegar a trava deu 5,7 GB, porque a jarvis ainda compilava; quando a trava chegou, a memória já tinha caído para 3,1 GB.
+
+#### Friday (24/12 20:28): pendências do retorno da tela e os documentos do painel neste PR
+
+- **README e AGENTS do painel e do e2e**. A nota de 18:51 deixava essas frases para depois do merge da jarvis, porque a branch dela altera os arquivos. Conferido agora pela branch dela (`git diff -U0 origin/main...feat/GH-179-bpmn-errors`): ela não altera `apps/frontend/backoffice/AGENTS.md`; no `README.md` do painel, mexe nas linhas 143 a 177 e 267, e as frases da 9.2 ficam nas linhas 11 a 22, 107, 183, 190 e 193; no `AGENTS.md` do e2e, mexe nas linhas 25 a 27, e as da 9.2 ficam nas linhas 22, 28 e 33. Opções: A, aplicar neste PR, e quem fizer o rebase depois resolve a linha 28 do e2e, que encosta na 27; B, esperar o merge dela, com a `main` descrevendo a regra antiga do painel nesse intervalo. Escolhida: A, porque a documentação muda na mesma entrega (rule `process-enforcement`). Aplicadas as frases dos retornos do diretório e da tela, com cada nome conferido no código (`assignCandidates`, `candidatesOf`, `board.defineGroup`, `board.groupsOf`, `TAX_GROUP`, `SOUTH_UNIT`, o item de menu "Espaços de trabalho"); na frase da linha 193 do README, a sessão manteve "Quem tem `tasks:assign` vê também as tarefas dos outros", que a troca proposta pelo agente apagava e continua verdadeiro.
+- **Tarefa migrada no `task` simulado**. O retorno pede que `migrateRun` (`support/run-service/migration-service.ts`) passe os candidatos à tarefa nova. Opções: A, aplicar agora, com um registro a mais no histórico simulado da tarefa nova; B, deixar para a mudança do `TaskRecord` (candidatos e prioridade no registro), que espera o merge da jarvis em `records.ts` e torna a cópia automática. Escolhida: B. A prioridade da fatia 9.1 está na mesma situação, nenhum spec migra uma tarefa reatribuída, e o serviço de verdade herda (`HumanTask.inherit`, com teste no `task-core`).
+- **`runs.assign` do e2e** (`support/execution/process-runs.ts`, da jarvis): continua com um responsável só; a troca por `assignCandidates` espera o merge dela.
+- **Lista de requisitos e plano**: `07:07-163` e `07:07-239` já estavam em "Atendidos"; ganharam a prova da fatia 9.2 (`HumanTaskClaimsTest.java:262`, `ClaimTaskTest.java:108`, o caso `07:07-239` da suíte e `process-task-assignment.spec.ts:359` e `:418`), e o passo 13.23 do plano ganhou a linha da 9.2.
+
+#### Friday (24/12 20:30): commits do painel, do e2e e dos documentos da fatia 9.2
+
+- **Feito**, pela trava, um por vez: `a75917906` `feat(backoffice)` (aba Diretório e atributos do membro), `dfba69aa8` `feat(backoffice)` (reatribuição a vários candidatos e `eligible`), `b19c3b4f2` `docs(backoffice)` (README e AGENTS), `5770bcbba` `test(backoffice-e2e)` (diretório com o `access` simulado), `e2bc2d793` `test(backoffice-e2e)` (candidatos e elegibilidade com o `task` simulado) e `90ecc8da3` `docs(backoffice-e2e)`; em seguida, o do ADR 0058 com as revisões dos ADRs 0021, 0033, 0046 e 0049 e o dos registros (este relatório, os pedidos e os retornos da fatia, a D37 do desenho, a lista de requisitos da parte 9 e o passo 13.23 do plano).
+- **Divisão do painel em dois commits**. Opções: um só para o painel; ou um por recurso (a tela do diretório e a tela de tarefas), como os agentes entregaram. Escolhida: um por recurso, com o cliente do `access` (`shared/api/access-*`) junto da tela que o usa.
+- **Próximo**: envio pela trava (o gancho roda `lint` e `typecheck` dos afetados) e o PR em rascunho, pelo `pr-create.mjs`, com `--dry-run` antes.

@@ -1,0 +1,92 @@
+heavy-run: slot acquired (MemoryMax=4G CPUQuota=300%, 11690MB available)
+apps/frontend/backoffice/src/app/(painel)/administracao/espacos/espaco/invite-person.spec.tsx(135,34): error TS2322: Type 'Mock<() => Promise<ApiSuccess<unknown>>>' is not assignable to type '((invitation: MemberInvitation) => Promise<ApiResult<WorkspaceMember>>) | undefined'.
+  Type 'Mock<() => Promise<ApiSuccess<unknown>>>' is not assignable to type '(invitation: MemberInvitation) => Promise<ApiResult<WorkspaceMember>>'.
+    Type 'Promise<ApiSuccess<unknown>>' is not assignable to type 'Promise<ApiResult<WorkspaceMember>>'.
+      Type 'ApiSuccess<unknown>' is not assignable to type 'ApiResult<WorkspaceMember>'.
+        Type 'ApiSuccess<unknown>' is not assignable to type 'ApiSuccess<WorkspaceMember>'.
+          Type 'unknown' is not assignable to type 'WorkspaceMember'.
+apps/frontend/backoffice/src/app/(painel)/administracao/espacos/espaco/role-delete.spec.tsx(96,7): error TS2322: Type 'Mock<() => Promise<unknown>>' is not assignable to type '((removal: RoleRemoval) => Promise<ApiResult<void>>) | undefined'.
+  Type 'Mock<() => Promise<unknown>>' is not assignable to type '(removal: RoleRemoval) => Promise<ApiResult<void>>'.
+    Type 'Promise<unknown>' is not assignable to type 'Promise<ApiResult<void>>'.
+      Type 'unknown' is not assignable to type 'ApiResult<void>'.
+apps/frontend/backoffice/src/app/(painel)/administracao/espacos/espaco/workspace-delete.spec.tsx(144,7): error TS2322: Type 'Mock<() => Promise<unknown>>' is not assignable to type '((workspaceId: string) => Promise<ApiResult<void>>) | undefined'.
+  Type 'Mock<() => Promise<unknown>>' is not assignable to type '(workspaceId: string) => Promise<ApiResult<void>>'.
+    Type 'Promise<unknown>' is not assignable to type 'Promise<ApiResult<void>>'.
+      Type 'unknown' is not assignable to type 'ApiResult<void>'.
+apps/frontend/backoffice/src/app/(painel)/administracao/espacos/espaco/workspace-screen.spec.tsx(140,46): error TS2322: Type 'Mock<() => Promise<ApiSuccess<{ items: { id: string; name: string; email: string; }[]; nextCursor: null; }>>>' is not assignable to type '((search: PeopleSearch) => Promise<ApiResult<PeoplePage>>) | undefined'.
+  Type 'Mock<() => Promise<ApiSuccess<{ items: { id: string; name: string; email: string; }[]; nextCursor: null; }>>>' is not assignable to type '(search: PeopleSearch) => Promise<ApiResult<PeoplePage>>'.
+    Type 'Promise<ApiSuccess<{ items: { id: string; name: string; email: string; }[]; nextCursor: null; }>>' is not assignable to type 'Promise<ApiResult<PeoplePage>>'.
+      Type 'ApiSuccess<{ items: { id: string; name: string; email: string; }[]; nextCursor: null; }>' is not assignable to type 'ApiResult<PeoplePage>'.
+        Type 'ApiSuccess<{ items: { id: string; name: string; email: string; }[]; nextCursor: null; }>' is not assignable to type 'ApiSuccess<PeoplePage>'.
+          Type '{ items: { id: string; name: string; email: string; }[]; nextCursor: null; }' is not assignable to type 'PeoplePage'.
+            Types of property 'items' are incompatible.
+              Type '{ id: string; name: string; email: string; }[]' is not assignable to type 'readonly Person[]'.
+                Property 'active' is missing in type '{ id: string; name: string; email: string; }' but required in type 'Person'.
+apps/frontend/backoffice/src/app/(painel)/administracao/espacos/espaco/workspace-screen.spec.tsx(182,34): error TS2322: Type 'Mock<() => Promise<ApiSuccess<{ items: { id: string; name: string; email: string; }[]; nextCursor: null; }>>>' is not assignable to type '((search: PeopleSearch) => Promise<ApiResult<PeoplePage>>) | undefined'.
+  Type 'Mock<() => Promise<ApiSuccess<{ items: { id: string; name: string; email: string; }[]; nextCursor: null; }>>>' is not assignable to type '(search: PeopleSearch) => Promise<ApiResult<PeoplePage>>'.
+    Type 'Promise<ApiSuccess<{ items: { id: string; name: string; email: string; }[]; nextCursor: null; }>>' is not assignable to type 'Promise<ApiResult<PeoplePage>>'.
+      Type 'ApiSuccess<{ items: { id: string; name: string; email: string; }[]; nextCursor: null; }>' is not assignable to type 'ApiResult<PeoplePage>'.
+        Type 'ApiSuccess<{ items: { id: string; name: string; email: string; }[]; nextCursor: null; }>' is not assignable to type 'ApiSuccess<PeoplePage>'.
+          Type '{ items: { id: string; name: string; email: string; }[]; nextCursor: null; }' is not assignable to type 'PeoplePage'.
+            Types of property 'items' are incompatible.
+              Type '{ id: string; name: string; email: string; }[]' is not assignable to type 'readonly Person[]'.
+                Property 'active' is missing in type '{ id: string; name: string; email: string; }' but required in type 'Person'.
+apps/frontend/backoffice/src/app/(painel)/administracao/pessoas/people-screen.spec.tsx(129,9): error TS2540: Cannot assign to 'searchPeople' because it is a read-only property.
+apps/frontend/backoffice/src/app/(painel)/administracao/pessoas/people-screen.spec.tsx(197,9): error TS2540: Cannot assign to 'searchPeople' because it is a read-only property.
+apps/frontend/backoffice/src/app/(painel)/administracao/pessoas/person-actions.spec.tsx(137,7): error TS2322: Type 'Mock<() => Promise<unknown>>' is not assignable to type '((personId: string) => Promise<ApiResult<void>>) | undefined'.
+  Type 'Mock<() => Promise<unknown>>' is not assignable to type '(personId: string) => Promise<ApiResult<void>>'.
+    Type 'Promise<unknown>' is not assignable to type 'Promise<ApiResult<void>>'.
+      Type 'unknown' is not assignable to type 'ApiResult<void>'.
+apps/frontend/backoffice/src/app/(painel)/administracao/pessoas/person-create-form.spec.tsx(82,7): error TS2322: Type 'Mock<() => Promise<unknown>>' is not assignable to type '((draft: PersonDraft) => Promise<ApiResult<Person>>) | undefined'.
+  Type 'Mock<() => Promise<unknown>>' is not assignable to type '(draft: PersonDraft) => Promise<ApiResult<Person>>'.
+    Type 'Promise<unknown>' is not assignable to type 'Promise<ApiResult<Person>>'.
+      Type 'unknown' is not assignable to type 'ApiResult<Person>'.
+apps/frontend/backoffice/src/app/(painel)/perfil/profile-screen.spec.tsx(22,33): error TS2322: Type 'Mock<() => Promise<unknown>>' is not assignable to type '(() => Promise<ApiResult<Me>>) | undefined'.
+  Type 'Mock<() => Promise<unknown>>' is not assignable to type '() => Promise<ApiResult<Me>>'.
+    Type 'Promise<unknown>' is not assignable to type 'Promise<ApiResult<Me>>'.
+      Type 'unknown' is not assignable to type 'ApiResult<Me>'.
+apps/frontend/backoffice/src/app/(painel)/processos/form-builder/use-form-drag.spec.tsx(49,6): error TS2741: Property 'createId' is missing in type '{ node: ProcessNode; issues: never[]; builder: { fields: readonly StepField[]; selectedId: string | null; announcement: Announcement; areaId: string; bodyId: string; ... 8 more ...; redo: () => void; }; readOnly: boolean; onChangeField: (change: UpdateStepFieldChange) => void; }' but required in type 'Readonly<FormAssemblyProps>'.
+apps/frontend/backoffice/src/app/(painel)/processos/properties/assignee-field.spec.tsx(27,5): error TS2739: Type '{ personId: string; name: string; email: string; roles: never[]; }' is missing the following properties from type 'WorkspaceMember': status, groups, attributes
+apps/frontend/backoffice/src/app/(painel)/processos/properties/assignee-field.spec.tsx(28,5): error TS2739: Type '{ personId: string; name: string; email: string; roles: string[]; }' is missing the following properties from type 'WorkspaceMember': status, groups, attributes
+apps/frontend/backoffice/src/app/(painel)/processos/tarefas/task-inbox-actions.spec.tsx(110,13): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/app/(painel)/processos/tarefas/task-inbox-actions.spec.tsx(116,13): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/app/(painel)/processos/tarefas/task-inbox-actions.spec.tsx(224,49): error TS2339: Property 'assignee' does not exist on type 'TaskAssignment'.
+apps/frontend/backoffice/src/app/(painel)/processos/tarefas/task-inbox-actions.spec.tsx(272,24): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/app/(painel)/processos/tarefas/task-table.tsx(261,48): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/app/(painel)/processos/viewer/run-marks.spec.ts(254,59): error TS2345: Argument of type '{ id: string; }' is not assignable to parameter of type 'Readonly<BlockParams>'.
+  Property 'type' is missing in type '{ id: string; }' but required in type 'Readonly<BlockParams>'.
+apps/frontend/backoffice/src/app/(painel)/quadro/automacoes/automations-screen.spec.tsx(50,22): error TS2322: Type 'Session | null' is not assignable to type 'Session'.
+  Type 'null' is not assignable to type 'Session'.
+apps/frontend/backoffice/src/app/(painel)/quadro/bindings/process-bindings-field.spec.tsx(287,11): error TS2739: Type '{ board: BoardApi; cards: CardApi; processes: FakeProcessApi; bindings: FakeBindingApi; tasks: TaskApi; runs: RunApi; connections: ConnectionApi; }' is missing the following properties from type 'PanelApi': automations, webhooks, inboundIntegrations, migrations
+apps/frontend/backoffice/src/app/(painel)/quadro/details/process-section-tasks.spec.tsx(344,20): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/app/(painel)/quadro/details/step-task-offers.spec.ts(10,7): error TS2741: Property 'updateBoard' is missing in type '{ read: true; start: true; manage: true; decide: true; delegate: true; }' but required in type 'ProcessPermissions'.
+apps/frontend/backoffice/src/app/(painel)/quadro/details/step-task-offers.spec.ts(31,20): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/app/(painel)/quadro/pending-steps-view.spec.tsx(185,11): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/app/(painel)/quadro/pending-steps-view.spec.tsx(217,11): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/app/(painel)/quadro/pending-steps-view.spec.tsx(223,11): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/app/(painel)/quadro/pending-steps-view.spec.tsx(251,5): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/app/(painel)/quadro/pending-steps-view.spec.tsx(278,34): error TS2339: Property 'assignee' does not exist on type 'TaskAssignment'.
+apps/frontend/backoffice/src/app/(painel)/quadro/task-facts.tsx(27,50): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/shared/api/access-api-invitations.spec.ts(51,19): error TS2352: Conversion of type '[] | undefined' to type '[input: string | Request | URL, init?: RequestInit | undefined]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type '[]' is not comparable to type '[input: string | Request | URL, init?: RequestInit | undefined]'.
+    Source has 0 element(s) but target requires 1.
+apps/frontend/backoffice/src/shared/hooks/use-bff-session.spec.tsx(64,26): error TS2322: Type '{ access: SessionAccess; kind: "signed-in"; user: SessionUser; } | { access: SessionAccess; kind: "signed-out"; } | { access: SessionAccess; kind: "unavailable"; }' is not assignable to type 'SessionCheck'.
+  Object literal may only specify known properties, and 'access' does not exist in type '{ readonly kind: "signed-out"; }'.
+apps/frontend/backoffice/src/shared/hooks/use-people-search.spec.ts(132,9): error TS2353: Object literal may only specify known properties, and 'message' does not exist in type 'FailureParams'.
+apps/frontend/backoffice/src/shared/hooks/use-people-search.spec.ts(157,9): error TS2353: Object literal may only specify known properties, and 'message' does not exist in type 'FailureParams'.
+apps/frontend/backoffice/src/shared/process/file-download-button.spec.tsx(71,9): error TS2540: Cannot assign to 'downloadFile' because it is a read-only property.
+apps/frontend/backoffice/src/shared/process/reassign-dialog.tsx(30,57): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/shared/process/task-handling.spec.ts(48,22): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/shared/process/task-handling.spec.ts(55,25): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/shared/process/task-handling.spec.ts(56,26): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/shared/process/task-handling.spec.ts(57,27): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/shared/process/task-handling.spec.ts(58,30): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/shared/process/task-handling.spec.ts(75,22): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/shared/process/task-handling.spec.ts(81,22): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/shared/process/task-handling.spec.ts(118,28): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/shared/process/task-handling.spec.ts(174,7): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'Partial<TaskData>'.
+apps/frontend/backoffice/src/shared/process/task-handling.ts(34,15): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/shared/process/task-handling.ts(41,23): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/shared/process/task-handling.ts(56,12): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/shared/process/task-handling.ts(59,12): error TS2339: Property 'assignee' does not exist on type 'TaskData'.
+apps/frontend/backoffice/src/shared/process/use-task-commands.ts(60,39): error TS2353: Object literal may only specify known properties, and 'assignee' does not exist in type 'TaskAssignment'.

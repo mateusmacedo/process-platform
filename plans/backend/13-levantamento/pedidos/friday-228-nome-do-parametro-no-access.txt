@@ -1,0 +1,9 @@
+Pedido ao agente "access-param" (fatia 9.2, issue #228), em 24/12/2026, 18:45.
+
+Objetivo: nas rotas NOVAS do servico access (diretorio do espaco), o parametro do espaco no caminho passa a se chamar {id}, como em todas as rotas vizinhas do servico, no lugar de {workspaceId}. Motivo: o servico ficou com dois nomes na mesma posicao do caminho (/workspaces/{id}/... e /workspaces/{workspaceId}/groups...), e nao foi conferido se o API Gateway do ambiente local aceita isso; nenhum outro servico mistura nomes. O BFF continua expondo as rotas com {workspaceId} (ele tem a propria lista de rotas), e o filtro RequestCapture do access ja le o nome id.
+
+Lista exclusiva de arquivos: tudo em apps/backend/access/ (recurso WorkspaceGroupsResource, serverless.yml, openapi/openapi.yaml, testes, README.md, AGENTS.md, scripts/smoke-local.sh, RequestCapture e o teste dele) e, em docs/guides/permissoes-por-rota.md e docs/guides/backoffice-api.md, so as linhas do access que citam o caminho no servico.
+
+O que fazer: trocar o nome do parametro de caminho nas rotas do diretorio (recurso JAX-RS, eventos do serverless.yml, caminhos e parametros do OpenAPI), ajustar o que depende do nome (testes de rota, de permissao, de span e do filtro; o comentario NOTE do RequestCapture; textos do README e do AGENTS.md), sem mudar comportamento. As chaves de log continuam workspaceId e operationId. Nao mudar os atributos de persistencia nem o corpo dos eventos que usam o nome workspaceId (MembershipItem, WorkspaceItem, WorkspaceOutbox e os testes deles): eles nao sao parametro de caminho.
+
+Limites: nao rodar gradle, nx, pnpm nem testes; nao fazer commit; nao editar fora da lista; retorno em tmp/friday-13/pacote-228/retorno-9-2-access-param.md, com os arquivos e as linhas alterados e o que nao foi conferido.
