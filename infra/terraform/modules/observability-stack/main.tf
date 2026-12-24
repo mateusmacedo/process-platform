@@ -220,6 +220,7 @@ locals {
     SERVICES_DASHBOARD                    = file("${path.module}/config/grafana-dashboard-services.json")
     SERVICE_DASHBOARD                     = file("${path.module}/config/grafana-dashboard-service.json")
     STACK_DASHBOARD                       = file("${path.module}/config/grafana-dashboard-stack.json")
+    RUNS_DASHBOARD                        = file("${path.module}/config/grafana-dashboard-runs.json")
     GF_PATHS_PROVISIONING                 = "/tmp/provisioning"
     GF_SERVER_ROOT_URL                    = var.grafana_root_url
     GF_SERVER_SERVE_FROM_SUB_PATH         = "true"
@@ -241,6 +242,7 @@ locals {
     "printf '%s' \"$SERVICES_DASHBOARD\" > /tmp/provisioning/dashboards-json/services.json",
     "printf '%s' \"$SERVICE_DASHBOARD\" > /tmp/provisioning/dashboards-json/service.json",
     "printf '%s' \"$STACK_DASHBOARD\" > /tmp/provisioning/dashboards-json/stack.json",
+    "printf '%s' \"$RUNS_DASHBOARD\" > /tmp/provisioning/dashboards-json/runs.json",
     "exec /run.sh",
   ])
 

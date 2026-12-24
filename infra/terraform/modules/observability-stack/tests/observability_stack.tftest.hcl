@@ -235,6 +235,28 @@ run "grafana_links_logs_and_traces" {
   }
 }
 
+run "grafana_provisions_the_run_dashboard" {
+  command = plan
+
+  assert {
+    condition     = jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).uid == "execucao"
+    error_message = "O painel da execução precisa chegar ao container do Grafana."
+  }
+
+  assert {
+    condition     = strcontains(jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].command[0], "\"$RUNS_DASHBOARD\" > /tmp/provisioning/dashboards-json/runs.json")
+    error_message = "O container precisa gravar o painel da execução antes de partir o Grafana."
+  }
+
+  assert {
+    condition = alltrue([
+      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      panel.datasource.uid == "loki"
+    ])
+    error_message = "As medidas de negócio só existem como linha de log: o painel lê o Loki."
+  }
+}
+
 run "rejects_a_prefix_that_reaches_the_stack_itself" {
   command = plan
 
