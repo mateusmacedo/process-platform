@@ -66,6 +66,7 @@ public final class GraphValidator {
       PublishedGraphs published, WorkspaceConnections connections) {
     List<ValidationIssue> issues = new ArrayList<>(
         LaneRules.of(graph.lanes()));
+    issues.addAll(DeclarationRules.of(graph));
     issues.addAll(validateLevel(graph, null, published, connections));
     issues.addAll(CallRules.depthIssues(graph));
     return issues;
@@ -79,7 +80,8 @@ public final class GraphValidator {
 
   /**
    * Um nível do desenho: o principal ({@code owner} {@code null}) ou o canvas
-   * interno de um subprocesso, que lê as entradas declaradas pelo dono.
+   * interno de um subprocesso, que lê as entradas declaradas pelo dono e vem
+   * com as definições do processo.
    */
   public List<ValidationIssue> validateLevel(Graph level, Node owner,
       PublishedGraphs published, WorkspaceConnections connections) {
@@ -88,11 +90,12 @@ public final class GraphValidator {
     List<ValidationIssue> issues = new ArrayList<>(startIssues(starts));
     for (Node node : flowNodes) {
       issues.addAll(NodeRules.of(level, node));
+      issues.addAll(EventRules.of(level, node));
     }
     issues.addAll(ActivityIssues.of(level, activities, connections));
     issues.addAll(FieldCheckRules.connectionsOf(level, connections));
     issues.addAll(flowIssues(level, flowNodes, starts));
-    issues.addAll(innerIssues(flowNodes, published, connections));
+    issues.addAll(innerIssues(level, flowNodes, published, connections));
     issues.addAll(PairRules.of(level));
     issues.addAll(ParallelJumpRule.of(level));
     issues.addAll(UndeclaredLoopRule.of(level));
@@ -169,7 +172,7 @@ public final class GraphValidator {
     return issues;
   }
 
-  private List<ValidationIssue> innerIssues(List<Node> flowNodes,
+  private List<ValidationIssue> innerIssues(Graph level, List<Node> flowNodes,
       PublishedGraphs published, WorkspaceConnections connections) {
     List<ValidationIssue> issues = new ArrayList<>();
     for (Node node : flowNodes) {
@@ -177,7 +180,8 @@ public final class GraphValidator {
       if (node.kind() != NodeKind.SUBPROCESS || inner == null) {
         continue;
       }
-      List<ValidationIssue> found = validateLevel(inner, node, published,
+      List<ValidationIssue> found = validateLevel(
+          inner.withDeclarations(level.declarations()), node, published,
           connections);
       if (!found.isEmpty()) {
         issues.add(innerSummary(node, found));

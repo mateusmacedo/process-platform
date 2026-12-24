@@ -15,9 +15,9 @@ import dev.processplatform.process.graph.domain.model.NodeField;
  * herdadas do editor, {@code <code>:<itemId>:<nodeId>} (saída rotulada e
  * campos a preencher). {@code code} é o primeiro trecho da chave, estável.
  * {@code itemId} identifica o item do nó (ramo, porta, campo, entrada ou
- * saída) e {@code field} o campo de configuração ({@link NodeField}); os dois,
- * como os alvos que não se aplicam, podem faltar ({@code null}). A mensagem é
- * a do painel, em PT-BR.
+ * saída) ou, sem nó, a definição do processo, e {@code field} o campo de
+ * configuração ({@link NodeField}); os dois, como os alvos que não se
+ * aplicam, podem faltar ({@code null}). A mensagem é a do painel, em PT-BR.
  */
 public record ValidationIssue(String key, String code, Severity severity,
     String nodeId, String edgeId, String laneId, String itemId, String field,
@@ -36,6 +36,13 @@ public record ValidationIssue(String key, String code, Severity severity,
   public static ValidationIssue ofProcess(String code, String message) {
     return new ValidationIssue(code, code, Severity.ERROR, null, null, null,
         null, null, message);
+  }
+
+  /** Problema de uma definição do processo, pelo id dela. */
+  public static ValidationIssue ofDeclaration(String code, String itemId,
+      String message) {
+    return new ValidationIssue(code + SEPARATOR + itemId, code,
+        Severity.ERROR, null, null, null, itemId, null, message);
   }
 
   public static ValidationIssue ofNode(String code, String nodeId,

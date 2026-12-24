@@ -24,6 +24,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.EscalationGraphs;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Lane;
@@ -340,6 +341,41 @@ class SimulationTest {
     assertTrue(result.finished());
     assertEquals(Map.of("status", 201.0, "body", "{}"),
         result.data().get("a").values());
+  }
+
+  @Test
+  void reportsTheActivityFailureThatNothingCatches() {
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START),
+            node("a", NodeKind.AUTOMATED_TASK), end("e")),
+        List.of(link("s", "a"), link("a", "e")));
+
+    SimulationResult result = run(drawing, Map.of(), List.of(
+        new RunEvent.ActivityFailed("a", null, "timeout", Map.of())));
+
+    assertEquals(SimulationResult.Status.RUNNING, result.status());
+    assertEquals(List.of("error-unresolved"),
+        result.issues().stream().map(SimulationResult.Issue::code).toList());
+    assertEquals("a: nenhuma borda captura o erro timeout.",
+        result.issues().get(0).message());
+  }
+
+  @Test
+  void reportsTheEscalationThatNothingCatches() {
+    Graph drawing = graph(
+        List.of(node("s", NodeKind.START),
+            EscalationGraphs.throwing("x", NodeKind.THROW_EVENT, "atraso"),
+            end("e")),
+        List.of(link("s", "x"), link("x", "e")))
+        .withDeclarations(EscalationGraphs.declarations());
+
+    SimulationResult result = run(drawing, Map.of(), List.of());
+
+    assertTrue(result.finished());
+    assertEquals(List.of("escalation-unresolved"),
+        result.issues().stream().map(SimulationResult.Issue::code).toList());
+    assertEquals("x: nenhuma borda captura a escalação Atraso.",
+        result.issues().get(0).message());
   }
 
   private static SimulationResult run(Graph drawing,

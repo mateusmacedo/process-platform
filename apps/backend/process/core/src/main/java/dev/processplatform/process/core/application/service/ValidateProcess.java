@@ -96,13 +96,15 @@ public final class ValidateProcess {
         reads.connections()), levels);
   }
 
+  /** O canvas interno vai com as definições do processo. */
   private void collectLevels(Graph graph, List<String> parent, Reads reads,
       List<Level> levels) {
     for (Node node : graph.nodes()) {
-      Graph inner = node.data().process();
-      if (inner == null) {
+      Graph drawn = node.data().process();
+      if (drawn == null) {
         continue;
       }
+      Graph inner = drawn.withDeclarations(graph.declarations());
       List<String> path = new ArrayList<>(parent);
       path.add(node.id());
       levels.add(new Level(path, check.validator().validateLevel(inner,

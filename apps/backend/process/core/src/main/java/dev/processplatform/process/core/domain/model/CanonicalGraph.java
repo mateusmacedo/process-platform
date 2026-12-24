@@ -11,6 +11,9 @@ import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.Edge;
+import dev.processplatform.process.graph.domain.model.EventDefinition;
+import dev.processplatform.process.graph.domain.model.EventInput;
+import dev.processplatform.process.graph.domain.model.EventOutput;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.FileRules;
 import dev.processplatform.process.graph.domain.model.Graph;
@@ -31,7 +34,9 @@ import dev.processplatform.process.graph.domain.model.StepField;
  * no JCS) e as listas na ordem do documento. A raiz leva {@code "format":1};
  * nó, ligação e campos usam os nomes gravados, e as portas da ligação são as
  * efetivas ({@code sourcePort}, {@code targetPort}). Número inteiro vai sem
- * ponto; texto, com escape só de aspas, barra invertida e controle.
+ * ponto; texto, com escape só de aspas, barra invertida e controle. O membro
+ * {@code declarations} só entra quando há definição declarada, e por isso o
+ * resumo das versões publicadas sem ele não muda.
  */
 public final class CanonicalGraph {
 
@@ -45,6 +50,10 @@ public final class CanonicalGraph {
     Map<String, String> members = levelMembers(graph);
     members.put("format", String.valueOf(FORMAT));
     members.put("lanes", array(lanes(graph.lanes())));
+    if (!graph.declarations().isEmpty()) {
+      members.put("declarations",
+          CanonicalDeclarations.text(graph.declarations()));
+    }
     return object(members);
   }
 
@@ -133,6 +142,10 @@ public final class CanonicalGraph {
       case Branch branch -> branch(branch);
       case StepField field -> stepField(field);
       case DataMapping mapping -> mapping(mapping);
+      case EventDefinition definition ->
+        CanonicalDeclarations.eventDefinition(definition);
+      case EventInput input -> eventInput(input);
+      case EventOutput output -> eventOutput(output);
       default -> string((String) item);
     };
   }
@@ -233,14 +246,28 @@ public final class CanonicalGraph {
     return object(members);
   }
 
-  private static void putText(Map<String, String> members, String name,
+  private static String eventInput(EventInput input) {
+    Map<String, String> members = new TreeMap<>();
+    members.put("definitionId", string(input.definitionId()));
+    members.put("mappings", list(input.mappings()));
+    return object(members);
+  }
+
+  private static String eventOutput(EventOutput output) {
+    Map<String, String> members = new TreeMap<>();
+    members.put("definitionId", string(output.definitionId()));
+    members.put("key", string(output.key()));
+    return object(members);
+  }
+
+  static void putText(Map<String, String> members, String name,
       String value) {
     if (value != null) {
       members.put(name, string(value));
     }
   }
 
-  private static String object(Map<String, String> members) {
+  static String object(Map<String, String> members) {
     List<String> rendered = new ArrayList<>();
     for (Map.Entry<String, String> member : members.entrySet()) {
       rendered.add(string(member.getKey()) + ":" + member.getValue());
@@ -248,18 +275,18 @@ public final class CanonicalGraph {
     return "{" + String.join(",", rendered) + "}";
   }
 
-  private static String array(List<String> items) {
+  static String array(List<String> items) {
     return "[" + String.join(",", items) + "]";
   }
 
-  private static String number(double value) {
+  static String number(double value) {
     if (Numbers.isInteger(value) && Math.abs(value) < 1e15) {
       return String.valueOf((long) value);
     }
     return Double.toString(value);
   }
 
-  private static String string(String text) {
+  static String string(String text) {
     StringBuilder out = new StringBuilder("\"");
     for (int index = 0; index < text.length(); index++) {
       out.append(escaped(text.charAt(index)));
