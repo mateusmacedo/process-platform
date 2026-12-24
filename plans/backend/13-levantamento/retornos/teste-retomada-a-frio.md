@@ -48,7 +48,7 @@ Descritos como eu faria só com a nota, às 16:59.
 **1. Conferir o estado e se alguém ainda trabalha na worktree.** Dois agentes nos mesmos arquivos é o maior risco.
 
 ```bash
-cd /home/mateus/work/Projects/estudos/playground
+cd <raiz do checkout principal>
 git -C .claude/worktrees/GH-179 status --short -uall
 git -C .claude/worktrees/GH-179 log --oneline -5
 git -C .claude/worktrees/GH-179 rev-list --count '@{u}..HEAD'
