@@ -14,10 +14,13 @@ import static dev.processplatform.access.core.application.service.LegalWorkspace
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.access.core.AccessError.Code;
+import dev.processplatform.access.core.domain.model.DirectoryGroup;
+import dev.processplatform.access.core.domain.model.GroupKind;
 import dev.processplatform.access.core.domain.model.Permission;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.Profile;
@@ -30,7 +33,7 @@ class ViewWorkspaceTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final ViewWorkspace viewWorkspace = new ViewWorkspace(
-      legal.resolveGrants, legal.memberships, legal.people);
+      legal.resolveGrants, legal.memberships, legal.people, legal.groups);
 
   @Test
   void showsRolesAndMembersToAMember() {
@@ -51,6 +54,29 @@ class ViewWorkspaceTest {
         List.of(new Profile("Ana Souza", "ana@example.com"),
             new Profile("Bia Lima", "bia@example.com")),
         view.members().stream().map(WorkspaceMember::profile).toList());
+  }
+
+  @Test
+  void showsTheGroupsAndTheOnesOfEachMember() {
+    DirectoryGroup sales = legal.group("g-sales", GroupKind.GROUP, "Vendas",
+        ANA, BIA);
+    DirectoryGroup buyer = legal.group("g-buyer", GroupKind.POSITION,
+        "Comprador", BIA);
+
+    WorkspaceView view = await(viewWorkspace.execute(actor(BIA), ID));
+
+    assertEquals(List.of(sales, buyer), view.groups());
+    assertEquals(List.of(List.of(sales), List.of(sales, buyer)),
+        view.members().stream().map(WorkspaceMember::groups).toList());
+  }
+
+  @Test
+  void leavesOutOfTheGroupWhoDoesNotParticipate() {
+    legal.group("g-sales", GroupKind.GROUP, "Vendas", ANA, CAIO);
+
+    WorkspaceView view = await(viewWorkspace.execute(actor(BIA), ID));
+
+    assertEquals(Set.of(ANA), view.groups().getFirst().members());
   }
 
   @Test

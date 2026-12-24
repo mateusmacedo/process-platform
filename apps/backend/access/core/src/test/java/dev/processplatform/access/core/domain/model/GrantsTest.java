@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -196,6 +197,41 @@ class GrantsTest {
     assertFails(Code.FORBIDDEN,
         () -> of(READER).newMember(BIA, Set.of(READER.id())));
     assertFails(Code.FORBIDDEN, () -> of(READER).requireRemovable(bia));
+  }
+
+  @Test
+  void managesTheDirectoryOnlyWithWorkspaceManage() {
+    Membership bia = Membership.create(LEGAL.id(), BIA, Set.of(READER.id()));
+    DirectoryGroup sales = DirectoryGroup.create(new GroupId("g-1"),
+        GroupKind.GROUP, "Vendas", Set.of(BIA));
+    MemberAttributes south = new MemberAttributes(Map.of("regiao", "Sul"));
+
+    of(ADMIN).requireDirectoryManagement();
+    assertEquals(sales, of(ADMIN).newGroup(sales.id(), sales.kind(),
+        sales.name(), sales.members(), List.of(bia)));
+    assertEquals(sales.changedTo("Comercial", Set.of()), of(ADMIN)
+        .changedGroup(sales, "Comercial", Set.of(), List.of(bia)));
+    assertEquals(south,
+        of(ADMIN).memberWithAttributes(bia, south).attributes());
+    assertFails(Code.FORBIDDEN,
+        () -> of(MANAGER).requireDirectoryManagement());
+    assertFails(Code.FORBIDDEN, () -> of(MANAGER).newGroup(sales.id(),
+        sales.kind(), sales.name(), Set.of(), List.of()));
+    assertFails(Code.FORBIDDEN, () -> of(MANAGER).changedGroup(sales,
+        sales.name(), Set.of(), List.of()));
+    assertFails(Code.FORBIDDEN,
+        () -> of(MANAGER).memberWithAttributes(bia, south));
+  }
+
+  @Test
+  void groupsOnlyWhoParticipatesInTheWorkspace() {
+    DirectoryGroup sales = DirectoryGroup.create(new GroupId("g-1"),
+        GroupKind.GROUP, "Vendas", Set.of());
+
+    assertFails(Code.INVALID_INPUT, () -> of(ADMIN).newGroup(sales.id(),
+        sales.kind(), sales.name(), Set.of(BIA), List.of()));
+    assertFails(Code.INVALID_INPUT, () -> of(ADMIN).changedGroup(sales,
+        sales.name(), Set.of(BIA), List.of()));
   }
 
   @Test

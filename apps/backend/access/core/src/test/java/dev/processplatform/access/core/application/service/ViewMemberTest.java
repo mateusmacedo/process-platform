@@ -11,9 +11,15 @@ import static dev.processplatform.access.core.application.service.LegalWorkspace
 import static dev.processplatform.access.core.application.service.LegalWorkspace.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.access.core.AccessError.Code;
+import dev.processplatform.access.core.domain.model.DirectoryGroup;
+import dev.processplatform.access.core.domain.model.GroupKind;
+import dev.processplatform.access.core.domain.model.MemberAttributes;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.Profile;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
@@ -22,7 +28,7 @@ class ViewMemberTest {
 
   private final LegalWorkspace legal = new LegalWorkspace();
   private final ViewMember viewMember = new ViewMember(legal.resolveGrants,
-      legal.memberships, legal.people);
+      legal.memberships, legal.people, legal.groups);
 
   @Test
   void showsAMemberWithTheNameAndEmailToAnotherMember() {
@@ -31,6 +37,21 @@ class ViewMemberTest {
     assertEquals(ANA, member.membership().person());
     assertEquals(new Profile("Ana Souza", "ana@example.com"),
         member.profile());
+  }
+
+  @Test
+  void showsTheGroupsAndTheAttributesOfTheMember() {
+    DirectoryGroup sales = legal.group("g-sales", GroupKind.GROUP, "Vendas",
+        ANA, BIA);
+    legal.group("g-buyer", GroupKind.POSITION, "Comprador", BIA);
+    MemberAttributes south = new MemberAttributes(Map.of("regiao", "Sul"));
+    await(legal.memberships.save(
+        await(legal.memberships.find(ID, ANA)).withAttributes(south)));
+
+    WorkspaceMember member = await(viewMember.execute(actor(BIA), ID, ANA));
+
+    assertEquals(List.of(sales), member.groups());
+    assertEquals(south, member.membership().attributes());
   }
 
   @Test

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.processplatform.access.core.AccessError;
+import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
@@ -13,6 +14,15 @@ import io.smallrye.mutiny.Uni;
 class InMemoryMemberships implements Memberships {
 
   private final List<Membership> stored = new ArrayList<>();
+  private final InMemoryGroups groups;
+
+  InMemoryMemberships() {
+    this(new InMemoryGroups());
+  }
+
+  InMemoryMemberships(InMemoryGroups groups) {
+    this.groups = groups;
+  }
 
   @Override
   public Uni<Membership> find(WorkspaceId workspace, PersonId person) {
@@ -43,9 +53,12 @@ class InMemoryMemberships implements Memberships {
   }
 
   @Override
-  public Uni<Void> remove(Membership membership) {
+  public Uni<Void> remove(Membership membership, List<DirectoryGroup> left) {
     return Uni.createFrom().item(() -> {
       requireCurrentVersion(membership);
+      left.forEach(group -> groups
+          .requireCurrentVersion(membership.workspace(), group));
+      left.forEach(group -> groups.write(membership.workspace(), group));
       stored.remove(current(membership.workspace(), membership.person()));
       return null;
     });

@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import dev.processplatform.access.core.AccessError;
 
@@ -149,6 +150,33 @@ public final class Grants {
     require(Permission.MEMBERS_MANAGE);
   }
 
+  // WHY: agrupamento e atributo dizem quem responde pelo trabalho, e não o que
+  // a pessoa pode fazer. Por isso basta administrar o workspace, e não vale a
+  // regra de só conceder o que se tem.
+  public void requireDirectoryManagement() {
+    require(Permission.WORKSPACE_MANAGE);
+  }
+
+  public DirectoryGroup newGroup(GroupId id, GroupKind kind, String name,
+      Set<PersonId> members, Collection<Membership> participants) {
+    requireDirectoryManagement();
+    requireParticipants(members, participants);
+    return DirectoryGroup.create(id, kind, name, members);
+  }
+
+  public DirectoryGroup changedGroup(DirectoryGroup current, String name,
+      Set<PersonId> members, Collection<Membership> participants) {
+    requireDirectoryManagement();
+    requireParticipants(members, participants);
+    return current.changedTo(name, members);
+  }
+
+  public Membership memberWithAttributes(Membership current,
+      MemberAttributes attributes) {
+    requireDirectoryManagement();
+    return current.withAttributes(attributes);
+  }
+
   /**
    * Recusa a concessão destes papéis: sem {@code members:manage}, com papel que
    * o workspace não tem ou com permissão que o ator não tem.
@@ -201,6 +229,18 @@ public final class Grants {
     if (inUse) {
       throw AccessError.roleInUse(
           "O papel está atribuído a membros; tire-o deles antes de excluir");
+    }
+  }
+
+  private static void requireParticipants(Set<PersonId> members,
+      Collection<Membership> participants) {
+    Set<PersonId> known = participants.stream().map(Membership::person)
+        .collect(Collectors.toSet());
+    for (PersonId member : members) {
+      if (!known.contains(member)) {
+        throw AccessError.invalidInput(
+            "A pessoa não participa deste espaço: " + member.value());
+      }
     }
   }
 

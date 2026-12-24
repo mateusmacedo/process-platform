@@ -2,6 +2,7 @@ package dev.processplatform.access.core.domain.port.out;
 
 import java.util.List;
 
+import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.WorkspaceId;
@@ -11,7 +12,9 @@ import io.smallrye.mutiny.Uni;
  * NOTE: {@code find} emite {@code null} quando a pessoa não participa do
  * workspace. {@code save} emite o vínculo com a versão nova; {@code save} e
  * {@code remove} falham com o erro de domínio {@code conflict} quando a versão
- * lida já não é a gravada.
+ * lida já não é a gravada. {@code remove} apaga o vínculo e grava, na mesma
+ * gravação, os agrupamentos que a pessoa deixou, já sem ela; nunca um sem o
+ * outro, e a versão velha de qualquer um deles é o mesmo {@code conflict}.
  */
 public interface Memberships {
 
@@ -23,5 +26,5 @@ public interface Memberships {
 
   Uni<Membership> save(Membership membership);
 
-  Uni<Void> remove(Membership membership);
+  Uni<Void> remove(Membership membership, List<DirectoryGroup> left);
 }

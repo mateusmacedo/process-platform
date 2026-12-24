@@ -87,9 +87,11 @@ class ValueObjectsTest {
   }
 
   @Test
-  void workspaceAndRoleIdsRejectBlankValues() {
+  void workspaceRoleAndGroupIdsRejectBlankValues() {
     assertThrows(IllegalArgumentException.class, () -> new WorkspaceId(" "));
     assertThrows(IllegalArgumentException.class, () -> new RoleId(""));
+    assertThrows(IllegalArgumentException.class, () -> new GroupId(" "));
+    assertThrows(NullPointerException.class, () -> new GroupId(null));
   }
 
   @Test
