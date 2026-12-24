@@ -50,7 +50,7 @@ components:
           type: string
         kind:
           type: string
-          pattern: CREATE_CARD|SIGNAL_RUN
+          pattern: CREATE_CARD|SIGNAL_RUN|PUBLISH_SIGNAL
         target:
           $ref: "#/components/schemas/InboundTargetRequest"
         enabled:
