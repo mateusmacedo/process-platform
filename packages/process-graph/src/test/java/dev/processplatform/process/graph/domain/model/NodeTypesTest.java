@@ -15,17 +15,17 @@ import org.junit.jupiter.api.Test;
 class NodeTypesTest {
 
   @Test
-  void listsTheTwentyKindsInTheOrderOfTheEditorLibrary() {
+  void listsTheTwentyOneKindsInTheOrderOfTheEditorLibrary() {
     List<String> order = new ArrayList<>();
     for (NodeType type : NodeTypes.all()) {
       order.add(type.kind().value());
     }
 
-    assertEquals(List.of("start", "wait-event", "timer", "exception", "end",
-        "task", "human-task", "approval", "automated-task", "send-message",
-        "subprocess", "decision", "merge", "inclusive-split",
-        "inclusive-join", "parallel-split", "parallel-join", "loop",
-        "for-each", "annotation"),
+    assertEquals(List.of("start", "wait-event", "throw-event", "timer",
+        "exception", "end", "task", "human-task", "approval",
+        "automated-task", "send-message", "subprocess", "decision", "merge",
+        "inclusive-split", "inclusive-join", "parallel-split",
+        "parallel-join", "loop", "for-each", "annotation"),
         order);
   }
 
