@@ -10,7 +10,7 @@ O backoffice ganha um editor visual de processos (`/processos`): blocos de event
 ## Decisão
 
 - Usar o **React Flow** (`@xyflow/react`, licença MIT) na versão **13.0.2**, pelo catálogo do pnpm, só no editor de processos (`apps/frontend/backoffice/src/app/(painel)/processos`).
-- As regras do processo (o que pode conectar, validação, histórico, ramos e duplicação) ficam em funções puras em `processos/model`, sem importar o React Flow. A biblioteca desenha e emite eventos; trocar a camada visual não reescreve as regras.
+- As regras de edição do processo (o que pode conectar, histórico, ramos e duplicação) ficam em funções puras em `processos/model`, sem importar o React Flow; a validação do grafo é do serviço `process` ([ADR 0039](./0039-modelagem-simulacao-e-publicacao-de-processos.md)). A biblioteca desenha e emite eventos; trocar a camada visual não reescreve as regras.
 - Desfazer e refazer são nossos, por instantâneos do grafo, porque o React Flow não traz o recurso pronto (o exemplo oficial é do plano pago).
 - O selo "React Flow" fica visível no canvas. A licença MIT permite tirá-lo, mas a documentação do React Flow associa a remoção à assinatura do plano Pro.
 - As cores do canvas vêm das variáveis de tema do React Flow (`--xy-*`) presas às do CoreUI, em `src/scss/_custom.scss`. A versão 13 tirou a prop `colorMode` e usa `light-dark()`, que o pipeline de CSS do Next converte para seguir a preferência do sistema, e não o tema escolhido no painel.
