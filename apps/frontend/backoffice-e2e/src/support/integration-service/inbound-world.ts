@@ -1,4 +1,4 @@
-export type InboundKindName = 'CREATE_CARD' | 'SIGNAL_RUN';
+export type InboundKindName = 'CREATE_CARD' | 'SIGNAL_RUN' | 'PUBLISH_SIGNAL';
 
 export type InboundOutcomeName = 'ACCEPTED' | 'DUPLICATE' | 'REJECTED';
 
@@ -6,7 +6,7 @@ export interface StoredInbound {
   readonly id: string;
   name: string;
   readonly kind: InboundKindName;
-  /** `null` em `SIGNAL_RUN`, onde o serviço não manda alvo nem o devolve. */
+  /** `null` fora de `CREATE_CARD`, onde o serviço não manda alvo nem o devolve. */
   readonly target: {
     readonly boardId: string;
     readonly columnId: string;

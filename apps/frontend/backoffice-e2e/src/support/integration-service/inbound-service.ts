@@ -25,7 +25,11 @@ const PRECONDITION_REQUIRED = 428;
 
 const INTEGRATION_KEY = 'integrationId';
 const DEFAULT_PAGE_SIZE = 20;
-const KINDS: readonly InboundKindName[] = ['CREATE_CARD', 'SIGNAL_RUN'];
+const KINDS: readonly InboundKindName[] = [
+  'CREATE_CARD',
+  'SIGNAL_RUN',
+  'PUBLISH_SIGNAL',
+];
 
 type InboundRequest = ServiceRequest<WebhookWorld>;
 type InboundHandler = ServiceHandler<WebhookWorld>;
@@ -42,7 +46,7 @@ function refuseIfAsked(
 }
 
 /**
- * A integração como o serviço a devolve. `target` some em `SIGNAL_RUN` (o serviço não serializa o nulo), e o segredo
+ * A integração como o serviço a devolve. `target` some fora de `CREATE_CARD` (o serviço não serializa o nulo), e o segredo
  * e o endereço do token só saem na criação.
  */
 function view(stored: StoredInbound): Record<string, unknown> {
@@ -112,11 +116,16 @@ interface CreationFields {
   readonly enabled: boolean;
 }
 
+const NO_TARGET = {
+  SIGNAL_RUN: 'Sinal de execução não leva alvo.',
+  PUBLISH_SIGNAL: 'Publicar sinal não aceita quadro nem coluna.',
+} as const;
+
 function isText(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
 }
 
-/** O alvo é obrigatório em `CREATE_CARD` e proibido em `SIGNAL_RUN`, como o contrato diz. */
+/** O alvo é obrigatório em `CREATE_CARD` e proibido nos outros tipos, como o contrato diz. */
 function creationOf(body: unknown): CreationFields {
   const value = (body ?? {}) as Record<string, unknown>;
   if (
@@ -130,9 +139,9 @@ function creationOf(body: unknown): CreationFields {
   const target = value.target as
     | { boardId?: unknown; columnId?: unknown }
     | undefined;
-  if (kind === 'SIGNAL_RUN') {
+  if (kind !== 'CREATE_CARD') {
     if (target !== undefined) {
-      throw invalid('Sinal de execução não leva alvo.');
+      throw invalid(NO_TARGET[kind]);
     }
     return {
       name: value.name.trim(),
