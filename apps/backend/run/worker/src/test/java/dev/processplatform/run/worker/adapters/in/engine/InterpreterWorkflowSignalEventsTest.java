@@ -77,9 +77,13 @@ class InterpreterWorkflowSignalEventsTest {
       assertEquals(
           new SignalCaught("pagar", "pagar", "b", "b", STOP, true),
           effectOf(SignalCaught.class, caught));
-      openedAt("r-b", caught);
+      StepOpened recovery = openedAt("r-b", caught);
       assertEquals(List.of(),
           effectOf(SignalSubscriptions.class, caught).subscriptions());
+      workflow.decide(complete(recovery));
+      RunView done = rig.stub(RUN).getResult(RunView.class);
+      assertEquals(RunView.COMPLETED, done.status());
+      rig.recordHistory(RUN, "signal-broadcast");
     }
   }
 

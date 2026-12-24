@@ -50,7 +50,16 @@ import io.temporal.testing.WorkflowReplayer;
  * O {@code activities} sai do cenário principal do
  * {@link InterpreterWorkflowActivitiesTest} e prova a atividade da semântica
  * 3 agendada na fila do worker Go, com a saída lida pela etapa seguinte
- * (ADR 0044). O {@code decision-rejections} sai do cenário
+ * (ADR 0044). O {@code errors} sai do cenário
+ * {@code theBoundaryCatchesTheFailureOfTheActivityAndKeepsItsData} do
+ * {@link InterpreterWorkflowErrorsTest} e prova a falha da atividade capturada
+ * pela borda de erro; o {@code escalations} sai do cenário
+ * {@code theChildTellsTheMotherWhenItThrowsAndIsCancelledByTheBoundary} do
+ * {@link InterpreterWorkflowEscalationsTest} e prova a escalação que a filha
+ * entrega à mãe no lançamento; o {@code signal-broadcast} sai do cenário
+ * {@code theInterruptingBoundaryCatchesTheBroadcastSignal} do
+ * {@link InterpreterWorkflowSignalEventsTest} e prova o sinal difundido que a
+ * borda captura (ADR 0057). O {@code decision-rejections} sai do cenário
  * {@code aDecisionOnItsWayWhenTheRunEndsIsRejectedAsClosed} do
  * {@link InterpreterWorkflowTest} e prova a recusa {@code run_closed} da
  * decisão que fica na fila quando outro passo encerra a execução; o
@@ -64,7 +73,8 @@ class RecordedHistoriesReplayTest {
       "gateways", "exception-subprocess", "milestone-blocking",
       "milestone-parking", "loops", "for-each", "real-timers", "signals",
       "pause-gates", "incidents", "child-runs", "compensation",
-      "activities", "decision-left-queued", "decision-rejections");
+      "activities", "decision-left-queued", "decision-rejections", "errors",
+      "escalations", "signal-broadcast");
 
   /**
    * WHY: os históricos gravados com a forma de hoje da projeção. O
@@ -77,7 +87,7 @@ class RecordedHistoriesReplayTest {
       "milestone-blocking", "milestone-parking", "loops", "for-each",
       "real-timers", "signals", "pause-gates", "incidents", "child-runs",
       "compensation", "activities", "decision-left-queued",
-      "decision-rejections");
+      "decision-rejections", "errors", "escalations", "signal-broadcast");
   private static final String PROJECT_ACTIVITY = "Project";
   private static final ObjectMapper JSON = new ObjectMapper();
 
