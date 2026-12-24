@@ -18,6 +18,9 @@ import dev.processplatform.run.core.domain.model.InterpreterEffect.ChildStarted;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.CompensationCompleted;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.CompensationStarted;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.DecisionTaken;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.ErrorCaught;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.ErrorPropagated;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.ErrorThrown;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.Finished;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.IncidentOpened;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.IncidentResolved;
@@ -107,6 +110,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   private static final String NO_EXIT = "Essa resolução não escolhe saída.";
   private static final String UNKNOWN_EXIT = "A etapa não tem essa saída.";
   private static final String NO_VALUES = "Só a confirmação leva valores.";
+  private static final String NO_ERROR_VALUES = "A confirmação do erro sem"
+      + " captura não leva valores.";
   private static final String NO_FILE = "A confirmação não recebe arquivo."
       + " Repita a etapa para reabrir a tarefa e enviar o arquivo nela.";
   private static final String NO_ASSIGNEE = "Só a reatribuição leva"
@@ -302,6 +307,9 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case CompensationStarted started -> startCompensation(started, by);
       case CompensationCompleted completed -> completeCompensation(completed,
           by);
+      case ErrorThrown thrown -> recordError(thrown, by);
+      case ErrorCaught caught -> recordError(caught, by);
+      case ErrorPropagated propagated -> recordError(propagated, by);
       case Finished(Outcome outcome) -> close(Closing.Cause.COMPLETED,
           Optional.of(outcome), Optional.empty(), by);
     };
@@ -957,10 +965,13 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     List<Activation> next = activation(opened.activation()).isPresent()
         ? replacing(stopped)
         : adding(stopped);
-    Incident incident = Incident.opened(opened.incident(),
+    Incident stoppedAt = Incident.opened(opened.incident(),
         opened.activation(), opened.step(), opened.stepName(),
         opened.cause(), opened.milestone(), opened.form(), opened.detail(),
         by.at());
+    Incident incident = opened.acceptsFailure()
+        ? stoppedAt.acceptingFailure()
+        : stoppedAt;
     List<Incident> nextIncidents = new ArrayList<>(incidents);
     nextIncidents.add(incident);
     RunFact.IncidentOpened fact = new RunFact.IncidentOpened(occurrence(by),
@@ -968,6 +979,33 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         opened.step(), opened.stepName(), opened.cause().value(),
         opened.milestone(), opened.detail());
     return Change.of(withIncidents(next, nextIncidents), fact);
+  }
+
+  /**
+   * O erro lançado, capturado ou entregue a quem chamou entra na linha do
+   * tempo, sem mudar o que a execução espera.
+   */
+  private Change<ProcessRun> recordError(InterpreterEffect effect,
+      Authorship by) {
+    if (isClosed()) {
+      return Change.none(this);
+    }
+    return Change.of(this, errorFact(effect, by));
+  }
+
+  private RunFact errorFact(InterpreterEffect effect, Authorship by) {
+    return switch (effect) {
+      case ErrorThrown thrown -> new RunFact.ErrorThrown(occurrence(by),
+          thrown.step(), thrown.stepName(), thrown.errorCode(),
+          thrown.errorName(), thrown.origin().value());
+      case ErrorCaught caught -> new RunFact.ErrorCaught(occurrence(by),
+          caught.step(), caught.stepName(), caught.exception(),
+          caught.exceptionName(), caught.errorCode());
+      case ErrorPropagated propagated -> new RunFact.ErrorPropagated(
+          occurrence(by), propagated.errorCode(), propagated.errorName());
+      default -> throw new IllegalArgumentException(
+          "o efeito não é de erro: " + effect);
+    };
   }
 
   /**
@@ -1030,6 +1068,10 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     }
     if (kind != ResolutionKind.CONFIRM && !request.values().isEmpty()) {
       throw RunError.invalidInput(NO_VALUES);
+    }
+    if (incident.cause() == Incident.Cause.UNHANDLED_ERROR
+        && !request.values().isEmpty()) {
+      throw RunError.invalidInput(NO_ERROR_VALUES);
     }
     if (sendsFile(incident, request)) {
       throw RunError.invalidInput(NO_FILE);

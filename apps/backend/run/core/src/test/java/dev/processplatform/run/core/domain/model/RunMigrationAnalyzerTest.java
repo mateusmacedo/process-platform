@@ -471,6 +471,32 @@ class RunMigrationAnalyzerTest {
   }
 
   @Test
+  void theDataCapturedByABoundaryFollowsTheStepThatKeepsTheBoundary() {
+    RunLevel guarded = level(MigrationTestGraphs.guardedTask(),
+        Semantics.CURRENT);
+    StepStates states = new StepStates(Map.of(), List.of(), Map.of(
+        "b1", new StepStates.StepData(Map.of("falha.motivo", "esgotado"),
+            Optional.empty(), Optional.empty(), Map.of())),
+        Map.of());
+    ProcessRun run = run(Lifecycle.PAUSED,
+        List.of(waiting("token-1", "t1", Waiting.PERSON)), Optional.of(states),
+        Optional.empty(), List.of(), Optional.empty());
+
+    RunMigrationVerdict.Migratable kept = (RunMigrationVerdict.Migratable) analyze(
+        analyzer(ACCEPTS_DATA), run, planFor(Map.of("t1", "t1")), guarded,
+        guarded);
+    RunMigrationVerdict.Migratable dropped = (RunMigrationVerdict.Migratable) analyze(
+        analyzer(ACCEPTS_DATA), run, planFor(Map.of("t1", "t1")), guarded,
+        HUMAN_TASK);
+
+    assertEquals(Map.of("falha.motivo", "esgotado"),
+        kept.entry().data().get("b1").values());
+    assertTrue(kept.warnings().isEmpty());
+    assertTrue(dropped.entry().data().isEmpty());
+    assertEquals(1, dropped.warnings().size());
+  }
+
+  @Test
   void anActivationWithTokenZeroIsNotMigratable() {
     ProcessRun tokenZero = run(Lifecycle.PAUSED,
         List.of(waiting("token-0", "t1", Waiting.PERSON)),

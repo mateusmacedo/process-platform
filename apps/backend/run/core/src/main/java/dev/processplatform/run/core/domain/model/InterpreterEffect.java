@@ -138,14 +138,16 @@ public sealed interface InterpreterEffect {
 
   /**
    * A etapa parou e espera uma pessoa resolver (ADR 0043), na mesma
-   * ativação: a tarefa vencida, com o formulário dela, a espera por vaga
-   * vencida, com o marco, ou a atividade que falhou ou ficou com o efeito
-   * incerto (ADR 0044), com o formulário do resultado e o motivo do worker.
+   * ativação: tarefa vencida, vaga vencida, atividade com falha ou efeito
+   * incerto (ADR 0044) ou erro sem captura. {@code acceptsFailure} diz que o
+   * efeito incerto pode ser registrado como falha.
    */
   record IncidentOpened(IncidentId incident, ActivationId activation,
       String step, String stepName, Incident.Cause cause,
       Optional<String> milestone, Optional<TaskForm> form,
-      Optional<Incident.Detail> detail) implements InterpreterEffect {
+      Optional<Incident.Detail> detail, boolean acceptsFailure)
+      implements
+        InterpreterEffect {
 
     public IncidentOpened {
       requireIncident(incident);
@@ -155,6 +157,15 @@ public sealed interface InterpreterEffect {
       milestone = Texts.optional(milestone);
       Objects.requireNonNull(form, "form");
       Objects.requireNonNull(detail, "detail");
+    }
+
+    /** O incidente que não aceita ser registrado como falha. */
+    public IncidentOpened(IncidentId incident, ActivationId activation,
+        String step, String stepName, Incident.Cause cause,
+        Optional<String> milestone, Optional<TaskForm> form,
+        Optional<Incident.Detail> detail) {
+      this(incident, activation, step, stepName, cause, milestone, form,
+          detail, false);
     }
 
     /** O incidente que não vem da atividade, sem o motivo da falha. */
@@ -284,6 +295,65 @@ public sealed interface InterpreterEffect {
     public CompensationCompleted {
       requireActivation(activation);
       Texts.require(compensationOf, "a etapa desfeita");
+    }
+  }
+
+  /** Quem lançou o erro: o evento do processo, a atividade ou a filha. */
+  enum ErrorOrigin {
+    EVENT("event"),
+    ACTIVITY("activity"),
+    CHILD("child");
+
+    private final String value;
+
+    ErrorOrigin(String value) {
+      this.value = value;
+    }
+
+    public String value() {
+      return value;
+    }
+  }
+
+  /**
+   * A etapa lançou o erro do processo, pelo Fim de erro ou pela falha
+   * definitiva da atividade, ou o recebeu da filha.
+   */
+  record ErrorThrown(String step, String stepName, Optional<String> errorCode,
+      String errorName, ErrorOrigin origin) implements InterpreterEffect {
+
+    public ErrorThrown {
+      requireStep(step, stepName);
+      errorCode = Texts.optional(errorCode);
+      Texts.require(errorName, "o nome do erro");
+      Objects.requireNonNull(origin, "origin");
+    }
+  }
+
+  /** A exceção de erro da borda da etapa capturou o erro lançado. */
+  record ErrorCaught(String step, String stepName, String exception,
+      String exceptionName, Optional<String> errorCode)
+      implements
+        InterpreterEffect {
+
+    public ErrorCaught {
+      requireStep(step, stepName);
+      requireStep(exception, exceptionName);
+      errorCode = Texts.optional(errorCode);
+    }
+  }
+
+  /**
+   * O erro não teve captura na execução filha, que termina e o entrega à
+   * execução que a chamou.
+   */
+  record ErrorPropagated(Optional<String> errorCode, String errorName)
+      implements
+        InterpreterEffect {
+
+    public ErrorPropagated {
+      errorCode = Texts.optional(errorCode);
+      Texts.require(errorName, "o nome do erro");
     }
   }
 

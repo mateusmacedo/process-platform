@@ -1,6 +1,7 @@
 package dev.processplatform.run.core.domain.model;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -10,8 +11,10 @@ import java.util.Optional;
  * a ativação que parou, a etapa, a origem, o estado, o instante em que abriu,
  * o marco (só na espera por vaga vencida), o formulário da etapa (só na
  * tarefa vencida, para o {@code confirm} e as saídas do {@code skip}), a
- * resolução pedida e, na atividade que falhou ou ficou com o efeito incerto
- * (ADR 0044), o motivo que o worker deu.
+ * resolução pedida, o motivo (o do worker na atividade que falhou ou ficou com
+ * o efeito incerto, ADR 0044, e o erro lançado no erro sem captura) e, no
+ * efeito incerto de versão que tem eventos de erro, se ele aceita ser
+ * registrado como falha.
  *
  * <p>
  * NOTE: aberto, o incidente aceita as resoluções da origem dele; resolvido,
@@ -21,7 +24,8 @@ import java.util.Optional;
 public record Incident(IncidentId id, ActivationId activation, String step,
     String stepName, Cause cause, State state, Instant openedAt,
     Optional<String> milestone, Optional<TaskForm> form,
-    Optional<IncidentResolution> resolution, Optional<Detail> detail) {
+    Optional<IncidentResolution> resolution, Optional<Detail> detail,
+    boolean acceptsFailure) {
 
   /** De onde o incidente veio, com as resoluções que cada origem aceita. */
   public enum Cause {
@@ -34,7 +38,8 @@ public record Incident(IncidentId id, ActivationId activation, String step,
     ACTIVITY_FAILED("activity-failed", List.of(ResolutionKind.RETRY,
         ResolutionKind.SKIP, ResolutionKind.CONFIRM)),
     UNCERTAIN_EFFECT("uncertain-effect",
-        List.of(ResolutionKind.CONFIRM, ResolutionKind.RETRY));
+        List.of(ResolutionKind.CONFIRM, ResolutionKind.RETRY)),
+    UNHANDLED_ERROR("unhandled-error", List.of(ResolutionKind.CONFIRM));
 
     private final String value;
     private final List<ResolutionKind> allowed;
@@ -53,18 +58,23 @@ public record Incident(IncidentId id, ActivationId activation, String step,
     }
 
     /**
-     * A origem vem da atividade executada pelo worker (ADR 0044), e o
-     * incidente traz o motivo dele.
+     * A origem vem da atividade executada pelo worker (ADR 0044), que conta a
+     * tentativa na chave do efeito.
      */
     public boolean comesFromActivity() {
       return this == ACTIVITY_FAILED || this == UNCERTAIN_EFFECT;
     }
+
+    /** O incidente diz o que aconteceu, e não só onde parou. */
+    public boolean carriesDetail() {
+      return comesFromActivity() || this == UNHANDLED_ERROR;
+    }
   }
 
   /**
-   * O motivo que o worker de atividades deu para a falha (ADR 0044): o código
-   * estável, que falta no efeito incerto informado pelo worker, e a mensagem
-   * segura para exibir.
+   * O motivo da parada: o código estável, que falta no efeito incerto
+   * informado pelo worker e no erro sem código, e a mensagem segura para
+   * exibir.
    */
   public record Detail(Optional<String> code, String message) {
 
@@ -110,10 +120,24 @@ public record Incident(IncidentId id, ActivationId activation, String step,
           "só o incidente resolvido tem resolução: " + id.value());
     }
     Objects.requireNonNull(detail, "detail");
-    if (detail.isPresent() != cause.comesFromActivity()) {
+    if (detail.isPresent() != cause.carriesDetail()) {
       throw new IllegalArgumentException(
-          "só o incidente da atividade tem o motivo da falha: " + id.value());
+          "só o incidente da atividade e o do erro sem captura têm o motivo: "
+              + id.value());
     }
+    if (acceptsFailure && cause != Cause.UNCERTAIN_EFFECT) {
+      throw new IllegalArgumentException(
+          "só o efeito incerto pode ser registrado como falha: " + id.value());
+    }
+  }
+
+  /** O incidente que não aceita ser registrado como falha. */
+  public Incident(IncidentId id, ActivationId activation, String step,
+      String stepName, Cause cause, State state, Instant openedAt,
+      Optional<String> milestone, Optional<TaskForm> form,
+      Optional<IncidentResolution> resolution, Optional<Detail> detail) {
+    this(id, activation, step, stepName, cause, state, openedAt, milestone,
+        form, resolution, detail, false);
   }
 
   /** O incidente que não vem da atividade, sem o motivo da falha. */
@@ -134,23 +158,34 @@ public record Incident(IncidentId id, ActivationId activation, String step,
 
   /** As resoluções que o incidente aceita agora: as da origem, se aberto. */
   public List<ResolutionKind> allowedResolutions() {
-    return state == State.OPEN ? cause.allowed() : List.of();
+    if (state != State.OPEN) {
+      return List.of();
+    }
+    if (!acceptsFailure) {
+      return cause.allowed();
+    }
+    List<ResolutionKind> allowed = new ArrayList<>(cause.allowed());
+    allowed.add(ResolutionKind.FAIL);
+    return List.copyOf(allowed);
   }
 
   public boolean isOpen() {
     return state == State.OPEN;
   }
 
+  /** O incidente aberto do efeito incerto que pode virar falha. */
+  Incident acceptingFailure() {
+    return new Incident(id, activation, step, stepName, cause, state, openedAt,
+        milestone, form, resolution, detail, true);
+  }
+
   Incident resolvedWith(IncidentResolution chosen) {
-    return new Incident(id, activation, step, stepName, cause,
-        State.RESOLVED, openedAt, milestone, form, Optional.of(chosen),
-        detail);
+    return moved(State.RESOLVED, Optional.of(chosen));
   }
 
   /** O incidente aberto de novo, sem a resolução que o motor recusou. */
   Incident reopened() {
-    return new Incident(id, activation, step, stepName, cause, State.OPEN,
-        openedAt, milestone, form, Optional.empty(), detail);
+    return moved(State.OPEN, Optional.empty());
   }
 
   /**
@@ -158,8 +193,7 @@ public record Incident(IncidentId id, ActivationId activation, String step,
    * cuja resolução o motor vai recusar.
    */
   Incident withdrawn() {
-    return new Incident(id, activation, step, stepName, cause, State.CLOSED,
-        openedAt, milestone, form, Optional.empty(), detail);
+    return moved(State.CLOSED, Optional.empty());
   }
 
   /** O incidente aberto fecha; o resolvido fica com a resolução. */
@@ -167,7 +201,12 @@ public record Incident(IncidentId id, ActivationId activation, String step,
     if (state != State.OPEN) {
       return this;
     }
-    return new Incident(id, activation, step, stepName, cause, State.CLOSED,
-        openedAt, milestone, form, Optional.empty(), detail);
+    return moved(State.CLOSED, Optional.empty());
+  }
+
+  private Incident moved(State next,
+      Optional<IncidentResolution> requested) {
+    return new Incident(id, activation, step, stepName, cause, next, openedAt,
+        milestone, form, requested, detail, acceptsFailure);
   }
 }

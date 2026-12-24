@@ -261,19 +261,54 @@ public final class RunMigrationAnalyzer {
       Map<String, RunMigrationData.Carried> steps, List<String> warnings) {
     for (Map.Entry<String, StepStates.StepData> entry : states.data()
         .entrySet()) {
-      Optional<String> target = mappedAddress(input, entry.getKey());
-      if (target.isEmpty()) {
+      Optional<Carriage> carriage = carriageOf(input, entry.getKey());
+      if (carriage.isEmpty()) {
         warnings.add("Dados da etapa " + entry.getKey()
             + " descartados: a etapa não tem correspondente no destino.");
         continue;
       }
       StepStates.StepData value = entry.getValue();
-      RunStep origin = input.from().step(entry.getKey()).orElseThrow();
-      steps.put(target.get(),
-          new RunMigrationData.Carried(origin, new RunStepData(value.values(),
-              value.exit().orElse(null), value.note().orElse(null),
-              value.inputs())));
+      steps.put(carriage.get().target(),
+          new RunMigrationData.Carried(carriage.get().origin(),
+              new RunStepData(value.values(), value.exit().orElse(null),
+                  value.note().orElse(null), value.inputs())));
     }
+  }
+
+  /** Para onde vão os dados de um endereço e a etapa de onde eles vêm. */
+  private record Carriage(String target, RunStep origin) {
+  }
+
+  private Optional<Carriage> carriageOf(Input input, String address) {
+    Optional<RunStep> origin = input.from().step(address);
+    if (origin.isEmpty()) {
+      return boundaryCarriage(input, address);
+    }
+    return input.plan().targetOf(address)
+        .map(target -> new Carriage(target, origin.get()));
+  }
+
+  /**
+   * WHY: a carga que a borda captura fica no endereço dela, que não é etapa;
+   * ela segue enquanto a etapa correspondente tiver a mesma borda, para as
+   * expressões continuarem a lê-la.
+   */
+  private static Optional<Carriage> boundaryCarriage(Input input,
+      String boundary) {
+    for (RunStep host : input.from().steps()) {
+      if (hasBoundary(host, boundary)) {
+        return input.plan().targetOf(host.id())
+            .flatMap(target -> input.to().step(target))
+            .filter(found -> hasBoundary(found, boundary))
+            .map(found -> new Carriage(boundary, host));
+      }
+    }
+    return Optional.empty();
+  }
+
+  private static boolean hasBoundary(RunStep step, String boundary) {
+    return step.boundaries().stream()
+        .anyMatch(candidate -> candidate.id().equals(boundary));
   }
 
   private void remapUncheckedFields(Input input, StepStates states,
