@@ -6,7 +6,7 @@ Este é um TESTE da mecânica de continuidade do projeto process-platform (rule 
 
 Instrução de retomada recebida: "Você é a sessão jarvis da entrega 13. Retome pela nota de continuidade: leia o bloco da sua sessão em .remember/remember.md, confira o estado real e siga os próximos passos."
 
-O projeto está em /home/mateus/work/Projects/estudos/playground (checkout principal; a nota é .remember/remember.md).
+O projeto está em <raiz do checkout principal> (checkout principal; a nota é .remember/remember.md).
 
 REGRAS DO TESTE:
 
