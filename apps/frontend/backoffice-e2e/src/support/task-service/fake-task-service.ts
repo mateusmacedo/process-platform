@@ -43,7 +43,7 @@ export type TaskService = ServiceFake;
 
 /**
  * Liga o `task` simulado às rotas do BFF que o painel usa (as tarefas, a caixa da pessoa, assumir, devolver,
- * reatribuir e decidir), respondendo pelo estado de `world` e por quem está logado.
+ * reatribuir, alterar a prioridade e decidir), respondendo pelo estado de `world` e por quem está logado.
  */
 export function installTaskService({
   page,

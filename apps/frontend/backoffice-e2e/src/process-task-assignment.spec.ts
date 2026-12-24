@@ -99,6 +99,7 @@ test.describe('processos: tarefas atribuídas a pessoas e papéis', () => {
       ),
     ).toBeVisible();
     await expect(stepButton(row, 'Devolver')).toBeVisible();
+    await expect(row).toContainText('Você');
     expect(runs.taskById(taskId).claim?.personId).toBe(E2E_PERSON.personId);
 
     await stepButton(row, 'Decidir').click();
