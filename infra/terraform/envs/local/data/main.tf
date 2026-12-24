@@ -250,6 +250,8 @@ locals {
     "run.resume-requested.v1"              = ["run"]
     "run.signal-requested.v1"              = ["run"]
     "run.external-signal-requested.v1"     = ["run"]
+    "run.signal-thrown.v1"                 = ["run"]
+    "run.signal-publication-requested.v1"  = ["run"]
     "run.incident-resolution-requested.v1" = ["run"]
     "run.migrate-requested.v1"             = ["run"]
     "run.analysis-requested.v1"            = ["run"]

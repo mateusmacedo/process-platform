@@ -71,7 +71,7 @@ services = {
         resource_parameters = ["run/inbox-queue/arn"]
       },
       {
-        actions             = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:ConditionCheckItem", "dynamodb:Query"]
+        actions             = ["dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:DeleteItem", "dynamodb:ConditionCheckItem", "dynamodb:Query"]
         resource_parameters = ["run/table/arn"]
       },
       {
