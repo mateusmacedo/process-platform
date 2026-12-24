@@ -21,6 +21,9 @@ import dev.processplatform.run.core.domain.model.RunFact.ChildWithdrawn;
 import dev.processplatform.run.core.domain.model.RunFact.CompensationCompleted;
 import dev.processplatform.run.core.domain.model.RunFact.CompensationStarted;
 import dev.processplatform.run.core.domain.model.RunFact.DecisionRejected;
+import dev.processplatform.run.core.domain.model.RunFact.ErrorCaught;
+import dev.processplatform.run.core.domain.model.RunFact.ErrorPropagated;
+import dev.processplatform.run.core.domain.model.RunFact.ErrorThrown;
 import dev.processplatform.run.core.domain.model.RunFact.IncidentOpened;
 import dev.processplatform.run.core.domain.model.RunFact.IncidentResolutionRejected;
 import dev.processplatform.run.core.domain.model.RunFact.IncidentResolutionRequested;
@@ -81,6 +84,7 @@ final class EventBodies {
   private static final String MESSAGE = "message";
   private static final String MIGRATED_FROM = "migratedFrom";
   private static final String MIGRATED_TO = "migratedTo";
+  private static final String ERROR_NAME = "errorName";
 
   private EventBodies() {
   }
@@ -167,8 +171,32 @@ final class EventBodies {
       case ActivityWithdrawn withdrawn -> run(withdrawn)
           .put(ACTIVATION, withdrawn.activationId())
           .put(REASON, withdrawn.reason());
+      case ErrorThrown thrown -> thrownError(thrown);
+      case ErrorCaught caught -> caughtError(caught);
+      case ErrorPropagated propagated -> errorIdentity(run(propagated),
+          propagated.errorCode()).put(ERROR_NAME, propagated.errorName());
     };
     return JsonText.write(body);
+  }
+
+  private static ObjectNode thrownError(ErrorThrown thrown) {
+    ObjectNode body = run(thrown).put(STEP, thrown.step())
+        .put(STEP_NAME, thrown.stepName());
+    return errorIdentity(body, thrown.errorCode())
+        .put(ERROR_NAME, thrown.errorName()).put("origin", thrown.origin());
+  }
+
+  private static ObjectNode caughtError(ErrorCaught caught) {
+    ObjectNode body = run(caught).put(STEP, caught.step())
+        .put(STEP_NAME, caught.stepName()).put("exception", caught.exception())
+        .put("exceptionName", caught.exceptionName());
+    return errorIdentity(body, caught.errorCode());
+  }
+
+  private static ObjectNode errorIdentity(ObjectNode body,
+      Optional<String> errorCode) {
+    errorCode.ifPresent(code -> body.put("errorCode", code));
+    return body;
   }
 
   private static ObjectNode migration(AboutMigration fact) {

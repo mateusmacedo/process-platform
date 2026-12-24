@@ -162,6 +162,22 @@ class IncidentItemsTest {
   }
 
   @Test
+  void keepsTheOfferToRegisterTheUncertainEffectAsFailure() {
+    Incident uncertain = new Incident(TASK, new ActivationId("token-1"),
+        "reg", "Registrar", Incident.Cause.UNCERTAIN_EFFECT,
+        Incident.State.OPEN, OPENED, Optional.empty(), Optional.empty(),
+        Optional.empty(), Optional.of(new Incident.Detail(
+            Optional.of("no_response"), "Sem resposta.")),
+        true);
+    ProcessRun run = withIncidents(Lifecycle.ACTIVE, Optional.empty(),
+        uncertain);
+
+    Map<String, AttributeValue> item = RunItem.of(WORKSPACE, run, STORED);
+
+    assertEquals(List.of(uncertain), RunItem.toRun(item).incidents());
+  }
+
+  @Test
   void writesTheItemOfEachIncidentTheFactsCiteWithTheRun() {
     dynamo.acceptsWrites();
     ProcessRun run = withIncidents(Lifecycle.ACTIVE, Optional.empty(),

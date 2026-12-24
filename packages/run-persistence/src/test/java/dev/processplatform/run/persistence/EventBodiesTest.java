@@ -463,6 +463,30 @@ class EventBodiesTest {
   }
 
   @Test
+  void writesTheFactsOfTheProcessErrors() throws JsonProcessingException {
+    assertBody("{'runId':'r-1','step':'fim','stepName':'Fim',"
+        + "'errorCode':'NO_STOCK','errorName':'Sem estoque',"
+        + "'origin':'event'}",
+        new RunFact.ErrorThrown(BY_SYSTEM, "fim", "Fim",
+            Optional.of("NO_STOCK"), "Sem estoque", "event"));
+    assertBody("{'runId':'r-1','step':'fim','stepName':'Fim',"
+        + "'errorName':'Falha','origin':'child'}",
+        new RunFact.ErrorThrown(BY_SYSTEM, "fim", "Fim", Optional.empty(),
+            "Falha", "child"));
+    assertBody("{'runId':'r-1','step':'sub','stepName':'Separar',"
+        + "'exception':'sem-estoque','exceptionName':'Sem estoque',"
+        + "'errorCode':'NO_STOCK'}",
+        new RunFact.ErrorCaught(BY_SYSTEM, "sub", "Separar", "sem-estoque",
+            "Sem estoque", Optional.of("NO_STOCK")));
+    assertBody("{'runId':'r-1','errorCode':'NO_STOCK',"
+        + "'errorName':'Sem estoque'}",
+        new RunFact.ErrorPropagated(BY_SYSTEM, Optional.of("NO_STOCK"),
+            "Sem estoque"));
+    assertBody("{'runId':'r-1','errorName':'Falha'}",
+        new RunFact.ErrorPropagated(BY_SYSTEM, Optional.empty(), "Falha"));
+  }
+
+  @Test
   void writesTheFactsOfAnIncident() throws JsonProcessingException {
     assertBody("{'runId':'r-1','incidentId':'incident-1',"
         + "'activationId':'milestone-1','step':'deliver',"
