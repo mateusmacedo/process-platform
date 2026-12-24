@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.Function;
 
 import dev.processplatform.access.core.AccessError;
+import dev.processplatform.access.core.domain.model.DirectoryGroup;
 import dev.processplatform.access.core.domain.model.ExternalIdentity;
 import dev.processplatform.access.core.domain.model.PersonId;
 import dev.processplatform.access.core.domain.model.Workspace;
@@ -28,7 +29,10 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * pessoa falta nas pessoas gravadas antes do estado existir, e a falta vale
  * como ativa. Tudo de um workspace fica na
  * partição {@code WORKSPACE#<id>}: o próprio workspace em {@code META}, cada
- * papel em {@code ROLE#<id>} e cada membro em {@code MEMBER#<pessoa>}. O índice
+ * papel em {@code ROLE#<id>}, cada membro em {@code MEMBER#<pessoa>}, com os
+ * atributos dele, cada agrupamento do diretório em {@code GROUP#<id>}, com as
+ * pessoas dele, e a reserva do nome de cada agrupamento em
+ * {@code GROUPNAME#<tipo>#<nome normalizado>}. O índice
  * {@code gsi1} responde ao que a partição não responde: todos os workspaces,
  * sob {@code WORKSPACES} e ordenados por {@code NAME#<nome normalizado>#<id>},
  * e os workspaces de uma pessoa, sob {@code PERSON#<id>}.
@@ -46,7 +50,8 @@ final class AccessTable {
   static final String META = "META";
   static final String ROLE_PREFIX = "ROLE#";
   static final String MEMBER_PREFIX = "MEMBER#";
-  static final int VERSIONED_ACTION = 0;
+  static final String GROUP_PREFIX = "GROUP#";
+  static final String GROUP_NAME_PREFIX = "GROUPNAME#";
   static final Expression ABSENT = Expression.builder()
       .expression("attribute_not_exists(pk)").build();
 
@@ -77,6 +82,11 @@ final class AccessTable {
   static String workspaceByName(Workspace workspace) {
     return NAME_PREFIX + workspace.normalizedName() + "#"
         + workspace.id().value();
+  }
+
+  static String groupName(DirectoryGroup group) {
+    return GROUP_NAME_PREFIX + group.kind().code() + "#"
+        + group.normalizedName();
   }
 
   static Key key(String partition, String sort) {
@@ -118,19 +128,38 @@ final class AccessTable {
    * recusa sobe como veio.
    */
   static <T> Uni<T> refusingStaleTransaction(Uni<T> write, String what) {
+    return refusingStaleTransaction(write, 1, what);
+  }
+
+  /**
+   * O mesmo {@link #refusingStaleTransaction(Uni, String)}, com as
+   * {@code versioned} primeiras ações conferindo cada uma a versão lida.
+   */
+  static <T> Uni<T> refusingStaleTransaction(Uni<T> write, int versioned,
+      String what) {
     return write.onFailure(TransactionCanceledException.class)
         .transform(failure -> staleOr(
-            failure, what));
+            failure, versioned, what));
   }
 
   private static Throwable staleOr(TransactionCanceledException canceled,
-      String what) {
-    boolean stale = TransactionActions.refusedAt(canceled, VERSIONED_ACTION)
+      int versioned, String what) {
+    boolean stale = refusedWithin(canceled, versioned)
         || TransactionActions.disputed(canceled);
     if (stale) {
       return staleVersion(what);
     }
     return canceled;
+  }
+
+  private static boolean refusedWithin(TransactionCanceledException canceled,
+      int versioned) {
+    for (int action = 0; action < versioned; action++) {
+      if (TransactionActions.refusedAt(canceled, action)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static AccessError staleVersion(String what) {

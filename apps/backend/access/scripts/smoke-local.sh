@@ -433,7 +433,34 @@ expect "o 409 da segunda reativação é already_active" "$(error_code)" already
 created_token="$(login "${created_email}" | jq -r .access_token)"
 expect "a pessoa reativada entra e o /me responde 200" "$(authorized_as "${created_token}" GET /me)" 200
 
+expect "criar agrupamento responde 201" \
+  "$(send_json POST "/workspaces/${workspace_id}/groups" \
+    "{\"kind\":\"group\",\"name\":\"Vendas\",\"members\":[\"${person_id}\"]}")" 201
+group_id="$(jq -r .id "${body}")"
+expect "repetir o nome no mesmo tipo responde 409" \
+  "$(send_json POST "/workspaces/${workspace_id}/groups" '{"kind":"group","name":"VENDAS","members":[]}')" 409
+expect "o 409 do nome repetido é group_name_taken" "$(error_code)" group_name_taken
+expect "agrupamento com quem não participa do workspace responde 400" \
+  "$(send_json POST "/workspaces/${workspace_id}/groups" \
+    '{"kind":"unit","name":"Filial","members":["smoke-inexistente"]}')" 400
+expect "alterar o agrupamento responde 200" \
+  "$(send_json PUT "/workspaces/${workspace_id}/groups/${group_id}" \
+    "{\"name\":\"Comercial\",\"members\":[\"${person_id}\",\"${invited_id}\"]}")" 200
+expect "o agrupamento alterado tem as duas pessoas" "$(jq '.members | length' "${body}")" 2
+expect "trocar os atributos do membro responde 200" \
+  "$(send_json PUT "/workspaces/${workspace_id}/members/${person_id}/attributes" '{"attributes":{"regiao":"Sul"}}')" 200
+expect "atributo fora do formato responde 400" \
+  "$(send_json PUT "/workspaces/${workspace_id}/members/${person_id}/attributes" '{"attributes":{"Região":"Sul"}}')" 400
+expect "o membro traz o agrupamento e o atributo" \
+  "$(authorized GET "/workspaces/${workspace_id}/members/${person_id}" >/dev/null
+  jq -r '"\(.groups[0].kind) \(.groups[0].id) \(.attributes.regiao)"' "${body}")" "group ${group_id} Sul"
+
 expect "remover membro responde 204" "$(authorized DELETE "/workspaces/${workspace_id}/members/${person_id}")" 204
+expect "quem saiu do workspace saiu do agrupamento" "$(authorized GET "/workspaces/${workspace_id}" >/dev/null
+jq -r '.groups[0].members | join(",")' "${body}")" "${invited_id}"
+expect "excluir o agrupamento responde 204" "$(authorized DELETE "/workspaces/${workspace_id}/groups/${group_id}")" 204
+expect "excluir de novo o mesmo agrupamento responde 404" \
+  "$(authorized DELETE "/workspaces/${workspace_id}/groups/${group_id}")" 404
 expect "workspace inexistente responde 404" "$(authorized GET "/workspaces/smoke-inexistente")" 404
 
 log_group="$(worker_log_group)"

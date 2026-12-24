@@ -37,6 +37,9 @@ class ErrorMapperTest {
         Arguments.of((Function<String, AccessError>) AccessError::roleInUse,
             409, "role_in_use"),
         Arguments.of(
+            (Function<String, AccessError>) AccessError::groupNameTaken, 409,
+            "group_name_taken"),
+        Arguments.of(
             (Function<String, AccessError>) AccessError::lastAdminRole, 409,
             "last_admin_role"),
         Arguments.of(

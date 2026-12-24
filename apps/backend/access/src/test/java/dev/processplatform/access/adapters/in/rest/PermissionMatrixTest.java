@@ -21,8 +21,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import dev.processplatform.access.adapters.out.persistence.InMemoryGroups;
 import dev.processplatform.access.adapters.out.persistence.InMemoryMemberships;
 import dev.processplatform.access.adapters.out.persistence.InMemoryRoles;
+import dev.processplatform.access.core.domain.model.DirectoryGroup;
+import dev.processplatform.access.core.domain.model.GroupId;
+import dev.processplatform.access.core.domain.model.GroupKind;
 import dev.processplatform.access.core.domain.model.Membership;
 import dev.processplatform.access.core.domain.model.Permission;
 import dev.processplatform.access.core.domain.model.PersonId;
@@ -54,6 +58,8 @@ class PermissionMatrixTest {
 
   private static final String WORKSPACE = "/workspaces/{id}";
   private static final String MEMBER = WORKSPACE + "/members/{personId}";
+  private static final String GROUPS = WORKSPACE + "/groups";
+  private static final String GROUP = GROUPS + "/{groupId}";
   private static final String ROLE = "{\"name\":\"Matriz\","
       + "\"permissions\":[\"boards:read\"]}";
 
@@ -85,6 +91,14 @@ class PermissionMatrixTest {
       Route.put(MEMBER).body("{\"roles\":[\"m-role\"]}")
           .needs(Permission.MEMBERS_MANAGE),
       Route.delete(MEMBER).needs(Permission.MEMBERS_MANAGE),
+      Route.put(MEMBER + "/attributes").body("{\"attributes\":{}}")
+          .needs(Permission.WORKSPACE_MANAGE),
+      Route.post(GROUPS)
+          .body("{\"kind\":\"group\",\"name\":\"Nova\",\"members\":[]}")
+          .needs(Permission.WORKSPACE_MANAGE),
+      Route.put(GROUP).body("{\"name\":\"Outra\",\"members\":[]}")
+          .needs(Permission.WORKSPACE_MANAGE),
+      Route.delete(GROUP).needs(Permission.WORKSPACE_MANAGE),
       Route.post(WORKSPACE + "/invitations")
           .body("{\"email\":\"matriz@example.com\",\"roleId\":\"m-role\"}")
           .needs(Permission.MEMBERS_MANAGE),
@@ -103,6 +117,9 @@ class PermissionMatrixTest {
 
   @Inject
   InMemoryMemberships memberships;
+
+  @Inject
+  InMemoryGroups groups;
 
   static Stream<String> refusableOperations() {
     return MATRIX.stream().filter(route -> !route.refused().isEmpty())
@@ -209,9 +226,9 @@ class PermissionMatrixTest {
   }
 
   /**
-   * Um workspace novo com uma pessoa alvo, membro por um papel só de leitura,
-   * e quem chama dentro dele com essas permissões, ou fora dele quando vazio;
-   * quem chama sai antes de todos os outros workspaces.
+   * Um workspace novo com uma pessoa alvo, membro por um papel só de leitura e
+   * dentro de um agrupamento, e quem chama dentro dele com essas permissões, ou
+   * fora dele quando vazio; quem chama sai antes de todos os outros workspaces.
    */
   private Scene sceneFor(Optional<Set<Permission>> standing) {
     WorkspaceId workspace = seeds.workspace(AccessSeeds.uniqueName("Matriz"));
@@ -221,7 +238,11 @@ class PermissionMatrixTest {
     PersonId caller = me();
     leaveEveryWorkspace(caller);
     standing.ifPresent(granted -> join(workspace, caller, granted));
-    return new Scene(workspace, target, targetRole.id());
+    DirectoryGroup group = groups.add(workspace,
+        DirectoryGroup.create(new GroupId(UUID.randomUUID().toString()),
+            GroupKind.GROUP, "Matriz", Set.of(target)))
+        .await().indefinitely();
+    return new Scene(workspace, target, targetRole.id(), group.id());
   }
 
   private Role join(WorkspaceId workspace, PersonId person,
@@ -237,7 +258,7 @@ class PermissionMatrixTest {
 
   private void leaveEveryWorkspace(PersonId person) {
     for (Membership joined : memberships.of(person).await().indefinitely()) {
-      memberships.remove(joined).await().indefinitely();
+      memberships.remove(joined, List.of()).await().indefinitely();
     }
   }
 
@@ -280,8 +301,9 @@ class PermissionMatrixTest {
     PLATFORM_ADMIN
   }
 
-  /** O workspace do caso, a pessoa alvo e o papel dela. */
-  record Scene(WorkspaceId workspace, PersonId target, RoleId targetRole) {
+  /** O workspace do caso, a pessoa alvo, o papel e o agrupamento dela. */
+  record Scene(WorkspaceId workspace, PersonId target, RoleId targetRole,
+      GroupId targetGroup) {
   }
 
   /**
@@ -351,15 +373,19 @@ class PermissionMatrixTest {
       List<Scene> unknown = new ArrayList<>();
       if (path.contains("{id}")) {
         unknown.add(new Scene(new WorkspaceId(unknownId()), scene.target(),
-            scene.targetRole()));
+            scene.targetRole(), scene.targetGroup()));
       }
       if (path.contains("{personId}")) {
         unknown.add(new Scene(scene.workspace(), new PersonId(unknownId()),
-            scene.targetRole()));
+            scene.targetRole(), scene.targetGroup()));
       }
       if (path.contains("{roleId}")) {
         unknown.add(new Scene(scene.workspace(), scene.target(),
-            new RoleId(unknownId())));
+            new RoleId(unknownId()), scene.targetGroup()));
+      }
+      if (path.contains("{groupId}")) {
+        unknown.add(new Scene(scene.workspace(), scene.target(),
+            scene.targetRole(), new GroupId(unknownId())));
       }
       return unknown;
     }
@@ -392,6 +418,7 @@ class PermissionMatrixTest {
         request.contentType(ContentType.JSON).body(body);
       }
       String resolved = path.replace("{id}", scene.workspace().value())
+          .replace("{groupId}", scene.targetGroup().value())
           .replace("{personId}", scene.target().value())
           .replace("{roleId}", scene.targetRole().value());
       return request.when().request(method, resolved);

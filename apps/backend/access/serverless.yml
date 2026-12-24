@@ -160,6 +160,18 @@ functions:
       - httpApi:
           path: /workspaces/{id}/members/{personId}
           method: delete
+      - httpApi:
+          path: /workspaces/{id}/members/{personId}/attributes
+          method: put
+      - httpApi:
+          path: /workspaces/{id}/groups
+          method: post
+      - httpApi:
+          path: /workspaces/{id}/groups/{groupId}
+          method: put
+      - httpApi:
+          path: /workspaces/{id}/groups/{groupId}
+          method: delete
 
 # WHY: quem consome a API (hoje, o BFF do painel) lê o endereço dela do SSM, o
 # contrato entre as camadas (ADR 0004); o id serve a quem monta o endereço por

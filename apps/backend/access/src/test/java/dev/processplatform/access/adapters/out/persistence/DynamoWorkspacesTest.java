@@ -1,6 +1,7 @@
 package dev.processplatform.access.adapters.out.persistence;
 
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.await;
+import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.canceled;
 import static dev.processplatform.access.adapters.out.persistence.MockedDynamo.row;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -30,7 +31,6 @@ import dev.processplatform.access.core.domain.model.WorkspaceId;
 import dev.processplatform.access.core.domain.port.out.Workspaces;
 import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
@@ -53,14 +53,6 @@ class DynamoWorkspacesTest {
   private final DynamoWorkspaces workspaces = new DynamoWorkspaces(
       dynamo.enhanced, MockedDynamo.CONFIG,
       new WorkspaceOutbox(Clock.fixed(NOW, ZoneOffset.UTC), () -> "evt-1"));
-
-  private static TransactionCanceledException canceled(String... codes) {
-    List<CancellationReason> reasons = Arrays.stream(codes)
-        .map(code -> CancellationReason.builder().code(code).build())
-        .toList();
-    return TransactionCanceledException.builder().message("canceled")
-        .cancellationReasons(reasons).build();
-  }
 
   private static QueryResponse page(Map<String, AttributeValue> lastKey,
       Workspace... found) {
