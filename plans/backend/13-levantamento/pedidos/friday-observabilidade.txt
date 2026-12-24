@@ -1,0 +1,157 @@
+export const meta = {
+  name: 'entrega-13-observabilidade-friday',
+  description: 'Mapear a base de observabilidade do projeto e aplica-la aos desenhos 08, 09 e 15 e ao pacote em PR (fatia 9.1 e F1 da 15)',
+  phases: [
+    { title: 'Mapa', detail: 'um agente levanta o que a base ja instrumenta e o que pede codigo, com citacoes', model: 'opus' },
+    { title: 'Aplicação', detail: 'tres agentes escrevem a secao de observabilidade dos desenhos e um audita e corrige o pacote em PR', model: 'opus' },
+  ],
+}
+
+const W = '.'
+const OUT = '(scratchpad da sessão)/observabilidade'
+const MAPA = `${W}/docs/guides/observabilidade-de-recurso-novo.md`
+const OPTS = { model: 'opus', effort: 'xhigh' }
+
+const COMMON = `
+CONTEXTO
+Entrega 13 do Process Platform (paleta BPMN 2.0 completa e executavel). Voce trabalha na worktree ${W} (branch feat/GH-224-task-instance-attributes; PR #227 aberto em rascunho). O mantenedor cobrou, em 24/12/2026 as 16:51: "percebi que observabilidade vou deixada de lado, o projeto conta com uma solida base já implementada que já pega alguma coisa, porem com os novos recursos isso devia ter sido considerado, falha de planejamento novamente". Os desenhos das partes e as fatias foram planejados sem observabilidade; este trabalho corrige isso.
+A base de observabilidade do projeto: ADRs docs/adr/0051 (pilha local), 0052 (traces HTTP com OpenTelemetry nos servicos), 0055 (traces nas mensagens: link e traceparent no envelope), 0056 (traces no Temporal), 0014 e 0040 no que tocam logs e mensagens; o guia docs/guides/observabilidade-local.md; a categoria de metricas dev.processplatform.metrics (EMF) nos servicos; a secao 5 da rule global de engenharia (logs que servem a quem le depois) e a rule error-handling do projeto.
+
+LIMITES (valem do inicio ao fim)
+- Trabalhe SO dentro de ${W}. Nao leia nem toque em outras worktrees, nem edite o checkout principal.
+- Edite SO os arquivos da sua lista exclusiva. Mudanca necessaria fora da lista: descreva no retorno, com arquivo, trecho e motivo, sem editar.
+- NAO rode validacao: nada de gradle, nx, pnpm, tsc, vitest, biome, go test, go vet, playwright, docker. O ambiente local (Floci, Grafana) esta parado e nao pode ser religado. Quem valida e a sessao que orquestra.
+- Nao faca commit, add, stash, checkout nem push. git diff, status e log podem.
+- Nao crie issue, PR nem comentario no GitHub. Nao abra subagentes nem tarefas em segundo plano; termine no seu turno, com o retorno gravado.
+- Serena: o projeto ativo do servico compartilhado e o checkout principal, nao esta worktree; use Read, Grep, Glob, Edit e Write com caminho absoluto dentro de ${W} e nao troque o projeto ativo.
+- Leitura de arquivo grande: o Read recusa arquivo acima de ~32 KB de uma vez; leia por faixas. zsh: padrao com * ou ? como argumento vai entre aspas simples.
+
+DEFINICOES DO MANTENEDOR, inegociaveis
+- Nada deduzido, suposto ou pressuposto: toda afirmacao sobre o codigo leva arquivo, linha e trecho literal, conferidos; o que nao deu para conferir vai dito como "nao conferido", nunca preenchido de memoria.
+- 100% do funcionamento de cada elemento, do painel ao motor; nada conceitual nem podado. Observabilidade faz parte do elemento: sem ela, quem opera a plataforma nao ve o que o recurso novo fez.
+- Convencoes do repositorio a risca (AGENTS.md da raiz e dos escopos, rules, skills, ADRs, codigo vizinho); onde houver lacuna ou contradicao, registre como decisao que precisa do mantenedor, com a recomendada.
+- Biblioteca ou ferramenta nova nao entra por recomendacao: e apresentada ao mantenedor, com opcoes e evidencia. Use o que o repositorio ja tem.
+- Texto em portugues do Brasil, com acentuacao correta, frases simples, pontuacao ASCII; nomes de codigo no original. Comentario em codigo: so do porque, acima da declaracao, com WHY: ou NOTE:.
+
+DECISOES
+Toda escolha sua entra no retorno com: questao, opcoes (o que cada uma ganha e perde), escolhida, por que e fonte (arquivo e linha).
+`
+
+const MAP_SCHEMA = {
+  type: 'object',
+  properties: {
+    arquivo: { type: 'string' },
+    linhas: { type: 'integer' },
+    resumo: { type: 'string', description: 'ate 20 linhas: o que a base cobre sozinha e o que pede codigo' },
+    sinaisExistentes: { type: 'array', items: { type: 'string' }, description: 'uma linha por familia de sinal (log, metrica, trace, painel, alerta), com onde nasce' },
+    checklistPorTipoDeMudanca: { type: 'array', items: { type: 'string' }, description: 'uma linha por tipo de mudanca: o que vem sozinho e o que tem de ser escrito' },
+    lacunasDaBase: { type: 'array', items: { type: 'string' } },
+    naoConferido: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['arquivo', 'linhas', 'resumo', 'sinaisExistentes', 'checklistPorTipoDeMudanca', 'lacunasDaBase', 'naoConferido'],
+}
+
+const RET_SCHEMA = {
+  type: 'object',
+  properties: {
+    arquivoRetorno: { type: 'string' },
+    resumo: { type: 'string', description: 'ate 15 linhas' },
+    arquivosAlterados: { type: 'array', items: { type: 'string' } },
+    arquivosCriados: { type: 'array', items: { type: 'string' } },
+    decisoes: { type: 'array', items: { type: 'string' } },
+    precisamDoMantenedor: { type: 'array', items: { type: 'string' } },
+    foraDaLista: { type: 'array', items: { type: 'string' } },
+    naoTestado: { type: 'array', items: { type: 'string' } },
+    naoConferido: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['arquivoRetorno', 'resumo', 'arquivosAlterados', 'arquivosCriados', 'decisoes', 'precisamDoMantenedor', 'foraDaLista', 'naoTestado', 'naoConferido'],
+}
+
+const mapPrompt = `Voce levanta o MAPA DA BASE DE OBSERVABILIDADE do Process Platform, para as duas sessoes que fazem a entrega 13 planejarem e implementarem cada recurso novo com a observabilidade dele.
+${COMMON}
+TAREFA
+Leia os ADRs 0051, 0052, 0055 e 0056 (e o que 0014, 0040, 0043, 0044, 0045 e 0048 dizem de logs, metricas e traces), o guia docs/guides/observabilidade-local.md, os AGENTS.md de apps/backend e de cada servico, as rules de apps/backend (services-java, services-go, services-errors), e o CODIGO que implementa a base: configuracao (application.properties de cada servico Java, serverless.yml, Terraform de infra/terraform e infra/local, coletor, Grafana, Loki, Tempo, Prometheus ou o que a pilha tiver, paineis e alertas versionados), bibliotecas compartilhadas em packages/ (logs, metricas, traces, envelope de mensagem), os entrypoints e adapters dos servicos (access, board, process, run e o worker, task e o consumer, integration, backoffice-bff, activity-worker) e o painel (o que o navegador envia, se envia).
+
+Grave ${MAPA} (GUIA duravel do repositorio, em Markdown, no formato dos outros guias de docs/guides, que as duas sessoes e as proximas vao consultar e que uma rule do projeto vai citar; por isso ele NAO cita planos, issues de fatia nem a entrega 13: descreve a base e o que cada tipo de mudanca pede), e acrescente a linha dele no indice ${W}/docs/README.md, ao lado da linha do guia de observabilidade local. O guia tem:
+1. Resumo: o que a base ja pega sozinha e o que pede codigo.
+2. A pilha e por onde cada sinal passa (log, metrica, trace), no local (Floci) e o que esta previsto para a AWS, com as fontes.
+3. Inventario do que existe hoje, com citacao (arquivo:linha e trecho): logs (formato, campos de contexto, niveis, onde o contexto de requisicao e de trace entra), metricas (cada nome de metrica, dimensoes, onde e emitida), traces (o que e instrumentado sozinho: HTTP de entrada e de saida, SDK da AWS, mensagens com link e traceparent, Temporal; e os spans e atributos escritos a mao), paineis e alertas versionados (arquivo, o que mostram), e o que o painel e o BFF registram.
+4. CHECKLIST POR TIPO DE MUDANCA, que e o coracao do documento. Para cada tipo, duas colunas: "vem sozinho" (com a fonte que prova) e "tem de ser escrito" (com o exemplo vizinho a copiar, arquivo:linha): rota HTTP nova num servico Java; caso de uso ou comando novo no nucleo; fato de dominio novo (linha do tempo, historico, registro de mudancas); evento novo no barramento ou mensagem nova em fila (envelope, traceparent, link); consumidor novo; workflow, atividade, sinal, timer e execucao filha no Temporal (worker do run); efeito novo do interpretador despachado pelo worker; atividade automatica nova no activity-worker (Go); rota nova no BFF (Go); tela ou acao nova no painel; recurso novo de infraestrutura (fila, tabela, bucket, Lambda); incidente e intervencao; erro novo (codigo de erro, nivel de log).
+4b. Em cada item "vem sozinho" do checklist, diga POR QUAL MECANISMO (interceptor, filtro do Quarkus, biblioteca de outbox, instrumentacao automatica do OpenTelemetry, interceptor do Temporal, middleware do BFF), com arquivo e linha; em cada item "tem de ser escrito", aponte um exemplo que ja existe no repositorio para copiar.
+4c. TRES CAMINHOS DIFICEIS, cada um com subsecao propria (o que a base registra sozinha, por qual mecanismo, e o que tem de ser escrito): (a) sinal do Temporal de workflow para workflow (uma execucao filha avisa a mae); (b) sinal do Temporal que nasce de uma rota de fila no worker do run; (c) mensagem nova na outbox e no barramento. Para a main, use os caminhos equivalentes que ja existem (sinais e execucoes filhas do ADR 0043, rotas de fila do run-worker, outbox dos servicos). A outra sessao criou casos novos desses tres tipos numa branch ainda sem merge: childEscalated (filha avisa a mae), signalBroadcast entregue por SignalThrownRoute e SignalPublicationRequestedRoute no run-worker, e as mensagens run.signal-thrown.v1 e run.signal-publication-requested.v1. Leia-os SO pelo git, sem abrir a worktree dela: git grep -n '<termo>' origin/feat/GH-179-bpmn-errors -- apps/backend/run packages e git show origin/feat/GH-179-bpmn-errors:<caminho>. No guia, descreva o tipo de caminho com os exemplos da main; no RETORNO (nao no guia), diga, com arquivo e linha da branch, o que esses tres casos novos ja tem e o que falta neles.
+5. Como conferir no ambiente local que o sinal chegou (comandos e consultas do guia), para o fechamento da entrega.
+6. Lacunas da propria base (o que ela nao cobre hoje), cada uma com a fonte, sem propor biblioteca nova.
+7. O que nao foi conferido.
+Seja exato e completo; o documento vale mais pelas citacoes do que pelo tamanho. Confira por script (python3 -I, gravado em ${OUT}/) que cada citacao arquivo:linha do documento existe com o trecho citado.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS: ${MAPA} (novo), a linha nova em ${W}/docs/README.md e arquivos de apoio em ${OUT}/ (crie com mkdir -p). Grave tambem ${OUT}/retorno-mapa.md com as decisoes e com a analise dos tres casos novos da outra sessao.
+
+RETORNO: no retorno estruturado, o caminho, o numero de linhas, o resumo, os sinais existentes, o checklist por tipo de mudanca (uma linha por tipo), as lacunas e o que nao foi conferido.`
+
+function designPrompt(d) {
+  return `Voce acrescenta a OBSERVABILIDADE ao desenho da parte ${d.num} da entrega 13: ${W}/plans/backend/13-partes/${d.file} (issue da parte #${d.issue}).
+${COMMON}
+ENTRADAS
+- O mapa da base, feito agora: ${MAPA}. Leia inteiro; o checklist por tipo de mudanca e a regua.
+- O desenho da parte (leia o resumo, as decisoes, a secao 4 de desenho camada por camada e TODAS as fatias da secao 5, por faixas).
+
+TAREFA (edite so o arquivo do desenho)
+1. Nova subsecao na secao 4, depois da ultima existente (por exemplo "4.11 Observabilidade"): para cada camada que a parte toca, o que a base ja pega sozinha e o que a parte tem de escrever: logs (evento, nivel, campos; decisoes do codigo como retentativa, fallback, etapa ignorada), metricas (nome no padrao do projeto, dimensoes, onde emitir), traces (spans, atributos, link e traceparent nas mensagens, Temporal), paineis e alertas (arquivo a alterar, o que mostrar), e como quem opera ve cada elemento novo funcionando ou falhando. Cada item com a fonte do mapa ou do codigo.
+2. Em CADA fatia da secao 5: um item "- **Observabilidade:**" com o que aquela fatia entrega de log, metrica, trace e painel, os arquivos, e a prova (teste que confere o sinal, quando o vizinho tem um; e a conferencia no ambiente local no fechamento). Fatia que so mexe em tela diz o que a tela e o BFF registram. Nenhuma fatia fica sem o item; se uma fatia nao gera sinal novo, diga por que, com a fonte.
+3. Reveja as estimativas so se a observabilidade mudar o tamanho de uma fatia, com a conta; atualize a tabela do resumo e o total, se mudarem.
+4. Novas decisoes (se houver) entram na secao 3, com o proximo numero livre, no formato das demais (questao, Opcoes, Escolhida, Por que, Fonte), marcando as que precisam do mantenedor.
+5. No resumo (secao 1), uma linha dizendo que a observabilidade foi acrescentada em 24/12/2026, depois da cobranca do mantenedor.
+Nao mude o que o desenho ja decide alem do que a observabilidade exige. ${d.extra}
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS: ${W}/plans/backend/13-partes/${d.file}.
+
+CONFERENCIAS MECANICAS (script python3 -I gravado em ${OUT}/): toda fatia da secao 5 tem o item de observabilidade; toda citacao nova arquivo:linha existe com o trecho citado; a soma dos pontos confere com o total.
+
+ARQUIVO DE RETORNO: ${OUT}/retorno-desenho-${d.n}.md (o que mudou, por secao e por fatia; decisoes; o que nao foi conferido).`
+}
+
+const auditPrompt = `Voce AUDITA E CORRIGE a observabilidade do pacote que esta no PR #227: a fatia 9.1 (issue #224: prioridade, activityState e actualOwner da tarefa; caso de uso ChangeTaskPriority; rota PUT .../tasks/{taskId}/priority; fato task.prioritized.v1; rota no BFF; tela Minhas tarefas com a acao "Alterar prioridade") e a F1 da parte 15 (issue #225: forma da raia, so painel).
+${COMMON}
+ENTRADAS
+- O mapa da base, feito agora: ${MAPA}. O checklist por tipo de mudanca e a regua.
+- O que o pacote mudou: git diff 8adf06af9..HEAD --stat e o diff dos arquivos de apps/backend/task, packages/task-persistence, apps/backend/backoffice-bff e apps/frontend.
+- Os vizinhos do mesmo tipo, que sao o modelo: o caso de uso de reatribuir (AssignTask) e a rota de assignments, o de assumir e devolver (claims), e as rotas de tarefa no BFF.
+
+TAREFA
+1. Para cada mudanca do pacote, confira no codigo o que a base ja registra sozinha (log, metrica, trace) e o que os vizinhos escrevem a mais. Liste, com arquivo e linha, o que o pacote deixou de fazer em relacao aos vizinhos e ao checklist do mapa.
+2. Corrija: escreva o que falta, no mesmo padrao dos vizinhos (mesmos nomes, mesmas dimensoes, mesmo nivel de log, mesmo teste). Exemplos do que conferir: metrica do comando novo (sucesso e recusa por codigo de erro), log da decisao do codigo quando houver, atributos de span que os vizinhos poem, o fato novo nos registros que alimentam paineis, o painel ou a consulta versionada que lista os comandos de tarefa, e a documentacao que enumera os sinais (guia de observabilidade, README do servico).
+3. Com os testes dos sinais no padrao dos vizinhos. Nao altere teste existente so para passar.
+4. Se o pacote ja estiver em paridade com os vizinhos e com o mapa, diga isso com as fontes, sem inventar sinal.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- ${W}/apps/backend/task/** e ${W}/packages/task-persistence/**
+- ${W}/apps/backend/backoffice-bff/** (so o que trata as rotas de tarefa e os testes delas)
+- ${W}/apps/frontend/backoffice/src/app/(painel)/processos/tarefas/**, ${W}/apps/frontend/backoffice/src/shared/api/task-*.ts e ${W}/apps/frontend/backoffice/src/shared/process/task-*.ts(x)
+- ${W}/apps/frontend/backoffice/src/app/(painel)/processos/lanes-layer.tsx e lanes-layer.spec.tsx
+- ${W}/docs/guides/observabilidade-local.md (so para acrescentar o sinal novo a uma lista que ja enumera os sinais)
+- ${W}/apps/backend/task/README.md, ${W}/packages/task-persistence/README.md e ${W}/apps/backend/backoffice-bff/README.md (so no que enumera sinais)
+- paineis e alertas versionados que listem comandos ou fatos de tarefa, SE o mapa mostrar que existem (diga o caminho no retorno)
+NAO edite: apps/backend/run, apps/backend/process, packages/process-graph, packages/contracts, qualquer outro arquivo de apps/frontend/backoffice/src/app/(painel)/processos/, apps/frontend/backoffice-e2e/src/support/execution/, plans/ (outros agentes editam os desenhos agora) e ${MAPA}.
+
+ARQUIVO DE RETORNO: ${OUT}/retorno-auditoria-pacote.md (o que a base ja cobria, o que faltava, o que foi escrito, por arquivo; decisoes; o que nao foi testado; comandos de validacao para a sessao rodar).`
+
+phase('Mapa')
+const mapa = await agent(mapPrompt, { label: 'mapa:observabilidade', phase: 'Mapa', schema: MAP_SCHEMA, ...OPTS })
+if (!mapa) return { erro: 'o agente do mapa nao voltou' }
+log(`mapa gravado: ${mapa.linhas} linhas; ${mapa.checklistPorTipoDeMudanca.length} tipos de mudanca; ${mapa.lacunasDaBase.length} lacunas da base`)
+
+const DESIGNS = [
+  { n: '10', num: 10, issue: 165, file: '10-lacos-e-multi-instancia.md', extra: 'Este desenho acabou de ser escrito e ainda nao tem commit.' },
+  { n: '14', num: 14, issue: 169, file: '14-dados.md', extra: 'Este desenho acabou de ser escrito e ainda nao tem commit; ele e grande (cerca de 1700 linhas, 16 fatias): leia por faixas e nao deixe nenhuma fatia sem o item.' },
+  { n: '08', num: 8, issue: 163, file: '08-tarefas.md', extra: '' },
+  { n: '09', num: 9, issue: 164, file: '09-recursos-e-interacao-humana.md', extra: 'A fatia 9.1 ja foi implementada (PR #227) e outro agente audita o codigo dela agora: no item de observabilidade da 9.1, descreva o que a fatia tem de ter, pelo mapa, sem afirmar o que o codigo ja faz.' },
+  { n: '15', num: 15, issue: 170, file: '15-processo-raias-instancias.md', extra: 'A fatia F1 ja foi implementada (PR #227, so painel e estilo): no item de observabilidade dela, diga o que a tela e o BFF registram, pelo mapa.' },
+]
+
+phase('Aplicação')
+const [auditoria, ...desenhos] = await parallel([
+  () => agent(auditPrompt, { label: 'auditoria:pacote-227', phase: 'Aplicação', schema: RET_SCHEMA, ...OPTS }),
+  ...DESIGNS.map(d => () => agent(designPrompt(d), { label: `desenho:parte-${d.n}`, phase: 'Aplicação', schema: RET_SCHEMA, ...OPTS })),
+])
+
+return { mapa, auditoria, desenhos }

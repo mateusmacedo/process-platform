@@ -10,7 +10,8 @@ Primeiro passo da parte: conferência dos requisitos na `main` (commit `8adf06af
 - Divisão: nove fatias, soma de 75 pontos, contra os 13 registrados para a parte (D31). As duas primeiras não tocam nenhum arquivo do primeiro pacote da parte 1.
 - Nenhum requisito ausente ou parcial fecha antes da F1 da parte 1: todos pedem o modelo (declarações, documento, catálogo) ou a edição dele. As fatias 9.1 e 9.2 preparam os serviços e a tela.
 - A dependência da parte 8, escrita no plano, só vale para 07:07-139, e há dependência no sentido contrário (seção 5.1).
-- 32 decisões; 14 pedem o mantenedor e estão marcadas na seção 3. A rule `scope-confirmation` não aceita meta geral como confirmação de escopo, e elas pedem resposta antes da fatia que as usa: D07 e D08 antes da 9.2; D01, D05 e D06 antes da 9.3; D12 antes da 9.4; D09 e D10 antes da 9.5; D16 antes da 9.7; D17 e D18 antes da 9.8.
+- A observabilidade foi acrescentada em 24/12/2026, depois da cobrança do mantenedor: a seção 4.11, um item em cada fatia e as decisões D33 a D42. As estimativas não mudam (a conta está na 4.11).
+- 42 decisões; 19 pedem o mantenedor e estão marcadas na seção 3. A rule `scope-confirmation` não aceita meta geral como confirmação de escopo, e elas pedem resposta antes da fatia que as usa: D07 e D08 antes da 9.2; D01, D05 e D06 antes da 9.3; D12 antes da 9.4; D09 e D10 antes da 9.5; D16 antes da 9.7; D17 e D18 antes da 9.8. Da observabilidade: D38 antes da 9.2; D39 antes da 9.4; D36 e D42 antes da 9.5; D41 antes da 9.8.
 
 | Fatia | Título                                                              | Requisitos | Execução (suíte) | Pontos | Depende de                                                                         | Arquivos da parte 1 |
 | ----- | ------------------------------------------------------------------- | ---------: | ---------------: | -----: | ---------------------------------------------------------------------------------- | ------------------- |
@@ -52,6 +53,12 @@ Abreviações de caminho:
 | SH    | `apps/frontend/backoffice/src/shared`                                                    |
 | BO    | `apps/frontend/backoffice`                                                               |
 | E2E   | `apps/frontend/backoffice-e2e/src`                                                       |
+| GUIA  | `docs/guides/observabilidade-de-recurso-novo.md`                                         |
+| OX    | `packages/outbox/src/main/java/dev/processplatform/outbox`                               |
+| RE    | `packages/rest-errors/src/main/java/dev/processplatform/rest/errors`                     |
+| OB    | `infra/terraform/modules/observability-stack`                                            |
+| RWT   | `apps/backend/run/worker/src/test/java/dev/processplatform/run/worker`                   |
+| TPT   | `packages/task-persistence/src/test/java/dev/processplatform/task/persistence`           |
 
 As linhas `L` são do texto da especificação (`tmp/bpmn-13/bpmn-spec/bpmn-2.0-formal-2011-01-03.txt`). `WSHT 1.0` e `WSHT 1.1` são as linhas dos textos do WS-HumanTask 1.0 (junho de 2007, o que o BPMN lista como referência não normativa) e 1.1 (OASIS Committee Specification 01, 17/08/2010), baixados em 24/12/2026 e convertidos em texto; as cópias ficaram fora do repositório (seção 7).
 
@@ -456,6 +463,126 @@ A lista da parte marca um (D01). D02 a D04 são contradições ou lacunas do tex
 - **Por quê**: As listas repetem requisitos de propósito entre o capítulo 2 e os demais.
 - **Fonte**: `plans/backend/13-catalogo-de-nos-bpmn.md:59` `[Recursos e interação humana]`; L7560.
 
+#### D33. Quem registra por que o recurso ficou sem candidato
+
+- **Questão**: A consulta do diretório responde 200 com a lista vazia por motivos diferentes (referência que não existe, grupo sem ninguém, filtro que tirou todos), e a expressão também falha por motivos diferentes. Sem o motivo, quem opera só vê a tarefa parada.
+- **Opções**:
+  - A. O `access` devolve o motivo de cada pedido na resposta, e o workflow escreve uma linha por pedido sem resultado, com a execução e a etapa. Ganha: uma linha só, com os dois lados. Perde: um campo a mais na resposta da consulta.
+  - B. O `access` escreve a linha dele, e o worker, a dele. Ganha: cada serviço se explica sozinho. Perde: duas linhas para o mesmo caso, e a do `access` não sabe qual é a execução.
+  - C. Só o status da rota. Perde: o vazio fica igual ao sucesso.
+- **Escolhida**: A (recomendada).
+- **Por quê**: A rule manda registrar uma vez, onde o caso é tratado, e quem trata é o workflow, que abre a tarefa sem candidato. A recusa devolvida como valor e registrada por quem chama já é o padrão do sinal externo.
+- **Fonte**: `.agents/rules/error-handling.md:14` `- **Logue uma vez, onde o erro é tratado**`; `RW/adapters/in/queue/ExternalSignalRequestedRoute.java:56` `if (verdict instanceof ExternalSignalVerdict.Refused(var reason)) {`; D10.
+
+#### D34. Que fato conta a resolução dos recursos
+
+- **Questão**: O desenho manda a linha do tempo registrar a falha da consulta (D10) e a execução mostrar os recursos das atividades sem tarefa (fatia 9.4) e do processo (D16), sem dizer em que fato.
+- **Opções**:
+  - A. Um fato do `run`, `run.resources-resolved.v1`, gravado quando há expressão, consulta ou recurso sem resultado, na atividade que não abre tarefa e no início da execução (recursos do processo). Leva, por ResourceRole, o id, o papel, o nome do Resource, a quantidade, os ids e, no vazio, o motivo. Ganha: um lugar só na linha do tempo, com o sucesso e a falha. Perde: um registro a mais nessas etapas.
+  - B. Campos a mais no `task.dispatched.v1`. Ganha: nenhum fato novo. Perde: não cobre a atividade sem tarefa nem o processo, e o motivo da falha passaria a sair do serviço num contrato.
+  - C. Fato só na falha. Perde: quem opera não vê de onde vieram os candidatos.
+- **Escolhida**: A (recomendada).
+- **Por quê**: A referência simples numa tarefa continua só no despacho, que já está na linha do tempo. O fato novo não sai do serviço, porque não tem esquema em `packages/contracts`.
+- **Fonte**: `SH/process/timeline-text.ts:233` `'task.dispatched.v1': (entry) =>`; `OX/Messages.java:32` `return commands.contains(type) || ContractSchemas.exists(type);`; `GUIA:206` `### Fato de domínio novo`.
+
+#### D35. Medida da tarefa sem candidato
+
+- **Questão**: A tarefa sem candidato fica parada até alguém indicar o responsável (D10). A linha de log mostra um caso, mas não diz quantas são nem se aumentam.
+- **Opções**:
+  - A. Uma medida nova, `UnassignedTasks`, gravada na criação da tarefa: 1 quando ela nasce sem candidato e 0 nas outras, com a propriedade `stepKind`. Ganha: a soma é o total, e a média é a taxa, como no `ConnectorFailures`. Perde: uma linha EMF por tarefa aberta.
+  - B. A medida A, mais a duração de cada consulta e a prioridade como propriedade da `HumanWaitTime`. Ganha: mais cortes. Perde: a duração da consulta já sai do trace, por rota, e a prioridade seria um sinal que ninguém pediu.
+  - C. Nenhuma medida. Perde: a fila parada só aparece para quem abre a caixa.
+- **Escolhida**: A (recomendada).
+- **Por quê**: É a única contagem que diz se a atribuição está funcionando, e fica ao lado da medida que o `task` já grava. As propriedades não viram dimensão, então ela não multiplica séries.
+- **Fonte**: `TP/DynamoTasks.java:114` `public Uni<HumanTask> create(WorkspaceId workspace,`; `TP/DynamoTasks.java:156` `.invoke(() -> measureWait(change));`; `apps/backend/activity-worker/cmd/activity-worker/connector_metrics.go:29` `WHY: o ConnectorFailures sai com 0 no sucesso e 1 na falha`.
+
+#### D36. Como a operação chega à consulta e às linhas do workflow
+
+**Precisa da resposta do mantenedor.** A recomendada vale enquanto ele não responder.
+
+- **Questão**: O cliente REST do worker não repassa o id do pedido, e o serviço chamado gera outro; as linhas do workflow também saem sem ele. A busca pelo `requestId` para no início do workflow (lacunas 5 e 6 do mapa).
+- **Opções**:
+  - A. O cliente novo do `access` manda o `correlationId` da execução em `X-Request-Id`, e as linhas novas do workflow levam `operação={}` com o mesmo valor. Ganha: a consulta e a linha entram na busca. Perde: o cliente do `process` e as linhas antigas continuam sem ele até a correção da base.
+  - B. Fazer como o cliente do `process` e as linhas de hoje, só com o trace e o `run={}`. Ganha: nada novo. Perde: o recurso novo nasce com a lacuna.
+  - C. Levar as chaves por um propagador de contexto do SDK do Temporal. Ganha: vale para todas as linhas. Perde: entra no cabeçalho do histórico e pede prova de replay.
+- **Escolhida**: A (recomendada).
+- **Por quê**: É aditivo, usa um valor que o workflow já tem e não toca as linhas existentes. A forma da linha vale para as outras partes da entrega, e por isso a resposta é do mantenedor.
+- **Fonte**: `GUIA:531` `Não há pedido HTTP de entrada de onde repassar o id`; `GUIA:532` `Elas têm as chaves do SDK e o`; `RE/RequestIds.java:30` `.compile("[A-Za-z0-9._-]{1,64}");`.
+
+#### D37. Chaves de correlação nas rotas novas do `access`
+
+- **Questão**: O `access` não põe `workspaceId` nem `operationId` no log, e as rotas dele no BFF usam `{id}`, nome que o log não procura (lacuna 4 do mapa). As rotas do diretório nasceriam sem dizer de que espaço são.
+- **Opções**:
+  - A. A 9.2 leva ao `access` o filtro que o `task` tem, lendo `workspaceId` ou, nas rotas antigas, `id`, e escreve as rotas novas do BFF com `{workspaceId}`. Ganha: toda rota do `access` sai com o espaço no log dele. Perde: as rotas antigas do BFF ficam como estão até a correção da base.
+  - B. Esperar uma issue só para as lacunas da base. Ganha: um conserto para todos os serviços. Perde: o recurso novo nasce sem o sinal, o que a rule proíbe.
+  - C. Trocar `{id}` por `{workspaceId}` em todas as rotas do `access`. Perde: mexe no contrato inteiro do serviço por causa de rotas novas.
+- **Escolhida**: A (recomendada).
+- **Por quê**: O filtro é uma classe curta, com teste a copiar. O `process` tem a mesma lacuna, mas não ganha rota nesta parte: fica para a correção da base.
+- **Fonte**: `GUIA:530` ``Só o `board`, o `run` e o `task` têm o``; `TA/in/rest/RequestCapture.java:30` `LogContext.fill(LogContext.ofRoute(`; `BFF/access_routes.go:19` `"GET /access/workspaces/{id}",`; `.agents/rules/observability-delivery.md:12` `deixar a observabilidade para depois, para outra fatia ou para outra entrega`.
+
+#### D38. Registro de quem mudou o diretório
+
+**Precisa da resposta do mantenedor.** A recomendada vale enquanto ele não responder.
+
+- **Questão**: Grupo, cargo, unidade e atributo de membro passam a decidir quem responde por uma tarefa. O `access` não guarda histórico: o único fato dele é a exclusão do espaço, e papéis e membros mudam hoje só com a linha da rota.
+- **Opções**:
+  - A. Uma linha `INFO` por mudança, com o espaço, o agrupamento, a operação e as quantidades, sem pessoa. Ganha: diz quando e o que mudou, e segue o repositório, que não põe pessoa em log. Perde: não diz quem mudou nem quem entrou ou saiu.
+  - B. Fato com autor e histórico na aba Diretório, como o histórico da tarefa. Ganha: responde "quem tirou a Ana do grupo". Perde: item, rota e tela a mais no `access`, cerca de 3 pontos na 9.2, e papéis e membros continuariam sem histórico.
+  - C. A linha da opção A com o id da pessoa. Perde: o log passa a guardar pessoa, e a retenção curta não serve de trilha.
+- **Escolhida**: A (recomendada).
+- **Por quê**: Cobre a investigação com o que já existe. A trilha com autor, se for desejada, vale também para papéis e membros, e cabe numa issue própria.
+- **Fonte**: `AA/out/persistence/WorkspaceOutbox.java:33` `static final String DELETED = "workspace.deleted.v1";`; `TP/TaskActivityItem.java:16` `NOTE: um registro do histórico da tarefa, na partição dela, gravado na`; busca por pessoa nas linhas de log dos serviços Java, em 24/12/2026: nenhuma.
+
+#### D39. Painel e alarme das medidas da parte
+
+**Precisa da resposta do mantenedor.** A recomendada vale enquanto ele não responder.
+
+- **Questão**: A rule pede painel ou alerta como parte do recurso; os ADRs 0011, 0014 e 0051 seguram alarmes e dashboards até haver serviço em produção. Sem painel, a `UnassignedTasks` só se acha por busca no log.
+- **Opções**:
+  - A. Um dashboard local de medidas de negócio, no Grafana que já existe, lido das linhas EMF e dos `WARN` pelo Loki, sem alarme. Desta parte entram "Tarefas sem candidato" e "Recursos sem resultado, por motivo". Ganha: visão sem ferramenta nova. Perde: a consulta não foi testada, e o Loki guarda 24 h. Custa 1 ponto, uma vez para a entrega inteira.
+  - B. Painel e alarme já. Ganha: alguém é avisado. Perde: contraria os três ADRs, que pediriam revisão.
+  - C. Nenhum dos dois. Ganha: nada a fazer. Perde: a fila parada depende de alguém procurar.
+- **Escolhida**: A (recomendada).
+- **Por quê**: Mostra o que a parte cria sem abrir a exceção do alarme. As outras partes da entrega têm a mesma pergunta, e a resposta vale para todas.
+- **Fonte**: `docs/adr/0014-meta-de-seguranca-a-antecipa-https-e-logs-do-alb.md:27` `alarmes, dashboards, WAF, CloudFront e deletion protection seguem esperando os gatilhos de lá`; `docs/adr/0051-pilha-local-de-observabilidade.md:12` `o EMF continua sendo a fonte das medidas de negócio`; `OB/config/loki.yaml:55` `retention_period: 24h`.
+
+#### D40. Rendering e parâmetro que a plataforma ignora
+
+- **Questão**: A rendering de tipo desconhecido é guardada e ignorada (D18), e o parâmetro sem atributo mapeado não é usado (D08). Ignorar em silêncio esconde de quem modela que o que ele escreveu não tem efeito.
+- **Opções**:
+  - A. Aviso da validação, que não impede a publicação, no item do editor; na execução, o parâmetro ignorado aparece pelo nome no fato da resolução (D34). Ganha: quem modela vê antes de publicar. Perde: dois avisos novos, com texto.
+  - B. Uma linha de log a cada tarefa aberta. Perde: repete em toda execução o que já se sabia na publicação.
+  - C. Nada. Perde: a rule proíbe descartar em silêncio.
+- **Escolhida**: A (recomendada).
+- **Por quê**: A validação já tem a severidade de aviso, e a tela já a mostra.
+- **Fonte**: `PC/domain/model/Severity.java:9` `WARNING("warning");`; `PC/domain/model/ValidationIssue.java:97` `public ValidationIssue warning() {`; `FE/nodes/issue-marker.tsx:34` `const severity = errors > 0 ? 'error' : 'warning';`; `.agents/rules/observability-delivery.md:12` `descartar em silêncio o que o código recusa, ignora ou repete`.
+
+#### D41. Prioridade e apresentação que não se calculam em execução
+
+**Precisa da resposta do mantenedor.** A recomendada vale enquanto ele não responder.
+
+- **Questão**: A prioridade e os parâmetros da apresentação são expressões. O desenho não diz o que acontece quando uma delas não avalia, ou quando a prioridade sai fora de 0 a 10, numa execução.
+- **Opções**:
+  - A. A tarefa abre com a prioridade padrão e com o parâmetro em branco no texto, e o workflow escreve uma linha `WARN` com o campo e o motivo. Ganha: o rótulo não para o trabalho. Perde: a tarefa urgente pode abrir como comum.
+  - B. Incidente na etapa. Ganha: ninguém trabalha com texto errado. Perde: a execução para por causa de um rótulo.
+  - C. Abrir como em A, sem registro. Perde: troca o valor em silêncio, o que a rule proíbe.
+- **Escolhida**: A (recomendada).
+- **Por quê**: A prioridade que falta já vale 5 (D21), e a falha da atribuição também não abre incidente (D10).
+- **Fonte**: D10; D18; D21; `.agents/rules/observability-delivery.md:12` `descartar em silêncio o que o código recusa, ignora ou repete`.
+
+#### D42. Consulta que passa do teto de candidatos
+
+**Precisa da resposta do mantenedor.** A recomendada vale enquanto ele não responder.
+
+- **Questão**: A D25 limita a tarefa a 20 referências, por causa da transação. Uma expressão ou uma consulta pode devolver mais, e o desenho não diz o que acontece.
+- **Opções**:
+  - A. Gravar as 20 primeiras, em ordem estável pelo id, e registrar o corte numa linha `WARN` e no fato da execução, com quantas vieram e quantas ficaram. Ganha: a tarefa anda, e o corte fica visível. Perde: candidato legítimo fica de fora.
+  - B. Tratar como conjunto vazio. Ganha: ninguém recebe por acaso da ordem. Perde: a tarefa para até alguém indicar.
+  - C. Gravar os candidatos em mais de uma transação. Ganha: ninguém fica de fora. Perde: a caixa pode mostrar a tarefa pela metade, e a D25 muda.
+- **Escolhida**: A (recomendada).
+- **Por quê**: Quem distribui vê o corte e reatribui. Grupo, cargo e unidade contam como uma referência só e não chegam ao teto.
+- **Fonte**: D25; `TP/TaskItem.java:81` `item.put("gsi4pk",`.
+
 ### 3.3 Onde cada pergunta em aberto que toca a parte é respondida
 
 | Pergunta                                                                                       | Resposta                                                                  |
@@ -659,6 +786,127 @@ Entre serviços, a única chamada síncrona nova é a leitura `run` para `access
 
 Caixa de marcação usa o `CheckField`, texto em PT-BR com rótulos acessíveis, e o e2e simula o BFF no navegador, conferido contra o OpenAPI do serviço dono.
 
+### 4.11 Observabilidade
+
+Acrescentada em 24/12/2026, depois da cobrança do mantenedor. A régua é o checklist do mapa (`GUIA:150` `## Checklist por tipo de mudança`) e a rule `observability-delivery`. As citações desta seção e dos itens de observabilidade das fatias são da branch `feat/GH-224-task-instance-attributes` em 24/12/2026, e não da `main`. Nada foi visto rodando (seção 7).
+
+Quem opera precisa ver, sem abrir o código: quem ficou responsável por cada etapa e por qual regra; a tarefa que nasceu sem candidato, com o motivo; o que a plataforma ignorou ou cortou; e quando o diretório mudou.
+
+**Painel e BFF**
+
+- **Vem sozinho:** o registro começa no BFF, com uma linha por pedido (`BFF/router.go:78` `slog.Log(r.Context(), level, "request_completed", append(summary, correlationOf(r)...)...)`), o trace e o `X-Request-Id` na resposta (`BFF/runtime.go:164` `w.Header().Set(requestIDHeader, id)`). Do navegador não sai sinal nenhum (`GUIA:342` `Do navegador não sai sinal nenhum.`).
+- **A escrever:** as rotas novas com `{workspaceId}`, o nome que o log procura (`BFF/router.go:87` `var correlationPathValues = []string{"workspaceId", "cardId", "runId"}`).
+- **A escrever:** o texto de cada fato novo na linha do tempo (`SH/process/timeline-text.ts:231` `const TEXTS: Readonly<Record<string, EntryText>> = {`) e no histórico da tarefa (`SH/process/task-activity-text.ts:12` `const TEXT_BY_TYPE: Readonly<Record<string, string>> = {`). Sem ele, a tela mostra o nome do tipo ou "Registro da tarefa".
+- **A escrever:** o texto de cada `code` novo, e o de `not_eligible`, que hoje só fala em pessoa e papel (`SH/api/task-errors.ts:37` `'Esta tarefa é de outra pessoa ou de um papel que você não tem neste espaço.',`).
+- A rota da consulta do diretório é de máquina e não entra na lista do BFF.
+
+**`access`**
+
+- **Vem sozinho:** a linha da rota, o `requestId`, o erro inesperado uma vez, o trace e as medidas por rota (`GUIA:178` `Volume, 4xx, 5xx e p95 da rota nos dashboards.`). O volume, o erro e a demora da consulta do diretório saem daí, sem medida nova.
+- **A escrever:** o filtro das chaves de correlação (D37), a linha da mudança do diretório (D38) e o motivo do vazio na resposta da consulta (D33).
+- O `access` não grava medida de negócio, então não precisa do bloco EMF.
+
+**`process`**
+
+- **Vem sozinho:** a linha, o trace e as medidas das rotas de rascunho, validação, simulação e publicação. A publicação recusada sai como `422` (`PA/in/rest/ErrorMapper.java:64` `case INVALID_GRAPH, INVALID_DESTINATION -> UNPROCESSABLE;`), sem dizer no log qual regra recusou (`GUIA:538` ``O `code` da recusa não está em log nem em medida``).
+- **A escrever:** os avisos da validação para o que será ignorado (D40). Nenhuma linha de log.
+
+**Interpretador puro**
+
+- **Vem sozinho:** nada. Núcleo não tem logger (`GUIA:194` `Nenhum núcleo tem logger, e a regra é não importar OpenTelemetry`).
+- **A escrever:** o resultado como valor. Cada pedido de recurso volta com o id do ResourceRole, o nome do Resource e, quando não há resultado, o motivo. O mesmo vale para a prioridade e os parâmetros da apresentação (D41).
+
+**`run-worker`**
+
+- **Vem sozinho:** os spans `StartActivity:` e `RunActivity:` da `ResolveResources`, no trace do início da execução (`RWT/adapters/in/engine/WorkflowTracingReplayTest.java:212` `assertTrue(names.stream().anyMatch(n -> n.startsWith("RunActivity:")),`), e um `WARN` do SDK por tentativa que falha (`GUIA:271` ``A falha de uma atividade Java, em `WARN`, a cada tentativa.``).
+- **A escrever:** a linha do pedido sem resultado, depois de esgotadas as tentativas, pelo logger do workflow, que cala no replay (`RW/adapters/in/engine/InterpreterWorkflow.java:265` `private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);`).
+- **A escrever:** a chamada ao `access` dentro do `CallerTrace`, para o span não sair sem pai (`RW/adapters/out/rest/CallerTrace.java:12` `/** Mantém o trace de quem chama num cliente REST que busca token. */`), e com o id da operação (D36).
+- **A escrever:** a história `resources` nas duas listas de replay, a comum e a dos traces. Esquecer a segunda não quebra teste nenhum (`GUIA:283` `São listas separadas, e esquecer a segunda não quebra teste nenhum.`).
+- Nenhum span dentro do workflow (`apps/backend/run/AGENTS.md:7` `nada novo nele pode abrir um`).
+
+**`run`**
+
+- **Vem sozinho:** do fato em diante, a linha do tempo, a outbox e o registro de mudanças, na mesma transação (`RP/CommandRecords.java:126` `TimelineItem.of(workspace, written.run(), facts.get(position),`).
+- **A escrever:** o fato `run.resources-resolved.v1` (D34), com cada elo entre o workflow e ele (`GUIA:299` `Quem o emite no workflow`).
+
+**Mensagem `task.dispatched.v1`**
+
+- **Vem sozinho:** o `traceparent` no envelope, a publicação, a repetição pela varredura e os spans `publish` e `process` com o nome do tipo, porque ele tem esquema (`OX/MessageSpan.java:75` `return ContractSchemas.exists(type) ? type : UNKNOWN_TYPE;`). O destino no barramento não muda.
+- **A escrever:** os exemplos do contrato com os campos novos, um deles com `candidates` vazio.
+
+**`task-consumer` e `task`**
+
+- **Vem sozinho:** as chaves, o span e a idade da mensagem (`TQ/adapters/in/queue/CommandsHandler.java:146` `MetricLines.MESSAGE_AGE, Duration.between(occurredAt, clock.instant()),`); a falha, uma vez; o histórico de cada fato da tarefa (`TP/TaskActivityItem.java:42` `item.put(TYPE, TaskTable.text(fact.type()));`); e a espera humana, da abertura à decisão (`TP/DynamoTasks.java:169` `MetricLines.HUMAN_WAIT_TIME,`).
+- **A escrever:** a medida `UnassignedTasks` (D35), e nos fatos da tarefa o que muda: quantos candidatos ela tem e se nasceu reservada.
+- A caixa de quem está em muitos grupos lê uma partição por grupo (`TP/DynamoTasks.java:51` `static final int PARTITION_READS = 4;`). O DynamoDB não aparece no trace; a demora se vê no p95 da rota da caixa.
+
+**Infraestrutura**
+
+- **Vem sozinho:** o log do `run-worker` (`OB/variables.tf:129` `run_worker      = "/ecs/run-worker"`) e o das Lambdas pelo prefixo (`OB/variables.tf:127` `lambda          = "/aws/lambda/"`). Não há função, fila nem tabela nova.
+- **A escrever:** nada no Collector, porque nenhum atributo novo vai no span (`OB/config/collector.yaml:58` `allow_all_keys: false`).
+
+Linhas de log novas:
+
+| Linha                                 | Nível                                                                                                  | Campos                                                                        | Onde                                             | Fatia                              |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------------- |
+| "Recurso sem resultado"               | `WARN` quando a resolução falhou ou a tarefa ficou sem candidato; `INFO` no vazio que não para ninguém | `run`, `etapa`, `ficha`, `recurso`, `motivo`, `candidatos` e `operação` (D36) | `RW/adapters/in/engine/InterpreterWorkflow.java` | 9.4; motivos novos na 9.5 e na 9.6 |
+| "Candidatos cortados no teto"         | `WARN`                                                                                                 | os da linha acima, com `recebidos` e `gravados` (D42)                         | a mesma classe                                   | 9.5                                |
+| "Apresentação incompleta"             | `WARN`                                                                                                 | `run`, `etapa`, `ficha`, `campo`, `motivo` e `operação` (D41)                 | a mesma classe                                   | 9.8                                |
+| `directory_group_changed`             | `INFO`                                                                                                 | `groupId`, `kind`, `change` e `members`; o espaço e a operação vêm do `mdc`   | `AA/in/rest/WorkspaceGroupsResource.java` (novo) | 9.2                                |
+| `directory_member_attributes_changed` | `INFO`                                                                                                 | `attributes`, só com as chaves; o espaço e a operação vêm do `mdc`            | `AA/in/rest/WorkspaceMembersResource.java`       | 9.2                                |
+
+Motivos da linha "Recurso sem resultado" e do fato da resolução:
+
+| Motivo                  | Quando                                                            | Quem descobre | Fatia |
+| ----------------------- | ----------------------------------------------------------------- | ------------- | ----- |
+| `card_without_assignee` | a origem é o responsável do cartão, e o cartão não tem (D10, D15) | worker        | 9.4   |
+| `expression_failed`     | a expressão não avaliou                                           | interpretador | 9.5   |
+| `invalid_result`        | a expressão devolveu o que não é pessoa nem agrupamento           | interpretador | 9.5   |
+| `query_failed`          | o `access` não respondeu, e as tentativas acabaram                | worker        | 9.5   |
+| `unknown_reference`     | a pessoa, o papel ou o agrupamento não existe no espaço           | `access`      | 9.5   |
+| `no_member`             | o papel ou o agrupamento existe e está sem ninguém                | `access`      | 9.5   |
+| `filtered_out`          | havia membros, e os parâmetros tiraram todos                      | `access`      | 9.6   |
+
+- Falhou quer dizer `expression_failed`, `invalid_result`, `query_failed` ou `unknown_reference`; os outros motivos são vazio. É a separação de níveis do mapa: recusa e dependência fora em `WARN`, o que não muda nada em `INFO` (`GUIA:83` `O resultado de uma unidade de trabalho e o que não mudou nada`).
+- Nome e e-mail de pessoa, e valor de atributo ou de parâmetro, não vão para log, fato nem mensagem de erro. Vai a chave do atributo, que é do desenho.
+- Os códigos são só minúsculas e sublinhado. O `state` da D23 (`Active`, `Completed`) tem maiúscula: numa linha com a chave `state=`, o Collector o corta (`GUIA:48` `só passa com minúsculas e sublinhado`). Nenhuma linha nova o usa.
+
+**Traces.** O caminho de uma etapa com consulta aparece inteiro, sem span escrito à mão: a atividade `ResolveResources`, a chamada ao `access` e a rota dele ficam no trace do início da execução; a publicação e o consumo do `task.dispatched.v1` são traces próprios, ligados por link (`OX/MessageSpan.java:87` `origin.flatMap(TraceParent::spanContextOf).ifPresent(builder::addLink);`). O link depende de o `traceparent` entrar no item que a atividade grava, o que nenhum teste confere hoje (`GUIA:552` ``O `traceparent` no item que uma **atividade** do workflow grava.``).
+
+**Painéis e alertas.** As rotas novas aparecem sozinhas nos dashboards **Serviços** e **Serviço**, sem mudar arquivo. Medida de negócio não tem painel, e não há alarme na plataforma. Se o mantenedor aprovar a opção A da D39, entram o arquivo `OB/config/grafana-dashboard-business.json` (novo), a montagem dele em `OB/main.tf`, ao lado dos outros (`OB/main.tf:219` `LOGS_DASHBOARD                        = file("${path.module}/config/grafana-dashboard-logs.json")`), e a linha no `OB/README.md`. Consultas, não testadas:
+
+```logql
+sum(sum_over_time({service_name="task-consumer"} |= "UnassignedTasks" | json | unwrap UnassignedTasks [1h]))
+{service_name="run-worker"} |= "Recurso sem resultado"
+```
+
+Como quem opera vê cada elemento:
+
+| Elemento                                            | Funcionou                                     | Recusado ou ignorado                                 | Falhou                                                                                |
+| --------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Diretório: grupo, cargo, unidade e atributo (9.2)   | aba Diretório e linha `directory_*`           | texto do código na tela; status na linha da rota     | `5xx` da rota no dashboard **Serviço**                                                |
+| Vários candidatos numa tarefa (9.2)                 | caixa de cada um e histórico da tarefa        | `not_eligible`, com o texto novo                     | `access` fora: `500` da rota do `task`, com a causa no log                            |
+| Resource e ResourceParameter (9.3)                  | aba Recursos e versão publicada               | problema ou aviso no item; `422` na publicação       | erro da rota do `process`                                                             |
+| Performer, HumanPerformer e PotentialOwner (9.4)    | candidatos na tarefa e na linha do tempo      | problema no bloco                                    | tarefa marcada para quem distribui, linha "Recurso sem resultado" e `UnassignedTasks` |
+| Dono potencial único (9.4)                          | histórico: a tarefa abriu reservada           | não se aplica                                        | não se aplica                                                                         |
+| Recurso não humano ou de atividade automática (9.4) | fato da resolução na linha do tempo           | problema no bloco                                    | o fato traz o motivo; a etapa segue                                                   |
+| ResourceAssignmentExpression (9.5)                  | fato da resolução, com a quantidade           | problema na expressão, ao validar                    | motivo no fato e na linha                                                             |
+| Consulta e ResourceParameterBinding (9.6)           | fato, com os parâmetros usados pelo nome      | parâmetro ignorado ou sobreposto, no aviso e no fato | `query_failed` ou `filtered_out`; tentativas em `WARN`; rota do `access` no dashboard |
+| Recursos do Process (9.7)                           | fato no início da execução e tela da execução | problema no processo                                 | motivo no fato; a execução segue                                                      |
+| implementation (9.8)                                | valor na tarefa                               | erro da validação, com o motivo                      | não se aplica                                                                         |
+| Rendering (9.8)                                     | texto da apresentação na tela da decisão      | aviso no editor (D40)                                | linha "Apresentação incompleta"                                                       |
+| taskPriority (9.1 e 9.8)                            | selo na caixa e histórico da tarefa           | texto do código na tela                              | linha "Apresentação incompleta" (D41)                                                 |
+| actualOwner e state (9.1 e 9.5)                     | tela da tarefa; os fatos de assumir e decidir | não se aplica                                        | expressão que não avalia: o caminho das outras expressões                             |
+| Manual Task (9.9)                                   | o mesmo da 9.4                                | o mesmo da 9.4                                       | o mesmo da 9.4                                                                        |
+
+Limites que a parte herda da base:
+
+- A referência simples a papel, grupo, cargo ou unidade não é conferida na abertura (seção 4.5). Se ela sumiu ou está sem ninguém, a tarefa nasce com um candidato, mas ninguém pode assumi-la. A `UnassignedTasks` não conta esse caso: ele só aparece na tela de quem distribui e na espera da tarefa.
+- A recusa de regra não diz o `code` no log, e o log não diz de qual tarefa é o pedido (lacunas 12 e 18 do mapa). A correção é da base, para todos os serviços.
+- As linhas do `process` saem sem o espaço (lacuna 4 do mapa, D37).
+
+**Estimativas.** Nenhuma muda. O que a observabilidade acrescenta fica abaixo de 1 ponto em cada fatia, pela régua da própria parte (na 9.5, 1 ponto é "validação de expressão e resultType"): na 9.2, um filtro copiado, duas linhas de log e textos; na 9.4, uma medida, uma linha e o corpo do fato que a fatia já precisava gravar para mostrar os recursos na execução; na 9.5, os motivos, o cabeçalho e as listas de replay; na 9.6 e na 9.7, campos e textos do mesmo fato; na 9.8, uma linha e um aviso. Somado, é da ordem de 2 a 3 pontos espalhados, dentro do arredondamento da escala (2, 5, 8, 13). O total continua 75. A opção A da D39 soma 1 ponto, uma vez para a entrega inteira, e a B da D38 soma cerca de 3 à 9.2; nenhuma das duas está na conta.
+
 ## 5. Fatias
 
 Cada fatia é sub-issue da #164, na milestone da entrega, aberta pelo `issue-create.mjs`, e cabe num PR. A ordem põe primeiro o que não toca os arquivos do primeiro pacote da parte 1. Todo requisito está numa única fatia (conferido por script). Os casos de conformidade ficam em `PGT/conformance/`; o registro `ConformanceCases.java` também é editado pela parte 1, e o conflito é de uma linha por classe de casos.
@@ -697,6 +945,15 @@ Logo, a parte 9 não precisa esperar a parte 8 (D29). A parte 15 (desta sessão)
   - 07:07-140: caso 07:07-140 (existe) e e2e process-tasks.
   - 07:07-145: testes do task-core: abrir, assumir e decidir.
   - 07:07-146: testes do ciclo de vida e do state no task-core.
+- **Observabilidade:** o que a fatia tem de ter, pelo mapa (o código dela é auditado à parte).
+  - **Vem sozinho:** a rota de alterar a prioridade traz a linha `request_completed`, o `requestId`, o trace e as medidas por rota; o espaço e a operação entram pelo filtro do `task` (`TA/in/rest/RequestCapture.java:30` `LogContext.fill(LogContext.ofRoute(`).
+  - **Fato:** a mudança de prioridade é um fato da tarefa, com a prioridade nova, gravado na outbox, no registro de mudanças e no histórico dela; a prioridade que uma tarefa migrada herda vai no fato da herança. O pedido que não muda nada fica só na linha da rota, como nos outros comandos do `task` (`TC/application/service/TaskWrites.java:35` `/** Grava a mudança; sem fatos, devolve a tarefa como está. */`).
+  - **Log e medida:** nada novo. O fato já é o registro durável (`GUIA:224` `O fato já é o registro durável`), e a troca não fecha um intervalo (D35). `state` e `actualOwner` saem do estado e de quem assumiu, que já têm fatos.
+  - **Trace:** o span da rota, no BFF e no `task`, sem atributo novo.
+  - **Tela:** o texto de cada fato no histórico, com a prioridade, e o de cada `code` que a rota devolve.
+  - **Arquivos:** TC/domain/model/TaskFact.java, TP/EventBodies.java, BFF/task_routes.go (rota com `{workspaceId}`), SH/process/task-activity-text.ts e SH/api/task-errors.ts.
+  - **Prova:** o histórico e a outbox de cada fato em `TPT/TaskHistoryRecordsTest.java:80` `void writesTheHistoryOfEachFactWithTheEventOfTheOutbox(TaskFact fact) {`; o corpo em TPT/EventBodiesTest.java; o texto em SH/process/task-activity-text.spec.ts.
+  - **Conferência local:** alterar a prioridade pela tela, colar o `X-Request-Id` no dashboard **Logs** e ver o BFF e o `task`; ver a rota no dashboard **Serviço** e o fato no histórico da tarefa.
 
 ### 9.2. Diretório do espaço e vários donos potenciais na tarefa
 
@@ -717,6 +974,16 @@ Logo, a parte 9 não precisa esperar a parte 8 (D29). A parte 15 (desta sessão)
 - **Prova por requisito:**
   - 07:07-163: teste do task-core: candidato de grupo assume; e2e de assumir.
   - 07:07-239: caso 07:07-239 (existe) e e2e: tarefa indicada a um grupo.
+- **Observabilidade:**
+  - **Vem sozinho:** nas rotas novas do `access` e do `task`, a linha, o `requestId`, o trace e as medidas por rota. O `access` fora do ar vira `500` no `task`, com a causa no log uma vez (`TA/out/rest/AccessPeople.java:66` `"o access não respondeu se a pessoa participa do workspace",`).
+  - **Log:** `directory_group_changed` e `directory_member_attributes_changed`, em `INFO`, sem pessoa e sem valor de atributo (D38), com o espaço e a operação pelo filtro novo do `access` (D37).
+  - **Fato:** o `task.assigned.v1` passa a levar a lista de candidatos (hoje é uma chave: `TP/EventBodies.java:55` `case TaskAssigned assigned -> task(assigned).put("assignee",`), e o histórico diz quantos são.
+  - **Medida:** nada novo. A tarefa assumida por alguém de um grupo continua na `HumanWaitTime`; a `UnassignedTasks` entra na 9.4, a primeira fatia em que a tarefa pode nascer sem candidato.
+  - **Trace:** os spans das rotas. A caixa de quem está em muitos grupos lê mais partições, e a demora se vê no p95 da rota da caixa.
+  - **Tela:** o texto de `not_eligible` com grupo, cargo e unidade, e o de cada código novo do diretório (`SH/api/access-api.ts:150` `export function accessErrorMessage(error: ApiError): string {`).
+  - **Arquivos:** AA/in/rest/RequestCapture.java (novo), AA/in/rest/WorkspaceGroupsResource.java, AA/in/rest/WorkspaceMembersResource.java, BFF/access_routes.go (rotas novas com `{workspaceId}`), TC/domain/model/TaskFact.java, TP/EventBodies.java, SH/process/task-activity-text.ts, SH/api/task-errors.ts e SH/api/access-api.ts. Com o filtro, a lacuna 4 do mapa passa a excluir o `access`.
+  - **Prova:** RequestCaptureLogContextTest no `access`, copiado do `task`; teste que muda um grupo e um atributo e confere a linha, sem pessoa e sem valor; o nome do span da rota nova no padrão de `apps/backend/access/src/test/java/dev/processplatform/access/adapters/in/rest/TracingTest.java:61` `void namesTheSpanByTheRouteAndKeepsTheReceivedTrace() {`; TPT/EventBodiesTest.java e task-activity-text.spec.ts com vários candidatos.
+  - **Conferência local:** mudar um grupo pela tela e achar, pelo `X-Request-Id`, as linhas do BFF, do `access` e a `directory_group_changed`; reatribuir a um grupo e ver o histórico da tarefa.
 
 ### 9.3. Resource e ResourceParameter declarados no processo
 
@@ -747,6 +1014,13 @@ Logo, a parte 9 não precisa esperar a parte 8 (D29). A parte 15 (desta sessão)
   - 03:03-133: teste: name, type e isRequired na ida e volta.
   - 07:07-054: teste: publicar aceita Resource com origem; ADR registra a implantação.
   - 07:07-166: caso com buyerName obrigatório e region opcional.
+- **Observabilidade:**
+  - **Vem sozinho:** a linha, o trace e as medidas das rotas de rascunho, validação e publicação do `process`; a publicação recusada sai como `422`.
+  - **Log, medida e trace:** nada novo, porque a fatia não executa nada: o Resource é dado do documento, lido e validado no núcleo, que não tem logger (`GUIA:194` `Nenhum núcleo tem logger, e a regra é não importar OpenTelemetry`). O sinal de execução começa na 9.4.
+  - **Tela:** cada problema marcado no item da aba Recursos, e o aviso do parâmetro sem atributo mapeado, que a consulta não vai usar (D40).
+  - **Arquivos:** PC/domain/model/ResourceRules.java (o aviso, com texto) e FE/definitions/ (a marca no item).
+  - **Prova:** teste ResourceRules: o aviso sai e não impede a publicação, no padrão de `PC/domain/model/DataRules.java:322` `.warning().about(NodeField.DEFAULT_BRANCH_ID));`; e2e: a marca no item.
+  - **Conferência local:** publicar com e sem erro pela tela e ver as duas respostas da rota no dashboard **Serviço**, no `process`. A linha dele sai sem o espaço até a correção da base (D37).
 
 ### 9.4. ResourceRole, Performer, HumanPerformer e PotentialOwner executados
 
@@ -754,7 +1028,7 @@ Logo, a parte 9 não precisa esperar a parte 8 (D29). A parte 15 (desta sessão)
 - **Depende de:** 9.2 e 9.3; F1.
 - **Estimativa:** 13. Conta: catálogo, documento e validação (3); interpretador e simulação (3); worker, contrato, consumidor do task e reatribuição por intervenção (3); seção Responsáveis e diagrama da execução (3); e2e e conformidade (1).
 - **Toca arquivos da parte 1:** sim: NodeTypes.java, NodeField.java, NodeType.java, RunStep.java, RunCompiler.java, Interpreter.java, DocumentReader.java, DocumentWriter.java, as duas cópias de node-types.json, openapi de process e de run, document.ts, block-specs.ts, block-notation.ts, properties/; e, pelo desenho da F1, InterpreterWorkflow.java e EventBodies.java.
-- **Projetos:** process-graph, process-document, process-core, process, run-core, run, run-worker, run-persistence, contracts, task-core, task, task-consumer, backoffice, backoffice-e2e.
+- **Projetos:** process-graph, process-document, process-core, process, run-core, run, run-worker, run-persistence, contracts, task-core, task, task-consumer, task-persistence, outbox, backoffice, backoffice-e2e.
 - **Requisitos (12):** 01:01-428, 01:01-429, 01:01-430, 03:03-073, 03:03-075, 07:07-009, 07:07-042, 07:07-060, 07:07-061, 07:07-160, 07:07-162, 07:07-164.
 - **Prepara:** 07:07-041 e 07:07-161 (fecham na 9.6).
 - **Ordem dentro da fatia:** Catálogo e documento; validação; interpretador; contrato e worker; consumidor do task; tela; e2e.
@@ -778,6 +1052,16 @@ Logo, a parte 9 não precisa esperar a parte 8 (D29). A parte 15 (desta sessão)
   - 07:07-160: e2e: os três papéis distintos na tela e na tarefa.
   - 07:07-162: e2e: dois PotentialOwner; ambos veem e um assume.
   - 07:07-164: e2e: processo Buyer com Approve Order e Review Order.
+- **Observabilidade:**
+  - **Vem sozinho:** o despacho com vários candidatos segue na linha do tempo, na outbox, nos spans `publish` e `process` e na `MessageAge`; a reatribuição por intervenção usa os fatos de incidente que existem.
+  - **Fato:** nasce aqui o `run.resources-resolved.v1` (D34), para a atividade sem tarefa, o recurso não humano e o recurso sem resultado. O `task.opened.v1` passa a dizer quantos candidatos a tarefa tem e se ela nasceu reservada para o dono único (D12): a reserva não vira `task.claimed.v1`, que quer dizer que a própria pessoa assumiu (`TC/domain/model/TaskFact.java:141` `/** A pessoa do fato assumiu a tarefa. */`).
+  - **Log:** "Recurso sem resultado", com o motivo `card_without_assignee`, o único vazio possível antes das expressões: `WARN` na tarefa que ficou sem candidato e `INFO` nos outros casos.
+  - **Medida:** `UnassignedTasks` (D35), na criação da tarefa. A aplicação `task-consumer` já tem o bloco EMF (`apps/backend/task/consumer/src/main/resources/application.properties:49` `quarkus.log.category."dev.processplatform.metrics".handlers=emf`).
+  - **Trace:** nada novo. O contexto segue pela projeção e pelo envelope.
+  - **Tela:** o texto do fato novo na linha do tempo, o da abertura reservada no histórico e a marca da tarefa sem candidato (seção 4.10).
+  - **Arquivos:** RW/adapters/in/engine/EffectView.java, EffectTranslation.java e InterpreterWorkflow.java; RC/domain/model/InterpreterEffect.java, ProcessRun.java e RunFact.java; RP/EventBodies.java; OX/MetricLines.java (o nome da medida), TP/DynamoTasks.java e TP/EventBodies.java; TC/domain/model/TaskFact.java; CT/examples/task.dispatched.v1/valid/ (um exemplo com `candidates` vazio); SH/process/timeline-text.ts e task-activity-text.ts; o dashboard, só com a opção A da D39.
+  - **Prova:** a medida no padrão de `TPT/DynamoTasksMetricTest.java:43` `void measuresTheHumanWaitFromTheOpeningToTheDecision() throws Exception {`, com 1 no vazio e 0 nas outras; o corpo do fato no EventBodiesTest da run-persistence; o texto em timeline-text.spec.ts; a linha com o `RWT/CapturedLog.java:27` `public static CapturedLog of(Class<?> source) {`, que hoje nenhum teste do InterpreterWorkflow usa; teste do contrato com o vazio (risco 2).
+  - **Conferência local:** iniciar um processo num cartão sem responsável, ver o motivo na linha do tempo, a linha no Loki e a medida em `{service_name="task-consumer"} |= "UnassignedTasks"`.
 
 ### 9.5. Atribuição por expressão e atributos de instância nas expressões
 
@@ -807,6 +1091,16 @@ Logo, a parte 9 não precisa esperar a parte 8 (D29). A parte 15 (desta sessão)
   - 07:07-051: teste ResourceRules: sem expression é recusado.
   - 07:07-152: caso: expressão lê atividades.<chave>.state.
   - 07:07-153: caso: decisão depois da tarefa lê atividades.<chave>.actualOwner.
+- **Observabilidade:**
+  - **Vem sozinho:** os spans da `ResolveResources` e da chamada, o `WARN` do SDK por tentativa que falha, e a linha, o trace e as medidas da rota da consulta no `access`. O token de máquina recusado chega ao worker como `query_failed`, e o status fica na linha do `access`.
+  - **Log:** a linha "Recurso sem resultado" ganha `expression_failed`, `invalid_result`, `query_failed`, `unknown_reference` e `no_member` (D33), e a linha do corte no teto entra aqui (D42). O e-mail que a expressão devolve não aparece em nenhuma delas, e vai no corpo da consulta, e não no caminho, porque o span sai do serviço com o caminho cru (`apps/backend/AGENTS.md:28` `O span sai do serviço com o caminho e a query crus`).
+  - **Fato:** o `run.resources-resolved.v1` leva a quantidade e o motivo de cada pedido.
+  - **Medida:** nada novo. O volume, o erro e a demora da consulta estão no dashboard **Serviço**, no `access`; as tarefas que ficaram sem ninguém, na `UnassignedTasks`.
+  - **Trace:** a chamada ao `access` dentro do `CallerTrace` e com o `correlationId` em `X-Request-Id` (D36).
+  - **Tela:** o texto de cada motivo na linha do tempo da execução.
+  - **Arquivos:** RW/adapters/out/rest/AccessClient.java e o adaptador que o chama (novos), RW/adapters/in/engine/InterpreterWorkflow.java, a resposta de AA/in/rest/DirectoryResolutionsResource.java com o motivo, openapi do access, SH/process/timeline-text.ts, e RWT/adapters/in/engine/RecordedHistoriesReplayTest.java e WorkflowTracingReplayTest.java (a história `resources` nas duas listas).
+  - **Prova:** a chamada no trace da mensagem, no padrão de `RWT/config/TracingTest.java:99` `void callsTheProcessInTheTraceOfTheMessageWithAndWithoutAStoredToken() {`, com o `X-Request-Id` recebido; o replay com os interceptors em `RWT/adapters/in/engine/WorkflowTracingReplayTest.java:166` `void replaysTheRecordedHistoriesWithTheInterceptorsAndOpensNoSpan() {`; um caso por motivo, com a linha e sem o e-mail; teste do `access` com os dois motivos dele.
+  - **Conferência local:** rodar um processo com a expressão certa e outro com um grupo que não existe; achar as duas execuções pelo `requestId` do início, ver o trace até o `access` e o motivo na tela e em `{service_name="run-worker", level="WARN"}`.
 
 ### 9.6. Consulta parametrizada do Resource e ResourceParameterBinding
 
@@ -839,6 +1133,15 @@ Logo, a parte 9 não precisa esperar a parte 8 (D29). A parte 15 (desta sessão)
   - 07:07-059: caso: expression do binding avaliada na ativação.
   - 07:07-161: teste: HumanPerformer com referência, expressão e parâmetros.
   - 07:07-167: caso: região e comprador lidos da entrada ligados aos parâmetros.
+- **Observabilidade:**
+  - **Vem sozinho:** a mesma atividade e a mesma rota da 9.5, com os spans e as medidas delas.
+  - **Log:** o motivo `filtered_out`, com os nomes dos parâmetros que filtraram, sem os valores.
+  - **Fato:** o `run.resources-resolved.v1` diz, por parâmetro, o nome e o que aconteceu com ele: usado, sobreposto pelo valor fixo da origem ou ignorado por não ter atributo mapeado (D08, D40).
+  - **Medida e trace:** nada novo, porque a fatia não cria rota, mensagem nem atividade.
+  - **Tela:** na execução, os candidatos, os parâmetros pelo nome e a falha da consulta; na linha do tempo, o texto do motivo.
+  - **Arquivos:** AC/application/service/ResolveDirectoryQuery.java (o motivo e os parâmetros como valor), RW/adapters/in/engine/InterpreterWorkflow.java, RP/EventBodies.java, FE/viewer/ e SH/process/timeline-text.ts.
+  - **Prova:** teste do `access`: parâmetro ignorado e sobreposto voltam pelo nome; EventBodiesTest da run-persistence: o corpo não leva valor de parâmetro; timeline-text.spec.ts; e2e process-resource-queries: a falha da consulta na tela da execução.
+  - **Conferência local:** rodar a consulta com um atributo que ninguém tem e ver `filtered_out`, com a chave, na linha do tempo e no Loki.
 
 ### 9.7. Recursos do Process
 
@@ -856,6 +1159,15 @@ Logo, a parte 9 não precisa esperar a parte 8 (D29). A parte 15 (desta sessão)
 - **Prova por requisito:**
   - 04:04-142: e2e: recurso do processo aparece na execução.
   - 04:04-143: caso: recurso do processo não vira candidato de tarefa.
+- **Observabilidade:**
+  - **Vem sozinho:** a avaliação no início fica no trace do início da execução, com a `ResolveResources` quando há consulta.
+  - **Fato:** o `run.resources-resolved.v1` no início, sem ativação, marcado como do processo (D16, D34).
+  - **Log:** "Recurso sem resultado", sem etapa: `WARN` na falha e `INFO` no vazio, porque nenhuma tarefa espera por ele e a execução segue.
+  - **Medida:** nada novo. A `UnassignedTasks` conta tarefa, e o recurso do processo não vira candidato (04:04-143).
+  - **Tela:** o texto do fato ("Responsáveis pelo processo") e a seção da execução.
+  - **Arquivos:** PG/Interpreter.java (o resultado como valor), RW/adapters/in/engine/InterpreterWorkflow.java, RP/EventBodies.java e SH/process/timeline-text.ts.
+  - **Prova:** EventBodiesTest da run-persistence, com o fato sem ativação; timeline-text.spec.ts; e2e process-resources: o recurso do processo na linha do tempo.
+  - **Conferência local:** iniciar um processo com e sem quem responda por ele e ver o fato na linha do tempo das duas execuções.
 
 ### 9.8. implementation, renderings e prioridade da User Task
 
@@ -882,6 +1194,16 @@ Logo, a parte 9 não precisa esperar a parte 8 (D29). A parte 15 (desta sessão)
   - 07:07-156: teste: nenhuma, uma e duas renderings.
   - 07:07-158: teste: idioma e tipo desconhecido guardados.
   - 07:07-159: teste: conteúdo desconhecido preservado.
+- **Observabilidade:**
+  - **Vem sozinho:** os campos novos seguem no `task.dispatched.v1`, com o trace, a idade e a recusa pelo esquema que ele já tem (`OX/OutboxPublisher.java:129` `LOG.errorf("Outbox event rejected and not published eventId=%s type=%s"`).
+  - **Log:** "Apresentação incompleta", em `WARN`, quando a prioridade ou um parâmetro da apresentação não se calcula na execução (D41), com o nome do campo e sem o valor.
+  - **Fato:** o `task.opened.v1` leva a prioridade que veio do desenho, para o histórico começar com o valor antes da primeira alteração.
+  - **Medida:** nada novo. A prioridade não vira propriedade da `HumanWaitTime` (D35).
+  - **Trace:** nada novo.
+  - **Tela:** o aviso da rendering que a plataforma não desenha (D40), o erro do `implementation` recusado, com o motivo (D17), e o texto da abertura com a prioridade.
+  - **Arquivos:** PC/domain/model/RenderingRules.java (aviso e erros), RW/adapters/in/engine/InterpreterWorkflow.java, TC/domain/model/TaskFact.java, TP/EventBodies.java, CT/examples/task.dispatched.v1/valid/ (um exemplo com os campos novos) e SH/process/task-activity-text.ts.
+  - **Prova:** teste RenderingRules: o tipo desconhecido avisa e publica; teste do InterpreterWorkflow com o CapturedLog: a expressão que falha escreve a linha, e a tarefa abre; TPT/EventBodiesTest.java; task-activity-text.spec.ts.
+  - **Conferência local:** abrir uma tarefa com a prioridade do desenho e ver o selo e o histórico; provocar a expressão que falha e ver a linha no Loki.
 
 ### 9.9. Manual Task com recursos
 
@@ -896,6 +1218,13 @@ Logo, a parte 9 não precisa esperar a parte 8 (D29). A parte 15 (desta sessão)
   - PG/NodeTypes.java; PC/domain/model/ResourceRules.java; E2E/process-resource-roles.spec.ts.
 - **Prova por requisito:**
   - 07:07-139: e2e: Manual Task e User Task com responsáveis.
+- **Observabilidade:**
+  - **Vem sozinho:** a Manual Task com `resources` usa o compilador, o fato, a linha e a medida da 9.4, sem código próprio.
+  - **Log, fato, medida e trace:** nada novo, porque a fatia só liga o campo no tipo novo e valida. O que a execução da Manual Task registra (com ou sem confirmação) é da parte 8, que a cria.
+  - **Tela:** os problemas da validação no bloco, com os textos da ResourceRules.
+  - **Arquivos:** nenhum além dos da fatia.
+  - **Prova:** caso da 9.4 repetido com a Manual Task: o fato da resolução e, se ela abre tarefa, a `UnassignedTasks`.
+  - **Conferência local:** executar os dois tipos de tarefa com responsáveis e ver os candidatos na linha do tempo das duas.
 
 ## 6. Riscos
 
@@ -910,6 +1239,7 @@ Logo, a parte 9 não precisa esperar a parte 8 (D29). A parte 15 (desta sessão)
 9. **Dois caminhos**: `assignee` e `resources` convivem no compilador; o teste de versão publicada antiga fixa o comportamento. Um rascunho convertido e publicado de novo muda no responsável do cartão sem pessoa (D10, D15).
 10. **Tamanho**: 9.4 e 9.6 podem passar de 100 commits; dividem-se em modelo e execução.
 11. **Escopo**: o diretório (D07 e D08) é plataforma nova. Começar a 9.2 sem a resposta do mantenedor pode virar retrabalho.
+12. **Tarefa parada sem aviso**: a tarefa sem candidato, e a que aponta um grupo sem ninguém, esperam alguém olhar. A primeira aparece na caixa de quem distribui, na linha e na `UnassignedTasks`; a segunda, só na tela e na espera (seção 4.11). Nenhuma avisa alguém enquanto não houver alarme (D39).
 
 ## 7. O que não foi conferido
 
@@ -925,6 +1255,7 @@ Logo, a parte 9 não precisa esperar a parte 8 (D29). A parte 15 (desta sessão)
 - Os nomes de arquivo novos são propostos; os existentes foram conferidos.
 - A estimativa é em pontos, sem medida de tempo, e não foi calibrada com fatia já entregue da entrega 13.
 - A reclassificação de 01:01-430 e 07:07-162 é julgamento da conferência; pelo critério "o comportamento basta", as contagens voltam a 29, 33 e 10.
+- Da seção 4.11: nenhum sinal foi visto rodando, porque a pilha local está parada; as consultas do Loki não foram executadas; a captura da linha do InterpreterWorkflow com o CapturedLog não foi tentada; e não há teste do `traceparent` no item que uma atividade do workflow grava, de que depende o link entre a execução e a mensagem da tarefa.
 
 ## Anexo: os 72 requisitos, com estado, citação, fatia e prova
 
