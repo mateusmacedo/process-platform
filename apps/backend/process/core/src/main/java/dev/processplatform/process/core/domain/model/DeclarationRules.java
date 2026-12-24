@@ -17,6 +17,7 @@ import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
 import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
+import dev.processplatform.process.graph.domain.model.SignalDeclaration;
 
 /**
  * As definições do processo: ids e nomes únicos, referências existentes e o
@@ -43,6 +44,7 @@ final class DeclarationRules {
     }
     issues.addAll(errorIssues(declarations));
     issues.addAll(escalationIssues(declarations));
+    issues.addAll(signalIssues(declarations));
     for (EventDefinition definition : declarations.eventDefinitions()) {
       issues.addAll(referenceIssues(declarations, definition));
     }
@@ -55,6 +57,7 @@ final class DeclarationRules {
         declarations.itemDefinitions());
     elements.addAll(declarations.errors());
     elements.addAll(declarations.escalations());
+    elements.addAll(declarations.signals());
     elements.addAll(declarations.eventDefinitions());
     collectContained(graph, elements);
     Set<String> seen = new HashSet<>();
@@ -152,6 +155,26 @@ final class DeclarationRules {
     return issues;
   }
 
+  private static List<ValidationIssue> signalIssues(
+      Declarations declarations) {
+    List<ValidationIssue> issues = new ArrayList<>();
+    Set<String> names = new HashSet<>();
+    for (SignalDeclaration signal : declarations.signals()) {
+      String name = Names.trim(signal.name());
+      if (name.isEmpty()) {
+        issues.add(itemIssue("missing-signal-name", signal.id(),
+            "Um sinal está sem nome."));
+      } else if (!names.add(name)) {
+        issues.add(itemIssue("repeated-signal-name", signal.id(),
+            "Mais de um sinal se chama \"" + name + "\"."));
+      }
+      issues.addAll(structureIssues(declarations, signal.id(),
+          signal.structureRef(), "O sinal \"" + name + "\"",
+          "collection-signal-structure"));
+    }
+    return issues;
+  }
+
   /** {@code subject} é o dono da estrutura, como a mensagem o nomeia. */
   private static List<ValidationIssue> structureIssues(
       Declarations declarations, String id, String structureRef,
@@ -185,6 +208,12 @@ final class DeclarationRules {
               ? List.of()
               : List.of(unknownReference("unknown-escalation",
                   escalation.id(), "uma escalação"));
+      case EventDefinition.SignalDefinition signal -> signal
+          .signalRef() == null
+          || declarations.signal(signal.signalRef()).isPresent()
+              ? List.of()
+              : List.of(unknownReference("unknown-signal", signal.id(),
+                  "um sinal"));
     };
   }
 

@@ -16,6 +16,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.graph.domain.model.Declarations;
+import dev.processplatform.process.graph.domain.model.SignalDeclaration;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
@@ -151,6 +152,19 @@ class RevisionDiffTest {
     RevisionDiff diff = RevisionDiff.between(BEFORE, after);
 
     assertEquals("Conexão de s para t", diff.edges().get(0).description());
+  }
+
+  @Test
+  void namesTheSignalsAmongTheDeclarations() {
+    Graph after = BEFORE.withDeclarations(new Declarations(List.of(),
+        List.of(), List.of(), List.of(),
+        List.of(new SignalDeclaration("parada", "parada.geral", null,
+            List.of(), Map.of()))));
+
+    assertEquals(
+        List.of(new DeclarationChange("parada", "parada.geral", "Sinal",
+            RevisionChange.ADDED)),
+        RevisionDiff.between(BEFORE, after).declarations());
   }
 
   @Test

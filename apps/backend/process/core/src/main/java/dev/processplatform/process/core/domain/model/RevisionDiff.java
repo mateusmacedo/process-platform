@@ -15,6 +15,7 @@ import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
 import dev.processplatform.process.graph.domain.model.EscalationDeclaration;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
+import dev.processplatform.process.graph.domain.model.SignalDeclaration;
 import dev.processplatform.process.graph.domain.model.Lane;
 import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -201,6 +202,7 @@ public record RevisionDiff(List<NodeChange> nodes, List<EdgeChange> edges,
         declarations.itemDefinitions());
     elements.addAll(declarations.errors());
     elements.addAll(declarations.escalations());
+    elements.addAll(declarations.signals());
     elements.addAll(declarations.eventDefinitions());
     return elements;
   }
@@ -221,6 +223,8 @@ public record RevisionDiff(List<NodeChange> nodes, List<EdgeChange> edges,
           error.name(), "Erro", change);
       case EscalationDeclaration escalation -> new DeclarationChange(
           escalation.id(), escalation.name(), "Escalação", change);
+      case SignalDeclaration signal -> new DeclarationChange(signal.id(),
+          signal.name(), "Sinal", change);
       case ItemDeclaration item -> new DeclarationChange(item.id(), item.id(),
           "Estrutura de dados", change);
       default -> new DeclarationChange(element.id(), element.id(),

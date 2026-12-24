@@ -162,7 +162,9 @@ final class NodeRules {
     List<ValidationIssue> issues = new ArrayList<>();
     for (OperationalField entry : OPERATIONAL.getOrDefault(node.kind(),
         List.of())) {
-      if (isMissing(node, entry.field())) {
+      boolean described = entry.field() == NodeField.EVENT_NAME
+          && hasEventDefinitions(node);
+      if (!described && isMissing(node, entry.field())) {
         issues.add(ValidationIssue
             .ofNode("incomplete-" + entry.field().jsonName(), node.id(),
                 node.name() + " " + entry.text() + ".")
@@ -170,6 +172,12 @@ final class NodeRules {
       }
     }
     return issues;
+  }
+
+  /** As definições de evento já dizem o que a espera aguarda. */
+  private static boolean hasEventDefinitions(Node node) {
+    return !node.data().eventDefinitions().isEmpty()
+        || !node.data().eventDefinitionRefs().isEmpty();
   }
 
   /** Texto em branco falta; o canal e o desfecho faltam só sem valor. */

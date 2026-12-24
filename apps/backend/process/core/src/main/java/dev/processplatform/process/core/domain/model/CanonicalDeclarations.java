@@ -19,6 +19,7 @@ import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
 import dev.processplatform.process.graph.domain.model.EscalationDeclaration;
 import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
+import dev.processplatform.process.graph.domain.model.SignalDeclaration;
 
 /**
  * A forma canônica das definições do processo, na mesma regra do
@@ -48,6 +49,7 @@ final class CanonicalDeclarations {
     members.put("eventDefinitions", array(events));
     members.put("itemDefinitions", array(items));
     putEscalations(members, declarations.escalations());
+    putSignals(members, declarations.signals());
     return object(members);
   }
 
@@ -67,6 +69,22 @@ final class CanonicalDeclarations {
     members.put("escalations", array(escalations));
   }
 
+  /**
+   * WHY: sem sinais, o membro fica de fora, para o resumo das versões já
+   * publicadas não mudar.
+   */
+  private static void putSignals(Map<String, String> members,
+      List<SignalDeclaration> declared) {
+    if (declared.isEmpty()) {
+      return;
+    }
+    List<String> signals = new ArrayList<>();
+    for (SignalDeclaration signal : declared) {
+      signals.add(signal(signal));
+    }
+    members.put("signals", array(signals));
+  }
+
   static String eventDefinition(EventDefinition definition) {
     Map<String, String> members = base(definition);
     members.put("type", string(definition.type().value()));
@@ -75,6 +93,8 @@ final class CanonicalDeclarations {
         putText(members, "errorRef", error.errorRef());
       case EventDefinition.EscalationDefinition escalation ->
         putText(members, "escalationRef", escalation.escalationRef());
+      case EventDefinition.SignalDefinition signal ->
+        putText(members, "signalRef", signal.signalRef());
     }
     return object(members);
   }
@@ -120,6 +140,13 @@ final class CanonicalDeclarations {
     putText(members, "escalationCode", escalation.escalationCode());
     members.put("name", string(escalation.name()));
     putText(members, "structureRef", escalation.structureRef());
+    return object(members);
+  }
+
+  private static String signal(SignalDeclaration signal) {
+    Map<String, String> members = base(signal);
+    members.put("name", string(signal.name()));
+    putText(members, "structureRef", signal.structureRef());
     return object(members);
   }
 
