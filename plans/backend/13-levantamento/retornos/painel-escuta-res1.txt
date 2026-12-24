@@ -1,0 +1,25 @@
+OK src/app/(painel)/processos/block-catalog.spec.ts 
+OK src/app/(painel)/processos/execucao/run-signal.spec.tsx 
+OK src/app/(painel)/processos/execucao/run-step-states.spec.ts 
+OK src/app/(painel)/processos/intervencoes/incident-resolution-activity.spec.tsx 
+OK src/app/(painel)/processos/model/block-notation.spec.ts 
+OK src/app/(painel)/processos/model/event-notation.spec.ts 
+OK src/app/(painel)/processos/model/node-notation.spec.ts 
+OK src/app/(painel)/processos/properties/block-events.spec.tsx 
+OK src/app/(painel)/processos/properties/event-definitions.spec.tsx 
+OK src/app/(painel)/processos/simulation-person-answers.spec.tsx 
+OK src/app/(painel)/processos/simulation-step-answers.spec.tsx 
+OK src/app/(painel)/processos/simulation-step.spec.tsx 
+OK src/app/(painel)/processos/use-block-catalog.spec.tsx 
+OK src/app/(painel)/processos/viewer/run-step-signals.spec.tsx 
+OK src/shared/api/process-api-fake.spec.ts 
+OK src/shared/api/process-api.spec.ts 
+OK src/shared/api/run-signals-contract.spec.ts 
+OK src/app/(painel)/processos/simulation-event-answers.spec.tsx 
+OK src/shared/api/run-contract-readers.spec.ts 
+OK src/app/(painel)/processos/properties/event-fields.spec.tsx 
+OK src/app/(painel)/processos/nodes/annotation-node.spec.tsx 
+OK src/app/(painel)/processos/nodes/event-node.spec.tsx 
+OK src/app/(painel)/processos/viewer/run-step-panel.spec.tsx 
+OK src/app/(painel)/processos/execucao/run-diagram.spec.tsx 
+FIM
