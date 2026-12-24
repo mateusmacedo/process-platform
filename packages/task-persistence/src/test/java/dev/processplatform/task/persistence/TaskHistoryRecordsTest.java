@@ -58,7 +58,7 @@ class TaskHistoryRecordsTest {
         new TaskSuperseded(BY_ANA, "run_closed"), new TaskClosed(BY_ANA),
         new TaskClaimed(BY_ANA), new TaskUnclaimed(BY_ANA),
         new TaskAssigned(BY_ANA, "ROLE#role-buyers"), new TaskExpired(BY_ANA),
-        new TaskInherited(BY_ANA, "r-0.token-1", "ANYONE"),
+        new TaskInherited(BY_ANA, "r-0.token-1", "ANYONE", 1),
         new TaskPrioritized(BY_ANA, 1));
   }
 
