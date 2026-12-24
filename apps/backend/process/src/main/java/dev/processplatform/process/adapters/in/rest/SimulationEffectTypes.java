@@ -27,6 +27,10 @@ final class SimulationEffectTypes {
   static final String ESCALATION_CAUGHT = "escalation-caught";
   static final String ESCALATION_UNRESOLVED = "escalation-unresolved";
   static final String ESCALATION_PROPAGATED = "escalation-propagated";
+  static final String SIGNAL_THROWN = "signal-thrown";
+  static final String SIGNAL_CAUGHT = "signal-caught";
+  static final String SUBSCRIPTION_OPENED = "subscription-opened";
+  static final String SUBSCRIPTION_CLOSED = "subscription-closed";
 
   private SimulationEffectTypes() {
   }

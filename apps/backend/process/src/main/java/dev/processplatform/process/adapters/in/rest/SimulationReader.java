@@ -78,6 +78,8 @@ final class SimulationReader {
       case "activity-failed" -> new RunEvent.ActivityFailed(step, token,
           text(answer, "code", path), optionalValues(answer, path));
       case "child-escalated" -> childEscalated(answer, step, token, path);
+      case "signal-received" -> new RunEvent.SignalReceived(step, token,
+          text(answer, "signal", path), optionalValues(answer, path));
       case "deadline" -> new RunEvent.DeadlineReached(step, token,
           optionalText(answer, "exception", path));
       case "message" -> new RunEvent.MessageReceived(step, token);

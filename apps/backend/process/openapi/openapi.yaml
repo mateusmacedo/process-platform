@@ -955,6 +955,43 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RevisionResponse"
+    SignalCaught:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: signal-caught
+        step:
+          type: string
+        name:
+          type: string
+        exception:
+          type: string
+        exceptionName:
+          type: string
+        signalName:
+          type: string
+        interrupting:
+          type: boolean
+      type: object
+    SignalThrown:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: signal-thrown
+        step:
+          type: string
+        name:
+          type: string
+        signalName:
+          type: string
+        values:
+          type: object
+          additionalProperties: {}
+      type: object
     SimulationEffectResponse:
       oneOf:
       - $ref: "#/components/schemas/ProcessStarted"
@@ -978,6 +1015,10 @@ components:
       - $ref: "#/components/schemas/EscalationCaught"
       - $ref: "#/components/schemas/EscalationUnresolved"
       - $ref: "#/components/schemas/EscalationPropagated"
+      - $ref: "#/components/schemas/SignalThrown"
+      - $ref: "#/components/schemas/SignalCaught"
+      - $ref: "#/components/schemas/SubscriptionOpened"
+      - $ref: "#/components/schemas/SubscriptionClosed"
       type: object
     SimulationOpenStepResponse:
       type: object
@@ -1187,6 +1228,38 @@ components:
         outputs:
           type: object
           additionalProperties: {}
+      type: object
+    SubscriptionClosed:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: subscription-closed
+        step:
+          type: string
+        token:
+          type: string
+        signalName:
+          type:
+          - string
+          - "null"
+      type: object
+    SubscriptionOpened:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: subscription-opened
+        step:
+          type: string
+        token:
+          type: string
+        signalName:
+          type:
+          - string
+          - "null"
       type: object
     Times:
       type: object
