@@ -6,10 +6,12 @@ import { openCollection } from './collections';
 import type {
   ActivationRecord,
   ClosingCause,
+  ListeningRecord,
   OutcomeKind,
   ProgressRecord,
 } from './records';
 import { type ScriptStop, stepOf } from './run-scripts';
+import { listeningOf } from './signal-listening';
 import { keepPassedData } from './step-data';
 import { stepNameOf } from './step-forms';
 import {
@@ -128,6 +130,21 @@ function openStep(opening: StepOpening): readonly ActivationRecord[] {
   return waiting === null ? [] : [waiting];
 }
 
+interface OpenedStop extends RunAt {
+  readonly activations: readonly ActivationRecord[];
+}
+
+/** O que a parada escuta; a que só tem marcos já aplicados não abre etapa nenhuma, e não há desenho a ler. */
+function stopListening({
+  world,
+  run,
+  activations,
+}: OpenedStop): readonly ListeningRecord[] {
+  return activations.length === 0
+    ? []
+    : listeningOf({ document: documentOf({ world, run }), activations });
+}
+
 export interface StopEntry extends RunAt {
   readonly stop: number;
 }
@@ -157,6 +174,7 @@ export function enterStop({ world, run, stop }: StopEntry): void {
     ...world.run(run.runId),
     stop,
     activations,
+    listening: stopListening({ world, run, activations }),
     progress: stopProgress(entries),
   });
   for (const activation of activations) {

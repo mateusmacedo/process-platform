@@ -8,6 +8,7 @@ import type {
   RunRecord,
   TimelineRecord,
 } from '../execution/records';
+import { signalSubscriptionsOf } from '../execution/signal-listening';
 import { receiveSignal } from '../execution/waits';
 import type { ExecutionWorld } from '../execution/world';
 import type {
@@ -103,6 +104,7 @@ export function runView(run: RunRecord): JsonObject {
     migratedFrom: run.migratedFrom ?? null,
     migratedTo: run.closing?.migratedTo ?? null,
     activations: run.activations.map(activationView),
+    signalSubscriptions: signalSubscriptionsOf(run),
     data: dataView(run),
     ...stepStatesView(run),
     pending: run.pending === null ? null : { ...run.pending },

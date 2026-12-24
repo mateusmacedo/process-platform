@@ -71,7 +71,8 @@ function choicesOf(node: GraphNode): OptionRecord[] {
   return choices;
 }
 
-function exceptionsOf({ graph, node }: NodeAt): ExceptionRecord[] {
+/** As bordas presas ao bloco, na ordem do desenho. */
+export function exceptionsOf({ graph, node }: NodeAt): ExceptionRecord[] {
   const exceptions: ExceptionRecord[] = [];
   for (const candidate of graph.nodes) {
     const attached =
