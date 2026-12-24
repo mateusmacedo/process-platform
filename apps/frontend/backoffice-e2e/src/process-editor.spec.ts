@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { dragBetween } from './flow-drag';
+import { viewportOf } from './support/flow-geometry';
 import {
   canvas,
   issueStatus,
@@ -272,6 +273,15 @@ async function openEditorWithLane(page: Page) {
 
 /** Quanto o nome pode ficar abaixo do topo da raia na tela: a borda, ampliada pelo zoom. */
 const NAME_TOP_MAX_GAP = 3;
+/** Quanto a raia sobe acima do primeiro bloco, em pixels do canvas. */
+const LANE_MARGIN = 64;
+/**
+ * Onde a raia termina quando os blocos acabam antes, em pixels do canvas a partir de y = 0, que no processo da base é o
+ * topo do Início.
+ */
+const LANE_MIN_BOTTOM = 480;
+/** WHY: a conta junta as caixas de dois elementos, e cada uma pode vir arredondada em até um pixel da tela. */
+const ROUNDING_TOLERANCE = 2;
 
 test.describe('editor de processos: forma da raia', () => {
   test('o nome fica dentro da raia, no topo, acima dos blocos', async ({
@@ -311,16 +321,18 @@ test.describe('editor de processos: forma da raia', () => {
     ]) {
       await expect(lane).toHaveCSS(`border-${corner}-radius`, '0px');
     }
-    for (let click = 0; click < 3; click += 1) {
-      await page.getByRole('button', { name: 'Diminuir o zoom' }).click();
-    }
-    await expect
-      .poll(async () => {
-        const area = await boxOf(canvas(page));
-        const box = await boxOf(lane);
-        return box.y >= area.y && box.y + box.height <= area.y + area.height;
-      })
-      .toBe(true);
+
+    const { zoom } = await viewportOf(page);
+    const start = await boxOf(nodes(page).filter({ hasText: 'Início' }));
+    const box = await boxOf(lane);
+    const above = start.y - box.y;
+    const below = box.y + box.height - start.y;
+    expect(Math.abs(above - LANE_MARGIN * zoom)).toBeLessThanOrEqual(
+      ROUNDING_TOLERANCE,
+    );
+    expect(Math.abs(below - LANE_MIN_BOTTOM * zoom)).toBeLessThanOrEqual(
+      ROUNDING_TOLERANCE,
+    );
   });
 
   test('nenhuma linha separa o nome do conteúdo da raia', async ({ page }) => {
