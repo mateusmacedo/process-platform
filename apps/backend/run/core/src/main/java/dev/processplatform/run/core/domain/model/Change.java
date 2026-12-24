@@ -6,8 +6,11 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * O estado novo de um agregado e os fatos da mudança. Sem fatos, nada mudou e
- * nada é gravado.
+ * O estado novo de um agregado e os fatos da mudança.
+ *
+ * <p>
+ * NOTE: sem fatos, nada mudou e nada é gravado; a exceção é a escuta de sinais
+ * da execução ({@link SignalListening}), que muda sem ser um fato.
  */
 public record Change<T>(T state, List<RunFact> facts) {
 

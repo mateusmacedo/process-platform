@@ -24,13 +24,15 @@ import org.junit.jupiter.api.Test;
 
 import dev.processplatform.run.core.RunError.Code;
 import dev.processplatform.run.core.domain.model.Actor;
+import dev.processplatform.run.core.domain.model.Change;
 import dev.processplatform.run.core.domain.model.InterpreterEffect;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.DecisionTaken;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MilestoneReached;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.StepOpened;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunFact;
-import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalSubscriptions;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalListeners;
+import dev.processplatform.run.core.domain.model.SignalListener;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.StepStates;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
@@ -41,6 +43,9 @@ class ProjectRunEffectsTest {
   private static final StepOpened APPROVAL = new StepOpened(TOKEN_1,
       "n-approve", "Aprovar compra", approvalForm(), Optional.empty(),
       Optional.empty());
+  private static final SignalListeners LISTENING = new SignalListeners(
+      List.of(SignalListener
+          .of(new SignalSubscription("esperar", "token-1", "parada"))));
 
   private final InMemoryRuns runs = new InMemoryRuns();
   private final ProjectRunEffects projectRunEffects = new ProjectRunEffects(
@@ -93,15 +98,32 @@ class ProjectRunEffectsTest {
 
   @Test
   void savesTheListeningOfTheRunEvenWithoutFacts() {
-    SignalSubscription subscription = new SignalSubscription("esperar",
-        "token-1", "parada");
+    ProcessRun run = await(projectRunEffects.execute(effects(LISTENING)));
 
-    ProcessRun run = await(projectRunEffects
-        .execute(effects(new SignalSubscriptions(List.of(subscription)))));
-
-    assertEquals(List.of(subscription), run.listening().current());
+    assertEquals(LISTENING.listeners(), run.listening().current());
     assertEquals(1, runs.writes());
     assertEquals(List.of(), runs.facts());
+  }
+
+  @Test
+  void theSameListeningWritesNothing() {
+    await(projectRunEffects.execute(effects(LISTENING)));
+
+    ProcessRun run = await(projectRunEffects.execute(
+        new ProjectRunEffects.Command(WORKSPACE, RUN, List.of(LISTENING),
+            Optional.empty(), context(Actor.system(), "evt-next"))));
+
+    assertEquals(LISTENING.listeners(), run.listening().current());
+    assertEquals(1, runs.writes());
+  }
+
+  @Test
+  void theInMemoryRunsRefuseAChangeWithNothingToSave() {
+    Uni<ProcessRun> saving = runs.save(WORKSPACE, Change.none(activeRun()),
+        context(Actor.system(), "evt-step"));
+
+    assertThrows(IllegalStateException.class, () -> await(saving));
+    assertEquals(0, runs.writes());
   }
 
   @Test

@@ -21,7 +21,8 @@ import io.smallrye.mutiny.Uni;
  * {@code null} quando ela não existe. As escritas recebem a mudança com os
  * fatos e o contexto, e gravam numa só transação a execução, um item de
  * outbox e um registro da linha do tempo por fato e a chave do contexto
- * (ADR 0032); a mudança nunca chega vazia. {@code create} e {@code save}
+ * (ADR 0032); a mudança nunca chega sem nada a gravar
+ * ({@link #hasSomethingToSave}). {@code create} e {@code save}
  * emitem a execução com a revisão nova; {@code create} falha com
  * {@code conflict} quando a execução já existe, e {@code save} quando a
  * revisão do estado da mudança já não é a gravada; as duas falham com
@@ -37,6 +38,17 @@ import io.smallrye.mutiny.Uni;
  * forte.
  */
 public interface Runs {
+
+  /**
+   * Os fatos da mudança ou, sem eles, a escuta de sinais que mudou.
+   *
+   * <p>
+   * WHY: escutar um sinal não é um fato da execução, mas a inscrição precisa
+   * estar gravada quando ele for lançado.
+   */
+  static boolean hasSomethingToSave(Change<ProcessRun> change) {
+    return !change.isEmpty() || change.state().listening().changed();
+  }
 
   Uni<ProcessRun> find(WorkspaceId workspace, RunId id);
 

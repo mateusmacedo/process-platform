@@ -22,7 +22,7 @@ import io.smallrye.mutiny.Uni;
  * geram: a tarefa da etapa aberta ({@code task.dispatched.v1}), o pedido de
  * marco ({@code card.milestone-requested.v1}) e o encerramento
  * ({@code run.closed.v1}). O estado de cada etapa depois do passo vai na
- * mesma gravação.
+ * mesma gravação. A escuta de sinais que mudou é gravada mesmo sem mensagens.
  *
  * <p>
  * NOTE: chamado pela atividade do workflow (ADR 0040). A chave do contexto é
@@ -60,19 +60,8 @@ public final class ProjectRunEffects {
     Objects.requireNonNull(command, "command");
     return RunWrites.retrying(() -> RunLookup
         .require(runs, command.workspace(), command.run())
-        .flatMap(run -> saved(command, projected(run, command))));
-  }
-
-  /**
-   * A escuta de sinais que mudou é gravada mesmo sem fatos, para a inscrição
-   * existir quando o sinal for lançado.
-   */
-  private Uni<ProcessRun> saved(Command command, Change<ProcessRun> change) {
-    if (change.isEmpty() && change.state().listening().changed()) {
-      return runs.save(command.workspace(), change, command.context());
-    }
-    return RunWrites.save(runs, command.workspace(), change,
-        command.context());
+        .flatMap(run -> RunWrites.save(runs, command.workspace(),
+            projected(run, command), command.context())));
   }
 
   private Change<ProcessRun> projected(ProcessRun run, Command command) {

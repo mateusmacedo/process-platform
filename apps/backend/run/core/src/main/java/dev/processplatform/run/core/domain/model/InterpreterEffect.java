@@ -431,13 +431,13 @@ public sealed interface InterpreterEffect {
     }
   }
 
-  /** Os sinais que a execução escuta depois do passo, todos. */
-  record SignalSubscriptions(List<SignalSubscription> subscriptions)
+  /** Quem escuta sinais na execução depois do passo, todos. */
+  record SignalListeners(List<SignalListener> listeners)
       implements
         InterpreterEffect {
 
-    public SignalSubscriptions {
-      subscriptions = List.copyOf(subscriptions);
+    public SignalListeners {
+      listeners = List.copyOf(listeners);
     }
   }
 

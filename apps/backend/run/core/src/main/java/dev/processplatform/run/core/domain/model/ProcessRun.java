@@ -32,7 +32,7 @@ import dev.processplatform.run.core.domain.model.InterpreterEffect.IncidentWithd
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MilestoneReached;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MilestoneSettled;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalCaught;
-import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalSubscriptions;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalListeners;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalThrown;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalWaitStarted;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.StepOpened;
@@ -339,7 +339,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case EscalationCaught caught -> recordEscalation(caught, by);
       case EscalationUnresolved unresolved -> recordEscalation(unresolved, by);
       case EscalationPropagated propagated -> recordEscalation(propagated, by);
-      case SignalSubscriptions subscriptions -> listen(subscriptions);
+      case SignalListeners listeners -> listen(listeners);
       case SignalThrown thrown -> recordSignal(thrown, by);
       case SignalCaught caught -> recordSignal(caught, by);
       case Finished(Outcome outcome) -> close(Closing.Cause.COMPLETED,
@@ -1344,14 +1344,14 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   }
 
   /**
-   * Troca a escuta de sinais da execução. Sozinha não é fato: a gravação
-   * acontece mesmo sem fatos ({@code ProjectRunEffects}).
+   * Troca a escuta de sinais da execução, sem fato: a gravação reconhece a
+   * mudança pela própria escuta ({@link SignalListening#changed}).
    */
-  private Change<ProcessRun> listen(SignalSubscriptions effect) {
+  private Change<ProcessRun> listen(SignalListeners effect) {
     if (isClosed()) {
       return Change.none(this);
     }
-    return Change.none(withListening(listening.to(effect.subscriptions())));
+    return Change.none(withListening(listening.to(effect.listeners())));
   }
 
   private Change<ProcessRun> recordSignal(InterpreterEffect effect,
