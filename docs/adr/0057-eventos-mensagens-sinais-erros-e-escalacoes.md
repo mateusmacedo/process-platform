@@ -61,6 +61,16 @@ Quem lança preenche cada campo da carga com uma expressão. Quem captura guarda
 
 **Semântica 4.** A publicação grava a semântica 4, que liga o lançamento e a captura descritos acima ([ADR 0043](./0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)). Versão publicada antes não muda: o documento dela não tem `declarations`, o hash é o mesmo e o comportamento depende do número gravado. No workflow, os caminhos de erro, de escalação e de sinal ficam atrás dos marcadores `bpmn-errors`, `bpmn-escalations` e `bpmn-signals` do `Workflow.getVersion`.
 
+**Observabilidade.** Cada caminho novo deixa o fato na linha do tempo e uma medida; o que para uma etapa, ou chega e não muda nada, deixa também uma linha de log. Os valores da carga não vão para log, medida nem span.
+
+- **Erro**: o lançamento, a captura e a subida para a mãe são medidos (`ErrorThrown`, `ErrorCaught` e `ErrorPropagated`). O erro sem captura leva a linha em `WARN`, com a ativação e o código, e a medida `ErrorUnhandled`.
+- **Escalação**: `EscalationThrown`, `EscalationCaught`, `EscalationUnresolved` e `EscalationPropagated`. A que a mãe não aplica, ou que encontra a mãe encerrada, leva a linha e a medida `EscalationDiscarded`, com o código e o motivo.
+- **Sinal**: `SignalThrown` e `SignalCaught`. Cada difusão registra, também sem ninguém à escuta, quantas execuções estavam inscritas, quantas receberam e quais já tinham terminado, na linha e na medida `SignalBroadcastReach`. O sinal que a execução não aplica leva a linha e a medida `SignalDiscarded`, com o motivo.
+- **De fora**: o pedido fica nas recepções da integração. A repetição da mesma chave, que não grava nada, leva uma linha com o `eventId` do primeiro pedido.
+- **Traces**: a publicação e o consumo levam o tipo da mensagem ([ADR 0055](./0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)), a difusão tem um span por execução, e a escalação da filha aparece no trace da mãe ([ADR 0056](./0056-traces-no-temporal.md)).
+- **No workflow**: a linha e a medida saem pelo logger do Temporal, que cala no replay, e não mudam o histórico.
+- **Painel**: o "Execução", na pilha local ([ADR 0051](./0051-pilha-local-de-observabilidade.md)), soma as medidas. Não há alarme, que espera o gatilho do [ADR 0011](./0011-estrutura-profissional-do-terraform.md).
+
 ### Decidido e ainda não implementado
 
 O que segue está decidido e não existe no código.
@@ -93,5 +103,5 @@ Alternativas que ficaram de fora:
 ## Consequências
 
 - **Ganhos**: o processo lança e captura erro e escalação sem pessoa no meio; a falha de atividade pode ter caminho próprio no desenho; a versão publicada leva as próprias definições; e a simulação percorre os mesmos caminhos da execução.
-- **Custos e riscos**: a mesma definição se repete entre processos, casada por nome ou código, e nomes iguais por engano se cruzam; o efeito incerto ainda pede uma pessoa; um ramo com vários passos automáticos pode ainda não estar escutando quando o sinal da própria execução é entregue; não há proteção contra laço de sinais entre processos; o sinal lançado com a pausa pedida só é difundido na retomada, e se perde se a execução for cancelada antes dela; a borda que interrompe num bloco com `let-finish` deixa a filha seguir até o fim; cada mudança do workflow pede marcador e histórico de replay.
+- **Custos e riscos**: a mesma definição se repete entre processos, casada por nome ou código, e nomes iguais por engano se cruzam; o efeito incerto ainda pede uma pessoa; um ramo com vários passos automáticos pode ainda não estar escutando quando o sinal da própria execução é entregue; não há proteção contra laço de sinais entre processos, que só aparece na medida das difusões por nome; o sinal lançado com a pausa pedida só é difundido na retomada, e se perde se a execução for cancelada antes dela; a borda que interrompe num bloco com `let-finish` deixa a filha seguir até o fim; cada mudança do workflow pede marcador e histórico de replay.
 - **Gatilho de revisão**: a troca do recorte de JSON Schema por XSD ou de CEL por XPath, para o intercâmbio com XML.
