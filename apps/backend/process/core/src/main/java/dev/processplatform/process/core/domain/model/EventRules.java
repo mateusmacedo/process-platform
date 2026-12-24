@@ -25,8 +25,9 @@ import dev.processplatform.process.graph.domain.model.NodeKind;
 
 /**
  * As definições de evento de um nó: a posição que as aceita, a captura de erro
- * só interruptiva, o erro ou a escalação e o código exigidos no lançamento e a
- * correspondência entre as definições e os dados lançados ou capturados.
+ * só interruptiva, o erro, a escalação ou o sinal e o código exigidos no
+ * lançamento e a correspondência entre as definições e os dados lançados ou
+ * capturados.
  */
 final class EventRules {
 
@@ -58,11 +59,20 @@ final class EventRules {
     return node.kind() == NodeKind.END || node.kind() == NodeKind.THROW_EVENT;
   }
 
-  /** O erro ou a escalação da definição, como as mensagens os nomeiam. */
+  /** O erro, a escalação ou o sinal da definição, como as mensagens dizem. */
   static String nounOf(EventDefinition definition) {
     return switch (definition) {
       case EventDefinition.ErrorDefinition error -> "erro";
       case EventDefinition.EscalationDefinition escalation -> "escalação";
+      case EventDefinition.SignalDefinition signal -> "sinal";
+    };
+  }
+
+  private static String oneOf(EventDefinition definition) {
+    return switch (definition) {
+      case EventDefinition.ErrorDefinition error -> "um erro";
+      case EventDefinition.EscalationDefinition escalation -> "uma escalação";
+      case EventDefinition.SignalDefinition signal -> "um sinal";
     };
   }
 
@@ -70,13 +80,15 @@ final class EventRules {
     return switch (definition) {
       case EventDefinition.ErrorDefinition error -> "o erro";
       case EventDefinition.EscalationDefinition escalation -> "a escalação";
+      case EventDefinition.SignalDefinition signal -> "o sinal";
     };
   }
 
-  private static String ofNoun(EventDefinition definition) {
+  static String ofNoun(EventDefinition definition) {
     return switch (definition) {
       case EventDefinition.ErrorDefinition error -> "do erro";
       case EventDefinition.EscalationDefinition escalation -> "da escalação";
+      case EventDefinition.SignalDefinition signal -> "do sinal";
     };
   }
 
@@ -107,6 +119,12 @@ final class EventRules {
           && declarations.escalation(escalation.escalationRef()).isEmpty()) {
         issues.add(issue("unknown-escalation", node, escalation.id(),
             "a escalação escolhida não existe", NodeField.EVENT_DEFINITIONS));
+      }
+      if (definition instanceof EventDefinition.SignalDefinition signal
+          && signal.signalRef() != null
+          && declarations.signal(signal.signalRef()).isEmpty()) {
+        issues.add(issue("unknown-signal", node, signal.id(),
+            "o sinal escolhido não existe", NodeField.EVENT_DEFINITIONS));
       }
     }
     return issues;
@@ -171,6 +189,8 @@ final class EventRules {
           issues.addAll(thrownErrorIssues(node, declarations, error));
         case EventDefinition.EscalationDefinition escalation -> issues
             .addAll(thrownEscalationIssues(node, declarations, escalation));
+        case EventDefinition.SignalDefinition signal ->
+          issues.addAll(thrownSignalIssues(node, signal));
       }
     }
     return issues;
@@ -216,6 +236,15 @@ final class EventRules {
     return List.of();
   }
 
+  private static List<ValidationIssue> thrownSignalIssues(Node node,
+      EventDefinition.SignalDefinition definition) {
+    if (definition.signalRef() != null) {
+      return List.of();
+    }
+    return List.of(issue("missing-signal-reference", node, definition.id(),
+        "escolha o sinal que o bloco lança", NodeField.EVENT_DEFINITIONS));
+  }
+
   private static List<ValidationIssue> inputIssues(Node node,
       Declarations declarations, List<EventDefinition> definitions) {
     boolean throwing = throwsEvents(node);
@@ -257,7 +286,8 @@ final class EventRules {
 
   private static List<ValidationIssue> outputIssues(Node node,
       Declarations declarations, List<EventDefinition> definitions) {
-    boolean catching = node.kind() == NodeKind.EXCEPTION;
+    boolean catching = node.kind() == NodeKind.EXCEPTION
+        || node.kind() == NodeKind.WAIT_EVENT;
     List<String> order = idsOf(definitions);
     Set<String> seen = new HashSet<>();
     List<ValidationIssue> issues = new ArrayList<>();
@@ -292,10 +322,7 @@ final class EventRules {
       if (definitions.size() == 1
           && declarations.structureOf(definitions.get(index)).isEmpty()) {
         issues.add(issue("event-output-without-structure", node, id,
-            "sem "
-                + (definitions.get(index).type() == EventDefinition.Type.ERROR
-                    ? "um erro"
-                    : "uma escalação")
+            "sem " + oneOf(definitions.get(index))
                 + " com estrutura de dados, nada é capturado",
             NodeField.EVENT_OUTPUTS).warning());
       }
@@ -338,9 +365,9 @@ final class EventRules {
       if (input.mappings().isEmpty()) {
         return List.of();
       }
-      String thrown = definition.type() == EventDefinition.Type.ERROR
-          ? "lançado"
-          : "lançada";
+      String thrown = definition.type() == EventDefinition.Type.ESCALATION
+          ? "lançada"
+          : "lançado";
       return List.of(issue("event-input-without-structure", node,
           input.definitionId(),
           theNoun(definition) + " " + thrown

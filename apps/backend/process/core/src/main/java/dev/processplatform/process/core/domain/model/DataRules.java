@@ -227,10 +227,7 @@ final class DataRules {
     Map<String, String> nouns = new HashMap<>();
     for (EventDefinition definition : EventDefinitions.of(node,
         declarations)) {
-      nouns.put(definition.id(),
-          definition.type() == EventDefinition.Type.ERROR
-              ? "do erro"
-              : "da escalação");
+      nouns.put(definition.id(), EventRules.ofNoun(definition));
     }
     return nouns;
   }
