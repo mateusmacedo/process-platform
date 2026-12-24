@@ -9,6 +9,9 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import dev.processplatform.task.core.domain.model.Decided;
+import dev.processplatform.task.core.domain.model.GroupId;
+import dev.processplatform.task.core.domain.model.GroupKind;
+import dev.processplatform.task.core.domain.model.GroupRef;
 import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.PersonId;
 import dev.processplatform.task.core.domain.model.TaskAssignee;
@@ -95,9 +98,8 @@ public record TaskResponse(String taskId, String runId, String cardId,
           new Candidate(PERSON, person.person().value());
         case TaskAssignee.Role role ->
           new Candidate(ROLE, role.role().value());
-        case TaskAssignee.Group group ->
-          new Candidate(group.group().kind().value(),
-              group.group().id().value());
+        case TaskAssignee.Group(GroupRef(GroupKind kind, GroupId(String id))) ->
+          new Candidate(kind.value(), id);
         case TaskAssignee.Anyone anyone -> new Candidate(ANYONE, null);
       };
     }
