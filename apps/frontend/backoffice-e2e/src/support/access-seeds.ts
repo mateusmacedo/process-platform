@@ -1,4 +1,5 @@
 import type {
+  GroupRecord,
   MemberRecord,
   PersonRecord,
   RoleRecord,
@@ -58,6 +59,7 @@ const GESTOR: MemberRecord = {
   email: 'usuario@e2e.local',
   roles: [MANAGER_ROLE.id],
   status: 'active',
+  attributes: {},
 };
 
 export const ANA_MEMBER: MemberRecord = {
@@ -66,9 +68,26 @@ export const ANA_MEMBER: MemberRecord = {
   email: 'ana@e2e.local',
   roles: [AUDITOR_ROLE.id],
   status: 'active',
+  attributes: {},
 };
 
-/** O espaço Jurídico visto por quem o administra por inteiro (as três permissões de gestão). */
+/** Um grupo do diretório com a Ana: a remoção dela do espaço a tira daqui. */
+export const TAX_GROUP: GroupRecord = {
+  id: 'g-tax',
+  kind: 'group',
+  name: 'Fiscal',
+  members: [ANA_MEMBER.personId],
+};
+
+/** Uma unidade do diretório sem ninguém. */
+export const SOUTH_UNIT: GroupRecord = {
+  id: 'u-south',
+  kind: 'unit',
+  name: 'Filial Sul',
+  members: [],
+};
+
+/** O espaço Jurídico, sem diretório, visto por quem o administra por inteiro (as três permissões de gestão). */
 export function legalWorkspace(
   overrides: Partial<WorkspaceRecord> = {},
 ): WorkspaceRecord {
@@ -77,6 +96,7 @@ export function legalWorkspace(
     name: LEGAL_NAME,
     permissions: MANAGER_PERMISSIONS,
     roles: [MANAGER_ROLE, READER_ROLE, AUDITOR_ROLE],
+    groups: [],
     members: [GESTOR, ANA_MEMBER],
     ...overrides,
   };
@@ -89,6 +109,7 @@ export function salesWorkspace(): WorkspaceRecord {
     name: 'Vendas',
     permissions: MANAGER_PERMISSIONS,
     roles: [MANAGER_ROLE],
+    groups: [],
     members: [GESTOR],
   };
 }

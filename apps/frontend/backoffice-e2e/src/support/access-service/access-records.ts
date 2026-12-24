@@ -19,12 +19,39 @@ export interface RoleRecord {
 
 export type MemberStatus = 'active' | 'pending';
 
+/** Os atributos de um membro no diretório do espaço: a chave e o valor. */
+export type AttributesRecord = Readonly<Record<string, string>>;
+
 export interface MemberRecord {
   readonly personId: string;
   readonly name: string;
   readonly email: string;
   readonly roles: readonly string[];
   readonly status: MemberStatus;
+  readonly attributes: AttributesRecord;
+}
+
+/** Um grupo (`group`), cargo (`position`) ou unidade (`unit`) do diretório, com o `personId` de cada pessoa. */
+export interface GroupRecord {
+  readonly id: string;
+  readonly kind: string;
+  readonly name: string;
+  readonly members: readonly string[];
+}
+
+export type NewGroup = Omit<GroupRecord, 'id'>;
+
+export interface GroupChanges {
+  readonly workspaceId: string;
+  readonly groupId: string;
+  readonly name: string;
+  readonly members: readonly string[];
+}
+
+export interface AttributesChange {
+  readonly workspaceId: string;
+  readonly personId: string;
+  readonly attributes: AttributesRecord;
 }
 
 /** O espaço como a pessoa logada o vê: as `permissions` são as dela nele, como o `access` as devolve. */
@@ -33,6 +60,7 @@ export interface WorkspaceRecord {
   readonly name: string;
   readonly permissions: readonly string[];
   readonly roles: readonly RoleRecord[];
+  readonly groups: readonly GroupRecord[];
   readonly members: readonly MemberRecord[];
 }
 

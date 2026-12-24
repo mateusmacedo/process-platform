@@ -38,6 +38,18 @@ export interface WorkspaceRole {
   readonly permissions: readonly string[];
 }
 
+/** Um agrupamento citado num membro: o tipo (grupo, cargo ou unidade) e o id. */
+export interface GroupReference {
+  readonly kind: 'group' | 'position' | 'unit';
+  readonly id: string;
+}
+
+/** Um grupo, cargo ou unidade do workspace, como `GET /access/workspaces/{id}` o devolve, com os `personId` dele. */
+export interface WorkspaceGroup extends GroupReference {
+  readonly name: string;
+  readonly members: readonly string[];
+}
+
 export interface RolesOfPerson {
   readonly personId: string;
   /** Os ids dos papéis; a pessoa fica só com estes. */
@@ -92,6 +104,7 @@ export class BoardWorld {
   readonly actor: string;
   private memberList: readonly WorkspaceMember[];
   private roleList: readonly WorkspaceRole[] = [];
+  private groupList: readonly WorkspaceGroup[] = [];
   private boardList: readonly BoardRecord[] = [];
   private cardList: readonly CardRecord[] = [];
   private automationList: readonly AutomationRecord[] = [];
@@ -125,6 +138,18 @@ export class BoardWorld {
   /** Os papéis do workspace ativo, como o `access` os devolve. */
   get roles(): readonly WorkspaceRole[] {
     return this.roleList;
+  }
+
+  /** O diretório do workspace ativo (grupos, cargos e unidades), como o `access` o devolve. */
+  get groups(): readonly WorkspaceGroup[] {
+    return this.groupList;
+  }
+
+  /** Os agrupamentos em que a pessoa está, como o `access` os cita no membro. */
+  groupsOf(personId: string): readonly GroupReference[] {
+    return this.groupList
+      .filter((group) => group.members.includes(personId))
+      .map((group) => ({ kind: group.kind, id: group.id }));
   }
 
   /** As automações guardadas do quadro, na ordem em que entraram. */
@@ -197,6 +222,15 @@ export class BoardWorld {
           current.id === role.id ? saved : current,
         )
       : [...this.roleList, saved];
+  }
+
+  /** Cria o agrupamento do workspace, no fim da lista, ou troca no lugar o que tem o mesmo `id`. */
+  defineGroup(group: WorkspaceGroup): void {
+    const saved = { ...group, members: [...group.members] };
+    const known = this.groupList.some((current) => current.id === group.id);
+    this.groupList = known
+      ? replaceById({ list: this.groupList, next: saved })
+      : [...this.groupList, saved];
   }
 
   /** A pessoa entra no workspace, no fim da lista, ou é trocada no lugar pela de mesmo `personId`. */
