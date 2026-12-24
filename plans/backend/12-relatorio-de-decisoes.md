@@ -1541,3 +1541,42 @@ A revisão não achou falha alta. A decisão de cada achado:
 - **Escolhida**: 2. Os resultados já estavam no relatório, e repetir os roteiros é o que esgotou a memória.
 - **Fica para o mantenedor**: um limite permanente para as Lambdas do Floci. Ele fica fora do PR #144, porque muda a infraestrutura local e não o formulário.
 - **Fonte**: `journalctl` do boot encerrado às 22:17 (`oom-kill` às 22:11:57, 22:16:20, 22:16:49 e 22:17:06) e a transcrição da sessão interrompida.
+
+## Fechamento, depois do merge do PR #144
+
+As entradas abaixo foram decididas entre 22:49 e 23:20 de 23/12/2026 e escritas às 23:22. Elas ficaram antes num comentário da [#120](https://github.com/mateusmacedo/process-platform/issues/120), e não aqui no momento da escolha, como a rule `decision-report` pede. Este registro corrige isso.
+
+### 12.33 (23:09): a análise cancelada do Sonar não foi refeita
+
+- **Questão**: a análise da `main` no merge do PR #142 (`1b620ad31`) terminou como cancelada. O passo dos testes TypeScript, que leva 6 minutos, ficou 40 parado, e o job passou do limite de 45. O runner não enviou o log.
+- **Opções**: 1) refazer aquela análise; 2) esperar a do commit seguinte (`ed57038bc`), que contém o mesmo código.
+- **Escolhida**: 2. O passo levou 6 minutos e a análise passou, com gate `OK`, notas A, 98,1% de linhas, 94,3% de ramos e 1,1% de duplicação. Se tivesse parado de novo, a causa seria nossa e pediria investigação.
+- **Cuidado que ficou**: `check-quality-gate.sh main` sem o commit leu a análise anterior e respondeu "metas atendidas". Só vale com a revisão informada.
+- **Fonte**: execuções 51452283876 e 51485778846 do `sonar.yml`.
+
+### 12.33 (23:17): quatro worktrees removidas e uma mantida
+
+- **Questão**: a rule `github-tracking` manda remover a worktree do trabalho concluído. A da #114 tinha 5 arquivos soltos, e a da #116 está montada no painel que roda no Floci.
+- **Opções para a #114**: 1) manter até o mantenedor olhar; 2) conferir cada linha contra a `main` e remover. **Escolhida**: 2. De 43 linhas acrescentadas, 42 estão na `main`; a que falta é a lista de tipos de campo de antes do tipo arquivo. A pasta foi para a lixeira, de onde pode voltar.
+- **Opções para a #116**: 1) reaplicar o painel a partir do checkout principal e remover já; 2) manter até o painel mudar de pasta. **Escolhida**: 2. Reaplicar mexeria no ambiente logo depois da falta de memória.
+- **Estado do Terraform**: o da worktree da #112 era uma cópia antiga (serial 32); o que está em uso fica no checkout principal (serial 61) e não foi tocado.
+- **Branches apagadas**: `feat/GH-112-visual-form-builder` (`518685965`), `feat/GH-113-conditional-fields` (`0957ab017`), `feat/GH-114-repeatable-fields` (`265330cbe`), `feat/GH-115-form-files` (`1f3011f6d`) e `feat/GH-116-api-field-check` (`89caf9e28`), sem commit fora da `main`.
+- **Referências de backup apagadas**: `gh113-1023` (`0a58287f0`), `gh113-1130` (`6848198f0`), `gh114-1024` (`f7166ec48`), `gh114-1326` (`7e690888b`), `gh115-1250` (`992ce08fb`), `gh115-1345` (`35a0a7ba9`), `gh116-1701` (`92433e36a`) e `gh116-1808` (`d17dc593b`).
+- **Fonte**: `git cherry`, `git diff` e `docker inspect` do painel.
+
+### 12.33 (23:17): os dados de teste ficam no Floci
+
+- **Questão**: sobraram o bucket `gh116-field-check`, uma pessoa de teste e o espaço "Conferência GH-112".
+- **Opções**: 1) apagar tudo, o que passa pelas APIs e sobe Lambdas; 2) apagar só a pessoa e o bucket, o que deixa o espaço sem quem o apague pela tela; 3) deixar.
+- **Escolhida**: 3. São locais e pequenos, e a memória da máquina pesa mais agora.
+
+### 12.33 (23:20): os critérios foram marcados antes de a prova estar completa
+
+- **O que houve**: os critérios da #113 à #116 e da #120 foram marcados de uma vez, com a prova de parte deles. A conferência feita em seguida achou a dos que faltavam: a simulação do campo condicional, o segredo da conexão e as versões já publicadas.
+- **Opções**: 1) desmarcar os que ainda não tinham prova; 2) procurar a prova de cada um e publicá-la na issue, com o que não está coberto. **Escolhida**: 2, porque todos tinham prova.
+- **Sem cobertura completa**: nenhum teste procura o segredo da conexão no log do `activity-worker`; a simulação não tem e2e de campo condicional; e nenhuma execução antiga em curso foi conferida no Floci, só os 16 históricos gravados.
+- **Fonte**: comentários da #113, da #114, da #115, da #116 e da #120.
+
+### 12.33 (23:21): este registro vai num PR próprio
+
+- **Opções**: 1) deixar as decisões só no comentário da #120; 2) um PR só de documentação, com issue própria. **Escolhida**: 2 ([#145](https://github.com/mateusmacedo/process-platform/issues/145)). Custa uma esteira a mais; mantém o relatório completo, como a regra exige.
