@@ -5,7 +5,6 @@ import { BLOCK_SIZE, GRID_STEP, snapToGrid } from './geometry';
 
 const ROW_STEP = BLOCK_SIZE.height + 4 * GRID_STEP;
 const COLUMN_GAP = 3 * GRID_STEP;
-const COLUMN_STEP = BLOCK_SIZE.width + COLUMN_GAP;
 /** Espaço no topo das raias para o nome delas. */
 const LANE_HEADER = 4 * GRID_STEP;
 /** Grupo dos blocos sem raia quando o processo tem raias: eles ficam numa coluna depois da última. */
@@ -132,6 +131,19 @@ function visitOrder(nodes: readonly GraphNode[]): string[] {
   return [...starts, ...others].map((node) => node.id);
 }
 
+interface MeasuredSize {
+  readonly width?: number;
+}
+
+/** O bloco com a medida que o canvas faz depois de desenhá-lo. */
+interface MeasuredNode extends GraphNode {
+  readonly measured?: MeasuredSize;
+}
+
+function widthOf(node: MeasuredNode): number {
+  return node.measured?.width ?? BLOCK_SIZE.width;
+}
+
 interface Placement {
   readonly layer: number;
   readonly group: string;
@@ -193,32 +205,46 @@ export interface AutoLayoutResult<N extends GraphNode, E extends GraphEdge> {
   readonly lanes: readonly Lane[];
 }
 
-interface WidestRowParams {
+/** Largura de cada coluna de um grupo: a do bloco mais largo dela, em qualquer camada. */
+interface ColumnWidthsParams {
   readonly rows: ReadonlyMap<string, readonly string[]>;
-  readonly group: string;
+  readonly widths: ReadonlyMap<string, number>;
 }
 
-function widestRow(params: WidestRowParams): number {
-  let widest = 0;
-  for (const [key, row] of params.rows) {
-    if (key.startsWith(`${params.group}:`)) {
-      widest = Math.max(widest, row.length);
+function columnWidths(params: ColumnWidthsParams): Map<string, number[]> {
+  const { rows, widths } = params;
+  const columns = new Map<string, number[]>();
+  for (const [key, row] of rows) {
+    const [group = NO_LANE] = key.split(':');
+    const groupColumns = columns.get(group) ?? [];
+    for (const [index, id] of row.entries()) {
+      const width = widths.get(id) ?? BLOCK_SIZE.width;
+      groupColumns[index] = Math.max(groupColumns[index] ?? 0, width);
     }
+    columns.set(group, groupColumns);
   }
-  return widest;
+  return columns;
+}
+
+/** Largura das colunas lado a lado, com o vão entre elas e um vão de folga de cada lado. */
+function paddedWidth(columns: readonly number[]): number {
+  let width = COLUMN_GAP;
+  for (const column of columns) {
+    width += column + COLUMN_GAP;
+  }
+  return width;
 }
 
 /** Largura das raias depois do layout: cabe a linha mais larga de cada uma. */
 interface FittedLanesParams {
   readonly lanes: readonly Lane[];
-  readonly rows: ReadonlyMap<string, readonly string[]>;
+  readonly columns: ReadonlyMap<string, readonly number[]>;
 }
 
 function fittedLanes(params: FittedLanesParams): Lane[] {
-  const { lanes, rows } = params;
+  const { lanes, columns } = params;
   return lanes.map((lane) => {
-    const needed =
-      widestRow({ rows, group: lane.id }) * COLUMN_STEP + COLUMN_GAP;
+    const needed = paddedWidth(columns.get(lane.id) ?? []);
     return { ...lane, width: Math.max(LANE_WIDTH, snapToGrid(needed)) };
   });
 }
@@ -231,21 +257,44 @@ interface Area {
 
 interface GroupAreasParams {
   readonly lanes: readonly Lane[];
-  readonly rows: ReadonlyMap<string, readonly string[]>;
+  readonly columns: ReadonlyMap<string, readonly number[]>;
 }
 
 function groupAreas(params: GroupAreasParams): Map<string, Area> {
-  const { lanes, rows } = params;
+  const { lanes, columns } = params;
   const areas = new Map<string, Area>();
   let right = 0;
   for (const band of laneBands(lanes)) {
     areas.set(band.lane.id, { left: band.left, width: band.lane.width });
     right = band.left + band.lane.width;
   }
-  const looseWidth =
-    widestRow({ rows, group: NO_LANE }) * COLUMN_STEP + COLUMN_GAP;
+  const looseWidth = paddedWidth(columns.get(NO_LANE) ?? []);
   areas.set(NO_LANE, { left: right, width: looseWidth });
   return areas;
+}
+
+interface RowPositionsParams {
+  readonly row: readonly string[];
+  readonly area: Area;
+  readonly columns: readonly number[];
+  readonly widths: ReadonlyMap<string, number>;
+  readonly y: number;
+}
+
+/** Posições de uma linha centralizada na área, com cada bloco no meio da coluna dele. */
+function rowPositions(params: RowPositionsParams): Map<string, Point> {
+  const { row, area, columns, widths, y } = params;
+  const used = columns.slice(0, row.length);
+  const rowWidth = paddedWidth(used) - 2 * COLUMN_GAP;
+  let left = area.left + (area.width - rowWidth) / 2;
+  const positions = new Map<string, Point>();
+  for (const [index, id] of row.entries()) {
+    const column = used[index] ?? BLOCK_SIZE.width;
+    const width = widths.get(id) ?? BLOCK_SIZE.width;
+    positions.set(id, { x: snapToGrid(left + (column - width) / 2), y });
+    left += column + COLUMN_GAP;
+  }
+  return positions;
 }
 
 /**
@@ -276,24 +325,25 @@ export function autoLayout<N extends GraphNode, E extends GraphEdge>(
     placement.set(node.id, { layer: layers.get(node.id) ?? 0, group });
   }
   const rows = orderRows({ order, placement, forward });
-  const newLanes = lanes.length > 0 ? fittedLanes({ lanes, rows }) : [...lanes];
-  const areas = groupAreas({ lanes: newLanes, rows });
+  const widths = new Map(layoutNodes.map((node) => [node.id, widthOf(node)]));
+  const columns = columnWidths({ rows, widths });
+  const newLanes =
+    lanes.length > 0 ? fittedLanes({ lanes, columns }) : [...lanes];
+  const areas = groupAreas({ lanes: newLanes, columns });
   const top = newLanes.length > 0 ? LANE_HEADER : 0;
   const positions = new Map<string, Point>();
   for (const [key, row] of rows) {
     const [group = NO_LANE, layerText = '0'] = key.split(':');
     const area = areas.get(group) ?? { left: 0, width: 0 };
-    const rowWidth = row.length * COLUMN_STEP - COLUMN_GAP;
-    const start = area.left + (area.width - rowWidth) / 2;
-    for (let index = 0; index < row.length; index += 1) {
-      const id = row[index];
-      if (id === undefined) {
-        continue;
-      }
-      positions.set(id, {
-        x: snapToGrid(start + index * COLUMN_STEP),
-        y: top + Number(layerText) * ROW_STEP,
-      });
+    const placed = rowPositions({
+      row,
+      area,
+      columns: columns.get(group) ?? [],
+      widths,
+      y: top + Number(layerText) * ROW_STEP,
+    });
+    for (const [id, position] of placed) {
+      positions.set(id, position);
     }
   }
   const nodes = graph.nodes.map((node) => {
