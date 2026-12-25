@@ -101,6 +101,7 @@ export function fakeRun(overrides: Partial<RunData> = {}): RunData {
     ],
     signalSubscriptions: [],
     messageSubscriptions: [],
+    correlationKeys: [],
     stepStates: null,
     data: null,
     pending: null,

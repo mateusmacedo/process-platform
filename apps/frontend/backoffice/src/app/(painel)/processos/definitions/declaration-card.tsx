@@ -13,6 +13,7 @@ import type {
   EventDeclaration,
   EventDefinitionType,
   ItemDefinition,
+  MessageDeclaration,
 } from '../model/declarations';
 import {
   declarationCode,
@@ -24,6 +25,7 @@ import { IssueList } from '../properties/issue-list';
 import { DECLARATION_TEXTS } from './declaration-texts';
 import { type DefinitionsTabProps, inUseMessage } from './definitions-types';
 import { DocumentationField } from './documentation-field';
+import { RetentionField } from './retention-field';
 
 /** O tamanho que os campos de nome e de código aceitam na tela. */
 const NAME_LIMIT = 120;
@@ -189,6 +191,18 @@ export function DeclarationCard({
           )
         }
       />
+      {type === 'message' ? (
+        <RetentionField
+          retention={(declaration as MessageDeclaration).retention}
+          readOnly={readOnly}
+          onChange={(retention) =>
+            update<MessageDeclaration>(
+              (current) => ({ ...current, retention }),
+              'retention',
+            )
+          }
+        />
+      ) : null}
       <DocumentationField
         element={declaration}
         readOnly={readOnly}

@@ -17,6 +17,7 @@ import { HistoryActions } from '../editor-toolbar';
 import type { EventDefinitionType } from '../model/declarations';
 import type { ProcessIssue } from '../model/issues';
 import { CollaborationTab } from './collaboration-tab';
+import { CorrelationTab } from './correlation-tab';
 import { DECLARATION_TEXTS } from './declaration-texts';
 import { DeclarationsTab } from './declarations-tab';
 import {
@@ -27,8 +28,11 @@ import {
 import type { DefinitionsTabProps } from './definitions-types';
 import { ItemsTab } from './items-tab';
 
-/** A ordem das abas é a do desenho: sinais, erros e escalações. */
+const CORRELATION_TAB = 'correlation';
+
+/** A ordem das abas é a do desenho: mensagens, sinais, erros e escalações. */
 const DECLARATION_TABS: readonly EventDefinitionType[] = [
+  'message',
   'signal',
   'error',
   'escalation',
@@ -43,8 +47,9 @@ export interface DefinitionsDialogProps extends DefinitionsTabProps {
 }
 
 /**
- * As definições do processo principal: itens de dados, sinais, erros, escalações e definições de evento reutilizáveis. Cada mudança vai
- * direto para o rascunho aberto no editor e entra no desfazer dele.
+ * As definições do processo principal: itens de dados, mensagens, sinais, erros, escalações e definições de evento
+ * reutilizáveis. Cada mudança vai direto para o rascunho aberto no editor e entra no desfazer dele.
+ * A aba Correlação traz as propriedades e as chaves que dizem a qual execução cada mensagem vai.
  */
 export function DefinitionsDialog({
   onClose,
@@ -87,6 +92,7 @@ export function DefinitionsDialog({
                 {DECLARATION_TEXTS[type].tabLabel}
               </CTab>
             ))}
+            <CTab itemKey={CORRELATION_TAB}>Correlação</CTab>
             <CTab itemKey={COLLABORATION_TAB}>Colaboração</CTab>
           </CTabList>
           <CTabContent>
@@ -100,6 +106,9 @@ export function DefinitionsDialog({
                 ) : null}
               </CTabPanel>
             ))}
+            <CTabPanel className="pt-3" itemKey={CORRELATION_TAB}>
+              {tab === CORRELATION_TAB ? <CorrelationTab {...props} /> : null}
+            </CTabPanel>
             <CTabPanel className="pt-3" itemKey={COLLABORATION_TAB}>
               {tab === COLLABORATION_TAB ? (
                 <CollaborationTab {...props} />

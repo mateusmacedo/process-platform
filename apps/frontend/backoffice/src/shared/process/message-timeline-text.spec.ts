@@ -71,6 +71,26 @@ describe('linha do tempo: mensagens', () => {
       'Mensagem "pedido.recebido" recusada: a etapa não esperava mais esta mensagem',
     ],
     [
+      'run.message-rejected.v1',
+      { reason: 'correlation_mismatch' },
+      'Mensagem "pedido.recebido" recusada: ela é de outra execução, porque leva outro valor numa chave de correlação',
+    ],
+    [
+      'run.message-rejected.v1',
+      { reason: 'key_not_extracted' },
+      'Mensagem "pedido.recebido" recusada: ela não traz um valor que sirva numa chave de correlação que deveria levar',
+    ],
+    [
+      'run.message-sent.v1',
+      { values: { numero: 7 }, retention: 'PT24H' },
+      'Mensagem "pedido.recebido" enviada na etapa "Cobrar"; se ninguém a esperar, fica guardada por 24 horas',
+    ],
+    [
+      'run.message-sent.v1',
+      { retention: 'depois' },
+      'Mensagem "pedido.recebido" enviada na etapa "Cobrar"',
+    ],
+    [
       'run.activity-cancelled.v1',
       {},
       'Atividade "Chamada HTTP" da etapa "Cobrar" cancelada pela mensagem "pedido.recebido": o efeito dela pode ter ocorrido',

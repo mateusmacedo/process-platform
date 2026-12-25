@@ -308,6 +308,7 @@ describe('fakeProcessApi', () => {
       states: new Map(),
       takenExits: new Set(),
       issues: [],
+      correlations: [],
     }));
 
     expect(await api.simulateProcess(run)).toMatchObject({

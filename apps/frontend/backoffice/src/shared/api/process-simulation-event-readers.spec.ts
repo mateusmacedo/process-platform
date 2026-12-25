@@ -68,6 +68,52 @@ describe('leitura das mensagens da trilha', () => {
   });
 });
 
+describe('leitura das chaves de correlação da trilha', () => {
+  const type = 'correlation-updated';
+  const filled = {
+    ...ON_STEP,
+    type,
+    messageName: 'pedido',
+    key: 'k-1',
+    origin: 'sent',
+  };
+
+  it('lê a chave preenchida, com o id no lugar do nome que falta', () => {
+    const trail = toTrail([
+      { ...filled, keyName: 'Pedido' },
+      { ...filled, origin: 'received' },
+    ]);
+
+    expect(trail).toEqual([
+      { ...filled, keyName: 'Pedido' },
+      { ...filled, keyName: 'k-1', origin: 'received' },
+    ]);
+  });
+
+  it.each(['step', 'messageName', 'key', 'origin'])(
+    'recusa a resposta com a chave preenchida sem %s',
+    (member) => {
+      expect(toTrail([{ ...filled, [member]: undefined }])).toBeNull();
+    },
+  );
+
+  it.each(['correlation-mismatched', 'correlation-not-evaluated'])(
+    'deixa %s de fora: o problema da etapa que vem junto já diz o motivo',
+    (skipped) => {
+      const problem = {
+        ...ON_STEP,
+        type: 'node-problem',
+        code: 'correlation-mismatch',
+        message: 'A mensagem pedido leva outro valor em: Pedido.',
+      };
+
+      expect(toTrail([{ ...ON_STEP, type: skipped }, problem])).toEqual([
+        problem,
+      ]);
+    },
+  );
+});
+
 describe('leitura das escalações e dos sinais da trilha', () => {
   it('lê cada efeito, com o que o serviço omite preenchido', () => {
     const trail = toTrail([

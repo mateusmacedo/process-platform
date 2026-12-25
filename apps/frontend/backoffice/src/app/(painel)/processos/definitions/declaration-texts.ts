@@ -19,7 +19,7 @@ export const DECLARATION_TEXTS: Readonly<
     empty:
       'Nenhuma mensagem definida. O Enviar mensagem, o Fim ou o Lançar evento envia uma mensagem, que o Receber mensagem, a espera ou a borda de uma atividade recebe.',
     nameHelp:
-      'É pelo nome que a mensagem chega à espera de outra execução do espaço, venha ela de um processo ou de uma integração.',
+      'É pelo nome que a mensagem chega à espera de outra execução do espaço, venha ela de um processo ou de uma integração. Com várias execuções à espera, a chave da aba Correlação diz qual a recebe.',
     structureLabel: 'Dados que a mensagem leva',
     same: 'a mesma mensagem',
   },

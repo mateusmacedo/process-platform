@@ -63,6 +63,7 @@ describe('createProcessApi: simulação', () => {
         takenExits: new Set(['start:out']),
         progress: new Map(),
         issues: [],
+        correlations: [],
       },
     });
   });

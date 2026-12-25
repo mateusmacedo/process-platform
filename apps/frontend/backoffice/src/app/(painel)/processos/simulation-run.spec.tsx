@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { SimulationResult } from '@/shared/api/process-simulation-contract';
+import { CORRELATION_DECLARATIONS } from './model/declarations-test-kit';
 import { DOCUMENT_VERSION, type ProcessDocument } from './model/document';
 import { serializeDocument } from './model/draft';
 import { block, link } from './model/test-graph';
@@ -276,5 +277,101 @@ describe('SimulationRun: mensagens esperadas', () => {
     expect(
       (screen.getByLabelText('Nome da mensagem') as HTMLInputElement).value,
     ).toBe('pedido');
+  });
+});
+
+describe('SimulationRun: chaves de correlação', () => {
+  function renderKeys(result: SimulationResult) {
+    render(
+      <SimulationRun
+        documentText={serializeDocument(document)}
+        declarations={CORRELATION_DECLARATIONS}
+        result={result}
+        busy={false}
+        onAct={vi.fn()}
+      />,
+    );
+    return screen.getByRole('region', { name: 'Chaves de correlação' });
+  }
+
+  const correlation = {
+    key: 'k-pedido',
+    step: null,
+    values: { 'p-valor': 1500 },
+    failed: [],
+  };
+
+  it('mostra a chave que nenhuma mensagem preencheu ainda', () => {
+    const keys = renderKeys(REVIEW_OPENED);
+
+    expect(within(keys).getByText('Pedido')).toBeTruthy();
+    expect(within(keys).getByText(/Ainda sem valor/)).toBeTruthy();
+  });
+
+  it('mostra o valor da chave e a linha da mensagem que a preencheu', () => {
+    const keys = renderKeys({
+      ...REVIEW_OPENED,
+      trail: [
+        ...REVIEW_OPENED.trail,
+        {
+          type: 'correlation-updated',
+          step: 'review',
+          name: 'Revisar',
+          messageName: 'pedido.recebido',
+          key: 'k-pedido',
+          keyName: 'Pedido',
+          origin: 'received',
+        },
+      ],
+      correlations: [correlation],
+    });
+
+    expect(within(keys).getByText('Valor do pedido')).toBeTruthy();
+    expect(within(keys).getByText('1500')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Revisar: a mensagem pedido.recebido recebida preencheu a chave de correlação Pedido.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('diz a chave que ficou sem valor', () => {
+    const keys = renderKeys({
+      ...REVIEW_OPENED,
+      correlations: [
+        { ...correlation, values: {}, failed: ['Valor do pedido'] },
+      ],
+    });
+
+    expect(
+      within(keys).getByText(
+        'Sem valor: não foi possível calcular Valor do pedido. Na execução, só a mensagem endereçada à etapa chega.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('diz a etapa que chamou o processo dono da chave', () => {
+    const keys = renderKeys({
+      ...REVIEW_OPENED,
+      correlations: [
+        { ...correlation, step: 'review' },
+        { ...correlation, step: 'sumiu' },
+      ],
+    });
+
+    expect(
+      within(keys).getByText(', do processo chamado em Revisar'),
+    ).toBeTruthy();
+    expect(
+      within(keys).getByText(', do processo chamado em Etapa sem nome'),
+    ).toBeTruthy();
+  });
+
+  it('sem chave declarada nem preenchida, não há seção', () => {
+    renderRun(REVIEW_OPENED);
+
+    expect(
+      screen.queryByRole('region', { name: 'Chaves de correlação' }),
+    ).toBeNull();
   });
 });

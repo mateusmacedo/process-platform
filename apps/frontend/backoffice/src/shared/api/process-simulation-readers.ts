@@ -17,6 +17,7 @@ import type {
   OpenState,
   OpenStep,
   OpenTimes,
+  SimulationCorrelation,
   SimulationDuration,
   SimulationIssue,
   SimulationResult,
@@ -141,6 +142,22 @@ function toIssue(value: unknown): SimulationIssue | null {
   };
 }
 
+function toCorrelation(value: unknown): SimulationCorrelation | null {
+  if (!isRecord(value) || !isFilledText(value.key)) {
+    return null;
+  }
+  const failed = listOf(value.failed ?? [], textOrNull);
+  if (failed === null) {
+    return null;
+  }
+  return {
+    key: value.key,
+    step: textOrNull(value.step),
+    values: recordOrEmpty(value.values),
+    failed,
+  };
+}
+
 function toStates(value: unknown): ReadonlyMap<string, StepState> {
   const states = new Map<string, StepState>();
   for (const [step, state] of Object.entries(recordOrEmpty(value))) {
@@ -162,13 +179,15 @@ export function toSimulationResult(value: unknown): SimulationResult | null {
   const open = listOf(value.open ?? [], toOpenStep);
   const taken = listOf(value.takenExits ?? [], textOrNull);
   const issues = listOf(value.issues ?? [], toIssue);
+  const correlations = listOf(value.correlations ?? [], toCorrelation);
   if (
     status === undefined ||
     !isCount(value.applied) ||
     trail === null ||
     open === null ||
     taken === null ||
-    issues === null
+    issues === null ||
+    correlations === null
   ) {
     return null;
   }
@@ -182,5 +201,6 @@ export function toSimulationResult(value: unknown): SimulationResult | null {
     takenExits: new Set(taken),
     progress: toProgress(value.progress),
     issues,
+    correlations,
   };
 }
