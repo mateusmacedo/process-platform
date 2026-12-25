@@ -32,6 +32,7 @@ final class DocumentWriter {
   static final JsonNodeFactory JSON = JsonNodeFactory.instance;
   private static final int LANE_WIDTH = 256;
   private static final String LABEL = "label";
+  private static final String DECLARATIONS = "declarations";
 
   private DocumentWriter() {
   }
@@ -53,10 +54,10 @@ final class DocumentWriter {
   private static void writeDeclarations(Declarations declarations,
       ObjectNode document) {
     if (declarations.isEmpty()) {
-      document.remove("declarations");
+      document.remove(DECLARATIONS);
     } else {
-      document.set("declarations", DeclarationWriter.write(declarations,
-          document.get("declarations")));
+      document.set(DECLARATIONS, DeclarationWriter.write(declarations,
+          document.get(DECLARATIONS)));
     }
   }
 

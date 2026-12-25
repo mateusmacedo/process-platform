@@ -39,26 +39,43 @@ final class DeclarationReader {
   private static final String ENUM = "enum";
   private static final String STRING = "string";
   private static final String DATE = "date";
-  private static final Set<String> MEMBERS = Set.of("typeLanguage",
-      "itemDefinitions", "errors", "eventDefinitions", "escalations",
-      "signals");
+  private static final String TYPE_LANGUAGE_MEMBER = "typeLanguage";
+  private static final String ITEM_DEFINITIONS = "itemDefinitions";
+  private static final String ERRORS = "errors";
+  private static final String EVENT_DEFINITIONS = "eventDefinitions";
+  private static final String ESCALATIONS = "escalations";
+  private static final String SIGNALS = "signals";
+  private static final String COLLECTION = "collection";
+  private static final String STRUCTURE = "structure";
+  private static final String STRUCTURE_REF = "structureRef";
+  private static final String ERROR_CODE = "errorCode";
+  private static final String ERROR_REF = "errorRef";
+  private static final String ESCALATION_CODE = "escalationCode";
+  private static final String ESCALATION_REF = "escalationRef";
+  private static final String SIGNAL_REF = "signalRef";
+  private static final String SCHEMA = "$schema";
+  private static final String ADDITIONAL_PROPERTIES = "additionalProperties";
+  private static final String TITLE = "title";
+  private static final String TEXT_FORMAT = "textFormat";
+  private static final Set<String> MEMBERS = Set.of(TYPE_LANGUAGE_MEMBER,
+      ITEM_DEFINITIONS, ERRORS, EVENT_DEFINITIONS, ESCALATIONS, SIGNALS);
   private static final Set<String> ITEM_MEMBERS = Set.of(ID, "kind",
-      "collection", "structure", DOCUMENTATION, EXTENSIONS);
-  private static final Set<String> ERROR_MEMBERS = Set.of(ID, NAME,
-      "errorCode", "structureRef", DOCUMENTATION, EXTENSIONS);
+      COLLECTION, STRUCTURE, DOCUMENTATION, EXTENSIONS);
+  private static final Set<String> ERROR_MEMBERS = Set.of(ID, NAME, ERROR_CODE,
+      STRUCTURE_REF, DOCUMENTATION, EXTENSIONS);
   private static final Set<String> ERROR_DEFINITION_MEMBERS = Set.of(ID, TYPE,
-      "errorRef", DOCUMENTATION, EXTENSIONS);
+      ERROR_REF, DOCUMENTATION, EXTENSIONS);
   private static final Set<String> ESCALATION_MEMBERS = Set.of(ID, NAME,
-      "escalationCode", "structureRef", DOCUMENTATION, EXTENSIONS);
+      ESCALATION_CODE, STRUCTURE_REF, DOCUMENTATION, EXTENSIONS);
   private static final Set<String> ESCALATION_DEFINITION_MEMBERS = Set.of(ID,
-      TYPE, "escalationRef", DOCUMENTATION, EXTENSIONS);
+      TYPE, ESCALATION_REF, DOCUMENTATION, EXTENSIONS);
   private static final Set<String> SIGNAL_MEMBERS = Set.of(ID, NAME,
-      "structureRef", DOCUMENTATION, EXTENSIONS);
+      STRUCTURE_REF, DOCUMENTATION, EXTENSIONS);
   private static final Set<String> SIGNAL_DEFINITION_MEMBERS = Set.of(ID, TYPE,
-      "signalRef", DOCUMENTATION, EXTENSIONS);
-  private static final Set<String> SCHEMA_MEMBERS = Set.of("$schema", TYPE,
-      PROPERTIES, REQUIRED, "additionalProperties");
-  private static final Set<String> PROPERTY_MEMBERS = Set.of(TYPE, "title",
+      SIGNAL_REF, DOCUMENTATION, EXTENSIONS);
+  private static final Set<String> SCHEMA_MEMBERS = Set.of(SCHEMA, TYPE,
+      PROPERTIES, REQUIRED, ADDITIONAL_PROPERTIES);
+  private static final Set<String> PROPERTY_MEMBERS = Set.of(TYPE, TITLE,
       FORMAT, ENUM, "default");
 
   private DeclarationReader() {
@@ -70,17 +87,17 @@ final class DeclarationReader {
       return Declarations.empty();
     }
     JsonNode declarations = closed(json, path, MEMBERS);
-    requireTypeLanguage(declarations.get("typeLanguage"),
-        path.member("typeLanguage"));
+    requireTypeLanguage(declarations.get(TYPE_LANGUAGE_MEMBER),
+        path.member(TYPE_LANGUAGE_MEMBER));
     return new Declarations(
-        items(declarations.get("itemDefinitions"),
-            path.member("itemDefinitions")),
-        errors(declarations.get("errors"), path.member("errors")),
-        eventDefinitions(declarations.get("eventDefinitions"),
-            path.member("eventDefinitions")),
-        escalations(declarations.get("escalations"),
-            path.member("escalations")),
-        signals(declarations.get("signals"), path.member("signals")));
+        items(declarations.get(ITEM_DEFINITIONS),
+            path.member(ITEM_DEFINITIONS)),
+        errors(declarations.get(ERRORS), path.member(ERRORS)),
+        eventDefinitions(declarations.get(EVENT_DEFINITIONS),
+            path.member(EVENT_DEFINITIONS)),
+        escalations(declarations.get(ESCALATIONS),
+            path.member(ESCALATIONS)),
+        signals(declarations.get(SIGNALS), path.member(SIGNALS)));
   }
 
   /** A lista de definições de evento; ausente vale vazia. */
@@ -116,7 +133,7 @@ final class DeclarationReader {
     JsonNode definition = closed(json, path, ERROR_DEFINITION_MEMBERS);
     return new EventDefinition.ErrorDefinition(
         path.member(ID).text(definition.get(ID)),
-        path.member("errorRef").optionalText(definition.get("errorRef")),
+        path.member(ERROR_REF).optionalText(definition.get(ERROR_REF)),
         documentation(definition.get(DOCUMENTATION),
             path.member(DOCUMENTATION)),
         extensions(definition.get(EXTENSIONS), path.member(EXTENSIONS)));
@@ -127,8 +144,8 @@ final class DeclarationReader {
     JsonNode definition = closed(json, path, ESCALATION_DEFINITION_MEMBERS);
     return new EventDefinition.EscalationDefinition(
         path.member(ID).text(definition.get(ID)),
-        path.member("escalationRef")
-            .optionalText(definition.get("escalationRef")),
+        path.member(ESCALATION_REF)
+            .optionalText(definition.get(ESCALATION_REF)),
         documentation(definition.get(DOCUMENTATION),
             path.member(DOCUMENTATION)),
         extensions(definition.get(EXTENSIONS), path.member(EXTENSIONS)));
@@ -139,7 +156,7 @@ final class DeclarationReader {
     JsonNode definition = closed(json, path, SIGNAL_DEFINITION_MEMBERS);
     return new EventDefinition.SignalDefinition(
         path.member(ID).text(definition.get(ID)),
-        path.member("signalRef").optionalText(definition.get("signalRef")),
+        path.member(SIGNAL_REF).optionalText(definition.get(SIGNAL_REF)),
         documentation(definition.get(DOCUMENTATION),
             path.member(DOCUMENTATION)),
         extensions(definition.get(EXTENSIONS), path.member(EXTENSIONS)));
@@ -167,12 +184,12 @@ final class DeclarationReader {
 
   private static ItemDeclaration item(JsonNode json, DocumentPath path) {
     JsonNode item = closed(json, path, ITEM_MEMBERS);
-    JsonNode collection = item.get("collection");
+    JsonNode collection = item.get(COLLECTION);
     boolean many = !DocumentPath.isAbsent(collection)
-        && path.member("collection").bool(collection);
+        && path.member(COLLECTION).bool(collection);
     return new ItemDeclaration(path.member(ID).text(item.get(ID)),
         kind(item.get("kind"), path.member("kind")), many,
-        structure(item.get("structure"), path.member("structure")),
+        structure(item.get(STRUCTURE), path.member(STRUCTURE)),
         documentation(item.get(DOCUMENTATION), path.member(DOCUMENTATION)),
         extensions(item.get(EXTENSIONS), path.member(EXTENSIONS)));
   }
@@ -214,12 +231,12 @@ final class DeclarationReader {
     if (!"object".equals(path.member(TYPE).text(schema.get(TYPE)))) {
       throw path.member(TYPE).refusal();
     }
-    requireTypeLanguage(schema.get("$schema"), path.member("$schema"));
-    JsonNode additional = schema.get("additionalProperties");
+    requireTypeLanguage(schema.get(SCHEMA), path.member(SCHEMA));
+    JsonNode additional = schema.get(ADDITIONAL_PROPERTIES);
     boolean open = !DocumentPath.isAbsent(additional)
-        && path.member("additionalProperties").bool(additional);
+        && path.member(ADDITIONAL_PROPERTIES).bool(additional);
     if (open) {
-      throw path.member("additionalProperties").refusal();
+      throw path.member(ADDITIONAL_PROPERTIES).refusal();
     }
   }
 
@@ -233,8 +250,8 @@ final class DeclarationReader {
     if (name.isBlank() || listed && options.isEmpty()) {
       throw path.refusal();
     }
-    String title = path.member("title")
-        .optionalText(property.get("title"));
+    String title = path.member(TITLE)
+        .optionalText(property.get(TITLE));
     return new ActivityField(name, title == null ? "" : title,
         propertyType(type, format, listed, path), required, options);
   }
@@ -279,8 +296,8 @@ final class DeclarationReader {
     JsonNode error = closed(json, path, ERROR_MEMBERS);
     return new ErrorDeclaration(path.member(ID).text(error.get(ID)),
         path.member(NAME).text(error.get(NAME)),
-        path.member("errorCode").optionalText(error.get("errorCode")),
-        path.member("structureRef").optionalText(error.get("structureRef")),
+        path.member(ERROR_CODE).optionalText(error.get(ERROR_CODE)),
+        path.member(STRUCTURE_REF).optionalText(error.get(STRUCTURE_REF)),
         documentation(error.get(DOCUMENTATION), path.member(DOCUMENTATION)),
         extensions(error.get(EXTENSIONS), path.member(EXTENSIONS)));
   }
@@ -302,7 +319,7 @@ final class DeclarationReader {
     JsonNode signal = closed(json, path, SIGNAL_MEMBERS);
     return new SignalDeclaration(path.member(ID).text(signal.get(ID)),
         path.member(NAME).text(signal.get(NAME)),
-        path.member("structureRef").optionalText(signal.get("structureRef")),
+        path.member(STRUCTURE_REF).optionalText(signal.get(STRUCTURE_REF)),
         documentation(signal.get(DOCUMENTATION), path.member(DOCUMENTATION)),
         extensions(signal.get(EXTENSIONS), path.member(EXTENSIONS)));
   }
@@ -326,10 +343,10 @@ final class DeclarationReader {
     return new EscalationDeclaration(
         path.member(ID).text(escalation.get(ID)),
         path.member(NAME).text(escalation.get(NAME)),
-        path.member("escalationCode")
-            .optionalText(escalation.get("escalationCode")),
-        path.member("structureRef")
-            .optionalText(escalation.get("structureRef")),
+        path.member(ESCALATION_CODE)
+            .optionalText(escalation.get(ESCALATION_CODE)),
+        path.member(STRUCTURE_REF)
+            .optionalText(escalation.get(STRUCTURE_REF)),
         documentation(escalation.get(DOCUMENTATION),
             path.member(DOCUMENTATION)),
         extensions(escalation.get(EXTENSIONS), path.member(EXTENSIONS)));
@@ -345,10 +362,10 @@ final class DeclarationReader {
     for (int index = 0; index < items.size(); index++) {
       DocumentPath at = path.item(index);
       JsonNode entry = closed(items.get(index), at,
-          Set.of("text", "textFormat"));
+          Set.of("text", TEXT_FORMAT));
       documented.add(new Documentation(
           at.member("text").text(entry.get("text")),
-          at.member("textFormat").optionalText(entry.get("textFormat"))));
+          at.member(TEXT_FORMAT).optionalText(entry.get(TEXT_FORMAT))));
     }
     return documented;
   }

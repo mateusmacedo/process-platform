@@ -30,6 +30,10 @@ final class DeclarationWriter {
   private static final String FORMAT = "format";
   private static final String ENUM = "enum";
   private static final String TITLE = "title";
+  private static final String ESCALATIONS = "escalations";
+  private static final String SIGNALS = "signals";
+  private static final String STRUCTURE = "structure";
+  private static final String STRUCTURE_REF = "structureRef";
 
   private DeclarationWriter() {
   }
@@ -67,11 +71,11 @@ final class DeclarationWriter {
   private static void writeEscalations(ObjectNode written,
       List<EscalationDeclaration> escalations) {
     Map<String, JsonNode> old = DocumentWriter
-        .byId(written.get("escalations"));
-    if (escalations.isEmpty() && !written.has("escalations")) {
+        .byId(written.get(ESCALATIONS));
+    if (escalations.isEmpty() && !written.has(ESCALATIONS)) {
       return;
     }
-    ArrayNode escalationsWritten = written.putArray("escalations");
+    ArrayNode escalationsWritten = written.putArray(ESCALATIONS);
     for (EscalationDeclaration escalation : escalations) {
       escalationsWritten
           .add(escalation(escalation, old.get(escalation.id())));
@@ -84,11 +88,11 @@ final class DeclarationWriter {
    */
   private static void writeSignals(ObjectNode written,
       List<SignalDeclaration> signals) {
-    Map<String, JsonNode> old = DocumentWriter.byId(written.get("signals"));
-    if (signals.isEmpty() && !written.has("signals")) {
+    Map<String, JsonNode> old = DocumentWriter.byId(written.get(SIGNALS));
+    if (signals.isEmpty() && !written.has(SIGNALS)) {
       return;
     }
-    ArrayNode signalsWritten = written.putArray("signals");
+    ArrayNode signalsWritten = written.putArray(SIGNALS);
     for (SignalDeclaration signal : signals) {
       signalsWritten.add(signal(signal, old.get(signal.id())));
     }
@@ -117,10 +121,10 @@ final class DeclarationWriter {
     written.put("kind", item.kind().value());
     written.put("collection", item.collection());
     if (item.structure() == null) {
-      written.remove("structure");
+      written.remove(STRUCTURE);
     } else {
-      written.set("structure",
-          structure(item.structure(), written.get("structure")));
+      written.set(STRUCTURE,
+          structure(item.structure(), written.get(STRUCTURE)));
     }
     baseElement(written, item);
     return written;
@@ -175,7 +179,7 @@ final class DeclarationWriter {
     written.put("id", error.id());
     written.put("name", error.name());
     DocumentWriter.putOrRemove(written, "errorCode", error.errorCode());
-    DocumentWriter.putOrRemove(written, "structureRef", error.structureRef());
+    DocumentWriter.putOrRemove(written, STRUCTURE_REF, error.structureRef());
     baseElement(written, error);
     return written;
   }
@@ -185,7 +189,7 @@ final class DeclarationWriter {
     ObjectNode written = DocumentWriter.copyOf(source);
     written.put("id", signal.id());
     written.put("name", signal.name());
-    DocumentWriter.putOrRemove(written, "structureRef", signal.structureRef());
+    DocumentWriter.putOrRemove(written, STRUCTURE_REF, signal.structureRef());
     baseElement(written, signal);
     return written;
   }
@@ -197,7 +201,7 @@ final class DeclarationWriter {
     written.put("name", escalation.name());
     DocumentWriter.putOrRemove(written, "escalationCode",
         escalation.escalationCode());
-    DocumentWriter.putOrRemove(written, "structureRef",
+    DocumentWriter.putOrRemove(written, STRUCTURE_REF,
         escalation.structureRef());
     baseElement(written, escalation);
     return written;

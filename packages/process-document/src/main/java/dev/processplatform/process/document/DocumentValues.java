@@ -32,6 +32,7 @@ final class DocumentValues {
   private static final String FIELDS = "fields";
   private static final String CHECK_KEY = "check";
   private static final String FILE = "file";
+  private static final String DEFINITION_ID = "definitionId";
 
   private DocumentValues() {
   }
@@ -198,7 +199,7 @@ final class DocumentValues {
       DocumentPath at = path.item(index);
       JsonNode input = at.object(items.get(index));
       inputs.add(new EventInput(
-          at.member("definitionId").text(input.get("definitionId")),
+          at.member(DEFINITION_ID).text(input.get(DEFINITION_ID)),
           mappings(input.get("mappings"), at.member("mappings"))));
     }
     return inputs;
@@ -212,7 +213,7 @@ final class DocumentValues {
       DocumentPath at = path.item(index);
       JsonNode output = at.object(items.get(index));
       outputs.add(new EventOutput(
-          at.member("definitionId").text(output.get("definitionId")),
+          at.member(DEFINITION_ID).text(output.get(DEFINITION_ID)),
           at.member("key").text(output.get("key"))));
     }
     return outputs;
@@ -232,7 +233,7 @@ final class DocumentValues {
   private static CalledProcess called(JsonNode json, DocumentPath path) {
     JsonNode called = path.object(json);
     return new CalledProcess(
-        path.member("definitionId").text(called.get("definitionId")),
+        path.member(DEFINITION_ID).text(called.get(DEFINITION_ID)),
         path.member("name").text(called.get("name")),
         path.member("version").integer(called.get("version")));
   }
