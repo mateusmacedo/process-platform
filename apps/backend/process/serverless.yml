@@ -194,6 +194,21 @@ functions:
       - httpApi:
           path: /v1/workspaces/{workspaceId}/connections/{connectionId}
           method: delete
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/partners
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/partners
+          method: post
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/partners/{partnerId}
+          method: get
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/partners/{partnerId}
+          method: patch
+      - httpApi:
+          path: /v1/workspaces/{workspaceId}/partners/{partnerId}
+          method: delete
 
 # WHY: quem consome a API (o BFF do painel) lê o endereço dela do SSM, o
 # contrato entre as camadas (ADR 0004); o id serve a quem monta o endereço por

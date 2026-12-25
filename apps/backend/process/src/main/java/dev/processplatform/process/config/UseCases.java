@@ -8,8 +8,10 @@ import dev.processplatform.process.adapters.out.persistence.TableName;
 import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.core.application.service.ArchiveProcess;
 import dev.processplatform.process.core.application.service.ChangeConnection;
+import dev.processplatform.process.core.application.service.ChangePartner;
 import dev.processplatform.process.core.application.service.CompareRevisions;
 import dev.processplatform.process.core.application.service.CreateConnection;
+import dev.processplatform.process.core.application.service.CreatePartner;
 import dev.processplatform.process.core.application.service.CreateProcess;
 import dev.processplatform.process.core.application.service.DeactivateVersion;
 import dev.processplatform.process.core.application.service.DuplicateProcess;
@@ -18,6 +20,7 @@ import dev.processplatform.process.core.application.service.GraphCheck;
 import dev.processplatform.process.core.application.service.ListActivityTypes;
 import dev.processplatform.process.core.application.service.ListConnections;
 import dev.processplatform.process.core.application.service.ListNodeTypes;
+import dev.processplatform.process.core.application.service.ListPartners;
 import dev.processplatform.process.core.application.service.ListProcesses;
 import dev.processplatform.process.core.application.service.ListRevisions;
 import dev.processplatform.process.core.application.service.ListVersions;
@@ -25,16 +28,19 @@ import dev.processplatform.process.core.application.service.PublishVersion;
 import dev.processplatform.process.core.application.service.ReadDraft;
 import dev.processplatform.process.core.application.service.ReadVersion;
 import dev.processplatform.process.core.application.service.RemoveConnection;
+import dev.processplatform.process.core.application.service.RemovePartner;
 import dev.processplatform.process.core.application.service.RestoreProcess;
 import dev.processplatform.process.core.application.service.SaveDraft;
 import dev.processplatform.process.core.application.service.SimulateProcess;
 import dev.processplatform.process.core.application.service.ValidateProcess;
 import dev.processplatform.process.core.application.service.ViewConnection;
+import dev.processplatform.process.core.application.service.ViewPartner;
 import dev.processplatform.process.core.application.service.ViewProcess;
 import dev.processplatform.process.core.domain.model.ConnectionId;
 import dev.processplatform.process.core.domain.model.DestinationPolicy;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
 import dev.processplatform.process.core.domain.model.GraphValidator;
+import dev.processplatform.process.core.domain.model.PartnerId;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.Simulation;
 import dev.processplatform.process.core.domain.model.VersionConnections;
@@ -44,6 +50,7 @@ import dev.processplatform.process.core.domain.port.out.Connections;
 import dev.processplatform.process.core.domain.port.out.Definitions;
 import dev.processplatform.process.core.domain.port.out.DraftDocuments;
 import dev.processplatform.process.core.domain.port.out.Grants;
+import dev.processplatform.process.core.domain.port.out.Partners;
 import dev.processplatform.process.core.domain.port.out.Receipts;
 import dev.processplatform.process.core.domain.port.out.Versions;
 import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
@@ -288,5 +295,36 @@ public class UseCases {
   RemoveConnection removeConnection(Grants grants, Connections connections,
       ConnectionSecrets secrets) {
     return new RemoveConnection(grants, connections, secrets);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ListPartners listPartners(Grants grants, Partners partners) {
+    return new ListPartners(grants, partners);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ViewPartner viewPartner(Grants grants, Partners partners) {
+    return new ViewPartner(grants, partners);
+  }
+
+  @Produces
+  @ApplicationScoped
+  CreatePartner createPartner(Grants grants, Partners partners, Clock clock) {
+    return new CreatePartner(grants, partners, clock,
+        () -> new PartnerId(Ids.newId()));
+  }
+
+  @Produces
+  @ApplicationScoped
+  ChangePartner changePartner(Grants grants, Partners partners, Clock clock) {
+    return new ChangePartner(grants, partners, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RemovePartner removePartner(Grants grants, Partners partners) {
+    return new RemovePartner(grants, partners);
   }
 }

@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInfo;
 
+import dev.processplatform.process.adapters.out.persistence.InMemoryPartners;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.security.TestSecurity;
 import io.quarkus.test.security.oidc.Claim;
@@ -27,9 +28,10 @@ import io.quarkus.test.security.oidc.OidcSecurity;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.smallrye.mutiny.Uni;
+import jakarta.inject.Inject;
 
 /**
- * Cada resposta de sucesso (22 com corpo, 2 de 204) e uma amostra por status
+ * Cada resposta de sucesso (26 com corpo, 3 de 204) e uma amostra por status
  * de erro, conferidas contra o contrato versionado fechado em memória
  * ({@link OpenApiContract}). O {@link Covers} diz a operação de cada teste de
  * sucesso, e o {@code OpenApiContractTest} confere que nenhuma ficou de fora.
@@ -52,6 +54,9 @@ class OpenApiResponsesTest extends ResourceTestBase {
 
   private static OpenApiContract contract;
 
+  @Inject
+  InMemoryPartners partners;
+
   private String operation;
 
   @BeforeAll
@@ -66,6 +71,7 @@ class OpenApiResponsesTest extends ResourceTestBase {
     List<String> managing = new ArrayList<>(ALL);
     managing.add("workspace:manage");
     grant(managing);
+    partners.clear();
   }
 
   private static String process(String id) {
@@ -177,6 +183,50 @@ class OpenApiResponsesTest extends ResourceTestBase {
         .createdId(ConnectionsResourceTest.http("Pedidos"));
 
     succeeds(ConnectionsResourceTest.delete(id));
+  }
+
+  @Test
+  @Covers("POST /v1/workspaces/{workspaceId}/partners")
+  void answersTheCreatedPartnerAsTheContractDeclares() throws IOException {
+    succeeds(PartnersResourceTest
+        .post(PartnersResourceTest.complete("entity", "Acme")));
+  }
+
+  @Test
+  @Covers("GET /v1/workspaces/{workspaceId}/partners")
+  void answersThePartnersAsTheContractDeclares() throws IOException {
+    PartnersResourceTest
+        .createdId(PartnersResourceTest.complete("role", "Banco"));
+
+    succeeds(given().get(PartnersResourceTest.PARTNERS));
+  }
+
+  @Test
+  @Covers("GET /v1/workspaces/{workspaceId}/partners/{partnerId}")
+  void answersThePartnerAsTheContractDeclares() throws IOException {
+    String id = PartnersResourceTest
+        .createdId(PartnersResourceTest.partner("role", "Banco"));
+
+    succeeds(given().get(PartnersResourceTest.PARTNERS + "/" + id));
+  }
+
+  @Test
+  @Covers("PATCH /v1/workspaces/{workspaceId}/partners/{partnerId}")
+  void answersTheChangedPartnerAsTheContractDeclares() throws IOException {
+    String id = PartnersResourceTest
+        .createdId(PartnersResourceTest.partner("entity", "Acme"));
+
+    succeeds(PartnersResourceTest.patch(id, 1,
+        Map.of("name", "Acme Papéis", "description", "Imprime")));
+  }
+
+  @Test
+  @Covers("DELETE /v1/workspaces/{workspaceId}/partners/{partnerId}")
+  void answersTheRemovedPartnerWithoutABody() throws IOException {
+    String id = PartnersResourceTest
+        .createdId(PartnersResourceTest.partner("entity", "Acme"));
+
+    succeeds(PartnersResourceTest.delete(id, 1));
   }
 
   @Test

@@ -3,9 +3,9 @@ openapi: 3.1.0
 components:
   headers:
     ETag:
-      description: "A revisão do recurso, entre aspas (como \"3\" na definição ou\
-        \ na conexão, ou o id da revisão no rascunho), que volta no If-Match do pró\
-        ximo comando."
+      description: "A revisão do recurso, entre aspas (como \"3\" na definição, na\
+        \ conexão ou no parceiro, ou o id da revisão no rascunho), que volta no If-Match\
+        \ do próximo comando."
       schema:
         type: string
     Location:
@@ -79,6 +79,26 @@ components:
           - string
           - "null"
           writeOnly: true
+    ChangePartnerRequest:
+      type: object
+      properties:
+        type:
+          type:
+          - string
+          - "null"
+        name:
+          type:
+          - string
+          - "null"
+        description:
+          type:
+          - string
+          - "null"
+        extensionElements:
+          type:
+          - object
+          - "null"
+          additionalProperties: {}
     ChangeProcessRequest:
       type: object
       properties:
@@ -193,6 +213,22 @@ components:
           - string
           - "null"
           writeOnly: true
+    CreatePartnerRequest:
+      type: object
+      properties:
+        type:
+          type: string
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - "null"
+        extensionElements:
+          type:
+          - object
+          - "null"
+          additionalProperties: {}
     CreateProcessRequest:
       type: object
       properties:
@@ -827,6 +863,38 @@ components:
           type: string
         label:
           type: string
+    PartnerResponse:
+      type: object
+      properties:
+        partnerId:
+          type: string
+        workspaceId:
+          type: string
+        type:
+          type: string
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - "null"
+        extensionElements:
+          type: object
+          additionalProperties: {}
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+        revision:
+          type: integer
+          format: int64
+    PartnersResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerResponse"
     PathEnded:
       required:
       - type
@@ -1734,6 +1802,312 @@ paths:
       summary: List
       tags:
       - Node Types Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/partners:
+    get:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: type
+        in: query
+        schema:
+          type: string
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou campo do parceiro"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Os parceiros do workspace, por tipo e nome, ou só os do tipo\
+            \ pedido (entity ou role)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnersResponse"
+        "401":
+          description: Not Authorized
+      summary: List
+      tags:
+      - Partners Resource
+      security:
+      - SecurityScheme: []
+    post:
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePartnerRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou campo do parceiro"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "201":
+          description: Parceiro criado
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerResponse"
+        "409":
+          description: Outro parceiro do mesmo tipo já tem o nome no workspace (conflict)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Create
+      tags:
+      - Partners Resource
+      security:
+      - SecurityScheme: []
+  /v1/workspaces/{workspaceId}/partners/{partnerId}:
+    get:
+      parameters:
+      - name: partnerId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou campo do parceiro"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "O parceiro, com a revisão no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerResponse"
+        "404":
+          description: O parceiro não existe no workspace (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: View
+      tags:
+      - Partners Resource
+      security:
+      - SecurityScheme: []
+    delete:
+      parameters:
+      - name: partnerId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou campo do parceiro"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "204":
+          description: Parceiro removido
+        "404":
+          description: O parceiro não existe no workspace (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O parceiro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Remove
+      tags:
+      - Partners Resource
+      security:
+      - SecurityScheme: []
+    patch:
+      parameters:
+      - name: partnerId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: \S
+      - name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePartnerRequest"
+        required: true
+      responses:
+        "400":
+          description: "Entrada inválida: corpo, parâmetro ou campo do parceiro"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: Sem permissão no workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Erro interno
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "200":
+          description: "Parceiro alterado, com a revisão nova no ETag"
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerResponse"
+        "404":
+          description: O parceiro não existe no workspace (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Outro parceiro do mesmo tipo já tem o nome no workspace (conflict)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "412":
+          description: O parceiro mudou desde a leitura do If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "428":
+          description: Falta o If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Not Authorized
+      summary: Change
+      tags:
+      - Partners Resource
       security:
       - SecurityScheme: []
   /v1/workspaces/{workspaceId}/processes:

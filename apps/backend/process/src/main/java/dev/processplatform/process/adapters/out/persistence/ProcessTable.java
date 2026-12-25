@@ -8,6 +8,8 @@ import java.util.function.Function;
 import dev.processplatform.process.core.domain.model.ConnectionId;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
 import dev.processplatform.process.core.domain.model.IdempotencyKey;
+import dev.processplatform.process.core.domain.model.PartnerId;
+import dev.processplatform.process.core.domain.model.PartnerType;
 import dev.processplatform.process.core.domain.model.PersonId;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
@@ -28,7 +30,9 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * definições do workspace por nome, uma partição para as ativas e outra para
  * as arquivadas, o que dá página exata sem filtro. A conexão e o índice de uso
  * dela dividem a partição {@code WS#<ws>#CONNECTION#<id>}, e o {@code gsi1}
- * também lista as conexões do workspace por nome (ADR 0044).
+ * também lista as conexões do workspace por nome (ADR 0044). O parceiro fica
+ * na partição {@code WS#<ws>#PARTNER#<id>}, a reserva do nome dele é por tipo,
+ * e o {@code gsi1} lista os parceiros do workspace por tipo e nome.
  */
 final class ProcessTable {
 
@@ -39,6 +43,7 @@ final class ProcessTable {
   static final String REVISION_PREFIX = "REVISION#";
   static final String VERSION_PREFIX = "VERSION#";
   static final String CONNECTION_SORT_KEY = "CONNECTION";
+  static final String PARTNER_SORT_KEY = "PARTNER";
   private static final String USAGE_PREFIX = "USAGE#";
   private static final String PUBLISHED_PREFIX = "PUBLISHED#";
   private static final String CONDITION_FAILED = "ConditionalCheckFailed";
@@ -107,6 +112,35 @@ final class ProcessTable {
   static Map<String, AttributeValue> connectionKey(WorkspaceId workspace,
       ConnectionId id) {
     return keyOf(connection(workspace, id), CONNECTION_SORT_KEY);
+  }
+
+  static String partner(WorkspaceId workspace, PartnerId id) {
+    return "WS#" + workspace.value() + "#PARTNER#" + id.value();
+  }
+
+  static String partnerName(WorkspaceId workspace, PartnerType type,
+      String nameKey) {
+    return "WS#" + workspace.value() + "#PARTNERNAME#" + type.value() + "#"
+        + nameKey;
+  }
+
+  static String partnerListing(WorkspaceId workspace) {
+    return "WS#" + workspace.value() + "#PARTNERS";
+  }
+
+  /** O começo da ordenação dos parceiros de um tipo, que a lista filtra. */
+  static String partnersOf(PartnerType type) {
+    return "TYPE#" + type.value() + "#";
+  }
+
+  static String partnerByName(PartnerType type, String nameKey,
+      PartnerId id) {
+    return partnersOf(type) + "NAME#" + nameKey + "#" + id.value();
+  }
+
+  static Map<String, AttributeValue> partnerKey(WorkspaceId workspace,
+      PartnerId id) {
+    return keyOf(partner(workspace, id), PARTNER_SORT_KEY);
   }
 
   static String receipt(WorkspaceId workspace, PersonId actor,
