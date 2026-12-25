@@ -2163,6 +2163,23 @@ Origem: [retorno-184-painel.md](./13-levantamento/retornos/retorno-184-painel.md
 - **Números:** catálogo de nós 10 e semântica 5 nesta parte; a sessão friday fica no catálogo 9 e na semântica 4 (combinado às 17:58).
 - **Fonte:** `13-levantamento/pedidos/borda-nucleo.md`; `EventRules.java`, linhas 157 a 190; `NodeTypes.java`, linha 316.
 
+#### Gateway baseado em eventos e dados na chamada (25/12 18:20 a 18:35)
+
+Desenho das duas partes que ainda não tinham um, no escopo reduzido: [`13-partes/07-e-12-gateway-de-eventos-e-chamada.md`](./13-partes/07-e-12-gateway-de-eventos-e-chamada.md). Ele traz as opções de cada ponto com o que cada uma ganha e perde (G01 a G08 e C01 a C05). As que mais pesam:
+
+- **Como representar a corrida entre os eventos (G03).** Opções: uma ficha em cada destino, e a saída de uma retira as outras; uma ficha parada no gateway, que escuta por todos; a primeira com um identificador gravado no estado. Escolhida: a primeira. Por quê: cada destino é uma etapa aberta comum, e mensagem, sinal, relógio, incidente e retomada funcionam sem mudança. O identificador não é preciso, porque os destinos só têm a entrada que vem do gateway (requisito 12:12-121).
+- **O prazo (G06).** Opções: o Temporizador como destino; o campo de prazo que o "Aguardar evento" já tem. Escolhida: o Temporizador, com recusa do prazo dentro de um destino. Por quê: dois relógios na mesma corrida confundem quem desenha.
+- **Como a entrada chega à execução filha (C01).** Opções: campo novo em `RunInput`; a filha lê a mãe por uma atividade. Escolhida: o campo. Por quê: a mãe já calcula os valores (`RunSettle.awaitChild`) e a filha não os recebe hoje; o campo os deixa no histórico dela, sem leitura nova.
+- **O que o processo chamado declara (C03).** Opções: a declaração de dados de entrada da parte 14; nenhum contrato, com aviso na publicação. Escolhida: a primeira, se a parte 14 já estiver na `main` quando a fatia começar; senão, a segunda. Por quê: uma segunda forma de declarar dados duplicaria a da outra frente.
+- **Onde as duas saem.** Opções: PR próprio; junto dos eventos de fim. Escolhida: junto. Por quê: o PR precisa fechar ao menos cinco issues, e as camadas são as mesmas.
+
+#### PR #247 na `main` e a base do pacote B (25/12 19:05 a 19:12)
+
+- A terceira esteira passou inteira na ponta `4376ef5b` (E2E 9m10s, Checks 26m45s, Análise 36m15s), com o Sonar em A, cobertura de 98,8% no código novo, duplicação de 0,2% e nenhum achado aberto. O PR entrou às 19:05 por rebase (`24d72140`), com a mesma árvore, e fechou #179 a #184.
+- **Critérios de aceite que dependem do Floci.** Opções: segurar as seis issues até a conferência final; fechar com o PR e deixar cada critério do Floci sem marcar, com o motivo escrito. Escolhida: a segunda. Por quê: a conferência no Floci roda uma vez, no fim da entrega, e o PR fecha as issues no merge. São 8 critérios nas seis issues; cada uma tem um comentário com a prova dos marcados e o que falta conferir.
+- **Conflito na refação da base do pacote B.** A divisão de `draft-declarations.ts` por tipo e a correção do Sonar tocavam a mesma linha. Opções: refazer a divisão; manter a divisão e levar a correção ao arquivo novo (`draft-event-definitions.ts`). Escolhida: a segunda. Por quê: a única mudança da `main` naquele arquivo era essa linha, conferida pelo `git diff` da base do commit.
+- **Worktree e branches do trabalho concluído.** A worktree `GH-182` foi para a lixeira, depois de conferir que não tinha alteração local e que os 94 commits estavam na `main`. Branches locais apagadas: `feat/GH-182-bpmn-messages` (`4376ef5b`), `juncao-ponta` (`010a99bc`, mesma árvore de um commit da `main`) e `chore/GH-182-before-main-merge` (`69ed8bca`, a cópia de antes da junção; os 18 arquivos que só ela tinha foram apagados ou renomeados de propósito na `main`, em `ef250b96` e `7a7d8131`).
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
