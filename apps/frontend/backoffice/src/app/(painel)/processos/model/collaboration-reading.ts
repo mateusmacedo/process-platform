@@ -11,15 +11,15 @@ import {
 } from './collaboration';
 import { OWN_PROCESS, withTidyOutline } from './collaboration-edits';
 import type { BaseElement, Declarations } from './declarations';
+import { readDeclarations } from './draft-declarations';
 import {
   isFlag,
   isText,
   optional,
   readBase,
-  readDeclarations,
   readList,
   type Tally,
-} from './draft-declarations';
+} from './draft-members';
 
 const BASE_MEMBERS = ['id', 'documentation', 'extensionElements'] as const;
 const COLLABORATION_MEMBERS: ReadonlySet<string> = new Set([

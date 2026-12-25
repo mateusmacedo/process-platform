@@ -5,7 +5,7 @@ import { type Declarations, EMPTY_DECLARATIONS } from './declarations';
 import { SAMPLE_DECLARATIONS } from './declarations-test-kit';
 import type { ProcessDocument } from './document';
 import { parseDocument, serializeDocument } from './draft';
-import type { Tally } from './draft-declarations';
+import type { Tally } from './draft-members';
 
 function read(collaboration: unknown) {
   const tally: Tally = { count: 0 };
