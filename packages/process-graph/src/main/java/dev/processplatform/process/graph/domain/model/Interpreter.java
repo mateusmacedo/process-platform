@@ -1,6 +1,7 @@
 package dev.processplatform.process.graph.domain.model;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
@@ -51,7 +52,7 @@ public final class Interpreter {
     }
     RunState state = new RunState(RunState.Status.RUNNING, List.of(),
         entry.nextToken(), entry.takenExits(), entry.data(), null, null,
-        entry.passes());
+        entry.passes(), Map.of(), entry.keys());
     RunFlow flow = RunFlow.open(plan, state, expressions);
     flow.reopen(place, entry.activationId());
     return RunSettle.conclude(flow);

@@ -23,8 +23,9 @@ public record Semantics(int number) {
    * WHY: a quarta, porque o fim de erro passou a lançar o erro, o evento de
    * borda passou a capturá-lo, a falha definitiva da atividade passou a ser um
    * erro capturável, a escalação e o sinal passaram a ser lançados e
-   * capturados, e a mensagem declarada passou a ser enviada e recebida; as
-   * versões publicadas antes seguem com a semântica gravada nelas.
+   * capturados, e a mensagem declarada passou a ser enviada e recebida, com as
+   * chaves de correlação; as versões publicadas antes seguem com a semântica
+   * gravada nelas.
    */
   public static final Semantics CURRENT = new Semantics(FOURTH_NUMBER);
 
@@ -98,6 +99,15 @@ public record Semantics(int number) {
    * recebimento e pela borda.
    */
   public boolean runsMessageEvents() {
+    return number >= FOURTH_NUMBER;
+  }
+
+  /**
+   * A mensagem casa também pelas chaves de correlação declaradas no processo,
+   * que a primeira enviada ou recebida preenche. Sem chave declarada, casa só
+   * pelo nome.
+   */
+  public boolean correlatesMessages() {
     return number >= FOURTH_NUMBER;
   }
 }

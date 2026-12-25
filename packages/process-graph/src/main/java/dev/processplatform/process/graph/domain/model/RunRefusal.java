@@ -1,5 +1,6 @@
 package dev.processplatform.process.graph.domain.model;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -8,6 +9,11 @@ import java.util.Objects;
  * Volta como valor, nunca como exceção.
  */
 public record RunRefusal(String code, String message) {
+
+  /** O código da mensagem com outro valor numa chave que a execução tem. */
+  public static final String CORRELATION_MISMATCH = "correlation-mismatch";
+  /** O código da mensagem sem o valor de uma chave que ela deveria levar. */
+  public static final String CORRELATION_NOT_EXTRACTED = "correlation-not-extracted";
 
   private static final String WRONG_ACTION = "wrong-action";
 
@@ -70,5 +76,19 @@ public record RunRefusal(String code, String message) {
   public RunRefusal {
     Objects.requireNonNull(code, "code");
     Objects.requireNonNull(message, "message");
+  }
+
+  /** {@code keys} são os nomes das chaves, e nunca os valores. */
+  static RunRefusal correlationMismatch(List<String> keys) {
+    return new RunRefusal(CORRELATION_MISMATCH,
+        "Esta mensagem é de outra execução: o valor não é o mesmo em "
+            + String.join(", ", keys) + ".");
+  }
+
+  /** {@code properties} são os nomes das propriedades de correlação. */
+  static RunRefusal correlationNotExtracted(List<String> properties) {
+    return new RunRefusal(CORRELATION_NOT_EXTRACTED,
+        "A mensagem não traz um valor que sirva em "
+            + String.join(", ", properties) + ".");
   }
 }
