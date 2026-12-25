@@ -75,6 +75,9 @@ export async function selectNode(page: Page, text: string) {
   await nodes(page).filter({ hasText: text }).first().click();
 }
 
+/** O elemento inteiro à vista, com folga para a fração de pixel em que o enquadramento ou a rolagem param. */
+export const FULLY_VISIBLE = 0.99;
+
 export interface OpenBlockParams {
   readonly page: Page;
   /** O nome do bloco, como o canvas o mostra. */
@@ -93,7 +96,7 @@ export async function openBlock({
   await openEditor(page);
   await toolbar(page).getByRole('button', { name: 'Ajustar à tela' }).click();
   await expect(nodes(page).filter({ hasText: label })).toBeInViewport({
-    ratio: 1,
+    ratio: FULLY_VISIBLE,
   });
   await selectNode(page, label);
   return properties(page);

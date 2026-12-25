@@ -575,6 +575,12 @@
           "requirement": "optional"
         },
         {
+          "name": "operationRef",
+          "type": "operation-reference",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
           "name": "activityType",
           "type": "activity-reference",
           "required": true,
@@ -678,6 +684,12 @@
           "requirement": "conditional"
         },
         {
+          "name": "operationRef",
+          "type": "operation-reference",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
           "name": "activityType",
           "type": "activity-reference",
           "required": false,
@@ -767,6 +779,12 @@
           "type": "message-reference",
           "required": true,
           "requirement": "required"
+        },
+        {
+          "name": "operationRef",
+          "type": "operation-reference",
+          "required": false,
+          "requirement": "optional"
         },
         {
           "name": "outputKey",

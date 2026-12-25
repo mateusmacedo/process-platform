@@ -22,6 +22,7 @@ export const HUMAN_STEP = 'Conferir pedido';
 export const APPROVAL_ID = 'approval';
 export const AUTOMATED_ID = 'automated';
 export const SEND_ID = 'send';
+export const RECEIVE_ID = 'receive';
 export const FOR_EACH_ID = 'each';
 export const EMBEDDED_ID = 'embedded';
 export const CALLED_ID = 'called';
@@ -65,6 +66,7 @@ export const ACTIVITY_IDS = [
   APPROVAL_ID,
   AUTOMATED_ID,
   SEND_ID,
+  RECEIVE_ID,
   FOR_EACH_ID,
   EMBEDDED_ID,
   CALLED_ID,
@@ -168,6 +170,12 @@ const ACTIVITIES: readonly DraftNode[] = [
     type: 'send-message',
     position: at({ column: 4, row: 1 }),
     data: { label: 'Mandar o recibo' },
+  },
+  {
+    id: RECEIVE_ID,
+    type: 'receive-task',
+    position: at({ column: 5, row: 1 }),
+    data: { label: 'Receber a nota' },
   },
   {
     id: FOR_EACH_ID,

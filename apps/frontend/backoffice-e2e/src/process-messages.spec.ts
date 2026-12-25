@@ -3,9 +3,9 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { MAIN_PROCESS_ID } from './support/process-documents';
 import {
   nodes,
+  openBlock,
   openEditor,
   properties,
-  selectNode,
   toolbar,
 } from './support/process-editor-screen';
 import {
@@ -54,21 +54,6 @@ function savedData(processes: ProcessWorld, id: string) {
   const draft = JSON.parse(processes.draftText(MAIN_PROCESS_ID));
   const saved: readonly SavedNode[] = draft.graph.nodes;
   return saved.find((node) => node.id === id)?.data;
-}
-
-/**
- * Abre o editor, enquadra o desenho inteiro e seleciona o bloco, com as propriedades dele à direita.
- *
- * WHY: a vista com que o editor abre pode deixar o bloco fora da área visível, e o clique não pode depender dela.
- */
-async function openBlock(page: Page, label: string): Promise<Locator> {
-  await openEditor(page);
-  await toolbar(page).getByRole('button', { name: 'Ajustar à tela' }).click();
-  await expect(nodes(page).filter({ hasText: label })).toBeInViewport({
-    ratio: 1,
-  });
-  await selectNode(page, label);
-  return properties(page);
 }
 
 function messageChoice(page: Page): Locator {
@@ -120,7 +105,7 @@ test.describe('processos: mensagens no editor', () => {
       type: 'send-message',
       label: SEND_BLOCK,
     });
-    const panel = await openBlock(page, SEND_BLOCK);
+    const panel = await openBlock({ page, label: SEND_BLOCK });
     await expect(panel.getByLabel('Atividade', { exact: true })).toBeVisible();
 
     await messageChoice(page).selectOption({ label: ORDER_MESSAGE });
@@ -148,7 +133,7 @@ test.describe('processos: mensagens no editor', () => {
     await expect(
       nodes(page)
         .filter({ hasText: 'Receber mensagem' })
-        .locator('.process-symbol--task.process-symbol--marker-receive'),
+        .locator('.process-activity__type .process-marker--receive'),
     ).toBeVisible();
 
     await messageChoice(page).selectOption({ label: ORDER_MESSAGE });
@@ -174,7 +159,7 @@ test.describe('processos: mensagens no editor', () => {
       type: 'throw-event',
       label: THROW_BLOCK,
     });
-    const panel = await openBlock(page, THROW_BLOCK);
+    const panel = await openBlock({ page, label: THROW_BLOCK });
     await panel.getByRole('button', { name: 'Adicionar mensagem' }).click();
     await panel
       .getByRole('combobox', { name: 'Mensagem 1' })
@@ -195,7 +180,7 @@ test.describe('processos: mensagens no editor', () => {
     processes,
   }) => {
     seedBlock(processes, { id: 'wait', type: 'wait-event', label: WAIT_BLOCK });
-    const panel = await openBlock(page, WAIT_BLOCK);
+    const panel = await openBlock({ page, label: WAIT_BLOCK });
     await panel.getByRole('button', { name: 'Adicionar mensagem' }).click();
     await panel
       .getByRole('combobox', { name: 'Mensagem 1' })
@@ -233,7 +218,7 @@ test.describe('processos: mensagens no editor', () => {
       ],
       levels: [],
     }));
-    await openBlock(page, RECEIVE_BLOCK);
+    await openBlock({ page, label: RECEIVE_BLOCK });
 
     await expect(messageChoice(page)).toHaveAttribute('aria-invalid', 'true');
     await expect(messageChoice(page)).toHaveAccessibleDescription(problem);
