@@ -344,7 +344,7 @@
     {
       "key": "activity-missing:notify",
       "nodeId": "notify",
-      "message": "Comunicar a equipe: escolha a atividade que o bloco executa.",
+      "message": "Comunicar a equipe: escolha a mensagem que o bloco envia ou a atividade que ele executa.",
       "severity": "error"
     },
     {

@@ -790,7 +790,7 @@
     {
       "key": "activity-missing:remind",
       "nodeId": "remind",
-      "message": "Lembrar a diretoria: escolha a atividade que o bloco executa.",
+      "message": "Lembrar a diretoria: escolha a mensagem que o bloco envia ou a atividade que ele executa.",
       "severity": "error"
     },
     {

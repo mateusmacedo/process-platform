@@ -476,7 +476,7 @@
     {
       "key": "activity-missing:ask",
       "nodeId": "ask",
-      "message": "Pedir fotos e nota fiscal: escolha a atividade que o bloco executa.",
+      "message": "Pedir fotos e nota fiscal: escolha a mensagem que o bloco envia ou a atividade que ele executa.",
       "severity": "error"
     },
     {
@@ -488,7 +488,7 @@
     {
       "key": "activity-missing:explain",
       "nodeId": "explain",
-      "message": "Explicar a decisão ao cliente: escolha a atividade que o bloco executa.",
+      "message": "Explicar a decisão ao cliente: escolha a mensagem que o bloco envia ou a atividade que ele executa.",
       "severity": "error"
     },
     {
@@ -512,7 +512,7 @@
     {
       "key": "activity-missing:notify",
       "nodeId": "notify",
-      "message": "Avisar o cliente do reembolso: escolha a atividade que o bloco executa.",
+      "message": "Avisar o cliente do reembolso: escolha a mensagem que o bloco envia ou a atividade que ele executa.",
       "severity": "error"
     },
     {

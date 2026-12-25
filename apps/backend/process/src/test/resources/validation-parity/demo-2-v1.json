@@ -485,7 +485,7 @@
     {
       "key": "activity-missing:welcome",
       "nodeId": "welcome",
-      "message": "Enviar as boas-vindas: escolha a atividade que o bloco executa.",
+      "message": "Enviar as boas-vindas: escolha a mensagem que o bloco envia ou a atividade que ele executa.",
       "severity": "error"
     },
     {

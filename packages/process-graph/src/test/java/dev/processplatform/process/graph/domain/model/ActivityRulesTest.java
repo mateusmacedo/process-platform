@@ -46,6 +46,18 @@ class ActivityRulesTest {
   }
 
   @Test
+  void aSendTaskWithoutMessageOrActivityIsToldBothChoices() {
+    ActivityProblem missing = problemsOf(node("m", NodeKind.SEND_MESSAGE))
+        .get(0);
+
+    assertEquals(new ActivityProblem(Code.ACTIVITY_MISSING, "m", null,
+        "m: escolha a mensagem que o bloco envia ou a atividade que ele "
+            + "executa."),
+        missing);
+    assertEquals(NodeField.ACTIVITY_TYPE, missing.code().field());
+  }
+
+  @Test
   void blankActivityAndConnectionCountAsMissing() {
     Node blank = node("r", NodeKind.AUTOMATED_TASK)
         .with(NodeField.ACTIVITY_TYPE, "  ")
