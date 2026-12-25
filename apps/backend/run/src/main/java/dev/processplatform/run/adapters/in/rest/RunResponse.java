@@ -37,7 +37,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * filha (ADR 0043), são {@code null} na execução que não é filha.
  * {@code signalSubscriptions} são os sinais que a execução escuta, e
  * {@code messageSubscriptions}, as mensagens que ela espera; as duas são vazias
- * sem escuta e nas execuções gravadas antes delas.
+ * sem escuta e nas execuções gravadas antes delas. {@code correlationKeys} são
+ * as chaves de correlação que a execução já tem (ADR 0057); a que nenhuma
+ * mensagem preencheu não aparece.
  */
 public record RunResponse(String runId, String cardId, String boardId,
     String processId, int processVersion,
@@ -51,6 +53,7 @@ public record RunResponse(String runId, String cardId, String boardId,
     List<RunActivation> activations,
     List<RunSignalSubscription> signalSubscriptions,
     List<RunMessageSubscription> messageSubscriptions,
+    List<RunCorrelationKey> correlationKeys,
     @Schema(nullable = true) RunStepStates stepStates,
     @Schema(nullable = true) Map<String, RunStepData> data,
     @Schema(nullable = true) RunPending pending,
@@ -155,6 +158,17 @@ public record RunResponse(String runId, String cardId, String boardId,
   }
 
   /**
+   * O valor de uma chave de correlação na execução: {@code key} é o id dela nas
+   * definições da versão, e {@code values}, o valor de cada propriedade, pelo
+   * id. Com {@code missing}, os nomes das propriedades que não puderam ser
+   * calculadas, a chave não tem valor, e a execução só recebe a mensagem
+   * endereçada a uma ativação.
+   */
+  public record RunCorrelationKey(String key, Map<String, Object> values,
+      List<String> missing) {
+  }
+
+  /**
    * A borda presa à etapa: o id do nó, o nome e se acioná-la interrompe a
    * etapa.
    */
@@ -194,7 +208,7 @@ public record RunResponse(String runId, String cardId, String boardId,
         run.trigger().value(), run.startedBy().value(),
         run.startedAt().toString(), run.lifecycle().value(),
         activationsOf(run), signalSubscriptionsOf(run),
-        messageSubscriptionsOf(run),
+        messageSubscriptionsOf(run), correlationKeysOf(run),
         run.steps().map(RunResponse::stepStatesOf).orElse(null),
         run.steps().map(RunResponse::dataOf).orElse(null),
         run.pending().map(RunResponse::pendingOf).orElse(null),
@@ -247,6 +261,13 @@ public record RunResponse(String runId, String cardId, String boardId,
             listener.subscription().token(), listener.subscription().step(),
             listener.stepName(), listener.subscription().message(),
             exceptionOf(listener.exception())))
+        .toList();
+  }
+
+  private static List<RunCorrelationKey> correlationKeysOf(ProcessRun run) {
+    return run.correlationKeys().stream()
+        .map(value -> new RunCorrelationKey(value.key(), value.values(),
+            value.failed()))
         .toList();
   }
 
