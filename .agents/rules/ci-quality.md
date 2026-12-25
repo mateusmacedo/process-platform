@@ -21,7 +21,7 @@ Os arquivos executáveis (`package.json`, `nx.json`, `lefthook.yml`, `commitlint
 | ----------------- | ------------------------------------------------------------------------------------------------------------- |
 | Lint e formatação | **Biome** em tudo (`biome.json`). Não existe Prettier.                                                        |
 | Lint do Nx        | ESLint só com `@nx/enforce-module-boundaries` (target `lint` inferido)                                        |
-| Tipos             | TypeScript estrito (`typecheck`); no painel, o `next build` checa os tipos                                    |
+| Tipos             | TypeScript estrito (`typecheck`); no painel, o `typecheck` confere também os testes (`tsconfig.spec.json`)    |
 | Testes unitários  | Vitest, o único runner de TypeScript                                                                          |
 | E2E               | Playwright (`backoffice-e2e`), Chromium por padrão                                                            |
 | Go                | `go test` e `go build` pelos targets do Nx; `gofmt -l .` e `go vet ./...` na pasta do serviço (não há target) |
