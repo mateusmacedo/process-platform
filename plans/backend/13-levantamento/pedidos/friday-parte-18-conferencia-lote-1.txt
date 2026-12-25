@@ -1,0 +1,49 @@
+Pedido do primeiro passo da parte 18 (issue #173), gerado em 24/12/2026 a partir do roteiro
+friday-primeiro-passo-de-parte-v2.txt, desta pasta. REPO e a raiz do checkout principal, CODE e a worktree so de
+leitura na origin/main (commit 1504c5ede) e OUT e a pasta de trabalho da sessao; quem abre o agente diz os tres caminhos.
+
+Voce faz a CONFERENCIA da parte 18 da entrega 13: "Coreografia" (issue #173).
+LOTE 1 DE 4: a lista da parte tem os requisitos em linhas que comecam com "- **". Numere essas linhas na ordem do arquivo, a partir de 1 (os titulos de secao dizem o estado). Divida o total em 4 faixas contiguas de tamanho igual (a ultima fica com o resto) e confira SO a faixa 1. Grave em OUT/conferencia-18-lote-1/lote-ids.txt os ids do seu lote antes de comecar, e confira no fim que o JSON tem exatamente esses ids. Os outros lotes sao de outros agentes: nao os confira.
+
+
+CONTEXTO
+Codigo e documentos da main: CODE (worktree so de leitura, na origin/main, commit 1504c5ede); todo caminho relativo desta tarefa (plans/..., docs/..., apps/..., packages/...) e a partir dela. Material do levantamento, fora do git: REPO/tmp/bpmn-13/. Entrega 13 do Process Platform: a paleta BPMN 2.0 completa e executavel, cada elemento com 100% do comportamento, do painel ao motor. Duas sessoes dividem a entrega: a sessao jarvis faz as partes 1 a 5, 7, 11, 12 e 13, e esta sessao (friday) faz as partes 6, 8, 9, 10 e 14 a 20. Este trabalho e o "primeiro passo" de uma parte, descrito na secao "Como cada parte e feita" de plans/backend/13-catalogo-de-nos-bpmn.md: conferir de novo os requisitos no codigo da main, decidir os pontos pendentes e dividir em fatias.
+
+LIMITES (valem do inicio ao fim)
+- SOMENTE LEITURA no repositorio: nao edite, crie, mova nem apague nenhum arquivo dentro de REPO (nem em tmp/) nem de CODE; a unica pasta em que voce grava e OUT. Nao crie worktree, branch, commit, issue, PR nem comentario no GitHub.
+- Grave arquivos so em OUT/ (crie a pasta com mkdir -p se faltar).
+- Leia o codigo so em CODE. NAO leia nem toque nas outras pastas de REPO/.claude/worktrees/ (trabalho em andamento) nem no codigo do checkout principal, que esta atras da main.
+- NAO rode validacao pesada: nada de gradle, nx, pnpm, tsc, vitest, go test, build ou docker. Leitura, grep, python3 -I de script de conferencia e gh de leitura bastam.
+- Nao abra subagentes nem tarefas em segundo plano. Termine dentro do seu turno, com o arquivo de retorno gravado.
+- Serena: NAO use (nenhuma ferramenta mcp__serena__*, em especial activate_project: a maquina esta no limite de memoria). Use Read, Grep e Glob.
+- Leitura de arquivo grande: o Read recusa arquivo acima de ~32 KB de uma vez; leia por faixas (offset e limit). Saida longa de Bash e cortada: grave em arquivo de OUT/ e leia por faixas.
+- zsh: padrao com * ou ? como argumento vai entre aspas simples.
+
+DEFINICOES DO MANTENEDOR (24/12/2026), inegociaveis
+- Nada deduzido, suposto ou pressuposto: todo fato e conferido com ferramenta e leva a fonte (arquivo, linha e trecho literal). Confianca acima de 98%. O que nao der para conferir vai, com o motivo, para a secao "O que nao foi conferido", e nunca e completado de memoria.
+- Todos os elementos com 100% do funcionamento, do painel ao motor: nada conceitual, nada podado, inclusive o que a especificacao chama de nao operacional. Nenhum requisito sai do escopo nem e trocado por versao menor.
+- Recurso operado por pessoa nasce com a tela (rule frontend-delivery): API de dominio, rota do BFF e pagina na mesma fatia.
+- Texto em portugues do Brasil, com acentuacao correta, frases simples, pontuacao ASCII, nomes de elementos BPMN e de codigo no original.
+
+ONDE LER
+- Plano: plans/backend/13-catalogo-de-nos-bpmn.md. Relatorio de decisoes: plans/backend/13-relatorio-de-decisoes.md (secao "Retomada de 24/12/2026").
+- Como ler as listas de requisitos: plans/backend/13-requisitos/README.md. Perguntas em aberto: plans/backend/13-requisitos/perguntas-em-aberto.md.
+- Material do levantamento (fora do git, so leitura): tmp/bpmn-13/consolidado/partes/<slug>.md (matriz da parte, com as citacoes de codigo de cada requisito), tmp/bpmn-13/rtm/*.json (matriz; filtre pelo campo da parte), tmp/bpmn-13/bpmn-spec/req/*.json (requisitos), tmp/bpmn-13/bpmn-spec/bpmn-2.0-formal-2011-01-03.txt (texto da especificacao; as listas citam a linha), tmp/bpmn-13/analise/*.json e tmp/bpmn-13/resumo/*.md (mapa da plataforma), tmp/bpmn-13/bpmn-metamodel/ (metamodelo), tmp/bpmn-13/tools/check_citations.py (confere citacoes: python3 -I check_citations.py <raiz do repositorio> <pasta dos JSON>; leia o script para o formato exato).
+- Instrucoes do codigo: AGENTS.md da raiz, apps/backend/AGENTS.md, o AGENTS.md de cada servico e do backoffice, e as skills skill-architecture-patterns e skill-ddd quando decidir onde algo mora.
+
+TAREFA
+1. Leia plans/backend/13-requisitos/README.md e a lista da parte, plans/backend/13-requisitos/coreografia.md (levantamento: 381 requisitos, 368 ausentes, 11 parciais e 2 atendidos), e a matriz tmp/bpmn-13/consolidado/partes/coreografia.md.
+2. Para CADA requisito da lista (nenhum de fora, nenhum faltando), confira de novo no codigo da main o estado dele: atendido, parcial ou ausente. O codigo mudou depois do levantamento (entraram a suite de conformidade, a trava de escopo e os achados do Escoteiro). Abra os arquivos citados na matriz e procure tambem onde o comportamento poderia morar (catalogo de nos e interpretador em packages/process-graph, documento em packages/process-document, servicos em apps/backend, contratos OpenAPI, painel em apps/frontend/backoffice, e2e). Para "ausente", registre a busca feita (o que procurou e onde) como evidencia da ausencia.
+3. Para cada requisito, registre: id, tipo, elemento, texto do requisito, secao e linha da especificacao, estado conferido, o que falta (concreto, por camada), as camadas, e as citacoes de codigo (arquivo relativo a raiz, linha e trecho literal de uma linha). Marque os que a lista sinaliza como "pede decisao" e as perguntas em aberto que tocam a parte (perguntas-em-aberto.md).
+4. Grave OUT/conferencia-18-lote-1/conferencia.json no formato que o tmp/bpmn-13/tools/check_citations.py le (leia o script antes; use as mesmas chaves, por exemplo rows com element e evidence com file, line e quote) e rode: python3 -I REPO/tmp/bpmn-13/tools/check_citations.py CODE OUT/conferencia-18-lote-1. Corrija ate sobrar zero citacao que nao bate. Informe o numero final de citacoes conferidas.
+5. Confira por script (python3 -I, gravado em OUT/conferencia-18-lote-1/) que o conjunto de ids do JSON e exatamente o conjunto de ids da lista da parte (ou, em lote, o conjunto de ids do seu lote).
+6. Grave OUT/conferencia-18-lote-1-resumo.md: contagem por estado, tabela dos requisitos que mudaram desde o levantamento (antes, depois, motivo, citacao), a lista dos pontos "pede decisao" e das perguntas em aberto da parte com o texto de cada uma, o mapa do que a plataforma tem hoje para a parte (por camada, com citacoes) e o que nao foi conferido.
+
+RETORNO
+Os caminhos dos dois arquivos, as contagens e o que nao foi conferido. Se a contagem total diferir da lista, diga por que.
+
+A MAIS, NESTA PARTE
+- A main andou: o commit 1504c5ede ja tem o primeiro pacote da parte 1 (PR #229: a base com o membro declarations e as fatias F1 a F3, erros, escalacoes e sinais). Leia o codigo dele em CODE. As fatias F4 a F9 da parte 1 (mensagem, correlacao, operacoes e a colaboracao definicional, issues #182 a #187) ainda NAO existem: o desenho da parte 1 (CODE/plans/backend/13-partes/01-mensagens-sinais-erros.md, se estiver la; senao REPO/tmp/bpmn-13/partes/01-mensagens-sinais-erros.md) diz o que cada uma cria. Diga, requisito a requisito, o que depende da base da parte 1 e de qual fatia dela, e o que depende das partes 16 (colaboracao) e 17 (conversacoes), cujas conferencias estao em OUT/conferencia-16-lote-1-resumo.md, OUT/conferencia-16-lote-2-resumo.md e OUT/conferencia-17-resumo.md (so leitura; foram feitas no commit 292dd0fd2).
+- Na conferencia, quase todos os requisitos desta parte estao como ausentes: a evidencia de cada ausencia e a busca feita (o que procurou e onde), e nao so a repeticao da matriz. As citacoes da matriz do levantamento podem ter mudado de linha com o PR #229: confira cada uma no commit de CODE.
+- As figuras da especificacao nao sairam no texto extraido. O PDF (formal/2011-01-03) esta em OUT/desenho-06-trabalho/pdf/bpmn.pdf: use-o quando o requisito for de notacao, e cite a pagina.
+- Ao terminar, com os dois arquivos gravados e as citacoes conferidas, grave por ultimo o arquivo FINAL.txt dentro da pasta do seu lote (OUT/conferencia-18-lote-<k>/FINAL.txt) com uma linha: os totais (requisitos, atendidos, parciais, ausentes, citacoes conferidas, citacoes que nao batem).

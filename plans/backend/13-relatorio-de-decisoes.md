@@ -2347,3 +2347,20 @@ Origem: os dois lotes da conferência (`plans/backend/13-levantamento/retornos/f
 - **Como ficou o registro** (`support/execution/records.ts`): `TaskRecord` ganhou `candidates` e `priority`, e o tipo `CandidateRecord` passou para lá, escrito sem importar o `board` simulado. A tarefa nasce com o responsável do despacho como único candidato e com a prioridade 5 (`openTask` e a tarefa de compensação); a etapa reaberta passa por `openTask` e nasce do mesmo jeito; a migração copia o registro e herda os dois. Opções para a história das trocas: A, levá-la também para o registro; B, deixá-la nos dois registros à parte, que só o histórico da tarefa lê. Escolhida: B, a que o retorno do agente da tela previa. Saíram `candidatesOf`, `priorityOf` e `assignTask`; `runs.assign` recebe `candidates`, e os dois specs que chamavam `assignCandidates` direto passaram a usá-lo.
 - **Textos**: o ADR 0040 diz que a migração copia os candidatos, a assunção, o prazo e a prioridade (ADR 0058); o comentário da tabela do `task` em `infra/terraform/envs/local/data/main.tf` diz que o `gsi4` é por candidato (só comentário; `terraform fmt -check` sem saída); o `AGENTS.md` do e2e descreve o registro novo.
 - **Validação na máquina**: `pnpm format`, `tsc` do e2e sem erro, `biome lint` e `check-instructions`. Os e2e rodam na esteira.
+
+#### Friday (24/12 23:36): envio e PR #237 em rascunho (issues #234 e #236)
+
+- **Envio**: `git push --force-with-lease` pela trava, às 23:35 (a branch tinha sido enviada antes do rebase); 11 commits sobre a `origin/main` (`1504c5ede`). O gancho de `lint` e `typecheck` passou.
+- **PR**: [#237](https://github.com/mateusmacedo/process-platform/pull/237), em rascunho, aberto às 23:36 pelo `pr-create.mjs` depois do `--dry-run`: `fix(backoffice): [GH-234] give the run diagram a minimum height and keep the task candidates in the e2e record`, com `Closes #234` e `Closes #236`.
+- **Aviso à jarvis** (23:37): o que o PR muda em `support/execution/` do e2e, no ADR 0040 e no `main.tf`; ela só toca nesses lugares depois do aviso do merge.
+
+#### Friday (24/12 23:42): conferência da parte 17 (conversações) e começo da parte 18
+
+Origem: retorno do agente `conferencia-17` (`plans/backend/13-levantamento/retornos/friday-conferencia-17.md`), terminado às 23:40; li o resultado, a contagem, o que depende das partes 1 e 16 e o que não foi conferido.
+
+- **Resultado**: 90 requisitos conferidos no commit `292dd0fd2`: nenhum atendido, 1 parcial e 89 ausentes, como no levantamento; 322 citações conferidas por script, nenhuma divergente. Nenhum elemento de conversação existe na plataforma.
+- **Dependências**: o plano diz que a parte 17 depende só da 16; a conferência mostra que ela depende também da parte 1 (43 requisitos pedem só o modelo da F9, #187; 8, o modelo e a chave de correlação da F5; 1, o modelo e a mensagem da F4; 22, os três) e, em parte, das partes 18, 3 e 15. É o mesmo achado da parte 16: o modelo de participantes e de fluxos de mensagem segura as duas.
+- **Não conferido**: o código do PR #229, que entrou na `main` durante a conferência (o agente leu o commit pedido); o desenho da parte 16, ainda em andamento; a especificação 2.0.2.
+- **Worktree de leitura nova**. A `main` passou a `1504c5ede` com o #229. Opções: atualizar a `main-leitura`, que o agente do desenho da 16 ainda lê no commit antigo; ou criar outra na `main` nova. Escolhida: outra, `.claude/worktrees/main-leitura-1504`; a antiga sai quando o desenho da 16 voltar.
+- **Conferência da parte 18 (coreografia, 381 requisitos) em quatro lotes**, na `main` nova, um agente por vaga livre: `conferencia-18-lote-1` aberto às 23:42 (pedidos em `plans/backend/13-levantamento/pedidos/friday-parte-18-conferencia-lote-1.txt` a `-lote-4.txt`). O desenho da 17 espera o da 16.
+- **Agente `conferencia-17` encerrado** às 23:41.
