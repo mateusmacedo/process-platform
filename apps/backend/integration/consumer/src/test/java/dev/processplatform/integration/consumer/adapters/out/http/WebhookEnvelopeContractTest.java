@@ -36,6 +36,17 @@ class WebhookEnvelopeContractTest {
   }
 
   @Test
+  void theEnvelopeOfASentMessageCarriesItsPublicName() throws Exception {
+    JsonNode body = json.readTree(WebhookPayload.render(
+        delivery(WebhookEvent.MESSAGE_SENT,
+            "{\"runId\":\"r-1\",\"messageName\":\"pagamento\","
+                + "\"values\":{\"valor\":10}}")));
+
+    assertEquals("message.sent", body.path("event").asText());
+    assertEquals(List.of(), contracts.refusals(ENVELOPE, body));
+  }
+
+  @Test
   void theSchemaRefusesAnEnvelopeThatCarriesTheEventNameAsType()
       throws Exception {
     ObjectNode body = (ObjectNode) json.readTree(
@@ -55,9 +66,13 @@ class WebhookEnvelopeContractTest {
   }
 
   private static WebhookDelivery delivery(String data) {
+    return delivery(WebhookEvent.CARD_MOVED, data);
+  }
+
+  private static WebhookDelivery delivery(WebhookEvent event, String data) {
     return WebhookDelivery.pending(new DeliveryId("1765972800000-dlv1"),
         new WorkspaceId("w-1"), new WebhookId("sub-1"), "evt-1",
-        WebhookEvent.CARD_MOVED, Instant.parse("2026-12-17T11:59:00Z"), data,
+        event, Instant.parse("2026-12-17T11:59:00Z"), data,
         Instant.parse("2026-12-17T12:00:00Z"));
   }
 }
