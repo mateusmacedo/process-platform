@@ -24,7 +24,7 @@ A meta de segurança A é um gatilho próprio, à parte da tabela do ADR 0011, e
 - **Access logs do ALB**: o módulo `alb` cria o bucket de destino com acesso público bloqueado, SSE-S3 (o único que o ALB aceita), versionamento, expiração (90 dias por padrão) e uma política que só aceita a entrega do ELB e só por HTTPS. Quem acessa esse bucket também fica registrado (S3 server access logging), num segundo bucket com as mesmas proteções, separado para o registro não gerar registro de si mesmo.
 - **EC2 sem IP público**: o launch template declara a interface de rede com `associate_public_ip_address = false`; o tráfego chega só pelo ALB.
 
-O resto da tabela do ADR 0011 continua valendo: alarmes, dashboards, WAF, CloudFront e deletion protection seguem esperando os gatilhos de lá.
+O resto da tabela do ADR 0011 continua valendo: alarmes, dashboards, WAF, CloudFront e deletion protection seguem esperando os gatilhos de lá. Os dashboards e os alertas do Grafana local são do [ADR 0051](./0051-pilha-local-de-observabilidade.md) e não substituem os da CloudWatch.
 
 Alternativa descartada: manter o ADR 0011 como está e deixar o S6258 aberto, com a nota de segurança em B até haver serviço em produção. Ela contraria a meta de todas as notas em A.
 

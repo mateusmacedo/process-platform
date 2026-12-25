@@ -1,6 +1,6 @@
 # Observabilidade local
 
-Collector, Tempo, Loki, Prometheus e Grafana no Floci, para ver os traces, os logs e as medidas por rota do ambiente local ([ADR 0051](../adr/0051-pilha-local-de-observabilidade.md)). A pilha é opcional e não sobe com o `local:provision`.
+Collector, Tempo, Loki, Prometheus e Grafana no Floci, para ver os traces, os logs, as medidas e os alertas do ambiente local ([ADR 0051](../adr/0051-pilha-local-de-observabilidade.md)). A pilha é opcional e não sobe com o `local:provision`.
 
 ## Subir
 
@@ -12,6 +12,30 @@ pnpm nx run infra-local-observability:apply
 ```
 
 O `apply` publica antes as cinco imagens no ECR do Floci (`images:push-floci`).
+
+Os traces, os logs e as medidas ficam guardados por 7 dias, também quando a tarefa de um componente cai e é recriada. Para outro prazo, de 1 a 30 dias, com a pilha desligada:
+
+```bash
+TF_VAR_data_retention_days=3 pnpm nx run infra-local-observability:apply
+```
+
+### Mudar o prazo com a pilha no ar
+
+O Floci parte a tarefa nova antes de parar a velha, e as duas usariam o mesmo volume. Pare antes as tarefas do Tempo, do Loki e do Prometheus; o `apply` as sobe de novo, com os dados:
+
+```bash
+(
+  export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=us-east-1 AWS_ENDPOINT_URL=http://localhost:4566
+  for service in tempo loki prometheus; do
+    task="$(aws ecs list-tasks --cluster process-platform-local --service-name "$service" --query 'taskArns[0]' --output text)"
+    aws ecs update-service --cluster process-platform-local --service "$service" --desired-count 0 --query service.desiredCount
+    aws ecs wait tasks-stopped --cluster process-platform-local --tasks "$task"
+  done
+)
+TF_VAR_data_retention_days=3 pnpm nx run infra-local-observability:apply
+```
+
+Vale para qualquer mudança na definição dessas três tarefas, como a memória ou a imagem. Pelo mesmo motivo, não use `--force-new-deployment` nelas; o Collector e o Grafana não guardam dados e não têm essa limitação.
 
 ## Abrir
 
@@ -39,7 +63,7 @@ Cada publicador e consumidor abre um trace próprio, ligado por link ao de quem 
 { link:traceID = "<id do trace de origem>" }
 ```
 
-Os spans têm o nome `publish <tipo>`, `process <tipo>` ou `process webhook delivery`. Geram trace os cinco consumidores; o endereço é lido no deploy de cada um:
+Os spans têm o nome `publish <tipo>`, `process <tipo>` ou `process webhook delivery`. O que nenhuma mensagem causa abre um trace sem link: as funções `process stream`, do `run-consumer` e do `integration-consumer`, e `process delivery-sweep`, do `integration-consumer`, e as agendas do `run-worker` (`process run-reconciler`, `process run-migration-reconciler` e `process run-message-expiry`). Geram trace os cinco consumidores; o endereço é lido no deploy de cada um:
 
 ```bash
 pnpm nx deploy access-consumer
@@ -48,6 +72,18 @@ pnpm nx deploy integration-consumer
 pnpm nx deploy run-consumer
 pnpm nx deploy task-consumer
 ```
+
+### Ver a duração de uma execução
+
+A execução que termina deixa um span `run completed`, `run failed` ou `run cancelled`, do início ao fim dela, no trace da mensagem que a iniciou ([ADR 0056](../adr/0056-traces-no-temporal.md)):
+
+```text
+{ resource.service.name = "run-worker" && name =~ "run (completed|failed|cancelled)" }
+```
+
+### Ver as chamadas à AWS
+
+No `run`, no `integration` e nas outras aplicações dos dois, cada chamada ao DynamoDB, ao EventBridge, ao Secrets Manager, ao Cognito e ao SQS aparece dentro do trace com o nome da operação, como `DynamoDb.Query`. O `run-worker` não mostra as do SQS, e os serviços em Go não mostram nenhuma.
 
 ## Consultar os logs
 
@@ -61,9 +97,11 @@ Em **Explore**, com o datasource **Loki**:
 ```logql
 {service_name=~".+"} |= `<requestId>`
 {service_name="board", level="ERROR"}
+{service_name="run"} |= `request_completed` |= `"code":"invalid_input"`
+{service_name="backoffice-bff"} |= `request_completed` |= `"code":"run_closed"`
 ```
 
-Os rótulos são só `service_name` e `level`; o id é buscado dentro da linha. Na linha aberta, o campo `traceId` leva ao trace; no trace, o botão de logs do span leva às linhas com o mesmo `traceId`.
+Os rótulos são só `service_name` e `level`; o id é buscado dentro da linha. A terceira consulta acha os pedidos recusados por um código; a quarta, os que o painel recebeu, venha o código do BFF ou do serviço. Na linha aberta, o campo `traceId` leva ao trace; no trace, o botão de logs do span leva às linhas com o mesmo `traceId`.
 
 O Collector lê os grupos `/aws/lambda/*`, `/ecs/backoffice-bff`, `/ecs/run-worker` e `/ecs/activity-worker` (variável `log_group_prefixes` do módulo). O painel em desenvolvimento e a própria pilha ficam de fora. A linha chega cerca de 10 s depois de gravada.
 
@@ -98,20 +136,44 @@ AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test aws --endpoint-url http://loca
   ecs update-service --cluster process-platform-local --service otel-collector --force-new-deployment
 ```
 
-### Quando os logs param
+### Quando tudo para: o disco da máquina
 
-O Loki para de gravar quando o disco da máquina, e não o volume dele, passa de 93% de uso (`disk_full_threshold` em `config/loki.yaml` do módulo). Os traces e as medidas continuam. O sinal é o aviso no log do próprio Loki:
+Com o disco da máquina em 93% de uso, a pilha para de gravar traces, logs e medidas. Um vigia na tarefa do Collector (`config/disk-guard.sh` do módulo) confere o uso a cada 15 s e, no limite, para a tarefa; o que já estava guardado continua no Grafana. O sinal é a linha dele:
 
 ```bash
 AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test aws --endpoint-url http://localhost:4566 --region us-east-1 \
-  logs filter-log-events --log-group-name /ecs/loki --filter-pattern '"disk usage exceeded threshold"'
+  logs filter-log-events --log-group-name /ecs/otel-collector --filter-pattern '"disk_guard_stopped_the_collector"'
 ```
 
-Libere espaço no disco e recrie a tarefa, com o comando da seção anterior e `--service loki`. As linhas gravadas nesse intervalo ficam só no CloudWatch.
+Libere espaço no disco: o Floci recria a tarefa, e o Collector volta sozinho quando o uso fica abaixo do limite. Até lá, o `apply` da pilha não conclui, e o Floci pode demorar mais para partir tarefas de outros serviços, porque cada tentativa espera a guarda por até um minuto. Os traces e as medidas do intervalo se perdem; os logs são relidos do CloudWatch, se ainda estiverem lá.
 
-## Ver as medidas da execução
+O Loki tem o mesmo limite para ele (`disk_full_threshold` em `config/loki.yaml`). A versão fixada confere o uso a cada 10 s e deve voltar a gravar sozinha. Se os logs não voltarem, pare a tarefa dele como em [Mudar o prazo com a pilha no ar](#mudar-o-prazo-com-a-pilha-no-ar), só para o `loki`, e rode o `apply`.
 
-O painel **Execução** conta as linhas de medida que o `run-worker` escreve no log e que o Loki guarda: erros, escalações e sinais do BPMN por tipo de fato, as difusões de sinal e as execuções alcançadas por sinal, e os descartes por motivo. É o único painel que lê medida de negócio; os outros leem as medidas por rota, calculadas dos spans. Não há alarme: o painel serve para acompanhar no ambiente local ([ADR 0051](../adr/0051-pilha-local-de-observabilidade.md)).
+## Ver as medidas de negócio
+
+Os serviços escrevem as medidas de negócio como linhas no log, e o Loki as guarda. Um dashboard por domínio conta essas linhas e, onde não há medida, as linhas de log do serviço:
+
+| Dashboard            | O que mostra                                                                                                                                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Execução**         | Erros, escalações, sinais e mensagens do BPMN, descartes por motivo, incidentes por origem, execuções encerradas por causa, transições até encerrar e recusas da API |
+| **Quadro**           | Tempo e resultado do movimento de cartão, demora do marco ao cartão atualizado e recusas nas rotas do quadro                                                         |
+| **Tarefas**          | Espera por uma pessoa, tarefas decididas e recusas nas rotas de tarefa                                                                                               |
+| **Integrações**      | Tentativas de entrega de webhook por resultado, eventos de entrada por status, recusas por código e chamadas, falhas e duração dos conectores do `activity-worker`   |
+| **Autorização**      | Pedidos sem sessão ou sem permissão por rota, recusas da API de autorização por código e mudanças no diretório                                                       |
+| **Tempo real e BFF** | Conexões abertas, encerradas por motivo e a duração delas, consultas aos serviços e eventos enviados, e recusas do BFF por código                                    |
+| **Mensagens**        | Alertas, outbox parada, idade da mensagem ao chegar ao consumidor e mensagens que falharam                                                                           |
+
+## Ver os alertas
+
+O Grafana avalia as regras a cada minuto. Não há aviso por e-mail nem por outro canal: o alerta aparece no dashboard **Mensagens** e em **Alerting**.
+
+| Alerta                        | Quando dispara                                                                                                                               | O que fazer                                                                                        |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| **Mensagem na fila de falha** | Uma DLQ de fila de entrada ou uma fila de lotes do stream tem mensagem. Um alerta por fila, pela profundidade que o Floci publica por minuto | [Runbook de reprocessamento](../runbooks/reprocessar-dlq-e-falhas-de-lote.md)                      |
+| **Outbox parada**             | A varredura de um consumidor acha evento fora do prazo, ou para no meio, por mais de 5 minutos                                               | Ver no **Logs** o aviso `Outbox event overdue` ou `Outbox sweep stopped` do serviço                |
+| **Incidente aberto**          | Uma execução parou num incidente nos últimos 15 minutos                                                                                      | Resolver na tela de intervenções do painel, que lista os abertos; o alerta volta ao normal sozinho |
+
+Sem dado, o alerta fica normal: a pilha pode estar no ar sem os serviços. Se a própria varredura deixa de ser chamada, nenhum alerta dispara.
 
 ## Conferir
 
@@ -129,13 +191,23 @@ pnpm nx run infra-local-observability:destroy
 
 O `infra-local:local:destroy` também a remove, antes dos outros envs.
 
+### Volumes que o `destroy` deixa
+
+Os dados do Tempo, do Loki e do Prometheus ficam em volumes Docker que o Floci cria para o EFS e não apaga com ele: cada `destroy` deixa três volumes sem uso, com até o prazo de retenção em dados. Para listá-los, com a pilha no ar ou desligada:
+
+```bash
+docker volume ls --filter dangling=true --filter name=floci-aws-process-platform-efs-
+```
+
+A lista traz só os volumes que nenhum container usa. Com a pilha no ar, os três dela não aparecem; com as tarefas paradas para mudar o prazo, aparecem e têm os dados atuais. Remover um volume apaga os dados de vez, e nenhum comando da pilha faz isso: confira a lista e decida você. O `infra-local:reset`, que recria o Floci do zero, apaga todos os volumes dele, inclusive os três que estão em uso.
+
 ## Limites
 
-- Os traces somem quando a tarefa do Tempo é substituída ou a pilha é desligada; os logs e as medidas, quando a do Loki ou a do Prometheus é, e depois de 24 h.
+- Os traces, os logs e as medidas somem depois de 7 dias (`TF_VAR_data_retention_days`) e com o `destroy`: a pilha aplicada de novo começa vazia. Eles sobrevivem à tarefa recriada, mas a parada abrupta pode perder o que ainda estava na memória. As medidas mais velhas saem antes do prazo se passarem de 1 GB.
 - A limpeza do log reconhece formatos conhecidos de credencial (`infra/terraform/modules/observability-stack/config/collector.yaml`); não escreva segredo em log.
 - Ao reiniciar, o Collector relê os grupos desde o início.
 - Na linha do log, o valor de `code` ou `state` só aparece quando tem apenas minúsculas e sublinhado, o formato dos códigos de erro; qualquer outro sai como `[redacted]`, e o registro completo está no CloudWatch.
 - Só os atributos da lista do Collector chegam ao Tempo (`infra/terraform/modules/observability-stack/config/collector.yaml`).
 - Atributos de link de span passam sem filtro.
 - O Floci guarda poucos eventos de log: não rode o Collector em `debug`.
-- Sem alarmes nem metas de serviço, e sem as medidas de negócio (EMF).
+- Sem metas de serviço e sem aviso fora do Grafana. As medidas de negócio não chegam ao Prometheus: os dashboards contam as linhas delas no Loki.
