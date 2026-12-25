@@ -37,6 +37,7 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 public final class GraphValidator {
 
   private final DataRules dataRules;
+  private final CorrelationRules correlationRules;
   private final ActivityTypes activities;
 
   /** Sem catálogo de atividades: toda atividade escrita fica desconhecida. */
@@ -49,6 +50,7 @@ public final class GraphValidator {
     this.activities = Objects.requireNonNull(activities, "activities");
     this.dataRules = new DataRules(
         Objects.requireNonNull(expressions, "expressions"), activities);
+    this.correlationRules = new CorrelationRules(expressions, activities);
   }
 
   /** O processo principal, sem versões chamadas nem conexões. */
@@ -76,6 +78,7 @@ public final class GraphValidator {
     List<ValidationIssue> issues = new ArrayList<>(
         LaneRules.of(graph.lanes()));
     issues.addAll(DeclarationRules.of(graph));
+    issues.addAll(correlationRules.of(graph));
     issues.addAll(CollaborationRules.of(graph, references));
     issues.addAll(MessageFlowRules.of(graph, references));
     issues.addAll(validateLevel(graph, null, published, connections));
@@ -102,6 +105,8 @@ public final class GraphValidator {
     for (Node node : flowNodes) {
       issues.addAll(NodeRules.of(level, node));
       issues.addAll(EventRules.of(level, node));
+      issues.addAll(MessageRules.ofTask(level, node));
+      issues.addAll(OperationRules.of(level, node, activities));
     }
     issues.addAll(ActivityIssues.of(level, activities, connections));
     issues.addAll(FieldCheckRules.connectionsOf(level, connections));

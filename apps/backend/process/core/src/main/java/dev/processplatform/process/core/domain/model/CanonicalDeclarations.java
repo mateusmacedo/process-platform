@@ -52,6 +52,9 @@ final class CanonicalDeclarations {
     members.put("itemDefinitions", array(items));
     putEscalations(members, declarations.escalations());
     putSignals(members, declarations.signals());
+    CanonicalMessages.put(members, declarations.messages());
+    CanonicalCorrelations.put(members, declarations);
+    CanonicalInterfaces.put(members, declarations);
     CanonicalCollaboration.put(members, declarations.collaboration());
     return object(members);
   }
@@ -98,6 +101,10 @@ final class CanonicalDeclarations {
         putText(members, "escalationRef", escalation.escalationRef());
       case EventDefinition.SignalDefinition signal ->
         putText(members, "signalRef", signal.signalRef());
+      case EventDefinition.MessageDefinition message -> {
+        putText(members, "messageRef", message.messageRef());
+        putText(members, "operationRef", message.operationRef());
+      }
     }
     return object(members);
   }
@@ -155,7 +162,7 @@ final class CanonicalDeclarations {
 
   static Map<String, String> base(BaseElement element) {
     Map<String, String> members = new TreeMap<>();
-    members.put("id", string(element.id()));
+    putText(members, "id", element.id());
     if (!element.documentation().isEmpty()) {
       List<String> documented = new ArrayList<>();
       for (Documentation entry : element.documentation()) {

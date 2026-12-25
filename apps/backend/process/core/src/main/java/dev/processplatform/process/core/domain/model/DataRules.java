@@ -222,10 +222,10 @@ final class DataRules {
     return List.of();
   }
 
-  /** A expressão de cada campo da mensagem que a tarefa de envio leva. */
+  /** A expressão de cada campo da mensagem que a plataforma publica. */
   private List<ValidationIssue> sentMessageIssues(Node node,
       DataContext context) {
-    return MessageTasks.sendsMessage(node)
+    return MessageTasks.sentByPlatform(node)
         ? mappedIssues(node, node.data().inputMappings(), "da mensagem",
             NodeField.INPUT_MAPPINGS, context)
         : List.of();

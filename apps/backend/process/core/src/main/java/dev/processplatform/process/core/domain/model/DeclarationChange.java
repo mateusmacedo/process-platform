@@ -6,4 +6,13 @@ package dev.processplatform.process.core.domain.model;
  */
 public record DeclarationChange(String declarationId, String name,
     String kindLabel, RevisionChange change) {
+
+  /**
+   * As interfaces que o processo diz oferecer, uma lista de referências sem id
+   * próprio.
+   */
+  static DeclarationChange ofSupportedInterfaces() {
+    return new DeclarationChange("supportedInterfaceRefs",
+        "Interfaces oferecidas", "Processo", RevisionChange.CHANGED);
+  }
 }
