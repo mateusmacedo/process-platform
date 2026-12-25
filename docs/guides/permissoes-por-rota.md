@@ -115,6 +115,11 @@ Caminhos relativos a `/v1/workspaces/{workspaceId}`. O client de máquina do `ru
 | GET    | `/connections/{connectionId}`                           | `processes:read` ou `workspace:manage` | 403 `forbidden` | Aberta também aos clients de máquina do `run` e do `activity-worker` |
 | PATCH  | `/connections/{connectionId}`                           | `workspace:manage`                     | 403 `forbidden` | `If-Match` obrigatório (428 sem ele, antes da permissão)             |
 | DELETE | `/connections/{connectionId}`                           | `workspace:manage`                     | 403 `forbidden` | Idem                                                                 |
+| GET    | `/partners`                                             | `processes:read` ou `workspace:manage` | 403 `forbidden` | Qualquer uma das duas libera                                         |
+| POST   | `/partners`                                             | `workspace:manage`                     | 403 `forbidden` | -                                                                    |
+| GET    | `/partners/{partnerId}`                                 | `processes:read` ou `workspace:manage` | 403 `forbidden` | Qualquer uma das duas libera                                         |
+| PATCH  | `/partners/{partnerId}`                                 | `workspace:manage`                     | 403 `forbidden` | `If-Match` obrigatório (428 sem ele, antes da permissão)             |
+| DELETE | `/partners/{partnerId}`                                 | `workspace:manage`                     | 403 `forbidden` | Idem                                                                 |
 | GET    | `/node-types`                                           | `processes:read`                       | 403 `forbidden` | -                                                                    |
 | GET    | `/processes`                                            | `processes:read`                       | 403 `forbidden` | -                                                                    |
 | POST   | `/processes`                                            | `processes:create`                     | 403 `forbidden` | A estrutura do `document` é lida antes da permissão: malformada, 400 |
