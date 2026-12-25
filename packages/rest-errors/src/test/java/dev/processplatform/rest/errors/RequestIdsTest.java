@@ -2,6 +2,7 @@ package dev.processplatform.rest.errors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -51,6 +52,15 @@ class RequestIdsTest {
     String generated = headers.get("X-Request-Id");
     assertEquals(generated, UUID.fromString(generated).toString());
     assertEquals(generated, MDC.get("requestId"));
+  }
+
+  @Test
+  void dropsTheRefusalOfThePreviousRequest() {
+    MDC.put("code", "conflict");
+
+    assign();
+
+    assertNull(MDC.get("code"));
   }
 
   @Test
