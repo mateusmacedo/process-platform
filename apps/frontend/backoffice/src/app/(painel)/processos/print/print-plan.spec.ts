@@ -8,6 +8,7 @@ import {
   type MeasuredLevel,
   type PlannedSheet,
   printPlan,
+  sheetEdges,
   sheetNodes,
 } from './print-plan';
 
@@ -112,6 +113,22 @@ describe('printPlan', () => {
     expect(printPlan({ levels: [], format: DEFAULT_FORMAT }).sheets).toEqual(
       [],
     );
+  });
+});
+
+describe('sheetEdges', () => {
+  it('leva só as ligações que passam pela folha, e a cortada vai nas duas', () => {
+    const { sheets } = printPlan({
+      levels: [measuredLevel(tallLevel())],
+      format: DEFAULT_FORMAT,
+    });
+
+    const [first, second] = sheets.map((sheet) =>
+      sheetEdges(sheet).map((edge) => edge.id),
+    );
+
+    expect(first).toEqual(['start-out-review', 'review-out-approve']);
+    expect(second).toEqual(['review-out-approve', 'late-out-end']);
   });
 });
 

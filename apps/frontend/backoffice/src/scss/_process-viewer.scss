@@ -27,13 +27,20 @@
   }
 }
 
-// Barra do diagrama: organizar, voltar ao desenho e o aviso de que a arrumação é só desta tela.
+// Barra do diagrama: organizar, voltar ao desenho, imprimir e o aviso de que a arrumação é só desta tela. WHY: cada linha
+// a mais nesta barra sai da altura do canvas, e numa janela baixa os blocos da ponta ficam fora dele; por isso o aviso
+// ocupa o que sobra ao lado dos botões e quebra em duas linhas apertadas, que cabem na altura de um botão.
 .process-run-viewer__tools {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
   margin-bottom: 0.5rem;
+
+  > span {
+    flex: 1 1 20rem;
+    line-height: 1.1;
+  }
 }
 
 // O diagrama e o painel do bloco: empilhados na tela estreita, lado a lado a partir de `lg`.

@@ -6,7 +6,6 @@ import { useMemo } from 'react';
 
 import type { StepStates } from '@/shared/process/step-marks';
 import { parseDocument } from '../model/draft';
-import { RunPrint } from '../print/run-print';
 import { RunLevels } from './run-levels';
 import type { StepDetails } from './step-details';
 
@@ -49,23 +48,14 @@ export function ProcessRunViewer({
     );
   }
   return (
-    <>
-      {printable ? (
-        <RunPrint
-          document={reading.document}
-          states={states}
-          takenExits={takenExits}
-          progress={progress}
-        />
-      ) : null}
-      <RunLevels
-        key={documentText}
-        document={reading.document}
-        states={states}
-        takenExits={takenExits}
-        progress={progress}
-        details={details}
-      />
-    </>
+    <RunLevels
+      key={documentText}
+      document={reading.document}
+      states={states}
+      takenExits={takenExits}
+      progress={progress}
+      details={details}
+      printable={printable}
+    />
   );
 }
