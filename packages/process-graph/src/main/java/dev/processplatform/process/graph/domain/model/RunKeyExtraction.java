@@ -10,13 +10,14 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Evalua
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Scope;
 
 /**
- * O valor de uma chave tirado da carga de uma mensagem: o de cada propriedade,
- * pelo id dela, e os nomes das que não puderam ser calculadas.
+ * O valor de uma chave tirado da carga de uma mensagem ou dos dados do
+ * processo: o de cada propriedade, pelo id dela, e os nomes das que não puderam
+ * ser calculadas.
  *
  * <p>
  * WHY: só os nomes saem daqui. O motivo que a linguagem de expressão dá para a
- * falha pode citar um dado da carga, e o valor de uma chave não aparece em
- * texto nenhum.
+ * falha pode citar um dado lido, e o valor de uma chave não aparece em texto
+ * nenhum.
  */
 record RunKeyExtraction(Map<String, Object> values, List<String> failed) {
 
@@ -26,10 +27,7 @@ record RunKeyExtraction(Map<String, Object> values, List<String> failed) {
     Map<String, Object> values = new LinkedHashMap<>();
     List<String> failed = new ArrayList<>();
     for (RunCorrelationKey.Part part : key.parts()) {
-      Object value = engine.evaluate(part.messagePath(),
-          scope) instanceof Evaluated(Object result)
-              ? part.type().fit(result)
-              : null;
+      Object value = valueOf(part.messagePath(), part.type(), scope, engine);
       if (value == null) {
         failed.add(part.name());
       } else {
@@ -37,6 +35,29 @@ record RunKeyExtraction(Map<String, Object> values, List<String> failed) {
       }
     }
     return new RunKeyExtraction(values, failed);
+  }
+
+  /** {@code scope} são os dados das etapas do nível que declara a chave. */
+  static RunKeyExtraction of(RunKeySubscription subscription, Scope scope,
+      ExpressionEngine engine) {
+    Map<String, Object> values = new LinkedHashMap<>();
+    List<String> failed = new ArrayList<>();
+    for (RunKeySubscription.Source source : subscription.sources()) {
+      Object value = valueOf(source.dataPath(), source.type(), scope, engine);
+      if (value == null) {
+        failed.add(source.name());
+      } else {
+        values.put(source.property(), value);
+      }
+    }
+    return new RunKeyExtraction(values, failed);
+  }
+
+  /** O valor no tipo da propriedade, ou {@code null} sem um que sirva. */
+  private static Object valueOf(String expression, RunKeyType type,
+      Scope scope, ExpressionEngine engine) {
+    return engine.evaluate(expression,
+        scope) instanceof Evaluated(Object result) ? type.fit(result) : null;
   }
 
   /** A chave só vale com todas as propriedades preenchidas. */

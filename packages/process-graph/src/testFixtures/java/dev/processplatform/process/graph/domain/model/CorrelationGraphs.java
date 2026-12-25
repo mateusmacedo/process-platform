@@ -108,6 +108,13 @@ public final class CorrelationGraphs {
   /** Quem recebe a mensagem publicada pelo nome, entre as execuções dadas. */
   public static MessageCorrelation.Choice<RunDriver> choose(String message,
       Map<String, Object> payload, RunDriver... runs) {
+    return MessageCorrelation.choose(payload, awaiting(message, runs),
+        new ScriptedExpressions());
+  }
+
+  /** As esperas pela mensagem, entre as execuções dadas. */
+  static List<MessageCorrelation.Candidate<RunDriver>> awaiting(
+      String message, RunDriver... runs) {
     List<MessageCorrelation.Candidate<RunDriver>> candidates = new ArrayList<>();
     for (RunDriver run : runs) {
       for (RunMessageWait wait : run.messageWaits()) {
@@ -117,7 +124,6 @@ public final class CorrelationGraphs {
         }
       }
     }
-    return MessageCorrelation.choose(payload, candidates,
-        new ScriptedExpressions());
+    return candidates;
   }
 }

@@ -52,6 +52,12 @@ public final class MessageCorrelation {
       Objects.requireNonNull(target, "target");
       keys = List.copyOf(keys);
     }
+
+    /** O que a espera exige vem dos dados do processo dela. */
+    private boolean readsContext() {
+      return keys.stream().anyMatch(criterion -> criterion
+          .binding() == RunKeyCriterion.Binding.CONTEXT);
+    }
   }
 
   /**
@@ -74,6 +80,43 @@ public final class MessageCorrelation {
       return result.delivers()
           ? Optional.of(targets.getFirst())
           : Optional.empty();
+    }
+  }
+
+  /**
+   * Quem recebe a mensagem, pelos dois mecanismos do BPMN, que não se excluem.
+   * {@code byPredicate} são todas as esperas em que casa uma chave calculada
+   * pelos dados do processo, com os nomes das chaves que casaram em
+   * {@code predicateKeys}; {@code byKey} é a escolha entre as demais, de uma no
+   * máximo.
+   *
+   * <p>
+   * NOTE: sem ninguém por predicado, {@code byKey} olha todas as esperas e diz
+   * por que ninguém recebe. Com alguém, ela só olha as que têm o mesmo valor, e
+   * pode ser {@link CorrelationResult#AMBIGUOUS} sem impedir a entrega às
+   * outras: quem entrega registra as duas coisas.
+   */
+  public record Recipients<T>(List<T> byPredicate, List<String> predicateKeys,
+      Choice<T> byKey) {
+
+    public Recipients {
+      byPredicate = List.copyOf(byPredicate);
+      predicateKeys = List.copyOf(predicateKeys);
+      Objects.requireNonNull(byKey, "byKey");
+    }
+
+    /** Todas as esperas que recebem a mensagem, sem repetição. */
+    public List<T> all() {
+      Set<T> receiving = new LinkedHashSet<>(byPredicate);
+      byKey.chosen().ifPresent(receiving::add);
+      return List.copyOf(receiving);
+    }
+
+    /** No que deu a mensagem, considerados os dois mecanismos. */
+    public CorrelationResult result() {
+      return byPredicate.isEmpty()
+          ? byKey.result()
+          : CorrelationResult.MATCHED;
     }
   }
 
@@ -106,7 +149,7 @@ public final class MessageCorrelation {
       List<String> names = switch (criterion.binding()) {
         case OPEN -> open;
         case WITHOUT_VALUE -> withoutValue;
-        case FILLED -> same ? equal : different;
+        case FILLED, CONTEXT -> same ? equal : different;
       };
       names.add(criterion.key().name());
     }
@@ -132,7 +175,9 @@ public final class MessageCorrelation {
   }
 
   /**
-   * Escolhe, entre todas as esperas pelo nome, a que recebe a mensagem.
+   * Escolhe, entre todas as esperas pelo nome, a única que recebe a mensagem,
+   * com toda chave tratada como a de uma conversa; quem entrega também pelos
+   * dados do processo usa {@link #recipients}.
    *
    * <p>
    * NOTE: a chave preenchida que casa vence a que está livre. Sem nenhuma que
@@ -143,9 +188,52 @@ public final class MessageCorrelation {
       List<Candidate<T>> candidates, ExpressionEngine engine) {
     List<Tried<T>> tried = new ArrayList<>();
     for (Candidate<T> candidate : candidates) {
-      tried.add(new Tried<>(candidate.target(),
-          match(payload, candidate.keys(), engine)));
+      tried.add(attempt(payload, candidate, engine));
     }
+    return choiceAmong(tried);
+  }
+
+  /**
+   * Todas as esperas que recebem a mensagem, entre as que a esperam pelo nome.
+   *
+   * <p>
+   * WHY: a chave comum diz de quem é a conversa, e por isso serve a uma
+   * instância só; a chave calculada pelos dados do processo é um predicado, que
+   * pode ser verdadeiro em várias (BPMN 2.0, 13.2.3). A que serve por estar
+   * livre só entra quando ninguém tem o mesmo valor.
+   */
+  public static <T> Recipients<T> recipients(Map<String, Object> payload,
+      List<Candidate<T>> candidates, ExpressionEngine engine) {
+    List<Tried<T>> served = new ArrayList<>();
+    List<Tried<T>> others = new ArrayList<>();
+    for (Candidate<T> candidate : candidates) {
+      Tried<T> one = attempt(payload, candidate, engine);
+      if (candidate.readsContext()
+          && one.match().result() == CorrelationResult.MATCHED) {
+        served.add(one);
+      } else {
+        others.add(one);
+      }
+    }
+    if (served.isEmpty()) {
+      return new Recipients<>(List.of(), List.of(), choiceAmong(others));
+    }
+    List<Tried<T>> matched = with(others, CorrelationResult.MATCHED);
+    Choice<T> byPredicate = choice(CorrelationResult.MATCHED, served);
+    return new Recipients<>(distinct(byPredicate.targets()),
+        byPredicate.keys(),
+        matched.isEmpty()
+            ? choice(CorrelationResult.UNMATCHED, List.of())
+            : onlyOne(matched));
+  }
+
+  private static <T> Tried<T> attempt(Map<String, Object> payload,
+      Candidate<T> candidate, ExpressionEngine engine) {
+    return new Tried<>(candidate.target(),
+        match(payload, candidate.keys(), engine));
+  }
+
+  private static <T> Choice<T> choiceAmong(List<Tried<T>> tried) {
     List<Tried<T>> matched = with(tried, CorrelationResult.MATCHED);
     if (!matched.isEmpty()) {
       return onlyOne(matched);
@@ -195,8 +283,8 @@ public final class MessageCorrelation {
         distinct(properties));
   }
 
-  private static List<String> distinct(List<String> names) {
-    Set<String> seen = new LinkedHashSet<>(names);
+  private static <E> List<E> distinct(List<E> items) {
+    Set<E> seen = new LinkedHashSet<>(items);
     return List.copyOf(seen);
   }
 }

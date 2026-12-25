@@ -268,10 +268,14 @@ public sealed interface RunEffect {
       String messageName) implements MessageEffect {
   }
 
-  /** Por onde passou a mensagem que preencheu uma chave de correlação. */
+  /**
+   * De onde veio o valor de uma chave de correlação: da mensagem enviada, da
+   * recebida ou dos dados do processo.
+   */
   enum KeyOrigin {
     SENT,
-    RECEIVED
+    RECEIVED,
+    CONTEXT
   }
 
   /**
@@ -282,8 +286,14 @@ public sealed interface RunEffect {
   }
 
   /**
-   * A mensagem enviada ou recebida na etapa preencheu a chave, que passa a
-   * dizer quais mensagens são desta execução.
+   * A chave ganhou ou trocou de valor, e passa a dizer quais mensagens são
+   * desta execução.
+   *
+   * <p>
+   * NOTE: em {@link KeyOrigin#CONTEXT}, a mudança é dos dados do processo, e
+   * não de uma mensagem numa etapa: {@code messageName} é {@code null}, e
+   * {@code step} e {@code name} só dizem o subprocesso cuja versão chamada a
+   * simulação percorre.
    */
   record CorrelationUpdated(String step, String name, String messageName,
       RunKeyOwner owner, String key, String keyName, KeyOrigin origin)
