@@ -78,6 +78,7 @@ const NOT_STARTED: SimulationResult = {
   states: new Map(),
   takenExits: new Set(),
   issues: [],
+  correlations: [],
 };
 
 export interface FakeProcessApi extends ProcessApi {

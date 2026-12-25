@@ -1,4 +1,5 @@
 import {
+  CORRELATION_DECLARATIONS,
   EVENT_DECLARATIONS,
   SAMPLE_DECLARATIONS,
 } from './declarations-test-kit';
@@ -53,6 +54,77 @@ describe('readDeclarations', () => {
       EVENT_DECLARATIONS.eventDefinitions,
     );
     expect(tally.count).toBe(1);
+  });
+
+  it('lê o prazo da mensagem, as propriedades e as chaves de correlação', () => {
+    const value = {
+      ...CORRELATION_DECLARATIONS,
+      messages: [{ id: 'm-1', name: 'aviso', retention: 'PT24H' }],
+    };
+
+    const { declarations, tally } = read(value);
+
+    expect(tally.count).toBe(0);
+    expect(declarations).toEqual(value);
+  });
+
+  it('lê a propriedade e a chave só com o obrigatório, e a expressão sem id', () => {
+    const documentation = [{ text: 'De onde sai o número.' }];
+    const expression = {
+      messageRef: 'm-1',
+      messagePath: 'mensagem.numero',
+      language: 'urn:process-platform:expression:cel',
+      documentation,
+    };
+    const correlationProperties = [
+      { id: 'p-1', retrievalExpressions: [expression] },
+    ];
+    const correlationKeys = [{ id: 'k-1', correlationPropertyRefs: ['p-1'] }];
+
+    const { declarations, tally } = read({
+      correlationProperties,
+      correlationKeys,
+    });
+
+    expect(tally.count).toBe(0);
+    expect(declarations?.correlationProperties).toEqual(correlationProperties);
+    expect(declarations?.correlationKeys).toEqual(correlationKeys);
+    expect(
+      declarations?.correlationProperties[0].retrievalExpressions[0],
+    ).not.toHaveProperty('id');
+  });
+
+  it('descarta e conta o que a correlação traz fora do formato', () => {
+    const { declarations, tally } = read({
+      messages: [{ id: 'm-1', name: 'aviso', retention: 24 }],
+      correlationProperties: [
+        'x',
+        { name: 'sem id' },
+        {
+          id: 'p-1',
+          type: 7,
+          retrievalExpressions: [
+            'x',
+            { messageRef: 'm-1' },
+            { messagePath: 'mensagem.a' },
+          ],
+        },
+      ],
+      correlationKeys: [
+        null,
+        { correlationPropertyRefs: [] },
+        { id: 'k-1', correlationPropertyRefs: ['p-1', '', 3] },
+      ],
+    });
+
+    expect(declarations?.messages).toEqual([{ id: 'm-1', name: 'aviso' }]);
+    expect(declarations?.correlationProperties).toEqual([
+      { id: 'p-1', retrievalExpressions: [] },
+    ]);
+    expect(declarations?.correlationKeys).toEqual([
+      { id: 'k-1', correlationPropertyRefs: ['p-1'] },
+    ]);
+    expect(tally.count).toBe(11);
   });
 
   it('não dá definições quando o documento não as traz ou não as lê', () => {

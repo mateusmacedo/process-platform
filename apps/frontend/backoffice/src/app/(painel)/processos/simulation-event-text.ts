@@ -1,5 +1,7 @@
 /** As linhas da trilha sobre escalações, sinais, mensagens e o que as etapas escutam e esperam. */
 import type {
+  CorrelationOrigin,
+  CorrelationUpdatedEffect,
   EscalationOrigin,
   EventTrailEffect,
   MessageCaughtEffect,
@@ -65,6 +67,17 @@ export function mismatchDetail(effect: MessageMismatchedEffect): string {
   return `a mensagem ${messageName} trouxe campos que não servem à estrutura dela: ${fields.join(', ')}`;
 }
 
+const KEY_ORIGIN_TEXT: Readonly<Record<CorrelationOrigin, string>> = {
+  sent: 'enviada',
+  received: 'recebida',
+};
+
+/** NOTE: a linha diz a chave e a mensagem; o valor fica na lista das chaves da simulação. */
+function correlationText(effect: CorrelationUpdatedEffect): string {
+  const { name, keyName, messageName, origin } = effect;
+  return `${name}: a mensagem ${messageName} ${KEY_ORIGIN_TEXT[origin]} preencheu a chave de correlação ${keyName}.`;
+}
+
 function messageLineOf(effect: MessageTrailEffect): EventLine {
   switch (effect.type) {
     case 'message-sent':
@@ -86,6 +99,8 @@ function messageLineOf(effect: MessageTrailEffect): EventLine {
       return {
         text: `Uma etapa deixa de esperar a mensagem ${effect.messageName}.`,
       };
+    case 'correlation-updated':
+      return { text: correlationText(effect) };
   }
 }
 

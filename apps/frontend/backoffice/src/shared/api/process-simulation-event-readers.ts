@@ -4,6 +4,8 @@ import {
   type UnknownRecord,
 } from '@/shared/process/stored-values';
 import type {
+  CorrelationOrigin,
+  CorrelationUpdatedEffect,
   EscalationCaughtEffect,
   EscalationOrigin,
   EscalationPropagatedEffect,
@@ -21,6 +23,8 @@ import type {
 import { nameOf, recordOrEmpty, textOrNull } from './process-simulation-values';
 
 const ORIGINS: readonly EscalationOrigin[] = ['event', 'child'];
+
+const KEY_ORIGINS: readonly CorrelationOrigin[] = ['sent', 'received'];
 
 function toEscalationThrown(
   value: UnknownRecord,
@@ -207,6 +211,30 @@ function toMessageWait(value: UnknownRecord): MessageWaitEffect | null {
   return { type, step, token, exception, messageName };
 }
 
+function toCorrelationUpdated(
+  value: UnknownRecord,
+): CorrelationUpdatedEffect | null {
+  const { step, messageName, key } = value;
+  const origin = knownOption({ value: value.origin, options: KEY_ORIGINS });
+  if (
+    !isFilledText(step) ||
+    !isFilledText(messageName) ||
+    !isFilledText(key) ||
+    origin === undefined
+  ) {
+    return null;
+  }
+  return {
+    type: 'correlation-updated',
+    step,
+    name: nameOf(value, step),
+    messageName,
+    key,
+    keyName: textOrNull(value.keyName) ?? key,
+    origin,
+  };
+}
+
 type EventEffectReader = (value: UnknownRecord) => EventTrailEffect | null;
 
 export const EVENT_EFFECT_READERS: Readonly<Record<string, EventEffectReader>> =
@@ -224,4 +252,5 @@ export const EVENT_EFFECT_READERS: Readonly<Record<string, EventEffectReader>> =
     'message-mismatched': toMessageMismatched,
     'message-wait-opened': toMessageWait,
     'message-wait-closed': toMessageWait,
+    'correlation-updated': toCorrelationUpdated,
   };

@@ -176,6 +176,8 @@ describe('rascunho com definições', () => {
         escalations: [],
         signals: [],
         messages: [],
+        correlationProperties: [],
+        correlationKeys: [],
         eventDefinitions: [],
       },
     });

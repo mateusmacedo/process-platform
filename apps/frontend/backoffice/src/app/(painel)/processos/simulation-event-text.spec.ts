@@ -110,6 +110,28 @@ const MESSAGE_LINES: readonly (readonly [EventTrailEffect, string])[] = [
     },
     'Uma etapa deixa de esperar a mensagem pedido.',
   ],
+  [
+    {
+      ...ON_STEP,
+      ...MESSAGE,
+      type: 'correlation-updated',
+      key: 'k-1',
+      keyName: 'Pedido',
+      origin: 'sent',
+    },
+    'Cobrar: a mensagem pedido enviada preencheu a chave de correlação Pedido.',
+  ],
+  [
+    {
+      ...ON_STEP,
+      ...MESSAGE,
+      type: 'correlation-updated',
+      key: 'k-1',
+      keyName: 'Pedido',
+      origin: 'received',
+    },
+    'Cobrar: a mensagem pedido recebida preencheu a chave de correlação Pedido.',
+  ],
 ];
 
 describe('eventLineOf', () => {

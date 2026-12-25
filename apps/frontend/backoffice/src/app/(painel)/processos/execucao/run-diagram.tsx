@@ -14,6 +14,7 @@ import {
 import { RealtimeNote } from '@/shared/ui/realtime-note';
 import { EmptyState, ErrorState, LoadingState } from '@/shared/ui/states';
 
+import { RunCorrelation } from './run-correlation';
 import { RunDataList } from './run-data';
 import { RunSituation } from './run-situation';
 import {
@@ -104,6 +105,10 @@ function RunReading({
           setNotice(text);
           reload();
         }}
+      />
+      <RunCorrelation
+        run={reading.view.run}
+        documentText={reading.view.documentText}
       />
       <RunDataList
         run={reading.view.run}

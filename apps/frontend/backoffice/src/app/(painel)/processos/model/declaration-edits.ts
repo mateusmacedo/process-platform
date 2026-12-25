@@ -1,10 +1,16 @@
 /**
- * Edição das definições do processo: itens de dados, erros, escalações, sinais e definições reutilizáveis, sempre
- * devolvendo uma cópia, e onde cada uma é usada, para a remoção ser recusada com o motivo.
+ * Edição das definições do processo: itens de dados, erros, escalações, sinais, mensagens e definições reutilizáveis,
+ * sempre devolvendo uma cópia, e onde cada uma é usada, para a remoção ser recusada com o motivo.
  */
 import { blockName } from './block-specs';
 import type { Graph, GraphNode } from './blocks';
 import { collaborationIds } from './collaboration';
+import {
+  correlationIds,
+  messageUsage,
+  structureUsage,
+  withRenamedStructure,
+} from './correlation';
 import type {
   Declarations,
   EventDeclaration,
@@ -18,6 +24,7 @@ import {
   definitionRef,
   EVENT_DEFINITION_TYPES,
   EVENT_TYPE_SPECS,
+  structureRefOf,
 } from './event-types';
 
 interface NumberedParams {
@@ -70,6 +77,9 @@ export function declarationIds({ graph, declarations }: UsageParams) {
       ids.add(declaration.id);
     }
   }
+  for (const id of correlationIds(declarations)) {
+    ids.add(id);
+  }
   for (const definition of declarations.eventDefinitions) {
     ids.add(definition.id);
   }
@@ -92,11 +102,11 @@ export interface ItemUsageParams {
 export function itemUsage({ declarations, itemId }: ItemUsageParams): string[] {
   return EVENT_DEFINITION_TYPES.flatMap((type) =>
     declaredOfType(declarations, type)
-      .filter((declaration) => declaration.structureRef === itemId)
+      .filter((declaration) => structureRefOf(declaration, type) === itemId)
       .map(
         (declaration) => `${EVENT_TYPE_SPECS[type].noun} "${declaration.name}"`,
       ),
-  );
+  ).concat(structureUsage({ declarations, id: itemId }));
 }
 
 export interface DeclarationUsageParams extends UsageParams {
@@ -112,9 +122,13 @@ export function declarationUsage(params: DeclarationUsageParams): string[] {
     .filter(refersTo)
     .map(() => 'uma definição reutilizável');
   for (const { node, name } of namedNodes(graph)) {
-    if ((node.data.eventDefinitions ?? []).some(refersTo)) {
+    const usedByTask = type === 'message' && node.data.messageRef === id;
+    if (usedByTask || (node.data.eventDefinitions ?? []).some(refersTo)) {
       usage.push(`bloco "${name}"`);
     }
+  }
+  if (type === 'message') {
+    usage.push(...messageUsage({ declarations, id }));
   }
   return usage;
 }
@@ -189,7 +203,23 @@ function withList(
   return { ...declarations, [key]: change(declarations[key]) };
 }
 
-/** Troca o id do item e o `structureRef` de quem aponta para ele. */
+export interface ChooseStructureParams<T extends EventDeclaration> {
+  readonly declaration: T;
+  readonly type: EventDefinitionType;
+  /** Sem estrutura, a declaração não leva dados. */
+  readonly itemId: string | undefined;
+}
+
+/** A declaração com outra estrutura de dados, no membro que o tipo dela usa. */
+export function withStructure<T extends EventDeclaration>({
+  declaration,
+  type,
+  itemId,
+}: ChooseStructureParams<T>): T {
+  return { ...declaration, [EVENT_TYPE_SPECS[type].structureMember]: itemId };
+}
+
+/** Troca o id do item e a referência de quem aponta para ele. */
 export function renameItem({
   declarations,
   from,
@@ -203,13 +233,13 @@ export function renameItem({
   for (const type of EVENT_DEFINITION_TYPES) {
     renamed = withList(renamed, type, (list) =>
       list.map((declaration) =>
-        declaration.structureRef === from
-          ? { ...declaration, structureRef: to }
+        structureRefOf(declaration, type) === from
+          ? withStructure({ declaration, type, itemId: to })
           : declaration,
       ),
     );
   }
-  return renamed;
+  return withRenamedStructure({ declarations: renamed, from, to });
 }
 
 export interface RemoveParams {

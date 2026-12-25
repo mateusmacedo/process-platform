@@ -31,6 +31,8 @@ export const SAMPLE_DECLARATIONS: Declarations = {
   escalations: [],
   signals: [],
   messages: [],
+  correlationProperties: [],
+  correlationKeys: [],
   eventDefinitions: [{ id: 'r-1', type: 'error', errorRef: 'e-pedido' }],
 };
 
@@ -56,5 +58,38 @@ export const EVENT_DECLARATIONS: Declarations = {
     { id: 'r-atraso', type: 'escalation', escalationRef: 'x-atraso' },
     { id: 'r-pago', type: 'signal', signalRef: 's-pago' },
     { id: 'r-pedido', type: 'message', messageRef: 'm-pedido' },
+  ],
+};
+
+/** Duas mensagens com estrutura e uma sem, uma propriedade tirada da primeira e a chave que ela forma. */
+export const CORRELATION_DECLARATIONS: Declarations = {
+  ...SAMPLE_DECLARATIONS,
+  itemDefinitions: [
+    ORDER_ITEM,
+    {
+      id: 'pagamento',
+      structure: {
+        type: 'object',
+        properties: { valor: { type: 'number', title: 'Valor pago' } },
+      },
+    },
+  ],
+  messages: [
+    { id: 'm-pedido', name: 'pedido.recebido', itemRef: ORDER_ITEM.id },
+    { id: 'm-pago', name: 'pedido.pago', itemRef: 'pagamento' },
+    { id: 'm-aviso', name: 'aviso' },
+  ],
+  correlationProperties: [
+    {
+      id: 'p-valor',
+      name: 'Valor do pedido',
+      type: 'number',
+      retrievalExpressions: [
+        { id: 'x-1', messageRef: 'm-pedido', messagePath: 'mensagem.valor' },
+      ],
+    },
+  ],
+  correlationKeys: [
+    { id: 'k-pedido', name: 'Pedido', correlationPropertyRefs: ['p-valor'] },
   ],
 };

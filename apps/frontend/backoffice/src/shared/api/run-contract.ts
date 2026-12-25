@@ -1,6 +1,7 @@
 import type { CollectionItem } from '@/shared/process/collection-item';
 import type { StepStates } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
+import type { RunCorrelationKey } from './run-correlation-contract';
 import type { RunProcessData } from './run-data-contract';
 import type { RunMessageSubscription } from './run-messages-contract';
 import type { RunSignalSubscription } from './run-signals-contract';
@@ -113,6 +114,8 @@ export interface RunData {
   readonly signalSubscriptions: readonly RunSignalSubscription[];
   /** As mensagens que a execução espera agora, pela espera de cada etapa e pelas bordas dela; vazia sem espera. */
   readonly messageSubscriptions: readonly RunMessageSubscription[];
+  /** As chaves de correlação que a execução já preencheu ou não conseguiu calcular; vazia sem nenhuma. */
+  readonly correlationKeys: readonly RunCorrelationKey[];
   /** O estado de cada etapa depois do último passo, para o diagrama; `null` antes do primeiro passo e nas execuções antigas. */
   readonly stepStates: StepStates | null;
   /** O que cada etapa deixou para as seguintes; `null` antes do primeiro passo e nas execuções antigas. */

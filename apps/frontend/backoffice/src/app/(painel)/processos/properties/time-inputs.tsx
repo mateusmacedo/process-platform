@@ -30,17 +30,35 @@ function isUnit(value: string): value is DurationUnit {
   return DURATION_UNITS.some((entry) => entry.unit === value);
 }
 
-function parseAmount(text: string): number | null {
+interface AmountParams {
+  readonly text: string;
+  readonly max: number;
+}
+
+function parseAmount({ text, max }: AmountParams): number | null {
   if (!/^\d+$/.test(text)) {
     return null;
   }
   const amount = Number(text);
-  return amount >= 1 && amount <= MAX_DURATION_AMOUNT ? amount : null;
+  return amount >= 1 && amount <= max ? amount : null;
 }
+
+/** As unidades que o campo oferece e o maior número em cada uma. */
+export type DurationLimits = Readonly<Partial<Record<DurationUnit, number>>>;
+
+const DEFAULT_LIMITS: DurationLimits = {
+  minutes: MAX_DURATION_AMOUNT,
+  hours: MAX_DURATION_AMOUNT,
+  days: MAX_DURATION_AMOUNT,
+  weeks: MAX_DURATION_AMOUNT,
+};
 
 export interface DurationInputProps {
   readonly label: string;
   readonly value: Duration;
+  /** Sem ele, todas as unidades, até 999. */
+  readonly limits?: DurationLimits;
+  readonly disabled?: boolean;
   readonly onChange: (value: Duration) => void;
 }
 
@@ -51,13 +69,21 @@ export interface DurationInputProps {
 export function DurationInput({
   label,
   value,
+  limits = DEFAULT_LIMITS,
+  disabled,
   onChange,
 }: Readonly<DurationInputProps>) {
   const amountId = useId();
   const feedbackId = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? String(value.amount);
-  const invalid = draft !== null && parseAmount(draft) === null;
+  const max = limits[value.unit] ?? MAX_DURATION_AMOUNT;
+  const invalid = draft !== null && parseAmount({ text: draft, max }) === null;
+
+  function chooseUnit(unit: DurationUnit) {
+    const amount = Math.min(value.amount, limits[unit] ?? MAX_DURATION_AMOUNT);
+    onChange({ amount, unit });
+  }
 
   return (
     <div className="mb-3">
@@ -68,13 +94,14 @@ export function DurationInput({
           type="number"
           inputMode="numeric"
           min={1}
-          max={MAX_DURATION_AMOUNT}
+          max={max}
           step={1}
           value={shown}
+          disabled={disabled}
           invalid={invalid}
           aria-describedby={invalid ? feedbackId : undefined}
           onChange={(event) => {
-            const amount = parseAmount(event.target.value);
+            const amount = parseAmount({ text: event.target.value, max });
             if (amount === null) {
               setDraft(event.target.value);
               return;
@@ -87,13 +114,14 @@ export function DurationInput({
         <CFormSelect
           aria-label={`Unidade de ${label.toLowerCase()}`}
           value={value.unit}
+          disabled={disabled}
           onChange={(event) => {
             if (isUnit(event.target.value)) {
-              onChange({ ...value, unit: event.target.value });
+              chooseUnit(event.target.value);
             }
           }}
         >
-          {DURATION_UNITS.map((entry) => (
+          {DURATION_UNITS.filter(({ unit }) => unit in limits).map((entry) => (
             <option key={entry.unit} value={entry.unit}>
               {entry.plural}
             </option>
@@ -102,7 +130,7 @@ export function DurationInput({
       </CInputGroup>
       {invalid ? (
         <CFormFeedback invalid id={feedbackId} className="d-block">
-          Use um número inteiro de 1 a {MAX_DURATION_AMOUNT}.
+          Use um número inteiro de 1 a {max}.
         </CFormFeedback>
       ) : null}
     </div>

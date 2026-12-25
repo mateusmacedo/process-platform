@@ -1,11 +1,17 @@
 /**
- * Os acontecimentos da trilha sobre escalações, sinais e mensagens BPMN, e as escutas de sinal e as esperas de mensagem
- * que a simulação abre e fecha.
+ * Os acontecimentos da trilha sobre escalações, sinais e mensagens BPMN, as escutas de sinal e as esperas de mensagem que
+ * a simulação abre e fecha, e a chave de correlação que uma mensagem preenche.
+ *
+ * NOTE: a chave divergente e a que não pôde ser calculada (`correlation-mismatched` e `correlation-not-evaluated`) não são
+ * lidas: o serviço manda junto o problema da etapa (`node-problem`), que já diz o motivo e os nomes.
  */
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
 /** De onde a escalação veio: um evento de lançamento ou o subprocesso chamado. */
 export type EscalationOrigin = 'event' | 'child';
+
+/** A mensagem que preencheu a chave: a que o processo enviou ou a que recebeu. */
+export type CorrelationOrigin = 'sent' | 'received';
 
 interface EventEffectOnStep {
   readonly step: string;
@@ -95,11 +101,22 @@ export interface MessageWaitEffect {
   readonly messageName: string;
 }
 
+/** A mensagem que o processo enviou ou recebeu preencheu uma chave que ainda estava livre. */
+export interface CorrelationUpdatedEffect extends EventEffectOnStep {
+  readonly type: 'correlation-updated';
+  readonly messageName: string;
+  /** O id da chave nas definições. */
+  readonly key: string;
+  readonly keyName: string;
+  readonly origin: CorrelationOrigin;
+}
+
 export type MessageTrailEffect =
   | MessageSentEffect
   | MessageCaughtEffect
   | MessageMismatchedEffect
-  | MessageWaitEffect;
+  | MessageWaitEffect
+  | CorrelationUpdatedEffect;
 
 export type EventTrailEffect =
   | EscalationThrownEffect

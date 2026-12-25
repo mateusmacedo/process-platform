@@ -52,6 +52,7 @@ export function resultOf(
     states: new Map(),
     takenExits: new Set(),
     issues: [],
+    correlations: [],
     ...overrides,
   };
 }

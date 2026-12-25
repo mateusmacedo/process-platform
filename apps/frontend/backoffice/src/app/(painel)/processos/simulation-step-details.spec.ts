@@ -308,7 +308,7 @@ describe('simulationStepDetails: erros', () => {
 });
 
 describe('simulationStepDetails: mensagens', () => {
-  it('registra a enviada, a capturada e os campos que ficaram de fora, sem as esperas', () => {
+  it('registra a enviada, a capturada e os campos que ficaram de fora, sem as esperas nem as chaves', () => {
     const onStep = { step: 'a', name: 'a', messageName: 'pedido' };
     const wait = { step: 'a', token: 't1', messageName: 'pedido' };
     const details = simulationStepDetails({
@@ -317,6 +317,13 @@ describe('simulationStepDetails: mensagens', () => {
         trail: [
           { ...wait, type: 'message-wait-opened', exception: null },
           { ...onStep, type: 'message-sent', values: {} },
+          {
+            ...onStep,
+            type: 'correlation-updated',
+            key: 'k-1',
+            keyName: 'Pedido',
+            origin: 'sent',
+          },
           {
             ...onStep,
             type: 'message-caught',

@@ -46,7 +46,10 @@ function exitNames(exits: readonly TakenExit[]): string {
   return exits.map((exit) => exit.name).join(', ');
 }
 
-/** O efeito dito como registro da etapa; abrir a etapa e entrar ou sair do subprocesso não são registros. */
+/**
+ * O efeito dito como registro da etapa; abrir a etapa, entrar ou sair do subprocesso e preencher uma chave de correlação,
+ * que é da execução, não são registros.
+ */
 function eventOf(effect: StepEffect): RunEvent | null {
   const base = { at: NO_MOMENT, stepRef: effect.step, label: effect.name };
   switch (effect.type) {
@@ -112,6 +115,7 @@ function eventOf(effect: StepEffect): RunEvent | null {
     }
     case 'message-mismatched':
       return { ...base, kind: 'rule', detail: mismatchDetail(effect) };
+    case 'correlation-updated':
     case 'step-opened':
     case 'subprocess-entered':
     case 'subprocess-finished':

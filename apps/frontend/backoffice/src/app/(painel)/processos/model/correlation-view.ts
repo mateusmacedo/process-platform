@@ -1,0 +1,162 @@
+/** As chaves de correlação de uma execução ou de uma simulação como a tela as mostra: o nome e o valor de cada uma. */
+import { calendarDate } from '@/shared/process/item-values';
+import type { DataEntry } from '@/shared/process/step-marks';
+import { isRecord, type UnknownRecord } from '@/shared/process/stored-values';
+
+import { correlationName, typeStructureRef } from './correlation';
+import {
+  type CorrelationProperty,
+  type Declarations,
+  EMPTY_DECLARATIONS,
+  propertiesOf,
+} from './declarations';
+
+const NO_VALUE_TEXT = '—';
+
+/** A etapa de subprocesso que chamou o processo dono da chave. */
+export interface CallingStep {
+  readonly stepRef: string;
+  readonly name: string;
+}
+
+/** O que o serviço diz de uma chave; a que ninguém preencheu ainda não aparece. */
+export interface KeyReading {
+  /** O id da chave nas definições. */
+  readonly key: string;
+  /** O nome que a trilha da simulação deu à chave de um processo chamado, que não está nas definições deste. */
+  readonly name?: string;
+  /** Sem ela, a chave é do próprio processo. */
+  readonly calledBy?: CallingStep;
+  /** O valor de cada propriedade, pelo id dela. */
+  readonly values: UnknownRecord;
+  /** Os nomes das propriedades que não puderam ser calculadas; preenchida, a chave está sem valor. */
+  readonly missing: readonly string[];
+}
+
+/** `free` é a chave que nenhuma mensagem preencheu ainda; `without-value`, a que não pôde ser calculada. */
+export type KeySituation = 'filled' | 'free' | 'without-value';
+
+export interface KeyView {
+  readonly id: string;
+  readonly name: string;
+  readonly calledBy?: CallingStep;
+  readonly situation: KeySituation;
+  readonly entries: readonly DataEntry[];
+  readonly missing: readonly string[];
+}
+
+interface SimpleTextParams {
+  readonly value: unknown;
+  readonly date: boolean;
+}
+
+function simpleText({ value, date }: SimpleTextParams): string {
+  if (typeof value === 'boolean') {
+    return value ? 'Sim' : 'Não';
+  }
+  if (value === null || value === undefined) {
+    return NO_VALUE_TEXT;
+  }
+  const text = String(value);
+  return date ? (calendarDate(text) ?? text) : text;
+}
+
+interface ValueTextParams {
+  readonly value: unknown;
+  /** A propriedade nas definições; a de um processo chamado não está nelas. */
+  readonly property: CorrelationProperty | undefined;
+  readonly declarations: Declarations;
+}
+
+/** O valor como a pessoa lê; o de uma estrutura traz cada campo com o título dele. */
+function valueText({ value, property, declarations }: ValueTextParams): string {
+  if (!isRecord(value)) {
+    return simpleText({ value, date: property?.type === 'date' });
+  }
+  const ref = property === undefined ? undefined : typeStructureRef(property);
+  const item = declarations.itemDefinitions.find(({ id }) => id === ref);
+  const fields = item === undefined ? [] : propertiesOf(item);
+  const texts: string[] = [];
+  for (const [name, member] of Object.entries(value)) {
+    const field = fields.find((candidate) => candidate.name === name);
+    const text = simpleText({ value: member, date: field?.type === 'date' });
+    texts.push(`${field?.title || name}: ${text}`);
+  }
+  return texts.join(', ');
+}
+
+interface ReadingViewParams {
+  readonly reading: KeyReading;
+  readonly declarations: Declarations;
+}
+
+function readingView({ reading, declarations }: ReadingViewParams): KeyView {
+  const { key, calledBy, values, missing } = reading;
+  const declared = declarations.correlationKeys.find(({ id }) => id === key);
+  const entries: DataEntry[] = [];
+  for (const [propertyId, value] of Object.entries(values)) {
+    const property = declarations.correlationProperties.find(
+      ({ id }) => id === propertyId,
+    );
+    entries.push({
+      label: property === undefined ? propertyId : correlationName(property),
+      value: valueText({ value, property, declarations }),
+    });
+  }
+  return {
+    id: calledBy === undefined ? key : `${calledBy.stepRef}:${key}`,
+    name:
+      declared === undefined
+        ? (reading.name ?? key)
+        : correlationName(declared),
+    calledBy,
+    situation: missing.length === 0 ? 'filled' : 'without-value',
+    entries,
+    missing,
+  };
+}
+
+export interface KeyViewsParams {
+  readonly declarations: Declarations;
+  readonly readings: readonly KeyReading[];
+}
+
+/**
+ * As chaves declaradas, na ordem das definições, com a situação de cada uma, e depois as dos processos chamados.
+ *
+ * NOTE: as definições de um processo chamado não estão no desenho aberto; a chave dele aparece com o que o serviço diz.
+ */
+export function keyViews(params: KeyViewsParams): readonly KeyView[] {
+  const { declarations, readings } = params;
+  const views: KeyView[] = [];
+  const own = new Map<string, KeyReading>();
+  const others: KeyReading[] = [];
+  const declared = new Set(declarations.correlationKeys.map(({ id }) => id));
+  for (const reading of readings) {
+    if (reading.calledBy === undefined && declared.has(reading.key)) {
+      own.set(reading.key, reading);
+    } else {
+      others.push(reading);
+    }
+  }
+  for (const key of declarations.correlationKeys) {
+    const reading = own.get(key.id);
+    views.push(
+      reading === undefined
+        ? {
+            id: key.id,
+            name: correlationName(key),
+            situation: 'free',
+            entries: [],
+            missing: [],
+          }
+        : readingView({ reading, declarations }),
+    );
+  }
+  for (const reading of others) {
+    const owner =
+      reading.calledBy === undefined ? declarations : EMPTY_DECLARATIONS;
+    views.push(readingView({ reading, declarations: owner }));
+  }
+  return views;
+}

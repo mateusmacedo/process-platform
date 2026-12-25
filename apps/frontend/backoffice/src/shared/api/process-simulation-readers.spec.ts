@@ -437,6 +437,7 @@ describe('toSimulationResult', () => {
       takenExits: new Set(),
       progress: new Map(),
       issues: [],
+      correlations: [],
     });
   });
 
@@ -641,6 +642,27 @@ describe('toSimulationResult', () => {
     ],
   ])('recusa a resposta com %s', (_case, effect) => {
     expect(readWith({ trail: [effect] })).toBeNull();
+  });
+
+  it('lê o valor de cada chave de correlação e as que ficaram sem um', () => {
+    const correlations = [
+      { key: 'k-1', step: null, values: { 'p-1': 7 }, failed: [] },
+      { key: 'k-2', step: 'sub', values: {}, failed: ['Código da loja'] },
+    ];
+
+    expect(readWith({ correlations })?.correlations).toEqual(correlations);
+    expect(readWith({ correlations: [{ key: 'k-1' }] })?.correlations).toEqual([
+      { key: 'k-1', step: null, values: {}, failed: [] },
+    ]);
+    expect(readWith({})?.correlations).toEqual([]);
+  });
+
+  it.each([
+    ['sem o id', {}],
+    ['com a propriedade sem nome', { key: 'k-1', failed: [1] }],
+    ['que não é um objeto', 'x'],
+  ])('recusa a resposta com a chave %s', (_case, correlation) => {
+    expect(readWith({ correlations: [correlation] })).toBeNull();
   });
 
   it('recusa o que não é um objeto', () => {

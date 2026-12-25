@@ -316,6 +316,18 @@ export interface SimulationIssue {
   readonly message: string;
 }
 
+/** O valor de uma chave de correlação no ponto em que a simulação parou. */
+export interface SimulationCorrelation {
+  /** O id da chave nas definições. */
+  readonly key: string;
+  /** A etapa que chamou o processo dono da chave; `null` quando a chave é do processo simulado. */
+  readonly step: string | null;
+  /** O valor de cada propriedade, pelo id dela; vazio na chave sem valor. */
+  readonly values: UnknownRecord;
+  /** Os nomes das propriedades que não puderam ser calculadas. */
+  readonly failed: readonly string[];
+}
+
 /** Onde a simulação parou: a trilha, as etapas abertas, o estado do diagrama e os problemas por nó. */
 export interface SimulationResult {
   readonly status: SimulationStatus;
@@ -332,4 +344,6 @@ export interface SimulationResult {
   /** O andamento de cada Laço com contagem em curso e de cada "para cada" com itens, pelo endereço; sem ele, nenhum. */
   readonly progress?: ReadonlyMap<string, StepProgress>;
   readonly issues: readonly SimulationIssue[];
+  /** As chaves de correlação que a simulação já preencheu ou não conseguiu calcular. */
+  readonly correlations: readonly SimulationCorrelation[];
 }

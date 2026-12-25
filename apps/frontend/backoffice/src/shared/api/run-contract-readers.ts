@@ -27,6 +27,10 @@ import {
   type SignalReceipt,
   type TimelineEntry,
 } from './run-contract';
+import {
+  type RunCorrelationKey,
+  toCorrelationKey,
+} from './run-correlation-contract';
 import { toRunProcessData } from './run-data-contract';
 import {
   type RunMessageSubscription,
@@ -172,6 +176,7 @@ interface RunState {
   readonly activations: readonly RunActivation[];
   readonly signalSubscriptions: readonly RunSignalSubscription[];
   readonly messageSubscriptions: readonly RunMessageSubscription[];
+  readonly correlationKeys: readonly RunCorrelationKey[];
   readonly milestones: readonly string[];
 }
 
@@ -190,6 +195,7 @@ function stateOf(value: UnknownRecord): RunState | null {
     value.messageSubscriptions ?? [],
     toMessageSubscription,
   );
+  const correlationKeys = listOf(value.correlationKeys ?? [], toCorrelationKey);
   const milestones = listOf(value.milestones ?? [], textOrNull);
   if (
     lifecycle === undefined ||
@@ -197,6 +203,7 @@ function stateOf(value: UnknownRecord): RunState | null {
     activations === null ||
     signalSubscriptions === null ||
     messageSubscriptions === null ||
+    correlationKeys === null ||
     milestones === null
   ) {
     return null;
@@ -207,6 +214,7 @@ function stateOf(value: UnknownRecord): RunState | null {
     activations,
     signalSubscriptions,
     messageSubscriptions,
+    correlationKeys,
     milestones,
   };
 }

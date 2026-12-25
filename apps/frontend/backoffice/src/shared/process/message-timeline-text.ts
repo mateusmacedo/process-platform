@@ -4,6 +4,7 @@
  */
 import type { TimelineEntry } from '@/shared/api/run-contract';
 
+import { retentionText } from './message-retention';
 import { formatMoment } from './process-moment';
 import { isFilledText } from './stored-values';
 import { withdrawalText } from './wait-withdrawals';
@@ -51,9 +52,23 @@ function caughtText(entry: TimelineEntry): string {
   return `${messageOf(entry)} capturada pela borda "${boundary}" na etapa "${stepOf(entry)}"${reach}`;
 }
 
+/** NOTE: a enviada só fica guardada quando nenhuma execução a espera, e a linha do tempo não diz se foi o caso. */
+function sentText(entry: TimelineEntry): string {
+  const text = `${messageOf(entry)} enviada na etapa "${stepOf(entry)}"`;
+  const retention = retentionText(textOf(entry.body.retention));
+  return retention === ''
+    ? text
+    : `${text}; se ninguém a esperar, fica guardada por ${retention}`;
+}
+
+/** NOTE: o fato da recusa diz o motivo sem o valor da chave, e o texto também não o mostra. */
 const REJECTIONS: Readonly<Record<string, string>> = {
   run_closed: 'a execução já estava encerrada',
   activation_not_waiting: 'a etapa não esperava mais esta mensagem',
+  correlation_mismatch:
+    'ela é de outra execução, porque leva outro valor numa chave de correlação',
+  key_not_extracted:
+    'ela não traz um valor que sirva numa chave de correlação que deveria levar',
 };
 
 function rejectedText(entry: TimelineEntry): string {
@@ -77,8 +92,7 @@ export const MESSAGE_TEXTS: Readonly<
   'run.message-wait-started.v1': waitStartedText,
   'run.message-wait-withdrawn.v1': (entry) =>
     withdrawalText('Espera da mensagem retirada', entry.body.reason),
-  'run.message-sent.v1': (entry) =>
-    `${messageOf(entry)} enviada na etapa "${stepOf(entry)}"`,
+  'run.message-sent.v1': sentText,
   'run.message-caught.v1': caughtText,
   'run.message-requested.v1': (entry) => `${messageOf(entry)} registrada`,
   'run.message-rejected.v1': rejectedText,

@@ -5,13 +5,16 @@ import type {
   SimulationEffect,
   SimulationResult,
 } from '@/shared/api/process-simulation-contract';
-import type { Declarations } from './model/declarations';
+import { CorrelationKeys } from './correlation-keys';
+import type { KeyReading } from './model/correlation-view';
+import { type Declarations, EMPTY_DECLARATIONS } from './model/declarations';
 import type { AwaitedMessage } from './simulation-event-answers';
 import { SimulationStep } from './simulation-step';
 import { simulationStepDetails } from './simulation-step-details';
 import { SimulationTrail } from './simulation-trail';
 import { type DocumentStep, documentSteps } from './viewer/document-steps';
 import { ProcessRunViewer } from './viewer/process-run-viewer';
+import { UNNAMED_STEP } from './viewer/step-details';
 
 function statusText(result: SimulationResult): string {
   if (result.status === 'completed') {
@@ -76,6 +79,33 @@ function awaitedMessages(
   return waits;
 }
 
+interface CorrelationReadingParams {
+  readonly result: SimulationResult;
+  readonly steps: readonly DocumentStep[];
+}
+
+/** NOTE: a chave de um processo chamado não está nas definições deste; o nome dela só vem na trilha. */
+function correlationReadings({
+  result,
+  steps,
+}: CorrelationReadingParams): readonly KeyReading[] {
+  const names = new Map<string, string>();
+  for (const effect of result.trail) {
+    if (effect.type === 'correlation-updated') {
+      names.set(effect.key, effect.keyName);
+    }
+  }
+  return result.correlations.map(({ key, step, values, failed }) => {
+    const reading = { key, name: names.get(key), values, missing: failed };
+    if (step === null) {
+      return reading;
+    }
+    const caller = steps.find((item) => item.stepRef === step);
+    const name = caller?.label.trim() || UNNAMED_STEP;
+    return { ...reading, calledBy: { stepRef: step, name } };
+  });
+}
+
 export interface SimulationRunProps {
   /** O desenho em edição, no texto em que o editor o grava. */
   readonly documentText: string;
@@ -93,7 +123,7 @@ export interface SimulationRunProps {
  */
 export function SimulationRun({
   documentText,
-  declarations,
+  declarations = EMPTY_DECLARATIONS,
   result,
   busy,
   onAct,
@@ -159,6 +189,11 @@ export function SimulationRun({
             ))}
           </ul>
         ) : null}
+        <CorrelationKeys
+          declarations={declarations}
+          readings={correlationReadings({ result, steps })}
+          withoutValueNote="Na execução, só a mensagem endereçada à etapa chega."
+        />
         <SimulationTrail trail={result.trail} />
       </div>
     </div>
