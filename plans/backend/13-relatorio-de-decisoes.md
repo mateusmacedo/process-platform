@@ -2251,6 +2251,8 @@ O desenho veio de `retorno-lacunas-pilha-go.md`, com as quatro recomendações a
 - **Prova no e2e.** Opções: simular a rota com um `page.route` solto; pôr a rota no apoio comum, conferida contra o OpenAPI do BFF em todo teste. Escolhida: a segunda, como as outras rotas do BFF (rule `login-required`). Medido: o Chromium do Playwright entrega o envio com `keepalive` ao teste. O spec cobre a tela que quebra, o erro de script repetido, o pedido sem resposta e o código do atendimento; roda na esteira, porque o painel não sobe no host.
 - **Falha simulada com `X-Request-Id`.** O apoio devolvia a falha `5xx` sem o cabeçalho que o BFF põe em toda resposta. Opções: só o corpo; cabeçalho e corpo com o mesmo id. Escolhida: os dois, como o BFF.
 - **Lacuna que sai do guia.** Opções: apagar o item 2 das "Lacunas da base"; trocá-lo pelo que continua fora. Escolhida: trocar por lentidão e ação abandonada, que o desenho deixou fora, para o guia não dizer que o navegador está inteiro coberto.
+- **Origem das integrações fora das entradas do build.** Achado de passagem: `NEXT_PUBLIC_INTEGRATION_EVENTS_ORIGIN` entra no bundle do painel e não estava nas entradas do `build` no `nx.json`; quem a mudasse receberia do cache o build com a origem antiga. Opções: relatar; corrigir agora. Escolhida: corrigir agora, pela definição de fazer na hora o que se descobre, na mesma linha das outras variáveis.
+- **Marcador do pedido do pacote D.** O núcleo dos inícios (#198 a #201, #162 e #167) vai num agente só, depois do núcleo dos intermediários e dos fins. Opções: abrir os dois em paralelo; um depois do outro. Escolhida: um depois do outro, porque os dois mexem em `RunCompiler`, `RunSettle` e na validação dos eventos.
 
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
