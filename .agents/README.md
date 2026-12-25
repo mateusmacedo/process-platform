@@ -53,7 +53,7 @@ O `CLAUDE.md` existe porque, quando ele está presente, o Claude Code ignora o `
 
 - Agentes (somente leitura, `tools: Read, Grep, Glob, Bash`): `architecture`, `change-impact-analysis` e `security`. Revisão geral, depuração, testes e performance **não** têm agente local: usam os do plugin global, que uma cópia local sombrearia.
 - Skills: `skill-architecture-patterns`, `skill-evolutionary-architecture`, `skill-clean-code` e `skill-code-standards`.
-- As skills do Nx (`nx-*`, `monitor-ci`, `link-workspace-packages`) são geradas pelo `nx configure-ai-agents` e **não** devem ser editadas à mão. Não têm symlink em `.claude/skills/`: chegam pelo plugin `nx@nx-claude-plugins` do `.claude/settings.json`, e um symlink as duplicaria.
+- As skills do Nx (`nx-*` e `link-workspace-packages`) são geradas pelo `nx configure-ai-agents` e **não** devem ser editadas à mão. As do Nx Cloud (`monitor-ci`, `nx-cloud-*` e o agente `ci-monitor-subagent`) saíram com ele, em 25/12/2026: se o gerador as trouxer de volta, não entram no commit. Não têm symlink em `.claude/skills/`: chegam pelo plugin `nx@nx-claude-plugins` do `.claude/settings.json`, e um symlink as duplicaria.
 
 ## Assets dos escopos
 

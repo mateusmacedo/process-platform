@@ -115,9 +115,9 @@ runs:
         GITHUB_TOKEN: ${{ github.token }}
       run: tflint --init --config .tflint.hcl
 
-    # WHY: sem actions/cache em `.nx/cache`. O cache de tarefas é o remoto do
-    # Nx Cloud (`nxCloudId`); transportar o diretório local entre runners custa
-    # cota de cache e o Nx recusa artefatos gerados em outra máquina.
+    # WHY: sem actions/cache em `.nx/cache`. Transportar o diretório local entre
+    # runners custa cota de cache e o Nx recusa artefatos gerados em outra
+    # máquina; o workspace não usa cache remoto.
     - name: Install dependencies
       if: inputs.install == 'true'
       shell: bash

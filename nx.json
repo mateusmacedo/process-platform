@@ -90,7 +90,7 @@
     }
   ],
   "analytics": false,
-  "nxCloudId": "6af884afbe866a0bcfdaefce",
+  "neverConnectToCloud": true,
   "sync": {
     "applyChanges": true
   },
@@ -135,38 +135,33 @@
           "{workspaceRoot}/settings.gradle",
           "{workspaceRoot}/build.gradle",
           "{projectRoot}/build.gradle"
-        ],
-        "ultracache": { "mode": "off" }
+        ]
       }
     ],
     "quarkusGenerateAppModel": [
       {
         "filter": { "executor": "@nx/gradle:gradle" },
         "cache": false,
-        "outputs": [],
-        "ultracache": { "mode": "off" }
+        "outputs": []
       }
     ],
     "quarkusGenerateTestAppModel": [
       {
         "filter": { "executor": "@nx/gradle:gradle" },
         "cache": false,
-        "outputs": [],
-        "ultracache": { "mode": "off" }
+        "outputs": []
       }
     ],
     "quarkusGenerateCode": [
       {
         "filter": { "executor": "@nx/gradle:gradle" },
-        "options": { "excludeDependsOn": false },
-        "ultracache": { "mode": "off" }
+        "options": { "excludeDependsOn": false }
       }
     ],
     "quarkusGenerateCodeTests": [
       {
         "filter": { "executor": "@nx/gradle:gradle" },
-        "options": { "excludeDependsOn": false },
-        "ultracache": { "mode": "off" }
+        "options": { "excludeDependsOn": false }
       }
     ],
     "compileJava": [
@@ -177,8 +172,7 @@
             ":{projectName}:quarkusGenerateCode",
             ":{projectName}:quarkusGenerateAppModel"
           ]
-        },
-        "ultracache": { "mode": "off" }
+        }
       }
     ],
     "compileTestJava": [
@@ -191,8 +185,7 @@
             ":{projectName}:quarkusGenerateAppModel",
             ":{projectName}:quarkusGenerateTestAppModel"
           ]
-        },
-        "ultracache": { "mode": "off" }
+        }
       }
     ],
     "build": [
@@ -221,15 +214,7 @@
           "{workspaceRoot}/settings.gradle",
           "{workspaceRoot}/build.gradle",
           "{projectRoot}/build.gradle"
-        ],
-        "ultracache": { "mode": "off" }
-      },
-      {
-        "filter": {
-          "plugin": "./tools/serverless",
-          "projects": ["tag:stack:java"]
-        },
-        "ultracache": { "mode": "off" }
+        ]
       }
     ],
     "test": [

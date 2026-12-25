@@ -36,7 +36,7 @@ cd process-platform
 pnpm install
 ```
 
-O `pnpm install` também instala os hooks do Git (Lefthook, no `postinstall`) e atualiza o cliente do Nx Cloud. O pnpm 11 bloqueia scripts de ciclo de vida de dependências por padrão; `pnpm-workspace.yaml` libera só os necessários (`allowBuilds`).
+O `pnpm install` também instala os hooks do Git (Lefthook, no `postinstall`). O pnpm 11 bloqueia scripts de ciclo de vida de dependências por padrão; `pnpm-workspace.yaml` libera só os necessários (`allowBuilds`).
 
 ## 2. Variáveis de ambiente
 

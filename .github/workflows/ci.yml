@@ -76,7 +76,9 @@ jobs:
   checks:
     name: Checks
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # WHY: mudança no `nx.json` ou no `pnpm-workspace.yaml` afeta todos os
+    # projetos, e sem cache remoto a rodada inteira passa de 26 minutos.
+    timeout-minutes: 45
     permissions:
       actions: read
       contents: read
@@ -108,12 +110,6 @@ jobs:
       # `spotlessCheck` (este só existe nos projetos Java).
       - name: Lint, typecheck, test, build, fmt, validate e spotless
         run: pnpm exec nx affected -t lint typecheck test build fmt validate spotlessCheck --parallel=3
-
-      # NOTE: Self-Healing CI do Nx Cloud; roda mesmo quando os passos acima
-      # falham (é quando há o que corrigir) e sai sem efeito se nada qualifica.
-      - name: Self-Healing CI
-        if: ${{ !cancelled() }}
-        run: pnpm exec nx fix-ci
 
   e2e:
     name: E2E
