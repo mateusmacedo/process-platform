@@ -21,19 +21,15 @@ import {
   type ProcessGraph,
   type ProcessNode,
 } from '../process-graph';
+import {
+  WHOLE_DRAWING_MIN_ZOOM,
+  WHOLE_DRAWING_VIEW,
+} from '../whole-drawing-view';
 import { runEdgeTypes } from './run-edge';
 import { NO_ISSUES, runEdges, runNodes } from './run-graph';
 import { type LevelMarks, RunMarksProvider } from './run-marks-context';
 import { runNodeTypes } from './run-node-types';
 import { viewerAriaLabels } from './viewer-aria-labels';
-
-const FIT_VIEW = { maxZoom: 1.2 };
-
-/**
- * Menor zoom do diagrama. WHY: o padrão do React Flow é 0,5, e com ele um processo grande não cabe na tela nem no
- * "Ajustar à tela"; aqui a visão geral vem primeiro, e o painel leva ao bloco que interessa.
- */
-const MIN_ZOOM = 0.1;
 
 /** Tempo, em milissegundos, do deslocamento até o bloco pedido: curto, só para a pessoa ver para onde a tela foi. */
 const FOCUS_DURATION = 300;
@@ -57,7 +53,7 @@ function RunFocus({ request }: Readonly<RunFocusProps>) {
       return;
     }
     const nodes = request.nodeId ? [{ id: request.nodeId }] : undefined;
-    void fitView({ ...FIT_VIEW, nodes, duration: FOCUS_DURATION });
+    void fitView({ ...WHOLE_DRAWING_VIEW, nodes, duration: FOCUS_DURATION });
   }, [request, fitView]);
   return null;
 }
@@ -142,14 +138,17 @@ export function RunCanvas({
                 nodesConnectable={false}
                 edgesReconnectable={false}
                 deleteKeyCode={null}
-                minZoom={MIN_ZOOM}
+                minZoom={WHOLE_DRAWING_MIN_ZOOM}
                 fitView
-                fitViewOptions={FIT_VIEW}
+                fitViewOptions={WHOLE_DRAWING_VIEW}
                 ariaLabelConfig={viewerAriaLabels}
               >
                 <LanesLayer lanes={lanes} onResizeLane={onResizeLane} />
                 <Background gap={GRID_STEP} />
-                <Controls showInteractive={false} fitViewOptions={FIT_VIEW} />
+                <Controls
+                  showInteractive={false}
+                  fitViewOptions={WHOLE_DRAWING_VIEW}
+                />
                 <MiniMap pannable zoomable />
                 <RunFocus request={focus} />
               </ReactFlow>

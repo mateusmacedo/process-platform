@@ -40,6 +40,7 @@ import {
   useProcessEditor,
 } from './use-process-editor';
 import type { ProcessSimulator } from './use-simulation';
+import { WHOLE_DRAWING_VIEW } from './whole-drawing-view';
 
 /** O que a tela em volta do editor precisa saber antes de trocar de processo. */
 export interface EditorGuard {
@@ -216,7 +217,7 @@ function EditorLayout({
         dialogs={dialogs}
         simulator={simulator}
         onFitView={() => {
-          void fitView({ maxZoom: 1.2 });
+          void fitView(WHOLE_DRAWING_VIEW);
         }}
       />
       <DeclarationsProvider value={editor.declarations}>

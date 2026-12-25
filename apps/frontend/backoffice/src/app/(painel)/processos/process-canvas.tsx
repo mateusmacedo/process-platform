@@ -34,6 +34,10 @@ import {
 } from './process-graph';
 import { useAnchoredConnections } from './use-anchored-connections';
 import type { ProcessEditorState } from './use-process-editor';
+import {
+  WHOLE_DRAWING_MIN_ZOOM,
+  WHOLE_DRAWING_VIEW,
+} from './whole-drawing-view';
 
 const SNAP_GRID: [number, number] = [GRID_STEP, GRID_STEP];
 
@@ -160,8 +164,9 @@ export function ProcessCanvas({
                 deleteKeyCode={null}
                 snapToGrid
                 snapGrid={SNAP_GRID}
+                minZoom={WHOLE_DRAWING_MIN_ZOOM}
                 fitView
-                fitViewOptions={{ maxZoom: 1.2 }}
+                fitViewOptions={WHOLE_DRAWING_VIEW}
                 ariaLabelConfig={ariaLabels}
                 onDragOver={handleDragOver}
                 onDrop={handleDrop}
