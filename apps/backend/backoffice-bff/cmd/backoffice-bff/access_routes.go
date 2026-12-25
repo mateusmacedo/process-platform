@@ -3,8 +3,8 @@ package main
 import "apps/backend/backoffice-bff/internal/core"
 
 // NOTE: o painel chama o access pela própria origem, em /access/<caminho do
-// access>. As rotas do diretório escrevem {workspaceId}, o nome que a linha do
-// pedido procura; as anteriores a ele ficam com {id}.
+// access>. O espaço do caminho se chama {workspaceId}, o nome que a linha do
+// pedido procura; no contrato do access ele é {id}.
 var accessRoutePatterns = []string{
 	"GET /access/me",
 	"GET /access/permissions",
@@ -17,15 +17,15 @@ var accessRoutePatterns = []string{
 	"DELETE /access/platform-admins/{personId}",
 	"GET /access/workspaces",
 	"POST /access/workspaces",
-	"GET /access/workspaces/{id}",
-	"PATCH /access/workspaces/{id}",
-	"DELETE /access/workspaces/{id}",
-	"POST /access/workspaces/{id}/roles",
-	"PUT /access/workspaces/{id}/roles/{roleId}",
-	"DELETE /access/workspaces/{id}/roles/{roleId}",
-	"PUT /access/workspaces/{id}/members/{personId}",
-	"DELETE /access/workspaces/{id}/members/{personId}",
-	"POST /access/workspaces/{id}/invitations",
+	"GET /access/workspaces/{workspaceId}",
+	"PATCH /access/workspaces/{workspaceId}",
+	"DELETE /access/workspaces/{workspaceId}",
+	"POST /access/workspaces/{workspaceId}/roles",
+	"PUT /access/workspaces/{workspaceId}/roles/{roleId}",
+	"DELETE /access/workspaces/{workspaceId}/roles/{roleId}",
+	"PUT /access/workspaces/{workspaceId}/members/{personId}",
+	"DELETE /access/workspaces/{workspaceId}/members/{personId}",
+	"POST /access/workspaces/{workspaceId}/invitations",
 	"POST /access/workspaces/{workspaceId}/groups",
 	"PUT /access/workspaces/{workspaceId}/groups/{groupId}",
 	"DELETE /access/workspaces/{workspaceId}/groups/{groupId}",

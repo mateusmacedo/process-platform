@@ -27,8 +27,7 @@ var directoryRoutePatterns = []string{
 // routeShapes tira o prefixo do BFF e o nome dos parâmetros.
 //
 // WHY: o access chama de {id} o espaço em todas as rotas, e o BFF escreve
-// {workspaceId} nas do diretório; o que precisa bater é o método e a forma do
-// caminho.
+// {workspaceId}; o que precisa bater é o método e a forma do caminho.
 func routeShapes(operations []string, prefix string) []string {
 	shapes := make([]string, 0, len(operations))
 	for _, operation := range operations {

@@ -405,6 +405,29 @@ func TestAccessRoutesRespondem404ForaDaListaNoCorpoDeErroDoBFF(t *testing.T) {
 	}
 }
 
+func TestAccessRoutesLevamOEspacoNaLinhaDoPedidoSemMudarOCaminhoDoAccess(t *testing.T) {
+	for _, pattern := range accessRoutePatterns {
+		if !strings.Contains(pattern, accessPrefix+"/workspaces/") {
+			continue
+		}
+		t.Run(pattern, func(t *testing.T) {
+			output := captureLogs(t, "info")
+			method, path := samplePath(pattern)
+			service := &stubRelay{reply: relay.Reply{Status: http.StatusOK}}
+
+			relayThrough(service, &stubProvider{}, writingFromPanel(httptest.NewRequest(method, path, strings.NewReader(`{}`))))
+
+			summary := requestSummary(t, output)
+			if summary["route"] != pattern || summary["workspaceId"] != "workspaceId-1" {
+				t.Fatalf("a linha do pedido deveria levar a rota e o espaço: %v", summary)
+			}
+			if len(service.calls) != 1 || service.calls[0].Path != strings.TrimPrefix(path, accessPrefix) {
+				t.Fatalf("esperava uma chamada ao access em %s, feitas %+v", path, service.calls)
+			}
+		})
+	}
+}
+
 func TestAccessRoutesRepassamOErroDoAccessComoVeio(t *testing.T) {
 	service := &stubRelay{reply: relay.Reply{Status: http.StatusForbidden, Header: jsonHeader(), Body: []byte(`{"error":{"code":"forbidden"}}`)}}
 
