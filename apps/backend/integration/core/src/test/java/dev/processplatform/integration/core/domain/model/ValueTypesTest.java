@@ -78,6 +78,23 @@ class ValueTypesTest {
   }
 
   @Test
+  void theSentMessageIsPublicUnderANameOfItsOwn() {
+    assertEquals("message.sent.v1", WebhookEvent.MESSAGE_SENT.value());
+    assertEquals(WebhookEvent.MESSAGE_SENT,
+        WebhookEvent.of("message.sent.v1").orElseThrow());
+    assertTrue(WebhookEvent.of("run.message-sent.v1").isEmpty());
+  }
+
+  @Test
+  void theEventsOfTheBusResolveByTheTypeTheProducerPublishes() {
+    assertEquals(WebhookEvent.CARD_MOVED,
+        WebhookEvent.ofBusType("card.moved.v1").orElseThrow());
+    assertEquals(WebhookEvent.MESSAGE_SENT,
+        WebhookEvent.ofBusType("run.message-sent.v1").orElseThrow());
+    assertTrue(WebhookEvent.ofBusType("message.sent.v1").isEmpty());
+  }
+
+  @Test
   void deliveryStatesRoundTripAndOnlyPendingAndInProgressAreOpen() {
     for (DeliveryState state : DeliveryState.values()) {
       assertEquals(state, DeliveryState.of(state.value()));
