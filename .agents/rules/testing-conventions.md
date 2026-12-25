@@ -53,6 +53,7 @@ Mock apenas na **porta** (fronteira do núcleo), preferindo um fake simples. Nã
 - Variável de ambiente em teste TypeScript: `vi.stubEnv`.
 - Teste de integração com o Floci fica separado (arquivo dedicado) para não entrar no `affected` padrão.
 - Teste instável se **investiga**: não marque `skip` nem aumente timeout para esconder condição de corrida.
+- Relógio falso em teste com jsdom: troque só o que o teste precisa, com `vi.useFakeTimers({ toFake: [...] })`. O jsdom roda o `requestAnimationFrame` e o acerto de foco num `setInterval` global: se esse intervalo nasce com o relógio falso inteiro ligado, morre quando o relógio real volta, e os testes seguintes do arquivo esperam um quadro que não vem. **MOTIVO**: em 25/12/2026, três testes de `print-dialog.spec.tsx` falharam assim, de forma intermitente, na análise da `main`.
 
 ## Regra dura
 
