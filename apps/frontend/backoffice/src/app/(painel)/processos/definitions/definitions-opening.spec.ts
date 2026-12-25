@@ -1,6 +1,7 @@
 import { SHOP_COLLABORATION } from '../model/collaboration-test-kit';
 import type { Declarations } from '../model/declarations';
 import {
+  CORRELATION_DECLARATIONS,
   EVENT_DECLARATIONS,
   SERVICE_DECLARATIONS,
 } from '../model/declarations-test-kit';
@@ -10,6 +11,8 @@ import { openingTab } from './definitions-opening';
 const DECLARATIONS: Declarations = {
   ...EVENT_DECLARATIONS,
   collaboration: SHOP_COLLABORATION,
+  correlationProperties: CORRELATION_DECLARATIONS.correlationProperties,
+  correlationKeys: CORRELATION_DECLARATIONS.correlationKeys,
   interfaces: SERVICE_DECLARATIONS.interfaces,
   supportedInterfaceRefs: ['i-sumiu'],
 };
@@ -40,6 +43,9 @@ describe('openingTab', () => {
     ['uma interface', 'i-estoque', 'interfaces'],
     ['uma operação', 'o-reservar', 'interfaces'],
     ['uma interface oferecida que não existe', 'i-sumiu', 'interfaces'],
+    ['uma propriedade de correlação', 'p-valor', 'correlation'],
+    ['uma chave de correlação', 'k-pedido', 'correlation'],
+    ['uma linha da chave', 'k-pedido.p-sumiu', 'correlation'],
     ['um erro', 'e-estoque', 'error'],
     ['uma escalação reutilizável', 'r-atraso', 'escalation'],
     ['um sinal', 's-pago', 'signal'],
