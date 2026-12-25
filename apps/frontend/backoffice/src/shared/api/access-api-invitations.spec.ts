@@ -11,6 +11,10 @@ function apiAnswering(response: Response) {
   return { api, fetchMock };
 }
 
+function lastSent(fetchMock: ReturnType<typeof vi.fn>) {
+  return sentRequest(fetchMock.mock.calls.at(-1) as Parameters<typeof fetch>);
+}
+
 const INVITATION = {
   workspaceId: 'w 1',
   email: 'bia@example.com',
@@ -47,9 +51,7 @@ describe('createAccessApi: convite', () => {
         attributes: {},
       },
     });
-    expect(
-      sentRequest(fetchMock.mock.calls.at(-1) as Parameters<typeof fetch>),
-    ).toMatchObject({
+    expect(lastSent(fetchMock)).toMatchObject({
       url: '/access/workspaces/w%201/invitations',
       method: 'POST',
       body: { email: 'bia@example.com', name: 'Bia', roleId: 'r-1' },

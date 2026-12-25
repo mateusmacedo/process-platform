@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import type { Me } from '@/shared/api/access-contract';
-import { failed, succeeded } from '@/shared/api/api-result';
+import { type ApiResult, failed, succeeded } from '@/shared/api/api-result';
 
 import {
   AdminProviders,
@@ -19,7 +19,9 @@ function apiAnswering(me: Me) {
 
 describe('ProfileScreen', () => {
   it('mostra o carregando enquanto o perfil não chega', () => {
-    const api = fakeAccessApi({ me: vi.fn(() => new Promise(() => {})) });
+    const api = fakeAccessApi({
+      me: vi.fn(() => new Promise<ApiResult<Me>>(() => {})),
+    });
 
     render(
       <AdminProviders>

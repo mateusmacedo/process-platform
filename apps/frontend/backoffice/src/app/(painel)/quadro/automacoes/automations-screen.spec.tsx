@@ -44,15 +44,20 @@ function renderScreen({
     automations: fakeAutomationApi([]),
     bindings: fakeBindingApi(),
   } as unknown as PanelApi;
-  const session =
-    permissions === null ? null : testSession(TEST_WORKSPACE_ID, permissions);
+  const content = (
+    <PanelApiProvider value={api}>
+      <ToastProvider>
+        <AutomationsScreen />
+      </ToastProvider>
+    </PanelApiProvider>
+  );
+  if (permissions === null) {
+    render(content);
+    return;
+  }
   render(
-    <SessionProvider value={session}>
-      <PanelApiProvider value={api}>
-        <ToastProvider>
-          <AutomationsScreen />
-        </ToastProvider>
-      </PanelApiProvider>
+    <SessionProvider value={testSession(TEST_WORKSPACE_ID, permissions)}>
+      {content}
     </SessionProvider>,
   );
 }

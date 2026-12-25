@@ -6,7 +6,7 @@ import {
   within,
 } from '@testing-library/react';
 
-import { succeeded } from '@/shared/api/api-result';
+import { type ApiResult, succeeded } from '@/shared/api/api-result';
 
 import {
   AdminProviders,
@@ -95,7 +95,7 @@ describe('excluir o papel', () => {
     const api = fakeAccessApi({
       deleteRole: vi.fn(
         () =>
-          new Promise((resolve) => {
+          new Promise<ApiResult<void>>((resolve) => {
             finish = () => resolve(succeeded(undefined));
           }),
       ),

@@ -251,7 +251,10 @@ describe('takenEdgeIds', () => {
 describe('levelProgress', () => {
   it('dá o andamento de cada Laço do nível pelo id do bloco, no endereço do subprocesso aberto', () => {
     const graph: Graph = {
-      nodes: [block({ id: 'again', type: 'loop' }), block({ id: 'fix' })],
+      nodes: [
+        block({ id: 'again', type: 'loop' }),
+        block({ id: 'fix', type: 'task' }),
+      ],
       edges: [],
     };
     const progress = new Map([

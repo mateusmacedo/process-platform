@@ -67,8 +67,10 @@ describe('FileDownloadButton', () => {
 
 describe('FileDownloadButton durante o download', () => {
   it('mostra o tamanho fora do botão, não perde o foco e não baixa duas vezes', async () => {
-    const api = fakeTaskApi();
-    api.downloadFile = vi.fn(() => new Promise<never>(() => undefined));
+    const api = {
+      ...fakeTaskApi(),
+      downloadFile: vi.fn(() => new Promise<never>(() => undefined)),
+    };
     await download(api);
     const button = screen.getByRole('button', { name: 'Baixar nota.pdf' });
     button.focus();

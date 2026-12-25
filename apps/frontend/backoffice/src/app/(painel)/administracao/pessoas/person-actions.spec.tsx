@@ -6,7 +6,7 @@ import {
   within,
 } from '@testing-library/react';
 
-import { succeeded } from '@/shared/api/api-result';
+import { type ApiResult, succeeded } from '@/shared/api/api-result';
 
 import {
   AdminProviders,
@@ -136,7 +136,7 @@ describe('PersonActions: retirar a administração', () => {
     const api = fakeAccessApi({
       revokePlatformAdmin: vi.fn(
         () =>
-          new Promise((resolve) => {
+          new Promise<ApiResult<void>>((resolve) => {
             finish = () => resolve(succeeded(undefined));
           }),
       ),
