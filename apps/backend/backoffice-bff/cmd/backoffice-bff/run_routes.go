@@ -17,6 +17,7 @@ var runRoutePatterns = []string{
 	"POST /panel-api/v1/workspaces/{workspaceId}/runs/{runId}/pauses",
 	"POST /panel-api/v1/workspaces/{workspaceId}/runs/{runId}/resumptions",
 	"POST /panel-api/v1/workspaces/{workspaceId}/runs/{runId}/signals",
+	"POST /panel-api/v1/workspaces/{workspaceId}/runs/{runId}/messages",
 	"POST /panel-api/v1/workspaces/{workspaceId}/runs/{runId}/incidents/{incidentId}/resolutions",
 	"GET /panel-api/v1/workspaces/{workspaceId}/incidents",
 	"GET /panel-api/v1/workspaces/{workspaceId}/cards/{cardId}/runs",
