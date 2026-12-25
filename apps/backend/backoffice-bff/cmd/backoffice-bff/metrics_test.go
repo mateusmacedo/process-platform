@@ -69,14 +69,15 @@ func TestMetricsWriterEscreveUmaLinhaEMFPorMedicao(t *testing.T) {
 		t.Fatalf("bloco _aws inesperado: %+v", line.metadata)
 	}
 	directive := line.metadata.CloudWatchMetrics[0]
-	if directive.Namespace != "ProcessPlatform" || len(directive.Dimensions) != 1 || !slices.Equal(directive.Dimensions[0], []string{"Service"}) {
+	wantDimensions := [][]string{{"Service"}, {"Service", "Application"}}
+	if directive.Namespace != "ProcessPlatform" || !slices.EqualFunc(directive.Dimensions, wantDimensions, slices.Equal[[]string]) {
 		t.Fatalf("namespace ou dimensões inesperados: %+v", directive)
 	}
 	wantMetrics := []emfMetric{{Name: "RealtimeOwnerQueries", Unit: "Count"}, {Name: "RealtimeConnectionDuration", Unit: "Milliseconds"}}
 	if !slices.Equal(directive.Metrics, wantMetrics) {
 		t.Fatalf("métricas declaradas inesperadas: %+v", directive.Metrics)
 	}
-	if line.value("Service") != "backoffice-bff" || line.value("RealtimeOwnerQueries") != float64(7) ||
+	if line.value("Service") != "backoffice-bff" || line.value("Application") != "backoffice-bff" || line.value("RealtimeOwnerQueries") != float64(7) ||
 		line.value("RealtimeConnectionDuration") != float64(1500) || line.value("requestId") != "req-1" {
 		t.Fatalf("valores da raiz inesperados: %v", line.root)
 	}
@@ -105,13 +106,14 @@ func TestMetricsWriterDeclaraAsDimensoesExtrasDepoisDoService(t *testing.T) {
 	newMetricsWriter(&output, metricsService).emit(
 		[]dimension{{name: "Connector", value: "http"}},
 		[]metric{{name: "ConnectorFailures", unit: unitCount, value: 1}},
-		map[string]string{"Service": "outro", "Connector": "outro"})
+		map[string]string{"Service": "outro", "Application": "outra", "Connector": "outro"})
 
 	line := emfLines(t, &output)[0]
-	if !slices.Equal(line.metadata.CloudWatchMetrics[0].Dimensions[0], []string{"Service", "Connector"}) {
+	wantDimensions := [][]string{{"Service", "Connector"}, {"Service", "Application", "Connector"}}
+	if !slices.EqualFunc(line.metadata.CloudWatchMetrics[0].Dimensions, wantDimensions, slices.Equal[[]string]) {
 		t.Fatalf("dimensões inesperadas: %+v", line.metadata.CloudWatchMetrics[0].Dimensions)
 	}
-	if line.value("Service") != "backoffice-bff" || line.value("Connector") != "http" {
+	if line.value("Service") != "backoffice-bff" || line.value("Application") != "backoffice-bff" || line.value("Connector") != "http" {
 		t.Fatalf("a propriedade não pode encobrir uma dimensão: %v", line.root)
 	}
 }

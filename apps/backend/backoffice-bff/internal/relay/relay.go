@@ -5,9 +5,11 @@ package relay
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 
 	"apps/backend/backoffice-bff/internal/core"
@@ -29,6 +31,35 @@ type Reply struct {
 	Status int
 	Header http.Header
 	Body   []byte
+}
+
+// NOTE: o formato dos códigos de erro dos serviços, o mesmo que o Collector deixa
+// passar no log.
+var errorCodeFormat = regexp.MustCompile(`^[a-z_]{1,64}$`)
+
+type errorBody struct {
+	Error struct {
+		Code string `json:"code"`
+	} `json:"error"`
+}
+
+// ErrorCode devolve o `code` do corpo de erro do serviço, ou vazio quando a
+// resposta não é de erro ou não traz um.
+//
+// WHY: o código vai para o log e para uma medida; o que não tem o formato dele
+// fica de fora, para nenhum outro texto do corpo sair por ali.
+func (r Reply) ErrorCode() string {
+	if r.Status < http.StatusBadRequest {
+		return ""
+	}
+	var body errorBody
+	if err := json.Unmarshal(r.Body, &body); err != nil {
+		return ""
+	}
+	if !errorCodeFormat.MatchString(body.Error.Code) {
+		return ""
+	}
+	return body.Error.Code
 }
 
 // WHY: lista de permissão, e não de bloqueio: só atravessam o BFF a

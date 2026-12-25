@@ -76,6 +76,7 @@ func (h relayRoutes) serve(w http.ResponseWriter, r *http.Request) {
 		writeError(w, r, http.StatusBadGateway, h.unavailable.code, h.unavailable.message)
 		return
 	}
+	recordRefusal(r, reply.Status, reply.ErrorCode())
 	h.writeReply(w, reply)
 }
 

@@ -58,7 +58,8 @@ func (s *statusRecorder) WriteHeader(status int) {
 func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 // logRequest emite a linha-resumo de cada requisição, inclusive a que termina
-// em 500 depois do recoverPanic.
+// em 500 depois do recoverPanic. A do pedido recusado leva o `code` do corpo de
+// erro, que diz qual regra o recusou.
 //
 // WHY: o health check do ALB chega a cada poucos segundos; vai para DEBUG para
 // não afogar o log de quem investiga um incidente.
@@ -66,6 +67,7 @@ func logRequest(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		startedAt := time.Now()
 		recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		r, refused := withRefusal(r)
 		defer func() {
 			level := slog.LevelInfo
 			if r.URL.Path == "/health" {
@@ -74,6 +76,9 @@ func logRequest(next http.Handler) http.Handler {
 			summary := []any{
 				"method", r.Method, "route", routeOf(r),
 				"status", recorder.status, "durationMs", time.Since(startedAt).Milliseconds(),
+			}
+			if refused.code != "" {
+				summary = append(summary, "code", refused.code)
 			}
 			slog.Log(r.Context(), level, "request_completed", append(summary, correlationOf(r)...)...)
 		}()

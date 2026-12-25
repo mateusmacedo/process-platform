@@ -11,9 +11,10 @@ import (
 // CloudWatch no stdout, ao lado do log; a CloudWatch Logs extrai as métricas
 // da linha, sem SDK nem chamada à API.
 const (
-	metricsNamespace = "ProcessPlatform"
-	metricsService   = "backoffice-bff"
-	serviceDimension = "Service"
+	metricsNamespace     = "ProcessPlatform"
+	metricsService       = "backoffice-bff"
+	serviceDimension     = "Service"
+	applicationDimension = "Application"
 )
 
 type metricUnit string
@@ -73,21 +74,29 @@ type emfMetric struct {
 // propriedades ficam na linha como campos de log, sem virar dimensão; nenhuma
 // delas encobre uma métrica ou uma dimensão de mesmo nome.
 //
+// NOTE: cada métrica sai em dois conjuntos de dimensões, com e sem Application,
+// como nos serviços Java (`MetricLines`, em `packages/outbox`): a mesma consulta
+// separa as aplicações de qualquer serviço. Aqui o serviço tem uma aplicação só,
+// com o nome dele.
+//
 // WHY: a falha de escrita no stdout não tem a quem ser contada; a medição se
 // perde e o serviço segue. Texto e inteiro sempre viram JSON; o erro do
 // Marshal não acontece.
 func (m *metricsWriter) emit(dimensions []dimension, metrics []metric, properties map[string]string) {
-	line := make(map[string]any, len(properties)+len(dimensions)+len(metrics)+2)
+	line := make(map[string]any, len(properties)+len(dimensions)+len(metrics)+3)
 	for name, value := range properties {
 		line[name] = value
 	}
-	names := []string{serviceDimension}
+	byService := []string{serviceDimension}
+	byApplication := []string{serviceDimension, applicationDimension}
 	line[serviceDimension] = m.service
+	line[applicationDimension] = m.service
 	for _, extra := range dimensions {
-		names = append(names, extra.name)
+		byService = append(byService, extra.name)
+		byApplication = append(byApplication, extra.name)
 		line[extra.name] = extra.value
 	}
-	directive := emfDirective{Namespace: metricsNamespace, Dimensions: [][]string{names}}
+	directive := emfDirective{Namespace: metricsNamespace, Dimensions: [][]string{byService, byApplication}}
 	for _, measured := range metrics {
 		directive.Metrics = append(directive.Metrics, emfMetric{Name: measured.name, Unit: measured.unit})
 		line[measured.name] = measured.value

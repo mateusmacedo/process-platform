@@ -54,8 +54,10 @@ func newLogger(w io.Writer, levelName string) *slog.Logger {
 // cartão e a execução da rota), a unidade de trabalho (mensagem, lote,
 // requisição e execução agendada), a partida do servidor, o erro e o fim do
 // canal de tempo real (o motivo, os eventos enviados e o dono do registro de
-// mudanças). Com o tracing ligado, entram os ids do trace e do span.
+// mudanças). O `code` é o do corpo de erro com que o pedido foi respondido. Com o
+// tracing ligado, entram os ids do trace e do span.
 var safeKeys = map[string]bool{
+	"code":         true,
 	"reason":       true,
 	"events":       true,
 	"owner":        true,
@@ -322,6 +324,7 @@ type errorDetail struct {
 // WHY: o detalhe do erro fica no log; a mensagem recebida aqui vai ao cliente,
 // então nunca passe `err.Error()` nela.
 func writeError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
+	recordRefusal(r, status, code)
 	writeJSON(w, r, status, errorResponse{Error: errorDetail{
 		Code:      code,
 		Message:   message,
