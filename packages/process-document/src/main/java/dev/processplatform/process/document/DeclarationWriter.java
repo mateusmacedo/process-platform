@@ -120,6 +120,8 @@ final class DeclarationWriter {
         DocumentWriter.putOrRemove(written, "operationRef",
             message.operationRef());
       }
+      case EventDefinition.TimerDefinition timer ->
+        TimerDefinitionJson.write(timer, written);
     }
     baseElement(written, definition);
     return written;
