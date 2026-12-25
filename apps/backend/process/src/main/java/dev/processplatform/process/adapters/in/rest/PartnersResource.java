@@ -41,6 +41,8 @@ import jakarta.ws.rs.core.MediaType;
  * de outro workspace responde {@code 404}. A alteração e a remoção exigem o
  * {@code If-Match} com a revisão lida ({@code 428} sem ele, {@code 412} com
  * revisão velha), como nas conexões; o {@code ETag} das respostas é a revisão.
+ * A leitura de um parceiro diz em quais processos ele é usado, e o que alguma
+ * versão publicada cita não sai ({@code 409 partner_in_use}).
  */
 @APIResponse(responseCode = "400",
     description = "Entrada inválida: corpo, parâmetro ou campo do parceiro",
@@ -58,6 +60,8 @@ public class PartnersResource {
       + " (not_found)";
   private static final String NAME_TAKEN = "Outro parceiro do mesmo tipo já"
       + " tem o nome no workspace (conflict)";
+  private static final String IN_USE = "Uma versão publicada de processo cita"
+      + " o parceiro (partner_in_use); a mensagem diz em quais processos";
   private static final String STALE = "O parceiro mudou desde a leitura do"
       + " If-Match";
   private static final String NO_IF_MATCH = "Falta o If-Match";
@@ -112,7 +116,8 @@ public class PartnersResource {
   }
 
   @APIResponse(responseCode = "200", headers = @Header(ref = IfMatch.ETAG),
-      description = "O parceiro, com a revisão no ETag",
+      description = "O parceiro, com a revisão no ETag e os processos que o"
+          + " usam",
       content = @Content(
           schema = @Schema(implementation = PartnerResponse.class)))
   @APIResponse(responseCode = "404", description = NOT_FOUND,
@@ -126,7 +131,8 @@ public class PartnersResource {
     return viewPartner
         .execute(new ViewPartner.Command(new WorkspaceId(workspaceId),
             new PartnerId(partnerId)))
-        .map(PartnersResource::current);
+        .map(found -> current(found.partner(),
+            PartnerResponse.of(found.partner(), found.usedBy())));
   }
 
   @APIResponse(responseCode = "200", headers = @Header(ref = IfMatch.ETAG),
@@ -158,11 +164,14 @@ public class PartnersResource {
         .execute(new ChangePartner.Command(new WorkspaceId(workspaceId),
             new PartnerId(partnerId), request.type(), request.changes(),
             expected))
-        .map(PartnersResource::current);
+        .map(changed -> current(changed, PartnerResponse.of(changed)));
   }
 
   @APIResponse(responseCode = "204", description = "Parceiro removido")
   @APIResponse(responseCode = "404", description = NOT_FOUND,
+      content = @Content(
+          schema = @Schema(implementation = ErrorResponse.class)))
+  @APIResponse(responseCode = "409", description = IN_USE,
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "412", description = STALE,
@@ -184,8 +193,9 @@ public class PartnersResource {
         .map(done -> ResponseBuilder.<Void>noContent().build());
   }
 
-  private static RestResponse<PartnerResponse> current(Partner partner) {
-    return ResponseBuilder.ok(PartnerResponse.of(partner))
+  private static RestResponse<PartnerResponse> current(Partner partner,
+      PartnerResponse response) {
+    return ResponseBuilder.ok(response)
         .header(IfMatch.ETAG, IfMatch.toEtag(partner.revision())).build();
   }
 

@@ -19,7 +19,7 @@ public class InMemoryVersions
 
   InMemoryVersions(InMemoryDefinitions definitions,
       InMemoryDraftDocuments documents, InMemoryReceipts receipts,
-      InMemoryConnections connections) {
-    super(definitions, documents, receipts, connections);
+      InMemoryConnections connections, InMemoryPartners partners) {
+    super(definitions, documents, receipts, connections, partners);
   }
 }

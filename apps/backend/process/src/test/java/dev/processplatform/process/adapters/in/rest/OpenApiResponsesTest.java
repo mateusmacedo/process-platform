@@ -437,6 +437,23 @@ class OpenApiResponsesTest extends ResourceTestBase {
   }
 
   @Test
+  void answersThePartnerInUseAsTheContractDeclares() throws IOException {
+    String company = PartnersResourceTest
+        .createdId(PartnersResourceTest.partner("entity", "Acme"));
+    String role = PartnersResourceTest
+        .createdId(PartnersResourceTest.partner("role", "Fornecedor"));
+    String id = create("Comprar",
+        Documents.collaborating(company, role, "task-1")).then()
+        .statusCode(201).extract().path("id");
+    publish(id, draftRevisionOf(id), "k-1").then().statusCode(201);
+
+    conforms("GET /v1/workspaces/{workspaceId}/partners/{partnerId}", 200,
+        given().get(PartnersResourceTest.PARTNERS + "/" + company));
+    conforms("DELETE /v1/workspaces/{workspaceId}/partners/{partnerId}", 409,
+        PartnersResourceTest.delete(company, 1));
+  }
+
+  @Test
   void answersTheStaleRevisionAsTheContractDeclares() throws IOException {
     String id = createdId("Admissão");
     String first = draftRevisionOf(id);

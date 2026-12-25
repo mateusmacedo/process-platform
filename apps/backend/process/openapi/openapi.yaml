@@ -756,6 +756,14 @@ components:
           type: array
           items:
             type: string
+        messageFlowSide:
+          type: string
+          description: De que lado de um fluxo de mensagem o tipo pode ficar
+          enum:
+          - none
+          - source
+          - target
+          - both
     Item2:
       type: object
       properties:
@@ -888,6 +896,12 @@ components:
         revision:
           type: integer
           format: int64
+        usedBy:
+          type: array
+          items:
+            $ref: "#/components/schemas/UsingProcess"
+          description: Os processos com versão publicada que cita o parceiro; só na
+            leitura de um parceiro
     PartnersResponse:
       type: object
       properties:
@@ -1348,6 +1362,18 @@ components:
           type:
           - string
           - "null"
+    UsingProcess:
+      type: object
+      properties:
+        processId:
+          type: string
+        name:
+          type: string
+        versions:
+          type: array
+          items:
+            type: integer
+            format: int32
     ValidationResponse:
       type: object
       properties:
@@ -1942,7 +1968,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: "O parceiro, com a revisão no ETag"
+          description: "O parceiro, com a revisão no ETag e os processos que o usam"
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -2004,6 +2030,13 @@ paths:
           description: Parceiro removido
         "404":
           description: O parceiro não existe no workspace (not_found)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Uma versão publicada de processo cita o parceiro (partner_in_use);
+            a mensagem diz em quais processos
           content:
             application/json:
               schema:

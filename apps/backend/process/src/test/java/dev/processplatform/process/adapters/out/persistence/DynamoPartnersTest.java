@@ -15,6 +15,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -32,8 +35,14 @@ import dev.processplatform.process.core.domain.model.PartnerChanges;
 import dev.processplatform.process.core.domain.model.PartnerExtensions;
 import dev.processplatform.process.core.domain.model.PartnerId;
 import dev.processplatform.process.core.domain.model.PartnerType;
+import dev.processplatform.process.core.domain.model.PartnerUse;
+import dev.processplatform.process.core.domain.model.ProcessId;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
+import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.ReturnValuesOnConditionCheckFailure;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
+import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 
 class DynamoPartnersTest {
 
@@ -259,15 +268,26 @@ class DynamoPartnersTest {
     assertEquals(2, actions.size());
     var delete = actions.get(0).delete();
     assertEquals("WS#w-1#PARTNER#p-1", partitionOf(delete.key()));
-    assertEquals("#revision = :revision", delete.conditionExpression());
-    assertEquals("revision",
-        delete.expressionAttributeNames().get("#revision"));
+    assertEquals("#revision = :revision AND attribute_not_exists(#inUse)",
+        delete.conditionExpression());
+    assertEquals(Map.of("#revision", "revision", "#inUse", "inUse"),
+        delete.expressionAttributeNames());
     assertEquals("1", delete.expressionAttributeValues().get(":revision").n());
     assertEquals(ACME_NAME, partitionOf(actions.get(1).delete().key()));
   }
 
   @Test
   void refusesARemovalOverAnOldRevisionOrInDispute() {
+    dynamo.refusesWrites(canceledOver(inUse(renamed(acme()))));
+
+    assertEquals(ProcessError.Code.PRECONDITION_FAILED,
+        codeOf(() -> await(partners.remove(acme()))));
+
+    dynamo.refusesWrites(canceledOver(PartnerItems.partner(acme())));
+
+    assertEquals(ProcessError.Code.PRECONDITION_FAILED,
+        codeOf(() -> await(partners.remove(acme()))));
+
     dynamo.refusesWrites(canceled(CONDITION_FAILED, NONE));
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
@@ -277,5 +297,78 @@ class DynamoPartnersTest {
 
     assertEquals(ProcessError.Code.PRECONDITION_FAILED,
         codeOf(() -> await(partners.remove(acme()))));
+  }
+
+  private static Map<String, AttributeValue> inUse(Partner partner) {
+    Map<String, AttributeValue> item = new HashMap<>(
+        PartnerItems.partner(partner));
+    item.put("inUse", AttributeValue.fromBool(true));
+    return item;
+  }
+
+  /** A recusa da transação, com o parceiro que ela viu gravado. */
+  private static TransactionCanceledException canceledOver(
+      Map<String, AttributeValue> stored) {
+    return TransactionCanceledException.builder().message("canceled")
+        .cancellationReasons(
+            CancellationReason.builder().code(CONDITION_FAILED).item(stored)
+                .build(),
+            CancellationReason.builder().code(NONE).build())
+        .build();
+  }
+
+  /**
+   * A disputa: o parceiro foi lido livre, e uma publicação o marcou antes da
+   * remoção. A marca não muda a revisão, e a recusa sai do item que a transação
+   * devolveu, sem outra leitura.
+   */
+  @Test
+  void refusesThePartnerThatCameIntoUseBetweenTheReadAndTheRemoval() {
+    Partner readWhileFree = acme();
+    dynamo.refusesWrites(canceledOver(inUse(readWhileFree)));
+
+    assertEquals(ProcessError.Code.PARTNER_IN_USE,
+        codeOf(() -> await(partners.remove(readWhileFree))));
+
+    assertEquals(ReturnValuesOnConditionCheckFailure.ALL_OLD,
+        dynamo.transaction().transactItems().get(0).delete()
+            .returnValuesOnConditionCheckFailure());
+    verify(dynamo.client, never()).getItem(any(GetItemRequest.class));
+  }
+
+  @Test
+  void readsBackThePartnerThatIsInUse() {
+    dynamo.reads(inUse(acme()));
+
+    assertEquals(acme(), await(partners.find(WS, ID)));
+  }
+
+  @Test
+  void listsTheVersionsThatCiteThePartner() {
+    ProcessId buying = new ProcessId("process-2");
+    dynamo.queryPages(page(List.of(
+        PartnerUsageItems.usage(WS, ID, buying, 1),
+        PartnerUsageItems.usage(WS, ID, buying, 3))));
+
+    List<PartnerUse> uses = await(partners.uses(WS, ID));
+
+    assertEquals(List.of(new PartnerUse(buying, 1),
+        new PartnerUse(buying, 3)), uses);
+    var query = dynamo.queries().get(0);
+    assertEquals("pk = :pk AND begins_with(sk, :prefix)",
+        query.keyConditionExpression());
+    assertEquals("WS#w-1#PARTNER#p-1",
+        query.expressionAttributeValues().get(":pk").s());
+    assertEquals("USAGE#",
+        query.expressionAttributeValues().get(":prefix").s());
+    assertTrue(query.consistentRead());
+  }
+
+  /** A versão publicada antes do índice não gravou uso nenhum. */
+  @Test
+  void aPartnerWithoutUsageItemsIsUsedByNone() {
+    dynamo.queryPages(page(List.of()));
+
+    assertEquals(List.of(), await(partners.uses(WS, ID)));
   }
 }

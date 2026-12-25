@@ -104,7 +104,10 @@ class PartnersResourceTest extends ResourceTestBase {
         .body("revision", equalTo(1));
     Response read = given().get(PARTNERS + "/" + id);
     read.then().statusCode(200).header("ETag", equalTo("\"1\""));
-    assertEquals(created.jsonPath().getMap("$"), read.jsonPath().getMap("$"));
+    Map<String, Object> expected = new HashMap<>(
+        created.jsonPath().getMap("$"));
+    expected.put("usedBy", List.of());
+    assertEquals(expected, read.jsonPath().getMap("$"));
   }
 
   @Test

@@ -120,9 +120,9 @@ public class UseCases {
   @Produces
   @Singleton
   GraphCheck graphCheck(GraphValidator validator, Connections connections,
-      ActivityTypes activities) {
+      ActivityTypes activities, Partners partners) {
     return new GraphCheck(validator, connections,
-        graph -> VersionConnections.of(graph, activities));
+        graph -> VersionConnections.of(graph, activities), partners);
   }
 
   @Produces
@@ -305,8 +305,9 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  ViewPartner viewPartner(Grants grants, Partners partners) {
-    return new ViewPartner(grants, partners);
+  ViewPartner viewPartner(Grants grants, Partners partners,
+      Definitions definitions) {
+    return new ViewPartner(grants, partners, definitions);
   }
 
   @Produces
@@ -324,7 +325,8 @@ public class UseCases {
 
   @Produces
   @ApplicationScoped
-  RemovePartner removePartner(Grants grants, Partners partners) {
-    return new RemovePartner(grants, partners);
+  RemovePartner removePartner(Grants grants, Partners partners,
+      Definitions definitions) {
+    return new RemovePartner(grants, partners, definitions);
   }
 }

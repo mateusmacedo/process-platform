@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
 
 import java.util.List;
@@ -153,6 +154,19 @@ class VersionsResourceTest extends ResourceTestBase {
     given().get(versions(id) + "/3").then().statusCode(404);
     given().post(versions(id) + "/3/deactivation").then().statusCode(404);
     given().get(versions(id) + "/0").then().statusCode(400);
+  }
+
+  /** O {@code run-worker} lê a versão com o id do pedido que ele atende. */
+  @Test
+  void answersARefusalWithTheRequestIdItReceived() {
+    String id = createdId("Admissão");
+
+    given().header("X-Request-Id", "run-worker.req-1")
+        .get(versions(id) + "/3").then().statusCode(404)
+        .body("error.requestId", equalTo("run-worker.req-1"));
+    given().header("X-Request-Id", "fora do formato")
+        .get(versions(id) + "/3").then().statusCode(404)
+        .body("error.requestId", not(equalTo("fora do formato")));
   }
 
   @Test
