@@ -34,3 +34,9 @@ Alternativas que ficaram de fora: SQS entre o workflow e um worker Go em Lambda,
 
 - **Gatilho disparado**: a entrada de sistemas externos foi decidida em 17/12/2026, no [ADR 0048](./0048-servico-de-integracoes-webhooks-e-entrada-externa.md), e ainda não existe no código. A credencial é de cliente por integração, e não por workspace: um app client do Cognito para cada integração, criado pelo serviço `integration`. Um vazamento por workspace abriria todas as entradas dele, e uma integração não se revogaria sozinha.
 - **Critérios de destino**: a entrega de webhook do `integration` usa, em Java, os mesmos critérios deste conector (porta, IP conferido na conexão, faixas bloqueadas, sem redirecionamento). A implementação em Java ainda está em decisão no ADR 0048. O conector HTTP continua em Go, com o `guard.go`.
+
+## Adendo de 25/12/2026: atividades como operações
+
+Cada versão de atividade é também uma operação da interface embutida `catalog.activities.v1` ([ADR 0057](./0057-eventos-mensagens-sinais-erros-e-escalacoes.md)): a entrada é a mensagem de entrada, a saída é a de saída, os `failureCodes` são os erros, e a conexão é o endereço do serviço. A `GET /activity-types` as devolve em `interfaces`.
+
+O bloco pode escolher uma operação declarada no processo. Ela é o contrato, e a atividade com a conexão é quem a chama. A publicação recusa o campo de mesmo nome com outro tipo e avisa sobre o campo e o erro do contrato que a atividade não tem. No envio de mensagem com operação declarada, a atividade não precisa ser da categoria `message`.
