@@ -56,7 +56,7 @@ public class MessageRequestedRoute implements InboxRoute {
             new WorkspaceId(message.workspaceId()), target.run(), addressed,
             message.context()))
         .invoke(verdict -> report.register(message,
-            entryOf(message, addressed, target, MessageResult.of(verdict))))
+            entryOf(addressed, target, MessageResult.of(verdict))))
         .replaceWith(OWN_LINE);
   }
 
@@ -64,9 +64,8 @@ public class MessageRequestedRoute implements InboxRoute {
    * NOTE: a mensagem endereçada só tem uma espera, a que a recebeu; quem a
    * registrou está na linha do tempo da execução, e não na linha de log.
    */
-  private static MessageReport.Entry entryOf(InboxMessage message,
-      AddressedMessage addressed, MessageTarget target,
-      MessageResult result) {
+  private static MessageReport.Entry entryOf(AddressedMessage addressed,
+      MessageTarget target, MessageResult result) {
     int received = result.received() ? 1 : 0;
     Outcome outcome = new Outcome(result, received, received,
         List.of(target), Optional.empty(), Optional.empty());

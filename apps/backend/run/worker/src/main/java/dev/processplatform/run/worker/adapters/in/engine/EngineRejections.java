@@ -22,14 +22,14 @@ import dev.processplatform.run.core.domain.model.SignalVerdict;
 import dev.processplatform.run.core.domain.model.TaskId;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
-import jakarta.inject.Singleton;
+import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * O que o workflow aceitou e não pôde aplicar (a decisão, o sinal, a mensagem
  * e a resolução), traduzido no caso de uso do {@code run-core} que grava a
  * recusa.
  */
-@Singleton
+@ApplicationScoped
 public class EngineRejections {
 
   private final RejectDecision rejectDecision;

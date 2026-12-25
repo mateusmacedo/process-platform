@@ -17,7 +17,7 @@ import dev.processplatform.run.core.domain.model.WorkspaceId;
 import dev.processplatform.run.worker.adapters.in.engine.RetainedLookup.RetainedWait;
 import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
-import jakarta.inject.Singleton;
+import jakarta.enterprise.context.ApplicationScoped;
 
 /**
  * Entrega às esperas que abriram a mensagem guardada antes delas e registra
@@ -29,7 +29,7 @@ import jakarta.inject.Singleton;
  * NOTE: a linha e a medida levam o nome e os ids; os valores da carga e os das
  * chaves de correlação nunca.
  */
-@Singleton
+@ApplicationScoped
 public class RetainedDeliveries {
 
   private static final Logger LOG = Logger.getLogger(RetainedDeliveries.class);

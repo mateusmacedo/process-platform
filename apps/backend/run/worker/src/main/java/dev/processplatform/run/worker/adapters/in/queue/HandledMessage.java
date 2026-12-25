@@ -30,8 +30,8 @@ final class HandledMessage {
   static String ofSignal(SignalVerdict verdict) {
     return switch (verdict) {
       case SignalVerdict.Accepted accepted -> delivered(true);
-      case SignalVerdict.Rejected rejected ->
-        refused(rejected.reason().value());
+      case SignalVerdict.Rejected(SignalVerdict.Rejected.Reason reason) ->
+        refused(reason.value());
     };
   }
 

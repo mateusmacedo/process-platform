@@ -154,9 +154,10 @@ final class MessageExchange {
     if (fields.isEmpty()) {
       return;
     }
+    String run = run();
     log.warn("Carga da mensagem fora da estrutura declarada; os campos ficam"
         + " de fora run={} ativação={} mensagem={} messageId={} campos={}"
-        + " operação={}", run(), message.activationId(),
+        + " operação={}", run, message.activationId(),
         message.messageName(), message.messageId(), fields, operation);
   }
 
@@ -167,10 +168,12 @@ final class MessageExchange {
   EffectView cancelled(AddressedMessage message, RunOpenStep step,
       RunLevel plan) {
     Node node = plan.stepAt(step.step()).orElseThrow().node();
+    String run = run();
+    String activity = node.data().text(NodeField.ACTIVITY_TYPE);
     log.warn("Atividade em curso cancelada pela mensagem da borda; o efeito"
         + " pode ter ocorrido run={} ativação={} atividade={} mensagem={}"
-        + " messageId={} operação={}", run(), step.token(),
-        node.data().text(NodeField.ACTIVITY_TYPE), message.messageName(),
+        + " messageId={} operação={}", run, step.token(), activity,
+        message.messageName(),
         message.messageId(), operation);
     return new EffectView.ActivityCancelled(step.token(), step.step(),
         EffectViews.nameOr(step.name(), step.step()),
@@ -191,8 +194,9 @@ final class MessageExchange {
       discard(message, reason.value());
       return;
     }
+    String run = run();
     log.warn("Mensagem recusada pela correlação; nada muda run={} ativação={}"
-        + " mensagem={} messageId={} motivo={} recusa={} operação={}", run(),
+        + " mensagem={} messageId={} motivo={} recusa={} operação={}", run,
         message.activationId(), message.messageName(), message.messageId(),
         reason.value(), explanation, operation);
     measures.messageDiscarded(message.messageName(), reason.value());
@@ -200,8 +204,9 @@ final class MessageExchange {
 
   /** Registra a mensagem que a execução não aplica, com o motivo. */
   void discard(AddressedMessage message, String reason) {
+    String run = run();
     log.info("Mensagem descartada; nada muda run={} ativação={} mensagem={}"
-        + " messageId={} motivo={} operação={}", run(),
+        + " messageId={} motivo={} operação={}", run,
         message.activationId(), message.messageName(), message.messageId(),
         reason, operation);
     measures.messageDiscarded(message.messageName(), reason);
@@ -222,15 +227,16 @@ final class MessageExchange {
    * das chaves vai no conjunto delas ({@link #withKeys}).
    */
   List<EffectView> reported(RunEffect.CorrelationEffect effect) {
+    String run = run();
     if (effect instanceof RunEffect.CorrelationMismatched diverged) {
       log.warn("Mensagem enviada com outro valor numa chave de correlação que"
           + " a execução já tem; o valor dela não muda run={} etapa={}"
-          + " mensagem={} chaves={} operação={}", run(), diverged.step(),
+          + " mensagem={} chaves={} operação={}", run, diverged.step(),
           diverged.messageName(), diverged.keys(), operation);
     } else if (effect instanceof RunEffect.CorrelationNotEvaluated missing) {
       log.warn("Chave de correlação sem valor; a execução só recebe a"
           + " mensagem endereçada a ela run={} etapa={} mensagem={}"
-          + " propriedades={} operação={}", run(), missing.step(),
+          + " propriedades={} operação={}", run, missing.step(),
           missing.messageName(), missing.properties(), operation);
     }
     return List.of();
