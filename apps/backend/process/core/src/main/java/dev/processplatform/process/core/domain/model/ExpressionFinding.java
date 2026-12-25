@@ -24,7 +24,7 @@ record ExpressionFinding(Severity severity, String text) {
   static Optional<ExpressionFinding> of(ExpressionEngine engine,
       String expression, DataContext context) {
     return of(engine.check(expression),
-        path -> referenceFinding(path, context));
+        path -> ofReference(path, context));
   }
 
   /** {@code reference} confere cada dado lido, na ordem da expressão. */
@@ -46,8 +46,9 @@ record ExpressionFinding(Severity severity, String text) {
     return warning;
   }
 
-  private static Optional<ExpressionFinding> referenceFinding(
-      List<String> path, DataContext context) {
+  /** O problema de um dado lido dos blocos ou das entradas do nível. */
+  static Optional<ExpressionFinding> ofReference(List<String> path,
+      DataContext context) {
     String root = path.get(0);
     if (STEPS.equals(root)) {
       return stepFinding(path, context);

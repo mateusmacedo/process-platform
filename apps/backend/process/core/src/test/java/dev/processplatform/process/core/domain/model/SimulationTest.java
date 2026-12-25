@@ -47,6 +47,7 @@ import dev.processplatform.process.graph.domain.model.RunStepStates;
 import dev.processplatform.process.graph.domain.model.RunToken;
 import dev.processplatform.process.graph.domain.model.ScriptedExpressions;
 import dev.processplatform.process.graph.domain.model.Semantics;
+import dev.processplatform.process.graph.domain.model.SubscriptionGraphs;
 import dev.processplatform.process.graph.domain.model.TestActivities;
 
 class SimulationTest {
@@ -403,6 +404,34 @@ class SimulationTest {
         List.of(new RunKeyValue(RunKeyOwner.RUN, "key-pedido",
             Map.of("prop-numero", 7.0), List.of())),
         accepted.correlations());
+  }
+
+  @Test
+  void theKeyFollowsTheDataAndTheMissingValueIsAProblemOfTheWait() {
+    Graph drawing = SubscriptionGraphs.sequence(
+        MessageGraphs.receiving("a", "pago"), SubscriptionGraphs.asking(),
+        MessageGraphs.receiving("b", "pago"));
+
+    SimulationResult result = run(drawing, Map.of(),
+        List.of(CorrelationGraphs.payment("a", 7),
+            SubscriptionGraphs.answering("t", 8),
+            CorrelationGraphs.payment("b", 7)));
+
+    assertEquals(2, result.applied());
+    assertEquals(
+        List.of(
+            new SimulationResult.Issue("correlation-not-evaluated", "a", "a",
+                null, "a: Chave de correlação sem valor. A espera pela "
+                    + "mensagem pedido.pago só recebe a que for endereçada a "
+                    + "ela; falta o valor de: Número do pedido."),
+            new SimulationResult.Issue("correlation-mismatch", "b", "b", 2,
+                "Esta mensagem é de outra execução: o valor não é o mesmo em "
+                    + "Pedido.")),
+        result.issues());
+    assertEquals(
+        List.of(new RunKeyValue(RunKeyOwner.RUN, "key-pedido",
+            Map.of("prop-numero", 8.0), List.of())),
+        result.correlations());
   }
 
   @Test
