@@ -61,6 +61,7 @@ final class DeclarationWriter {
     }
     writeEscalations(written, declarations.escalations());
     writeSignals(written, declarations.signals());
+    CollaborationWriter.write(written, declarations.collaboration());
     return written;
   }
 
@@ -207,7 +208,7 @@ final class DeclarationWriter {
     return written;
   }
 
-  private static void baseElement(ObjectNode target, BaseElement element) {
+  static void baseElement(ObjectNode target, BaseElement element) {
     if (element.documentation().isEmpty()) {
       target.remove("documentation");
     } else {

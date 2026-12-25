@@ -58,7 +58,8 @@ final class DeclarationReader {
   private static final String TITLE = "title";
   private static final String TEXT_FORMAT = "textFormat";
   private static final Set<String> MEMBERS = Set.of(TYPE_LANGUAGE_MEMBER,
-      ITEM_DEFINITIONS, ERRORS, EVENT_DEFINITIONS, ESCALATIONS, SIGNALS);
+      ITEM_DEFINITIONS, ERRORS, EVENT_DEFINITIONS, ESCALATIONS, SIGNALS,
+      CollaborationReader.COLLABORATION);
   private static final Set<String> ITEM_MEMBERS = Set.of(ID, "kind",
       COLLECTION, STRUCTURE, DOCUMENTATION, EXTENSIONS);
   private static final Set<String> ERROR_MEMBERS = Set.of(ID, NAME, ERROR_CODE,
@@ -97,7 +98,8 @@ final class DeclarationReader {
             path.member(EVENT_DEFINITIONS)),
         escalations(declarations.get(ESCALATIONS),
             path.member(ESCALATIONS)),
-        signals(declarations.get(SIGNALS), path.member(SIGNALS)));
+        signals(declarations.get(SIGNALS), path.member(SIGNALS)),
+        CollaborationReader.read(declarations, path));
   }
 
   /** A lista de definições de evento; ausente vale vazia. */
@@ -352,7 +354,7 @@ final class DeclarationReader {
         extensions(escalation.get(EXTENSIONS), path.member(EXTENSIONS)));
   }
 
-  private static List<Documentation> documentation(JsonNode json,
+  static List<Documentation> documentation(JsonNode json,
       DocumentPath path) {
     List<Documentation> documented = new ArrayList<>();
     if (DocumentPath.isAbsent(json)) {
@@ -370,7 +372,7 @@ final class DeclarationReader {
     return documented;
   }
 
-  private static Map<String, Object> extensions(JsonNode json,
+  static Map<String, Object> extensions(JsonNode json,
       DocumentPath path) {
     Map<String, Object> extensions = new LinkedHashMap<>();
     if (DocumentPath.isAbsent(json)) {
@@ -420,7 +422,7 @@ final class DeclarationReader {
   }
 
   /** O objeto sem nenhum membro além dos esperados. */
-  private static JsonNode closed(JsonNode json, DocumentPath path,
+  static JsonNode closed(JsonNode json, DocumentPath path,
       Set<String> members) {
     JsonNode object = path.object(json);
     for (Map.Entry<String, JsonNode> entry : object.properties()) {
