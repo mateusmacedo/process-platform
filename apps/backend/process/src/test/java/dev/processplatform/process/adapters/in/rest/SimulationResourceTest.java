@@ -187,6 +187,27 @@ class SimulationResourceTest extends ResourceTestBase {
       {"id":"task-1-end","source":"task-1","target":"end",\
       "sourceHandle":"out","targetHandle":"in"}]}}""";
 
+  private static final String WITH_CLOCK = """
+      {"version":2,"lanes":[],"graph":{"nodes":[\
+      {"id":"start","type":"start","position":{"x":0,"y":0},\
+      "data":{"label":"Início","trigger":"manual"}},\
+      {"id":"task-1","type":"task","position":{"x":0,"y":120},\
+      "data":{"label":"Pedido"}},\
+      {"id":"late","type":"exception","parentId":"task-1",\
+      "position":{"x":0,"y":160},\
+      "data":{"label":"Atrasou","interrupting":true,"eventDefinitions":[\
+      {"id":"prazo","type":"timer","timeDuration":"PT2H"}]}},\
+      {"id":"end","type":"end","position":{"x":0,"y":280},\
+      "data":{"label":"Fim","outcome":"completed"}},\
+      {"id":"expired","type":"end","position":{"x":120,"y":280},\
+      "data":{"label":"Vencido","outcome":"rejected"}}],"edges":[\
+      {"id":"start-task-1","source":"start","target":"task-1",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"task-1-end","source":"task-1","target":"end",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"late-expired","source":"late","target":"expired",\
+      "sourceHandle":"out","targetHandle":"in"}]}}""";
+
   private static Map<String, Object> pdf(int size) {
     return Map.of("fileId", "f-1", "taskId", "t-1", "name", "contrato.pdf",
         "mediaType", "application/pdf", "size", size);
@@ -537,5 +558,30 @@ class SimulationResourceTest extends ResourceTestBase {
         .body("open[0].fields[0].unchecked", equalTo(true));
     simulate(id, request(WITH_FILE, Map.of(), List.of())).statusCode(200)
         .body("open[0].fields[0].unchecked", nullValue());
+  }
+
+  @Test
+  void showsTheClockOfABoundaryAndFiresItOnlyByTheDeadline() {
+    String id = createdId("Pedido com prazo");
+
+    simulate(id, request(WITH_CLOCK, Map.of(), List.of())).statusCode(200)
+        .body("trail.type", hasItem("boundary-timer-armed"))
+        .body("open[0].boundaryTimers.id", contains("late"))
+        .body("open[0].boundaryTimers[0].interrupting", equalTo(true))
+        .body("open[0].boundaryTimers[0].timeDuration", equalTo("PT2H"))
+        .body("open[0].boundaryTimers[0].timeDate", nullValue());
+    simulate(id, request(WITH_CLOCK, Map.of(),
+        List.of(Map.of("type", "raise", "step", "task-1", "exception",
+            "late"))))
+        .statusCode(200).body("applied", equalTo(0))
+        .body("issues[0].code", equalTo("by-clock-only"));
+    simulate(id, request(WITH_CLOCK, Map.of(),
+        List.of(Map.of("type", "deadline", "step", "task-1", "exception",
+            "late"))))
+        .statusCode(200)
+        .body("status", equalTo("completed"))
+        .body("outcome.kind", equalTo("rejected"))
+        .body("trail.find { it.type == 'boundary-triggered' }.trigger",
+            equalTo("timer"));
   }
 }

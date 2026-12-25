@@ -13,12 +13,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.process.graph.domain.model.Duration;
+import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.RunEffect;
 import dev.processplatform.process.graph.domain.model.RunKeyOwner;
 import dev.processplatform.process.graph.domain.model.RunKeyValue;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunStep;
+import dev.processplatform.process.graph.domain.model.RunTimer;
 import dev.processplatform.process.graph.domain.model.RunToken;
 import dev.processplatform.process.graph.domain.model.StepField;
 import io.quarkus.test.junit.QuarkusTest;
@@ -321,5 +323,55 @@ class SimulationResponseTest {
     assertEquals("numero", trail.get(2).get("fields").get(0).asText());
     assertTrue(trail.get(3).get("exception").isNull());
     assertEquals("b", trail.get(4).get("exception").asText());
+  }
+
+  @Test
+  void writesEveryEffectOfTheClockOfABoundary() {
+    List<RunEffect> effects = List.of(
+        new RunEffect.BoundaryTimerArmed("a", "token-1", "b", "Prazo",
+            new RunTimer(null, "PT1H")),
+        new RunEffect.BoundaryTimerArmed("a", "token-1", "c", "Data",
+            new RunTimer("2026-12-25T10:00Z", null)),
+        new RunEffect.BoundaryTimerCarried("a", "token-2", "b", "token-1"),
+        new RunEffect.BoundaryTriggered("a", "token-2", "Cobrar", "b",
+            "Prazo", EventDefinition.Type.TIMER, true, List.of("token-2"),
+            3));
+
+    JsonNode trail = json.valueToTree(effects.stream()
+        .map(SimulationEffectResponse::of)
+        .toArray(SimulationEffectResponse[]::new));
+
+    assertEquals(
+        List.of("boundary-timer-armed", "boundary-timer-armed",
+            "boundary-timer-carried", "boundary-triggered"),
+        trail.findValuesAsText("type"));
+    assertEquals("PT1H", trail.get(0).get("timeDuration").asText());
+    assertTrue(trail.get(0).get("timeDate").isNull());
+    assertEquals("2026-12-25T10:00Z", trail.get(1).get("timeDate").asText());
+    assertEquals("token-1", trail.get(2).get("previousToken").asText());
+    assertEquals("timer", trail.get(3).get("trigger").asText());
+    assertTrue(trail.get(3).get("interrupting").asBoolean());
+    assertEquals("token-2",
+        trail.get(3).get("cancelledActivities").get(0).asText());
+    assertEquals(3, trail.get(3).get("cancelledItems").asInt());
+  }
+
+  @Test
+  void writesTheClocksOfTheBoundariesOfAnOpenStep() {
+    RunOpenStep open = new RunOpenStep("token-1", "a", NodeKind.TASK, "Cobrar",
+        List.of(), RunToken.State.PENDING, RunStep.Waiting.PERSON,
+        RunStep.Resolution.COMPLETE, List.of(), false, List.of(), List.of(),
+        Map.of(), null, null, RunOpenStep.Times.NONE, null, null,
+        List.of(new RunOpenStep.BoundaryTimer("b", "Prazo", false,
+            new RunTimer(null, "PT1H"))));
+
+    JsonNode clock = json.valueToTree(SimulationOpenStepResponse.of(open))
+        .get("boundaryTimers").get(0);
+
+    assertEquals("b", clock.get("id").asText());
+    assertEquals("Prazo", clock.get("name").asText());
+    assertFalse(clock.get("interrupting").asBoolean());
+    assertEquals("PT1H", clock.get("timeDuration").asText());
+    assertTrue(clock.get("timeDate").isNull());
   }
 }

@@ -23,7 +23,9 @@ import dev.processplatform.process.graph.domain.model.StepField;
  * {@code waiting}) não tem ação, e a de escopo ({@code scope}) só aceita
  * exceção; nelas {@code waiting} e {@code resolution} ficam {@code null}.
  * Os prazos são relativos à chegada da ficha. {@code item} só existe na
- * ficha de item de um "para cada".
+ * ficha de item de um "para cada". {@code boundaryTimers} são os relógios das
+ * bordas que estão correndo: a pessoa não os aciona, e a simulação os vence com
+ * o acontecimento de prazo da borda.
  */
 public record SimulationOpenStepResponse(String token, String step,
     String kind, String name, List<String> within, String state,
@@ -31,7 +33,8 @@ public record SimulationOpenStepResponse(String token, String step,
     @Schema(nullable = true) String resolution, List<Choice> choices,
     boolean multiple, List<Boundary> exceptions, List<Field> fields,
     Map<String, Object> initialValues, @Schema(nullable = true) String role,
-    Times times, @Schema(nullable = true) Item item) {
+    Times times, @Schema(nullable = true) Item item,
+    List<BoundaryTimer> boundaryTimers) {
 
   /**
    * O item do "para cada" que a ficha conclui: a posição na lista da fonte,
@@ -53,6 +56,21 @@ public record SimulationOpenStepResponse(String token, String step,
   /** Uma exceção presa à etapa. */
   public record Boundary(String id, String name, String trigger,
       boolean interrupting, @Schema(nullable = true) Span timeout) {
+  }
+
+  /**
+   * O relógio armado de uma borda, com a expressão já calculada: a data ou a
+   * duração, em ISO 8601.
+   */
+  public record BoundaryTimer(String id, String name, boolean interrupting,
+      @Schema(nullable = true) String timeDate,
+      @Schema(nullable = true) String timeDuration) {
+
+    static BoundaryTimer of(RunOpenStep.BoundaryTimer armed) {
+      return new BoundaryTimer(armed.exception(), armed.name(),
+          armed.interrupting(), armed.timer().timeDate(),
+          armed.timer().timeDuration());
+    }
   }
 
   /**
@@ -119,7 +137,8 @@ public record SimulationOpenStepResponse(String token, String step,
         step.fields().stream().map(SimulationOpenStepResponse::field)
             .toList(),
         SimulationValues.values(step.initialValues()), step.role(),
-        Times.of(step.times()), Item.of(step.item()));
+        Times.of(step.times()), Item.of(step.item()),
+        step.boundaryTimers().stream().map(BoundaryTimer::of).toList());
   }
 
   private static Boundary boundary(RunStep.Boundary boundary) {

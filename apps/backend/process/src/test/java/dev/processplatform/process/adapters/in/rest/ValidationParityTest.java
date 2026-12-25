@@ -44,7 +44,10 @@ import dev.processplatform.process.core.domain.model.ValidationIssue;
  * catálogo) entrou à mão nas issues esperadas ({@code port-unlinked} e o
  * {@code inner-issues} do subprocesso que a contém): o painel deixou de
  * validar com o ADR 0028 e mostra as issues do {@code process}, então não
- * há outro lado a gerar de novo.
+ * há outro lado a gerar de novo. Pelo mesmo motivo, a borda aceita em toda
+ * atividade (versão 10 do catálogo) entrou à mão, e as regras que nasceram
+ * com ela ({@code boundary-without-definition} e
+ * {@code boundary-path-rejoins}) ficam só no Java.
  */
 class ValidationParityTest {
 
@@ -53,7 +56,8 @@ class ValidationParityTest {
       "call-unreadable", "call-too-deep", "undeclared-loop",
       "until-without-offset", "invalid-on-expiry", "invalid-expiry-assignee",
       "missing-expiry-assignee", "invalid-cancel-propagation",
-      "compensation-too-long", "invalid-compensation-assignee");
+      "compensation-too-long", "invalid-compensation-assignee",
+      "boundary-without-definition", "boundary-path-rejoins");
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private static final Pattern WRITING_POSITION = Pattern
@@ -137,6 +141,20 @@ class ValidationParityTest {
     assertEquals(List.of("until-without-offset:tm4"),
         found.stream().map(ValidationIssue::key).toList());
     assertEquals("warning", found.get(0).severity().value());
+  }
+
+  @Test
+  void asksForTheEventOfTheBoundariesWithoutTheOldTrigger()
+      throws IOException {
+    JsonNode content = read("rule-node-ports-and-operation.json");
+
+    List<String> found = validator
+        .validate(ProcessDocuments.graphOf(content.get("document"))).stream()
+        .filter(issue -> issue.code().equals("boundary-without-definition"))
+        .map(ValidationIssue::key).toList();
+
+    assertEquals(List.of("boundary-without-definition:x1",
+        "boundary-without-definition:x2"), found);
   }
 
   private static JsonNode read(String fixture) throws IOException {
