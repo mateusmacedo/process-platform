@@ -1363,6 +1363,32 @@ Origem: [retorno-229-sonar.md](./13-levantamento/retornos/retorno-229-sonar.md),
 - **O que só a esteira confirma**: que os 69 achados fecharam e que nenhum novo abriu.
 - **Fonte**: `tmp/bpmn-13/logs/sonar-resumo.log` e `sonar-ts-resumo.log` da worktree.
 
+#### Retomada (24/12 22:20): terceira rodada da esteira do PR #229 verde, e o critério de aceite que ainda falta antes do merge
+
+- **Resultado da rodada** (22:14): os 12 checks verdes no último commit, com a branch em dia com a `main`. No SonarCloud, lido pela API às 22:13: nenhum achado aberto, quality gate `OK`, confiabilidade, segurança e manutenibilidade em A no código novo, cobertura de 96,3%, duplicação de 0,1% e nenhum hotspot a revisar.
+- **Conferência dos critérios de aceite antes de fechar** (rule `scope-confirmation`): o primeiro critério das issues #179, #180 e #181 diz que os requisitos da fatia (36, 15 e 8) estão em "atendido" na lista da parte, com a citação do código. A lista da parte 1 (`plans/backend/13-requisitos/mensagens-sinais-erros.md`) ainda diz "199 requisitos, 148 ausentes, 51 parciais e 0 atendidos", e nenhum dos 59 está marcado (conferido por programa às 22:16).
+- **Opções**: fazer o merge agora e marcar os requisitos num PR seguinte, com as três issues já fechadas pelo `Closes`; marcar antes do merge, neste PR.
+- **Escolhida**: marcar antes do merge. **Por quê**: o merge fecha as três issues, e a rule proíbe dar a entrega por concluída com item sem prova; a marcação é só de documento, e a rodada seguinte da esteira não tem código novo para reprovar.
+- **Como**: um agente (`requisitos-179`, modelo Opus, esforço `xhigh`, aberto às 22:20) confere cada um dos 59 requisitos no código e marca só o que está atendido por inteiro, com a citação; o que não estiver fica onde está e volta listado, para decisão. Pedido em [requisitos-179.md](./13-levantamento/pedidos/requisitos-179.md), gravado antes de o agente abrir. Ele só altera a lista da parte 1.
+- **Fonte**: `gh pr checks 229`; API pública do SonarCloud (achados, quality gate e hotspots do PR 229); o programa de conferência rodado às 22:16 sobre a lista e o desenho da parte 1.
+
+#### Retomada (24/12 22:30): só 38 dos 59 requisitos das fatias F1 a F3 estão atendidos por inteiro, e o que isso muda no fechamento
+
+Origem: [retorno-179-requisitos.md](./13-levantamento/retornos/retorno-179-requisitos.md), do agente `requisitos-179`, FINAL às 22:25. Ele conferiu cada requisito no código e marcou só o que está atendido de ponta a ponta, com a citação (328 citações relidas por programa).
+
+- **Resultado**: F1 (#179), 19 de 36; F2 (#180), 13 de 15; F3 (#181), 6 de 8. A lista da parte 1 passou de 148 ausentes, 51 parciais e 0 atendidos para 114, 47 e 38 (e, com os 11 que já têm parte do código reclassificados como parciais, 103, 58 e 38).
+- **Os 21 que não fecham nestas fatias**, pelo que falta:
+  - dependem de outra fatia ou parte, que ainda não existe: a mensagem (F4: 09:09-104, 09:09-106, 09:09-107, 09:09-108 e 11:11-010), a Operation (F7: 02:02-135 e 02:02-137; e 03:03-122, com a parte 20), o Início e o temporizador com definição de evento (partes 2 e 3: 10:10-031, 10:10-032, 11:11-001 e 11:11-008), os demais subtipos de definição de evento (F4 e outras partes: 11:11-002 e 11:11-005), o subprocesso de evento (parte 11: 11:11-033, 11:11-035 e, com a parte 3, 11:11-071), o intercâmbio em XML (parte 20: 03:03-123) e as Conversations (parte 17: 10:10-007);
+  - **é da própria F1 e não foi feito**: 07:07-216, o estado "Failed" da atividade que falha com erro (hoje a etapa capturada sai como interrompida, e a sem captura fica ativa com o incidente); nenhum outro desenho o cita;
+  - **só falta o teste**: 11:11-009, a documentação e as extensões de uma definição de evento (o código e a tela existem).
+- **Decisões do agente**: "atendido por inteiro" quer dizer que tudo o que a coluna "Falta" pede existe (definição do README das listas); requisito que cita a mensagem ao lado do erro, da escalação e do sinal não é marcado; a Operation espera a F7; a forma da linha é a da parte 15 ("Falta: nada. Atendido na fatia"); o trecho da linha vai em todas as citações. Marcou 07:07-233 (o erro capturado pela borda sem ação de uma pessoa) separado do estado "Failed", e 10:10-009 e 10:10-219 (difusão do sinal), porque a difusão alcança qualquer processo do workspace.
+- **O que isso muda** (rule `scope-confirmation`: a entrega só é dada por concluída com cada item provado, e não se troca um item por uma versão menor sem o aval do mantenedor):
+  1. **As três issues não são dadas por concluídas.** Opções: segurar o merge do PR #229 até os 21 fecharem; fazer o merge do código pronto e manter as três issues abertas com o que falta. Escolhida: fazer o merge e reabrir as três logo depois do fechamento automático do `Closes`, com a lista do que falta em cada uma. Por quê: o código está pronto, verde e com o Sonar limpo, três fatias da friday esperam esse merge, e a rule `local-ci-first` manda o que está pronto sair sem esperar o que ainda vai ser escrito; fechar de verdade só com a prova.
+  2. **O estado "Failed" (07:07-216) e o teste de 11:11-009** são pendências da própria F1: entram num PR curto logo depois deste merge, antes do pacote F4 a F6.
+  3. **Os 20 que dependem de outra fatia ou parte** continuam parciais na lista, com o que falta e onde fecham. Mudar o critério de aceite das três issues (de "os 36, 15 e 8 em atendido" para os que cada fatia fecha sozinha, com os demais passando para o critério da fatia que os completa) é mudança do escopo confirmado: vai ao mantenedor, com a recomendação de aceitar a redistribuição, porque nenhum requisito sai da entrega.
+  4. **O plano** deixa de marcar F1, F2 e F3 como feitas: as três linhas voltam a "em aberto", com o que está na `main` e o que falta.
+- **Fonte**: o retorno citado; `plans/backend/13-requisitos/README.md`, linha 13; desenho da parte 1, decisões D13 e D33.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
