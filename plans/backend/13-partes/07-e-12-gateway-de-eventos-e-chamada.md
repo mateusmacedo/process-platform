@@ -100,7 +100,7 @@ A borda que interrompe o Subprocesso com o gateway dentro retira todas as fichas
 
 **C02. Com que nome a filha lê.** Opções: (a) o mesmo que o Subprocesso desenhado no bloco usa (`RunExpressions.java`, linha 67); (b) um nome próprio da chamada. Recomendada: (a). O mesmo processo pode ser desenhado dentro ou chamado sem trocar expressão.
 
-**C03. O que o processo chamado declara.** Opções: (a) o processo diz que entradas espera (nome, tipo e obrigatoriedade), e a chamada confere; (b) nenhum contrato: a chamada manda o que quiser. Recomendada: (a), se a declaração de dados de entrada do processo já existir na `main` quando esta fatia começar (parte 14, da outra frente); senão, (b), com aviso na publicação quando a filha lê uma entrada que a chamada não manda. Criar aqui uma segunda forma de declarar dados duplicaria a da parte 14.
+**C03. O que o processo chamado declara.** Opções: (a) o processo diz que entradas espera (nome, tipo e obrigatoriedade), e a chamada confere; (b) nenhum contrato do lado do processo: a chamada manda os dados de entrada que o bloco Subprocesso já declara, e a publicação avisa quando a filha lê uma entrada que a chamada não manda. Escolhida: (b). Por quê: a declaração das entradas do processo (fatia 14.10) ficou fora da primeira etapa, pela tabela "Escopo revisto em 25/12/2026" de [`14-dados.md`](./14-dados.md), e criar aqui uma segunda forma de declarar dados duplicaria a dela quando ela vier. Confirmado com a sessão friday em 25/12 às 19:14.
 
 **C04. Execução iniciada sem chamada.** Uma versão chamada também pode começar por cartão. As entradas ficam vazias, e a expressão que as lê segue a regra do dado ausente que já vale.
 
@@ -122,7 +122,7 @@ Conformidade: entrada lida na filha, entrada ausente, saída de volta com a entr
 
 - **#162, ficam**: os do gateway exclusivo no meio do processo (12:12-107 a 110, 113 a 122, 132, 136, 137, 141 e 142; 01:01-169 a 171, 327 a 329, 623, 657 e 658; 07:07-215).
 - **#162, saem**: 01:01-172 e 331 (`eventGatewayType`, G08), 01:01-330 (direção gravada), 01:01-624 e 10:10-307, 308, 311, 318 e 319 (gateway que inicia o processo), e todos os do gateway complexo. Destino: "BPMN: próximas etapas".
-- **#167, ficam**: a passagem de dados na chamada (08:08-064, com C03) e os que a lista da parte já dá por atendidos.
+- **#167, ficam**: a passagem de dados na chamada (08:08-064, sem a conferência contra o processo chamado, que depende da 14.10) e os que a lista da parte já dá por atendidos.
 - **#167, saem**: `InputOutputBinding`, `ioBinding` e a exposição do processo como serviço (08:08-079 a 084; 03:03-128) e as tarefas globais. Destino: "BPMN: próximas etapas".
 
 A lista de requisitos de cada parte é realinhada no fim da fatia, com a citação do código.
