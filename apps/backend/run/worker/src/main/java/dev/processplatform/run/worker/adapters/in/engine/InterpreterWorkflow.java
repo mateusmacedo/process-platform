@@ -58,7 +58,6 @@ import io.temporal.workflow.CancellationScope;
 import io.temporal.workflow.ChildWorkflowCancellationType;
 import io.temporal.workflow.ChildWorkflowOptions;
 import io.temporal.workflow.Promise;
-import io.temporal.workflow.SignalExternalWorkflowException;
 import io.temporal.workflow.Workflow;
 
 /**
@@ -1245,9 +1244,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   private void tellMotherPaused(String motherId) {
     RunWorkflow mother = Workflow.newExternalWorkflowStub(RunWorkflow.class,
         motherId);
-    try {
-      mother.childPaused(input.runId());
-    } catch (SignalExternalWorkflowException closed) {
+    if (!ExchangedEvents.delivered(() -> mother.childPaused(input.runId()))) {
       log.info("Mãe já encerrada; o aviso da pausa da filha fica sem destino"
           + " run={} mãe={}", input.runId(), motherId);
     }
@@ -1259,9 +1256,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   private void signalChildren(Consumer<RunWorkflow> signal) {
     for (OpenChild child : List.copyOf(children.values())) {
-      try {
-        signal.accept(child.stub());
-      } catch (SignalExternalWorkflowException closed) {
+      if (!ExchangedEvents.delivered(() -> signal.accept(child.stub()))) {
         log.info("Filha já encerrada; o sinal fica sem destino run={}"
             + " filha={}", input.runId(), child.childRunId());
       }

@@ -6,6 +6,7 @@ import java.util.List;
 import org.slf4j.Logger;
 
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
+import io.temporal.api.enums.v1.SignalExternalWorkflowExecutionFailedCause;
 import io.temporal.failure.ApplicationFailure;
 import io.temporal.workflow.Workflow;
 
@@ -20,11 +21,13 @@ import io.temporal.workflow.Workflow;
 final class ExchangedEvents {
 
   /**
-   * WHY: o SDK entrega a recusa do sinal a um workflow que já fechou como
-   * falha de aplicação com este tipo, e não como
-   * {@code SignalExternalWorkflowException}.
+   * WHY: o SDK entrega a recusa do sinal como falha de aplicação com o nome da
+   * causa no tipo, e não como {@code SignalExternalWorkflowException}. Só esta
+   * causa diz que o workflow já encerrou ou não existe; as outras, como o
+   * limite de sinais do destino, são falhas de verdade.
    */
-  private static final String SIGNAL_REFUSAL_TYPE = "SIGNAL_EXTERNAL_WORKFLOW_EXECUTION_FAILED_CAUSE_";
+  private static final String CLOSED_WORKFLOW = SignalExternalWorkflowExecutionFailedCause.SIGNAL_EXTERNAL_WORKFLOW_EXECUTION_FAILED_CAUSE_EXTERNAL_WORKFLOW_EXECUTION_NOT_FOUND
+      .name();
 
   private final Logger log;
   private final ChildEscalations escalations = new ChildEscalations();
@@ -86,22 +89,29 @@ final class ExchangedEvents {
     RunWorkflow mother = Workflow.newExternalWorkflowStub(RunWorkflow.class,
         motherId);
     int sent = 0;
-    try {
-      for (ChildEscalation raised : unsent) {
-        mother.childEscalated(raised);
-        sent++;
+    for (ChildEscalation raised : unsent) {
+      if (!delivered(() -> mother.childEscalated(raised))) {
+        leaveWithoutMother(motherId, unsent.subList(sent, unsent.size()));
+        return;
       }
-    } catch (ApplicationFailure refused) {
-      if (!isSignalRefusal(refused)) {
-        throw refused;
-      }
-      leaveWithoutMother(motherId, unsent.subList(sent, unsent.size()));
+      sent++;
     }
   }
 
-  private static boolean isSignalRefusal(ApplicationFailure failure) {
-    String type = failure.getType();
-    return type != null && type.startsWith(SIGNAL_REFUSAL_TYPE);
+  /**
+   * Manda o sinal a outra execução e diz se ela o recebeu: {@code false} é a
+   * recusa da que já encerrou. Qualquer outra falha do envio é relançada.
+   */
+  static boolean delivered(Runnable signal) {
+    try {
+      signal.run();
+      return true;
+    } catch (ApplicationFailure failure) {
+      if (!CLOSED_WORKFLOW.equals(failure.getType())) {
+        throw failure;
+      }
+      return false;
+    }
   }
 
   private void leaveWithoutMother(String motherId,
