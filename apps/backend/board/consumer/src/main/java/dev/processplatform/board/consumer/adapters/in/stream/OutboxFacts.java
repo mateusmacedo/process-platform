@@ -51,7 +51,8 @@ public class OutboxFacts implements StreamChanges {
   static final String LIMIT_REMOVED = "column.wip-limit-removed.v1";
   static final String WAIT_RETRIED = "card.capacity-wait-retried.v1";
   static final String CREATED = "card.created.v1";
-  private static final Set<String> READ = Set.of(MOVED, ARCHIVED, LIMIT_SET,
+  /** NOTE: a lista fechada também dá o nome do span do fato (ADR 0055). */
+  static final Set<String> READ = Set.of(MOVED, ARCHIVED, LIMIT_SET,
       LIMIT_REMOVED, WAIT_RETRIED, CREATED);
   private static final Set<String> AUTOMATED = Set.of(CREATED, MOVED, ARCHIVED);
   /** Os tipos de cartão que as automações ouvem são todos da versão 1. */

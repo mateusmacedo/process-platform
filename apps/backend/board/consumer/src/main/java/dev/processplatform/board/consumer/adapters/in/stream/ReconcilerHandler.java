@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.board.core.application.service.ReconcileCapacityWaits;
+import dev.processplatform.outbox.MessageSpan;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
@@ -28,7 +29,7 @@ import jakarta.inject.Named;
  * seguinte, um minuto depois, tenta de novo, então a invocação não falha
  * para a Lambda repetir, como a {@code sweep} da outbox.
  */
-@Named("reconciler")
+@Named(FunctionSpans.RECONCILER)
 public class ReconcilerHandler implements RequestStreamHandler {
 
   static final Duration RUN_TIMEOUT = Duration.ofSeconds(50);
@@ -48,6 +49,13 @@ public class ReconcilerHandler implements RequestStreamHandler {
   public void handleRequest(InputStream input, OutputStream output,
       Context context) throws IOException {
     ObjectNode response = json.createObjectNode();
+    try (MessageSpan span = FunctionSpans.open(FunctionSpans.RECONCILER)) {
+      reconciled(response, span);
+    }
+    json.writeValue(output, response);
+  }
+
+  private void reconciled(ObjectNode response, MessageSpan span) {
     try {
       ReconcileCapacityWaits.Report report = reconcile.execute().await()
           .atMost(RUN_TIMEOUT);
@@ -58,11 +66,11 @@ public class ReconcilerHandler implements RequestStreamHandler {
           .put("failed", report.failed()).put("deferred", report.deferred())
           .put("stopped", false);
     } catch (RuntimeException failure) {
+      span.failed(failure);
       LOG.warnf(failure, "Capacity wait reconciliation stopped; the next run"
           + " retries the waits still queued");
       response.put("stopped", true);
     }
-    json.writeValue(output, response);
   }
 
   private static void logged(ReconcileCapacityWaits.Report report) {
