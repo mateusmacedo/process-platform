@@ -38,6 +38,7 @@ import dev.processplatform.run.core.domain.model.MessageTarget;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunId;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -72,6 +73,13 @@ class CorrelationKeysPersistenceTest {
   private static final RunKeyValue WITHOUT_VALUE = new RunKeyValue(
       new RunKeyOwner(RunKeyOwner.Kind.RUN, "sub"), "key-loja", Map.of(),
       List.of("Código da loja"));
+
+  /** A chave que a execução calcula pelos dados do processo. */
+  private static AwaitedKey fromContext(Map<String, Object> values) {
+    return new AwaitedKey(
+        new RunKeyCriterion(ORDER, Binding.CONTEXT, values, List.of()),
+        RunKeyOwner.RUN);
+  }
 
   private static Authorship bySystem(String cause) {
     return new Authorship(WORKSPACE, Actor.system(), new IdempotencyKey(cause),
@@ -147,6 +155,44 @@ class CorrelationKeysPersistenceTest {
     assertEquals(1, writes.size());
     assertEquals("r-1#token-3", writes.getFirst().put().item().get("sk").s());
     assertEquals(List.of(), writesOf(read));
+  }
+
+  @Test
+  void theKeyComputedFromTheDataKeepsWhereItComesFrom() {
+    AwaitedKey computed = fromContext(VALUES);
+    ProcessRun run = awaitingWith(computed);
+
+    assertEquals(List.of(awaiting(computed)),
+        stored(run).messages().current());
+    assertEquals(List.of(computed), CorrelationEntries.awaitedKeys(
+        writesOf(run).getFirst().put().item().get("keys").s()));
+  }
+
+  @Test
+  void theDataThatChangeTheKeyWriteTheSubscriptionWithTheRun() {
+    Map<String, Object> latest = Map.of("prop-numero", 8.0, "prop-loja",
+        Map.of("codigo", "SP-2"));
+    RunKeyValue changed = new RunKeyValue(RunKeyOwner.RUN, "key-pedido",
+        latest, List.of());
+    MockedDynamo dynamo = new MockedDynamo();
+    dynamo.acceptsWrites();
+    ProcessRun read = stored(awaitingWith(fromContext(VALUES)));
+
+    await(dynamo.runs().save(WORKSPACE,
+        read.project(new CorrelationKeys(List.of(changed)), bySystem("evt-2"))
+            .andThen(run -> run.project(
+                new MessageListeners(List.of(awaiting(fromContext(latest)))),
+                bySystem("evt-2"))),
+        RunSamples.context(Actor.system(), "evt-2")));
+
+    List<Map<String, AttributeValue>> written = dynamo.puts().stream()
+        .map(Put::item).toList();
+    assertEquals(List.of("RUN", "r-1#token-3", "RUN#r-1"),
+        written.stream().map(item -> item.get("sk").s()).toList());
+    assertEquals(List.of(changed),
+        RunItem.toRun(written.get(0)).correlationKeys());
+    assertEquals(List.of(fromContext(latest)),
+        CorrelationEntries.awaitedKeys(written.get(1).get("keys").s()));
   }
 
   @Test
