@@ -15,6 +15,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.processplatform.process.graph.domain.model.Duration;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.RunEffect;
+import dev.processplatform.process.graph.domain.model.RunKeyOwner;
+import dev.processplatform.process.graph.domain.model.RunKeyValue;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.RunToken;
@@ -62,7 +64,8 @@ class SimulationResponseTest {
     SimulationResponse response = new SimulationResponse("running", false,
         null, 0, effects.stream().map(SimulationEffectResponse::of).toList(),
         List.of(), Map.of(), List.of(), Map.of(),
-        Map.of("l", new SimulationResponse.Progress(1, 2)), List.of());
+        Map.of("l", new SimulationResponse.Progress(1, 2)), List.of(),
+        List.of());
 
     JsonNode trail = json.valueToTree(response).get("trail");
 
@@ -229,6 +232,50 @@ class SimulationResponseTest {
     assertTrue(trail.get(1).get("interrupting").asBoolean());
     assertTrue(trail.get(2).get("signalName").isNull());
     assertEquals("token-1", trail.get(3).get("token").asText());
+  }
+
+  @Test
+  void writesEveryEffectOfTheCorrelationWithNamesOnly() {
+    List<RunEffect> effects = List.of(
+        new RunEffect.CorrelationUpdated("m", "Enviar", "pedido.recebido",
+            RunKeyOwner.RUN, "key-pedido", "Pedido",
+            RunEffect.KeyOrigin.SENT),
+        new RunEffect.CorrelationMismatched("m", "Enviar", "pedido.recebido",
+            List.of("Pedido")),
+        new RunEffect.CorrelationNotEvaluated("r", "Receber", "pedido.pago",
+            List.of("Número")));
+
+    JsonNode trail = json.valueToTree(effects.stream()
+        .map(SimulationEffectResponse::of)
+        .toArray(SimulationEffectResponse[]::new));
+
+    assertEquals(
+        List.of("correlation-updated", "correlation-mismatched",
+            "correlation-not-evaluated"),
+        trail.findValuesAsText("type"));
+    assertEquals("Pedido", trail.get(0).get("keyName").asText());
+    assertEquals("sent", trail.get(0).get("origin").asText());
+    assertEquals("Pedido", trail.get(1).get("keys").get(0).asText());
+    assertEquals("Número", trail.get(2).get("properties").get(0).asText());
+  }
+
+  @Test
+  void writesTheValueOfAKeyWithTheStepOfTheCalledVersion() {
+    RunKeyValue filled = new RunKeyValue(RunKeyOwner.RUN, "key-pedido",
+        Map.of("prop-numero", 7.0), List.of());
+    RunKeyValue ofTheChild = new RunKeyValue(
+        new RunKeyOwner(RunKeyOwner.Kind.RUN, "sp"), "key-pedido", Map.of(),
+        List.of("Número"));
+
+    JsonNode values = json.valueToTree(List.of(
+        SimulationResponse.CorrelationValue.of(filled),
+        SimulationResponse.CorrelationValue.of(ofTheChild)));
+
+    assertTrue(values.get(0).get("step").isNull());
+    assertEquals("7",
+        values.get(0).get("values").get("prop-numero").toString());
+    assertEquals("sp", values.get(1).get("step").asText());
+    assertEquals("Número", values.get(1).get("failed").get(0).asText());
   }
 
   @Test
