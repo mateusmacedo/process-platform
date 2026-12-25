@@ -297,13 +297,7 @@
     {
       "key": "detached-exception:x1",
       "nodeId": "x1",
-      "message": "x1 precisa estar preso a uma tarefa humana, aprovação, tarefa automatizada ou subprocesso.",
-      "severity": "error"
-    },
-    {
-      "key": "detached-exception:x2",
-      "nodeId": "x2",
-      "message": "x2 precisa estar preso a uma tarefa humana, aprovação, tarefa automatizada ou subprocesso.",
+      "message": "x1 precisa estar preso a uma atividade: tarefa, aprovação, envio, recebimento, subprocesso ou para cada.",
       "severity": "error"
     },
     {

@@ -39,6 +39,92 @@ components:
           anyOf:
           - $ref: "#/components/schemas/Span"
           - type: "null"
+    BoundaryTimer:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        interrupting:
+          type: boolean
+        timeDate:
+          type:
+          - string
+          - "null"
+        timeDuration:
+          type:
+          - string
+          - "null"
+    BoundaryTimerArmed:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: boundary-timer-armed
+        step:
+          type: string
+        token:
+          type: string
+        exception:
+          type: string
+        exceptionName:
+          type: string
+        timeDate:
+          type:
+          - string
+          - "null"
+        timeDuration:
+          type:
+          - string
+          - "null"
+      type: object
+    BoundaryTimerCarried:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: boundary-timer-carried
+        step:
+          type: string
+        token:
+          type: string
+        exception:
+          type: string
+        previousToken:
+          type: string
+      type: object
+    BoundaryTriggered:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: boundary-triggered
+        step:
+          type: string
+        token:
+          type: string
+        name:
+          type: string
+        exception:
+          type: string
+        exceptionName:
+          type: string
+        trigger:
+          type: string
+        interrupting:
+          type: boolean
+        cancelledActivities:
+          type: array
+          items:
+            type: string
+        cancelledItems:
+          type: integer
+          format: int32
+      type: object
     ChangeConnectionRequest:
       type: object
       properties:
@@ -1335,6 +1421,9 @@ components:
       - $ref: "#/components/schemas/CorrelationUpdated"
       - $ref: "#/components/schemas/CorrelationMismatched"
       - $ref: "#/components/schemas/CorrelationNotEvaluated"
+      - $ref: "#/components/schemas/BoundaryTimerArmed"
+      - $ref: "#/components/schemas/BoundaryTimerCarried"
+      - $ref: "#/components/schemas/BoundaryTriggered"
       type: object
     SimulationOpenStepResponse:
       type: object
@@ -1388,6 +1477,10 @@ components:
           anyOf:
           - $ref: "#/components/schemas/Item2"
           - type: "null"
+        boundaryTimers:
+          type: array
+          items:
+            $ref: "#/components/schemas/BoundaryTimer"
     SimulationRequest:
       type: object
       required:

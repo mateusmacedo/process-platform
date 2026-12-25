@@ -67,7 +67,10 @@ import dev.processplatform.process.graph.domain.model.RunStep;
     SimulationEffectResponse.MessageWaitClosed.class,
     SimulationEffectResponse.CorrelationUpdated.class,
     SimulationEffectResponse.CorrelationMismatched.class,
-    SimulationEffectResponse.CorrelationNotEvaluated.class})
+    SimulationEffectResponse.CorrelationNotEvaluated.class,
+    SimulationEffectResponse.BoundaryTimerArmed.class,
+    SimulationEffectResponse.BoundaryTimerCarried.class,
+    SimulationEffectResponse.BoundaryTriggered.class})
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = SimulationEffectResponse.ProcessStarted.class,
@@ -144,7 +147,15 @@ import dev.processplatform.process.graph.domain.model.RunStep;
         name = SimulationEffectTypes.CORRELATION_MISMATCHED),
     @JsonSubTypes.Type(
         value = SimulationEffectResponse.CorrelationNotEvaluated.class,
-        name = SimulationEffectTypes.CORRELATION_NOT_EVALUATED)})
+        name = SimulationEffectTypes.CORRELATION_NOT_EVALUATED),
+    @JsonSubTypes.Type(
+        value = SimulationEffectResponse.BoundaryTimerArmed.class,
+        name = SimulationEffectTypes.BOUNDARY_TIMER_ARMED),
+    @JsonSubTypes.Type(
+        value = SimulationEffectResponse.BoundaryTimerCarried.class,
+        name = SimulationEffectTypes.BOUNDARY_TIMER_CARRIED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.BoundaryTriggered.class,
+        name = SimulationEffectTypes.BOUNDARY_TRIGGERED)})
 public sealed interface SimulationEffectResponse {
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
@@ -436,6 +447,38 @@ public sealed interface SimulationEffectResponse {
       List<String> properties) implements SimulationEffectResponse {
   }
 
+  /** O relógio de uma borda armou, com a data ou a duração já calculada. */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.BOUNDARY_TIMER_ARMED))
+  record BoundaryTimerArmed(String step, String token, String exception,
+      String exceptionName, @Schema(nullable = true) String timeDate,
+      @Schema(nullable = true) String timeDuration)
+      implements
+        SimulationEffectResponse {
+  }
+
+  /** O relógio da borda seguiu para a ficha nova da mesma ativação. */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.BOUNDARY_TIMER_CARRIED))
+  record BoundaryTimerCarried(String step, String token, String exception,
+      String previousToken) implements SimulationEffectResponse {
+  }
+
+  /**
+   * O gatilho da borda aconteceu; {@code trigger} é o tipo da definição, como
+   * {@code timer}.
+   */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.BOUNDARY_TRIGGERED))
+  record BoundaryTriggered(String step, String token, String name,
+      String exception, String exceptionName, String trigger,
+      boolean interrupting, List<String> cancelledActivities,
+      int cancelledItems) implements SimulationEffectResponse {
+  }
+
   /** Uma saída seguida, com a condição que a escolheu, quando houve. */
   record ExitTaken(String id, String name,
       @Schema(nullable = true) String condition) {
@@ -525,6 +568,25 @@ public sealed interface SimulationEffectResponse {
       case RunEffect.MessageEffect message -> ofMessage(message);
       case RunEffect.CorrelationEffect correlation ->
         ofCorrelation(correlation);
+      case RunEffect.BoundaryEffect boundary -> ofBoundary(boundary);
+    };
+  }
+
+  private static SimulationEffectResponse ofBoundary(
+      RunEffect.BoundaryEffect effect) {
+    return switch (effect) {
+      case RunEffect.BoundaryTimerArmed armed -> new BoundaryTimerArmed(
+          armed.step(), armed.token(), armed.exception(),
+          armed.exceptionName(), armed.timer().timeDate(),
+          armed.timer().timeDuration());
+      case RunEffect.BoundaryTimerCarried carried -> new BoundaryTimerCarried(
+          carried.step(), carried.token(), carried.exception(),
+          carried.previousToken());
+      case RunEffect.BoundaryTriggered triggered -> new BoundaryTriggered(
+          triggered.step(), triggered.token(), triggered.name(),
+          triggered.exception(), triggered.exceptionName(),
+          triggered.trigger().value(), triggered.interrupting(),
+          triggered.cancelledActivities(), triggered.cancelledItems());
     };
   }
 

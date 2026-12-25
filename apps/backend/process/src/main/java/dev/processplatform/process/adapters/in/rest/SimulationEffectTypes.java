@@ -39,6 +39,9 @@ final class SimulationEffectTypes {
   static final String CORRELATION_UPDATED = "correlation-updated";
   static final String CORRELATION_MISMATCHED = "correlation-mismatched";
   static final String CORRELATION_NOT_EVALUATED = "correlation-not-evaluated";
+  static final String BOUNDARY_TIMER_ARMED = "boundary-timer-armed";
+  static final String BOUNDARY_TIMER_CARRIED = "boundary-timer-carried";
+  static final String BOUNDARY_TRIGGERED = "boundary-triggered";
 
   private SimulationEffectTypes() {
   }
