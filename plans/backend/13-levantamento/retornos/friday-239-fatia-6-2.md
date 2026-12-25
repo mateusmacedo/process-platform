@@ -1,6 +1,8 @@
 # Retorno da fatia 6.2 (#239): conexão em qualquer ponto da borda do bloco
 
-Situação: FINAL
+Situação: FINAL (a rodada da esteira de 25/12 está no fim do arquivo)
+
+**Atualização de 25/12:** o patch da seção 8 já foi aplicado pela sessão. O parágrafo seguinte é o da primeira entrega.
 
 **Falta um passo de quem orquestra: aplicar o patch da seção 8.** Sem ele, os campos de lado e posição existem e têm teste, mas **não aparecem no editor**, porque o comando que eles chamam mora em arquivos fora da minha lista. O arraste não depende do patch. Pedi a inclusão desses arquivos por mensagem, não recebi resposta e não os toquei.
 
@@ -49,11 +51,11 @@ Siglas: FE = `apps/frontend/backoffice/src/app/(painel)/processos`; E2E = `apps/
 
 | Requisito | O que a tela mostra                                                                                                                      | Código                                                                                         | Teste                                                                                                          |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 01:01-710 | a ponta prende em qualquer lugar dos quatro lados, chegando ou saindo, e volta igual ao reabrir e na execução                            | FE/`nodes/border-zones.tsx:116`, `use-anchored-connections.ts:32`, `edges/use-edge-line.ts:38` | E2E/`process-edge-anchors.spec.ts:161`; FE/`edges/process-edge.spec.tsx:211`, `viewer/run-edge.spec.tsx:194`   |
-| 12:12-009 | no desvio, a ponta prende fora do meio dos lados, e a saída continua sendo do mesmo ramo; a borda tocada é a do **cartão** (decisão 4.1) | FE/`edges/anchor-point.ts:92`, `nodes/border-zones.tsx:102`                                    | E2E/`process-edge-anchors.spec.ts:237`; FE/`edges/anchor-point.spec.ts:133`, `nodes/border-zones.spec.tsx:139` |
-| 01:01-712 | **parcial**: o fluxo vai da esquerda para a direita; de cima para baixo já ia. A orientação do fluxo de mensagem fica para a 6.10        | os mesmos do 01:01-710                                                                         | E2E/`process-edge-anchors.spec.ts:161`                                                                         |
+| 01:01-710 | a ponta prende em qualquer lugar dos quatro lados, chegando ou saindo, e volta igual ao reabrir e na execução                            | FE/`nodes/border-zones.tsx:116`, `use-anchored-connections.ts:32`, `edges/use-edge-line.ts:38` | E2E/`process-edge-anchors.spec.ts:180`; FE/`edges/process-edge.spec.tsx:211`, `viewer/run-edge.spec.tsx:194`   |
+| 12:12-009 | no desvio, a ponta prende fora do meio dos lados, e a saída continua sendo do mesmo ramo; a borda tocada é a do **cartão** (decisão 4.1) | FE/`edges/anchor-point.ts:92`, `nodes/border-zones.tsx:102`                                    | E2E/`process-edge-anchors.spec.ts:256`; FE/`edges/anchor-point.spec.ts:133`, `nodes/border-zones.spec.tsx:139` |
+| 01:01-712 | **parcial**: o fluxo vai da esquerda para a direita; de cima para baixo já ia. A orientação do fluxo de mensagem fica para a 6.10        | os mesmos do 01:01-710                                                                         | E2E/`process-edge-anchors.spec.ts:180`                                                                         |
 
-- Pelas propriedades (parte do critério de aceite): FE/`properties/edge-anchor-fields.tsx:175`; E2E `:292`. **Este teste do e2e falha enquanto o patch não entrar.**
+- Pelas propriedades (parte do critério de aceite): FE/`properties/edge-anchor-fields.tsx:175`; E2E `:328`. **Este teste do e2e falha enquanto o patch não entrar.**
 - Rascunho e publicação no serviço: `EdgeAnchorsDocumentTest`, com ida e volta, inclusive no subprocesso.
 - Hash: a prova é em duas metades. O núcleo não tem leitor de JSON, então não há como montar "dois documentos" ali. O `EdgeAnchorsDocumentTest` prova que o documento com e o sem âncora dão o **mesmo grafo**; o `EdgeAnchorsHashTest` fixa o texto canônico e o resumo desse grafo. O valor fixado foi calculado por mim com SHA-256 sobre o texto escrito à mão.
 - Nenhum código de produção do serviço precisou mudar.
@@ -387,3 +389,155 @@ O painel não tem alvo `typecheck`: os tipos dele se conferem com o `tsc` do pro
 Vitest, os arquivos da fatia em FE: `model/edge-anchors.spec.ts`, `model/anchored-edges.spec.ts`, `model/draft-anchors.spec.ts`, `model/draft.spec.ts`, `model/editing.spec.ts`, `model/auto-layout.spec.ts`, `model/clipboard.spec.ts`, `model/composite.spec.ts`, `edges/anchor-point.spec.ts`, `edges/anchored-ends.spec.ts`, `edges/process-edge.spec.tsx`, `viewer/run-edge.spec.tsx`, `connection-line.spec.tsx`, `nodes/border-zones.spec.tsx`, `nodes/block-node.spec.tsx`, `use-anchored-connections.spec.ts`, `use-process-editor.spec.ts`, `process-canvas.spec.tsx`, `properties/edge-properties.spec.tsx`, `properties/properties-panel.spec.tsx`.
 
 E2e, na esteira: `process-edge-anchors.spec.ts` e os que arrastam conexões: `process-editor-toolbar.spec.ts`, `process-editor-reference.spec.ts`, `process-diagram-lines.spec.ts`, `process-sequence-flows.spec.ts`, `process-print.spec.ts`.
+
+## Rodada da esteira (25/12)
+
+As duas falhas têm a mesma causa: **o mouse do teste mirou pontos fora da área visível do canvas**. O editor abre enquadrado só no primeiro bloco. Prender, selecionar e reabrir funcionam; quem mudou foi o teste. Nada foi executado: a causa sai da leitura do código e da conta.
+
+### A causa, no código
+
+1. No `@xyflow/react` 13.0.2, o enquadramento inicial é resolvido na **primeira** chamada de `updateNodeInternals` do store (`src/store/index.ts:202`), com os blocos já medidos naquele instante (`system/src/utils/graph.ts:345`).
+2. O `BlockPorts` chama `updateNodeInternals(id)` ao montar, um bloco por vez (`nodes/block-node.tsx`, o `useEffect`). O gancho pede isso num `requestAnimationFrame` (`src/hooks/useUpdateNodeInternals.ts:66`), que roda antes da medida conjunta do `ResizeObserver`. Ele passa `triggerFitView: false`, mas o store não lê esse argumento (`store/index.ts:184`).
+3. Resultado: o canvas abre com zoom 1,2 centrado no Início. O repositório já registrava o efeito: "nesta janela o Fim abre abaixo da área visível do canvas" (`process-editor.spec.ts:59`). A mesma conta põe o Fim do processo da base em y = 543 de um canvas de 485.
+
+O `useEffect` é de 25/11/2026, anterior a esta fatia.
+
+### As coordenadas
+
+Canvas de cerca de 700 x 485 px na janela de 1600 x 1000. A largura e a altura são conta minha pelo CSS; a altura é compatível com o mínimo de `process-editor.spec.ts:358`.
+
+| Ponto                                      | No desenho | Na tela, ao abrir   | Depois de "Ajustar à tela" |
+| ------------------------------------------ | ---------- | ------------------- | -------------------------- |
+| alça de chegada do desvio (falha 2)        | 734, 84    | **1123**, 193: fora | 442, 105                   |
+| clique a 20% da conexão ancorada (falha 3) | 521, 75    | **867**, 183: fora  | 324, 100                   |
+| esquerda de "Conferir pedido" (teste 1)    | 320, 133   | 626, 252: dentro    | 213, 132                   |
+
+Por isso o teste 1 passou: tudo o que ele arrasta cabe na vista inicial.
+
+### Falha 2, linha 266
+
+- **O número.** O cartão da decisão mede 188,3125 px, e não 180. A ponta sem âncora termina no ponto de ligação: x = 188,3125/2 = 94,15625 e y = 1 (borda) − 3 (metade do ponto) = −2. O lugar pedido, medido com `offsetWidth` 188, é x = 47, y = 0. √(47,15625² + 2²) = **47,198643**; observado, 47,198644. Testei por força bruta todos os lados e posições, com larguras de 180 a 240 e alturas de 50 a 120: nenhuma ponta presa dá esse número.
+- **O que aconteceu.** O arraste nem começou. Para alcançar a alça fora da vista, o `hover` do Playwright rola o `.react-flow`; o React Flow desfaz a rolagem em seguida (`container/ReactFlow/index.tsx:158`), e o `mouse.down` cai fora da alça.
+
+### Falha 3, linha 330
+
+O `clickEdge` clica na coordenada calculada, sem rolar nada. Em x = 867 de um canvas de 700, o clique cai sobre o painel de propriedades, à direita. Nada é selecionado, o painel segue com o resumo do processo, e o campo não existe. Pela conta, a conexão estava ancorada (sem âncora, o ponto a 20% seria outro, também fora da vista): o que faltou foi selecioná-la.
+
+### O que mudou
+
+Só `E2E/process-edge-anchors.spec.ts`:
+
+- `frameDrawing`: usa "Ajustar à tela" e espera Início, Pagar e Fim caberem no canvas. Roda ao abrir e depois do `reload` do terceiro teste. É o que `process-editor.spec.ts:62` já faz.
+- Teste novo: leva a ponta de **chegada** de um bloco comum ("Pagar") para outro lado.
+- Nenhuma tolerância nem asserção mudou.
+
+Enquadrados, os pontos dos quatro testes ficam a mais de 40 px da borda (onde o canvas rola sozinho) e fora do minimapa, em canvas de 660 x 460 a 740 x 540.
+
+### Por analogia
+
+- **Religar a chegada num bloco comum:** a mesma causa valeria para qualquer bloco fora da vista; coberto pelo teste novo.
+- **Clicar numa conexão ancorada no diagrama da execução:** não se aplica. Lá a conexão não se seleciona, por desenho (`viewer/run-graph.ts:115`, `selectable: false`).
+- **O diagrama da execução** usa o mesmo `BlockPorts`, então deve abrir com o mesmo enquadramento errado. O teste 1 passa porque só lê o traçado.
+
+### Decisão que fica com você: corrigir a vista inicial
+
+É um defeito real e anterior: quem abre um processo largo vê só o começo dele. Opções:
+
+- **(a) Reportar e corrigir à parte.** Não mistura uma mudança de vista com esta fatia.
+- **(b) Corrigir agora.** Muda a vista inicial em 37 arquivos de e2e que abrem o editor ou a execução. Alguns podem falhar, por exemplo por um bloco cair sob o minimapa, e não tenho como rodá-los.
+
+Escolhida: **(a)**. O patch abaixo está pronto, passa no `git apply --check` e **não foi aplicado**. O primeiro teste dele falharia no código de hoje. O `frameDrawing` continua valendo com ou sem ele.
+
+```diff
+--- a/apps/frontend/backoffice/src/app/(painel)/processos/nodes/block-node.tsx
++++ b/apps/frontend/backoffice/src/app/(painel)/processos/nodes/block-node.tsx
+@@ -6,7 +6,7 @@
+   Position,
+   useUpdateNodeInternals,
+ } from '@xyflow/react';
+-import { useEffect } from 'react';
++import { useEffect, useRef } from 'react';
+ 
+ import { useCanvasActions } from '../canvas-actions';
+ import { useElementIssues } from '../issues-context';
+@@ -63,6 +63,9 @@
+  * única que ganha a saída "Prazo expirado" passa a mostrar as saídas com nome. Durante o arraste de uma conexão, a borda
+  * inteira aceita a ponta.
+  *
++ * WHY: na montagem quem mede é o próprio React Flow, todos os blocos juntos; avisar aqui, bloco a bloco, o faria
++ * enquadrar o canvas só com o primeiro medido.
++ *
+  * NOTE: as faixas da borda vêm depois dos pontos porque repetem o id deles, e o React Flow usa o primeiro que acha.
+  */
+ export function BlockPorts({ id, node }: Readonly<BlockPortsProps>) {
+@@ -74,8 +77,13 @@
+   const isSingle =
+     spec.output === 'single' && single !== undefined && ports.length === 1;
+ 
+-  // biome-ignore lint/correctness/useExhaustiveDependencies: criar ou remover uma saída muda os pontos, e o React Flow só os remede quando avisado.
++  const measuredPorts = useRef(portIds);
++
+   useEffect(() => {
++    if (measuredPorts.current === portIds) {
++      return;
++    }
++    measuredPorts.current = portIds;
+     updateNodeInternals(id);
+   }, [id, portIds, updateNodeInternals]);
+ 
+--- /dev/null
++++ b/apps/frontend/backoffice/src/app/(painel)/processos/nodes/block-ports.spec.tsx
+@@ -0,0 +1,46 @@
++import { render } from '@testing-library/react';
++import { ReactFlowProvider } from '@xyflow/react';
++
++import type { PortNode } from '../model/ports';
++import { decisionBranches } from '../model/test-graph';
++import { mockReactFlow } from '../react-flow-test-setup';
++import { BlockPorts } from './block-node';
++
++const updateNodeInternals = vi.fn();
++
++vi.mock('@xyflow/react', async (importOriginal) => ({
++  ...(await importOriginal<object>()),
++  useUpdateNodeInternals: () => updateNodeInternals,
++}));
++
++mockReactFlow();
++
++function decisionWith(branches: PortNode['data']['branches']): PortNode {
++  return { type: 'decision', data: { label: 'Aprovado?', branches } };
++}
++
++function ports(node: PortNode) {
++  return (
++    <ReactFlowProvider>
++      <BlockPorts id="high" node={node} />
++    </ReactFlowProvider>
++  );
++}
++
++describe('BlockPorts: aviso ao React Flow', () => {
++  beforeEach(() => updateNodeInternals.mockClear());
++
++  it('não avisa na montagem, para o enquadramento inicial contar com todos os blocos', () => {
++    render(ports(decisionWith(decisionBranches)));
++
++    expect(updateNodeInternals).not.toHaveBeenCalled();
++  });
++
++  it('avisa uma vez quando uma saída entra ou sai', () => {
++    const { rerender } = render(ports(decisionWith(decisionBranches)));
++
++    rerender(ports(decisionWith(decisionBranches.slice(0, 1))));
++
++    expect(updateNodeInternals).toHaveBeenCalledExactlyOnceWith('high');
++  });
++});
+```
+
+### O que a sessão deve rodar
+
+Um por vez, pela trava: `pnpm format:check`, `pnpm nx lint backoffice-e2e` e `pnpm nx typecheck backoffice-e2e`.
+
+Na esteira: `process-edge-anchors.spec.ts`, agora com quatro testes. Nenhum arquivo do painel nem dos serviços mudou nesta rodada.
