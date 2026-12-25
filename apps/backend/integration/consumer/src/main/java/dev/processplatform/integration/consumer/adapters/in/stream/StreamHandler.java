@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import dev.processplatform.outbox.MessageSpan;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
@@ -31,7 +32,7 @@ import jakarta.inject.Named;
  * isso o handler para no primeiro registro que falha e devolve só ele, sem
  * processar à toa o que vai voltar.
  */
-@Named("stream")
+@Named(FunctionSpans.STREAM)
 public class StreamHandler implements RequestStreamHandler {
 
   static final Duration RECORD_TIMEOUT = Duration.ofSeconds(20);
@@ -49,6 +50,23 @@ public class StreamHandler implements RequestStreamHandler {
   @Override
   public void handleRequest(InputStream input, OutputStream output,
       Context context) throws IOException {
+    try (MessageSpan span = FunctionSpans.of(FunctionSpans.STREAM)) {
+      handled(input, output, span);
+    }
+  }
+
+  private void handled(InputStream input, OutputStream output,
+      MessageSpan span) throws IOException {
+    try {
+      handle(input, output);
+    } catch (IOException | RuntimeException failure) {
+      span.failed(failure);
+      throw failure;
+    }
+  }
+
+  private void handle(InputStream input, OutputStream output)
+      throws IOException {
     List<ChangeRecord> records = ChangeRecord.allOf(json.readTree(input));
     Optional<String> failed = firstFailure(records);
     LOG.infof("Stream batch handled records=%d failedAt=%s", records.size(),

@@ -32,7 +32,7 @@ O envio segue o ADR 0048: o corpo é o envelope público `integration.webhook-ev
 
 ## Traces
 
-A aplicação usa a lib `tracing` ([ADR 0055](../../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, a função `publisher` abre o span `publish <tipo>`, a `inbox` um `process <tipo>` por mensagem e a `deliveries` um `process webhook delivery` por entrega; a requisição ao destino do webhook sai sem span e sem cabeçalho de trace. Cada span é a raiz de um trace próprio, ligado por link ao de quem gravou o fato; sem o endereço, o SDK nasce desligado.
+A aplicação usa a lib `tracing` ([ADR 0055](../../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, a função `publisher` abre o span `publish <tipo>`, a `inbox` um `process <tipo>` por mensagem, a `deliveries` um `process webhook delivery` por entrega, e a `stream` e a `delivery-sweep` um `process <função>` por execução, sem link; a requisição ao destino do webhook sai sem span e sem cabeçalho de trace. Cada span desses é a raiz de um trace próprio, e os que tratam mensagem se ligam por link ao de quem gravou o fato; a entrega republicada pela varredura se liga ao da varredura. As chamadas ao DynamoDB, ao Secrets Manager, ao SQS e ao EventBridge entram no trace de quem as faz; sem o endereço, o SDK nasce desligado.
 
 ## Comandos
 

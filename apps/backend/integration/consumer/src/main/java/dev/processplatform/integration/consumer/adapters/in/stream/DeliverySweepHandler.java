@@ -11,6 +11,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
 
 import dev.processplatform.integration.core.application.service.SweepDueDeliveries;
+import dev.processplatform.outbox.MessageSpan;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
@@ -23,8 +24,12 @@ import jakarta.inject.Named;
  * WHY: a entrega não tem outro gatilho além da fila; as retentativas e o
  * reenvio manual ficam gravados no índice e saem por esta função, com a reserva
  * do arrendamento que impede republicar a mesma entrega a cada minuto.
+ *
+ * <p>
+ * NOTE: cada execução abre o span dela (ADR 0055), e a entrega que ela republica
+ * fica ligada a ele.
  */
-@Named("delivery-sweep")
+@Named(FunctionSpans.DELIVERY_SWEEP)
 public class DeliverySweepHandler implements RequestStreamHandler {
 
   static final Duration SWEEP_TIMEOUT = Duration.ofSeconds(50);
@@ -42,7 +47,18 @@ public class DeliverySweepHandler implements RequestStreamHandler {
   @Override
   public void handleRequest(InputStream input, OutputStream output,
       Context context) {
-    int republished = sweep.execute().await().atMost(SWEEP_TIMEOUT);
-    LOG.infof("Delivery sweep republished=%d", republished);
+    try (MessageSpan span = FunctionSpans.of(FunctionSpans.DELIVERY_SWEEP)) {
+      swept(span);
+    }
+  }
+
+  private void swept(MessageSpan span) {
+    try {
+      int republished = sweep.execute().await().atMost(SWEEP_TIMEOUT);
+      LOG.infof("Delivery sweep republished=%d", republished);
+    } catch (RuntimeException failure) {
+      span.failed(failure);
+      throw failure;
+    }
   }
 }
