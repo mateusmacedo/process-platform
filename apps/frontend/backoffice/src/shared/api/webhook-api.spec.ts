@@ -7,7 +7,7 @@ const WEBHOOK_BODY = {
   id: 'wh-1',
   name: 'Pedidos',
   url: 'https://pedidos.exemplo.com/eventos',
-  events: ['card.created'],
+  events: ['card.created.v1'],
   enabled: true,
   removalPending: false,
   revision: 4,
@@ -41,7 +41,7 @@ function clientReplying(reply: Reply | ApiResult<never>) {
 const FIELDS = {
   name: 'Pedidos',
   url: 'https://pedidos.exemplo.com/eventos',
-  events: ['card.created' as const],
+  events: ['card.created.v1' as const],
   enabled: true,
 };
 

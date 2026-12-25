@@ -9,7 +9,7 @@ function delivery(overrides: Partial<WebhookDelivery> = {}): WebhookDelivery {
   return {
     id: 'd-1',
     eventId: 'e-1',
-    eventType: 'card.created',
+    eventType: 'card.created.v1',
     state: 'delivered',
     attempts: 1,
     lastStatusCode: 200,
@@ -88,7 +88,7 @@ describe('tela de integrações', () => {
       within(secretDialog).getByLabelText('Segredo de assinatura'),
     ).toHaveProperty('value', 'whsec_fake_1');
     expect(within(secretDialog).getByText(/Guarde agora/)).toBeTruthy();
-    expect(webhooks.creations[0]?.events).toEqual(['task.decided']);
+    expect(webhooks.creations[0]?.events).toEqual(['task.decided.v1']);
 
     fireEvent.click(
       within(secretDialog).getByRole('button', {
@@ -181,7 +181,7 @@ describe('tela de integrações', () => {
     expect(webhooks.changes[0]).toMatchObject({
       name: 'Pedidos',
       url: 'https://pedidos.exemplo.com/eventos',
-      events: ['card.created'],
+      events: ['card.created.v1'],
       enabled: false,
       revision: 3,
     });
@@ -231,7 +231,7 @@ describe('tela de integrações', () => {
       delivery({ id: 'd-1', state: 'delivered' }),
       delivery({
         id: 'd-2',
-        eventType: 'run.closed',
+        eventType: 'run.closed.v1',
         state: 'failed',
         lastStatusCode: null,
         lastResponseSummary: 'destino_recusado',

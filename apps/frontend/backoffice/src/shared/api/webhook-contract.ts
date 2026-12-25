@@ -1,20 +1,22 @@
-/** Os eventos que um webhook pode assinar, como o `integration` os chama no contrato. */
+/** Os eventos que um webhook pode assinar, com a versão do esquema, como o `WebhookEventName` do contrato do `integration`. */
 export const WEBHOOK_EVENTS = [
-  'card.created',
-  'card.moved',
-  'task.decided',
-  'run.closed',
+  'card.created.v1',
+  'card.moved.v1',
+  'task.decided.v1',
+  'run.closed.v1',
+  'message.sent.v1',
 ] as const;
 
 export type WebhookEventType = (typeof WEBHOOK_EVENTS)[number];
 
-/** O rótulo de cada evento na tela; o nome técnico só aparece no envelope enviado ao destino. */
+/** O rótulo de cada evento na tela; no envelope enviado ao destino, o nome vai sem a versão. */
 export const WEBHOOK_EVENT_LABELS: Readonly<Record<WebhookEventType, string>> =
   {
-    'card.created': 'Card criado',
-    'card.moved': 'Card movido',
-    'task.decided': 'Tarefa decidida',
-    'run.closed': 'Execução encerrada',
+    'card.created.v1': 'Card criado',
+    'card.moved.v1': 'Card movido',
+    'task.decided.v1': 'Tarefa decidida',
+    'run.closed.v1': 'Execução encerrada',
+    'message.sent.v1': 'Mensagem enviada por um processo',
   };
 
 /** Estados de uma entrega, como o `integration` os devolve em `state`. */

@@ -34,7 +34,7 @@ export function fakeWebhook(overrides: Partial<WebhookData> = {}): WebhookData {
     id: 'wh-1',
     name: 'Pedidos',
     url: 'https://pedidos.exemplo.com/eventos',
-    events: ['card.created'],
+    events: ['card.created.v1'],
     enabled: true,
     removalPending: false,
     revision: 3,

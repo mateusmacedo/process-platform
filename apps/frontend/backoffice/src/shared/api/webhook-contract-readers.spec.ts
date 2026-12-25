@@ -11,7 +11,7 @@ const WEBHOOK = {
   id: 'wh-1',
   name: 'Pedidos',
   url: 'https://pedidos.exemplo.com/eventos',
-  events: ['card.created', 'run.closed'],
+  events: ['card.created.v1', 'run.closed.v1'],
   enabled: true,
   removalPending: false,
   revision: 2,
@@ -22,7 +22,7 @@ const WEBHOOK = {
 const DELIVERY = {
   id: 'd-1',
   eventId: 'e-1',
-  eventType: 'card.created',
+  eventType: 'card.created.v1',
   state: 'failed',
   attempts: 2,
   lastStatusCode: null,
@@ -37,9 +37,15 @@ describe('leitura da inscrição', () => {
 
     expect(webhook).toEqual({
       ...WEBHOOK,
-      events: ['card.created', 'run.closed'],
+      events: ['card.created.v1', 'run.closed.v1'],
     });
     expect(webhook).not.toHaveProperty('secret');
+  });
+
+  it('lê a inscrição da mensagem enviada com o nome que o serviço devolve', () => {
+    const events = ['message.sent.v1'];
+
+    expect(toWebhook({ ...WEBHOOK, events })?.events).toEqual(events);
   });
 
   it('recusa a inscrição com um evento que a tela não conhece', () => {
@@ -53,7 +59,7 @@ describe('leitura da inscrição', () => {
 
   it('lê a lista e recusa a lista com uma inscrição inválida', () => {
     expect(toWebhookList({ items: [WEBHOOK] })).toEqual([
-      { ...WEBHOOK, events: ['card.created', 'run.closed'] },
+      { ...WEBHOOK, events: ['card.created.v1', 'run.closed.v1'] },
     ]);
     expect(toWebhookList({ items: [{ ...WEBHOOK, id: '' }] })).toBeNull();
     expect(toWebhookList('lista')).toBeNull();

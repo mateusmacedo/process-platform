@@ -8,7 +8,7 @@ function delivery(overrides: Partial<WebhookDelivery>): WebhookDelivery {
   return {
     id: 'd-1',
     eventId: 'e-1',
-    eventType: 'card.created',
+    eventType: 'card.created.v1',
     state: 'failed',
     attempts: 1,
     lastStatusCode: null,
