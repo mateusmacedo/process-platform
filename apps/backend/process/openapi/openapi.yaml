@@ -56,6 +56,15 @@ components:
           type:
           - string
           - "null"
+        timeCycle:
+          type:
+          - string
+          - "null"
+        occurrence:
+          type:
+          - integer
+          - "null"
+          format: int32
     BoundaryTimerArmed:
       required:
       - type
@@ -79,6 +88,15 @@ components:
           type:
           - string
           - "null"
+        timeCycle:
+          type:
+          - string
+          - "null"
+        occurrence:
+          type:
+          - integer
+          - "null"
+          format: int32
       type: object
     BoundaryTimerCarried:
       required:
@@ -123,6 +141,11 @@ components:
             type: string
         cancelledItems:
           type: integer
+          format: int32
+        occurrence:
+          type:
+          - integer
+          - "null"
           format: int32
       type: object
     ChangeConnectionRequest:
@@ -684,6 +707,10 @@ components:
         interrupting:
           type: boolean
         note:
+          type:
+          - string
+          - "null"
+        origin:
           type:
           - string
           - "null"

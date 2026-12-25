@@ -584,4 +584,27 @@ class SimulationResourceTest extends ResourceTestBase {
         .body("trail.find { it.type == 'boundary-triggered' }.trigger",
             equalTo("timer"));
   }
+
+  @Test
+  void passesOneOccurrenceOfTheCycleAtATimeAndSaysItsNumber() {
+    String id = createdId("Pedido com aviso");
+    String repeating = WITH_CLOCK
+        .replace("\"interrupting\":true", "\"interrupting\":false")
+        .replace("\"timeDuration\":\"PT2H\"", "\"timeCycle\":\"R2/PT2H\"");
+    Map<String, Object> due = Map.of("type", "deadline", "step", "task-1",
+        "exception", "late");
+
+    simulate(id, request(repeating, Map.of(), List.of())).statusCode(200)
+        .body("open[0].boundaryTimers[0].timeCycle", equalTo("R2/PT2H"))
+        .body("open[0].boundaryTimers[0].occurrence", equalTo(1));
+    simulate(id, request(repeating, Map.of(), List.of(due))).statusCode(200)
+        .body("trail.find { it.type == 'boundary-triggered' }.occurrence",
+            equalTo(1))
+        .body("open[0].step", equalTo("task-1"))
+        .body("open[0].boundaryTimers[0].occurrence", equalTo(2));
+    simulate(id, request(repeating, Map.of(), List.of(due, due, due)))
+        .statusCode(200).body("applied", equalTo(2))
+        .body("open[0].boundaryTimers", empty())
+        .body("issues[0].code", equalTo("timer-not-armed"));
+  }
 }

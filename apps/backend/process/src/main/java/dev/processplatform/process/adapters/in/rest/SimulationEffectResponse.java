@@ -202,7 +202,8 @@ public sealed interface SimulationEffectResponse {
           constValue = SimulationEffectTypes.EXCEPTION_RAISED))
   record ExceptionRaised(String step, String name, String exception,
       String exceptionName, boolean interrupting,
-      @Schema(nullable = true) String note)
+      @Schema(nullable = true) String note,
+      @Schema(nullable = true) String origin)
       implements
         SimulationEffectResponse {
   }
@@ -447,13 +448,18 @@ public sealed interface SimulationEffectResponse {
       List<String> properties) implements SimulationEffectResponse {
   }
 
-  /** O relógio de uma borda armou, com a data ou a duração já calculada. */
+  /**
+   * O relógio de uma borda armou, com a data, a duração ou a repetição já
+   * calculada e, na repetição, o número da ocorrência que ele espera.
+   */
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
           constValue = SimulationEffectTypes.BOUNDARY_TIMER_ARMED))
   record BoundaryTimerArmed(String step, String token, String exception,
       String exceptionName, @Schema(nullable = true) String timeDate,
-      @Schema(nullable = true) String timeDuration)
+      @Schema(nullable = true) String timeDuration,
+      @Schema(nullable = true) String timeCycle,
+      @Schema(nullable = true) Integer occurrence)
       implements
         SimulationEffectResponse {
   }
@@ -468,7 +474,7 @@ public sealed interface SimulationEffectResponse {
 
   /**
    * O gatilho da borda aconteceu; {@code trigger} é o tipo da definição, como
-   * {@code timer}.
+   * {@code timer}, e {@code occurrence} é o número da ocorrência da repetição.
    */
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
@@ -476,7 +482,9 @@ public sealed interface SimulationEffectResponse {
   record BoundaryTriggered(String step, String token, String name,
       String exception, String exceptionName, String trigger,
       boolean interrupting, List<String> cancelledActivities,
-      int cancelledItems) implements SimulationEffectResponse {
+      int cancelledItems, @Schema(nullable = true) Integer occurrence)
+      implements
+        SimulationEffectResponse {
   }
 
   /** Uma saída seguida, com a condição que a escolheu, quando houve. */
@@ -512,9 +520,9 @@ public sealed interface SimulationEffectResponse {
             exits.stream().map(ExitTaken::of).toList(), byDefault);
       case RunEffect.DecisionLeftToPerson(String step, String name, String reason) ->
         new DecisionLeftToPerson(step, name, reason);
-      case RunEffect.ExceptionRaised(String step, String name, String exception, String exceptionName, boolean interrupting, String note) ->
+      case RunEffect.ExceptionRaised(String step, String name, String exception, String exceptionName, boolean interrupting, String note, RunEffect.ResolvedBy origin) ->
         new ExceptionRaised(step, name, exception,
-            exceptionName, interrupting, note);
+            exceptionName, interrupting, note, SimulationValues.name(origin));
       case RunEffect.SubprocessEntered(String step, String name, Map<String, Object> inputs) ->
         new SubprocessEntered(step, name,
             SimulationValues.values(inputs));
@@ -578,7 +586,8 @@ public sealed interface SimulationEffectResponse {
       case RunEffect.BoundaryTimerArmed armed -> new BoundaryTimerArmed(
           armed.step(), armed.token(), armed.exception(),
           armed.exceptionName(), armed.timer().timeDate(),
-          armed.timer().timeDuration());
+          armed.timer().timeDuration(), armed.timer().timeCycle(),
+          armed.timer().occurrence());
       case RunEffect.BoundaryTimerCarried carried -> new BoundaryTimerCarried(
           carried.step(), carried.token(), carried.exception(),
           carried.previousToken());
@@ -586,7 +595,8 @@ public sealed interface SimulationEffectResponse {
           triggered.step(), triggered.token(), triggered.name(),
           triggered.exception(), triggered.exceptionName(),
           triggered.trigger().value(), triggered.interrupting(),
-          triggered.cancelledActivities(), triggered.cancelledItems());
+          triggered.cancelledActivities(), triggered.cancelledItems(),
+          triggered.occurrence());
     };
   }
 
