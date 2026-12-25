@@ -147,6 +147,7 @@ final class DeclarationReader {
       case ESCALATION -> escalationDefinition(written, path);
       case SIGNAL -> signalDefinition(written, path);
       case MESSAGE -> MessageDeclarationReader.definition(written, path);
+      case TIMER -> TimerDefinitionJson.read(written, path);
     };
   }
 
