@@ -2,7 +2,7 @@ const PANEL_API_PREFIX = '/panel-api';
 const ACCESS_PREFIX = '/access';
 const WORKSPACE_API = /^\/panel-api\/v1\/workspaces\/[^/]+\//;
 const PROCESS_AREA =
-  /^(processes(\/|$)|connections(\/|$)|node-types$|activity-types$)/;
+  /^(processes(\/|$)|connections(\/|$)|partners(\/|$)|node-types$|activity-types$)/;
 const RUN_AREA =
   /^(runs(\/|$)|incidents$|migration-plans(\/|$)|migration-batches(\/|$))/;
 const CARD_RUNS = /^cards\/[^/]+\/runs$/;
@@ -26,7 +26,7 @@ function workspaceAreaOf(url: URL): string | null {
   return found === null ? null : url.pathname.slice(found[0].length);
 }
 
-/** As chamadas do painel ao serviço `process`: os processos, as conexões e os catálogos de nós e de atividades do workspace. */
+/** As chamadas do painel ao serviço `process`: os processos, as conexões, os parceiros e os catálogos de nós e de atividades do workspace. */
 export function isProcessCall({ url }: PanelCall): boolean {
   const area = workspaceAreaOf(url);
   return area !== null && PROCESS_AREA.test(area);
