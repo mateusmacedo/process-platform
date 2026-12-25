@@ -56,6 +56,12 @@ A relação entre cards de quadros diferentes é um comando só: o serviço `boa
 
 O que cada tela mostra com a API (carregando, erro de leitura com nova tentativa, falha de gravação e, no editor, conflito, com os botões de cada aviso) e o aviso de saída do quadro estão no [`README.md` do painel](../../apps/frontend/backoffice/README.md#estados-de-tela-com-a-api).
 
+### Erro que só o navegador vê
+
+A tela que quebra, o erro de script e o pedido que fica sem resposta não chegam a nenhum serviço. O painel os relata ao BFF em `POST /panel-api/v1/client-events`, em lotes de até 10, no máximo 20 por aba: o mesmo erro não se repete dentro de um minuto, e a mensagem e a pilha do erro nunca saem do navegador. O BFF exige a sessão, confere cada campo e grava uma linha `client_event` por erro, com o teto de 40 linhas por pessoa em 10 minutos.
+
+Quando o servidor falha, o aviso da tela traz o **código do atendimento**, com o botão de copiar: é o `requestId` da resposta, que acha o pedido no dashboard **Logs** ([guia da observabilidade local](./observabilidade-local.md)). A recusa que a pessoa resolve sozinha (`4xx`) não mostra código.
+
 ### Tempo real
 
 O canal de tempo real avisa o que foi gravado em outro lugar ([ADR 0045](../adr/0045-tempo-real-do-painel-por-sse-no-bff.md)). A tela abre uma conexão `EventSource` na própria origem, `GET /panel-api/v1/realtime/stream?workspaceId=<ws>&resource=<tipo>:<id>`, com os recursos que mostra: `board:<id>` no quadro, `run:<id>` na execução, `card:<id>` no processo do card e `tasks:mine` em "Minhas tarefas". O BFF lê, com o token de quem está logado, o registro de mudanças de cada serviço dono (`GET /v1/workspaces/{workspaceId}/changes` do `board`, do `run` e do `task`, que entregam só o que a pessoa pode ler) e manda três eventos:

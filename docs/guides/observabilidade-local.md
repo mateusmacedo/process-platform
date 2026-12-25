@@ -160,7 +160,7 @@ Os serviços escrevem as medidas de negócio como linhas no log, e o Loki as gua
 | **Tarefas**          | Espera por uma pessoa, tarefas decididas e recusas nas rotas de tarefa                                                                                               |
 | **Integrações**      | Tentativas de entrega de webhook por resultado, eventos de entrada por status, recusas por código e chamadas, falhas e duração dos conectores do `activity-worker`   |
 | **Autorização**      | Pedidos sem sessão ou sem permissão por rota, recusas da API de autorização por código e mudanças no diretório                                                       |
-| **Tempo real e BFF** | Conexões abertas, encerradas por motivo e a duração delas, consultas aos serviços e eventos enviados, e recusas do BFF por código                                    |
+| **Tempo real e BFF** | Conexões abertas, encerradas por motivo e a duração delas, consultas aos serviços e eventos enviados, recusas do BFF por código e erros vistos só pelo navegador     |
 | **Mensagens**        | Alertas, outbox parada, idade da mensagem ao chegar ao consumidor e mensagens que falharam                                                                           |
 
 ## Ver os alertas
