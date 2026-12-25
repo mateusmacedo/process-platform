@@ -88,6 +88,15 @@ tasks.named('processResources') {
   from(activityIndex)
 }
 
+// WHY: a lista da Table 7.4 do BPMN mora em packages/contracts, a fonte única
+// que o Vitest do painel também lê; a cópia para o classpath de teste faz o
+// Gradle tratar o JSON como entrada do teste.
+tasks.named('processTestResources') {
+  from(rootProject.file('packages/contracts/conformance/message-flow-table.json')) {
+    into 'conformance'
+  }
+}
+
 // WHY: o teste marcado com a tag floci grava na tabela e no bucket do Floci e
 // fica fora do test, que o CI roda sem o Floci (ADR 0028); o flociTest roda só
 // ele, sempre de novo, porque o resultado depende do estado do Floci, e não dos
