@@ -3,6 +3,7 @@ package dev.processplatform.run.adapters.in.rest;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -17,6 +18,8 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.RunKeyOwner;
+import dev.processplatform.process.graph.domain.model.RunKeyValue;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;
 import dev.processplatform.run.core.domain.model.Authorship;
@@ -345,12 +348,30 @@ class RunsResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void showsTheCorrelationKeysOfTheRunAndTheOneWithoutAValue() {
+    RunKeyValue order = new RunKeyValue(RunKeyOwner.RUN, "key-pedido",
+        Map.of("prop-numero", 7), List.of());
+    RunKeyValue shop = new RunKeyValue(RunKeyOwner.RUN, "key-loja", Map.of(),
+        List.of("Código da loja"));
+    runs.put(WORKSPACE, waitingForAna(store("r-1", "c-1", 0)).project(
+        new InterpreterEffect.CorrelationKeys(List.of(order, shop)),
+        bySystem("evt-keys")).state());
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("correlationKeys.key", contains("key-pedido", "key-loja"))
+        .body("correlationKeys[0].values", hasEntry("prop-numero", 7))
+        .body("correlationKeys[0].missing", empty())
+        .body("correlationKeys[1].missing", contains("Código da loja"));
+  }
+
+  @Test
   void theRunThatAwaitsNoMessageAnswersAnEmptyList() {
     waitingForAna(store("r-1", "c-1", 0));
 
     given().when().get(RUNS + "/r-1").then().statusCode(200)
         .body("$", hasKey("messageSubscriptions"))
-        .body("messageSubscriptions", empty());
+        .body("messageSubscriptions", empty())
+        .body("correlationKeys", empty());
   }
 
   @Test

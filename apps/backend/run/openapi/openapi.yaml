@@ -529,6 +529,18 @@ components:
           - "null"
         closedAt:
           type: string
+    RunCorrelationKey:
+      type: object
+      properties:
+        key:
+          type: string
+        values:
+          type: object
+          additionalProperties: {}
+        missing:
+          type: array
+          items:
+            type: string
     RunItem:
       type: object
       properties:
@@ -646,6 +658,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RunMessageSubscription"
+        correlationKeys:
+          type: array
+          items:
+            $ref: "#/components/schemas/RunCorrelationKey"
         stepStates:
           anyOf:
           - $ref: "#/components/schemas/RunStepStates"
