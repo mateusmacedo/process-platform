@@ -4,9 +4,9 @@ info:
   title: backoffice-bff
   version: 0.1.0
   description: "Rotas próprias do BFF do painel, que não são repasse a um serviço\
-    \ de domínio. Hoje, só o canal de tempo real (ADR 0045). As rotas repassadas\
-    \ seguem o OpenAPI do serviço dono, e as de sessão (/auth/*) ficam fora deste\
-    \ contrato."
+    \ de domínio: o canal de tempo real (ADR 0045) e o relato de erro do navegador.\
+    \ As rotas repassadas seguem o OpenAPI do serviço dono, e as de sessão (/auth/*)\
+    \ ficam fora deste contrato."
 servers:
 - url: /panel-api
   description: "A origem do painel. O BFF atende sob o prefixo /panel-api, como\
@@ -132,6 +132,83 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /v1/client-events:
+    post:
+      operationId: reportClientEvents
+      summary: Relato de erro do navegador
+      description: "O painel conta o que só o navegador viu: a tela que quebrou, o\
+        \ script que falhou e o pedido que não chegou ao BFF. Cada evento vira a linha\
+        \ client_event, em WARN, e entra na medida ClientEvents, por tipo; nada é guardado\
+        \ nem repassado. O esquema é fechado: a mensagem do erro, a pilha, o endereço\
+        \ com ids, a consulta, o texto de tela e o valor de campo são recusados. Acima\
+        \ de 40 linhas por pessoa em 10 minutos, o evento é contado e não é escrito."
+      requestBody:
+        required: true
+        description: O relato, de até 4 KiB.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClientEventReport"
+            example:
+              appVersion: 1.4.0
+              workspaceId: ws-1
+              events:
+              - kind: request_failed
+                route: /quadro
+                method: GET
+                apiRoute: "/v1/workspaces/{id}/boards"
+                reason: timeout
+                durationMs: 10000
+      security:
+      - sessionCookie: []
+      responses:
+        "204":
+          description: Relato recebido.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+            Set-Cookie:
+              description: "Os cookies da sessão, quando ela foi renovada."
+              schema:
+                type: string
+        "400":
+          description: Relato fora do esquema (invalid_input).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: "Sessão ausente ou expirada (unauthenticated); os cookies\
+            \ da sessão são apagados."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: O relato passa de 4 KiB (payload_too_large).
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: "O provedor de identidade não respondeu ao conferir a sessão\
+            \ (identity_unavailable)."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/X-Request-Id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   headers:
     X-Request-Id:
@@ -165,6 +242,100 @@ components:
               type: string
             requestId:
               type: string
+    ClientEventReport:
+      description: "Os eventos de um envio, com a versão do painel e o workspace ativo,\
+        \ que valem para todos."
+      type: object
+      additionalProperties: false
+      required:
+      - appVersion
+      - events
+      properties:
+        appVersion:
+          type: string
+          pattern: "^[A-Za-z0-9._+-]{1,64}$"
+        workspaceId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: "^[A-Za-z0-9._~-]+$"
+        events:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            oneOf:
+            - $ref: "#/components/schemas/ClientErrorEvent"
+            - $ref: "#/components/schemas/ClientRequestFailedEvent"
+    ClientEventRoute:
+      description: "O modelo da rota da tela, sem id e sem consulta."
+      type: string
+      maxLength: 120
+      pattern: "^/([a-z][a-z-]*(/[a-z][a-z-]*)*)?$"
+    ClientErrorEvent:
+      description: "O erro que quebrou a tela (screen_error) ou que aconteceu fora do\
+        \ desenho dela (script_error)."
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - route
+      - errorName
+      properties:
+        kind:
+          type: string
+          enum:
+          - screen_error
+          - script_error
+        route:
+          $ref: "#/components/schemas/ClientEventRoute"
+        errorName:
+          description: "O nome da classe do erro, como TypeError."
+          type: string
+          pattern: "^[A-Za-z][A-Za-z0-9]{0,63}$"
+        digest:
+          description: O resumo que o Next dá ao erro do servidor de telas.
+          type: string
+          pattern: "^[A-Za-z0-9@_-]{1,64}$"
+    ClientRequestFailedEvent:
+      description: O pedido que não chegou ao BFF ou não teve resposta a tempo.
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - route
+      - method
+      - apiRoute
+      - reason
+      - durationMs
+      properties:
+        kind:
+          type: string
+          const: request_failed
+        route:
+          $ref: "#/components/schemas/ClientEventRoute"
+        method:
+          type: string
+          enum:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+        apiRoute:
+          description: "O modelo da rota da API, com {id} no lugar de cada identificador."
+          type: string
+          maxLength: 120
+          pattern: "^(/([a-z][a-z0-9-]*|\\{id\\}))+$"
+        reason:
+          type: string
+          enum:
+          - network
+          - timeout
+        durationMs:
+          type: integer
+          minimum: 0
+          maximum: 600000
     RealtimeEmptyData:
       description: O data dos eventos ready e reset.
       type: object

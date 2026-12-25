@@ -19,20 +19,21 @@ import (
 
 const bffContractPath = "../../openapi/openapi.yaml"
 
-func TestRealtimeRoutesSeguemOContratoDoBFF(t *testing.T) {
+func TestRotasPropriasSeguemOContratoDoBFF(t *testing.T) {
 	contract := contractOperations(t, bffContractPath)
 	if len(contract) == 0 {
 		t.Fatal("nenhuma operação lida do contrato do BFF: o formato do arquivo mudou")
 	}
+	ownPatterns := slices.Concat(realtimeRoutePatterns, clientEventRoutePatterns)
 
 	for _, operation := range contract {
-		if !slices.Contains(realtimeRoutePatterns, operation) {
+		if !slices.Contains(ownPatterns, operation) {
 			t.Errorf("a operação %q do contrato do BFF não está registrada no router", operation)
 		}
 	}
-	for _, pattern := range realtimeRoutePatterns {
+	for _, pattern := range ownPatterns {
 		if !slices.Contains(contract, pattern) {
-			t.Errorf("a rota %q do canal não está no contrato do BFF", pattern)
+			t.Errorf("a rota própria %q não está no contrato do BFF", pattern)
 		}
 	}
 }
