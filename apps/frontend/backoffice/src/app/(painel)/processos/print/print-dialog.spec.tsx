@@ -110,6 +110,17 @@ function stopMeasuring() {
   vi.stubGlobal('ResizeObserver', SilentResizeObserver);
 }
 
+/**
+ * Troca só o `setTimeout`, que é quem conta o prazo.
+ *
+ * WHY: o jsdom toca o `requestAnimationFrame` e o acerto de foco num `setInterval` global. Com o relógio falso inteiro,
+ * esse intervalo pode nascer falso e morre quando o relógio real volta: os testes seguintes do arquivo esperam um
+ * quadro que não vem.
+ */
+function fakeDeadlineClock() {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+}
+
 function waitForDeadline() {
   act(() => {
     vi.advanceTimersByTime(DRAWING_TIMEOUT);
@@ -217,7 +228,7 @@ describe('PrintDialog', () => {
   });
 
   it('mostra o erro quando a medida não fica pronta e tenta de novo', async () => {
-    vi.useFakeTimers();
+    fakeDeadlineClock();
     stopMeasuring();
     renderDialog();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -277,7 +288,7 @@ describe('PrintDialog', () => {
     const print = stubPrint();
     renderDialog();
     await screen.findByText(TWO_SHEETS);
-    vi.useFakeTimers();
+    fakeDeadlineClock();
     stopMeasuring();
 
     fireEvent.click(printButton());
