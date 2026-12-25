@@ -145,12 +145,12 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 - [x] 13.13 Trava contra escopo não confirmado e milestone duplicada (#154).
 - [x] 13.14 Achados do Escoteiro da primeira passagem (#155).
 - [ ] 13.15 Parte 1 (#156): mensagens, sinais, erros e escalações, em nove fatias (128 pontos), em três pacotes de PR (F1 a F3, com o código no PR #229, de 24/12/2026, e as três fatias ainda abertas pelo que a [lista de requisitos](./13-requisitos/mensagens-sinais-erros.md) mostra em aberto; F4 a F6; e F7 a F9); o desenho é [13-partes/01-mensagens-sinais-erros.md](./13-partes/01-mensagens-sinais-erros.md):
-  - [ ] F1 ([#179](https://github.com/mateusmacedo/process-platform/issues/179), 21 pontos): erros: definição, lançamento, captura e falha de atividade. Código no PR #229; 19 dos 36 requisitos atendidos. O teste de 11:11-009 entra com a correção da [#235](https://github.com/mateusmacedo/process-platform/issues/235); o estado "Failed" da atividade (07:07-216) fecha na fatia B8 da parte 2 (#196), que cria os estados da atividade; os outros 15 fecham na F4, na F7 e nas partes 2, 3, 11 e 20.
-  - [ ] F2 ([#180](https://github.com/mateusmacedo/process-platform/issues/180), 8 pontos): escalações e propagação entre escopos. Código no PR #229; 13 dos 15 requisitos atendidos; os outros 2 fecham nas partes 11 e 20.
-  - [ ] F3 ([#181](https://github.com/mateusmacedo/process-platform/issues/181), 13 pontos): sinais: difusão entre instâncias e entrada externa. Código no PR #229; 6 dos 8 requisitos atendidos; os outros 2 fecham nas partes 3, 11 e 17.
-  - [ ] F4 ([#182](https://github.com/mateusmacedo/process-platform/issues/182), 21 pontos): mensagens: definição, envio, recebimento e dados.
-  - [ ] F5 ([#183](https://github.com/mateusmacedo/process-platform/issues/183), 21 pontos): correlação por chave.
-  - [ ] F6 ([#184](https://github.com/mateusmacedo/process-platform/issues/184), 13 pontos): correlação por contexto e por predicado.
+  - [x] F1 ([#179](https://github.com/mateusmacedo/process-platform/issues/179), 21 pontos): erros: definição, lançamento, captura e falha de atividade. Código no PR #229; 19 dos 36 requisitos atendidos. O teste de 11:11-009 entra com a correção da [#235](https://github.com/mateusmacedo/process-platform/issues/235); o estado "Failed" da atividade (07:07-216) fecha na fatia B8 da parte 2 (#196), que cria os estados da atividade; os outros 15 fecham na F4, na F7 e nas partes 2, 3, 11 e 20. Na `main` pelo PR #247.
+  - [x] F2 ([#180](https://github.com/mateusmacedo/process-platform/issues/180), 8 pontos): escalações e propagação entre escopos. Código no PR #229; 13 dos 15 requisitos atendidos; os outros 2 fecham nas partes 11 e 20. Na `main` pelo PR #247.
+  - [x] F3 ([#181](https://github.com/mateusmacedo/process-platform/issues/181), 13 pontos): sinais: difusão entre instâncias e entrada externa. Código no PR #229; 6 dos 8 requisitos atendidos; os outros 2 fecham nas partes 3, 11 e 17. Na `main` pelo PR #247.
+  - [x] F4 ([#182](https://github.com/mateusmacedo/process-platform/issues/182), 21 pontos): mensagens: definição, envio, recebimento e dados. Na `main` pelo PR #247.
+  - [x] F5 ([#183](https://github.com/mateusmacedo/process-platform/issues/183), 21 pontos): correlação por chave. Na `main` pelo PR #247.
+  - [x] F6 ([#184](https://github.com/mateusmacedo/process-platform/issues/184), 13 pontos): correlação por contexto e por predicado. Na `main` pelo PR #247.
   - [ ] F7 ([#185](https://github.com/mateusmacedo/process-platform/issues/185), 13 pontos): Interface e Operation.
   - [ ] F8 ([#186](https://github.com/mateusmacedo/process-platform/issues/186), 13 pontos): WSDL e EndPoint.
   - [ ] F9 ([#187](https://github.com/mateusmacedo/process-platform/issues/187), 5 pontos): colaboração definicional: chaves e mensagens nos fluxos de mensagem.
@@ -195,14 +195,14 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
   - [ ] T8 ([#223](https://github.com/mateusmacedo/process-platform/issues/223), 1 pontos): Fim de Choreography.
 - [ ] 13.20 Parte 6 (#161): fluxos de sequência, em dez fatias (69 pontos). Desenho: [13-partes/06-fluxos-de-sequencia.md](./13-partes/06-fluxos-de-sequencia.md). A dependência medida no desenho: a parte 1, da fatia 6.3 em diante (a 6.1 e a 6.2 começam sem outra parte); o fecho dos 156 requisitos pede também as partes 7, 11, 13, 14, 15, 16, 18, 19 e 20 (fatia 6.10).
   - [x] 6.1 ([#231](https://github.com/mateusmacedo/process-platform/issues/231), 3 pontos): nome da ligação que não se perde e barra do caminho padrão nos desvios.
-- [ ] 13.21 Parte 7 (#162): gateways.
+- [ ] 13.21 Parte 7 (#162): gateway baseado em eventos (13 pontos, escopo reduzido). Desenho: [13-partes/07-e-12-gateway-de-eventos-e-chamada.md](./13-partes/07-e-12-gateway-de-eventos-e-chamada.md).
 - [ ] 13.22 Parte 8 (#163): tarefas, em doze fatias (87 pontos, com a observabilidade). Desenho: [13-partes/08-tarefas.md](./13-partes/08-tarefas.md). A dependência medida no desenho: a parte 1; o fecho dos 103 requisitos pede também as partes 2, 6, 9, 10, 13, 14 e 18 (fatia 8.12).
 - [ ] 13.23 Parte 9 (#164): recursos e interação humana, em nove fatias (75 pontos). Desenho: [13-partes/09-recursos-e-interacao-humana.md](./13-partes/09-recursos-e-interacao-humana.md). A dependência medida no desenho: a parte 1; a parte 8 só na fatia 9.9.
   - [x] 9.1 ([#224](https://github.com/mateusmacedo/process-platform/issues/224), 5 pontos): atributos de instância e ciclo de vida da tarefa.
   - [x] 9.2 ([#228](https://github.com/mateusmacedo/process-platform/issues/228), 13 pontos): diretório do espaço e vários donos potenciais na tarefa.
 - [ ] 13.24 Parte 10 (#165): laço padrão e multi-instância, em doze fatias (107 pontos). Desenho: [13-partes/10-lacos-e-multi-instancia.md](./13-partes/10-lacos-e-multi-instancia.md). A dependência medida no desenho: as partes 1 e 2 (eventos); a parte 8 só na fatia 10.12; a parte 14 fecha 11 requisitos.
 - [ ] 13.25 Parte 11 (#166): subprocessos.
-- [ ] 13.26 Parte 12 (#167): atividade de chamada e tarefas globais.
+- [ ] 13.26 Parte 12 (#167): dados na atividade de chamada (5 pontos, escopo reduzido). Desenho: [13-partes/07-e-12-gateway-de-eventos-e-chamada.md](./13-partes/07-e-12-gateway-de-eventos-e-chamada.md).
 - [ ] 13.27 Parte 13 (#168): compensação e transação.
 - [ ] 13.28 Parte 14 (#169): dados, em dezesseis fatias (188 pontos). Desenho: [13-partes/14-dados.md](./13-partes/14-dados.md). A dependência medida no desenho: a parte 1; a parte 8 só em nove requisitos, que fecham na fatia 14.16.
 - [ ] 13.29 Parte 15 (#170): processo, raias e instâncias, em treze fatias (110 pontos, com a observabilidade). Desenho: [13-partes/15-processo-raias-instancias.md](./13-partes/15-processo-raias-instancias.md). A dependência medida no desenho: a parte 1; a parte 9 só na fatia F5.
@@ -243,6 +243,7 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 - 24/12/2026: 13.11 concluído: PR #176 na `main` (`ffd4cef94`), com 12 checks verdes e o Sonar em A; issue #152 fechada. Abertas três frentes com arquivos exclusivos: a trava (#154, branch `chore/GH-154-scope-and-milestone-guard`), a suíte de conformidade (#153, branch `test/GH-153-bpmn-conformance-suite`) e o primeiro passo da parte 1 (#156).
 - 24/12/2026: 13.13 concluído: PR #177 na `main` (`5ef9ec906`), issue #154 fechada; a rule `scope-confirmation` e as duas recusas do `issue-create.mjs` valem a partir daqui. Suíte de conformidade no PR #178 (64 casos, compilada; os casos rodam na esteira). Primeiro passo da parte 1 feito: 199 requisitos conferidos de novo, nove fatias (#179 a #187) que somam 128 pontos, contra os 34 estimados; a estimativa das outras partes fica a rever no primeiro passo de cada uma. Achados do Escoteiro (#155) prontos para o PR.
 - 24/12/2026: 13.12 e 13.14 concluídos: PR #178 (`8adf06af9`) e PR #188 (`c3a232c41`) na `main`; issues #153 e #155 fechadas. O mantenedor definiu às 13:58 que os PRs saem em pacotes de issues, e não um por issue. Primeiro passo das partes 2 a 5 feito, com as fatias registradas: parte 2 em #189 a #197 (84 pontos), parte 3 em #198 a #207 (136), parte 4 em #208 a #215 (50) e parte 5 em #216 a #223 (43). Núcleo da fatia F1 (#179) escrito e compilando; execução e painel em andamento na branch `feat/GH-179-bpmn-errors`, que recebe também as fatias F2 e F3 antes do PR.
+- 25/12/2026: PR #247 na `main` às 19:05 (`24d72140`): F1 a F6 da parte 1, issues #179 a #184 fechadas; os critérios que dependem do Floci ficam para a conferência final.
 
 ## Primeira passagem: notação visual (#147 e #149, 24/12/2026)
 
