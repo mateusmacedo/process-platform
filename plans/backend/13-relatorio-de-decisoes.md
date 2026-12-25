@@ -2222,6 +2222,20 @@ Decididas na junção, pela meta de seguir adotando os caminhos recomendados sem
 - **Quando escrever.** Opções: no fim, com a execução e o ciclo prontos; agora, e ajustar. Escolhida: agora, com o que está decidido e testado no núcleo. O ciclo (`timeCycle`) e o histórico longo entram no mesmo ADR com a #191, e o texto é conferido contra a execução antes do PR.
 - **O que muda nos outros ADRs.** O 0039 ganha o vencimento da borda entre os acontecimentos; o 0044, o adendo da atividade interrompida; o 0057, a exceção da semântica 5 sobre o que a pessoa registra (E15). Os 0029, 0041, 0043 e 0049 ficam com o agente da execução.
 
+#### Pacote B entra antes do PR da friday, e a #186 sai dele (25/12 19:52)
+
+- **Ordem dos PRs.** Situação: o combinado era o PR da friday entrar primeiro. Ela mediu o ritmo (39 dos 103 pontos em três horas) e prevê abrir só depois de 1h de 26/12; as seis issues dela fecham juntas, então o PR não se divide. Opções: esperar por ela; fechar o pacote B e entrar primeiro. Escolhida: entrar primeiro, por proposta dela. Por quê: ninguém fica parado, e o conflito é o mesmo nos dois sentidos. Ela refaz a base e resolve `NodeTypes.VERSION`, `Semantics.CURRENT` e `NodeTypes.activity`.
+- **#186 (importação de contratos).** Opções: manter no pacote B; levar para depois do PR dela. Escolhida: depois. Por quê: o importador usa o `JsonSchemaConverter` da parte 14 e, para objeto e lista, os valores estruturados das fatias 8.7 e 8.8, que só existem na branch dela. O pacote B fica com #185 e #189 a #193, seis issues, acima do mínimo de cinco. As duas perguntas de biblioteca (Swagger 2 e WSDL) continuam para o começo da #186, e nenhuma delas impede as fatias I1 a I7 e I9.
+
+#### Desenho da importação de contratos (25/12 19:20 a 19:49, agente `desenho-186`)
+
+O desenho está em `13-partes/01b-importacao-de-contratos.md`, com 24 decisões (DC-01 a DC-24), as opções e a recomendada de cada uma. Conferências e escolhas daqui:
+
+- **O tamanho.** O desenho mede 47 pontos, contra os 32 da issue (DC-18), porque a execução guiada pela operação (12) e o objeto e a lista (3) não estavam na conta. Opções: cortar formatos; manter o escopo e corrigir a estimativa. Escolhida: manter, porque importar um contrato que nenhuma tarefa consegue chamar não teria uso prático, que é o critério do mantenedor. A estimativa muda no Project quando a #186 começar.
+- **Objeto e lista na execução.** O desenho os atribuiu às fatias 8.7 e 8.8, da friday, mas o texto delas não fala disso. Opções: supor que estão lá; perguntar a ela de quem é. Escolhida: perguntar. Sem dono, a operação com objeto obrigatório é importada e não executa; a fatia I10 da #186 cobre o caso se ninguém mais o fizer.
+- **Dois critérios de log da issue (DC-23).** Sai o `WARN` de documento externo, porque o importador nunca busca nada fora do arquivo, e o `INFO` diz "contrato lido", e não "importado", porque quem grava é a pessoa, ao salvar o rascunho. Os critérios da issue são ajustados quando ela começar.
+- **Ficam para o mantenedor**, uma por vez, quando a #186 começar: a biblioteca do WSDL (DC-16), a do Swagger 2 (DC-15), o webhook com objeto e o corpo do próprio remetente (DC-13) e a autenticação que a conexão não cobre (DC-14).
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.

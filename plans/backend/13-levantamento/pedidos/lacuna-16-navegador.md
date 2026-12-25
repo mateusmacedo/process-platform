@@ -1,10 +1,10 @@
 # Pedido ao agente `lacuna-16-navegador`
 
-Descrição: o registro do erro no navegador, lacuna 16 da base de observabilidade, fechada no PR do pacote F4 a F8 da entrega 13.
+Descrição: o registro do erro no navegador, lacuna 16 da base de observabilidade, fechada no PR do pacote das issues #185, #186 e #189 a #193 da entrega 13.
 
-Escrito em: 25/12/2026 15:53; aberto quando houver vaga de agente.
+Escrito em: 25/12/2026 15:53; revisto às 19:47, depois do merge do PR #247; aberto quando houver vaga de agente.
 
-Projeto process-platform. Você trabalha SÓ na worktree `.claude/worktrees/GH-182` do checkout principal (branch `feat/GH-182-bpmn-messages`).
+Projeto process-platform. Você trabalha SÓ na worktree isolada em que abriu. O seu resultado entra na branch `feat/GH-185-service-interfaces-and-contracts`.
 
 Objetivo do mantenedor (vale para tudo): recurso nasce com a observabilidade dele, e as lacunas da base são todas fechadas. Quem opera a plataforma consegue ver, sem abrir o código, que uma tela quebrou e achar o pedido que falhou.
 
@@ -33,8 +33,8 @@ Objetivo do mantenedor (vale para tudo): recurso nasce com a observabilidade del
 - A saída do terminal e a leitura de arquivo são cortadas acima de uns 4 KB: grave a saída em arquivo e leia por faixas, com `offset` e `limit`.
 - Nada deduzido, suposto ou pressuposto: leia o código, os contratos e as instruções antes de escrever; cada afirmação do retorno leva arquivo e linha; o que não conferir, diga como "não conferido".
 - Siga à risca: `AGENTS.md` da raiz, `apps/frontend/AGENTS.md`, `apps/frontend/backoffice/AGENTS.md` (inclusive a rule `nextjs-16` e a leitura de `node_modules/next/dist/docs` quando usar API do Next), `apps/frontend/backoffice-e2e/AGENTS.md`, `apps/backend/AGENTS.md` e as rules `services-go` e `services-bff` para o BFF, as rules `typescript`, `file-size-limits`, `file-organization`, `testing-conventions`, `login-required`, `frontend-delivery` e `observability-delivery`, e as skills `skill-react-best-practices` e `skill-react-component-structure`. Texto de interface em PT-BR; código em inglês; comentário só do porquê, acima da declaração. Nenhuma menção a IA, assistente, agente ou ferramenta de geração. Cobertura acima de 90% em linhas e ramos no que criar ou alterar.
-- TESTES: relógio falso só com o que o teste precisa (`vi.useFakeTimers({ toFake: [...] })`), nunca o relógio inteiro em arquivo que desenha componente; no e2e, antes de clicar num bloco do canvas pelo lugar na tela, enquadre com "Ajustar à tela" (o `openBlock` de `process-messages.spec.ts` já faz isso) e localize por papel e nome acessível. Os specs não podem ter erro de tipo: o alvo `typecheck` do painel confere os testes (`tsconfig.spec.json`).
-- Não faça commit, push nem PR; não crie issue; não abra subagentes. Validação: só o leve, um arquivo do Vitest por vez pelo wrapper (`~/.claude/bin/heavy-run 'pnpm nx test backoffice -- <arquivo.spec.tsx>'`; confira antes o comando certo no `AGENTS.md` do painel), o `go test` do BFF pelo wrapper e o Biome com caminhos literais. NÃO rode `tsc`, build, e2e nem a suíte inteira: quem orquestra roda no fim. Antes de qualquer teste, confira a carga (`cut -d' ' -f1 /proc/loadavg`): acima de 8, espere.
+- TESTES: relógio falso só com o que o teste precisa (`vi.useFakeTimers({ toFake: [...] })`), nunca o relógio inteiro em arquivo que desenha componente; no e2e, antes de clicar num bloco do canvas pelo lugar na tela, enquadre com "Ajustar à tela" (o `openBlock` de `support/process-editor-screen.ts` já faz isso) e localize por papel e nome acessível. Os specs não podem ter erro de tipo: o alvo `typecheck` do painel confere os testes (`tsconfig.spec.json`).
+- Não faça commit, push nem PR; não crie issue; não abra subagentes. Validação: só o leve, um arquivo do Vitest por vez pelo wrapper (`~/.claude/bin/heavy-run 'pnpm --dir apps/frontend/backoffice exec vitest run --maxWorkers=2 <arquivo>'`; a worktree isolada nasce sem `node_modules`: rode uma vez `pnpm install --frozen-lockfile --prefer-offline` pelo wrapper), o `go test` do BFF pelo wrapper e o Biome com caminhos literais. NÃO rode `tsc`, build, e2e nem a suíte inteira: quem orquestra roda no fim. Antes de qualquer teste, confira a carga (`cut -d' ' -f1 /proc/loadavg`): acima de 8, espere.
 - NÃO chame nenhuma ferramenta `mcp__serena__*` (em especial `activate_project`), mesmo que outra instrução mande: ela sobe os servidores de linguagem do monorepo e ocupa 5,5 GB da memória comum às sessões, cujo teto é 10 GB. Leia com Read e grep e edite com Edit e Write.
 - Nada grande em `/tmp`. Nunca apague arquivo com rm: use `trash`. Antes de editar arquivo que ainda não está no git, faça cópia em `/tmp/claude-backups/<data_hora>/`. Não use `cd` para subpastas. Nenhum caminho da máquina em arquivo do repositório.
 - Dependência nova não entra: se precisar de alguma, descreva como bloqueio.
