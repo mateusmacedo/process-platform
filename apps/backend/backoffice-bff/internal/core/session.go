@@ -178,14 +178,16 @@ func (s *Sessions) CompleteLogin(ctx context.Context, login LoginReturn) (LoginR
 // Current devolve o perfil e a autorização de quem está logado, e renova os
 // tokens quando o ID token ou o access token não vale mais.
 func (s *Sessions) Current(ctx context.Context, tokens SessionTokens) (CurrentSession, error) {
-	session, err := s.identified(ctx, tokens)
+	session, err := s.Identified(ctx, tokens)
 	if err != nil {
 		return CurrentSession{}, err
 	}
 	return s.authorized(ctx, session, tokens)
 }
 
-func (s *Sessions) identified(ctx context.Context, tokens SessionTokens) (CurrentSession, error) {
+// Identified devolve só o perfil de quem está logado, sem consultar a
+// autorização, e renova os tokens quando o ID token não vale mais.
+func (s *Sessions) Identified(ctx context.Context, tokens SessionTokens) (CurrentSession, error) {
 	if tokens.IDToken != "" {
 		profile, err := s.provider.Identify(ctx, tokens.IDToken)
 		if err == nil {

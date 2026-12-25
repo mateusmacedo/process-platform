@@ -14,6 +14,7 @@ BFF (backend for frontend) do painel, em Go, na Lambda (runtime `provided.al2023
 | `/access/*`                                | Tradução para o [`access`](../access/README.md), com o `Bearer` de quem está logado (seção abaixo).                                                                                                                                                                                                                                                                                                                                             |
 | `/panel-api/v1/workspaces/{workspaceId}/*` | Tradução para o [`board`](../board/README.md) (quadros, colunas, cartões, anexos, vínculos, início manual, delegação e automações), para o [`process`](../process/README.md) (definições de processo, rascunho, validação, simulação, comparação, versões, catálogo de atividades e conexões), para o [`run`](../run/README.md) (execuções) e para o [`task`](../task/README.md) (tarefas), com o `Bearer` de quem está logado (seções abaixo). |
 | `GET /panel-api/v1/realtime/stream`        | Canal de tempo real do painel, por Server-Sent Events, com os recursos da tela na consulta ([ADR 0045](../../../docs/adr/0045-tempo-real-do-painel-por-sse-no-bff.md); seção abaixo).                                                                                                                                                                                                                                                           |
+| `POST /panel-api/v1/client-events`         | Relato do erro que só o navegador vê: tela que quebrou, erro de script e pedido sem resposta (seção abaixo).                                                                                                                                                                                                                                                                                                                                    |
 
 ### Tradução para o access
 
@@ -109,6 +110,17 @@ A proteção contra requisição forjada por outro site (CSRF) é a `http.CrossO
 `user.personId`, `platformAdmin` e `workspaces` (cada um com `id`, `name` e `permissions`) vêm do [`access`](../access/README.md), numa única chamada a `GET /me` com o access token da pessoa: ela traz o ID interno da pessoa no `access`, o mesmo que os serviços de domínio gravam como autor, diz se a pessoa administra a plataforma e traz os workspaces que ela pode usar, com as permissões de cada um (todos, por nome, para quem administra a plataforma). O BFF só repassa a resposta: quem decide a lista e a permissão é a API (rule `services-bff`). Se a chamada falhar ou o `access` não responder no prazo, a resposta é `502` com `authorization_unavailable`, e a falha vai para o log (`authorization_lookup_failed`). A sessão continua válida: os cookies ficam, e os renovados são gravados. O BFF não responde uma sessão sem permissões nesse caso, porque o painel a leria como a de quem não participa de nenhum workspace.
 
 O painel alcança essas rotas pela **própria origem** (rewrite no ambiente local, roteamento por caminho na borda): os cookies são de primeira parte, e não há CORS.
+
+### Erros vistos só pelo navegador
+
+`POST /panel-api/v1/client-events` recebe do painel o que nenhum serviço registra. O contrato é o [`openapi.yaml`](./openapi/openapi.yaml) do BFF, e a resposta aceita é `204`.
+
+- **Tipos** (`kind`): `screen_error` (a tela quebrou), `script_error` (erro de script fora da tela) e `request_failed` (o pedido ficou sem resposta, por rede ou por prazo).
+- **Corpo**: até 10 eventos e 4 KiB. Cada campo tem um formato fechado, e o campo desconhecido recusa o relato inteiro com `400` e `invalid_input`; acima do tamanho, `413` com `payload_too_large`. Mensagem, pilha, endereço completo e id não têm campo: a rota vem pelo modelo, com `{id}`.
+- **Sessão**: sem ela, `401` com `unauthenticated`. A pessoa sai do ID token, sem consulta ao `access`.
+- **Teto**: 40 linhas por pessoa a cada 10 minutos, na memória do processo. O que passa dele não vira linha de log, mas conta na medida.
+- **Log**: `client_event` em `WARN`, sem dizer quem é a pessoa: `kind`, `route`, `appVersion`, `workspaceId` quando há um, e os campos do tipo (`errorName`, `digest`, `apiRoute`, `method`, `reason`, `durationMs`).
+- **Métricas**: `ClientEvents` e `ClientEventsUnwritten` (os que passaram do teto), por `Kind`, no gráfico "Erros vistos só pelo navegador" do dashboard **Tempo real e BFF**.
 
 ### Canal de tempo real
 

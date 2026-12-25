@@ -55,7 +55,9 @@ func newLogger(w io.Writer, levelName string) *slog.Logger {
 // requisição e execução agendada), a partida do servidor, o erro e o fim do
 // canal de tempo real (o motivo, os eventos enviados e o dono do registro de
 // mudanças). O `code` é o do corpo de erro com que o pedido foi respondido. Com o
-// tracing ligado, entram os ids do trace e do span.
+// tracing ligado, entram os ids do trace e do span. O `kind`, a `apiRoute`, o
+// `errorName`, o `digest` e a `appVersion` são do relato de erro do navegador, cujos
+// formatos o BFF confere antes de escrever.
 var safeKeys = map[string]bool{
 	"code":         true,
 	"reason":       true,
@@ -82,6 +84,11 @@ var safeKeys = map[string]bool{
 	"logLevel":     true,
 	"error":        true,
 	"stack":        true,
+	"kind":         true,
+	"apiRoute":     true,
+	"errorName":    true,
+	"digest":       true,
+	"appVersion":   true,
 }
 
 const redacted = "[redacted]"

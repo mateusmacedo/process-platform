@@ -137,6 +137,7 @@ func buildRouter(
 		taskRelay(sessions, sessionCookies, relay.NewClient(settings.taskBaseURL, taskHTTP, taskMaxReplyBytes)),
 		integrationRelay(sessions, sessionCookies, relay.NewClient(settings.integrationBaseURL, integrationHTTP, integrationMaxReplyBytes)),
 		realtimeChannel(sessions, sessionCookies, changeLogs(settings, changesHTTP), metrics),
+		clientEventReports(sessions, sessionCookies, metrics),
 	}
 	router := measureRefusals(newRouter(handlers, protection, groups...), metrics)
 	return traces.handler(router), traces.shutdown, nil
