@@ -17,6 +17,7 @@ import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.CommandRequest;
 import dev.processplatform.board.core.domain.model.Revision;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.Bindings;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.Grants;
@@ -66,7 +67,10 @@ public final class RemoveBinding {
         .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
-            .retrying(() -> attempt(command, context), BUSY));
+            .retrying(boards,
+                WriteSubject.ofBoard(command.workspace(), command.board())
+                    .within(context),
+                () -> attempt(command, context), BUSY));
   }
 
   private Uni<BoardBindingVersion> attempt(Command command,

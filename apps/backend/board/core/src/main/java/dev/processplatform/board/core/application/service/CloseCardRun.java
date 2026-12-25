@@ -16,6 +16,7 @@ import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.RunCause;
 import dev.processplatform.board.core.domain.model.RunId;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.CapacityWaits;
 import dev.processplatform.board.core.domain.port.out.Cards;
 import io.smallrye.mutiny.Uni;
@@ -60,7 +61,10 @@ public final class CloseCardRun {
     Objects.requireNonNull(command, "command");
     CommandContext context = command.delivery()
         .context(POLICY + "#" + command.card().value());
-    return WriteAttempts.retrying(() -> attempt(command, context), BUSY);
+    return WriteAttempts.retrying(cards,
+        WriteSubject.ofCard(command.delivery().workspace(), command.card())
+            .within(context),
+        () -> attempt(command, context), BUSY);
   }
 
   private Uni<Handling> attempt(Command command, CommandContext context) {

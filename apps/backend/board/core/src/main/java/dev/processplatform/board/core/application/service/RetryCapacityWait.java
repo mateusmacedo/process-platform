@@ -62,7 +62,8 @@ public final class RetryCapacityWait {
         .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> target.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
-            .retrying(() -> attempt(target, context), BUSY));
+            .retrying(cards, target.subject(context),
+                () -> attempt(target, context), BUSY));
   }
 
   private Uni<CardView> attempt(CardTarget target, CommandContext context) {

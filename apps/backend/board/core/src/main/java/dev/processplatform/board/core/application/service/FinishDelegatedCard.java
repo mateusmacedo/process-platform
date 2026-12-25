@@ -17,6 +17,7 @@ import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.TaskAction;
 import dev.processplatform.board.core.domain.model.TaskId;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.Cards;
 import dev.processplatform.board.core.domain.port.out.Columns;
@@ -80,7 +81,10 @@ public final class FinishDelegatedCard {
     }
     CommandContext context = command.delivery()
         .context(POLICY + "#" + command.task().value());
-    return WriteAttempts.retrying(() -> attempt(command, context), BUSY);
+    return WriteAttempts.retrying(cards,
+        WriteSubject.ofTask(command.delivery().workspace(), command.task())
+            .within(context),
+        () -> attempt(command, context), BUSY);
   }
 
   private Uni<Handling> attempt(Command command, CommandContext context) {

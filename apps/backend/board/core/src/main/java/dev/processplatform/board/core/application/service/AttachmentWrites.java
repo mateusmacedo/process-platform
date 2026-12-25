@@ -62,22 +62,24 @@ final class AttachmentWrites {
 
   Uni<Attachment> add(CardTarget target, Attachment attachment, Authorship by,
       CommandContext context) {
-    return WriteAttempts.retrying(() -> readCard(target)
-        .flatMap(read -> WriteAttempts.stale(attachments.add(
-            target.workspace(), read.attach(attachment, by), attachment,
-            context))),
+    return WriteAttempts.retrying(cards, target.subject(context),
+        () -> readCard(target)
+            .flatMap(read -> WriteAttempts.stale(attachments.add(
+                target.workspace(), read.attach(attachment, by), attachment,
+                context))),
         BUSY);
   }
 
   /** Tira o anexo do cartão e emite o anexo que saiu. */
   Uni<Attachment> remove(CardTarget target, AttachmentId id, Authorship by,
       CommandContext context) {
-    return WriteAttempts.retrying(() -> readCard(target)
-        .flatMap(read -> requireAttachment(target, id)
-            .flatMap(found -> WriteAttempts
-                .stale(attachments.remove(target.workspace(),
-                    read.detach(found, by), found, context))
-                .replaceWith(found))),
+    return WriteAttempts.retrying(cards, target.subject(context),
+        () -> readCard(target)
+            .flatMap(read -> requireAttachment(target, id)
+                .flatMap(found -> WriteAttempts
+                    .stale(attachments.remove(target.workspace(),
+                        read.detach(found, by), found, context))
+                    .replaceWith(found))),
         BUSY);
   }
 

@@ -23,6 +23,7 @@ import dev.processplatform.board.core.domain.model.DomainFact;
 import dev.processplatform.board.core.domain.model.RelationChange;
 import dev.processplatform.board.core.domain.model.TaskId;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteDispute;
 import dev.processplatform.board.core.domain.port.out.Cards;
 import io.smallrye.mutiny.Uni;
 
@@ -60,6 +61,7 @@ public class InMemoryCards implements Cards {
   private int trees;
   private final Map<CardId, List<CardId>> staleChildren = new LinkedHashMap<>();
   private final Map<String, CardId> delegations = new LinkedHashMap<>();
+  private final List<WriteDispute> disputes = new ArrayList<>();
 
   public InMemoryCards(InMemoryBoards boards, InMemoryColumns columns,
       InMemoryCardTypes cardTypes, WriteRecorder recorder) {
@@ -71,6 +73,7 @@ public class InMemoryCards implements Cards {
 
   public void clear() {
     stored.clear();
+    disputes.clear();
     staleChildren.clear();
     delegations.clear();
   }
@@ -109,6 +112,16 @@ public class InMemoryCards implements Cards {
   /** Outro pedido que grava logo antes de cada leitura de cartão. */
   public void interfereWithFinds(Runnable change) {
     findInterference = change;
+  }
+
+  /** As disputas de gravação que os comandos contaram, na ordem. */
+  public List<WriteDispute> disputes() {
+    return List.copyOf(disputes);
+  }
+
+  @Override
+  public void disputeEnded(WriteDispute dispute) {
+    disputes.add(dispute);
   }
 
   @Override

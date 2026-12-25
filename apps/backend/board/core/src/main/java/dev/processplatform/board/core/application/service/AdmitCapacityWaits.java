@@ -8,6 +8,7 @@ import dev.processplatform.board.core.domain.model.BoardId;
 import dev.processplatform.board.core.domain.model.CardId;
 import dev.processplatform.board.core.domain.model.ColumnId;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.CapacityWaits;
 import dev.processplatform.board.core.domain.port.out.Cards;
@@ -87,7 +88,8 @@ public final class AdmitCapacityWaits {
     }
     CardId card = command.card().orElseThrow();
     return WriteAttempts
-        .<Opened>retrying(() -> opened(workspace, card), BUSY)
+        .<Opened>retrying(cards, WriteSubject.ofCard(workspace, card),
+            () -> opened(workspace, card), BUSY)
         .flatMap(opened -> {
           if (opened == null) {
             return ignored("card not found");

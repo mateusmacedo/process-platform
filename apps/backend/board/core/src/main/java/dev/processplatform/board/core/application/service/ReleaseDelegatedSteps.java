@@ -14,6 +14,7 @@ import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.RunCause;
 import dev.processplatform.board.core.domain.model.RunId;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.Cards;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
@@ -69,8 +70,10 @@ public final class ReleaseDelegatedSteps {
   private Uni<Boolean> released(Command command, CardId child) {
     CommandContext context = command.delivery()
         .context(POLICY + "#" + child.value());
-    return WriteAttempts.retrying(() -> attempt(command, child, context),
-        BUSY);
+    return WriteAttempts.retrying(cards,
+        WriteSubject.ofCard(command.delivery().workspace(), child)
+            .within(context),
+        () -> attempt(command, child, context), BUSY);
   }
 
   private Uni<Boolean> attempt(Command command, CardId id,

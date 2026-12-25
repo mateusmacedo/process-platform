@@ -41,6 +41,7 @@ import dev.processplatform.board.core.domain.model.RunTrigger;
 import dev.processplatform.board.core.domain.model.SetFieldLiteral;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
 import dev.processplatform.board.core.domain.model.WorkspaceMember;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.Bindings;
 import dev.processplatform.board.core.domain.port.out.CardFieldsValidator;
 import dev.processplatform.board.core.domain.port.out.CardTypes;
@@ -140,7 +141,8 @@ final class AutomationActions {
     }
     CardId card = effect.eventCard().get().id();
     CommandContext context = effect.request().by(Actor.system());
-    return WriteAttempts.retrying(
+    return WriteAttempts.retrying(cards,
+        WriteSubject.ofCard(effect.workspace(), card).within(context),
         () -> reserveRun(start, effect, card, context), RUN_BUSY);
   }
 
@@ -197,8 +199,10 @@ final class AutomationActions {
       }
       CardMoving.Request request = new CardMoving.Request(effect.workspace(),
           effect.board(), card, target.get(), Optional.empty());
-      return WriteAttempts.retrying(() -> moving.move(request,
-          effect.request().by(Actor.system())), BUSY)
+      CommandContext context = effect.request().by(Actor.system());
+      return WriteAttempts.retrying(cards,
+          WriteSubject.ofCard(effect.workspace(), card.id()).within(context),
+          () -> moving.move(request, context), BUSY)
           .map(view -> Done.applied());
     });
   }

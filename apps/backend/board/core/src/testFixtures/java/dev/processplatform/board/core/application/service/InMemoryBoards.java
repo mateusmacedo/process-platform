@@ -13,6 +13,7 @@ import dev.processplatform.board.core.domain.model.BoardId;
 import dev.processplatform.board.core.domain.model.Change;
 import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteDispute;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import io.smallrye.mutiny.Uni;
 
@@ -27,6 +28,7 @@ public class InMemoryBoards implements Boards {
   private Runnable interference = () -> {
   };
   private int saves;
+  private final List<WriteDispute> disputes = new ArrayList<>();
 
   public InMemoryBoards(WriteRecorder recorder) {
     this.recorder = recorder;
@@ -34,6 +36,7 @@ public class InMemoryBoards implements Boards {
 
   public void clear() {
     stored.clear();
+    disputes.clear();
   }
 
   /** Outro pedido que grava logo antes de cada gravação de quadro. */
@@ -51,6 +54,16 @@ public class InMemoryBoards implements Boards {
 
   public Board get(WorkspaceId workspace, BoardId id) {
     return of(workspace).get(id);
+  }
+
+  /** As disputas de gravação que os comandos contaram, na ordem. */
+  public List<WriteDispute> disputes() {
+    return List.copyOf(disputes);
+  }
+
+  @Override
+  public void disputeEnded(WriteDispute dispute) {
+    disputes.add(dispute);
   }
 
   @Override
