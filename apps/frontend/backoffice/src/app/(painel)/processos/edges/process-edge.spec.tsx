@@ -211,7 +211,10 @@ describe('ProcessEdgeView: conexão com problema', () => {
 describe('ProcessEdgeView: pontas presas na borda', () => {
   const FLOW = 'Conexão de Início para Fim';
 
-  /** Início em (0, 0) e Fim em (400, 100). NOTE: no jsdom todo bloco mede 1 por 1. */
+  /**
+   * Início em (0, 0) e Fim em (400, 100). NOTE: no jsdom todo bloco mede 1 por 1, e o círculo de 40 do evento fica no
+   * centro dele: o do Início vai de -19,5 a 20,5.
+   */
   function flow(data?: LinkData): Graph<GraphNode, LabeledEdge> {
     const edge = link({ source: 'start', target: 'end' });
     return {
@@ -246,8 +249,8 @@ describe('ProcessEdgeView: pontas presas na borda', () => {
       },
     });
 
-    expect(path).toMatch(/^M1 0\.5/);
-    expect(path).toMatch(/L400 100\.5$/);
+    expect(path).toMatch(/^M20\.5 0\.5/);
+    expect(path).toMatch(/L380\.5 100\.5$/);
   });
 
   it('prende uma ponta só e deixa a outra no ponto de ligação', async () => {
@@ -257,8 +260,8 @@ describe('ProcessEdgeView: pontas presas na borda', () => {
       anchors: { source: { side: 'left', at: 0.5 } },
     });
 
-    expect(anchored.path).toMatch(/^M0 0\.5/);
-    expect(plain.path).not.toMatch(/^M0 0\.5/);
+    expect(anchored.path).toMatch(/^M-19\.5 0\.5/);
+    expect(plain.path).not.toMatch(/^M-19\.5 0\.5/);
     expect(anchored.path.split('L').at(-1)).toBe(plain.path.split('L').at(-1));
   });
 
@@ -270,7 +273,7 @@ describe('ProcessEdgeView: pontas presas na borda', () => {
       },
     });
 
-    expect(gripPlace(edge, 'source')).toEqual(['11', '0.5']);
-    expect(gripPlace(edge, 'target')).toEqual(['390', '100.5']);
+    expect(gripPlace(edge, 'source')).toEqual(['30.5', '0.5']);
+    expect(gripPlace(edge, 'target')).toEqual(['370.5', '100.5']);
   });
 });

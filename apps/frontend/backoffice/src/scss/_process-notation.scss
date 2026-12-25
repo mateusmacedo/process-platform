@@ -13,6 +13,28 @@
   line-height: 1;
 }
 
+// O marcador dentro da forma. WHY: posicionado, ele fica por cima do losango, que é desenhado à parte.
+.process-marker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  line-height: 1;
+}
+
+// O subprocesso recolhido é um quadrado pequeno com o sinal de mais dentro.
+.process-marker--collapsed {
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1px solid currentcolor;
+  font-size: 0.75rem;
+}
+
+.process-marker--multi-instance {
+  font-size: 0.75rem;
+}
+
 // Eventos: círculo de traço fino no início, duplo no intermediário e no de borda, grosso no fim.
 .process-symbol--start-event,
 .process-symbol--intermediate-event,
@@ -26,12 +48,13 @@
   border-width: 3px;
 }
 
-// WHY: o segundo traço herda o estilo do primeiro, para o evento que não interrompe ficar tracejado nos dois.
+// WHY: o segundo traço herda o estilo e a cor do primeiro, para o evento que não interrompe ficar tracejado nos dois.
 .process-symbol--intermediate-event::before,
 .process-symbol--boundary-event::before {
   position: absolute;
   inset: 2px;
-  border: 1px solid currentcolor;
+  border: 1px solid;
+  border-color: inherit;
   border-style: inherit;
   border-radius: inherit;
   content: '';
@@ -60,16 +83,23 @@
   padding-bottom: 0.125rem;
 }
 
-.process-symbol--marker-multi-instance {
-  font-size: 0.75rem;
+// Desvios: o losango, de uma linha fina só. WHY: a linha e o sinal usam a cor de texto do tema, e não a de quem contém o
+// símbolo, porque ficam sobre o preenchimento e sumiriam no botão sob o ponteiro.
+.process-symbol--gateway {
+  color: var(--cui-body-color);
 }
 
-// Desvios: o losango. WHY: o sinal usa a cor de texto do tema, e não a de quem contém o símbolo, porque fica sobre o
-// preenchimento e sumiria no botão sob o ponteiro.
-.process-symbol--gateway {
+// O losango é um quadrado girado, para a borda e os realces dele acompanharem a forma. WHY: 70,7107% é o lado do quadrado
+// cuja diagonal tem a largura do símbolo.
+.process-symbol__diamond {
+  position: absolute;
+  inset: 0;
+  width: 70.7107%;
+  height: 70.7107%;
+  margin: auto;
+  border: 1px solid currentcolor;
   background: var(--cui-secondary-bg);
-  color: var(--cui-body-color);
-  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  transform: rotate(45deg);
 }
 
 // Nota: o colchete da anotação de texto do BPMN, à esquerda.
@@ -90,15 +120,16 @@
   stroke-width: 2;
 }
 
-// WHY: o marcador não herda o traço da linha que o usa, e o sinal recebe a cor pelo grupo da conexão. A seleção vem
-// depois do problema porque o estilo do React Flow, que pinta a linha selecionada, carrega depois deste.
-.react-flow__edge.process-edge--invalid {
-  --process-flow-stroke: var(--cui-danger);
-}
-
+// WHY: o marcador não herda o traço da linha que o usa, e o sinal recebe a cor pelo grupo da conexão, a mesma da linha. O
+// problema vem depois da seleção porque é a cor dele que a linha mostra quando os dois se juntam: o React Flow pinta a
+// selecionada dentro de uma camada (`@layer xyflow`), e o estilo do painel, fora de camada, vale sobre ela.
 .react-flow__edge.selected,
 .react-flow__edge.selectable:focus {
   --process-flow-stroke: var(--xy-edge-stroke-selected);
+}
+
+.react-flow__edge.process-edge--invalid {
+  --process-flow-stroke: var(--cui-danger);
 }
 
 .react-flow__edge.process-run-edge--taken {

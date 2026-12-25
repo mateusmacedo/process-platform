@@ -100,18 +100,58 @@ function markerContent(marker: NotationMarker) {
   return MARKER_SIGN[marker] ?? null;
 }
 
+/**
+ * Os marcadores que o BPMN agrupa no centro da base da atividade. Os demais dizem o tipo dela, no canto superior
+ * esquerdo, e não precisam entrar aqui.
+ */
+const BASE_MARKERS = new Set<NotationMarker>(['multi-instance', 'collapsed']);
+
+/** Em que lugar da atividade o marcador fica: no canto superior esquerdo ou no centro da base. */
+export type MarkerPlace = 'corner' | 'base';
+
+export function markerPlace(marker: NotationMarker): MarkerPlace {
+  return BASE_MARKERS.has(marker) ? 'base' : 'corner';
+}
+
+export interface BlockMarkerProps {
+  readonly marker: NotationMarker;
+}
+
+/** Só o marcador, sem a forma: é o que a atividade do canvas leva dentro dela. Quem o usa o esconde do leitor de tela. */
+export function BlockMarker({ marker }: Readonly<BlockMarkerProps>) {
+  const content = markerContent(marker);
+  if (content === null) {
+    return null;
+  }
+  return (
+    <span className={`process-marker process-marker--${marker}`}>
+      {content}
+    </span>
+  );
+}
+
 export interface BlockSymbolProps {
   readonly notation: BlockNotation;
+  /** A dica ao passar o ponteiro sobre a forma. */
+  readonly title?: string;
 }
 
 /**
- * O símbolo de um bloco na notação inspirada em BPMN: a forma do elemento com o marcador dentro. É decorativo, porque o
- * nome do bloco, ao lado, já diz o que ele é.
+ * O símbolo de um bloco na notação inspirada em BPMN: a forma do elemento com o marcador dentro. É o desenho pequeno da
+ * biblioteca e do seletor e, no canvas, a própria forma dos eventos e dos desvios. É decorativo, porque o nome do bloco,
+ * ao lado, já diz o que ele é.
  */
-export function BlockSymbol({ notation }: Readonly<BlockSymbolProps>) {
+export function BlockSymbol({ notation, title }: Readonly<BlockSymbolProps>) {
   return (
-    <span aria-hidden="true" className={symbolClassName(notation)}>
-      {markerContent(notation.marker)}
+    <span
+      aria-hidden="true"
+      className={symbolClassName(notation)}
+      title={title}
+    >
+      {notation.shape === 'gateway' ? (
+        <span className="process-symbol__diamond" />
+      ) : null}
+      <BlockMarker marker={notation.marker} />
     </span>
   );
 }

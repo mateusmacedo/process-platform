@@ -4,9 +4,11 @@
 @use 'simplebar';
 @use 'theme';
 @use 'custom';
+@use 'process-editor';
 @use 'process-viewer';
 @use 'process-run';
 @use 'process-notation';
+@use 'process-shapes';
 @use 'process-print';
 @use 'board-hierarchy';
 @use 'form-builder';

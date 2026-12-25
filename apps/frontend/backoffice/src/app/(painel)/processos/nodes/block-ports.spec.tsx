@@ -1,10 +1,11 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 
 import type { PortNode } from '../model/ports';
-import { decisionBranches } from '../model/test-graph';
+import { decisionBranches, link } from '../model/test-graph';
+import type { ProcessEdge } from '../process-graph';
 import { mockReactFlow } from '../react-flow-test-setup';
-import { BlockPorts } from './block-node';
+import { BlockPorts } from './block-ports';
 
 const updateNodeInternals = vi.fn();
 
@@ -19,9 +20,15 @@ function decisionWith(branches: PortNode['data']['branches']): PortNode {
   return { type: 'decision', data: { label: 'Aprovado?', branches } };
 }
 
-function ports(node: PortNode) {
+interface PortsParams {
+  readonly node: PortNode;
+  /** As conexões que o canvas tem. */
+  readonly edges?: ProcessEdge[];
+}
+
+function ports({ node, edges = [] }: PortsParams) {
   return (
-    <ReactFlowProvider>
+    <ReactFlowProvider initialEdges={edges}>
       <BlockPorts id="high" node={node} />
     </ReactFlowProvider>
   );
@@ -31,16 +38,70 @@ describe('BlockPorts: aviso ao React Flow', () => {
   beforeEach(() => updateNodeInternals.mockClear());
 
   it('não avisa na montagem, para o enquadramento inicial contar com todos os blocos', () => {
-    render(ports(decisionWith(decisionBranches)));
+    render(ports({ node: decisionWith(decisionBranches) }));
 
     expect(updateNodeInternals).not.toHaveBeenCalled();
   });
 
   it('avisa uma vez quando uma saída entra ou sai', () => {
-    const { rerender } = render(ports(decisionWith(decisionBranches)));
+    const { rerender } = render(
+      ports({ node: decisionWith(decisionBranches) }),
+    );
 
-    rerender(ports(decisionWith(decisionBranches.slice(0, 1))));
+    rerender(ports({ node: decisionWith(decisionBranches.slice(0, 1)) }));
 
     expect(updateNodeInternals).toHaveBeenCalledExactlyOnceWith('high');
+  });
+});
+
+describe('BlockPorts: saídas com nome', () => {
+  it('põe cada saída no lugar dela da borda, sem mudar o id do ponto', () => {
+    render(ports({ node: decisionWith(decisionBranches) }));
+
+    const yes = screen.getByLabelText('Ramo Sim de Aprovado?');
+    const no = screen.getByLabelText('Ramo Não de Aprovado?');
+
+    expect([yes.dataset.handleid, no.dataset.handleid]).toEqual(['yes', 'no']);
+    expect([yes.style.left, yes.style.top]).toEqual(['25%', '75%']);
+    expect([no.style.left, no.style.top]).toEqual(['75%', '75%']);
+  });
+
+  it('mostra ao lado do ponto o nome da saída sem conexão, à esquerda ou à direita conforme o lado', () => {
+    render(ports({ node: decisionWith(decisionBranches) }));
+
+    expect(screen.getByText('Sim').className).toContain(
+      'process-port-name--left',
+    );
+    expect(screen.getByText('Não').className).toContain(
+      'process-port-name--right',
+    );
+  });
+
+  it('deixa o nome com a conexão quando algo já sai pela saída', () => {
+    const taken = link({
+      source: 'high',
+      target: 'quote',
+      sourceHandle: 'yes',
+    });
+
+    render(ports({ node: decisionWith(decisionBranches), edges: [taken] }));
+
+    expect(screen.queryByText('Sim')).toBeNull();
+    expect(screen.getByText('Não')).toBeTruthy();
+    expect(screen.getByLabelText('Ramo Sim de Aprovado?')).toBeTruthy();
+  });
+
+  it('não escreve nome na saída normal da tarefa humana com prazo', () => {
+    const { container } = render(
+      ports({
+        node: {
+          type: 'human-task',
+          data: { label: 'Conferir', dueIn: { amount: 2, unit: 'days' } },
+        },
+      }),
+    );
+
+    const names = [...container.querySelectorAll('.process-port-name')];
+    expect(names.map((name) => name.textContent)).toEqual(['Prazo expirado']);
   });
 });

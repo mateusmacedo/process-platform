@@ -326,6 +326,14 @@ describe('nomes para o leitor de tela', () => {
     });
   });
 
+  it('deixa o ponteiro passar pela caixa do evento e do desvio, e não pela atividade', () => {
+    const [decisionNode, taskNode, endNode] = displayNodes(graph.nodes);
+
+    expect(decisionNode?.style).toEqual({ pointerEvents: 'none' });
+    expect(endNode?.style).toEqual({ pointerEvents: 'none' });
+    expect(taskNode?.style).toBeUndefined();
+  });
+
   it('diz o problema no nome da conexão que quebra uma regra', () => {
     const [branchEdge, plainEdge] = displayEdges({
       graph,

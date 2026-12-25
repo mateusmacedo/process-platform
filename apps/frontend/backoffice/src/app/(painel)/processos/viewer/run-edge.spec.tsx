@@ -192,7 +192,10 @@ describe('RunEdgeView: conexões do bloco selecionado', () => {
 });
 
 describe('RunEdgeView: pontas presas na borda', () => {
-  /** Início em (0, 0) e Fim em (400, 100). NOTE: no jsdom todo bloco mede 1 por 1. */
+  /**
+   * Início em (0, 0) e Fim em (400, 100). NOTE: no jsdom todo bloco mede 1 por 1, e o círculo de 40 do evento fica no
+   * centro dele: o do Início vai de -19,5 a 20,5.
+   */
   function anchoredVersion(): string {
     const end = block({ id: 'end', type: 'end', data: { label: 'Fim' } });
     const anchors = {
@@ -220,7 +223,7 @@ describe('RunEdgeView: pontas presas na borda', () => {
     const edge = await findEdge('Conexão de Início para Fim');
     const line = edge.querySelector('.react-flow__edge-path');
 
-    expect(line?.getAttribute('d')).toMatch(/^M1 0\.5/);
-    expect(line?.getAttribute('d')).toMatch(/L400 100\.5$/);
+    expect(line?.getAttribute('d')).toMatch(/^M20\.5 0\.5/);
+    expect(line?.getAttribute('d')).toMatch(/L380\.5 100\.5$/);
   });
 });

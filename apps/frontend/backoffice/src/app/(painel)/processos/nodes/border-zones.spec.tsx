@@ -106,6 +106,16 @@ describe('BorderZones', () => {
     }
   });
 
+  it('acompanha a figura de cada bloco: faixa no retângulo, metade no círculo e a forma inteira no losango', () => {
+    const timer: PortNode = { type: 'timer', data: { label: 'Esperar' } };
+    const bottomOfTopZone = (node: PortNode) =>
+      renderZones({ node, drag: ARRIVING })[0]?.style.bottom;
+
+    expect(bottomOfTopZone(TASK)).toBe('auto');
+    expect(bottomOfTopZone(timer)).toBe('50%');
+    expect(bottomOfTopZone(DECISION)).toBe('-12px');
+  });
+
   it('não aceita a chegada no bloco de onde o arraste parte', () => {
     const drag: Drag = { from: BLOCK_ID, handle: 'source' };
 

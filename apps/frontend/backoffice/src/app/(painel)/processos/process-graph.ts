@@ -24,6 +24,7 @@ import {
   TRANSITION_TEXT,
   type TransitionMeaning,
 } from './model/ports';
+import { figureOf } from './model/shape-geometry';
 
 export type ProcessNode = Node<BlockData, BlockKind>;
 export type ProcessEdge = Edge<LinkData>;
@@ -227,15 +228,23 @@ function anchoredPosition({
 }
 
 /**
+ * A caixa invisível do evento e do desvio, que deixa passar o ponteiro. WHY: o React Flow liga o ponteiro na caixa de
+ * todo bloco, por estilo direto no elemento; sem isto, o vazio em volta da forma tiraria o clique do que está atrás dele.
+ */
+const SEE_THROUGH_BOX: ProcessNode['style'] = { pointerEvents: 'none' };
+
+/**
  * Blocos como aparecem no canvas: com o tipo e o nome em PT-BR para o leitor de tela, a etapa dona no nome da exceção,
- * a exceção na borda inferior real da etapa e o destaque de quem está ligado ao bloco selecionado.
+ * a exceção na borda inferior real da etapa e o destaque de quem está ligado ao bloco selecionado. No evento e no
+ * desvio, só a forma e o nome recebem o ponteiro.
  */
 export function displayNodes(nodes: readonly ProcessNode[]): ProcessNode[] {
   const links = exceptionLinks(nodes);
   const linked = linkedIds(nodes);
   const byId = new Map(nodes.map((node) => [node.id, node]));
   return nodes.map((node) => {
-    const kindLabel = specOf(kindOf(node)).label;
+    const kind = kindOf(node);
+    const kindLabel = specOf(kind).label;
     const name = blockName(node);
     const named = name === kindLabel ? name : `${kindLabel}: ${name}`;
     const link = links.get(node.id);
@@ -245,6 +254,7 @@ export function displayNodes(nodes: readonly ProcessNode[]): ProcessNode[] {
       position: anchoredPosition({ node, byId }),
       ariaLabel,
       className: linked.has(node.id) ? LINKED_CLASS : undefined,
+      style: figureOf(kind) === 'rectangle' ? undefined : SEE_THROUGH_BOX,
       domAttributes: { 'aria-roledescription': 'bloco' },
     };
   });

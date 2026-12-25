@@ -11,7 +11,6 @@ import {
   droppedAnchor,
   nearestAnchor,
   outlineOf,
-  PILL_OUTLINE,
 } from './anchor-point';
 
 /** Um cartão de 200 por 80 com o canto de cima à esquerda em (100, 50). */
@@ -46,11 +45,11 @@ describe('outlineOf', () => {
   it.each<[BlockKind, BlockOutline]>([
     ['task', CARD_OUTLINE],
     ['subprocess', CARD_OUTLINE],
-    ['decision', CARD_OUTLINE],
-    ['parallel-join', CARD_OUTLINE],
-    ['start', PILL_OUTLINE],
-    ['timer', PILL_OUTLINE],
-    ['end', PILL_OUTLINE],
+    ['decision', DIAMOND_OUTLINE],
+    ['parallel-join', DIAMOND_OUTLINE],
+    ['start', CIRCLE_OUTLINE],
+    ['timer', CIRCLE_OUTLINE],
+    ['end', CIRCLE_OUTLINE],
     ['exception', CIRCLE_OUTLINE],
   ])('dá a %s o contorno com que o canvas o desenha', (kind, outline) => {
     expect(outlineOf(kind)).toBe(outline);
@@ -85,18 +84,19 @@ describe('anchorPoint no cartão', () => {
   });
 });
 
-describe('anchorPoint na pílula dos eventos', () => {
+describe('anchorPoint no canto maior que a metade do lado', () => {
   it('limita o raio à metade da altura, como o navegador', () => {
     const low: BlockBox = { x: 0, y: 0, width: 180, height: 40 };
+    const rounded: BlockOutline = { shape: 'rectangle', radius: 32 };
 
     expectPlace({
       box: low,
-      outline: PILL_OUTLINE,
+      outline: rounded,
       spot: { side: 'left', at: 0.5, x: 0, y: 20 },
     });
     expectPlace({
       box: low,
-      outline: PILL_OUTLINE,
+      outline: rounded,
       spot: { side: 'top', at: 0, x: 0, y: 20 },
     });
   });

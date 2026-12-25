@@ -5,64 +5,17 @@ import {
   type InternalNode,
   useConnection,
 } from '@xyflow/react';
-import type { CSSProperties } from 'react';
 
-import { BORDER_REACH } from '../edges/anchor-point';
 import { SIDE_POSITION } from '../edges/anchored-ends';
 import { useReconnectingEdge } from '../edges/reconnecting-edge-context';
+import { kindOf } from '../model/block-specs';
 import { INPUT_HANDLE } from '../model/blocks';
 import { sourceHandleOf } from '../model/connections';
-import { ANCHOR_SIDES, type AnchorSide } from '../model/edge-anchors';
+import { ANCHOR_SIDES } from '../model/edge-anchors';
 import { inputLimit, outputHandles, type PortNode } from '../model/ports';
+import { figureOf } from '../model/shape-geometry';
 import type { ProcessEdge } from '../process-graph';
-
-/** A faixa é um ponto de ligação sem desenho: tira a forma e o lugar que o React Flow dá a ele. */
-const INVISIBLE_ZONE: CSSProperties = {
-  width: 'auto',
-  height: 'auto',
-  border: 0,
-  borderRadius: 0,
-  background: 'transparent',
-  transform: 'none',
-};
-
-const OUTSIDE = -BORDER_REACH;
-const THICKNESS = 2 * BORDER_REACH;
-
-const ZONE_STYLE: Readonly<Record<AnchorSide, CSSProperties>> = {
-  top: {
-    ...INVISIBLE_ZONE,
-    top: OUTSIDE,
-    right: OUTSIDE,
-    bottom: 'auto',
-    left: OUTSIDE,
-    height: THICKNESS,
-  },
-  right: {
-    ...INVISIBLE_ZONE,
-    top: OUTSIDE,
-    right: OUTSIDE,
-    bottom: OUTSIDE,
-    left: 'auto',
-    width: THICKNESS,
-  },
-  bottom: {
-    ...INVISIBLE_ZONE,
-    top: 'auto',
-    right: OUTSIDE,
-    bottom: OUTSIDE,
-    left: OUTSIDE,
-    height: THICKNESS,
-  },
-  left: {
-    ...INVISIBLE_ZONE,
-    top: OUTSIDE,
-    right: 'auto',
-    bottom: OUTSIDE,
-    left: OUTSIDE,
-    width: THICKNESS,
-  },
-};
+import { ZONE_STYLES } from './zone-styles';
 
 interface LooseEndParams {
   readonly connection: ConnectionState<InternalNode>;
@@ -107,7 +60,7 @@ function zoneHandle(params: ZoneHandleParams): string | undefined {
 }
 
 /**
- * A borda inteira do bloco como lugar de soltar a ponta de uma conexão, só enquanto alguém arrasta uma. Quem solta liga
+ * A borda inteira da forma como lugar de soltar a ponta de uma conexão, só enquanto alguém arrasta uma. Quem solta liga
  * no ponto de ligação que ela representa, e o canvas guarda o lugar escolhido.
  *
  * WHY: as faixas somem fora do arraste para não tirar da borda o clique que seleciona e move o bloco, e o leitor de tela
@@ -125,6 +78,7 @@ export function BorderZones({ id, node }: Readonly<BorderZonesProps>) {
   if (handle === undefined) {
     return null;
   }
+  const styles = ZONE_STYLES[figureOf(kindOf(node))];
   return ANCHOR_SIDES.map((side) => (
     <Handle
       key={side}
@@ -132,7 +86,7 @@ export function BorderZones({ id, node }: Readonly<BorderZonesProps>) {
       position={SIDE_POSITION[side]}
       id={handle}
       isConnectableStart={false}
-      style={ZONE_STYLE[side]}
+      style={styles[side]}
       aria-hidden="true"
       data-border-side={side}
     />

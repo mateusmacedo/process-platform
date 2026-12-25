@@ -1,16 +1,14 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { type Node, ReactFlow } from '@xyflow/react';
 
 import { type LaneResize, LanesLayer } from './lanes-layer';
 import { LANE_WIDTH, type Lane } from './model/document';
 import { mockReactFlow } from './react-flow-test-setup';
+import { pageStylesheet, styleRule } from './stylesheet-test-kit';
 
 mockReactFlow();
 
-const STYLESHEET = join(import.meta.dirname, '../../../scss/_custom.scss');
+const SHEET = '_process-editor.scss';
 
 const twoLanes: readonly Lane[] = [
   { id: 'sales', name: 'Vendas', width: LANE_WIDTH },
@@ -65,25 +63,15 @@ function verticalBox(element: HTMLElement): Box {
   };
 }
 
-/** A regra sem aninhamento que a folha de estilo do painel tem para o seletor. */
-function styleRule(selector: string): string {
-  const source = readFileSync(STYLESHEET, 'utf8');
-  const start = source.indexOf(`\n${selector} {`);
-  if (start < 0) {
-    throw new Error(`A folha de estilo não tem regra para ${selector}.`);
-  }
-  return source.slice(start, source.indexOf('\n}', start) + 2);
-}
-
 /** As regras da raia na página, com a cor de borda que o tema do CoreUI daria. */
 function laneStylesheet(): HTMLStyleElement {
-  const stylesheet = document.createElement('style');
-  stylesheet.textContent = [
-    ':root { --cui-border-color: #ccc; }',
-    styleRule('.process-lane'),
-    styleRule('.process-lane__name'),
-  ].join('\n');
-  return stylesheet;
+  return pageStylesheet({
+    theme: { '--cui-border-color': '#ccc' },
+    rules: [
+      styleRule({ sheet: SHEET, selector: '.process-lane' }),
+      styleRule({ sheet: SHEET, selector: '.process-lane__name' }),
+    ],
+  });
 }
 
 describe('LanesLayer', () => {
