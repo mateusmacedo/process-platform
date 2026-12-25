@@ -1403,6 +1403,43 @@ Origem: [retorno-179-requisitos.md](./13-levantamento/retornos/retorno-179-requi
   - **Validado depois, pela trava, um por vez** (23:00 a 23:03): formatação, `sync:check`, `lint` e `typecheck` dos afetados, compilação Java de todos os projetos e os specs do painel do diagrama da execução (14 arquivos, 140 testes); as três checagens de texto.
 - **Fonte**: mensagem do mantenedor de 22:58; mensagens trocadas com a sessão friday entre 22:59 e 23:02; `tmp/bpmn-13/logs/rebase-3.log` e `fecha3-resumo.log` da worktree.
 
+#### Retomada (24/12 23:15): o estado "Failed" da atividade fecha na fatia B8 da parte 2, e a issue do defeito dos sinais recusados
+
+- **Revisão do item 2 da entrada de 22:30**, que mandava fazer num PR curto o estado "Failed" (requisito 07:07-216) e o teste de 11:11-009.
+- **Fato novo, lido no desenho da parte 2**: a fatia B8 (#196, "Fecho com o subprocesso de evento: Completing, Failing, Terminating e término aninhado") é a que cria os estados da atividade no interpretador, na projeção e nas telas, nessa ordem. "Failed" é o estado seguinte a "Failing". Hoje a projeção só conhece três estados da etapa (`active`, `waiting` e `done`).
+- **Opções**: criar o estado "Failed" sozinho agora, num PR curto; fechá-lo na B8, junto dos outros estados da atividade.
+- **Escolhida**: fechar na B8. **Por quê**: um estado "Failed" sem o "Failing" e sem o modelo de estados que a B8 desenha seria meia máquina de estados, refeita quando a B8 chegar; o requisito continua na entrega, em "parcial" na lista, com a fatia em que fecha. A B8 e a parte 11, de que ela depende, são desta sessão.
+- **O que continua no PR curto, logo depois do merge do #229**: o teste de 11:11-009 (a documentação e as extensões de uma definição de evento) e a correção da issue [#235](https://github.com/mateusmacedo/process-platform/issues/235), aberta às 23:07 para o achado registrado na entrada de 20:55: os `catch` de `tellMotherPaused` e de `signalChildren` não casam com a recusa do sinal como o SDK do Temporal 1.42.0 a entrega. A issue é de defeito, na milestone da entrega em andamento, sem issue mãe, como manda a rule `github-tracking` para o trabalho transversal.
+- **A pergunta ao mantenedor continua aberta** (em qual issue cada requisito que depende de outra fatia é cobrado) e passa a incluir o 07:07-216, com a B8 como destino recomendado. Enquanto ele não responde, as issues #179, #180 e #181 ficam abertas, com o que falta escrito nelas.
+- **Fonte**: `plans/backend/13-partes/02-eventos-de-borda.md`, fatia B8; `plans/backend/13-requisitos/mensagens-sinais-erros.md`, linha do 07:07-216; `node tools/ai/github/issue-create.mjs` (ensaio e criação às 23:07).
+
+#### Retomada (24/12 23:32): o PR #229 entrou na `main`, e o que foi feito em seguida
+
+- **Quinta rodada da esteira** (23:28): os 12 checks verdes no último commit (`dda00d851`), com a branch em dia com a `main`; no SonarCloud, nenhum achado aberto, quality gate `OK`, as três notas em A no código novo, cobertura de 96,3%, duplicação de 0,1% e nenhum hotspot a revisar.
+- **Merge** (23:28, com a friday avisada antes e depois): `gh pr ready 229` e `gh pr merge 229 --rebase`; a `origin/main` ficou em `1504c5ede`, com os 92 commits do pacote.
+- **Issues**: o `Closes` fechou as quatro. As fatias #179, #180 e #181 foram reabertas na hora, cada uma com um comentário que separa o que está provado do que falta (decisão da entrada de 22:30), e voltaram a `In Progress` no Project. A #226 ficou fechada, com a prova de cada critério no comentário e a data de término no Project.
+- **Issue nova**: [#235](https://github.com/mateusmacedo/process-platform/issues/235), o defeito dos sinais recusados no workflow do `run` (entrada de 23:15), em `In Progress`, com a data de início.
+- **Worktree**: a `GH-179` foi para a lixeira (sem alteração local, e com todos os commits da branch na `main`: `git cherry -v origin/main` sem linha `+`), o registro saiu com `git worktree prune`, e a branch local `feat/GH-179-bpmn-errors` foi apagada (estava em `dda00d851`). A pasta de trabalho fora do git (`tmp/bpmn-13/`) foi levada antes para a worktree nova, `.claude/worktrees/GH-235`, criada da `main` na branch `fix/GH-235-refused-signal-to-closed-run`.
+- **Agente**: `defeito-235` (modelo Opus, esforço `xhigh`), aberto às 23:32, o único desta sessão, para a correção da #235 e o teste do requisito 11:11-009. Pedido em [defeito-235.md](./13-levantamento/pedidos/defeito-235.md), gravado antes de ele abrir. Ao escrever o pedido, uma dúvida sobre a correção que entrou no #229: `ExchangedEvents.isSignalRefusal` aceita qualquer causa de falha do sinal externo, e pode haver causa que não signifique "o outro workflow já encerrou" (limite de sinais, por exemplo); o agente confere os valores do enum no jar do SDK e, se houver, a conferência passa a aceitar só a causa de workflow não encontrado.
+- **Fonte**: `gh pr checks 229`, `gh pr view 229` e a API pública do SonarCloud às 23:28; `git fetch` e `git cherry` às 23:29; mensagens trocadas com a friday às 23:28 e 23:30.
+
+#### Retomada (24/12 23:46): decisões do agente `defeito-235` (issue #235 e o teste do requisito 11:11-009)
+
+Origem: [retorno-235-defeito.md](./13-levantamento/retornos/retorno-235-defeito.md), FINAL às 23:42. Nada foi compilado nem testado pelo agente.
+
+- **O enum da causa da falha do sinal externo**, lido com `javap` no jar do cliente do Temporal 1.42.0 (`SignalExternalWorkflowExecutionFailedCause`): `UNSPECIFIED`, `EXTERNAL_WORKFLOW_EXECUTION_NOT_FOUND`, `NAMESPACE_NOT_FOUND`, `SIGNAL_COUNT_LIMIT_EXCEEDED` e `UNRECOGNIZED`. O tipo da falha de aplicação é o nome da causa, e o stub da filha e o externo mandam o sinal pelo mesmo caminho do SDK.
+- **Decisões dele**:
+  1. **Quais causas contam como "já encerrou"**. Opções: manter o prefixo, que aceitava todas; só a de workflow não encontrado. Escolhida: só a de não encontrado. Por quê: limite de sinais e namespace não encontrado não significam que o destino encerrou. **Efeito**: vale também para o aviso das escalações, que entrou no PR #229 com o prefixo: se a mãe estourar o limite de sinais, a filha passa a falhar, em vez de registrar "Mãe já encerrada", o que não seria verdade.
+  2. **Onde fica a conferência**. Opções: um predicado, com `catch` e relançamento nos três lugares; um envio único que devolve se houve quem recebesse; levar os dois avisos para o `ExchangedEvents`. Escolhida: o envio único (`ExchangedEvents.delivered`). Por quê: o relançamento fica num lugar só e se prova por teste de unidade.
+  3. **Texto fixo ou o enum**. Escolhida: o nome da constante do enum, que é o que o SDK faz e o compilador confere.
+  4. **Pausa ou retomada no teste da mãe**. Escolhida: a retomada, com duas filhas, porque a mãe grava o estado antes de mandar a retomada, e segurar essa gravação põe o fim da filha entre o pedido e o sinal, sem corrida.
+  5. **Teste do requisito em arquivo próprio** (`GraphDocumentEventDefinitionTest`), e não no `GraphDocumentDeclarationTest`, porque o requisito vale para erro, escalação e sinal, e outras linhas da lista citam linhas daquele arquivo.
+- **Correções ao que a issue #235 e o pedido diziam**: o cancelamento não passa por `signalChildren` (vai pelo escopo da filha), então só a pausa e a retomada têm teste; e outra falha de aplicação no envio do sinal encerra a execução como falha, e não só a tarefa do workflow (já era assim). O texto da issue é ajustado.
+- **Requisito 11:11-009**: o teste não mostrou falta no código; a linha foi para os atendidos, e a lista da parte 1 ficou com 103 ausentes, 57 parciais e 39 atendidos.
+- **Histórico gravado**: pela leitura dele, não muda; a prova são os testes de replay.
+- **Para quem orquestra**: citações de linha do `InterpreterWorkflow.java` que a mudança deslocou, na lista de requisitos e no guia de observabilidade, e outras do guia que já estavam fora do lugar desde a extração do `ExchangedEvents`.
+- **Não conferido por ele**: compilação, formatação, testes, replay, cobertura e Sonar; o comportamento no servidor real do Temporal (leu o SDK e o servidor de teste).
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
