@@ -1,5 +1,9 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
+import java.util.Map;
+
+import dev.processplatform.outbox.LogContext;
+
 /**
  * A resolução aceita pelo update que o workflow recusou na hora de aplicar,
  * porque outro passo, que veio antes dela, mudou a etapa
@@ -9,5 +13,14 @@ package dev.processplatform.run.worker.adapters.in.engine;
  */
 public record ResolutionRejection(String workspaceId, String runId,
     String incidentId, String reason, String message, String cause,
-    String correlationId) {
+    String correlationId)
+    implements
+      CorrelatedInput {
+
+  @Override
+  public Map<String, String> logFields() {
+    Map<String, String> fields = CorrelatedInput.super.logFields();
+    fields.put(LogContext.INCIDENT_ID, incidentId);
+    return fields;
+  }
 }

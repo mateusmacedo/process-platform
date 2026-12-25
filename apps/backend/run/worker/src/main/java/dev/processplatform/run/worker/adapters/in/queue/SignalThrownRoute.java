@@ -42,7 +42,7 @@ public class SignalThrownRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     String runId = body.text("runId");
     String signalName = body.text("signalName");
@@ -52,7 +52,7 @@ public class SignalThrownRoute implements InboxRoute {
             Optional.of(new RunId(runId)), signalName, body.values("values"),
             message.eventId()))
         .invoke(reach -> register(message, runId, signalName, reach))
-        .replaceWithVoid();
+        .replaceWith(OWN_LINE);
   }
 
   private void register(InboxMessage message, String runId,

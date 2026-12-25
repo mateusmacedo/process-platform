@@ -6,7 +6,9 @@ package dev.processplatform.run.worker.adapters.in.engine;
  * com a causa e o motivo). A chave é a causa dos fatos que a mudança gera.
  */
 public record EngineResult(String workspaceId, String runId, String state,
-    String closingCause, String reason, String key, String correlationId) {
+    String closingCause, String reason, String key, String correlationId)
+    implements
+      CorrelatedInput {
 
   public static final String PAUSED = "paused";
   public static final String RUNNING = "running";

@@ -42,7 +42,7 @@ public class MessagePublicationRequestedRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     if (!message.workspaceId().equals(body.text("workspaceId"))) {
       throw new MalformedMessage("workspace do corpo diferente do envelope");
@@ -58,6 +58,6 @@ public class MessagePublicationRequestedRoute implements InboxRoute {
         .invoke(outcome -> report.register(message,
             new MessageReport.Entry(MessageReport.Origin.INTEGRATION,
                 integrationId, messageId, messageName, outcome)))
-        .replaceWithVoid();
+        .replaceWith(OWN_LINE);
   }
 }

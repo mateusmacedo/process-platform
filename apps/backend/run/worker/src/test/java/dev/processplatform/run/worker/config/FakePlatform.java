@@ -16,12 +16,14 @@ import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 
 /**
  * O que o worker chama por HTTP, num servidor só: o segredo, o token, o process
- * e o Collector. Guarda o traceparent recebido em cada caminho.
+ * e o Collector. Guarda o traceparent e o id do pedido recebidos em cada caminho.
  */
 public class FakePlatform implements QuarkusTestResourceLifecycleManager {
 
   /** Com esta chave no mapa, o Collector aceita o envio e nunca responde. */
   static final String HOLD_TRACES = "hold-traces";
+  /** O prefixo da chave dos ids de pedido recebidos num caminho. */
+  static final String REQUEST_ID_OF = "request-id ";
 
   private final Map<String, List<String>> received = new ConcurrentHashMap<>();
   private HttpServer server;
@@ -54,6 +56,9 @@ public class FakePlatform implements QuarkusTestResourceLifecycleManager {
     String parent = exchange.getRequestHeaders().getFirst("traceparent");
     received.computeIfAbsent(path, key -> new CopyOnWriteArrayList<>())
         .add(String.valueOf(parent));
+    String requestId = exchange.getRequestHeaders().getFirst("X-Request-Id");
+    received.computeIfAbsent(REQUEST_ID_OF + path,
+        key -> new CopyOnWriteArrayList<>()).add(String.valueOf(requestId));
     if (path.equals("/v1/traces") && received.containsKey(HOLD_TRACES)) {
       return;
     }

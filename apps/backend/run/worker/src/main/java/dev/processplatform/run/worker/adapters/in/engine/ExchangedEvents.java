@@ -2,19 +2,22 @@ package dev.processplatform.run.worker.adapters.in.engine;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 
+import dev.processplatform.outbox.LogContext;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import io.temporal.api.enums.v1.SignalExternalWorkflowExecutionFailedCause;
 import io.temporal.failure.ApplicationFailure;
 import io.temporal.workflow.Workflow;
 
 /**
- * Os eventos do processo que a execução troca com outras: as escalações que a
- * filha entrega à mãe, os sinais difundidos e as mensagens
- * ({@link MessageExchange}). Entrega as escalações desta execução e registra,
- * com a linha e a medida, o que fica sem quem o receba.
+ * Os eventos do processo que a execução troca com outras e com o {@code board}:
+ * as escalações que a filha entrega à mãe, os sinais difundidos, as mensagens
+ * ({@link MessageExchange}), as respostas de marco e os vencimentos de vaga.
+ * Entrega as escalações desta execução e registra, com a linha e a medida, o
+ * que fica sem quem o receba e o que chega repetido.
  *
  * <p>
  * WHY: as linhas saem pelo logger do workflow, que cala no replay.
@@ -138,9 +141,11 @@ final class ExchangedEvents {
 
   /** NOTE: a linha leva o código da escalação, e não os valores da carga. */
   void discard(ChildEscalation raised, String reason) {
-    log.info("Escalação da filha descartada; nada muda run={} filha={}"
-        + " código={} motivo={} operação={}", runId, raised.childRunId(),
-        raised.escalation().code(), reason, operation);
+    aboutChild(raised.childRunId(),
+        () -> log.info("Escalação da filha descartada; nada muda run={}"
+            + " filha={} código={} motivo={} operação={}", runId,
+            raised.childRunId(), raised.escalation().code(), reason,
+            operation));
     measures.escalationDiscarded(raised.escalation().code(), reason);
   }
 
@@ -152,11 +157,38 @@ final class ExchangedEvents {
     measures.signalDiscarded(broadcast.signalName(), reason);
   }
 
+  /**
+   * Registra a resposta de marco que não muda nada. NOTE: ela pode chegar antes
+   * de o workflow receber a entrada, como o sinal difundido.
+   */
+  void discard(MilestoneAnswer answer, String reason) {
+    log.info("Resposta de marco descartada; nada muda run={} marco={}"
+        + " evento={} motivo={} operação={}",
+        Workflow.getInfo().getWorkflowId(), answer.milestone(),
+        answer.eventId(), reason, operation);
+    measures.milestoneAnswerDiscarded(answer.milestone(), reason);
+  }
+
+  /** Registra o vencimento da espera por vaga que não muda nada. */
+  void discard(CapacityExpiryInput expiry, String reason) {
+    log.info("Vencimento de vaga descartado; nada muda run={} marco={}"
+        + " evento={} motivo={} operação={}",
+        Workflow.getInfo().getWorkflowId(), expiry.milestone(),
+        expiry.eventId(), reason, operation);
+    measures.capacityExpiryDiscarded(expiry.milestone(), reason);
+  }
+
+  /** A linha que cita a execução filha, com o id dela entre as chaves. */
+  static void aboutChild(String childRunId, Runnable line) {
+    LogContext.adding(Map.of(LogContext.CHILD_RUN_ID, childRunId), line);
+  }
+
   /** Registra a escalação da filha que o interpretador não aceitou. */
   void refuse(ChildEscalation raised) {
-    log.warn("Escalação da filha recusada pelo interpretador; nada muda"
-        + " run={} filha={} código={} operação={}", runId,
-        raised.childRunId(), raised.escalation().code(), operation);
+    aboutChild(raised.childRunId(),
+        () -> log.warn("Escalação da filha recusada pelo interpretador; nada"
+            + " muda run={} filha={} código={} operação={}", runId,
+            raised.childRunId(), raised.escalation().code(), operation));
     measures.escalationDiscarded(raised.escalation().code(),
         WorkflowMeasures.REFUSED);
   }

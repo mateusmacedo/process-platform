@@ -58,13 +58,13 @@ class InboxPollerTracingTest {
       }
 
       @Override
-      public Uni<Void> deliver(InboxMessage message) {
+      public Uni<String> deliver(InboxMessage message) {
         delivering.add(Span.current().getSpanContext().getTraceId());
         if (message.eventId().equals(REFUSED)) {
           return Uni.createFrom()
               .failure(new IllegalStateException("recusado"));
         }
-        return Uni.createFrom().voidItem();
+        return Uni.createFrom().item("delivered=true");
       }
     };
   }

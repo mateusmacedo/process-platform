@@ -34,12 +34,12 @@ public final class InterventionRequestedRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     return forwardIntervention
         .execute(new ForwardIntervention.Command(
             new WorkspaceId(message.workspaceId()),
             new RunId(body.text("runId")), kind, message.context()))
-        .replaceWithVoid();
+        .map(HandledMessage::delivered);
   }
 }

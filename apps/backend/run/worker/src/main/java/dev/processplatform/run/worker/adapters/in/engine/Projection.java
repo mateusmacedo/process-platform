@@ -14,7 +14,9 @@ import java.util.List;
  */
 public record Projection(String workspaceId, String runId,
     List<EffectView> effects, String cause, String correlationId,
-    StepStatesView steps) {
+    StepStatesView steps)
+    implements
+      CorrelatedInput {
 
   public Projection {
     effects = List.copyOf(effects);

@@ -23,6 +23,7 @@ public final class FakeProcess implements ProcessClient {
   private final Map<String, VersionDocument> versions = new HashMap<>();
   private final Map<String, ConnectionDocument> connections = new HashMap<>();
   private final List<String> reads = new ArrayList<>();
+  private final List<String> requestIds = new ArrayList<>();
   private boolean down;
 
   public void publish(String workspaceId, String processId,
@@ -49,9 +50,10 @@ public final class FakeProcess implements ProcessClient {
 
   @Override
   public Uni<ConnectionDocument> connection(String workspaceId,
-      String connectionId) {
+      String connectionId, String requestId) {
     String key = workspaceId + "/" + connectionId;
     reads.add(key);
+    requestIds.add(requestId);
     if (down) {
       return Uni.createFrom()
           .failure(new WebApplicationException(UNAVAILABLE));
@@ -71,11 +73,17 @@ public final class FakeProcess implements ProcessClient {
     return List.copyOf(reads);
   }
 
+  /** O id do pedido de cada leitura, na ordem; {@code null} sem ele. */
+  public List<String> requestIds() {
+    return new ArrayList<>(requestIds);
+  }
+
   @Override
   public Uni<VersionDocument> version(String workspaceId, String processId,
-      int number) {
+      int number, String requestId) {
     String key = keyOf(workspaceId, processId, number);
     reads.add(key);
+    requestIds.add(requestId);
     if (down) {
       return Uni.createFrom()
           .failure(new WebApplicationException(UNAVAILABLE));

@@ -41,9 +41,9 @@ class InboxPollerTest {
 
     private final List<InboxMessage> delivered = new CopyOnWriteArrayList<>();
     private final CompletableFuture<InboxMessage> first = new CompletableFuture<>();
-    private final Function<InboxMessage, Uni<Void>> answer;
+    private final Function<InboxMessage, Uni<String>> answer;
 
-    RecordingRoute(Function<InboxMessage, Uni<Void>> answer) {
+    RecordingRoute(Function<InboxMessage, Uni<String>> answer) {
       this.answer = answer;
     }
 
@@ -53,7 +53,7 @@ class InboxPollerTest {
     }
 
     @Override
-    public Uni<Void> deliver(InboxMessage message) {
+    public Uni<String> deliver(InboxMessage message) {
       delivered.add(message);
       first.complete(message);
       return answer.apply(message);
@@ -65,7 +65,8 @@ class InboxPollerTest {
   }
 
   private static RecordingRoute succeeding() {
-    return new RecordingRoute(message -> Uni.createFrom().voidItem());
+    return new RecordingRoute(
+        message -> Uni.createFrom().item("delivered=true"));
   }
 
   private InboxPoller started(InboxSettings settings, InboxRoute route) {
@@ -203,7 +204,7 @@ class InboxPollerTest {
   @Test
   void stopWaitsForTheMessageInProgress() throws Exception {
     sqs.willReceive(message("r-1", event(START, "evt-1")));
-    CompletableFuture<Void> release = new CompletableFuture<>();
+    CompletableFuture<String> release = new CompletableFuture<>();
     RecordingRoute route = new RecordingRoute(
         message -> Uni.createFrom().completionStage(release));
     started(InboxSamples.reading(), route);
@@ -212,7 +213,7 @@ class InboxPollerTest {
     ExecutorService stopper = Executors.newSingleThreadExecutor();
     CompletableFuture<Void> stopped = CompletableFuture
         .runAsync(() -> poller.stop(new ShutdownEvent()), stopper);
-    release.complete(null);
+    release.complete("delivered=true");
     stopped.get(WAIT_SECONDS, TimeUnit.SECONDS);
     stopper.shutdown();
 

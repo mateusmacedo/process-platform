@@ -65,7 +65,8 @@ class MigratedRunIntegrationTest {
           rig.activities().nextProjection().effects().get(0));
       assertEquals("token-1", opened.activation());
 
-      engine.terminate(old, "migrated").await().atMost(WAIT);
+      engine.terminate(old, "migrated", context("evt-migrate")).await()
+          .atMost(WAIT);
       ProcessRun migrated = run("r-2", 3);
       ResumeEntry entry = new ResumeEntry("t", "token-1", 2, List.of(),
           Map.of(),
@@ -74,7 +75,8 @@ class MigratedRunIntegrationTest {
           .await().atMost(WAIT);
       engine.start(migrated, context("evt-migrate"), Optional.of(entry))
           .await().atMost(WAIT);
-      engine.terminate(old, "migrated").await().atMost(WAIT);
+      engine.terminate(old, "migrated", context("evt-migrate")).await()
+          .atMost(WAIT);
 
       StepOpened reopened = assertInstanceOf(StepOpened.class,
           rig.activities().nextProjection().effects().get(0));

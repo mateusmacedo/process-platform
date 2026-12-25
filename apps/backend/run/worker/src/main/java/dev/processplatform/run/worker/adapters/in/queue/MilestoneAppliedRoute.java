@@ -28,7 +28,7 @@ public class MilestoneAppliedRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     MilestoneResult result = new MilestoneResult(body.text("milestone"),
         resultOf(body.text("result")), body.text("columnId"),
@@ -37,7 +37,8 @@ public class MilestoneAppliedRoute implements InboxRoute {
         .execute(new ConfirmMilestone.Command(
             new WorkspaceId(message.workspaceId()),
             new RunId(body.text("runId")), result, message.context()))
-        .replaceWithVoid();
+        .map(delivered -> HandledMessage.ofMilestone(delivered,
+            result.milestone()));
   }
 
   private static MilestoneResult.Result resultOf(String value) {

@@ -49,7 +49,7 @@ public class SignalPublicationRequestedRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     if (!message.workspaceId().equals(body.text("workspaceId"))) {
       throw new MalformedMessage("workspace do corpo diferente do envelope");
@@ -62,7 +62,7 @@ public class SignalPublicationRequestedRoute implements InboxRoute {
             signalName, body.values("values"),
             integrationId + ":" + body.text("senderKey")))
         .invoke(reach -> register(message, integrationId, signalName, reach))
-        .replaceWithVoid();
+        .replaceWith(OWN_LINE);
   }
 
   private void register(InboxMessage message, String integrationId,

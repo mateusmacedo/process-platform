@@ -98,8 +98,11 @@ class ExternalSignalRequestedRouteTest {
     storeRunWaitingOn("r-1", "token-1");
     engine.answerSignals(new SignalVerdict.Accepted());
 
-    route.deliver(signal("evt-ext-1", "ws-1", "ws-1", "r-1", PAID))
+    String left = route
+        .deliver(signal("evt-ext-1", "ws-1", "ws-1", "r-1", PAID))
         .await().atMost(WAIT);
+
+    assertEquals("delivered=true integrationId=int-01", left);
 
     assertEquals(List.of("signal r-1 token-1 " + PAID
         + " int-01:conta-7731 evt-ext-1"), engine.calls());
@@ -121,7 +124,8 @@ class ExternalSignalRequestedRouteTest {
         PAID);
 
     try (CapturedLog log = CapturedLog.of(ExternalSignalRequestedRoute.class)) {
-      route.deliver(message).await().atMost(WAIT);
+      assertEquals(InboxRoute.OWN_LINE,
+          route.deliver(message).await().atMost(WAIT));
 
       log.assertCorrelated("Sinal externo recusado", "ws-1",
           message.context().correlationId());

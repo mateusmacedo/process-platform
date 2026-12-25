@@ -2,6 +2,7 @@ package dev.processplatform.run.worker.adapters.out.migration;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -110,11 +111,11 @@ class ProcessMigrationReanalysisPagingTest {
   }
 
   private RunMigrationVerdict verdict(Uni<PublishedVersion> target) {
-    when(levels.levelOf(any(), any())).thenReturn(
+    when(levels.levelOf(any(), any(), eq("corr-1"))).thenReturn(
         Uni.createFrom().item(RunLevel.empty(Semantics.CURRENT)));
-    when(versions.find(any(), any())).thenReturn(target);
+    when(versions.find(any(), any(), eq("corr-1"))).thenReturn(target);
     return reanalysis.reanalyze(WORKSPACE, plan(), activeRun(),
-        RunMigrationAnalyzer.Phase.AFTER_PAUSE)
+        RunMigrationAnalyzer.Phase.AFTER_PAUSE, "corr-1")
         .await().indefinitely();
   }
 

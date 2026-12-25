@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import dev.processplatform.run.core.application.service.AdvanceMigrationBatch;
+import dev.processplatform.run.core.application.service.AnalyzeMigrationPlan;
 import dev.processplatform.run.core.application.service.FakeExecutionEngine;
 import dev.processplatform.run.core.application.service.InMemoryMigrationAnalyses;
 import dev.processplatform.run.core.application.service.InMemoryMigrationBatches;
@@ -32,6 +33,8 @@ import dev.processplatform.run.core.domain.model.BoardId;
 import dev.processplatform.run.core.domain.model.CardId;
 import dev.processplatform.run.core.domain.model.IdempotencyKey;
 import dev.processplatform.run.core.domain.model.Intervention.Kind;
+import dev.processplatform.run.core.domain.model.MigrationAnalysis;
+import dev.processplatform.run.core.domain.model.MigrationAnalysisId;
 import dev.processplatform.run.core.domain.model.MigrationError;
 import dev.processplatform.run.core.domain.model.MigrationPlanId;
 import dev.processplatform.run.core.domain.model.MigrationRecord;
@@ -73,9 +76,9 @@ class MigrationRoutesTest {
     Clock clock = Clock.fixed(AT, ZoneOffset.UTC);
     conductor = new MigrationConductor(runs, records,
         new MigrationConductor.PlanLookups(new InMemoryMigrationPlans(),
-            (workspace, plan) -> Uni.createFrom()
+            (workspace, plan, correlation) -> Uni.createFrom()
                 .failure(new IllegalStateException()),
-            (workspace, plan, run, phase) -> Uni.createFrom()
+            (workspace, plan, run, phase, correlation) -> Uni.createFrom()
                 .failure(new IllegalStateException())),
         engine, advancerOn(records), clock,
         new MigrationConductor.Timings(Duration.ofMinutes(5),
@@ -116,14 +119,37 @@ class MigrationRoutesTest {
     InboxMessage message = message("run.migrate-requested.v1",
         "{\"planId\":\"plan-1\",\"runId\":\"r-1\"}");
 
-    route.deliver(message).await().indefinitely();
+    String left = route.deliver(message).await().indefinitely();
     route.deliver(message).await().indefinitely();
 
+    assertEquals("planId=plan-1 run=r-1 stage=PAUSING", left);
     MigrationRecord migrationRecord = records.find(WORKSPACE, PLAN, OLD)
         .await().indefinitely().orElseThrow();
     assertEquals(MigrationStage.PAUSING, migrationRecord.stage());
     assertEquals(1, runs.facts().stream()
         .filter(fact -> fact.type().equals("run.pause-requested.v1")).count());
+  }
+
+  @Test
+  void analysisRouteSaysHowTheAnalysisEnded() {
+    InMemoryMigrationAnalyses analyses = new InMemoryMigrationAnalyses();
+    analyses.save(WORKSPACE,
+        new MigrationAnalysis(new MigrationAnalysisId("an-1"), PLAN,
+            MigrationAnalysis.Status.DONE, List.of(), Optional.empty(),
+            Revision.unsaved(), AT))
+        .await().indefinitely();
+    RunAnalysisRequestedRoute route = new RunAnalysisRequestedRoute(
+        new AnalyzeMigrationPlan(analyses, new InMemoryMigrationPlans(), runs,
+            (workspace, plan, run, phase, correlation) -> Uni.createFrom()
+                .failure(new IllegalStateException()),
+            Clock.fixed(AT, ZoneOffset.UTC)));
+
+    String left = route.deliver(message(route.type(),
+        "{\"planId\":\"plan-1\",\"analysisId\":\"an-1\"}")).await()
+        .indefinitely();
+
+    assertEquals("run.analysis-requested.v1", route.type());
+    assertEquals("analysisId=an-1 status=DONE runs=0", left);
   }
 
   @Test
@@ -160,8 +186,10 @@ class MigrationRoutesTest {
         "{\"migrationId\":\"plan-1\",\"fromRunId\":\"r-1\",\"result\":\"swapped\"}");
 
     try (CapturedLog log = CapturedLog.of(RunSwappedRoute.class)) {
-      new RunSwappedRoute(conductor).deliver(message).await().indefinitely();
+      String left = new RunSwappedRoute(conductor).deliver(message).await()
+          .indefinitely();
 
+      assertEquals(InboxRoute.OWN_LINE, left);
       log.assertCorrelated("Migração segue pelo reconciliador",
           message.workspaceId(), message.context().correlationId());
     }
@@ -175,8 +203,9 @@ class MigrationRoutesTest {
         "{\"migrationId\":\"plan-1\",\"fromRunId\":\"r-1\",\"result\":\"refused\","
             + "\"reason\":\"milestones_unmapped\"}");
 
-    route.deliver(message).await().indefinitely();
+    String left = route.deliver(message).await().indefinitely();
 
+    assertEquals("planId=plan-1 run=r-1 stage=ABORTED", left);
     assertEquals(MigrationStage.ABORTED, stage());
     assertEquals(Optional.of("board_refused:milestones_unmapped"),
         records.find(WORKSPACE, PLAN, OLD).await().indefinitely()

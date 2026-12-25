@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import dev.processplatform.outbox.LogContext;
 import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import dev.processplatform.run.worker.CapturedLog;
@@ -128,6 +129,32 @@ class ExchangedEventsTest {
           log.messages());
       assertEquals(List.of(WorkflowMeasures.REFUSED),
           measures.reasonsOf(MetricLines.ESCALATION_DISCARDED));
+      assertEquals(CHILD, log.lineStartingWith("Escalação da filha")
+          .getMdc(LogContext.CHILD_RUN_ID));
+    }
+  }
+
+  @Test
+  void whatTheBoardRepeatsBeforeTheInputIsDiscardedWithoutTheOperation() {
+    try (CapturedLog log = CapturedLog.of(ExchangedEvents.class);
+        CapturedMeasures measures = new CapturedMeasures()) {
+      inWorkflow(events -> {
+        events.discard(new MilestoneAnswer("e-1", "ativo", "applied", null,
+            null), WorkflowMeasures.REPEATED);
+        events.discard(new CapacityExpiryInput("e-2", "ativo", "col-1"),
+            WorkflowMeasures.REPEATED);
+      });
+
+      assertEquals(
+          List.of("Resposta de marco descartada; nada muda run=" + RUN
+              + " marco=ativo evento=e-1 motivo=repeated operação=null",
+              "Vencimento de vaga descartado; nada muda run=" + RUN
+                  + " marco=ativo evento=e-2 motivo=repeated operação=null"),
+          log.messages());
+      assertEquals(List.of(WorkflowMeasures.REPEATED),
+          measures.reasonsOf(MetricLines.MILESTONE_ANSWER_DISCARDED));
+      assertEquals(List.of(WorkflowMeasures.REPEATED),
+          measures.reasonsOf(MetricLines.CAPACITY_EXPIRY_DISCARDED));
     }
   }
 

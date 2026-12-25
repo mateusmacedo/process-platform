@@ -79,7 +79,8 @@ class InterpreterWorkflowTest {
 
       Projection first = rig.activities().nextProjection();
 
-      assertEquals(List.of(new VersionRequest(WORKSPACE, "p-buy", 2)),
+      assertEquals(List.of(new VersionRequest(WORKSPACE, "p-buy", 2,
+          "r-1", CORRELATION)),
           rig.activities().loads());
       assertEquals(CAUSE, first.cause());
       assertEquals(CORRELATION, first.correlationId());

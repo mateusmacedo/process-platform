@@ -34,11 +34,11 @@ public class StartRequestedRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     return recordRunStart
         .execute(new RecordRunStart.Command(requestOf(message),
             message.context()))
-        .replaceWithVoid();
+        .map(run -> "lifecycle=" + run.lifecycle().value());
   }
 
   private static StartRequest requestOf(InboxMessage message) {

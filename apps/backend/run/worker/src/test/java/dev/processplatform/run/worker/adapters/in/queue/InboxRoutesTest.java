@@ -22,8 +22,8 @@ class InboxRoutesTest {
       }
 
       @Override
-      public Uni<Void> deliver(InboxMessage message) {
-        return Uni.createFrom().voidItem();
+      public Uni<String> deliver(InboxMessage message) {
+        return Uni.createFrom().item(OWN_LINE);
       }
     };
   }

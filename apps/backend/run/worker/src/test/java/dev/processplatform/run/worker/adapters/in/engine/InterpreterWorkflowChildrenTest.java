@@ -13,8 +13,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.jboss.logmanager.ExtLogRecord;
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.outbox.LogContext;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Graph;
@@ -263,6 +265,26 @@ class InterpreterWorkflowChildrenTest {
       assertEquals(List.of(new EffectView.FieldView("total", "total", "text",
           false, List.of(), null, null, null, null, null)),
           incident.form().fields());
+    }
+  }
+
+  @Test
+  void theFailedChildLeavesAWarningThatLeadsToItAndToTheIncident() {
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        WorkflowRig rig = rigOf(called(null))) {
+      childFailed(rig);
+
+      String start = "Execução filha não concluída; a etapa para num incidente";
+      assertEquals(
+          List.of(start + " run=" + MOTHER + " ativação=token-1 origem="
+              + EffectViews.CHILD_FAILED + " filha=" + CHILD
+              + " fim=failed operação=" + WorkflowRig.CORRELATION),
+          log.messagesStartingWith(start));
+      ExtLogRecord line = log.lineStartingWith(start);
+      assertEquals(MOTHER, line.getMdc(LogContext.RUN_ID));
+      assertEquals(CHILD, line.getMdc(LogContext.CHILD_RUN_ID));
+      assertEquals("incident-1", line.getMdc(LogContext.INCIDENT_ID));
+      assertEquals("token-1", line.getMdc(LogContext.ACTIVATION_ID));
     }
   }
 

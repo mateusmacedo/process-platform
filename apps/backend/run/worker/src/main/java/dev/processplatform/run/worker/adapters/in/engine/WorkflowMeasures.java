@@ -13,8 +13,9 @@ import io.temporal.workflow.Workflow;
 
 /**
  * As medidas (EMF) do que chega ao workflow e não muda nada: o sinal difundido,
- * a mensagem e a escalação da filha que a execução descarta, com o motivo. O
- * que muda a execução vira fato, medido onde ele é gravado.
+ * a mensagem, a escalação da filha, a resposta de marco e o vencimento da vaga
+ * que a execução descarta, com o motivo. O que muda a execução vira fato,
+ * medido onde ele é gravado.
  *
  * <p>
  * WHY: a linha sai pelo {@code Workflow.getLogger}, que cala no replay, com a
@@ -32,6 +33,7 @@ final class WorkflowMeasures {
   static final String NO_CHILD_WAITING = "no_child_waiting";
   static final String REFUSED = "refused";
   static final String MOTHER_CLOSED = "mother_closed";
+  private static final String MILESTONE = "milestone";
   private static final long ONE = 1;
 
   private final Logger lines = Workflow.getLogger(MetricLines.CATEGORY);
@@ -42,6 +44,15 @@ final class WorkflowMeasures {
 
   void messageDiscarded(String messageName, String reason) {
     count(MetricLines.MESSAGE_DISCARDED, "messageName", messageName, reason);
+  }
+
+  void milestoneAnswerDiscarded(String milestone, String reason) {
+    count(MetricLines.MILESTONE_ANSWER_DISCARDED, MILESTONE, milestone,
+        reason);
+  }
+
+  void capacityExpiryDiscarded(String milestone, String reason) {
+    count(MetricLines.CAPACITY_EXPIRY_DISCARDED, MILESTONE, milestone, reason);
   }
 
   /** NOTE: a escalação sem código sai sem a propriedade dele. */

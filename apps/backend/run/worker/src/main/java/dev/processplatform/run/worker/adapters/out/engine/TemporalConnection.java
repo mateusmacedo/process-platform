@@ -1,14 +1,18 @@
 package dev.processplatform.run.worker.adapters.out.engine;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import org.jboss.logging.Logger;
 
+import dev.processplatform.run.worker.adapters.in.engine.CorrelatedLines;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowClientOptions;
 import io.temporal.client.schedules.ScheduleClient;
 import io.temporal.client.schedules.ScheduleClientOptions;
+import io.temporal.common.interceptors.WorkerInterceptor;
 import io.temporal.serviceclient.WorkflowServiceStubs;
 import io.temporal.serviceclient.WorkflowServiceStubsOptions;
 import io.temporal.worker.WorkerFactory;
@@ -75,7 +79,15 @@ public class TemporalConnection {
   WorkerFactory workerFactory(WorkflowClient client,
       WorkflowTracing tracing) {
     return WorkerFactory.newInstance(client, WorkerFactoryOptions.newBuilder()
-        .setWorkerInterceptors(tracing.workerInterceptors()).build());
+        .setWorkerInterceptors(interceptorsWith(tracing)).build());
+  }
+
+  /** As chaves de correlação entram nas linhas também com o trace desligado. */
+  static WorkerInterceptor[] interceptorsWith(WorkflowTracing tracing) {
+    List<WorkerInterceptor> interceptors = new ArrayList<>(
+        List.of(tracing.workerInterceptors()));
+    interceptors.add(new CorrelatedLines());
+    return interceptors.toArray(WorkerInterceptor[]::new);
   }
 
   @Produces

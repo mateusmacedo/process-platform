@@ -28,15 +28,15 @@ public class CapacityWaitExpiredRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
+    String milestone = body.text("milestone");
     return reportCapacityExpiry
         .execute(new ReportCapacityExpiry.Command(
             new WorkspaceId(message.workspaceId()),
             new RunId(body.text("runId")),
-            new CapacityExpiry(body.text("milestone"),
-                body.text("columnId")),
+            new CapacityExpiry(milestone, body.text("columnId")),
             message.context()))
-        .replaceWithVoid();
+        .map(delivered -> HandledMessage.ofMilestone(delivered, milestone));
   }
 }

@@ -8,6 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.slf4j.Logger;
+
+import dev.processplatform.outbox.LogContext;
 import dev.processplatform.process.graph.domain.model.RunEvent;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunStep;
@@ -21,6 +24,11 @@ import dev.processplatform.run.worker.adapters.in.engine.EffectView.AssigneeView
  * resoluções a caminho, o responsável escolhido para a etapa que o
  * vencimento ou a resolução {@code reassign} reabre como ativação nova e a
  * tentativa da atividade que a resolução {@code retry} reabre (ADR 0044).
+ * Registra o que abre pelo vencimento da tarefa, pelo da vaga e pela filha; o
+ * da atividade e o do erro sem captura têm a linha onde a causa é conhecida.
+ *
+ * <p>
+ * WHY: as linhas saem pelo logger do workflow, que cala no replay.
  *
  * <p>
  * INVARIANT: roda na thread do {@link InterpreterWorkflow}, sem relógio,
@@ -34,7 +42,20 @@ final class Incidents {
   private final Set<String> resolving = new HashSet<>();
   private final Map<String, AssigneeView> reassigned = new HashMap<>();
   private final Map<String, Integer> attempts = new HashMap<>();
+  private final Logger log;
   private int count;
+  private String runId;
+  private String operation;
+
+  Incidents(Logger log) {
+    this.log = log;
+  }
+
+  /** Diz de qual execução são as linhas. */
+  void identify(RunInput input) {
+    runId = input.runId();
+    operation = input.correlationId();
+  }
 
   /**
    * Um incidente aberto: a origem e, na tarefa vencida e na filha que falhou,
@@ -56,9 +77,54 @@ final class Incidents {
     return add(cause, step, null, acceptsFailure);
   }
 
-  /** Abre o incidente da espera por vaga vencida e devolve o id dele. */
+  /** Abre e registra o incidente da tarefa vencida; devolve o id dele. */
+  String openOnExpiredTask(RunOpenStep step) {
+    String id = openOnStep(Incident.Cause.TASK_EXPIRED, step);
+    String origin = Incident.Cause.TASK_EXPIRED.value();
+    about(id, step.token(),
+        () -> log.warn("Tarefa vencida; a etapa para num incidente run={}"
+            + " ativação={} origem={} operação={}", runId, step.token(),
+            origin, operation));
+    return id;
+  }
+
+  /**
+   * Abre e registra o incidente da execução filha que falhou ou foi cancelada,
+   * como {@code closing} diz; devolve o id dele.
+   */
+  String openOnFailedChild(RunOpenStep step, String childRunId,
+      String closing) {
+    String id = openOnStep(Incident.Cause.CHILD_FAILED, step);
+    String origin = Incident.Cause.CHILD_FAILED.value();
+    LogContext.adding(Map.of(LogContext.INCIDENT_ID, id,
+        LogContext.ACTIVATION_ID, step.token(), LogContext.CHILD_RUN_ID,
+        childRunId),
+        () -> log.warn("Execução filha não concluída; a etapa para num"
+            + " incidente run={} ativação={} origem={} filha={} fim={}"
+            + " operação={}", runId, step.token(), origin, childRunId,
+            closing, operation));
+    return id;
+  }
+
+  /**
+   * Abre e registra o incidente da espera por vaga vencida; devolve o id
+   * dele.
+   */
   String openOnMilestone(Parked stopped) {
-    return add(Incident.Cause.CAPACITY_EXPIRED, null, stopped, false);
+    String id = add(Incident.Cause.CAPACITY_EXPIRED, null, stopped, false);
+    String origin = Incident.Cause.CAPACITY_EXPIRED.value();
+    about(id, stopped.activation(),
+        () -> log.warn("Vaga vencida; o marco para num incidente run={}"
+            + " ativação={} origem={} marco={} operação={}", runId,
+            stopped.activation(), origin, stopped.milestone(),
+            operation));
+    return id;
+  }
+
+  /** A linha de um incidente, com o id dele e a ativação entre as chaves. */
+  static void about(String id, String activation, Runnable line) {
+    LogContext.adding(Map.of(LogContext.INCIDENT_ID, id,
+        LogContext.ACTIVATION_ID, activation), line);
   }
 
   private String add(Incident.Cause cause, RunOpenStep step, Parked parked,

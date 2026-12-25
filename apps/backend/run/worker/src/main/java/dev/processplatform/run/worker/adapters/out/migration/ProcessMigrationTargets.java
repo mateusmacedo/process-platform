@@ -34,11 +34,12 @@ public class ProcessMigrationTargets implements MigrationTargets {
 
   @Override
   public Uni<MigrationTarget> resolve(WorkspaceId workspace,
-      MigrationPlan plan) {
-    return versions.find(workspace, plan.to()).flatMap(published -> levels
-        .levelOf(workspace, plan.to())
-        .map(level -> new MigrationTarget(plan.to(),
-            Optional.ofNullable(published), milestonesOf(level))));
+      MigrationPlan plan, String correlationId) {
+    return versions.find(workspace, plan.to(), correlationId)
+        .flatMap(published -> levels
+            .levelOf(workspace, plan.to(), correlationId)
+            .map(level -> new MigrationTarget(plan.to(),
+                Optional.ofNullable(published), milestonesOf(level))));
   }
 
   public static List<String> milestonesOf(RunLevel level) {

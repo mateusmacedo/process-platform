@@ -35,7 +35,8 @@ class ProcessApiTest {
         new ObjectMapper().createObjectNode()));
 
     PublishedVersion found = api
-        .find(WORKSPACE, new ProcessRef("p-buy", 2)).await().atMost(WAIT);
+        .find(WORKSPACE, new ProcessRef("p-buy", 2), "corr-1").await()
+        .atMost(WAIT);
 
     assertEquals(new PublishedVersion(new ProcessRef("p-buy", 2), "Compras",
         false), found);
@@ -43,8 +44,8 @@ class ProcessApiTest {
 
   @Test
   void answersNothingForAVersionThatDoesNotExist() {
-    assertNull(api.find(WORKSPACE, new ProcessRef("p-buy", 9)).await()
-        .atMost(WAIT));
+    assertNull(api.find(WORKSPACE, new ProcessRef("p-buy", 9), "corr-1")
+        .await().atMost(WAIT));
   }
 
   @Test
@@ -53,9 +54,9 @@ class ProcessApiTest {
     ProcessApi unreachable = new ProcessApi(new UnreachableProcess(),
         UNTRACED);
     UniAwait<VersionDocument> fromTheDownProcess = api
-        .document("ws-1", "p-buy", 1).await();
+        .document("ws-1", "p-buy", 1, "corr-1").await();
     UniAwait<VersionDocument> fromNowhere = unreachable
-        .document("ws-1", "p-buy", 1).await();
+        .document("ws-1", "p-buy", 1, "corr-1").await();
 
     assertThrows(WebApplicationException.class,
         () -> fromTheDownProcess.atMost(WAIT));
@@ -69,17 +70,31 @@ class ProcessApiTest {
         List.of());
     process.connect("ws-1", erp);
 
-    assertEquals(erp, api.connection("ws-1", "c-erp").await().atMost(WAIT));
-    assertNull(api.connection("ws-2", "c-erp").await().atMost(WAIT));
+    assertEquals(erp, api.connection("ws-1", "c-erp", "corr-1").await()
+        .atMost(WAIT));
+    assertNull(api.connection("ws-2", "c-erp", "corr-1").await()
+        .atMost(WAIT));
+  }
+
+  @Test
+  void sendsTheCorrelationOfTheOperationAsTheRequestIdOfEachRead() {
+    api.find(WORKSPACE, new ProcessRef("p-buy", 2), "corr-1").await()
+        .atMost(WAIT);
+    api.document("ws-1", "p-buy", 2, "corr-2").await().atMost(WAIT);
+    api.connection("ws-1", "c-erp", "corr-3").await().atMost(WAIT);
+
+    assertEquals(List.of("corr-1", "corr-2", "corr-3"),
+        process.requestIds());
   }
 
   @Test
   void letsAnotherFailureOfTheConnectionReadThrough() {
     process.goDown();
     UniAwait<ConnectionDocument> fromTheDownProcess = api
-        .connection("ws-1", "c-erp").await();
+        .connection("ws-1", "c-erp", "corr-1").await();
     UniAwait<ConnectionDocument> fromNowhere = new ProcessApi(
-        new UnreachableProcess(), UNTRACED).connection("ws-1", "c-erp").await();
+        new UnreachableProcess(), UNTRACED)
+        .connection("ws-1", "c-erp", "corr-1").await();
 
     assertThrows(WebApplicationException.class,
         () -> fromTheDownProcess.atMost(WAIT));
@@ -91,13 +106,13 @@ class ProcessApiTest {
 
     @Override
     public Uni<VersionDocument> version(String workspaceId, String processId,
-        int number) {
+        int number, String requestId) {
       return Uni.createFrom().failure(new IllegalStateException("sem rede"));
     }
 
     @Override
     public Uni<ConnectionDocument> connection(String workspaceId,
-        String connectionId) {
+        String connectionId, String requestId) {
       return Uni.createFrom().failure(new IllegalStateException("sem rede"));
     }
   }

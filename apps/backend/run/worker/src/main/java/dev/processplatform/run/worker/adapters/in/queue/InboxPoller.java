@@ -244,7 +244,7 @@ public class InboxPoller implements HealthCheck {
       Optional<String> origin = TraceParent.of(detailOf(message));
       return Uni.createFrom()
           .deferred(() -> LogContext.within(logFields,
-              () -> traced(route.get(), parsed, origin)))
+              () -> traced(route.get(), parsed, message, origin)))
           .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
           .ifNoItem().after(settings.messageDeadline()).fail()
           .call(() -> delete(queueUrl, message))
@@ -258,22 +258,35 @@ public class InboxPoller implements HealthCheck {
   // inteira, como nos consumidores em lote; o prazo cancela a entrega e fecha
   // o span.
   private Uni<Void> traced(InboxRoute route, InboxMessage parsed,
-      Optional<String> origin) {
+      Message message, Optional<String> origin) {
     try (MessageSpan span = MessageSpan.process(parsed.type(), origin,
         MESSAGES)) {
-      return awaited(route, parsed, span);
+      return awaited(route, parsed, message, span);
     }
   }
 
   private Uni<Void> awaited(InboxRoute route, InboxMessage parsed,
-      MessageSpan span) {
+      Message message, MessageSpan span) {
     try {
-      route.deliver(parsed).ifNoItem().after(settings.messageDeadline()).fail()
-          .await().indefinitely();
+      String left = route.deliver(parsed).ifNoItem()
+          .after(settings.messageDeadline()).fail().await().indefinitely();
+      registerHandled(parsed, message, left);
       return Uni.createFrom().voidItem();
     } catch (RuntimeException failure) {
       span.failed(failure);
       return Uni.createFrom().failure(failure);
+    }
+  }
+
+  /**
+   * A linha da mensagem entregue, na thread que tem as chaves dela. NOTE: a
+   * forma é a do {@code board-consumer} e a do {@code task-consumer}.
+   */
+  private static void registerHandled(InboxMessage parsed, Message message,
+      String left) {
+    if (!InboxRoute.OWN_LINE.equals(left)) {
+      LOG.infof("Inbox message handled messageId=%s eventId=%s type=%s %s",
+          message.messageId(), parsed.eventId(), parsed.type(), left);
     }
   }
 

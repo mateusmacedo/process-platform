@@ -30,7 +30,7 @@ public class SignalRequestedRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     Signal signal = new Signal(new IdempotencyKey(body.text("signalId")),
         new ActivationId(body.text("activationId")), body.text("eventName"));
@@ -38,6 +38,6 @@ public class SignalRequestedRoute implements InboxRoute {
         .execute(new DeliverSignal.Command(
             new WorkspaceId(message.workspaceId()),
             new RunId(body.text("runId")), signal, message.context()))
-        .replaceWithVoid();
+        .map(HandledMessage::ofSignal);
   }
 }

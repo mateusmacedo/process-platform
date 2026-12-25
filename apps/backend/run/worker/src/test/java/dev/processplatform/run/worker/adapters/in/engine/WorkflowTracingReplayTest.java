@@ -91,7 +91,9 @@ class WorkflowTracingReplayTest {
         .setWorkflowClientOptions(WorkflowClientOptions.newBuilder()
             .setInterceptors(tracing.clientInterceptors()).build())
         .setWorkerFactoryOptions(WorkerFactoryOptions.newBuilder()
-            .setWorkerInterceptors(tracing.workerInterceptors()).build())
+            .setWorkerInterceptors(tracing.workerInterceptors()[0],
+                new CorrelatedLines())
+            .build())
         .build());
   }
 

@@ -32,7 +32,7 @@ public class WorkspaceDeletedRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     String deleted = new MessageBody(message.body()).text("workspaceId");
     if (!deleted.equals(message.workspaceId())) {
       throw new MalformedMessage("O workspace do corpo (" + deleted
@@ -45,6 +45,6 @@ public class WorkspaceDeletedRoute implements InboxRoute {
             () -> LOG.infof("Execuções do workspace excluído canceladas:"
                 + " workspaceId=%s eventId=%s pedidos=%d",
                 message.workspaceId(), message.eventId(), requested)))
-        .replaceWithVoid();
+        .replaceWith(OWN_LINE);
   }
 }
