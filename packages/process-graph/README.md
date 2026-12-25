@@ -56,6 +56,11 @@ O Signal do BPMN 2.0 é difundido pelo nome, sem alvo: recebe quem estiver escut
 - **Inscrições**: `RunSubscriptions.of` diz o que a execução escuta num estado, e `SubscriptionOpened` e `SubscriptionClosed` dizem o que mudou em cada passo. No "para cada", as bordas escutam uma vez, pela ficha do item aberto mais antigo.
 - **Ordem**: uma regra só, qualquer que seja a origem do sinal: primeiro as bordas que não interrompem, depois as que interrompem, da atividade de fora para a de dentro e, na mesma, a do nome antes da de qualquer sinal, e por fim as esperas que sobraram. O que a entrega abre não recebe o mesmo sinal.
 
+## Colaboração
+
+- **Catálogo de nós, versão 7**: cada tipo diz de que lado de um fluxo de mensagem pode ficar (`messageFlowSide`), pela Table 7.4 do BPMN ([ADR 0059](../../docs/adr/0059-colaboracao-participantes-fluxos-de-mensagem-e-parceiros.md)).
+- **`Collaboration`**, o último componente das declarações: os participantes (`Participant`) e os fluxos de mensagem (`MessageFlow`) do processo, que ficam fora das conexões do grafo.
+
 ## Uso
 
 No `build.gradle` do projeto que usa a lib:

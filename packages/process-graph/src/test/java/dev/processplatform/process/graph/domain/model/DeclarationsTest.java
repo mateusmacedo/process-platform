@@ -106,6 +106,41 @@ class DeclarationsTest {
   }
 
   @Test
+  void aProcessThatOnlyDeclaresParticipantsIsNotEmpty() {
+    Collaboration participants = Collaboration.of("col",
+        List.of(Participant.of("p", "Loja", new ParticipantProcess.Self())),
+        List.of());
+
+    Declarations declared = Declarations.empty()
+        .withCollaboration(participants);
+
+    assertFalse(declared.isEmpty());
+    assertEquals(Optional.of(participants), declared.collaboration());
+  }
+
+  @Test
+  void aCollaborationWithoutContentCountsAsNone() {
+    Declarations declared = Declarations.empty()
+        .withCollaboration(Collaboration.of("col", List.of(), List.of()));
+
+    assertTrue(declared.isEmpty());
+    assertEquals(Declarations.empty(), declared);
+  }
+
+  @Test
+  void addsTheCollaborationToTheOtherDeclarations() {
+    Declarations signals = SignalGraphs.declarations();
+
+    Declarations declared = signals.withCollaboration(new Collaboration("col",
+        "Compra", List.of(), List.of(), List.of(), Map.of()));
+
+    assertEquals(signals.signals(), declared.signals());
+    assertEquals(signals.itemDefinitions(), declared.itemDefinitions());
+    assertEquals("Compra",
+        declared.collaboration().orElseThrow().name());
+  }
+
+  @Test
   void keepsTheExtensionElementsFromBeingChanged() {
     List<Object> items = new ArrayList<>(List.of("a"));
     Map<String, Object> extensions = new LinkedHashMap<>();
