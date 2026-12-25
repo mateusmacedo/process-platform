@@ -25,9 +25,15 @@
       "const": "integration.webhook-event.v1"
     },
     "event": {
-      "description": "Tipo do evento de origem, sem a versão do esquema: card.created, card.moved, task.decided ou run.closed.",
+      "description": "Tipo do evento de origem, sem a versão do esquema: card.created, card.moved, task.decided, run.closed ou message.sent.",
       "type": "string",
-      "enum": ["card.created", "card.moved", "task.decided", "run.closed"]
+      "enum": [
+        "card.created",
+        "card.moved",
+        "task.decided",
+        "run.closed",
+        "message.sent"
+      ]
     },
     "version": {
       "description": "Versão do esquema do evento de origem.",

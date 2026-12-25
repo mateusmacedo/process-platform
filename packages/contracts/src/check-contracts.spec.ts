@@ -117,8 +117,8 @@ describe('contratos do projeto', () => {
     const report = checkContracts(readContractSources(PROJECT_ROOT));
 
     expect(report.problems).toEqual([]);
-    expect(report.schemas).toBe(23);
-    expect(report.examples).toBe(300);
+    expect(report.schemas).toBe(26);
+    expect(report.examples).toBe(325);
   });
 
   it('mantém o mesmo envelope em todos os esquemas', () => {
@@ -309,6 +309,9 @@ describe('readContractSources', () => {
       'schemas/run.closed.v1.json',
       'schemas/run.decision-rejected.v1.json',
       'schemas/run.external-signal-requested.v1.json',
+      'schemas/run.message-publication-requested.v1.json',
+      'schemas/run.message-requested.v1.json',
+      'schemas/run.message-sent.v1.json',
       'schemas/run.migrated.v1.json',
       'schemas/run.paused.v1.json',
       'schemas/run.resumed.v1.json',
@@ -343,7 +346,7 @@ describe('main', () => {
 
     expect(code).toBe(0);
     expect(log.info).toHaveBeenCalledWith(
-      'ok: 23 esquemas, 300 exemplos e 2 atividades conferidos',
+      'ok: 26 esquemas, 325 exemplos e 2 atividades conferidos',
     );
     expect(log.error).not.toHaveBeenCalled();
   });
