@@ -143,6 +143,27 @@ describe('runEdges', () => {
     expect(edges[0]?.ariaLabel).toContain('sai do bloco selecionado');
   });
 
+  it('etiqueta com "Sai" e "Chega" as conexões do bloco selecionado, e só elas', () => {
+    const leaving = runEdges({
+      graph,
+      takenEdges: new Set(),
+      focusId: 'choice',
+    });
+    const reaching = runEdges({
+      graph,
+      takenEdges: new Set([yes.id]),
+      focusId: 'review',
+    });
+    const unselected = runEdges({ graph, takenEdges: new Set([yes.id]) });
+
+    expect(leaving.map((edge) => edge.label)).toEqual(['Sai', 'Sai']);
+    expect(reaching.map((edge) => edge.label)).toEqual(['Chega', undefined]);
+    expect(unselected.map((edge) => edge.label)).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('só os blocos se selecionam: nenhuma conexão aceita seleção', () => {
     const edges = runEdges({ graph, takenEdges: new Set() });
 

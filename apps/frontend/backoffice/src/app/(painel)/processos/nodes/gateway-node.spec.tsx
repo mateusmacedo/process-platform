@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { render, screen } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 
@@ -10,6 +13,8 @@ import { symbolClasses } from './symbol-test-kit';
 mockReactFlow();
 
 type GatewayNodeProps = Parameters<typeof GatewayNode>[0];
+
+const STYLESHEET = join(import.meta.dirname, '../../../../scss/_custom.scss');
 
 interface RenderGatewayParams {
   readonly type: string;
@@ -90,5 +95,56 @@ describe('GatewayNode', () => {
     expect(screen.getByText('Aprovado?')).toBeTruthy();
     expect(screen.getByLabelText('Ramo Sim de Aprovado?')).toBeTruthy();
     expect(screen.getByLabelText('Ramo Não de Aprovado?')).toBeTruthy();
+  });
+});
+
+describe('GatewayNode: borda', () => {
+  const source = readFileSync(STYLESHEET, 'utf8');
+  let stylesheet: HTMLStyleElement;
+
+  beforeEach(() => {
+    const start = source.indexOf('\n.process-block {');
+    stylesheet = document.createElement('style');
+    stylesheet.textContent = [
+      ':root { --cui-border-color: #ccc; }',
+      source.slice(start, source.indexOf('\n}', start) + 2),
+    ].join('\n');
+    document.head.append(stylesheet);
+  });
+
+  afterEach(() => {
+    stylesheet.remove();
+  });
+
+  it.each([
+    'decision',
+    'merge',
+    'inclusive-split',
+    'inclusive-join',
+    'parallel-split',
+    'parallel-join',
+    'loop',
+  ])('desenha %s com uma linha fina, igual nos quatro lados', (type) => {
+    const { container } = renderGateway({ type, data: { label: '' } });
+    const gateway = container.querySelector('.process-gateway') as HTMLElement;
+
+    const style = getComputedStyle(gateway);
+
+    expect([
+      style.borderTopStyle,
+      style.borderRightStyle,
+      style.borderBottomStyle,
+      style.borderLeftStyle,
+    ]).toEqual(['solid', 'solid', 'solid', 'solid']);
+    expect([
+      style.borderTopWidth,
+      style.borderRightWidth,
+      style.borderBottomWidth,
+      style.borderLeftWidth,
+    ]).toEqual(['1px', '1px', '1px', '1px']);
+  });
+
+  it('não tem na folha de estilo uma borda própria para as reuniões', () => {
+    expect(source).not.toMatch(/\.process-gateway--join \{/);
   });
 });

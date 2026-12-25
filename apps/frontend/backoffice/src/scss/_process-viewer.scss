@@ -1,5 +1,5 @@
 // Diagrama da execução: o desenho do editor, somente leitura, com as marcas de por onde a execução passou. A cor de
-// cada marca vem sempre com um traço próprio e um selo com ícone e nome.
+// cada marca vem sempre com um selo com ícone e nome, e o traço é sempre contínuo.
 
 // WHY: o React Flow ocupa a altura do elemento pai; sem altura definida, o diagrama não aparece.
 .process-run-viewer__canvas {
@@ -102,7 +102,8 @@
   }
 }
 
-// Cor de cada marca; o traço da moldura muda junto, para a cor não ser o único sinal.
+// Cor de cada marca. WHY: a moldura é sempre contínua, porque o tracejado e o pontilhado têm outro sentido no BPMN; quem
+// diz a marca além da cor é o selo, com o par de texto e fundo do CoreUI, que contrasta nos dois temas.
 $process-run-mark-colors: (
   active: primary,
   waiting: warning,
@@ -137,20 +138,13 @@ $process-run-mark-colors: (
   }
 
   .process-run-badge--#{$mark} {
+    background: var(--cui-#{$color}-bg-subtle);
     color: var(--cui-#{$color}-text-emphasis);
   }
 }
 
 .process-run-node--active > .process-block {
   outline-width: 3px;
-}
-
-.process-run-node--waiting > .process-block {
-  outline-style: dashed;
-}
-
-.process-run-node--raised > .process-block {
-  outline-style: dotted;
 }
 
 // O selo fica sobre o canto do bloco, fora do caminho da entrada (no meio do topo) e sem mudar o tamanho dele.
@@ -189,8 +183,9 @@ $process-run-mark-colors: (
   stroke-width: 3;
 }
 
-// Conexões do bloco selecionado: a que sai é cheia e a que chega é tracejada, para o sentido não depender da cor; as
-// outras recuam, e o caminho já percorrido continua reconhecível pelo traço mais grosso.
+// Conexões do bloco selecionado: a etiqueta "Sai" ou "Chega" diz o sentido, para ele não depender da cor. WHY: o fluxo de
+// sequência do BPMN é sempre uma linha contínua. As outras recuam, e o caminho já percorrido continua reconhecível pelo
+// traço mais grosso.
 .react-flow__edge.process-run-edge--out .react-flow__edge-path {
   stroke: var(--cui-primary);
   stroke-width: 3;
@@ -199,7 +194,6 @@ $process-run-mark-colors: (
 .react-flow__edge.process-run-edge--in .react-flow__edge-path {
   stroke: var(--cui-info);
   stroke-width: 3;
-  stroke-dasharray: 8 4;
 }
 
 .react-flow__edge.process-run-edge--dim {
@@ -213,7 +207,7 @@ $process-run-mark-colors: (
 
 .process-run-edge-label__taken {
   display: inline-flex;
-  color: var(--cui-success-text-emphasis);
+  color: var(--cui-success);
 
   svg {
     width: 0.75rem;
@@ -253,7 +247,7 @@ $process-run-mark-colors: (
 .process-run-legend__in {
   display: inline-block;
   width: 1.5rem;
-  border-top: 3px dashed var(--cui-info);
+  border-top: 3px solid var(--cui-info);
 }
 
 // Simulação no editor: o diagrama da execução ao lado das etapas ativas; em tela estreita, um embaixo do outro.

@@ -14,4 +14,21 @@ describe('RunLegend', () => {
     );
     expect(item?.querySelector('.process-flow-mark--default')).toBeTruthy();
   });
+
+  it.each([
+    ['Sai', 'conexão que sai do bloco selecionado', 'process-run-legend__out'],
+    [
+      'Chega',
+      'conexão que chega ao bloco selecionado',
+      'process-run-legend__in',
+    ],
+  ])('explica "%s", com a amostra da linha', (tag, meaning, sample) => {
+    render(<RunLegend />);
+
+    const legend = screen.getByRole('list', { name: 'Legenda do diagrama' });
+    const item = within(legend).getByText(tag).closest('li');
+
+    expect(item?.textContent).toContain(meaning);
+    expect(item?.querySelector(`.${sample}`)).toBeTruthy();
+  });
 });

@@ -9,14 +9,34 @@ import {
 import { useCanvasActions } from '../canvas-actions';
 import type { ProcessEdge } from '../process-graph';
 import { useEdgeDisplay } from './edge-display-context';
+import { EdgeProblemTag } from './edge-problem';
 import { SequenceFlowLine } from './sequence-flow-marks';
 
+interface EdgeLabelClassNameParams {
+  readonly selected: boolean | undefined;
+  readonly hasProblem: boolean;
+}
+
+function edgeLabelClassName(params: EdgeLabelClassNameParams): string {
+  const classes = ['process-edge-label', 'nodrag', 'nopan'];
+  if (params.selected) {
+    classes.push('process-edge-label--selected');
+  }
+  if (params.hasProblem) {
+    classes.push('process-edge-label--problem');
+  }
+  return classes.join(' ');
+}
+
 /**
- * Conexão em degraus com seta e, no caminho padrão, a barra no começo. O rótulo mostra o nome (ramo, desfecho ou o
- * digitado) e o significado da transição; o "+" no meio divide a conexão e insere um bloco nela.
+ * Conexão em degraus, sempre em linha contínua, com seta e, no caminho padrão, a barra no começo. O rótulo mostra o nome
+ * (ramo, desfecho ou o digitado) e o significado da transição; o "+" no meio divide a conexão e insere um bloco nela. A
+ * que quebra uma regra leva ao lado a etiqueta com o problema (`label`).
+ *
+ * WHY: a etiqueta não vai ao leitor de tela porque o nome da conexão já traz o mesmo texto.
  */
 export function ProcessEdgeView(props: EdgeProps<ProcessEdge>) {
-  const { id, markerEnd, style, selected } = props;
+  const { id, label: problem, markerEnd, style, selected } = props;
   const { requestInsertOnEdge } = useCanvasActions();
   const display = useEdgeDisplay(id);
   const [path, labelX, labelY] = getSmoothStepPath(props);
@@ -33,7 +53,10 @@ export function ProcessEdgeView(props: EdgeProps<ProcessEdge>) {
       />
       <EdgeLabelRenderer>
         <div
-          className={`process-edge-label nodrag nopan${selected ? ' process-edge-label--selected' : ''}`}
+          className={edgeLabelClassName({
+            selected,
+            hasProblem: Boolean(problem),
+          })}
           style={{
             transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
           }}
@@ -54,6 +77,11 @@ export function ProcessEdgeView(props: EdgeProps<ProcessEdge>) {
           >
             <CIcon icon={cilPlus} aria-hidden="true" />
           </button>
+          {problem ? (
+            <span className="process-edge-label__problem" aria-hidden="true">
+              <EdgeProblemTag>{problem}</EdgeProblemTag>
+            </span>
+          ) : null}
         </div>
       </EdgeLabelRenderer>
     </>

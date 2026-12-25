@@ -5,6 +5,7 @@ import type { Graph } from '../model/blocks';
 import { block, link } from '../model/test-graph';
 import { ProcessEditor } from '../process-editor';
 import { mockReactFlow } from '../react-flow-test-setup';
+import type { DocumentValidator } from '../use-document-validation';
 
 mockReactFlow();
 
@@ -13,6 +14,29 @@ const DEFAULT_MARK = '.process-flow-mark--default';
 const ENTRY_EDGE = 'Conexão de Início para Valor alto?';
 const YES_EDGE = 'Conexão de Valor alto? para Cotar, Sim';
 const NO_EDGE = 'Conexão de Valor alto? para Pagar, Não';
+const YES_EDGE_ID = 'high-yes-quote';
+const EDGE_PROBLEM = 'Valor alto?: a conexão para "Cotar" fecha um ciclo.';
+const PROBLEM_TAG = `Problema: ${EDGE_PROBLEM}`;
+
+/** A validação espera a edição acalmar antes de pedir ao serviço; o teste dá folga a essa espera. */
+const SETTLE_MS = 3000;
+
+/** O serviço simulado: acusa um problema na conexão do Sim. */
+const refuseYesEdge: DocumentValidator = async () => ({
+  ok: true,
+  value: {
+    issues: [
+      {
+        key: `undeclared-loop:${YES_EDGE_ID}`,
+        code: 'undeclared-loop',
+        severity: 'error',
+        edgeId: YES_EDGE_ID,
+        message: EDGE_PROBLEM,
+      },
+    ],
+    levels: [],
+  },
+});
 
 /** Início > Valor alto? (Sim, com condição: Cotar; Não, o caminho padrão: Pagar). */
 function purchase(splitType = 'decision'): Graph {
@@ -119,5 +143,59 @@ describe('ProcessEdgeView: nome da conexão', () => {
 
     expect(await findEdge(`${ENTRY_EDGE}, Pedido recebido`)).toBeTruthy();
     expect(await within(canvas()).findByText('Pedido recebido')).toBeTruthy();
+  });
+});
+
+describe('ProcessEdgeView: conexão com problema', () => {
+  async function findEdgeWithProblem() {
+    render(
+      <ProcessEditor
+        initial={purchase()}
+        store={memoryDraftStore()}
+        validator={refuseYesEdge}
+      />,
+    );
+    return screen.findByRole(
+      'group',
+      { name: `${YES_EDGE}. ${PROBLEM_TAG}` },
+      { timeout: SETTLE_MS },
+    );
+  }
+
+  it('escreve o problema numa etiqueta ao lado da linha, que o nome da conexão já diz ao leitor de tela', async () => {
+    await findEdgeWithProblem();
+
+    const tag = within(canvas()).getByText(PROBLEM_TAG);
+
+    expect(tag.closest('[aria-hidden="true"]')).toBeTruthy();
+    expect(tag.closest('.process-edge-label--problem')).toBeTruthy();
+  });
+
+  it('continua em linha contínua, com a seta cheia', async () => {
+    const edge = await findEdgeWithProblem();
+
+    const line = edge.querySelector<SVGPathElement>('.react-flow__edge-path');
+
+    expect(line?.getAttribute('marker-end')).toContain('arrowclosed');
+    expect(line?.getAttribute('stroke-dasharray')).toBeNull();
+    expect(line?.style.strokeDasharray).toBeFalsy();
+  });
+
+  it('não põe etiqueta nas conexões sem problema', async () => {
+    await findEdgeWithProblem();
+
+    expect(
+      document.querySelectorAll('.process-edge-label--problem'),
+    ).toHaveLength(1);
+  });
+
+  it('mantém o botão de inserir bloco na conexão com problema', async () => {
+    await findEdgeWithProblem();
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Inserir bloco na conexão de Valor alto? para Cotar',
+      }),
+    ).toBeTruthy();
   });
 });

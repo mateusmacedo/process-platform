@@ -1,14 +1,14 @@
 import type { NodeProps } from '@xyflow/react';
 
-import { BlockSymbol } from '../block-symbol';
-import { nodeNotation } from '../model/node-notation';
 import type { ProcessNode } from '../process-graph';
 
-/** Anotação: nota livre no canvas, sem pontos de conexão, com o colchete da notação à esquerda. */
+/**
+ * Anotação: nota livre no canvas, sem pontos de conexão, com o texto dentro do retângulo aberto à direita, que é a forma
+ * dela no BPMN.
+ */
 export function AnnotationNode({ data }: NodeProps<ProcessNode>) {
   return (
     <div className="process-annotation">
-      <BlockSymbol notation={nodeNotation({ type: 'annotation', data })} />
       {data.label.trim() || 'Anotação vazia'}
     </div>
   );
