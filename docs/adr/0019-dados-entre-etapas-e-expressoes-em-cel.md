@@ -21,18 +21,19 @@ A linguagem das expressões precisa rodar no backend, que no repositório tem se
 
 Regras do dialeto, que o adaptador aplica:
 
-- Só existem os grupos `etapas` e, dentro de um subprocesso, `entrada`. A regra de exibição de um campo lê só o grupo `formulario`, que não existe nas outras expressões.
+- Só existem os grupos `etapas` e, dentro de um subprocesso, `entrada`. A regra de exibição de um campo lê só o grupo `formulario`, e a expressão que tira o valor de uma chave de correlação, só o grupo `mensagem`, a carga da mensagem; nenhum dos dois existe nas outras expressões.
 - Todo número inteiro escrito na expressão é tratado como decimal. Os números dos campos são decimais, e o CEL não mistura inteiro com decimal numa conta: sem essa regra, `valor * 2` falharia.
 - Data é texto `AAAA-MM-DD` e compara como texto.
 
 **Onde as expressões entram:**
 
-| Lugar                       | O que a expressão faz                                                                                                  |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Decisão e decisão inclusiva | Com "Decidir sozinho pelas condições" marcado, o motor segue pelo ramo cuja condição for atendida                      |
-| Campo de uma etapa          | Calcula o valor com que o campo começa; a pessoa pode alterar                                                          |
-| Exibição de um campo        | Diz se o campo aparece, conforme o que a pessoa já respondeu no mesmo formulário                                       |
-| Subprocesso                 | Entradas calculadas com os dados do canvas de fora; saídas calculadas com os de dentro e lidas fora como dado do bloco |
+| Lugar                       | O que a expressão faz                                                                                                                     |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Decisão e decisão inclusiva | Com "Decidir sozinho pelas condições" marcado, o motor segue pelo ramo cuja condição for atendida                                         |
+| Campo de uma etapa          | Calcula o valor com que o campo começa; a pessoa pode alterar                                                                             |
+| Exibição de um campo        | Diz se o campo aparece, conforme o que a pessoa já respondeu no mesmo formulário                                                          |
+| Subprocesso                 | Entradas calculadas com os dados do canvas de fora; saídas calculadas com os de dentro e lidas fora como dado do bloco                    |
+| Propriedade de correlação   | Tira da carga de cada mensagem o valor que diz de qual execução ela é ([ADR 0057](./0057-eventos-mensagens-sinais-erros-e-escalacoes.md)) |
 
 **Um campo pode ter uma regra de exibição (`visibleWhen`).** Ela vale nos blocos em que uma pessoa preenche campos e lê as respostas em andamento como `formulario.<chave do campo>`, que ainda não são dados gravados de uma etapa:
 
