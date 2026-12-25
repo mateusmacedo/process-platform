@@ -6,7 +6,7 @@ const WEBHOOK: WebhookData = {
   id: 'wh-1',
   name: 'Pedidos',
   url: 'https://pedidos.exemplo.com/eventos',
-  events: ['card.created'],
+  events: ['card.created.v1'],
   enabled: true,
   removalPending: false,
   revision: 2,
@@ -21,7 +21,7 @@ const CHANGE = {
   revision: 2,
   name: 'Pedidos',
   url: WEBHOOK.url,
-  events: ['card.created' as const],
+  events: ['card.created.v1' as const],
   enabled: false,
 };
 
@@ -34,7 +34,7 @@ describe('falso dos webhooks', () => {
       idempotencyKey: 'k-0',
       name: 'Faturas',
       url: 'https://faturas.exemplo.com',
-      events: ['task.decided'],
+      events: ['task.decided.v1'],
       enabled: true,
     });
 

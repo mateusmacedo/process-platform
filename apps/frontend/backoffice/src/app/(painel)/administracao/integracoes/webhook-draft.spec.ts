@@ -13,7 +13,7 @@ function validDraft(overrides: Partial<WebhookDraft> = {}): WebhookDraft {
   return {
     name: 'Pedidos',
     url: 'https://pedidos.exemplo.com/eventos',
-    events: ['card.created'],
+    events: ['card.created.v1'],
     enabled: true,
     ...overrides,
   };
@@ -49,14 +49,18 @@ describe('rascunho do webhook', () => {
   });
 
   it('liga e desliga um evento sem repetir, na ordem do catálogo', () => {
-    const withMoved = withEvent(validDraft({ events: [] }), 'card.moved', true);
-    const withBoth = withEvent(withMoved, 'card.created', true);
-    expect(withBoth.events).toEqual(['card.created', 'card.moved']);
-    const withoutCreated = withEvent(withBoth, 'card.created', false);
-    expect(withoutCreated.events).toEqual(['card.moved']);
-    expect(withEvent(withBoth, 'card.moved', true).events).toEqual([
-      'card.created',
-      'card.moved',
+    const withMoved = withEvent(
+      validDraft({ events: [] }),
+      'card.moved.v1',
+      true,
+    );
+    const withBoth = withEvent(withMoved, 'card.created.v1', true);
+    expect(withBoth.events).toEqual(['card.created.v1', 'card.moved.v1']);
+    const withoutCreated = withEvent(withBoth, 'card.created.v1', false);
+    expect(withoutCreated.events).toEqual(['card.moved.v1']);
+    expect(withEvent(withBoth, 'card.moved.v1', true).events).toEqual([
+      'card.created.v1',
+      'card.moved.v1',
     ]);
   });
 
@@ -68,15 +72,15 @@ describe('rascunho do webhook', () => {
     ).toEqual({
       name: 'Pedidos',
       url: 'https://a.exemplo.com',
-      events: ['card.created'],
+      events: ['card.created.v1'],
       enabled: true,
     });
   });
 
   it('copia uma inscrição existente sem compartilhar a lista de eventos', () => {
-    const webhook = fakeWebhook({ events: ['run.closed'] });
+    const webhook = fakeWebhook({ events: ['run.closed.v1'] });
     const draft = draftOf(webhook);
-    expect(draft.events).toEqual(['run.closed']);
+    expect(draft.events).toEqual(['run.closed.v1']);
     expect(draft.events).not.toBe(webhook.events);
   });
 });
