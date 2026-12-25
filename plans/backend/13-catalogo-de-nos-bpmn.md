@@ -124,6 +124,7 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 - [ ] 13.18 Parte 4 (#159): eventos intermediários.
 - [ ] 13.19 Parte 5 (#160): eventos de fim.
 - [ ] 13.20 Parte 6 (#161): fluxos de sequência, em dez fatias (69 pontos). Desenho: [13-partes/06-fluxos-de-sequencia.md](./13-partes/06-fluxos-de-sequencia.md). A dependência medida no desenho: a parte 1, da fatia 6.3 em diante (a 6.1 e a 6.2 começam sem outra parte); o fecho dos 156 requisitos pede também as partes 7, 11, 13, 14, 15, 16, 18, 19 e 20 (fatia 6.10).
+  - [x] 6.1 ([#231](https://github.com/mateusmacedo/process-platform/issues/231), 3 pontos): nome da ligação que não se perde e barra do caminho padrão nos desvios.
 - [ ] 13.21 Parte 7 (#162): gateways.
 - [ ] 13.22 Parte 8 (#163): tarefas, em doze fatias (87 pontos, com a observabilidade). Desenho: [13-partes/08-tarefas.md](./13-partes/08-tarefas.md). A dependência medida no desenho: a parte 1; o fecho dos 103 requisitos pede também as partes 2, 6, 9, 10, 13, 14 e 18 (fatia 8.12).
 - [ ] 13.23 Parte 9 (#164): recursos e interação humana, em nove fatias (75 pontos). Desenho: [13-partes/09-recursos-e-interacao-humana.md](./13-partes/09-recursos-e-interacao-humana.md). A dependência medida no desenho: a parte 1; a parte 8 só na fatia 9.9.
@@ -140,6 +141,7 @@ Cada uma é decidida quando a parte que ela bloqueia começar, pela recomendaç�
 - [ ] 13.31 Parte 17 (#172): conversações.
 - [ ] 13.32 Parte 18 (#173): coreografia.
 - [ ] 13.33 Parte 19 (#174): artefatos e notação, em treze fatias (112 pontos). Desenho: [13-partes/19-artefatos-e-notacao.md](./13-partes/19-artefatos-e-notacao.md). A dependência medida no desenho: a parte 1, da fatia 19.3 em diante (a 19.1 e a 19.2 começam sem outra parte); 101 requisitos fecham com as outras partes, nas fatias 19.11, 19.12 e 19.13.
+  - [x] 19.2 ([#232](https://github.com/mateusmacedo/process-platform/issues/232), 8 pontos): impressão do diagrama em páginas, com Off-Page Connector.
 - [ ] 13.34 Parte 20 (#175): conformidade e intercâmbio.
 - [ ] 13.35 Fechamento: conferência no Floci com um processo por elemento, status update no Project e milestone fechada.
 
