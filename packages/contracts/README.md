@@ -54,6 +54,7 @@ packages/contracts/
   conformance/expression-cases.json        os casos de conformidade do dialeto de expressões
   conformance/file-types.json              o catálogo dos arquivos que um campo do formulário aceita
   conformance/field-check-cases.json       os casos da conferência de um campo por API: caminho, valor e status
+  conformance/message-flow-table.json      a Table 7.4 do BPMN: de onde para onde um fluxo de mensagem pode ir
   src/check-contracts.ts                   a conferência do target validate: o relatório e a entrada
   src/contract-sources.ts                  a leitura dos esquemas, dos exemplos e do catálogo
   src/schema-check.ts                      o nome, a identidade e a compilação de cada esquema
@@ -111,6 +112,10 @@ O `task.dispatched.v1` só leva a `key` e a `visibleWhen` dos campos quando o fo
 ### Os arquivos que um campo aceita
 
 [`conformance/file-types.json`](./conformance/file-types.json) é a fonte única do catálogo de arquivos do campo de arquivo ([ADR 0053](../../docs/adr/0053-arquivos-do-formulario-no-s3.md)): os tipos, as extensões de cada um, o tipo do conteúdo que cada extensão dá e o tamanho máximo. O catálogo tem duas implementações, o `FileType` da lib `process-graph` e o do painel, e um teste de cada lado confere a sua contra o arquivo.
+
+### De onde para onde um fluxo de mensagem pode ir
+
+[`conformance/message-flow-table.json`](./conformance/message-flow-table.json) é a fonte única da Table 7.4 do BPMN 2.0 ([ADR 0059](../../docs/adr/0059-colaboracao-participantes-fluxos-de-mensagem-e-parceiros.md)): `cells` tem as 36 células (`from`, `to` e `allowed`; `pool` é o participante, `throw-event` é o evento intermediário na origem e `wait-event`, no destino), e `kinds` diz de que lado cada tipo de nó do catálogo, e a raia, pode ficar (`kind`, `source` e `target`). O serviço `process` confere o catálogo de nós contra ela (`MessageFlowTableTest`; o `build.gradle` copia o arquivo para o classpath de teste), e o painel, a regra que oferece as pontas de um fluxo (`message-flow-rules.spec.ts`).
 
 ## Evolução
 

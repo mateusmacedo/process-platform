@@ -64,7 +64,7 @@ class MessageFlowTableTest {
 
   private static JsonNode table() throws IOException {
     try (InputStream file = MessageFlowTableTest.class
-        .getResourceAsStream("/message-flow-table.json")) {
+        .getResourceAsStream("/conformance/message-flow-table.json")) {
       return new ObjectMapper().readTree(file);
     }
   }
