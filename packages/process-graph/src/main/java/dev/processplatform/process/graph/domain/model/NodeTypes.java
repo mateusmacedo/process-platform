@@ -76,7 +76,7 @@ import java.util.Optional;
  */
 public final class NodeTypes {
 
-  public static final int VERSION = 6;
+  public static final int VERSION = 7;
 
   private static final List<EventDefinition.Type> ENDING_DEFINITIONS = List
       .of(EventDefinition.Type.ERROR, EventDefinition.Type.ESCALATION,
@@ -137,7 +137,7 @@ public final class NodeTypes {
         OutputMode.SINGLE, List.of(SINGLE_OUTPUT),
         fields(TRIGGER, OPTIONAL, SCHEDULE, CONDITIONAL, TRIGGER_MESSAGE,
             CONDITIONAL),
-        false, Optional.empty());
+        false, Optional.empty()).onMessageFlow(MessageFlowSide.TARGET);
   }
 
   private static NodeType task() {
@@ -201,7 +201,8 @@ public final class NodeTypes {
             DEADLINE, OPTIONAL, EVENT_DEFINITIONS, OPTIONAL,
             EVENT_DEFINITION_REFS, OPTIONAL, EVENT_OUTPUTS, OPTIONAL, MILESTONE,
             OPTIONAL),
-        false, Optional.empty(), AWAITED_DEFINITIONS);
+        false, Optional.empty(), AWAITED_DEFINITIONS)
+        .onMessageFlow(MessageFlowSide.TARGET);
   }
 
   /**
@@ -214,7 +215,8 @@ public final class NodeTypes {
         fields(DESCRIPTION, OPTIONAL, EVENT_DEFINITIONS, OPTIONAL,
             EVENT_DEFINITION_REFS, OPTIONAL, EVENT_INPUTS, OPTIONAL, MILESTONE,
             OPTIONAL),
-        false, Optional.empty(), THROWN_DEFINITIONS);
+        false, Optional.empty(), THROWN_DEFINITIONS)
+        .onMessageFlow(MessageFlowSide.SOURCE);
   }
 
   private static NodeType timer() {
@@ -292,7 +294,8 @@ public final class NodeTypes {
         fields(EXCEPTION_TRIGGER, OPTIONAL, TIMEOUT, CONDITIONAL,
             INTERRUPTING, OPTIONAL, EVENT_DEFINITIONS, OPTIONAL,
             EVENT_DEFINITION_REFS, OPTIONAL, EVENT_OUTPUTS, OPTIONAL),
-        false, Optional.empty(), ENDING_DEFINITIONS);
+        false, Optional.empty(), ENDING_DEFINITIONS)
+        .onMessageFlow(MessageFlowSide.TARGET);
   }
 
   private static NodeType subprocess() {
@@ -310,7 +313,8 @@ public final class NodeTypes {
         fields(OUTCOME, EXPECTED, OUTCOME_LABEL, CONDITIONAL,
             EVENT_DEFINITIONS, OPTIONAL, EVENT_DEFINITION_REFS, OPTIONAL,
             EVENT_INPUTS, OPTIONAL, MILESTONE, OPTIONAL),
-        false, Optional.empty(), ENDING_DEFINITIONS);
+        false, Optional.empty(), ENDING_DEFINITIONS)
+        .onMessageFlow(MessageFlowSide.SOURCE);
   }
 
   private static NodeType annotation() {
@@ -322,7 +326,8 @@ public final class NodeTypes {
   private static NodeType activity(NodeKind kind, OutputMode output,
       List<FieldSpec> fields, boolean acceptsExceptions) {
     return new NodeType(kind, NodeCategory.ACTIVITIES, InputLimit.ONE, output,
-        activityOutputs(output), fields, acceptsExceptions, Optional.empty());
+        activityOutputs(output), fields, acceptsExceptions, Optional.empty())
+        .onMessageFlow(MessageFlowSide.BOTH);
   }
 
   /**
@@ -334,7 +339,8 @@ public final class NodeTypes {
     List<PortSpec> ports = new ArrayList<>(activityOutputs(output));
     ports.add(DUE_EXPIRED);
     return new NodeType(kind, NodeCategory.ACTIVITIES, InputLimit.ONE, output,
-        ports, fields, true, Optional.empty());
+        ports, fields, true, Optional.empty())
+        .onMessageFlow(MessageFlowSide.BOTH);
   }
 
   private static List<PortSpec> activityOutputs(OutputMode output) {

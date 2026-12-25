@@ -8,10 +8,15 @@ import java.util.Optional;
  * do fluxo: estruturas de dados, erros, escalações, sinais e definições de
  * evento reutilizáveis.
  * Ficam no documento do processo, na versão publicada, só no nível de cima.
+ *
+ * <p>
+ * NOTE: a colaboração sem conteúdo conta como nenhuma: o processo que não diz
+ * com quem conversa continua sem o membro.
  */
 public record Declarations(List<ItemDeclaration> itemDefinitions,
     List<ErrorDeclaration> errors, List<EventDefinition> eventDefinitions,
-    List<EscalationDeclaration> escalations, List<SignalDeclaration> signals) {
+    List<EscalationDeclaration> escalations, List<SignalDeclaration> signals,
+    Optional<Collaboration> collaboration) {
 
   /**
    * A linguagem das estruturas ({@code typeLanguage} do BPMN) que o documento
@@ -28,6 +33,16 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
     eventDefinitions = List.copyOf(eventDefinitions);
     escalations = List.copyOf(escalations);
     signals = List.copyOf(signals);
+    collaboration = collaboration.filter(Collaboration::hasContent);
+  }
+
+  /** As definições de um processo sem colaboração. */
+  public Declarations(List<ItemDeclaration> itemDefinitions,
+      List<ErrorDeclaration> errors, List<EventDefinition> eventDefinitions,
+      List<EscalationDeclaration> escalations,
+      List<SignalDeclaration> signals) {
+    this(itemDefinitions, errors, eventDefinitions, escalations, signals,
+        Optional.empty());
   }
 
   /** As definições de um processo sem sinais. */
@@ -50,7 +65,7 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
   public boolean isEmpty() {
     return itemDefinitions.isEmpty() && errors.isEmpty()
         && eventDefinitions.isEmpty() && escalations.isEmpty()
-        && signals.isEmpty();
+        && signals.isEmpty() && collaboration.isEmpty();
   }
 
   public Optional<ItemDeclaration> item(String id) {
@@ -118,6 +133,12 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
         signalOf(definition).map(SignalDeclaration::structureRef);
     };
     return ref.flatMap(this::item);
+  }
+
+  /** As mesmas definições, com a colaboração dada. */
+  public Declarations withCollaboration(Collaboration newCollaboration) {
+    return new Declarations(itemDefinitions, errors, eventDefinitions,
+        escalations, signals, Optional.of(newCollaboration));
   }
 
   private static <T extends BaseElement> Optional<T> find(List<T> elements,

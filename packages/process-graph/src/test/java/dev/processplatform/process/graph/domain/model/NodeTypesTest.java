@@ -4,9 +4,11 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -161,7 +163,55 @@ class NodeTypesTest {
     assertEquals(3, NodeTypes.of(NodeKind.APPROVAL).outputPorts().size());
     assertEquals(List.of(Ports.NEXT, Ports.EXHAUSTED), NodeTypes
         .of(NodeKind.LOOP).outputPorts().stream().map(PortSpec::id).toList());
-    assertEquals(6, NodeTypes.VERSION);
+    assertEquals(7, NodeTypes.VERSION);
+  }
+
+  @Test
+  void catalogsTheSideOfAMessageFlowOfEachKind() {
+    assertEquals(List.of("task", "human-task", "approval", "automated-task",
+        "send-message", "subprocess", "for-each"),
+        kindsOn(MessageFlowSide.BOTH));
+    assertEquals(List.of("start", "wait-event", "exception"),
+        kindsOn(MessageFlowSide.TARGET));
+    assertEquals(List.of("throw-event", "end"),
+        kindsOn(MessageFlowSide.SOURCE));
+    assertEquals(List.of("timer", "decision", "merge", "inclusive-split",
+        "inclusive-join", "parallel-split", "parallel-join", "loop",
+        "annotation"), kindsOn(MessageFlowSide.NONE));
+  }
+
+  @Test
+  void tellsTheSidesAMessageFlowMayUse() {
+    assertTrue(MessageFlowSide.BOTH.allowsSource());
+    assertTrue(MessageFlowSide.BOTH.allowsTarget());
+    assertTrue(MessageFlowSide.SOURCE.allowsSource());
+    assertFalse(MessageFlowSide.SOURCE.allowsTarget());
+    assertFalse(MessageFlowSide.TARGET.allowsSource());
+    assertTrue(MessageFlowSide.TARGET.allowsTarget());
+    assertFalse(MessageFlowSide.NONE.allowsSource());
+    assertFalse(MessageFlowSide.NONE.allowsTarget());
+    assertEquals(List.of("none", "source", "target", "both"),
+        Arrays.stream(MessageFlowSide.values()).map(MessageFlowSide::value)
+            .toList());
+  }
+
+  /** Um artefato ou um gateway novo entra na recusa sem mudar a regra. */
+  @Test
+  void noArtifactOrGatewayMayBeOnAMessageFlow() {
+    NodeType artifact = NodeTypes.of(NodeKind.ANNOTATION);
+    NodeType gateway = NodeTypes.of(NodeKind.DECISION);
+
+    assertThrows(IllegalArgumentException.class,
+        () -> artifact.onMessageFlow(MessageFlowSide.TARGET));
+    assertThrows(IllegalArgumentException.class,
+        () -> gateway.onMessageFlow(MessageFlowSide.SOURCE));
+    assertEquals(artifact, artifact.onMessageFlow(MessageFlowSide.NONE));
+  }
+
+  private static List<String> kindsOn(MessageFlowSide side) {
+    return NodeTypes.all().stream()
+        .filter(type -> type.messageFlowSide() == side)
+        .map(type -> type.kind().value()).toList();
   }
 
   @Test
