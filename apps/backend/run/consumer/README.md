@@ -26,7 +26,7 @@ Os dois gatilhos do stream começam em `LATEST`, com lotes de até 100 registros
 
 ## Traces
 
-A aplicação usa a lib `tracing` ([ADR 0055](../../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, a função `publisher` abre o span `publish <tipo>` por evento publicado; a `stream` só registra log e não abre span. Cada span é a raiz de um trace próprio, ligado por link ao de quem gravou o fato; sem o endereço, o SDK nasce desligado.
+A aplicação usa a lib `tracing` ([ADR 0055](../../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, a função `publisher` abre o span `publish <tipo>` por evento publicado; a `stream`, que só registra log, abre um `process stream` por execução, sem link. As chamadas ao DynamoDB e ao EventBridge entram no trace de quem as faz. Cada span desses é a raiz de um trace próprio, e o `publish` se liga por link ao de quem gravou o fato; sem o endereço, o SDK nasce desligado.
 
 ## Comandos
 
