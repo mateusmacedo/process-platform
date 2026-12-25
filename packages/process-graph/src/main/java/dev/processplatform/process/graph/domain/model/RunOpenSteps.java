@@ -85,9 +85,9 @@ public final class RunOpenSteps {
   }
 
   /**
-   * As exceções que uma pessoa pode acionar: a borda com definição de erro só
-   * se aciona com o erro lançado, a de tempo é do relógio na semântica em que
-   * ele dispara, e a ficha falha não aciona nenhuma.
+   * As exceções que uma pessoa pode acionar. Na semântica em que o relógio da
+   * borda dispara, as de erro e de escalação; nas anteriores, a que não tem
+   * definição de evento. A ficha falha não aciona nenhuma.
    */
   private static List<RunStep.Boundary> raisable(RunStep step, RunToken token,
       boolean clocked) {
@@ -95,8 +95,9 @@ public final class RunOpenSteps {
       return List.of();
     }
     return step.boundaries().stream()
-        .filter(boundary -> !boundary.thrownOnly()
-            && !(clocked && boundary.hasClock()))
+        .filter(boundary -> clocked
+            ? boundary.raisedByPerson()
+            : !boundary.thrownOnly())
         .toList();
   }
 

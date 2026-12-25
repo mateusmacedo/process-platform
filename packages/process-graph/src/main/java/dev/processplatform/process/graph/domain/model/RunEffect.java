@@ -76,11 +76,20 @@ public sealed interface RunEffect {
         RunEffect {
   }
 
-  /** Uma exceção presa à etapa foi acionada. */
+  /**
+   * Uma exceção presa à etapa foi acionada. {@code origin} é quem a acionou, e
+   * falta ({@code null}) nas semânticas em que o prazo dela também passa por
+   * aqui.
+   */
   record ExceptionRaised(String step, String name, String exception,
-      String exceptionName, boolean interrupting, String note)
-      implements
-        RunEffect {
+      String exceptionName, boolean interrupting, String note,
+      ResolvedBy origin) implements RunEffect {
+
+    /** A exceção acionada sem dizer por quem. */
+    public ExceptionRaised(String step, String name, String exception,
+        String exceptionName, boolean interrupting, String note) {
+      this(step, name, exception, exceptionName, interrupting, note, null);
+    }
   }
 
   /** De onde o erro saiu. */
@@ -356,7 +365,8 @@ public sealed interface RunEffect {
   /**
    * A atividade começou, e o relógio da borda {@code exception} armou na
    * ativação {@code token}. Quem executa a versão conta o tempo e devolve o
-   * vencimento com o {@link RunEvent.DeadlineReached} da borda.
+   * vencimento com o {@link RunEvent.DeadlineReached} da borda. No ciclo, sai
+   * um por ocorrência, com o número dela no {@code timer}.
    */
   record BoundaryTimerArmed(String step, String token, String exception,
       String exceptionName, RunTimer timer) implements BoundaryEffect {
@@ -378,14 +388,29 @@ public sealed interface RunEffect {
    * O gatilho da borda aconteceu, sem ninguém a acionar.
    * {@code cancelledActivities} é como no {@link MessageCaught}, e
    * {@code cancelledItems} são os itens do "para cada" que não terminaram.
+   * {@code occurrence} é o número da ocorrência do ciclo, a partir de 1, e
+   * falta ({@code null}) no tempo que não se repete.
+   *
+   * <p>
+   * INVARIANT: no ciclo que continua, o {@link BoundaryTimerArmed} da
+   * ocorrência seguinte vem depois deste no mesmo passo.
    */
   record BoundaryTriggered(String step, String token, String name,
       String exception, String exceptionName, EventDefinition.Type trigger,
       boolean interrupting, List<String> cancelledActivities,
-      int cancelledItems) implements BoundaryEffect {
+      int cancelledItems, Integer occurrence) implements BoundaryEffect {
 
     public BoundaryTriggered {
       cancelledActivities = List.copyOf(cancelledActivities);
+    }
+
+    /** O disparo que não se repete. */
+    public BoundaryTriggered(String step, String token, String name,
+        String exception, String exceptionName, EventDefinition.Type trigger,
+        boolean interrupting, List<String> cancelledActivities,
+        int cancelledItems) {
+      this(step, token, name, exception, exceptionName, trigger, interrupting,
+          cancelledActivities, cancelledItems, null);
     }
   }
 

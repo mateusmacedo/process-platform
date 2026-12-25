@@ -11,9 +11,10 @@ import java.util.Map;
  */
 final class RunErrors {
 
+  static final String NOT_CAPTURED = "Dados do erro não capturados.";
+
   private static final String UNHANDLED_LABEL = "Erro sem captura";
   private static final String NOT_EVALUATED = "Dados do erro não calculados.";
-  private static final String NOT_CAPTURED = "Dados do erro não capturados.";
 
   private RunErrors() {
   }

@@ -2,16 +2,32 @@ package dev.processplatform.process.graph.domain.model;
 
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /** O tempo de uma borda, conhecido quando o relógio dela arma. */
 final class RunTimers {
 
-  private static final String NO_TIME = "A borda não diz a data nem a duração.";
+  private static final String NO_TIME = "A borda não diz a data, a duração nem "
+      + "a repetição.";
   private static final String NOT_A_MOMENT = "A expressão precisa resultar em "
       + "data com horário em ISO 8601.";
   private static final String NOT_A_DURATION = "A expressão precisa resultar "
       + "em duração em ISO 8601.";
+  private static final String NOT_A_CYCLE = "A expressão precisa resultar em "
+      + "repetição em ISO 8601.";
+  private static final String NO_REPETITION = "A repetição precisa acontecer "
+      + "ao menos uma vez.";
+  private static final String TOO_SHORT = "O intervalo da repetição precisa "
+      + "ser de pelo menos 1 minuto.";
+
+  private static final Form DATE = new Form(
+      text -> IsoTime.isMoment(text) ? null : NOT_A_MOMENT,
+      text -> new RunTimer(text, null));
+  private static final Form DURATION = new Form(
+      text -> IsoTime.isDuration(text) ? null : NOT_A_DURATION,
+      text -> new RunTimer(null, text));
+  private static final Form CYCLE = new Form(RunTimers::cycleProblem,
+      RunTimer::every);
 
   /** A duração em ISO 8601 de cada unidade do tempo limite antigo. */
   private static final Map<String, String> ISO_BY_UNIT = Map.of("minutes",
@@ -35,26 +51,49 @@ final class RunTimers {
       return ofTimeout(boundary.timeout());
     }
     if (clock.timeDate() != null) {
-      return calculated(flow, place, clock.timeDate(), new Form(
-          IsoTime::isMoment, text -> new RunTimer(text, null), NOT_A_MOMENT));
+      return calculated(flow, place, clock.timeDate(), DATE);
     }
     if (clock.timeDuration() != null) {
-      return calculated(flow, place, clock.timeDuration(),
-          new Form(IsoTime::isDuration, text -> new RunTimer(null, text),
-              NOT_A_DURATION));
+      return calculated(flow, place, clock.timeDuration(), DURATION);
+    }
+    if (clock.timeCycle() != null) {
+      return calculated(flow, place, clock.timeCycle(), CYCLE);
     }
     return new Reading(null, NO_TIME);
   }
 
-  /** O que diferencia a data da duração: a forma, o tempo e o problema. */
-  private record Form(Predicate<String> accepts,
-      Function<String, RunTimer> timerOf, String problem) {
+  /**
+   * O que diferencia a data, a duração e o ciclo: o problema do texto, que
+   * falta ({@code null}) quando ele serve, e o tempo que ele dá.
+   */
+  private record Form(UnaryOperator<String> problemOf,
+      Function<String, RunTimer> timerOf) {
+
+    Reading read(String text) {
+      String problem = problemOf.apply(text);
+      return problem == null
+          ? new Reading(timerOf.apply(text), null)
+          : new Reading(null, problem);
+    }
+  }
+
+  private static String cycleProblem(String text) {
+    TimerCycle.Problem problem = TimerCycle.problemOf(text);
+    if (problem == null) {
+      return null;
+    }
+    return switch (problem) {
+      case OUT_OF_FORM -> NOT_A_CYCLE;
+      case NO_REPETITION -> NO_REPETITION;
+      case TOO_SHORT -> TOO_SHORT;
+    };
   }
 
   private static Reading calculated(RunFlow flow, RunPlace place,
       String written, Form form) {
-    if (form.accepts().test(written)) {
-      return new Reading(form.timerOf().apply(written), null);
+    Reading literal = form.read(written);
+    if (literal.timer() != null) {
+      return literal;
     }
     RunExpressions.Computed computed = RunExpressions.value(flow.expressions(),
         written,
@@ -65,9 +104,7 @@ final class RunTimers {
     String text = computed.value() instanceof String read
         ? Names.trim(read)
         : null;
-    return form.accepts().test(text)
-        ? new Reading(form.timerOf().apply(text), null)
-        : new Reading(null, form.problem());
+    return form.read(text);
   }
 
   /** O tempo limite do formato antigo, com quantidade e unidade. */

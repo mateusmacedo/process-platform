@@ -26,4 +26,9 @@ public record RunBoundaryTimer(String step, String token, String exception,
   RunBoundaryTimer carriedTo(String newToken) {
     return new RunBoundaryTimer(step, newToken, exception, timer);
   }
+
+  /** O relógio da mesma borda e da mesma ativação, com outro tempo. */
+  RunBoundaryTimer with(RunTimer other) {
+    return new RunBoundaryTimer(step, token, exception, other);
+  }
 }

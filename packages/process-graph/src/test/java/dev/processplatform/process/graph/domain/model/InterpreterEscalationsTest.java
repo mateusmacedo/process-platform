@@ -137,8 +137,9 @@ class InterpreterEscalationsTest {
   }
 
   @Test
-  void anEscalationBoundaryIsNotRaisedByHand() {
-    RunDriver run = inSubprocess(catching("b", "sp", "atraso"));
+  void anEscalationBoundaryWasNotRaisedByHandBeforeTheClocks() {
+    RunDriver run = BoundaryGraphs.startedWithoutClocks(guarded(
+        escalatingSubprocess("atraso"), catching("b", "sp", "atraso")));
 
     assertEquals(RunRefusal.THROWN_ONLY, run.refuse(raise("sp", "b")));
   }

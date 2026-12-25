@@ -247,7 +247,8 @@ final class RunCompiler {
               .map(RunStep::filled).orElse(null);
           catches.add(new RunStep.Catch(caught.id(), code,
               capturedKey(exception, caught.id()),
-              payloadOf(declarations, definition)));
+              payloadOf(declarations, definition),
+              error.map(ErrorDeclaration::name).orElse(null)));
         }
       }
     }
@@ -271,7 +272,8 @@ final class RunCompiler {
               .map(RunStep::filled).orElse(null);
           catches.add(new RunStep.Catch(caught.id(), code,
               capturedKey(exception, caught.id()),
-              payloadOf(declarations, definition)));
+              payloadOf(declarations, definition),
+              escalation.map(EscalationDeclaration::name).orElse(null)));
         }
       }
     }

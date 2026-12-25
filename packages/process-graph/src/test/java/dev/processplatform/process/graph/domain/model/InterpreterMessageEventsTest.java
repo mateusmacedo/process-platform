@@ -283,7 +283,7 @@ class InterpreterMessageEventsTest {
     RunDriver run = RunDriver
         .started(guarded(task("t"), catching("b", "t", "cancelado")));
 
-    assertEquals(RunRefusal.THROWN_ONLY, run.refuse(raise("t", "b")));
+    assertEquals(RunRefusal.OCCURRENCE_ONLY, run.refuse(raise("t", "b")));
   }
 
   @Test

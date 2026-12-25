@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.Period;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
@@ -44,7 +45,7 @@ public final class IsoTime {
   }
 
   /** A duração separada na parte do calendário e na do relógio. */
-  private record Span(Period calendar, java.time.Duration clock) {
+  record Span(Period calendar, java.time.Duration clock) {
   }
 
   public static boolean isMoment(String text) {
@@ -57,6 +58,11 @@ public final class IsoTime {
 
   /** O instante que a data marca, ou {@code null} quando ela não é uma. */
   public static Instant momentOf(String text) {
+    return momentOf(text, ZoneOffset.UTC);
+  }
+
+  /** O mesmo instante, com a data sem deslocamento lida no fuso dado. */
+  static Instant momentOf(String text, ZoneId zone) {
     if (text == null) {
       return null;
     }
@@ -65,7 +71,7 @@ public final class IsoTime {
           LocalDateTime::from);
       return read instanceof OffsetDateTime exact
           ? exact.toInstant()
-          : LocalDateTime.from(read).toInstant(ZoneOffset.UTC);
+          : LocalDateTime.from(read).atZone(zone).toInstant();
     } catch (DateTimeException outOfForm) {
       return null;
     }
@@ -80,7 +86,7 @@ public final class IsoTime {
             .plus(span.clock()).toInstant();
   }
 
-  private static Span spanOf(String text) {
+  static Span spanOf(String text) {
     if (text == null || LONG_NUMBER.matcher(text).find()) {
       return null;
     }

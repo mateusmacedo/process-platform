@@ -198,8 +198,8 @@ class InterpreterErrorsTest {
   }
 
   @Test
-  void theBoundaryOfAThrownErrorIsNotRaisedByHand() {
-    RunDriver run = RunDriver.started(
+  void theBoundaryOfAThrownErrorWasNotRaisedByHandBeforeTheClocks() {
+    RunDriver run = BoundaryGraphs.startedWithoutClocks(
         guarded(failingSubprocess(), catching("b", "sp", "estoque")));
 
     assertEquals(RunRefusal.THROWN_ONLY, run.refuse(raise("sp", "b")));

@@ -615,6 +615,16 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
           || !messageCatches.isEmpty() || catches.stream()
               .anyMatch(caught -> caught.definitionId() != null);
     }
+
+    /**
+     * A borda que a pessoa registra na tarefa, na semântica em que o relógio
+     * dispara (ADR 0060): a de erro e a de escalação, com ou sem definição. A
+     * de tempo é do relógio, e a de sinal ou mensagem é do gatilho dela.
+     */
+    boolean raisedByPerson() {
+      return !hasClock() && signalCatches.isEmpty()
+          && messageCatches.isEmpty();
+    }
   }
 
   /**
@@ -626,10 +636,19 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
    * guardada.
    */
   public record Catch(String definitionId, String code, String key,
-      List<ActivityField> payload) {
+      List<ActivityField> payload, String name) {
 
     public Catch {
       payload = List.copyOf(payload);
+    }
+
+    /**
+     * A captura sem o nome da declaração, que só a borda de erro ou de
+     * escalação guarda, quando uma pessoa a registra.
+     */
+    public Catch(String definitionId, String code, String key,
+        List<ActivityField> payload) {
+      this(definitionId, code, key, payload, null);
     }
 
     /** A captura que pega qualquer erro, sem definição. */

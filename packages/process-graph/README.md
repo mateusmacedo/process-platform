@@ -33,7 +33,7 @@ A partir da semântica 4, o Error do BPMN 2.0 é declarado, lançado e capturado
 - **Propagação**: o erro sobe do escopo mais interno para o de fora e, no mesmo escopo, o código igual vale antes da captura sem código. A captura interrompe a atividade inteira, inclusive o subprocesso e os itens do "para cada", e segue pela borda (`ErrorThrown` e `ErrorCaught`).
 - **Falha de atividade**: `RunEvent.ActivityFailed` lança o erro com o código recebido; sem captura, o estado não muda (`ErrorUnresolved`), e quem executa abre o incidente.
 - **Sem captura**: a ficha fica `FAILED` no lugar do lançamento até uma pessoa confirmar (`RunEvent.Complete`), o que encerra o caminho. Na execução filha (`RunLevel.asCalled(CaughtByCaller)`), o erro lançado por um evento de Fim, ou recebido de uma filha dela, encerra a execução e sobe (`ErrorPropagated`, e depois `ChildFinished` com o `RunError`). A falha de atividade sem captura na filha só sobe quando a cadeia de chamada captura o código (`CaughtByCaller.around`, calculado no plano de quem chama); nos outros casos, sai `ErrorUnresolved` na atividade, sem mudar o estado, como na execução comum.
-- A borda com definição de erro não se aciona à mão: a recusa é `thrown-only`.
+- Na semântica 4, a borda com definição de erro não se aciona à mão (`thrown-only`); a partir da 5, a pessoa também a registra (seção "Eventos de borda").
 
 ## Escalações (semântica 4)
 
@@ -43,7 +43,7 @@ A Escalation do BPMN 2.0 entra na mesma semântica: sinaliza uma situação sem 
 - **Nós**: o Fim e o evento "Lançar evento" (`throw-event`) lançam as definições de escalação, na ordem; a borda com gatilho `error` captura as das definições dela, interrompendo ou não.
 - **Captura**: do escopo mais interno para o de fora, o código igual antes da captura sem código. As capturas que não interrompem abrem um caminho a mais; a que interrompe tira a atividade. No mesmo Fim com erro, o erro prevalece sobre a captura que interromperia.
 - **Sem captura**: fica registrada (`EscalationUnresolved`) e o caminho segue. Na execução filha, sai `EscalationPropagated` no momento do lançamento, e quem executa a entrega à etapa que chamou com `RunEvent.ChildEscalated`.
-- A borda com definição de escalação não se aciona à mão: a recusa é `thrown-only`.
+- Na semântica 4, a borda com definição de escalação não se aciona à mão (`thrown-only`); a partir da 5, a pessoa também a registra (seção "Eventos de borda").
 
 ## Sinais (semântica 4)
 
@@ -104,14 +104,16 @@ A Interface do BPMN 2.0 é um conjunto de operações de um serviço, e a Operat
 O Boundary Event do BPMN 2.0 fica preso a uma atividade e captura o que acontece enquanto ela está em curso. A partir da semântica 5 (`Semantics.CURRENT`), a borda de tempo dispara sozinha e a borda que interrompe tira a atividade inteira; a versão publicada antes guarda a semântica dela ([ADR 0060](../../docs/adr/0060-eventos-de-borda.md)).
 
 - **Catálogo de nós, versão 10**: toda atividade aceita borda (`acceptsExceptions` sai da categoria do tipo), e a borda aceita também a definição de tempo.
-- **Declaração**: `EventDefinition.TimerDefinition`, com `timeDate` ou `timeDuration`, literal em ISO 8601 (`IsoTime`) ou expressão que resulta em ISO 8601. `timeCycle` é lido e gravado, e a publicação ainda o recusa. O formato antigo (`exceptionTrigger: "timeout"` com quantidade e unidade) é convertido ao compilar.
+- **Declaração**: `EventDefinition.TimerDefinition`, com um só entre `timeDate`, `timeDuration` e `timeCycle`, literal em ISO 8601 (`IsoTime` e `TimerCycle`) ou expressão que resulta em ISO 8601. O formato antigo (`exceptionTrigger: "timeout"` com quantidade e unidade) é convertido ao compilar.
 - **Relógio**: a expressão é calculada uma vez, quando a atividade começa, com os dados do que veio antes dela. O interpretador não lê a hora: `BoundaryTimerArmed` entrega o `RunTimer`, e quem executa calcula o vencimento com `dueAt`. A expressão que falha não arma o relógio, a atividade segue e sai um `NodeProblem` (`timer-not-evaluated`).
 - **Um relógio por ativação**: o "para cada" tem um só, na ficha do item aberto mais antigo. A ficha que troca, pelo item seguinte ou pela etapa reaberta, leva o relógio com `BoundaryTimerCarried`, sem recomeçar.
 - **O que está armado**: `RunState.boundaryTimers`, que `RunOpenStep.boundaryTimers` mostra por etapa. O relógio que saiu dali está desarmado; não há efeito de desarme.
 - **Vencimento**: `RunEvent.DeadlineReached` com a borda. Aceito, sai `BoundaryTriggered`, com as fichas das atividades em curso que a borda tirou (`cancelledActivities`) e quantos itens ficaram sem terminar (`cancelledItems`). Sem relógio armado, a recusa é `timer-not-armed`.
-- **Interromper ou não**: a borda que interrompe tira a ficha, o que está dentro dela, todos os itens do "para cada" e a etapa que espera a execução filha. A que não interrompe abre um caminho a mais, e o relógio dela dispara uma vez por ativação.
-- **Pessoa**: a borda de tempo não se aciona à mão (`by-clock-only`), e a de erro, escalação, sinal ou mensagem segue recusada com `thrown-only`.
-- **Migração**: `ResumeEntry.boundaryDues` leva o vencimento de cada borda da etapa de destino, e o relógio arma nele em vez de recomeçar.
+- **Interromper ou não**: a borda que interrompe tira a ficha, o que está dentro dela, todos os itens do "para cada" e a etapa que espera a execução filha. A que não interrompe abre um caminho a mais; a data e a duração dela disparam uma vez por ativação, e a repetição, a cada ocorrência.
+- **Repetição**: `TimerCycle` lê o ciclo do ISO 8601 (`R/PT1H`, `R5/P1D`, com início ou fim opcionais), em que o número depois do `R` é o total de ocorrências e o menor intervalo é de 1 minuto. Na borda que não interrompe, cada disparo leva o número da ocorrência (`BoundaryTriggered.occurrence`) e, depois dele, sai o `BoundaryTimerArmed` da seguinte, até o ciclo acabar ou a atividade sair. A borda que interrompe só tem a primeira.
+- **Atraso**: cada ocorrência conta do começo da contagem, e não do disparo anterior. Quem executa chama `RunState.clocksStartedAt` a cada passo aceito, e o estado passa a dizer sozinho o vencimento de cada relógio. As ocorrências vencidas com o worker parado disparam todas, em ordem.
+- **Pessoa**: registra a borda sem definição e a de erro ou de escalação, com `RunEvent.Raise`; o `ExceptionRaised` diz a origem, e as saídas de dados recebem o código, o nome da declaração e a justificativa. A de tempo só dispara pelo relógio (`by-clock-only`), e a de sinal ou de mensagem, só pelo que chega (`thrown-only`).
+- **Migração**: `ResumeEntry.boundaryDues` leva o vencimento de cada borda da etapa de destino, e o relógio arma nele em vez de recomeçar; na repetição, leva também o relógio que já corria, com a ocorrência e o começo.
 
 ## Colaboração
 

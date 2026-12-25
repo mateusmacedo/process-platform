@@ -1,11 +1,11 @@
 package dev.processplatform.process.graph.domain.model;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -18,13 +18,14 @@ import java.util.function.Predicate;
  * WHY: o relógio é da ativação da atividade, e não da ficha: a reabertura da
  * etapa e o item seguinte do "para cada" trocam a ficha sem recomeçar a
  * contagem. O relógio que já venceu sai da lista, e a ativação que continua não
- * arma outro no lugar.
+ * arma outro no lugar, a não ser o da ocorrência seguinte de um ciclo.
  */
 final class RunClocks {
 
   static final String NOT_EVALUATED = "timer-not-evaluated";
 
   private final List<RunBoundaryTimer> running;
+  private final Set<RunBoundaryTimer> rearmed = new HashSet<>();
   private final Set<String> held = new HashSet<>();
   private final Set<String> ongoing;
   private final Map<String, String> reopened = new HashMap<>();
@@ -42,14 +43,24 @@ final class RunClocks {
     return new RunClocks(state);
   }
 
-  boolean isArmed(RunToken token, String boundaryId) {
-    return running.stream()
-        .anyMatch(timer -> timer.isOf(token, boundaryId));
+  /** O relógio da borda que corre na ativação da ficha, quando há um. */
+  Optional<RunBoundaryTimer> armed(RunToken token, String boundaryId) {
+    return running.stream().filter(timer -> timer.isOf(token, boundaryId))
+        .findFirst();
   }
 
-  /** O relógio venceu, e não arma de novo nesta ativação. */
-  void expire(RunToken token, String boundaryId) {
-    running.removeIf(timer -> timer.isOf(token, boundaryId));
+  /**
+   * O relógio venceu. A borda que não interrompe espera a ocorrência seguinte
+   * do ciclo; nos outros casos, ela não arma de novo nesta ativação.
+   */
+  void expire(RunBoundaryTimer expired, RunStep.Boundary boundary) {
+    running.remove(expired);
+    if (!boundary.interrupting()) {
+      expired.timer().following().map(expired::with).ifPresent(next -> {
+        running.add(next);
+        rearmed.add(next);
+      });
+    }
   }
 
   /** A ficha nova é a mesma ativação da anterior, que a etapa reabriu. */
@@ -101,7 +112,9 @@ final class RunClocks {
           && timer.exception().equals(boundary.id())
           && (collected || timer.token().equals(before));
       if (same) {
-        return carry(flow, token, timer);
+        return rearmed.contains(timer)
+            ? start(flow, token, boundary, timer.timer())
+            : carry(flow, token, timer);
       }
     }
     return null;
@@ -125,7 +138,7 @@ final class RunClocks {
       RunStep.Boundary boundary) {
     ResumeEntry.BoundaryDue due = resumed.get(boundary.id());
     if (due != null) {
-      return armResumed(flow, token, boundary, due.dueAt());
+      return armResumed(flow, token, boundary, due);
     }
     RunPlace place = RunPlace.locate(flow.plan(), token.ref());
     RunTimers.Reading reading = RunTimers.read(flow, place, boundary);
@@ -140,10 +153,12 @@ final class RunClocks {
 
   /** Sem o instante, o relógio já tinha vencido na execução anterior. */
   private static RunBoundaryTimer armResumed(RunFlow flow, RunToken token,
-      RunStep.Boundary boundary, Instant dueAt) {
-    return dueAt == null
-        ? null
-        : start(flow, token, boundary, RunTimer.at(dueAt));
+      RunStep.Boundary boundary, ResumeEntry.BoundaryDue due) {
+    if (due.dueAt() == null) {
+      return null;
+    }
+    return start(flow, token, boundary,
+        due.cycle() == null ? RunTimer.at(due.dueAt()) : due.cycle());
   }
 
   private static RunBoundaryTimer start(RunFlow flow, RunToken token,

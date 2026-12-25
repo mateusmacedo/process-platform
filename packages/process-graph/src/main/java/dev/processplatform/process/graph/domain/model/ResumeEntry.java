@@ -38,11 +38,19 @@ public record ResumeEntry(String step, String activationId, int nextToken,
   /**
    * O vencimento do relógio de uma borda da etapa de destino; sem
    * {@code dueAt}, ele já venceu na execução anterior e não arma de novo.
+   * {@code cycle} é o relógio da borda que estava no meio de um ciclo, com o
+   * número da ocorrência e o começo da contagem, e falta nas outras: sem ele, a
+   * borda dispara só uma vez, em {@code dueAt}.
    */
-  public record BoundaryDue(String exception, Instant dueAt) {
+  public record BoundaryDue(String exception, Instant dueAt, RunTimer cycle) {
 
     public BoundaryDue {
       Objects.requireNonNull(exception, "exception");
+    }
+
+    /** O vencimento do relógio que não se repete. */
+    public BoundaryDue(String exception, Instant dueAt) {
+      this(exception, dueAt, null);
     }
   }
 
