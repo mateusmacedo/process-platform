@@ -581,9 +581,9 @@ describe('DefinitionsDialog: mensagens', () => {
       'Dados que a mensagem leva',
     );
 
-    expect(within(structure).queryByRole('option', { name: 'lista' })).toBe(
-      null,
-    );
+    expect(
+      within(structure).queryByRole('option', { name: 'lista' }),
+    ).toBeNull();
     fireEvent.change(structure, { target: { value: 'pedido_invalido' } });
 
     expect(seen.current.messages[0]).toEqual({

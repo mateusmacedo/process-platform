@@ -400,7 +400,7 @@ function readCorrelationSubscription(
 }
 
 function isDefinitionType(value: unknown): value is EventDefinitionType {
-  return EVENT_DEFINITION_TYPES.some((type) => type === value);
+  return (EVENT_DEFINITION_TYPES as readonly unknown[]).includes(value);
 }
 
 /** Uma definição de evento; o tipo que o motor não executa não se lê. */
