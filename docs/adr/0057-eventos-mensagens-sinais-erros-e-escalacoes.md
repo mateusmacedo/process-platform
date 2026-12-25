@@ -20,7 +20,7 @@ Forças em jogo: a versão publicada é imutável e coberta por um hash do grafo
 - `CorrelationProperty`: nome, tipo e uma expressão por mensagem, que tira o valor da carga ([ADR 0019](./0019-dados-entre-etapas-e-expressoes-em-cel.md)). `CorrelationKey`: nome e as propriedades que a formam. `CorrelationSubscription`: a chave e, para cada propriedade dela, um vínculo (`CorrelationPropertyBinding`), a expressão que tira o valor dos dados do processo.
 - `EventDefinition`: de erro, de escalação, de sinal ou de mensagem, contida no nó ou declarada no processo e referida por id.
 
-**Onde cada uma vale.** O catálogo de nós é a versão 6, com 22 tipos, dois deles novos: "Lançar evento" (`throw-event`) e "Receber mensagem" (`receive-task`).
+**Onde cada uma vale.** O catálogo de nós é a versão 8, com 22 tipos, dois deles novos: "Lançar evento" (`throw-event`) e "Receber mensagem" (`receive-task`).
 
 | Posição                            | Definições                        |
 | ---------------------------------- | --------------------------------- |
@@ -92,6 +92,14 @@ Quem lança preenche cada campo da carga com uma expressão. Quem captura guarda
 - **Predicado**: a chave calculada que casa é o predicado da espera, e a mensagem vai a todas as esperas em que uma delas casa. Todas as chaves que a mensagem leva precisam servir.
 - **Guardada**: a mensagem que ninguém esperava vai à primeira espera que abrir e casar, também por predicado, e sai da guarda. A entrega a várias vale para as esperas abertas quando a mensagem chega.
 
+**Interfaces e operações.** A `Interface` do BPMN 2.0 é declarada no processo, com as `Operation` dela: a mensagem de entrada, a de saída, opcional, e os erros.
+
+- **Embutidas**: as atividades do catálogo são operações da interface `catalog.activities.v1`, e cada mensagem declarada tem uma operação na `platform.messages.v1`. A forma de id `<nome>.v<versão>` é reservada a elas.
+- **Quem escolhe**: `operationRef`, na tarefa automatizada, na de envio, na de recebimento e na definição de mensagem. Sem a escolha vale a embutida, e a leitura da versão publicada diz qual, em `operations`, fora do hash.
+- **Com `messageRef`**: os dois convivem quando a mensagem é a da operação: no envio, a de entrada; no recebimento, a de saída ou a de entrada.
+- **Envio**: com uma operação declarada, a tarefa de envio chama a atividade do bloco em vez de publicar a mensagem, que ainda assim preenche as chaves de correlação. O evento que lança a mensagem usa sempre a plataforma.
+- **Oferecidas**: `supportedInterfaceRefs` diz as interfaces que o próprio processo oferece. É gravado, conferido e exibido, e não muda a execução.
+
 **Retenção.** A mensagem que chega antes da espera fica guardada, num item por mensagem na partição `WS#<workspaceId>#RETAINED#<nome>`.
 
 - **Prazo**: o de `retention`, na declaração de quem envia, que vai em `run.message-sent.v1`; sem ele, a mensagem não é guardada. A que vem de fora não tem declaração de quem envia: fica guardada pelo teto de 30 dias, e a espera só a aceita dentro do prazo que o processo dela declara. O teto é o tempo em que a escolha da espera fica gravada.
@@ -118,7 +126,7 @@ Quem lança preenche cada campo da carga com uma expressão. Quem captura guarda
 
 O que segue está decidido e não existe no código.
 
-**Interfaces e colaboração.** `Interface` e `Operation` declaradas no processo, com as atividades do catálogo apresentadas como operações embutidas; importação de WSDL 1.1 e conector SOAP; e a colaboração definicional, com participantes, fluxos de mensagem e chaves. A convivência de `operationRef` com `messageRef` será revista antes da implementação das mensagens.
+**Interfaces e colaboração.** Importação de WSDL 1.1 e conector SOAP; e a colaboração definicional, com participantes, fluxos de mensagem e chaves.
 
 Alternativas que ficaram de fora:
 
