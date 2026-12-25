@@ -350,9 +350,43 @@ describe('DefinitionsDialog: erros', () => {
     fireEvent.change(within(row).getByLabelText('Documentação'), {
       target: { value: 'Geral' },
     });
+    expect(seen.current.eventDefinitions[0].documentation).toEqual([
+      { text: 'Geral' },
+    ]);
     fireEvent.click(within(row).getByRole('button', { name: /^Remover:/ }));
 
     expect(seen.current.eventDefinitions).toEqual([]);
+  });
+
+  it('mostra e muda a documentação da definição reutilizável sem perder as extensões', () => {
+    const seen = openErrors({
+      initial: {
+        ...EMPTY_DECLARATIONS,
+        eventDefinitions: [
+          {
+            id: 'r-1',
+            type: 'error',
+            documentation: [{ text: 'Antiga' }],
+            extensionElements: { origem: 'x' },
+          },
+        ],
+      },
+    });
+    const field = within(
+      screen.getByRole('listitem', { name: /^Definição reutilizável 1:/ }),
+    ).getByLabelText<HTMLTextAreaElement>('Documentação');
+    expect(field.value).toBe('Antiga');
+
+    fireEvent.change(field, { target: { value: 'Nova' } });
+
+    expect(seen.current.eventDefinitions).toEqual([
+      {
+        id: 'r-1',
+        type: 'error',
+        documentation: [{ text: 'Nova' }],
+        extensionElements: { origem: 'x' },
+      },
+    ]);
   });
 
   it('recusa remover a definição referida e mostra a referência perdida', () => {
