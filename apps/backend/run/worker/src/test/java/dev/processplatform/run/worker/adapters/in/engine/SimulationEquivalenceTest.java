@@ -27,6 +27,7 @@ import dev.processplatform.process.core.domain.model.Simulation;
 import dev.processplatform.process.core.domain.model.SimulationResult;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.MessageGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
@@ -37,6 +38,7 @@ import dev.processplatform.process.graph.domain.model.RunGraphs;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.process.graph.domain.model.VersionRef;
+import dev.processplatform.run.core.domain.model.AddressedMessage;
 
 /**
  * Equivalência entre a simulação do {@code process-core} e o workflow no
@@ -101,7 +103,8 @@ class SimulationEquivalenceTest {
   void theScenariosCoverEveryNodeKind() {
     Set<NodeKind> covered = EnumSet.noneOf(NodeKind.class);
     for (Graph drawing : List.of(personSteps(), gateways(),
-        exceptionAndSubprocesses(), loops(), forEach(), passingThrow())) {
+        exceptionAndSubprocesses(), loops(), forEach(), passingThrow(),
+        receivingOrder())) {
       covered.addAll(kindsIn(drawing));
     }
 
@@ -170,6 +173,41 @@ class SimulationEquivalenceTest {
   void theThrowEventWithoutDefinitionIsPassedThrough() {
     assertEquivalent("throw-event", passingThrow(), PublishedGraphs.none(),
         List.of(Answer.complete("a"), Answer.complete("b")));
+  }
+
+  /** NOTE: a mensagem declarada só existe a partir da quarta semântica. */
+  @Test
+  void theReceiveTaskThatTheMessageResolves() {
+    Map<String, Object> cargo = Map.of("numero", 7, "cliente", "Ana");
+    Answer review = Answer.complete("conferir");
+    SimulationResult simulated = SIMULATION.run(receivingOrder(), Map.of(),
+        List.of(new RunEvent.MessageReceived("r", null, MessageGraphs.ORDER,
+            cargo), review.event()),
+        PublishedGraphs.none(), Semantics.CURRENT);
+
+    try (WorkflowRig rig = WorkflowRig.of(receivingOrder(),
+        Semantics.CURRENT)) {
+      RunWorkflow workflow = rig.start("r-eq", List.of());
+      rig.activities().nextProjection();
+      workflow.message(new AddressedMessage("m-1", "evt-m", "token-1",
+          MessageGraphs.ORDER, cargo));
+      Map<String, EffectView.StepOpened> open = new LinkedHashMap<>();
+      track(open, rig.activities().nextProjection());
+      workflow.decide(review.decision("e-1",
+          oldestOpen(open, "conferir").activation()));
+      RunView view = rig.stub("r-eq").getResult(RunView.class);
+
+      assertEquals(2, simulated.applied());
+      assertEquals(statusOf(simulated), view.status());
+      assertEquals(simulated.outcome().kind(), view.outcomeKind());
+      assertEquals(dataOf(simulated), view.data());
+    }
+  }
+
+  /** A tarefa que recebe o pedido, guarda a carga e leva à conferência. */
+  private static Graph receivingOrder() {
+    return MessageGraphs.sequence(
+        MessageGraphs.receiving("r", "pedido", "origem"), task("conferir"));
   }
 
   /** A tarefa antes e a depois do evento de lançamento sem definição. */

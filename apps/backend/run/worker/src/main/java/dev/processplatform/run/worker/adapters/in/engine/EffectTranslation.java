@@ -193,6 +193,7 @@ final class EffectTranslation {
       case EffectView.SignalCaught(var step, var stepName, var exception, var exceptionName, var signalName, var interrupting) ->
         new InterpreterEffect.SignalCaught(step, stepName, exception,
             exceptionName, signalName, interrupting);
+      case EffectView.MessageView about -> MessageTranslation.effectOf(about);
       case EffectView.Finished(var outcomeKind, var outcomeLabel) ->
         new InterpreterEffect.Finished(new Outcome(byValue(
             Outcome.Kind.values(), Outcome.Kind::value, outcomeKind),

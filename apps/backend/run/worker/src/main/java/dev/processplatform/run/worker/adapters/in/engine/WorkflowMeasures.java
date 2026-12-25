@@ -12,9 +12,9 @@ import dev.processplatform.outbox.MetricLines;
 import io.temporal.workflow.Workflow;
 
 /**
- * As medidas (EMF) do que chega ao workflow e não muda nada: o sinal difundido
- * e a escalação da filha que a execução descarta, com o motivo. O que muda a
- * execução vira fato, medido onde ele é gravado.
+ * As medidas (EMF) do que chega ao workflow e não muda nada: o sinal difundido,
+ * a mensagem e a escalação da filha que a execução descarta, com o motivo. O
+ * que muda a execução vira fato, medido onde ele é gravado.
  *
  * <p>
  * WHY: a linha sai pelo {@code Workflow.getLogger}, que cala no replay, com a
@@ -38,6 +38,10 @@ final class WorkflowMeasures {
 
   void signalDiscarded(String signalName, String reason) {
     count(MetricLines.SIGNAL_DISCARDED, "signalName", signalName, reason);
+  }
+
+  void messageDiscarded(String messageName, String reason) {
+    count(MetricLines.MESSAGE_DISCARDED, "messageName", messageName, reason);
   }
 
   /** NOTE: a escalação sem código sai sem a propriedade dele. */

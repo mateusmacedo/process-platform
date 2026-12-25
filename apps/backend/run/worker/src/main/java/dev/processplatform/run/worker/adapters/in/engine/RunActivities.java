@@ -23,6 +23,8 @@ public interface RunActivities {
 
   void rejectSignal(SignalRejection rejection);
 
+  void rejectMessage(MessageRejection rejection);
+
   void rejectResolution(ResolutionRejection rejection);
 
   void recordChild(ChildRecord child);

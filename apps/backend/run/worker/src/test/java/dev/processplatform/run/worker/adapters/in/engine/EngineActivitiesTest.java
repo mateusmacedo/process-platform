@@ -32,6 +32,7 @@ import dev.processplatform.run.core.application.service.InMemoryRuns;
 import dev.processplatform.run.core.application.service.ProjectRunEffects;
 import dev.processplatform.run.core.application.service.RecordChildRun;
 import dev.processplatform.run.core.application.service.RejectDecision;
+import dev.processplatform.run.core.application.service.RejectMessage;
 import dev.processplatform.run.core.application.service.RejectResolution;
 import dev.processplatform.run.core.application.service.RejectSignal;
 import dev.processplatform.run.core.domain.model.Activation;
@@ -43,6 +44,8 @@ import dev.processplatform.run.core.domain.model.BoardId;
 import dev.processplatform.run.core.domain.model.CardId;
 import dev.processplatform.run.core.domain.model.IdempotencyKey;
 import dev.processplatform.run.core.domain.model.Lifecycle;
+import dev.processplatform.run.core.domain.model.MessageListener;
+import dev.processplatform.run.core.domain.model.MessageSubscription;
 import dev.processplatform.run.core.domain.model.ParentRun;
 import dev.processplatform.run.core.domain.model.ProcessRef;
 import dev.processplatform.run.core.domain.model.ProcessRun;
@@ -79,8 +82,10 @@ class EngineActivitiesTest {
   private final InMemoryRuns runs = new InMemoryRuns();
   private final EngineActivities activities = new EngineActivities(
       new ProcessApi(process, UNTRACED), new ProjectRunEffects(runs, CLOCK),
-      new ApplyEngineResult(runs, CLOCK), new RejectDecision(runs, CLOCK),
-      new RejectSignal(runs, CLOCK), new RejectResolution(runs, CLOCK),
+      new ApplyEngineResult(runs, CLOCK),
+      new EngineRejections(new RejectDecision(runs, CLOCK),
+          new RejectSignal(runs, CLOCK), new RejectMessage(runs, CLOCK),
+          new RejectResolution(runs, CLOCK)),
       new RecordChildRun(runs, new ProcessApi(process, UNTRACED), CLOCK));
 
   private void publish(String processId, int number, Graph graph) {
@@ -485,6 +490,66 @@ class EngineActivitiesTest {
         "pago", "k-signal", "lost", "evt-12", "corr-1");
     assertThrows(IllegalArgumentException.class,
         () -> activities.rejectSignal(lost));
+  }
+
+  @Test
+  void recordsTheMessageThatTheWorkflowRefusedSignedByTheSystem() {
+    started();
+
+    activities.rejectMessage(new MessageRejection("w-1", "r-1", "token-2",
+        "pagamento", "m-1", "run_closed", "evt-15", "corr-1"));
+
+    RunFact.MessageRejected rejected = assertInstanceOf(
+        RunFact.MessageRejected.class, runs.facts().get(0));
+    assertEquals("run_closed", rejected.reason());
+    assertEquals("pagamento", rejected.messageName());
+    assertEquals("m-1", rejected.messageId());
+    assertEquals("system", rejected.occurrence().actor());
+    assertEquals("evt-15", rejected.occurrence().cause());
+    MessageRejection lost = new MessageRejection("w-1", "r-1", "token-2",
+        "pagamento", "m-1", "lost", "evt-16", "corr-1");
+    assertThrows(IllegalArgumentException.class,
+        () -> activities.rejectMessage(lost));
+  }
+
+  @Test
+  void projectsTheMessagesAndWhoAwaitsEachOne() {
+    started();
+
+    activities.project(new Projection("w-1", "r-1",
+        List.of(
+            new EffectView.MessageWaitStarted("token-1", "esperar",
+                "Esperar", List.of("pagamento"), "2026-12-11T12:00:00Z"),
+            new EffectView.MessageSent("reg", "Registrar", "aviso",
+                Map.of("motivo", "chuva")),
+            new EffectView.MessageCaught("reg", "Registrar", "x",
+                "Cancelado", "cancelamento", true),
+            new EffectView.ActivityCancelled("token-2", "reg", "Registrar",
+                "Requisição HTTP", "cancelamento"),
+            new EffectView.MessageListeners(List.of(
+                new EffectView.MessageListenerView("esperar", "Esperar",
+                    "token-1", "pagamento", null),
+                new EffectView.MessageListenerView("reg", "Registrar",
+                    "token-3", "cancelamento",
+                    new EffectView.ExceptionView("x", "Cancelado", true))))),
+        "evt-1", "corr-1", null));
+
+    ProcessRun run = runs.get(WORKSPACE, RUN);
+    assertEquals(List.of("run.message-wait-started.v1", "run.message-sent.v1",
+        "run.message-caught.v1", "run.activity-cancelled.v1"),
+        runs.facts().stream().map(RunFact::type).toList());
+    assertEquals(Optional.of(Instant.parse("2026-12-11T12:00:00Z")),
+        run.activation(new ActivationId("token-1")).orElseThrow().dueAt());
+    assertEquals(
+        List.of(
+            new MessageListener(
+                new MessageSubscription("esperar", "token-1", "pagamento"),
+                "Esperar", Optional.empty()),
+            new MessageListener(
+                new MessageSubscription("reg", "token-3", "cancelamento"),
+                "Registrar", Optional.of(
+                    new TaskForm.ExceptionOption("x", "Cancelado", true)))),
+        run.messages().current());
   }
 
   @Test
