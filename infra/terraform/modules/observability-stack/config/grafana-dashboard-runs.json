@@ -292,7 +292,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "Mensagens por resultado",
-      "description": "Uma contagem por mensagem consumida: delivered e mismatched têm uma espera que recebeu; ambiguous e not_waiting, nenhuma.",
+      "description": "Uma contagem por mensagem consumida: delivered e mismatched têm uma espera que recebeu; retained ficou guardada até alguém a esperar; ambiguous, correlation_mismatch, key_not_extracted e not_waiting não têm nenhuma.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -352,6 +352,83 @@
           },
           "queryType": "range",
           "legendFormat": "{{medida}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Tempo que a mensagem ficou guardada",
+      "description": "De guardar a mensagem sem ninguém a esperar até entregá-la à espera que abriu, o maior do intervalo. Perto do prazo declarado, o prazo está curto.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (mensagem) (max_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`MessageRetentionTime` | json mensagem=\"messageName\", guardada=\"MessageRetentionTime\" | unwrap guardada | __error__=`` [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "legendFormat": "{{mensagem}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Mensagens guardadas que venceram",
+      "description": "A mensagem guardada que ninguém esperou até o prazo dela; o aviso dela no log traz o identificador.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 33,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mensagem) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`MessageExpired` | json mensagem=\"messageName\" [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "legendFormat": "{{mensagem}}"
         }
       ],
       "fieldConfig": {

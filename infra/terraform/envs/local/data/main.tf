@@ -135,9 +135,11 @@ module "process_table" {
 # NOTE: dados do serviço run (ADR 0030 e ADR 0040): a projeção da execução, a
 # idempotência e a outbox numa tabela só. O `gsi1` lista as execuções do
 # workspace por estado, o `gsi2`, as execuções do cartão, o `gsi3`, a outbox
-# pendente, o `gsi4`, os incidentes abertos do workspace (ADR 0043), e o
+# pendente, o `gsi4`, os incidentes abertos do workspace (ADR 0043), as
+# migrações em aberto e as mensagens guardadas pelo vencimento (ADR 0057), e o
 # `gsi5`, o registro de mudanças do workspace (ADR 0045). O stream alimenta o
-# publicador da outbox, e o TTL limpa a idempotência e a outbox (ADR 0032).
+# publicador da outbox, e o TTL limpa a idempotência, a outbox (ADR 0032) e a
+# mensagem guardada que a rodada do vencimento não apagou.
 module "run_table" {
   source = "../../../modules/dynamodb-table"
 
