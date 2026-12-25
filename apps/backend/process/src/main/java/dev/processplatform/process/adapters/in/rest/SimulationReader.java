@@ -83,6 +83,8 @@ final class SimulationReader {
       case "deadline" -> new RunEvent.DeadlineReached(step, token,
           optionalText(answer, "exception", path));
       case "message" -> new RunEvent.MessageReceived(step, token);
+      case "message-received" -> new RunEvent.MessageReceived(step, token,
+          text(answer, "message", path), optionalValues(answer, path));
       default -> throw refusal(path + ".type");
     };
   }

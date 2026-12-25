@@ -31,6 +31,11 @@ final class SimulationEffectTypes {
   static final String SIGNAL_CAUGHT = "signal-caught";
   static final String SUBSCRIPTION_OPENED = "subscription-opened";
   static final String SUBSCRIPTION_CLOSED = "subscription-closed";
+  static final String MESSAGE_SENT = "message-sent";
+  static final String MESSAGE_CAUGHT = "message-caught";
+  static final String MESSAGE_MISMATCHED = "message-mismatched";
+  static final String MESSAGE_WAIT_OPENED = "message-wait-opened";
+  static final String MESSAGE_WAIT_CLOSED = "message-wait-closed";
 
   private SimulationEffectTypes() {
   }

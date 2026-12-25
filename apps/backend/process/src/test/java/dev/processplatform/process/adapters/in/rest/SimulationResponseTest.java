@@ -231,4 +231,33 @@ class SimulationResponseTest {
     assertEquals("token-1", trail.get(3).get("token").asText());
   }
 
+  @Test
+  void writesEveryEffectOfAMessage() {
+    List<RunEffect> effects = List.of(
+        new RunEffect.MessageSent("m", "Enviar", "pedido.recebido",
+            Map.of("numero", 7.0)),
+        new RunEffect.MessageCaught("a", "token-1", "Cobrar", "b", "Desistiu",
+            "pedido.cancelado", true, List.of("token-1")),
+        new RunEffect.MessageMismatched("r", "Receber", "pedido.recebido",
+            List.of("numero")),
+        new RunEffect.MessageWaitOpened("r", "token-2", null,
+            "pedido.recebido"),
+        new RunEffect.MessageWaitClosed("a", "token-1", "b",
+            "pedido.cancelado"));
+
+    JsonNode trail = json.valueToTree(effects.stream()
+        .map(SimulationEffectResponse::of)
+        .toArray(SimulationEffectResponse[]::new));
+
+    assertEquals(
+        List.of("message-sent", "message-caught", "message-mismatched",
+            "message-wait-opened", "message-wait-closed"),
+        trail.findValuesAsText("type"));
+    assertEquals(7, trail.get(0).get("values").get("numero").asInt());
+    assertEquals("token-1",
+        trail.get(1).get("cancelledActivities").get(0).asText());
+    assertEquals("numero", trail.get(2).get("fields").get(0).asText());
+    assertTrue(trail.get(3).get("exception").isNull());
+    assertEquals("b", trail.get(4).get("exception").asText());
+  }
 }

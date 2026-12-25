@@ -85,6 +85,20 @@ class SimulationReaderTest {
   }
 
   @Test
+  void readsAMessageWithItsNameAndData() {
+    List<RunEvent> answers = SimulationReader.answers(json("""
+        [{"type":"message-received","step":"r","token":"token-1",\
+        "message":"pedido.recebido","values":{"numero":7}},\
+        {"type":"message","step":"w"}]
+        """));
+
+    assertEquals(List.of(
+        new RunEvent.MessageReceived("r", "token-1", "pedido.recebido",
+            Map.of("numero", 7)),
+        new RunEvent.MessageReceived("w", null)), answers);
+  }
+
+  @Test
   void readsTheFailureOfAnActivity() {
     List<RunEvent> answers = SimulationReader.answers(json("""
         [{"type":"activity-failed","step":"a","code":"http_503",\
