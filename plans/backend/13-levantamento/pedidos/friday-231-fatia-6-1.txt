@@ -1,0 +1,56 @@
+Pedido ao agente "fatia-6-1" (issue #231, filha de #161), em 24/12/2026, 21:24.
+
+OBJETIVO
+Implementar a fatia 6.1 da parte 6 da entrega 13 (paleta BPMN completa e executável): o nome dado a uma ligação do processo deixa de se perder ao reabrir o editor e aparece no diagrama da execução; e o caminho padrão da Decisão e da Decisão inclusiva ganha a barra diagonal no começo da linha, no editor e na execução, com a legenda. Defeito que a fatia corrige: a conversão do grafo no painel não copia o `data` da ligação (`apps/frontend/backoffice/src/app/(painel)/processos/process-graph.ts:39`), e a gravação seguinte apaga o nome.
+
+ONDE VOCÊ TRABALHA
+Na worktree em que a sessão está: a raiz dela é o diretório atual, e todos os caminhos deste pedido partem dela. Outra sessão (jarvis) trabalha em outra worktree: não leia nem toque em nada fora desta. Outro agente desta sessão implementa ao mesmo tempo a fatia 19.2 (impressão do diagrama) e escreve em `processos/print/` (novo), `processos/editor-toolbar.tsx`, `processos/viewer/process-run-viewer.tsx`, `scss/_process-print.scss` (novo), `scss/styles.scss` e no e2e `process-print.spec.ts`: só leia esses arquivos.
+
+LEIA ANTES, por faixas
+1. Desenho: `plans/backend/13-partes/06-fluxos-de-sequencia.md`: o resumo (seção 1), as siglas de caminho, a seção "6.1" (linha 742 em diante), cada decisão que a fatia e os requisitos dela citam (confira a seção 3 por busca: nome da ligação, barra do caminho padrão, losango da condição, legenda), a seção 4 no que toca a ligação no painel e as linhas do anexo dos 34 requisitos da fatia. Valem as opções RECOMENDADAS de cada decisão, inclusive as marcadas "precisa da resposta do mantenedor".
+2. A issue: `tmp/friday-13/issues/6-1.md` (contexto, escopo e critérios de aceite).
+3. Convenções: o `AGENTS.md` da raiz, de `apps/frontend`, do `backoffice` e do `backoffice-e2e`; as rules `typescript`, `testing-conventions`, `file-size-limits` e `file-organization` (em `.agents/rules/`); as skills `skill-react-best-practices`, `skill-react-component-structure` e `skill-clean-code`, no que se aplicarem; para o teste Java, a rule `services-java` de `apps/backend` e os testes vizinhos.
+4. O código: `processos/process-graph.ts` e o spec, `processos/edges/process-edge.tsx`, `processos/viewer/run-edge.tsx`, `processos/viewer/run-legend.tsx`, `processos/block-picker.tsx`, `scss/_process-notation.scss`, quem chama a conversão (`processos/use-draft.ts`, `processos/editor-document.ts` e `processos/viewer/use-run-levels.ts`, só leitura) e `packages/process-document/src/test/java/dev/processplatform/process/document/GraphDocumentTest.java`.
+
+SUA PARTE (a ordem da fatia: teste que reproduz a perda do nome; conversão; barra; legenda; e2e)
+1. Conversão: `process-graph.ts` passa a copiar o `data` da ligação (o nome), em todas as entradas da função; primeiro o teste que reproduz a perda, depois a correção. O nome da ligação para o leitor de tela (`displayEdges`) diz "caminho padrão" na ligação do ramo padrão.
+2. Notação: `processos/edges/sequence-flow-marks.tsx` (novo), com a barra do caminho padrão e o losango da condição como marcadores SVG; a barra no começo da linha do ramo padrão em `edges/process-edge.tsx` (editor) e em `viewer/run-edge.tsx` (diagrama da execução), sumindo quando o padrão muda; a ligação condicional que sai de desvio (gateway) NÃO tem o losango vazio; o nome da ligação aparece no diagrama da execução.
+3. Legendas: a barra do caminho padrão em `block-picker.tsx` e em `viewer/run-legend.tsx`; estilos em `scss/_process-notation.scss`, nos dois temas.
+4. Testes: `process-graph.spec.ts` (o nome presente na entrada está na saída; ida e volta com id, nome, origem e destino iguais para a ligação simples, a do ramo com condição e a do ramo padrão); os testes das duas linhas (crie os specs ao lado se não existirem); em `GraphDocumentTest.java`, ao lado do teste que lê as ligações, o caso da ligação sem origem ou sem destino recusada na leitura e a ida e volta do documento com o nome da ligação; e o e2e `apps/frontend/backoffice-e2e/src/process-sequence-flows.spec.ts` (novo): dar nome a uma ligação do processo principal, gravar, reabrir o editor e ver o nome; publicar, executar e ver o mesmo nome no diagrama; a barra na ligação do ramo padrão, que some quando o padrão muda.
+5. Prova por requisito: a tabela "Prova por requisito" da seção 6.1 diz qual teste prova cada um dos 34 requisitos; cada um precisa do teste dele.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `apps/frontend/backoffice/src/app/(painel)/processos/process-graph.ts` e `process-graph.spec.ts`
+- `apps/frontend/backoffice/src/app/(painel)/processos/edges/**` (inclusive specs novos e o `sequence-flow-marks.tsx` novo)
+- `apps/frontend/backoffice/src/app/(painel)/processos/viewer/run-edge.tsx` e `viewer/run-legend.tsx`, com os specs de cada um
+- `apps/frontend/backoffice/src/app/(painel)/processos/block-picker.tsx` e `block-picker.spec.tsx`, só a legenda
+- `apps/frontend/backoffice/src/scss/_process-notation.scss`
+- `packages/process-document/src/test/java/dev/processplatform/process/document/GraphDocumentTest.java` (só teste)
+- `apps/frontend/backoffice-e2e/src/process-sequence-flows.spec.ts` (novo) e, se precisar de apoio, um arquivo NOVO em `apps/frontend/backoffice-e2e/src/support/` com o nome `sequence-flows.ts`
+NÃO edite: `processos/model/**` (a outra sessão altera `draft.ts`, `blocks.ts`, `clipboard.ts` e outros), `processos/use-draft.ts`, `processos/editor-document.ts`, `processos/viewer/use-run-levels.ts`, `processos/properties/**`, `processos/definitions/**`, `processos/nodes/**`, `processos/connection-line.tsx`, os arquivos do outro agente (acima), qualquer arquivo de `packages/process-document/src/main`, `packages/process-graph`, `apps/backend/**`, os arquivos de apoio do e2e que já existem (`support/**`), README e AGENTS (escreva no retorno as frases a acrescentar, com o lugar), `docs/` e `plans/`. Se a correção pedir mudança num deles, NÃO edite: descreva no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Edite SÓ os arquivos da sua lista.
+- NÃO rode validação: nada de gradle, gradlew, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. O ambiente local (Floci) está parado e não pode ser religado. Quem valida é a sessão que orquestra, pela trava da máquina. Escreva o código e os testes até o fim, com cuidado redobrado na leitura (assinaturas, imports, tipos, nomes), porque você não vai compilar. Diga no retorno o que não foi testado.
+- Memória da máquina: NÃO use o Serena (nenhuma ferramenta `mcp__serena__*`, em especial `activate_project`). Use Read, Grep, Glob, Edit e Write. Não grave nada grande em `/tmp`.
+- Não faça commit, add, stash, checkout nem push. `git diff`, `git status` e `git log` podem, só nesta worktree.
+- Não crie issue, PR nem comentário no GitHub. Não abra subagentes nem tarefas em segundo plano; termine no seu turno, com o retorno gravado.
+- Leitura de arquivo grande: leia por faixas (`offset` e `limit`). zsh: padrão com `*` ou `?` como argumento vai entre aspas simples, e o caminho com `(painel)` vai entre aspas.
+
+DEFINIÇÕES DO MANTENEDOR, inegociáveis
+- Nada deduzido, suposto ou pressuposto: confira no código antes de usar (assinatura, nome de campo, convenção). O que não der para conferir vai dito como "não conferido" no retorno.
+- 100% do funcionamento, do painel ao motor: nada conceitual e nada podado. Não entregue versão menor de um item; o que não couber na sua lista de arquivos vai dito no retorno.
+- Recurso operado por pessoa nasce com a tela (rule `frontend-delivery`) e com a observabilidade dele (rule `observability-delivery`); nesta fatia o desenho diz que não há sinal novo a escrever: confirme e diga no retorno.
+- Convenções do repositório à risca, e o código vizinho do mesmo tipo como modelo.
+- Biblioteca ou ferramenta nova NÃO entra: use o que o repositório já tem; se algo pedir dependência nova, descreva no retorno.
+- Comentários: o padrão é nenhum. Comentário só do porquê, acima da declaração, com `WHY:` ou `NOTE:`, nunca dentro do corpo. Código em inglês; texto de tela, descrição de teste e comentário em português do Brasil, com acentuação correta. Nenhuma menção a ferramenta de geração em código, teste ou documento.
+- Tela: acessível por teclado e por leitor de tela, rótulos em português, os dois temas; arquivo com cerca de 300 linhas e função com cerca de 80 no máximo.
+- Testes: cada camada com os testes dela, ao lado do código, no padrão dos vizinhos; cobertura de linhas e de ramos acima de 90% no código novo. Não altere teste existente só para passar; se um teste existente precisa mudar porque o comportamento mudou, mude e explique no retorno. Não apague teste que falha.
+- Sonar sem achado: sem literal repetido três vezes ou mais sem constante, sem `some` para conferir se um valor está numa lista (use `includes`), sem ternário aninhado, sem função com complexidade alta.
+- Dados gravados antes continuam lidos (rascunho e versão publicada sem nome na ligação), com teste.
+
+DECISÕES
+Toda escolha sua que o desenho não fecha entra no retorno com: questão, opções (o que cada uma ganha e perde), escolhida, por quê e fonte (arquivo e linha). Escolha a opção que segue a convenção existente; diante de lacuna ou contradição de convenção, escolha a recomendada, marque "precisa do mantenedor" e siga.
+
+RETORNO
+Grave o retorno completo em `tmp/friday-13/pacote-231/retorno-6-1.md` (crie a pasta), com: o que foi feito; arquivos alterados e criados, por projeto; a tabela dos 34 requisitos com o teste que prova cada um (arquivo e nome do teste); decisões; o que a tela mostra de novo e a prova; testes que já existiam e mudaram, e por quê; o que não foi testado; o que não foi conferido; mudanças necessárias fora da sua lista (com as frases para os README e AGENTS); e os comandos de validação que a sessão deve rodar, um por vez. Grave o arquivo aos poucos: "Situação: PARCIAL" no topo enquanto escreve e "Situação: FINAL" no fim. Na mensagem final, só um resumo de até 40 linhas, com o caminho do retorno e a lista de arquivos alterados por projeto.

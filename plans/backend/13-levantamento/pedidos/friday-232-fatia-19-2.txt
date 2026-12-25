@@ -1,0 +1,53 @@
+Pedido ao agente "fatia-19-2" (issue #232, filha de #174), em 24/12/2026, 21:24.
+
+OBJETIVO
+Implementar a fatia 19.2 da parte 19 da entrega 13 (paleta BPMN completa e executável): quem modela ou opera imprime o diagrama em folhas, com o que não cabe continuando na página seguinte, e cada fluxo cortado mostra de onde sai e onde recomeça, pelo Off-Page Connector do BPMN (requisito 01:01-680). Vale no editor e no diagrama da execução.
+
+ONDE VOCÊ TRABALHA
+Na worktree em que a sessão está: a raiz dela é o diretório atual, e todos os caminhos deste pedido partem dela. Outra sessão (jarvis) trabalha em outra worktree: não leia nem toque em nada fora desta. Outro agente desta sessão implementa ao mesmo tempo a fatia 6.1 (nome da ligação e barra do caminho padrão) e escreve em `processos/process-graph.ts`, `processos/edges/`, `processos/viewer/run-edge.tsx`, `processos/viewer/run-legend.tsx`, `processos/block-picker.tsx`, `scss/_process-notation.scss` e no e2e `process-sequence-flows.spec.ts`: só leia esses arquivos, e não dependa de nada que ele esteja mudando (o nome da ligação e os marcadores novos).
+
+LEIA ANTES, por faixas
+1. Desenho: `plans/backend/13-partes/19-artefatos-e-notacao.md`: o resumo (seção 1), as siglas de caminho, a decisão D25 e as que ela citar (seção 3, por busca: impressão, página, Off-Page Connector), a seção 4 no que toca a impressão e a seção "19.2" (linha 869 em diante), com a observabilidade e a tabela de prova. Vale a opção RECOMENDADA de cada decisão, inclusive as marcadas "precisa da resposta do mantenedor".
+2. A issue: `tmp/friday-13/issues/19-2.md` (contexto, escopo e critérios de aceite).
+3. Convenções: o `AGENTS.md` da raiz, de `apps/frontend`, do `backoffice` e do `backoffice-e2e`; as rules `typescript`, `testing-conventions`, `file-size-limits` e `file-organization` (em `.agents/rules/`); as skills `skill-react-best-practices`, `skill-react-component-structure` e `skill-clean-code`, no que se aplicarem.
+4. O código: `processos/editor-toolbar.tsx` e o spec, `processos/viewer/process-run-viewer.tsx` e o spec, `processos/viewer/run-canvas.tsx`, `processos/process-canvas.tsx`, o grafo que o editor e o diagrama da execução desenham (`processos/process-graph.ts`, `processos/viewer/use-run-levels.ts`, só leitura), os componentes de `src/shared/ui` (janela, campos, `states.tsx`) e `src/scss/styles.scss`.
+
+SUA PARTE (a ordem da fatia: funções puras das páginas e dos cortes; páginas; diálogo; impressão; e2e)
+1. Modelo, em funções puras e testadas: `processos/print/print-pages.ts` (novo: os limites do nível, as folhas pelo papel, pela orientação e pela escala, e o que cai em cada uma) e `processos/print/page-breaks.ts` (novo: onde cada ligação cruza a borda da folha, a letra do par e o número da outra folha).
+2. Tela: `processos/print/print-dialog.tsx` (novo: papel, orientação, escala e níveis; mostra o número de folhas antes de imprimir; o aviso do nível sem elementos; o estado de erro quando a medida do diagrama não fica pronta), `processos/print/print-page.tsx` (novo: uma folha) e `processos/print/off-page-connector.tsx` (novo: o símbolo do par, com a letra e a folha de destino, acessível por texto); o botão "Imprimir" em `processos/editor-toolbar.tsx` e a entrada no diagrama da execução em `processos/viewer/process-run-viewer.tsx`; a folha de estilo de impressão `src/scss/_process-print.scss` (novo), ligada em `src/scss/styles.scss`.
+3. Impressão pelo navegador (`window.print` e regras `@media print` e `@page`): nenhuma biblioteca nova de PDF nem de impressão.
+4. Testes: as funções puras com uma ligação que cruza duas folhas (o par com a mesma letra e o número da outra folha) e com o diagrama que cabe numa folha só (nenhum símbolo); o diálogo nos três estados (pronto com o número de folhas, nível sem elementos, erro na medida); o botão da barra e a entrada do diagrama da execução; e o e2e `apps/frontend/backoffice-e2e/src/process-print.spec.ts` (novo): um processo de duas folhas mostra os dois símbolos do par, e o que cabe numa só não mostra nenhum.
+5. Observabilidade: a impressão não gera pedido; o que falha aparece na tela (item "Observabilidade" da seção 19.2), com o teste de cada estado.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `apps/frontend/backoffice/src/app/(painel)/processos/print/**` (novo, com os specs ao lado)
+- `apps/frontend/backoffice/src/app/(painel)/processos/editor-toolbar.tsx` e `editor-toolbar.spec.tsx`, só o botão Imprimir
+- `apps/frontend/backoffice/src/app/(painel)/processos/viewer/process-run-viewer.tsx` e `process-run-viewer.spec.tsx`, só a entrada da impressão
+- `apps/frontend/backoffice/src/scss/_process-print.scss` (novo) e `apps/frontend/backoffice/src/scss/styles.scss`, só a linha que liga a folha nova
+- `apps/frontend/backoffice-e2e/src/process-print.spec.ts` (novo) e, se precisar de apoio, um arquivo NOVO em `apps/frontend/backoffice-e2e/src/support/` com o nome `process-print.ts`
+NÃO edite: os arquivos do outro agente (acima), `processos/model/**`, `processos/process-canvas.tsx`, `processos/viewer/run-canvas.tsx`, `processos/nodes/**`, `processos/properties/**`, `processos/definitions/**`, os demais arquivos de `scss/`, os arquivos de apoio do e2e que já existem (`support/**`), `apps/backend/**`, `packages/**`, README e AGENTS (escreva no retorno as frases a acrescentar, com o lugar), `docs/` e `plans/`. Se a fatia pedir mudança num deles (por exemplo, a página de quem chama a barra do editor precisar passar o grafo ao diálogo), NÃO edite: descreva no retorno, com arquivo, trecho e motivo, e desenhe a sua parte para precisar do mínimo possível de fora.
+
+LIMITES (valem do início ao fim)
+- Edite SÓ os arquivos da sua lista.
+- NÃO rode validação: nada de gradle, gradlew, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. O ambiente local (Floci) está parado e não pode ser religado. Quem valida é a sessão que orquestra, pela trava da máquina. Escreva o código e os testes até o fim, com cuidado redobrado na leitura (assinaturas, imports, tipos, nomes), porque você não vai compilar. Diga no retorno o que não foi testado.
+- Memória da máquina: NÃO use o Serena (nenhuma ferramenta `mcp__serena__*`, em especial `activate_project`). Use Read, Grep, Glob, Edit e Write. Não grave nada grande em `/tmp`.
+- Não faça commit, add, stash, checkout nem push. `git diff`, `git status` e `git log` podem, só nesta worktree.
+- Não crie issue, PR nem comentário no GitHub. Não abra subagentes nem tarefas em segundo plano; termine no seu turno, com o retorno gravado.
+- Leitura de arquivo grande: leia por faixas (`offset` e `limit`). zsh: padrão com `*` ou `?` como argumento vai entre aspas simples, e o caminho com `(painel)` vai entre aspas.
+
+DEFINIÇÕES DO MANTENEDOR, inegociáveis
+- Nada deduzido, suposto ou pressuposto: confira no código antes de usar (assinatura, nome de campo, convenção). O que não der para conferir vai dito como "não conferido" no retorno.
+- 100% do funcionamento: nada conceitual e nada podado. Não entregue versão menor de um item; o que não couber na sua lista de arquivos vai dito no retorno.
+- Recurso operado por pessoa nasce com a tela (rule `frontend-delivery`) e com a observabilidade dele (rule `observability-delivery`).
+- Convenções do repositório à risca, e o código vizinho do mesmo tipo como modelo (CoreUI e os componentes de `shared/ui`).
+- Biblioteca ou ferramenta nova NÃO entra: use o que o repositório já tem; se algo pedir dependência nova, descreva no retorno.
+- Comentários: o padrão é nenhum. Comentário só do porquê, acima da declaração, com `WHY:` ou `NOTE:`, nunca dentro do corpo. Código em inglês; texto de tela, descrição de teste e comentário em português do Brasil, com acentuação correta. Nenhuma menção a ferramenta de geração em código, teste ou documento.
+- Tela: estados carregando, vazio e erro; acessível por teclado e por leitor de tela; rótulos em português; os dois temas; arquivo com cerca de 300 linhas e função com cerca de 80 no máximo.
+- Testes: cada camada com os testes dela, ao lado do código, no padrão dos vizinhos; cobertura de linhas e de ramos acima de 90% no código novo. Não altere teste existente só para passar; se um teste existente precisa mudar, mude e explique no retorno. Não apague teste que falha.
+- Sonar sem achado: sem literal repetido três vezes ou mais sem constante, sem `some` para conferir se um valor está numa lista (use `includes`), sem ternário aninhado, sem função com complexidade alta.
+
+DECISÕES
+Toda escolha sua que o desenho não fecha entra no retorno com: questão, opções (o que cada uma ganha e perde), escolhida, por quê e fonte (arquivo e linha). Escolha a opção que segue a convenção existente; diante de lacuna ou contradição de convenção, escolha a recomendada, marque "precisa do mantenedor" e siga.
+
+RETORNO
+Grave o retorno completo em `tmp/friday-13/pacote-231/retorno-19-2.md` (crie a pasta), com: o que foi feito; arquivos alterados e criados, por projeto; decisões; o que a tela mostra e a prova de cada item; testes que já existiam e mudaram, e por quê; o que não foi testado; o que não foi conferido; mudanças necessárias fora da sua lista (com as frases para os README e AGENTS); e os comandos de validação que a sessão deve rodar, um por vez. Grave o arquivo aos poucos: "Situação: PARCIAL" no topo enquanto escreve e "Situação: FINAL" no fim. Na mensagem final, só um resumo de até 40 linhas, com o caminho do retorno e a lista de arquivos alterados por projeto.
