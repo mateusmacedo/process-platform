@@ -89,13 +89,14 @@ class WriteDisputeLinesTest {
 
   @Test
   void writesInTheTextTheIdsThatAreNotKeysOfTheLog() {
-    disputes.ended(Map.of(LogContext.WORKSPACE_ID, "w-1", "taskId", "t-1",
-        "fileId", "f-1"), 2, false);
+    disputes.ended(Map.of(LogContext.WORKSPACE_ID, "w-1", LogContext.TASK_ID,
+        "t-1", "noteId", "n-1", "fileId", "f-1"), 2, false);
 
     ExtLogRecord line = lines.getFirst();
     assertEquals("Write disputed by another request attempts=2 gaveUp=false"
-        + " fileId=f-1 taskId=t-1", line.getFormattedMessage());
+        + " fileId=f-1 noteId=n-1", line.getFormattedMessage());
     assertEquals("w-1", line.getMdc(LogContext.WORKSPACE_ID));
+    assertEquals("t-1", line.getMdc(LogContext.TASK_ID));
     assertNull(line.getMdc(LogContext.OPERATION_ID));
   }
 

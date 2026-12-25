@@ -92,6 +92,42 @@ class LogContextTest {
   }
 
   @Test
+  void readsTheOtherResourcesABodyCites() {
+    ObjectNode body = JSON.createObjectNode().put("taskId", "t-1")
+        .put("boardId", "b-1").put("processId", "p-1")
+        .put("incidentId", "incident-1").put("childRunId", "r-1.a-1")
+        .put("connectionId", "cn-1").put("partnerId", " ");
+
+    Map<String, String> fields = LogContext.ofMessage("w-1", "corr-1", body);
+
+    assertEquals("t-1", fields.get(LogContext.TASK_ID));
+    assertEquals("b-1", fields.get(LogContext.BOARD_ID));
+    assertEquals("p-1", fields.get(LogContext.PROCESS_ID));
+    assertEquals("incident-1", fields.get(LogContext.INCIDENT_ID));
+    assertEquals("r-1.a-1", fields.get(LogContext.CHILD_RUN_ID));
+    assertEquals("cn-1", fields.get(LogContext.CONNECTION_ID));
+    assertFalse(fields.containsKey(LogContext.PARTNER_ID));
+  }
+
+  @Test
+  void putsEveryListedKeyInTheMdcAndTakesAllOut() {
+    Map<String, String> fields = new HashMap<>();
+    for (String key : LogContext.KEYS) {
+      fields.put(key, "value of " + key);
+    }
+
+    try (LogContext scope = LogContext.open(fields)) {
+      for (String key : LogContext.KEYS) {
+        assertEquals("value of " + key, MDC.get(key));
+      }
+    }
+
+    for (String key : LogContext.KEYS) {
+      assertNull(MDC.get(key));
+    }
+  }
+
+  @Test
   void readsTheKeysOfAnOutboxEvent() {
     Map<String, String> fields = OutboxItem.logFieldsOf(Map.of(
         "workspaceId", AttributeValue.fromS("w-1"),
@@ -127,6 +163,21 @@ class LogContextTest {
     assertEquals("r-1", fields.get(LogContext.RUN_ID));
     assertEquals("req-1", fields.get(LogContext.OPERATION_ID));
     assertFalse(fields.containsKey("other"));
+    assertFalse(fields.containsKey(LogContext.TASK_ID));
+  }
+
+  @Test
+  void readsTheOtherResourcesOfTheRoute() {
+    Map<String, String> parameters = Map.of("workspaceId", "w-1", "taskId",
+        "t-1", "partnerId", "pt-1", "connectionId", "");
+
+    Map<String, String> fields = LogContext.ofRoute(parameters::get,
+        "req-1");
+
+    assertEquals("t-1", fields.get(LogContext.TASK_ID));
+    assertEquals("pt-1", fields.get(LogContext.PARTNER_ID));
+    assertFalse(fields.containsKey(LogContext.CONNECTION_ID));
+    assertFalse(fields.containsKey(LogContext.BOARD_ID));
   }
 
   @Test
@@ -175,6 +226,55 @@ class LogContextTest {
 
     assertEquals(List.of("r-9"), seen);
     assertNull(MDC.get(LogContext.RUN_ID));
+  }
+
+  @Test
+  void givesBackTheKeysThatWereInPlaceBeforeTheWork() {
+    List<Object> seen = new ArrayList<>();
+    LogContext.open(Map.of(LogContext.WORKSPACE_ID, "w-1"));
+
+    LogContext.during(Map.of(LogContext.RUN_ID, "r-9"),
+        () -> seen.add(MDC.get(LogContext.WORKSPACE_ID)));
+
+    assertNull(seen.getFirst());
+    assertEquals("w-1", MDC.get(LogContext.WORKSPACE_ID));
+    assertNull(MDC.get(LogContext.RUN_ID));
+  }
+
+  @Test
+  void addsKeysToTheOnesInPlaceOnlyDuringTheWork() {
+    List<Object> seen = new ArrayList<>();
+    LogContext.open(Map.of(LogContext.RUN_ID, "r-1",
+        LogContext.INCIDENT_ID, "incident-1"));
+
+    LogContext.adding(Map.of(LogContext.CHILD_RUN_ID, "r-1.a-1",
+        LogContext.INCIDENT_ID, "incident-2"), () -> {
+          seen.add(MDC.get(LogContext.RUN_ID));
+          seen.add(MDC.get(LogContext.CHILD_RUN_ID));
+          seen.add(MDC.get(LogContext.INCIDENT_ID));
+        });
+
+    assertEquals(List.of("r-1", "r-1.a-1", "incident-2"), seen);
+    assertEquals("r-1", MDC.get(LogContext.RUN_ID));
+    assertEquals("incident-1", MDC.get(LogContext.INCIDENT_ID));
+    assertNull(MDC.get(LogContext.CHILD_RUN_ID));
+  }
+
+  @Test
+  void givesBackTheKeysWhenTheWorkFails() {
+    LogContext.open(Map.of(LogContext.RUN_ID, "r-1"));
+    Runnable broken = () -> {
+      throw new IllegalStateException("boom");
+    };
+    Map<String, String> more = Map.of(LogContext.TASK_ID, "t-1");
+
+    assertThrows(IllegalStateException.class,
+        () -> LogContext.adding(more, broken));
+    assertThrows(IllegalStateException.class,
+        () -> LogContext.during(more, broken));
+
+    assertEquals("r-1", MDC.get(LogContext.RUN_ID));
+    assertNull(MDC.get(LogContext.TASK_ID));
   }
 
   @Test

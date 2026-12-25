@@ -28,6 +28,11 @@ O índice `gsi5` é o registro de mudanças do workspace ([ADR 0045](../../docs/
 
 Os esquemas vêm de `packages/contracts/schemas`, copiados para o classpath da lib (`contracts/schemas/`) pelo `processResources`; o validador é o `com.networknt:json-schema-validator` 2.0.8, no dialeto 2020-12, com o `format` só como anotação ([ADR 0031](../../docs/adr/0031-contratos-entre-linguagens.md)).
 
+## Log e medidas
+
+- **`LogContext`**: as chaves de correlação no MDC, tiradas da rota (`ofRoute`) ou da mensagem (`ofMessage`), numa lista fechada: `workspaceId`, `operationId`, `cardId`, `runId`, `activationId`, `taskId`, `boardId`, `processId`, `incidentId`, `childRunId`, `partnerId` e `connectionId`. As sete últimas só entram quando a rota ou a mensagem traz o valor. O `during` troca as chaves da thread durante o trabalho e depois as devolve; o `adding` soma chaves às que já estão lá.
+- **`MetricLines`**: a linha EMF de cada medida, com dois conjuntos de dimensões: `Service`, que soma as aplicações do serviço, e `Service` com `Application`, que as separa.
+
 ## Recibo e ações da transação
 
 O `IdempotencyRecord` grava e lê os atributos do recibo da chave de idempotência (hash do pedido, desfecho, imagem e `expiresAt`), e o `TransactionActions`, as ações com condição (`putIfAbsent`, `putOverRevision`, `putIfAbsentOrExpired`) e a leitura da recusa (`refusedAt`, `disputed`). A chave do recibo, a leitura da imagem no agregado e a tradução da recusa no erro de cada núcleo ficam em cada lib de persistência.

@@ -66,6 +66,19 @@ class MetricLinesTest {
   }
 
   @Test
+  void separatesTheApplicationsOfAServiceInASecondSetOfDimensions()
+      throws IOException {
+    metrics.count("MessageAge", 1, Map.of("Application", "other"));
+
+    JsonNode line = onlyLine();
+    assertEquals(JSON.readTree("[[\"Service\"],[\"Service\",\"Application\"]]"),
+        line.path("_aws").path("CloudWatchMetrics").get(0)
+            .path("Dimensions"));
+    assertEquals("board", line.path("Service").asText());
+    assertEquals("board-consumer", line.path("Application").asText());
+  }
+
+  @Test
   void writesACountWithTheCountUnit() throws IOException {
     metrics.count("OutboxPending", 3, Map.of());
 
