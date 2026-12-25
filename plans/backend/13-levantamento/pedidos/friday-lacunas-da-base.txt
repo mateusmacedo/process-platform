@@ -1,0 +1,62 @@
+Pedido ao agente "lacunas-base" (sem issue: trabalho feito dentro do PR #243, por definição do mantenedor de 25/12/2026), escrito em 25/12/2026, 10:25, antes de o agente abrir.
+
+OBJETIVO
+Fechar, no código e com teste, as lacunas da base de observabilidade que ficaram com esta sessão, da seção "Lacunas da base" do guia `docs/guides/observabilidade-de-recurso-novo.md`. O mantenedor mandou fechar todas agora ("FECHAR TUDO", 25/12, 09:21), sem issue, dentro dos PRs abertos. A outra sessão da entrega (jarvis) fecha as dela na branch dela; a divisão está abaixo. Quem opera a plataforma tem de conseguir ver, pelo log, pela medida ou pelo trace, o que cada lacuna hoje esconde.
+
+ONDE VOCÊ TRABALHA
+Na worktree em que a sessão está: a raiz dela é o diretório atual, e todos os caminhos deste pedido partem dela (a pasta se chama `GH-234`). Confira a branch com `git status` e o que já entrou com `git log -15 --oneline`. Outros agentes desta sessão podem estar escrevendo, nesta mesma worktree, em `apps/frontend/**` (painel e e2e): não toque em nada de `apps/frontend/`. O serviço `process` e as libs `process-*` acabaram de receber a fatia 16.2 e o `RequestCapture` (a parte do `process` da lacuna 4 já está feita): não toque neles. Em `tmp/friday-13/` grave só o seu retorno.
+
+AS SUAS LACUNAS (o número é o do item no guia; leia o item inteiro, com as citações, antes de cada uma)
+- 2, no `board`: os fatos sem esquema que o stream do `board` trata saem com o span `publish unknown` e `process unknown` (a citação do guia é `apps/backend/board/consumer/src/main/java/dev/processplatform/board/consumer/adapters/in/stream/OutboxFacts.java:49`). O `run` já resolveu o mesmo caso declarando os tipos internos dele (`InternalCommands.TYPES`, usado por `Messages.withSchemasAndCommands(...)` em `apps/backend/run/consumer/src/main/java/dev/processplatform/run/consumer/config/UseCases.java:24`, em `packages/run-persistence/.../OutboxItem.java:34` e no `InboxPoller` do `run-worker`). Faça o equivalente no `board`, no molde do `run`, para todo tipo sem esquema que o `board` publica ou trata, e confira se o `task` e o `access` têm o mesmo caso (se tiverem, feche também, e diga no retorno).
+- 4, só a parte do BFF: as rotas antigas do `access` no BFF usam `{id}` (`apps/backend/backoffice-bff/cmd/backoffice-bff/access_routes.go:20`), e por isso a linha `request_completed` do BFF delas sai sem o `workspaceId`. Acerte para a linha sair com o `workspaceId`, sem mudar o caminho que o painel chama nem o que o serviço `access` recebe (veja como `router.go` monta `correlationOf(r)` e como as rotas do diretório fazem), com teste.
+- 11, no `task-consumer`: a mensagem entregue não tem linha própria (a citação é `apps/backend/task/consumer/.../adapters/in/queue/CommandsHandler.java:85`; a exceção, que é o molde, é `InboxMessages.java:123`). Uma linha por mensagem tratada, com o tipo e as chaves de correlação que o `LogContext` já dá, sem dado sensível, e sem repetir a linha do lote.
+- 14, nas funções por minuto e nos leitores do `board`, do `task` e do `access` que só registram: hoje ficam sem trace (ADR 0055, linha 32). Dê a cada execução um span próprio, no padrão que a base já usa para mensagem (leia `packages/outbox/src/main/java/dev/processplatform/outbox/MessageSpan.java` e `packages/tracing/`), sem inventar nome de atributo.
+- 20, no `task` e no `board`: a gravação que perde a disputa de versão tenta de novo sem linha de log nem medida (`apps/backend/task/core/.../application/service/TaskWrites.java:32` e `apps/backend/board/core/.../application/service/WriteAttempts.java:34`). O núcleo não tem logger: a decisão de tentar de novo sai por uma porta do núcleo, na língua do domínio, e o adaptador registra (uma linha ao final, com quantas tentativas e se desistiu, e a medida, no padrão das medidas que o serviço já escreve). Uma linha por repetição NÃO: veja os princípios de log da rule `error-handling` da raiz.
+
+A OUTRA FRENTE (leia com atenção)
+A jarvis fecha as mesmas lacunas nos serviços dela: a 11 no `run-worker`, a 14 no `run` e nas agendas do Temporal, a 20 no `run` (`RunWrites.java`), e a parte comum da 12 (`packages/rest-errors`), da 13 (o SDK da AWS no trace) e da 18 (`LogContext`, em `packages/outbox`). Para não haver dois desenhos da mesma coisa:
+- ANTES de escrever a 11, a 14 e a 20, leia o que ela já enviou: `git log --oneline origin/main..origin/feat/GH-182-bpmn-messages | head -40` e `git show origin/feat/GH-182-bpmn-messages:<caminho>` (só leitura; não faça `fetch`). Se ela já escreveu a forma num serviço dela (o nome da linha de log, os campos, o nome e as dimensões da medida, o nome do span e os atributos), COPIE a forma, trocando só o que é do serviço. Se ela ainda não escreveu, escreva a sua no padrão do vizinho mais próximo que já existe na base, e descreva a forma no retorno, numa seção "Forma para a outra frente copiar", com o nome exato de cada linha, campo, medida, dimensão, span e atributo.
+- NÃO edite `packages/outbox`, `packages/tracing`, `packages/rest-errors` nem `packages/contracts`. Se uma lacuna sua só fecha com mudança numa dessas libs, PARE nesse ponto, descreva no retorno o que falta nela (arquivo, trecho e motivo) e feche o resto.
+- A 12, a 13 e a 18 nos serviços desta sessão ficam para depois de a forma comum dela existir: NÃO as faça.
+
+LEIA ANTES, por faixas
+1. O guia `docs/guides/observabilidade-de-recurso-novo.md` inteiro (o que a base registra sozinha, por tipo de mudança, e a seção "Lacunas da base").
+2. Os ADRs 0051, 0052, 0055 e 0056 (a pilha local, os traces HTTP, os traces nas mensagens e no Temporal).
+3. As rules `observability-delivery`, `error-handling` e `testing-conventions` da raiz; `services-java`, `services-go` e `services-errors` de `apps/backend`; o `AGENTS.md` de `apps/backend` (o formato do log e a linha `request_completed`); as skills `skill-error-handling`, `skill-go` e `skill-go-testing`.
+4. O código vizinho de cada lacuna, nos serviços que já fazem o que você vai fazer (o `run` para a 2; o `InboxMessages.java` do `task-consumer` para a 11; o `MessageSpan` para a 14; as medidas e as linhas que o `task` e o `board` já escrevem para a 20).
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `apps/backend/board/**` (a API, o `core/` e o `consumer/`), `packages/board-persistence/**`
+- `apps/backend/task/**` (a API, o `core/` e o `consumer/`), `packages/task-persistence/**`
+- `apps/backend/access/**` (a API, o `core/` e o `consumer/`)
+- `apps/backend/backoffice-bff/cmd/backoffice-bff/access_routes.go` e o teste dele
+- `docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md` (só o trecho que diz que as funções por minuto e os leitores do `board`, do `task` e do `access` ficam sem span; o trecho do `run` e o ADR 0056 são da outra frente)
+NÃO edite: `apps/backend/process/**`, `apps/backend/run/**`, `apps/backend/integration/**`, `apps/backend/activity-worker/**`, o resto do `backoffice-bff`, `packages/**` fora das duas libs de persistência acima, `apps/frontend/**`, `infra/**` (painel e alarme da pilha local são da outra frente), os `openapi.yaml` gerados, os arquivos de lock do Gradle, o guia de observabilidade, README e AGENTS (as frases vão no retorno, com o lugar exato) e `plans/`. Arquivo fora da lista que uma lacuna pedir: NÃO edite; descreva no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Edite SÓ os arquivos da sua lista.
+- NÃO rode validação: nada de gradle, gradlew, nx, pnpm, go, spotless nem docker. O ambiente local (Floci) está parado. Quem valida é a sessão que orquestra, pela trava da máquina. Escreva o código e os testes até o fim, com cuidado redobrado na leitura (assinaturas, imports, tipos, beans do Quarkus, a API do OpenTelemetry que a base usa), porque você não vai compilar. Diga no retorno o que não foi testado.
+- Memória da máquina: NÃO use o Serena (nenhuma ferramenta `mcp__serena__*`, em especial `activate_project`). Use Read, Grep, Glob, Edit e Write. Não grave nada grande em `/tmp`.
+- Git: só leitura (`git diff`, `git status`, `git log`, `git show`), nesta worktree e na branch remota citada. Não faça commit, add, stash, checkout, fetch nem push.
+- Não crie issue, PR nem comentário no GitHub. Não abra subagentes nem tarefas em segundo plano; termine no seu turno, com o retorno gravado. Se precisar esperar algo, espere dentro do seu turno, por comando bloqueante com tempo limite. Uma pergunta a quem orquestra pode só chegar no fim do seu turno: não espere resposta; siga pela opção que não sai da sua lista e descreva o resto no retorno.
+- Nunca apague nada com `rm`: use `trash`.
+- Leitura de arquivo grande: leia por faixas (`offset` e `limit`). zsh: padrão com `*` ou `?` como argumento vai entre aspas simples.
+
+DEFINIÇÕES DO MANTENEDOR, inegociáveis
+- Nada deduzido, suposto ou pressuposto: confira no código e nos ADRs antes de usar. O que não der para conferir vai dito como "não conferido" no retorno.
+- 100% do funcionamento de cada lacuna: nada conceitual e nada podado. Não entregue versão menor; o que não couber na sua lista vai dito no retorno.
+- Nenhuma issue nova: no retorno, nada de "abrir issue"; o que você achar fora da sua lista vai descrito, com arquivo, trecho e motivo, e a sessão faz na hora.
+- Este trabalho sai no mesmo PR das fatias (#243), com UM envio à esteira: o retorno traz os comandos de validação, um por linha, e os testes novos, por classe; o Sonar cobra 90% de linhas e de ramos no código novo, nenhum achado aberto e no máximo 3% de duplicação.
+- Biblioteca ou ferramenta nova NÃO entra.
+- Convenções do repositório à risca, e o código vizinho do mesmo tipo como modelo: mesmos nomes, mesmas dimensões, mesmo nível de log, e o teste que o vizinho tem. Núcleo puro: o `core/` não importa Quarkus, OpenTelemetry nem logger.
+- Log: uma vez, onde a falha ou a decisão é tratada; linha acionável sem abrir o código (entidade, resultado e motivo); campos pelo MDC, e não no texto, quando o `LogContext` os tem; nenhum dado sensível, nenhum corpo cru; nível honesto (o que o sistema resolveu sozinho é `WARN` ou `INFO`, e não `ERROR`).
+- Comentários: o padrão é nenhum. Comentário só do porquê, acima da declaração, com `WHY:` ou `NOTE:`, nunca dentro do corpo. Código em inglês; Javadoc, documentação e descrição em português do Brasil, com acentuação correta. Nenhuma menção a ferramenta de geração em código, teste ou documento. A palavra "todo" num Javadoc em português é lida pelo Sonar como pendência: escreva "cada", "inteiro" ou "tudo". Literal repetido três vezes ou mais vira constante.
+- Testes: não altere teste existente só para passar; o que mudar, com a explicação no retorno. Não apague teste que falha.
+
+DECISÕES
+Toda escolha sua que o guia e os ADRs não fecham entra no retorno com: questão, opções (o que cada uma ganha e perde), escolhida, por quê e fonte (arquivo e linha). Diante de lacuna ou contradição de convenção, escolha a recomendada, marque "precisa do mantenedor" e siga.
+
+RETORNO
+Grave o retorno completo em `tmp/friday-13/pacote-238/retorno-lacunas-base.md`, com: por lacuna, o que foi feito, os arquivos alterados e criados por projeto, o que quem opera passa a ver (a linha de log com um exemplo, a medida com as dimensões, o span com os atributos) e o teste que prova; a seção "Forma para a outra frente copiar"; a frase nova de cada item do guia (o item que fecha inteiro sai; o que fecha em parte fica só com o que falta, SEM renumerar os outros); o trecho novo do ADR 0055 em resumo; decisões; testes que já existiam e mudaram, e por quê; o que não foi testado; o que não foi conferido; mudanças necessárias fora da sua lista; e os comandos de validação que a sessão deve rodar, um por vez. Grave o arquivo aos poucos: "Situação: PARCIAL" no topo enquanto escreve e "Situação: FINAL" no fim. Por último, grave `tmp/friday-13/pacote-238/retorno-lacunas-base-FINAL.txt` com uma linha de resumo. Na mensagem final, só um resumo de até 40 linhas, com o caminho do retorno e a lista de arquivos alterados por projeto.
+
+ABERTO EM 25/12/2026, 10:21. Modelo opus, esforço xhigh. Espere tarefas dentro do seu turno, por comando bloqueante com tempo limite; encerre o turno só com o retorno final gravado. A outra frente já fechou e enviou as lacunas 1 e 10, no `integration-consumer` (commits na branch remota dela): leia-as primeiro, como molde de forma.
