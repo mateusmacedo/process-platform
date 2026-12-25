@@ -4,5 +4,6 @@ Serviço de execuções de processo: início, estado, intervenções e migraçã
 
 ## O que é só deste serviço
 
-- **Traces no Temporal** ([ADR 0056](../../../docs/adr/0056-traces-no-temporal.md)): no `run-worker`, só o consumo de uma mensagem começa um trace; o workflow não abre span e nada novo nele pode abrir um, para o replay não repetir nem quebrar; o span do Temporal não leva id, atributo nem mensagem de erro. Interceptor novo passa pelo `WorkflowTracingReplayTest`.
+- **Traces no Temporal** ([ADR 0056](../../../docs/adr/0056-traces-no-temporal.md)): no `run-worker`, só o consumo de uma mensagem e a rodada de uma agenda (`ScheduledRound`) começam um trace; o workflow não abre span e nada novo nele pode abrir um, para o replay não repetir nem quebrar, e por isso a duração da execução sai da atividade do encerramento (`RunSpan`); o span do Temporal não leva id, atributo nem mensagem de erro. Interceptor novo passa pelo `WorkflowTracingReplayTest`.
+- **Chaves no log do `run-worker`**: o `CorrelatedLines` põe o workspace, a execução e a operação no `mdc` das linhas do workflow e das atividades. Entrada nova de atividade implementa `CorrelatedInput`; sem isso, as linhas dela saem sem as chaves.
 - O que valer para todo serviço Java vai para a rule `services-java`.

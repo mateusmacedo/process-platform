@@ -2,6 +2,8 @@ package dev.processplatform.run.config;
 
 import java.time.Clock;
 
+import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.rest.errors.RefusalCounter;
 import dev.processplatform.run.core.application.service.CancelMigrationBatch;
 import dev.processplatform.run.core.application.service.CreateMigrationPlan;
 import dev.processplatform.run.core.application.service.GetMigrationAnalysis;
@@ -59,6 +61,15 @@ public class UseCases {
   @Singleton
   Clock clock() {
     return Clock.systemUTC();
+  }
+
+  /** A medida dos pedidos que a API responde com erro, por código. */
+  @Produces
+  @ApplicationScoped
+  RefusalCounter refusals() {
+    MetricLines metrics = MetricLines.ofThisApplication();
+    return refusal -> metrics.count(MetricLines.REQUEST_REFUSALS, 1,
+        refusal.properties());
   }
 
   @Produces
