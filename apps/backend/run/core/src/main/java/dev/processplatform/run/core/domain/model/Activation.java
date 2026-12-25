@@ -7,7 +7,8 @@ import java.util.Optional;
 /**
  * Uma etapa em curso da execução, à espera de uma pessoa (a tarefa), do
  * movimento do cartão para a coluna de um marco, do relógio (o temporizador),
- * de um sinal (a espera por evento, ADR 0043), da resolução de um
+ * de um sinal (a espera por evento, ADR 0043), de uma mensagem declarada (a
+ * espera por evento e a tarefa de recebimento, ADR 0057), da resolução de um
  * incidente (ADR 0043), de uma execução filha (ADR 0043) ou da atividade que
  * o worker executa (ADR 0044).
  *
@@ -16,7 +17,8 @@ import java.util.Optional;
  * nome dela na tela; {@code milestone} só existe na espera de marco,
  * {@code item}, na tarefa de um item de um "para cada" (ADR 0041), e
  * {@code dueAt}, o instante em que vence, na espera por tempo e na espera por
- * sinal com prazo. {@code eventName}, o evento aguardado, e
+ * sinal ou por mensagem com prazo; as mensagens que a etapa espera ficam em
+ * {@link MessageListening}. {@code eventName}, o evento aguardado, e
  * {@code signalReceivedAt}, o instante em que a API registrou o último sinal
  * para ela, só existem na espera por sinal; o evento falta quando o desenho
  * não o define, e então qualquer evento serve. {@code incident} só existe
@@ -39,6 +41,7 @@ public record Activation(ActivationId id, String step, String stepName,
     MILESTONE,
     TIME,
     SIGNAL,
+    MESSAGE,
     INCIDENT,
     CHILD,
     ACTIVITY
@@ -62,8 +65,8 @@ public record Activation(ActivationId id, String step, String stepName,
     Objects.requireNonNull(dueAt, "dueAt");
     if (!dueAtFits(waiting, dueAt)) {
       throw new IllegalArgumentException(
-          "só a espera por tempo, sempre, e a por sinal, com prazo, têm"
-              + " vencimento: " + id.value());
+          "só a espera por tempo, sempre, e as por sinal e por mensagem, com"
+              + " prazo, têm vencimento: " + id.value());
     }
     eventName = Texts.optional(eventName);
     Objects.requireNonNull(signalReceivedAt, "signalReceivedAt");
@@ -181,6 +184,13 @@ public record Activation(ActivationId id, String step, String stepName,
         Optional.empty());
   }
 
+  /** A etapa que espera uma mensagem declarada, sem tarefa. */
+  static Activation ofMessage(ActivationId id, String step, String stepName,
+      Optional<Instant> dueAt) {
+    return new Activation(id, step, stepName, Waiting.MESSAGE,
+        Optional.empty(), Optional.empty(), dueAt);
+  }
+
   /** A etapa parada no incidente, com o mesmo id da ativação que parou. */
   static Activation ofIncident(ActivationId id, String step, String stepName,
       IncidentId incident) {
@@ -252,7 +262,7 @@ public record Activation(ActivationId id, String step, String stepName,
   private static boolean dueAtFits(Waiting waiting, Optional<Instant> dueAt) {
     return switch (waiting) {
       case TIME -> dueAt.isPresent();
-      case SIGNAL -> true;
+      case SIGNAL, MESSAGE -> true;
       case PERSON, MILESTONE, INCIDENT, CHILD, ACTIVITY -> dueAt.isEmpty();
     };
   }

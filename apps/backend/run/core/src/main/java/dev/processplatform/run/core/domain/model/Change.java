@@ -10,7 +10,8 @@ import java.util.function.Function;
  *
  * <p>
  * NOTE: sem fatos, nada mudou e nada é gravado; a exceção é a escuta de sinais
- * da execução ({@link SignalListening}), que muda sem ser um fato.
+ * ({@link SignalListening}) e a espera de mensagens ({@link MessageListening})
+ * da execução, que mudam sem ser um fato.
  */
 public record Change<T>(T state, List<RunFact> facts) {
 
