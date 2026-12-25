@@ -11,16 +11,19 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import dev.processplatform.outbox.WriteDisputeLines;
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.domain.model.FileLocation;
 import dev.processplatform.task.core.domain.model.PersonId;
@@ -111,6 +114,24 @@ class DynamoTaskFilesTest {
         () -> await(files.add(FILE)));
 
     assertEquals(TaskError.Code.CONFLICT, error.code());
+  }
+
+  @Test
+  void tellsTheConcurrentWriteItRepeatedAndTheOneItGaveUp() {
+    WriteDisputeLines disputes = mock(WriteDisputeLines.class);
+    DynamoTaskFiles told = new DynamoTaskFiles(dynamo.client, CONFIG,
+        disputes);
+    Map<String, String> ids = Map.of("workspaceId", "w-1", "taskId", "r.t",
+        "fileId", "f-1");
+    var conflict = canceled(NONE, "TransactionConflict");
+
+    writes(conflict);
+    await(told.add(FILE));
+    writes(conflict, conflict, conflict);
+    assertThrows(TaskError.class, () -> await(told.add(FILE)));
+
+    verify(disputes).ended(ids, 2, false);
+    verify(disputes).ended(ids, 3, true);
   }
 
   @Test

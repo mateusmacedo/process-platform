@@ -3,7 +3,10 @@ package dev.processplatform.task.persistence;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import dev.processplatform.outbox.LogContext;
+import dev.processplatform.outbox.WriteDisputeLines;
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.domain.model.FileLocation;
 import dev.processplatform.task.core.domain.model.PersonId;
@@ -13,6 +16,7 @@ import dev.processplatform.task.core.domain.model.WorkspaceId;
 import dev.processplatform.task.core.domain.port.out.TaskFiles;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.CancellationReason;
@@ -45,10 +49,18 @@ public class DynamoTaskFiles implements TaskFiles {
 
   private final DynamoDbAsyncClient dynamo;
   private final String table;
+  private final WriteDisputeLines disputes;
 
+  @Inject
   public DynamoTaskFiles(DynamoDbAsyncClient dynamo, TableName tableName) {
+    this(dynamo, tableName, WriteDisputeLines.ofThisApplication());
+  }
+
+  DynamoTaskFiles(DynamoDbAsyncClient dynamo, TableName tableName,
+      WriteDisputeLines disputes) {
     this.dynamo = dynamo;
     this.table = tableName.value();
+    this.disputes = disputes;
   }
 
   @Override
@@ -70,12 +82,21 @@ public class DynamoTaskFiles implements TaskFiles {
   public Uni<Boolean> add(TaskFile file) {
     TransactWriteItemsRequest request = TransactWriteItemsRequest.builder()
         .transactItems(insert(file), count(file)).build();
+    AtomicInteger attempts = new AtomicInteger();
     return Uni.createFrom()
         .completionStage(() -> dynamo.transactWriteItems(request))
+        .onSubscription().invoke(attempts::incrementAndGet)
         .replaceWith(true).onFailure(DynamoTaskFiles::isConcurrent).retry()
-        .atMost(RETRIES)
+        .atMost(RETRIES).onItemOrFailure()
+        .invoke((added, failure) -> disputes.ended(idsOf(file.location()),
+            attempts.get(), isConcurrent(failure)))
         .onFailure(TransactionCanceledException.class)
         .recoverWithUni(DynamoTaskFiles::refused);
+  }
+
+  private static Map<String, String> idsOf(FileLocation location) {
+    return Map.of(LogContext.WORKSPACE_ID, location.workspace().value(),
+        "taskId", location.task().value(), "fileId", location.fileId());
   }
 
   private static Uni<Boolean> refused(TransactionCanceledException canceled) {
