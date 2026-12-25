@@ -29,11 +29,11 @@ O painel administra espaços de trabalho, papéis, membros, o diretório do espa
 | `GET /access/platform-admins`                                        | `GET /platform-admins`                                                     |
 | `PUT` e `DELETE /access/platform-admins/{personId}`                  | `PUT` e `DELETE /platform-admins/{personId}`                               |
 | `GET` e `POST /access/workspaces`                                    | `GET` e `POST /workspaces`                                                 |
-| `GET`, `PATCH` e `DELETE /access/workspaces/{id}`                    | `GET`, `PATCH` e `DELETE /workspaces/{id}`                                 |
-| `POST /access/workspaces/{id}/roles`                                 | `POST /workspaces/{id}/roles`                                              |
-| `PUT` e `DELETE /access/workspaces/{id}/roles/{roleId}`              | `PUT` e `DELETE /workspaces/{id}/roles/{roleId}`                           |
-| `PUT` e `DELETE /access/workspaces/{id}/members/{personId}`          | `PUT` e `DELETE /workspaces/{id}/members/{personId}`                       |
-| `POST /access/workspaces/{id}/invitations`                           | `POST /workspaces/{id}/invitations` (convite por e-mail)                   |
+| `GET`, `PATCH` e `DELETE /access/workspaces/{workspaceId}`           | `GET`, `PATCH` e `DELETE /workspaces/{id}`                                 |
+| `POST /access/workspaces/{workspaceId}/roles`                        | `POST /workspaces/{id}/roles`                                              |
+| `PUT` e `DELETE /access/workspaces/{workspaceId}/roles/{roleId}`     | `PUT` e `DELETE /workspaces/{id}/roles/{roleId}`                           |
+| `PUT` e `DELETE /access/workspaces/{workspaceId}/members/{personId}` | `PUT` e `DELETE /workspaces/{id}/members/{personId}`                       |
+| `POST /access/workspaces/{workspaceId}/invitations`                  | `POST /workspaces/{id}/invitations` (convite por e-mail)                   |
 | `POST /access/workspaces/{workspaceId}/groups`                       | `POST /workspaces/{id}/groups` (grupo, cargo ou unidade do diretório)      |
 | `PUT` e `DELETE /access/workspaces/{workspaceId}/groups/{groupId}`   | `PUT` e `DELETE /workspaces/{id}/groups/{groupId}`                         |
 | `PUT /access/workspaces/{workspaceId}/members/{personId}/attributes` | `PUT /workspaces/{id}/members/{personId}/attributes` (atributos do membro) |
