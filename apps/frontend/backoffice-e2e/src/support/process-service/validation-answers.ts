@@ -1,3 +1,4 @@
+import { readCollaboration } from '../process-collaboration-reading';
 import { readJsonFile } from './files';
 import type { IssueBody, JsonObject, ValidationBody } from './records';
 import type { ValidationAnswer } from './world';
@@ -231,6 +232,22 @@ export function undeclaredLoop(loop: UndeclaredLoop): ValidationAnswer {
         message,
       }),
     ]);
+  };
+}
+
+/**
+ * Os problemas que o serviço dá à colaboração, cada um enquanto o participante ou o fluxo dele está no documento. Não
+ * confere as regras da colaboração: quem diz quais problemas ela tem, e com que texto, é o teste.
+ */
+export function collaborationProblems(
+  problems: readonly IssueBody[],
+): ValidationAnswer {
+  return (document) => {
+    const { participants, messageFlows } = readCollaboration(document);
+    const ids = new Set(
+      [...participants, ...messageFlows].map((element) => element.id),
+    );
+    return bodyOf(problems.filter(({ itemId }) => ids.has(itemId)));
   };
 }
 
