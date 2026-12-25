@@ -49,17 +49,18 @@ public class SweepHandler implements RequestStreamHandler {
   private static final Logger LOG = Logger.getLogger(SweepHandler.class);
 
   private final ObjectMapper json;
-  private final OutboxSweep sweep;
+  private final OutboxSweep outboxSweep;
   private final MetricLines metrics;
 
   @Inject
-  public SweepHandler(ObjectMapper json, OutboxSweep sweep) {
-    this(json, sweep, MetricLines.ofThisApplication());
+  public SweepHandler(ObjectMapper json, OutboxSweep outboxSweep) {
+    this(json, outboxSweep, MetricLines.ofThisApplication());
   }
 
-  SweepHandler(ObjectMapper json, OutboxSweep sweep, MetricLines metrics) {
+  SweepHandler(ObjectMapper json, OutboxSweep outboxSweep,
+      MetricLines metrics) {
     this.json = Objects.requireNonNull(json, "json");
-    this.sweep = Objects.requireNonNull(sweep, "sweep");
+    this.outboxSweep = Objects.requireNonNull(outboxSweep, "outboxSweep");
     this.metrics = Objects.requireNonNull(metrics, "metrics");
   }
 
@@ -76,7 +77,8 @@ public class SweepHandler implements RequestStreamHandler {
 
   private void swept(ObjectNode response, MessageSpan span) {
     try {
-      OutboxSweep.Report report = sweep.run().await().atMost(RUN_TIMEOUT);
+      OutboxSweep.Report report = outboxSweep.run().await()
+          .atMost(RUN_TIMEOUT);
       LOG.infof("Outbox sweep done found=%d published=%d rejected=%d",
           report.found(), report.published(), report.rejected());
       metrics.count(MetricLines.OUTBOX_PENDING, report.found(), Map.of());
