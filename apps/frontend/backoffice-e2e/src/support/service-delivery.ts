@@ -11,8 +11,10 @@ export interface Delivery {
 }
 
 /** O corpo de erro do contrato (`{"error":{"code","message","requestId"}}`). */
-export function errorBody({ code, message, details }: RefusalReason): string {
-  const requestId = randomUUID();
+export function errorBody(
+  { code, message, details }: RefusalReason,
+  requestId: string = randomUUID(),
+): string {
   return JSON.stringify({ error: { code, message, requestId, ...details } });
 }
 
@@ -21,12 +23,13 @@ export interface Failure {
   readonly code: string;
 }
 
-/** A falha simulada pelo e2e, no corpo de erro do contrato. */
+/** A falha simulada pelo e2e, no corpo de erro do contrato e com o `X-Request-Id` que o BFF põe em toda resposta. */
 export function failure({ status, code }: Failure): Delivery {
+  const requestId = randomUUID();
   return {
     status,
-    headers: { 'content-type': 'application/json' },
-    body: errorBody({ code, message: 'Falha simulada pelo e2e.' }),
+    headers: { 'content-type': 'application/json', 'x-request-id': requestId },
+    body: errorBody({ code, message: 'Falha simulada pelo e2e.' }, requestId),
   };
 }
 
