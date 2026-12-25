@@ -60,15 +60,15 @@ final class RunPayloads {
    */
   static void keep(RunFlow flow, RunPlace at, RunStep.Boundary boundary,
       RunStep.Catch caught, Map<String, Object> thrown, String problemTitle) {
-    keep(flow, at, RunRefs.of(at.scope(), boundary.id()), caught, thrown,
-        problemTitle);
+    report(flow, at, store(flow, RunRefs.of(at.scope(), boundary.id()), caught,
+        thrown, null), problemTitle);
   }
 
-  /** Guarda a carga no endereço de quem a capturou, a borda ou a espera. */
-  static void keep(RunFlow flow, RunPlace at, String ref, RunStep.Catch caught,
-      Map<String, Object> thrown, String problemTitle) {
+  /** O problema da etapa com os campos que {@link #store} deixou de fora. */
+  static void report(RunFlow flow, RunPlace at, List<String> mismatched,
+      String problemTitle) {
     List<String> problems = new ArrayList<>();
-    for (String field : store(flow, ref, caught, thrown, null)) {
+    for (String field : mismatched) {
       problems.add(field + WRONG_TYPE);
     }
     RunRules.notice(flow, at, PAYLOAD_NOT_CAPTURED, problemTitle, problems);
