@@ -1,10 +1,6 @@
 import { ServiceRefusal } from '../service-refusal';
-import type { AssigneeRecord, TaskRecord } from './records';
-import {
-  type CandidateRecord,
-  giveCandidates,
-  hasCandidates,
-} from './task-candidates';
+import type { CandidateRecord, TaskRecord } from './records';
+import { giveCandidates, hasCandidates } from './task-candidates';
 import {
   isEligible,
   requireActionable,
@@ -128,21 +124,6 @@ export function assignCandidates(params: AssignCandidatesParams): TaskRecord {
   if (task.claim === null && hasCandidates({ world, task, candidates })) {
     return task;
   }
-  giveCandidates({ world, task, candidates });
-  return world.saveTask({ ...task, claim: null });
-}
-
-export interface AssignParams {
-  readonly world: ExecutionWorld;
-  readonly taskId: string;
-  readonly assignee: AssigneeRecord;
-}
-
-/** Dá a tarefa a um candidato só. */
-export function assignTask({
-  world,
-  taskId,
-  assignee,
-}: AssignParams): TaskRecord {
-  return assignCandidates({ world, taskId, candidates: [assignee] });
+  const given = giveCandidates({ world, task, candidates });
+  return world.saveTask({ ...given, claim: null });
 }

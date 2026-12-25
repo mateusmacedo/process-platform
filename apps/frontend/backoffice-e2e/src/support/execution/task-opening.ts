@@ -13,6 +13,9 @@ import type { ExecutionWorld } from './world';
 const TASK_ID_SEPARATOR = '.';
 const ANYONE: AssigneeRecord = { kind: 'anyone', id: null };
 
+/** A prioridade com que toda tarefa nasce, como no `task`. */
+export const DEFAULT_PRIORITY = 5;
+
 export interface RunAt {
   readonly world: ExecutionWorld;
   readonly run: RunRecord;
@@ -51,6 +54,7 @@ export function openTask({
     document: documentOf({ world, run }),
     step: scripted.step,
   });
+  const assignee = scripted.assignee ?? ANYONE;
   const task: TaskRecord = {
     ...form,
     taskId,
@@ -65,7 +69,9 @@ export function openTask({
     decision: null,
     openedAt: new Date().toISOString(),
     rejection: null,
-    assignee: scripted.assignee ?? ANYONE,
+    assignee,
+    candidates: [assignee],
+    priority: DEFAULT_PRIORITY,
     claim: null,
     dueAt: scripted.dueAt ?? null,
     item,

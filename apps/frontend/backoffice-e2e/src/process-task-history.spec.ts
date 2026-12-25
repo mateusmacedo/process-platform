@@ -2,7 +2,6 @@ import { expect } from '@playwright/test';
 
 import { E2E_PERSON } from './support/board-service/baseline';
 import { seedBinding } from './support/board-setup';
-import { assignCandidates } from './support/execution/task-claims';
 import { MAIN_PROCESS_ID } from './support/process-documents';
 import { test } from './support/session-test';
 
@@ -73,17 +72,14 @@ test.describe('processos: histórico da tarefa em "Minhas tarefas"', () => {
     });
     runs.startOnCard({ cardId: CARD_ID, bindingKey: MAIN_PROCESS_ID });
     const taskId = runs.taskIdOf({ cardId: CARD_ID, stepName: STEP_NAME });
-    const { world } = runs;
-    assignCandidates({
-      world,
+    runs.assign({
       taskId,
       candidates: [
         { kind: 'person', id: E2E_PERSON.personId },
         { kind: 'group', id: 'group-tax' },
       ],
     });
-    assignCandidates({
-      world,
+    runs.assign({
       taskId,
       candidates: [{ kind: 'anyone', id: null }],
     });

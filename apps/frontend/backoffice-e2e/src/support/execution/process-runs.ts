@@ -13,7 +13,7 @@ import type { ResolutionRequest } from './incident-resolution-rules';
 import { expireCapacityWaitWithIncident } from './incidents';
 import { reachSafePoint } from './interventions';
 import type {
-  AssigneeRecord,
+  CandidateRecord,
   IncidentRecord,
   RunLifecycle,
   TaskRecord,
@@ -21,7 +21,7 @@ import type {
 import { RunActivities } from './run-activities';
 import { beginRun, settleWaitingMilestone } from './run-entries';
 import type { RunScript } from './run-scripts';
-import { assignTask, claimTask } from './task-claims';
+import { assignCandidates, claimTask } from './task-claims';
 import { decideTask } from './task-decisions';
 import { expireTask } from './task-expiry';
 import { isDue } from './task-rules';
@@ -46,7 +46,8 @@ export interface ClaimBy {
 
 export interface AssignmentOf {
   readonly taskId: string;
-  readonly assignee: AssigneeRecord;
+  /** A lista inteira, que substitui a que a tarefa tinha. */
+  readonly candidates: readonly CandidateRecord[];
 }
 
 export interface ActivationOfStep {
@@ -222,9 +223,9 @@ export class ProcessRuns implements ExecutionPort {
     });
   }
 
-  /** Troca o responsável da tarefa, sem passar pela tela, como a reatribuição de quem distribui as tarefas. */
-  assign({ taskId, assignee }: AssignmentOf): TaskRecord {
-    return assignTask({ world: this.world, taskId, assignee });
+  /** Troca os candidatos da tarefa, sem passar pela tela, como a reatribuição de quem distribui as tarefas. */
+  assign({ taskId, candidates }: AssignmentOf): TaskRecord {
+    return assignCandidates({ world: this.world, taskId, candidates });
   }
 
   /**

@@ -7,7 +7,7 @@ import type {
 } from './records';
 import { closeRun } from './run-flow';
 import { cancelPropagationOf, compensationFor } from './step-settings';
-import { documentOf, type RunAt } from './task-opening';
+import { DEFAULT_PRIORITY, documentOf, type RunAt } from './task-opening';
 import type { ExecutionWorld } from './world';
 
 const SYSTEM_ACTOR = 'system';
@@ -76,6 +76,7 @@ function openCompensation({ world, run, step }: CompensationOpening): void {
   const activationId = `compensation-${world.nextNumber()}`;
   const taskId = `${run.runId}.${activationId}`;
   const stepName = `Desfazer: ${step.stepName}`;
+  const undoer = undoerOf({ world, run, step });
   world.addTask({
     taskId,
     runId: run.runId,
@@ -95,7 +96,9 @@ function openCompensation({ world, run, step }: CompensationOpening): void {
     decision: null,
     openedAt: new Date().toISOString(),
     rejection: null,
-    assignee: undoerOf({ world, run, step }),
+    assignee: undoer,
+    candidates: [undoer],
+    priority: DEFAULT_PRIORITY,
     claim: null,
     dueAt: null,
     description: step.description,

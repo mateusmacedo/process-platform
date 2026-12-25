@@ -4,7 +4,7 @@ import type {
   JsonObject,
   TaskRecord,
 } from '../execution/records';
-import { candidatesOf, type TaskInWorld } from '../execution/task-candidates';
+import type { TaskInWorld } from '../execution/task-candidates';
 import {
   assignCandidates,
   claimTask,
@@ -34,7 +34,7 @@ import type {
   ServiceRequest,
 } from '../service-types';
 import { taskActivityOf } from './task-activity';
-import { prioritizeTask, priorityOf } from './task-priorities';
+import { prioritizeTask } from './task-priorities';
 import { candidatesAskedOf, priorityAskedOf } from './task-request';
 
 const OK = 200;
@@ -70,7 +70,7 @@ function decisionView(decision: DecisionRecord): JsonObject {
 
 /** A tarefa no formato do `TaskResponse` do `task`, com a conta de se quem pede responde por ela. */
 export function taskView({ world, task }: TaskInWorld): JsonObject {
-  const candidates = candidatesOf({ world, task });
+  const { candidates } = task;
   return {
     taskId: task.taskId,
     runId: task.runId,
@@ -99,7 +99,7 @@ export function taskView({ world, task }: TaskInWorld): JsonObject {
     dueAt: task.dueAt,
     item: task.item === undefined ? null : { ...task.item },
     description: task.description ?? null,
-    priority: priorityOf({ world, task }),
+    priority: task.priority,
     activityState: ACTIVITY_STATES[task.state],
     actualOwner: task.claim?.personId ?? null,
   };

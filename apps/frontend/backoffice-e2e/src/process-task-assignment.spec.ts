@@ -9,12 +9,8 @@ import type { WorkspaceGroup } from './support/board-service/world';
 import { seedBinding } from './support/board-setup';
 import { decisionDialog, openCardProcess } from './support/card-process-screen';
 import type { ProcessRuns } from './support/execution/process-runs';
+import type { CandidateRecord } from './support/execution/records';
 import type { ScriptStep } from './support/execution/run-scripts';
-import {
-  type CandidateRecord,
-  candidatesOf,
-} from './support/execution/task-candidates';
-import { assignCandidates } from './support/execution/task-claims';
 import { MAIN_PROCESS_ID } from './support/process-documents';
 import { SIGNED_IN_OTHER_PERSON, test } from './support/session-test';
 import { candidatesAskedOf } from './support/task-service/task-request';
@@ -84,7 +80,7 @@ function candidatesNow({
   runs,
   taskId,
 }: TaskOfRuns): readonly CandidateRecord[] {
-  return candidatesOf({ world: runs.world, task: runs.taskById(taskId) });
+  return runs.taskById(taskId).candidates;
 }
 
 function reassignDialog(page: Page): Locator {
@@ -399,8 +395,7 @@ test.describe('processos: tarefas com vários candidatos', () => {
   }) => {
     board.defineGroup({ ...TAX_GROUP, members: [] });
     const taskId = startStep({ runs, step: { step: 'task-1' } });
-    assignCandidates({
-      world: runs.world,
+    runs.assign({
       taskId,
       candidates: [{ kind: 'group', id: TAX_GROUP.id }],
     });
