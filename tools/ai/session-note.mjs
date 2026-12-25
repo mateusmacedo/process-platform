@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { isEntryPoint } from './check-cli.mjs';
+import { systemGit } from './check-instructions.mjs';
 
 const NOTE_FILE = path.join('.remember', 'remember.md');
 const PREVIOUS_FILE = path.join('.remember', 'tmp', 'remember.previous.md');
@@ -94,7 +95,7 @@ export function withBlock({ text, session, body, writtenAt }) {
 /** A raiz do checkout principal, onde a nota mora, mesmo chamado de uma worktree. */
 export function mainCheckout(cwd = process.cwd()) {
   const commonDir = execFileSync(
-    'git',
+    systemGit(),
     ['rev-parse', '--path-format=absolute', '--git-common-dir'],
     { cwd, encoding: 'utf8' },
   ).trim();
@@ -155,8 +156,8 @@ function locked({ root, attempts }, action) {
     try {
       fs.mkdirSync(lock);
       held = true;
-    } catch (failure) {
-      if (failure.code !== 'EEXIST') throw failure;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
       pause(LOCK_PAUSE_MS);
     }
   }
@@ -252,9 +253,9 @@ export function main({
     log(`bloco da sessão ${session} gravado em ${saved.file}`);
     log(`sessões na nota: ${saved.sessions.join(', ')}`);
     return 0;
-  } catch (failure) {
-    if (!(failure instanceof SessionNoteError)) throw failure;
-    logError(`session-note: ${failure.message}`);
+  } catch (error) {
+    if (!(error instanceof SessionNoteError)) throw error;
+    logError(`session-note: ${error.message}`);
     return 1;
   }
 }
