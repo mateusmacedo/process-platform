@@ -1,6 +1,9 @@
 package dev.processplatform.run.persistence;
 
+import java.util.Map;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -13,6 +16,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 final class JsonText {
 
   private static final ObjectMapper JSON = new ObjectMapper();
+  private static final TypeReference<Map<String, Object>> OBJECT = new TypeReference<>() {
+  };
 
   private JsonText() {
   }
@@ -31,6 +36,11 @@ final class JsonText {
     } catch (JsonProcessingException unexpected) {
       throw new IllegalStateException("valor sem forma de JSON", unexpected);
     }
+  }
+
+  /** Um objeto, com os valores nos tipos que o JSON traz. */
+  static Map<String, Object> readObject(String json) {
+    return JSON.convertValue(read(json, ObjectNode.class), OBJECT);
   }
 
   static <T> T read(String json, Class<T> type) {

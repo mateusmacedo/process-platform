@@ -176,13 +176,14 @@ final class RunParts {
 
   /**
    * NOTE: {@code exception}, a borda que espera, sai do JSON na espera da
-   * própria etapa, e {@code requestedAt}, na que não teve mensagem registrada
-   * pela API.
+   * própria etapa, {@code requestedAt}, na que não teve mensagem registrada
+   * pela API, e {@code keys}, na que casa só pelo nome.
    */
   record MessageEntry(String step, String stepName, String token,
       String message,
       @JsonInclude(JsonInclude.Include.NON_NULL) ExceptionEntry exception,
-      @JsonInclude(JsonInclude.Include.NON_NULL) String requestedAt) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) String requestedAt,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<CorrelationEntries.AwaitedKeyEntry> keys) {
   }
 
   private RunParts() {
@@ -220,7 +221,8 @@ final class RunParts {
     return new MessageEntry(wait.step(), listener.stepName(), wait.token(),
         wait.message(),
         listener.exception().map(RunParts::exceptionEntry).orElse(null),
-        listener.requestedAt().map(Instant::toString).orElse(null));
+        listener.requestedAt().map(Instant::toString).orElse(null),
+        CorrelationEntries.awaitedEntriesOf(wait.keys()));
   }
 
   static List<MessageListener> messages(String json) {
@@ -230,7 +232,8 @@ final class RunParts {
 
   private static MessageListener messageListener(MessageEntry entry) {
     return new MessageListener(
-        new MessageSubscription(entry.step(), entry.token(), entry.message()),
+        new MessageSubscription(entry.step(), entry.token(), entry.message(),
+            CorrelationEntries.awaitedKeysOf(entry.keys())),
         entry.stepName(),
         Optional.ofNullable(entry.exception()).map(RunParts::exceptionOf),
         Optional.ofNullable(entry.requestedAt()).map(Instant::parse));

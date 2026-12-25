@@ -19,6 +19,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import dev.processplatform.process.graph.domain.model.MessageCorrelation.Candidate;
 import dev.processplatform.run.core.domain.model.Activation;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Actor;
@@ -156,14 +157,14 @@ class MessageSubscriptionsPersistenceTest {
     when(dynamo.client.query(any(QueryRequest.class)))
         .thenReturn(page(last, "r-1"), page(Map.of(), "r-1", "r-2"));
 
-    List<MessageTarget> found = await(
+    List<Candidate<MessageTarget>> found = await(
         new DynamoMessageWaits(dynamo.client, CONFIG)
             .awaiting(WORKSPACE, "pagamento"));
 
     assertEquals(List.of("r-1", "r-1", "r-2"),
-        found.stream().map(target -> target.run().value()).toList());
-    assertEquals(new MessageTarget(new RunId("r-1"),
-        new ActivationId("token-of-r-1")), found.get(0));
+        found.stream().map(wait -> wait.target().run().value()).toList());
+    assertEquals(new Candidate<>(new MessageTarget(new RunId("r-1"),
+        new ActivationId("token-of-r-1")), List.of()), found.get(0));
     ArgumentCaptor<QueryRequest> sent = ArgumentCaptor
         .forClass(QueryRequest.class);
     verify(dynamo.client, times(2)).query(sent.capture());

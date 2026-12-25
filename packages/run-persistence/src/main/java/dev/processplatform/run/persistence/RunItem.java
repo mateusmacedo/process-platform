@@ -34,7 +34,8 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  * pendente e o encerramento vão em texto JSON ({@link RunParts}), os quatro
  * últimos fora do item quando ausentes (os incidentes, quando não há
  * nenhum), como o responsável do cartão e a mãe da execução filha
- * ({@code parentRunId} e {@code parentActivationId}).
+ * ({@code parentRunId} e {@code parentActivationId}). Os valores das chaves de
+ * correlação ({@link CorrelationEntries}) faltam na execução sem nenhuma.
  */
 final class RunItem {
 
@@ -67,6 +68,7 @@ final class RunItem {
   private static final String MIGRATED_TO = "migratedTo";
   private static final String SIGNALS = "signals";
   private static final String MESSAGES = "messages";
+  private static final String CORRELATION_KEYS = "correlationKeys";
 
   private RunItem() {
   }
@@ -129,6 +131,10 @@ final class RunItem {
       item.put(MESSAGES,
           text(RunParts.messages(run.messages().current())));
     }
+    if (!run.correlationKeys().isEmpty()) {
+      item.put(CORRELATION_KEYS,
+          text(CorrelationEntries.keyValues(run.correlationKeys())));
+    }
     return item;
   }
 
@@ -162,7 +168,9 @@ final class RunItem {
         SignalListening.of(optionalText(item, SIGNALS)
             .map(RunParts::signals).orElse(List.of())),
         MessageListening.of(optionalText(item, MESSAGES)
-            .map(RunParts::messages).orElse(List.of())));
+            .map(RunParts::messages).orElse(List.of())),
+        optionalText(item, CORRELATION_KEYS)
+            .map(CorrelationEntries::keyValues).orElse(List.of()));
   }
 
   /** Execuções gravadas antes da cadeia de automações valem a da pessoa. */

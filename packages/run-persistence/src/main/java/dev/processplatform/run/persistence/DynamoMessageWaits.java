@@ -2,6 +2,7 @@ package dev.processplatform.run.persistence;
 
 import java.util.List;
 
+import dev.processplatform.process.graph.domain.model.MessageCorrelation.Candidate;
 import dev.processplatform.run.core.domain.model.MessageTarget;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import dev.processplatform.run.core.domain.port.out.MessageWaits;
@@ -23,11 +24,11 @@ public class DynamoMessageWaits implements MessageWaits {
   }
 
   @Override
-  public Uni<List<MessageTarget>> awaiting(WorkspaceId workspace,
+  public Uni<List<Candidate<MessageTarget>>> awaiting(WorkspaceId workspace,
       String messageName) {
     return partitions
         .itemsIn(RunTable.messageSubscribers(workspace, messageName))
-        .map(items -> items.stream().map(MessageSubscriptionItems::targetOf)
-            .toList());
+        .map(items -> items.stream()
+            .map(MessageSubscriptionItems::candidateOf).toList());
   }
 }

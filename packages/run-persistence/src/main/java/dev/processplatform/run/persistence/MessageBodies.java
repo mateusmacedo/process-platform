@@ -33,10 +33,7 @@ final class MessageBodies {
   /** Completa o corpo, que já traz a execução, com os campos do fato. */
   static ObjectNode fill(ObjectNode body, AboutMessage fact) {
     return switch (fact) {
-      case MessageSent sent -> withValues(
-          body.put(STEP, sent.step()).put(STEP_NAME, sent.stepName())
-              .put(MESSAGE_NAME, sent.messageName()),
-          sent.values());
+      case MessageSent sent -> sentBody(body, sent);
       case MessageCaught caught -> body.put(STEP, caught.step())
           .put(STEP_NAME, caught.stepName())
           .put("exception", caught.exception())
@@ -63,6 +60,13 @@ final class MessageBodies {
           .put("activityTitle", cancelled.activityTitle())
           .put(MESSAGE_NAME, cancelled.messageName());
     };
+  }
+
+  private static ObjectNode sentBody(ObjectNode body, MessageSent sent) {
+    body.put(STEP, sent.step()).put(STEP_NAME, sent.stepName())
+        .put(MESSAGE_NAME, sent.messageName());
+    sent.retention().ifPresent(written -> body.put("retention", written));
+    return withValues(body, sent.values());
   }
 
   private static ObjectNode withValues(ObjectNode body, Object values) {

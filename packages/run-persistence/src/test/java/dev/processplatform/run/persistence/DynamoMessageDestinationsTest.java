@@ -5,6 +5,7 @@ import static dev.processplatform.run.persistence.MockedDynamo.CONFIG;
 import static dev.processplatform.run.persistence.MockedDynamo.await;
 import static dev.processplatform.run.persistence.RunSamples.WORKSPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -25,6 +26,8 @@ import dev.processplatform.run.core.domain.model.RunId;
 import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
+import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.DeleteItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.PutItemResponse;
 
@@ -97,6 +100,37 @@ class DynamoMessageDestinationsTest {
 
     assertEquals(CHOSEN,
         await(destinations.settle(WORKSPACE, "m-1", CHOSEN)));
+  }
+
+  private void answersTheDelete(
+      CompletableFuture<DeleteItemResponse> answer) {
+    when(dynamo.client.deleteItem(any(DeleteItemRequest.class)))
+        .thenReturn(answer);
+  }
+
+  @Test
+  void releasesOnlyTheChoiceOfTheWaitThatRefused() {
+    answersTheDelete(CompletableFuture
+        .completedFuture(DeleteItemResponse.builder().build()));
+
+    await(destinations.release(WORKSPACE, "m-1", CHOSEN));
+
+    ArgumentCaptor<DeleteItemRequest> sent = ArgumentCaptor
+        .forClass(DeleteItemRequest.class);
+    verify(dynamo.client).deleteItem(sent.capture());
+    DeleteItemRequest delete = sent.getValue();
+    assertEquals("WS#w-1#MESSAGE#m-1", delete.key().get("pk").s());
+    assertEquals("runId = :run AND activationId = :activation",
+        delete.conditionExpression());
+    assertEquals("r-1", delete.expressionAttributeValues().get(":run").s());
+  }
+
+  @Test
+  void theChoiceThatIsAlreadyAnotherStaysAsItIs() {
+    answersTheDelete(CompletableFuture.failedFuture(
+        ConditionalCheckFailedException.builder().message("other").build()));
+
+    assertNull(await(destinations.release(WORKSPACE, "m-1", CHOSEN)));
   }
 
   @Test
