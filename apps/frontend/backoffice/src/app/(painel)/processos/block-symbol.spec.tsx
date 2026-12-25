@@ -7,9 +7,9 @@ import {
   cilUser,
 } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 
-import { BlockSymbol } from './block-symbol';
+import { BlockMarker, BlockSymbol, markerPlace } from './block-symbol';
 import { type BlockNotation, notationOf } from './model/block-notation';
 
 function symbolFor(notation: BlockNotation): HTMLElement {
@@ -32,6 +32,25 @@ describe('BlockSymbol', () => {
       'process-symbol--marker-exclusive',
     ]);
     expect(symbol.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('desenha o losango só nos desvios', () => {
+    const diamonds = (['decision', 'loop', 'start', 'task'] as const).map(
+      (kind) =>
+        symbolFor(notationOf(kind)).querySelector('.process-symbol__diamond'),
+    );
+
+    expect(diamonds.map(Boolean)).toEqual([true, true, false, false]);
+  });
+
+  it('mostra a dica de quem o usa', () => {
+    const { container } = render(
+      <BlockSymbol notation={notationOf('exception')} title="Sem resposta" />,
+    );
+
+    expect(container.querySelector('.process-symbol')).toBe(
+      screen.getByTitle('Sem resposta'),
+    );
   });
 
   it('marca o evento de borda que não interrompe', () => {
@@ -94,5 +113,35 @@ describe('BlockSymbol: escalação e sinal', () => {
     const symbol = symbolFor({ ...notationOf('end'), marker });
 
     expect(symbol.querySelector('polygon')?.getAttribute('fill')).toBe(fill);
+  });
+});
+
+describe('BlockMarker', () => {
+  it('desenha só o marcador, sem a forma', () => {
+    const { container } = render(<BlockMarker marker="service" />);
+
+    expect(
+      container.querySelector('.process-marker--service svg'),
+    ).toBeTruthy();
+    expect(container.querySelector('.process-symbol')).toBeNull();
+  });
+
+  it('não desenha nada no bloco sem marcador', () => {
+    const { container } = render(<BlockMarker marker="none" />);
+
+    expect(container.childNodes).toHaveLength(0);
+  });
+});
+
+describe('markerPlace', () => {
+  it.each([
+    ['multi-instance', 'base'],
+    ['collapsed', 'base'],
+    ['user', 'corner'],
+    ['service', 'corner'],
+    ['send', 'corner'],
+    ['approval', 'corner'],
+  ] as const)('põe o marcador %s da atividade em %s', (marker, place) => {
+    expect(markerPlace(marker)).toBe(place);
   });
 });

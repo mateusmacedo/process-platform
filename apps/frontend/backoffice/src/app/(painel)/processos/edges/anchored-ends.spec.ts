@@ -6,6 +6,10 @@ import { lineBetween } from './use-edge-line';
 
 /** Um cartão de 200 por 80 com o canto de cima à esquerda em (100, 50). */
 const CARD = drawnBlock({ id: 'card', x: 100, y: 50, width: 200, height: 80 });
+/** A caixa nominal de um evento e de um desvio, com o centro em (330, 128). */
+const NOMINAL_BOX = { x: 240, y: 96, width: 180, height: 64 } as const;
+const START = drawnBlock({ id: 'start', type: 'start', ...NOMINAL_BOX });
+const SPLIT = drawnBlock({ id: 'split', type: 'decision', ...NOMINAL_BOX });
 const BOTTOM_HANDLE: EndSpot = { x: 200, y: 133, position: Position.Bottom };
 const TOP_HANDLE: EndSpot = { x: 700, y: 397, position: Position.Top };
 const LEFT_QUARTER = { side: 'left', at: 0.25 } as const;
@@ -34,6 +38,57 @@ describe('endSpot', () => {
       ).toEqual({ x, y, position });
     },
   );
+
+  it.each([
+    ['top', 330, 108, Position.Top],
+    ['right', 350, 128, Position.Right],
+    ['bottom', 330, 148, Position.Bottom],
+    ['left', 310, 128, Position.Left],
+  ] as const)(
+    'no evento, toca a circunferência no meio de %s, e não a caixa do bloco',
+    (side, x, y, position) => {
+      expect(
+        endSpot({
+          block: START,
+          anchor: { side, at: 0.5 },
+          handle: BOTTOM_HANDLE,
+        }),
+      ).toEqual({ x, y, position });
+    },
+  );
+
+  it.each([
+    ['top', 0.25, 316, 114, Position.Top],
+    ['right', 0.75, 344, 142, Position.Right],
+    ['left', 0.5, 302, 128, Position.Left],
+  ] as const)(
+    'no desvio, toca a borda do losango, em %s a %s',
+    (side, at, x, y, position) => {
+      expect(
+        endSpot({
+          block: SPLIT,
+          anchor: { side, at },
+          handle: BOTTOM_HANDLE,
+        }),
+      ).toEqual({ x, y, position });
+    },
+  );
+
+  it('acompanha o losango que cresceu com as saídas', () => {
+    const branches = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({
+      id,
+      label: id,
+    }));
+    const wide = { ...SPLIT, data: { label: 'Valor?', branches } };
+
+    expect(
+      endSpot({
+        block: wide,
+        anchor: { side: 'left', at: 0.5 },
+        handle: BOTTOM_HANDLE,
+      }),
+    ).toEqual({ x: 282, y: 128, position: Position.Left });
+  });
 
   it('espera no ponto de ligação enquanto o bloco não foi medido', () => {
     const unmeasured = drawnBlock({ id: 'new', x: 0, y: 0 });
@@ -97,6 +152,19 @@ describe('looseEndAnchor', () => {
         viewport: VIEWPORT,
       }),
     ).toEqual(LEFT_QUARTER);
+  });
+
+  it('acha o lugar na borda do losango, e não na da caixa do bloco', () => {
+    const dropAt = (x: number, y: number) =>
+      looseEndAnchor({
+        block: SPLIT,
+        handle: { x: 330, y: 100 },
+        pointer: pointerOver(x, y),
+        viewport: VIEWPORT,
+      });
+
+    expect(dropAt(316, 114)).toEqual({ side: 'top', at: 0.25 });
+    expect(dropAt(240, 128)).toBeUndefined();
   });
 
   it('não escolhe lugar sobre o ponto de ligação', () => {

@@ -1,4 +1,3 @@
-import { specOf } from '../model/block-specs';
 import type { BlockKind, Point } from '../model/blocks';
 import {
   ANCHOR_SIDES,
@@ -7,8 +6,9 @@ import {
   normalizedAnchor,
   SIDE_MIDDLE,
 } from '../model/edge-anchors';
+import { type ElementFigure, figureOf } from '../model/shape-geometry';
 
-/** A caixa do bloco no canvas, a partir do canto de cima à esquerda. */
+/** A caixa da forma do bloco no canvas, a partir do canto de cima à esquerda. */
 export interface BlockBox extends Point {
   readonly width: number;
   readonly height: number;
@@ -24,33 +24,30 @@ interface DiamondOutline {
   readonly shape: 'diamond';
 }
 
-/** A borda que o bloco mostra dentro da caixa dele. */
+/** A borda que a forma mostra dentro da caixa dela. */
 export type BlockOutline = RectangleOutline | DiamondOutline;
 
-/** O cartão das atividades e dos desvios. NOTE: o raio é o `--cui-border-radius`, de `0.375rem`. */
+/** O retângulo das atividades. NOTE: o raio é o `--cui-border-radius`, de `0.375rem`. */
 export const CARD_OUTLINE: BlockOutline = { shape: 'rectangle', radius: 6 };
 
-/** A pílula dos eventos. NOTE: o raio é o de `.process-event`, de `2rem`. */
-export const PILL_OUTLINE: BlockOutline = { shape: 'rectangle', radius: 32 };
-
-/** O círculo da exceção: o retângulo com o maior raio que cabe nele. */
+/** O círculo dos eventos: o retângulo com o maior raio que cabe nele. */
 export const CIRCLE_OUTLINE: BlockOutline = {
   shape: 'rectangle',
   radius: Number.POSITIVE_INFINITY,
 };
 
-/**
- * O losango com os vértices no meio dos lados da caixa. NOTE: nenhum bloco do canvas tem esse contorno hoje, porque o
- * desvio é um cartão com o losango desenhado dentro; a mesma âncora vale nos dois contornos.
- */
+/** O losango dos desvios, com os vértices no meio dos lados da caixa da forma. */
 export const DIAMOND_OUTLINE: BlockOutline = { shape: 'diamond' };
+
+const OUTLINE_BY_FIGURE: Readonly<Record<ElementFigure, BlockOutline>> = {
+  circle: CIRCLE_OUTLINE,
+  diamond: DIAMOND_OUTLINE,
+  rectangle: CARD_OUTLINE,
+};
 
 /** O contorno com que o canvas desenha cada tipo de bloco. */
 export function outlineOf(kind: BlockKind): BlockOutline {
-  if (kind === 'exception') {
-    return CIRCLE_OUTLINE;
-  }
-  return specOf(kind).category === 'events' ? PILL_OUTLINE : CARD_OUTLINE;
+  return OUTLINE_BY_FIGURE[figureOf(kind)];
 }
 
 interface InsetParams {

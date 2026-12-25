@@ -133,8 +133,8 @@ $process-run-mark-colors: (
 
 @each $mark, $color in $process-run-mark-colors {
   .process-run-node--#{$mark} > .process-block {
-    outline: 2px solid var(--cui-#{$color});
-    outline-offset: 3px;
+    --process-status: 2px solid var(--cui-#{$color});
+    --process-status-offset: 3px;
   }
 
   .process-run-badge--#{$mark} {
@@ -144,10 +144,10 @@ $process-run-mark-colors: (
 }
 
 .process-run-node--active > .process-block {
-  outline-width: 3px;
+  --process-status: 3px solid var(--cui-primary);
 }
 
-// O selo fica sobre o canto do bloco, fora do caminho da entrada (no meio do topo) e sem mudar o tamanho dele.
+// O selo fica sobre o canto da atividade, fora do caminho da entrada (no meio do topo) e sem mudar o tamanho dela.
 .react-flow__node > .process-run-badge {
   position: absolute;
   top: 0;
@@ -155,7 +155,7 @@ $process-run-mark-colors: (
   transform: translateY(-60%);
 }
 
-// O andamento do Laço vai por baixo do bloco, para não cobrir o selo da marca.
+// O andamento do "Para cada" vai por baixo da atividade, para não cobrir o selo da marca nem os marcadores da base.
 .react-flow__node > .process-run-progress {
   position: absolute;
   bottom: 0;
@@ -168,7 +168,26 @@ $process-run-mark-colors: (
   font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
-  transform: translate(-50%, 60%);
+  transform: translate(-50%, calc(100% + 0.5rem));
+}
+
+// No evento e no desvio, que têm o nome à direita, o selo e o andamento do Laço vão à esquerda da forma, um em cima do
+// outro: a entrada chega por cima dela, e as saídas partem por baixo.
+.process-element:not(.process-exception) ~ .process-run-badge,
+.process-element:not(.process-exception) ~ .process-run-progress {
+  right: calc(50% + var(--process-shape-size) / 2 + 0.625rem);
+  left: auto;
+  transform: none;
+}
+
+.process-element:not(.process-exception) ~ .process-run-badge {
+  top: auto;
+  bottom: calc(50% + 0.125rem);
+}
+
+.process-element:not(.process-exception) ~ .process-run-progress {
+  top: calc(50% + 0.125rem);
+  bottom: auto;
 }
 
 // O Evento de exceção é um círculo pequeno: o selo vai centralizado acima dele.

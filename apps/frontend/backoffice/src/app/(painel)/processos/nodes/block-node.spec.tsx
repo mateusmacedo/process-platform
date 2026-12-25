@@ -123,32 +123,37 @@ describe('BlockNode com prazo de atendimento', () => {
   });
 });
 
-describe('BlockNode com o símbolo da notação', () => {
+describe('BlockNode na forma da atividade', () => {
+  function activityOf(container: HTMLElement): string[] {
+    const activity = container.querySelector('.process-activity');
+    return [...(activity?.classList ?? [])];
+  }
+
   it.each([
     ['task', 'none'],
-    ['human-task', 'user'],
-    ['approval', 'approval'],
-    ['automated-task', 'service'],
-    ['send-message', 'send'],
-    ['for-each', 'multi-instance'],
-  ])('desenha %s como tarefa, com o marcador %s', (type, marker) => {
+    ['human-task', 'corner'],
+    ['approval', 'corner'],
+    ['automated-task', 'corner'],
+    ['send-message', 'corner'],
+    ['for-each', 'base'],
+  ])('desenha %s como tarefa, com o marcador no lugar %s', (type, place) => {
     const { container } = renderBlock({ type, data: { label: '' } });
 
-    expect(symbolClasses(container)).toEqual([
-      'process-symbol',
-      'process-symbol--task',
-      `process-symbol--marker-${marker}`,
+    expect(activityOf(container)).toEqual([
+      'process-block',
+      `process-block--${type}`,
+      'process-activity',
+      'process-activity--task',
+      `process-activity--marker-${place}`,
     ]);
+    expect(symbolClasses(container)).toEqual([]);
   });
 
   it('desenha o subprocesso sem chamada como subprocesso recolhido', () => {
     const { container } = renderSubprocess({ label: 'Cobrança' });
 
-    expect(symbolClasses(container)).toEqual([
-      'process-symbol',
-      'process-symbol--subprocess',
-      'process-symbol--marker-collapsed',
-    ]);
+    expect(activityOf(container)).toContain('process-activity--subprocess');
+    expect(activityOf(container)).toContain('process-activity--marker-base');
   });
 
   it('desenha o subprocesso que chama outro processo como atividade de chamada', () => {
@@ -157,11 +162,8 @@ describe('BlockNode com o símbolo da notação', () => {
       called: { definitionId: 'billing', name: 'Faturamento', version: 2 },
     });
 
-    expect(symbolClasses(container)).toEqual([
-      'process-symbol',
-      'process-symbol--call-activity',
-      'process-symbol--marker-collapsed',
-    ]);
+    expect(activityOf(container)).toContain('process-activity--call-activity');
+    expect(activityOf(container)).toContain('process-activity--marker-base');
     expect(screen.getByRole('button', { name: 'Abrir Cobrança' })).toBeTruthy();
   });
 });

@@ -1,4 +1,7 @@
-/** Tamanho aproximado de um bloco, para centralizar, alinhar e organizar sem medir a tela. */
+/**
+ * A caixa nominal de um bloco, para centralizar, alinhar e organizar sem medir a tela. O evento e o desvio têm sempre
+ * esta caixa, invisível, com a forma no centro; a atividade começa nela e cresce com o texto.
+ */
 export const BLOCK_SIZE = { width: 180, height: 64 } as const;
 
 /** Quanto do círculo da exceção fica para cima da borda inferior da tarefa a que ela está presa. */

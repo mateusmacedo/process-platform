@@ -1,40 +1,28 @@
 import type { ReactNode } from 'react';
 
-import { BlockSymbol } from '../block-symbol';
 import { blockName, kindOf, specOf } from '../model/block-specs';
-import type { Declarations } from '../model/declarations';
-import { nodeNotation } from '../model/node-notation';
 import type { PortNode } from '../model/ports';
 
 export interface BlockBodyProps {
   readonly node: PortNode;
   readonly children?: ReactNode;
-  /** De onde vem o tipo das definições referidas, para o símbolo. */
-  readonly declarations?: Declarations;
 }
 
 /**
- * O corpo de um bloco do canvas: o símbolo da notação à esquerda e, ao lado, o nome do tipo (quando o bloco tem nome
- * próprio), o nome do bloco e o que mais o tipo mostrar.
+ * O texto de um bloco do canvas: o nome do tipo (quando o bloco tem nome próprio), o nome do bloco e o que mais o tipo
+ * mostrar. Na atividade ele fica dentro da forma; no evento e no desvio, ao lado dela.
  */
-export function BlockBody({
-  node,
-  children,
-  declarations,
-}: Readonly<BlockBodyProps>) {
+export function BlockBody({ node, children }: Readonly<BlockBodyProps>) {
   const spec = specOf(kindOf(node));
   const name = blockName(node);
 
   return (
-    <div className="process-block__body">
-      <BlockSymbol notation={nodeNotation(node, declarations)} />
-      <div className="process-block__text">
-        {name === spec.label ? null : (
-          <span className="process-block__kind">{spec.label}</span>
-        )}
-        <strong className="process-block__label">{name}</strong>
-        {children}
-      </div>
+    <div className="process-block__text">
+      {name === spec.label ? null : (
+        <span className="process-block__kind">{spec.label}</span>
+      )}
+      <strong className="process-block__label">{name}</strong>
+      {children}
     </div>
   );
 }

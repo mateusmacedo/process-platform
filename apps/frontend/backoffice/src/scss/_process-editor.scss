@@ -1,0 +1,463 @@
+// Editor de processos: o canvas do React Flow com as cores do tema, a biblioteca, as raias, as conexões e o que há em
+// comum entre os blocos. A forma de cada elemento do BPMN está em `_process-shapes.scss`.
+
+// WHY: o Next compila o `light-dark()` do CSS do React Flow de modo que ele segue a preferência do sistema, e não o tema
+// escolhido no painel. Presas às variáveis do CoreUI, as cores do canvas trocam junto com `data-coreui-theme`.
+.react-flow {
+  --xy-background-color: var(--cui-body-bg);
+  --xy-background-pattern-color: var(--cui-border-color);
+  --xy-edge-stroke: var(--cui-secondary-color);
+  --xy-edge-stroke-selected: var(--cui-primary);
+  --xy-edge-label-color: var(--cui-body-color);
+  --xy-edge-label-background-color: var(--cui-body-bg);
+  --xy-connectionline-stroke: var(--cui-secondary-color);
+  --xy-handle-background-color: var(--cui-secondary-color);
+  --xy-handle-border-color: var(--cui-body-bg);
+  --xy-selection-background-color: rgba(var(--cui-primary-rgb), 0.08);
+  --xy-selection-border: 1px solid var(--cui-primary);
+  --xy-minimap-background-color: var(--cui-body-bg);
+  --xy-minimap-mask-background-color: rgba(var(--cui-body-color-rgb), 0.08);
+  --xy-minimap-mask-stroke-color: var(--cui-border-color);
+  --xy-minimap-node-background-color: var(--cui-tertiary-bg);
+  --xy-minimap-node-stroke-color: var(--cui-border-color);
+  --xy-controls-button-background-color: var(--cui-body-bg);
+  --xy-controls-button-background-color-hover: var(--cui-tertiary-bg);
+  --xy-controls-button-color: var(--cui-body-color);
+  --xy-controls-button-color-hover: var(--cui-emphasis-color);
+  --xy-controls-button-border-color: var(--cui-border-color);
+  --xy-attribution-background-color: var(--cui-body-bg);
+}
+
+.process-editor__body {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr) 18rem;
+  gap: 1rem;
+}
+
+// WHY: abaixo do breakpoint `lg` as três colunas não cabem; biblioteca e propriedades vão para cima e para baixo.
+@media (max-width: 991.98px) {
+  .process-editor__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// WHY: o React Flow ocupa a altura do elemento pai; sem altura definida, o canvas não aparece.
+.process-editor__canvas {
+  height: 70vh;
+  min-height: 28rem;
+  overflow: hidden;
+  border: 1px solid var(--cui-border-color);
+  border-radius: var(--cui-border-radius);
+}
+
+// A partir de `lg` o editor vai até o rodapé, como o quadro: o canvas ocupa a altura que sobra, e a biblioteca e as
+// propriedades rolam por dentro, com a barra de ações sempre à vista.
+@media (min-width: 992px) {
+  .process-page__body,
+  .process-editor {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .process-editor {
+    flex: 1 1 auto;
+  }
+
+  .process-editor__body {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .process-editor__palette,
+  .process-editor__properties {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .process-editor__stage {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .process-editor__canvas {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+}
+
+// A faixa larga à esquerda é só do item da biblioteca, que não é elemento do diagrama.
+.process-palette-item {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.5rem;
+  border: 1px solid var(--cui-border-color);
+  border-left-width: 4px;
+  border-radius: var(--cui-border-radius);
+  background: var(--cui-body-bg);
+  color: var(--cui-body-color);
+  cursor: grab;
+}
+
+$process-kind-colors: (
+  start: success,
+  task: primary,
+  human-task: primary,
+  approval: success,
+  automated-task: info,
+  for-each: info-border-subtle,
+  send-message: info,
+  wait-event: warning,
+  timer: warning,
+  decision: warning,
+  merge: warning,
+  inclusive-split: info,
+  inclusive-join: info,
+  parallel-split: dark,
+  parallel-join: dark,
+  loop: success-border-subtle,
+  exception: danger,
+  subprocess: primary-border-subtle,
+  end: secondary,
+  annotation: warning-border-subtle,
+);
+
+// WHY: a linha fina é o que mostra a forma do elemento, e o amarelo ou o tom claro sozinho some no fundo do canvas;
+// misturada à cor do texto, a cor do tipo contrasta com o fundo nos dois temas.
+@each $kind, $color in $process-kind-colors {
+  .process-block--#{$kind} {
+    --process-line: color-mix(
+      in srgb,
+      var(--cui-#{$color}) 55%,
+      var(--cui-body-color)
+    );
+  }
+
+  .process-palette-item--#{$kind} {
+    border-left-color: var(--cui-#{$color});
+  }
+}
+
+// WHY: no tema escuro o `--cui-dark` é a própria cor do fundo do bloco, e a linha dos desvios paralelos perderia força.
+.process-block--parallel-split,
+.process-block--parallel-join {
+  --process-line: var(--cui-body-color);
+}
+
+.process-block {
+  position: relative;
+  color: var(--cui-body-color);
+  font-size: 0.875rem;
+}
+
+.process-block__io {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0 0.375rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+
+  dt {
+    color: var(--cui-secondary-color);
+    font-weight: 400;
+  }
+
+  dd {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.process-block__open {
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+}
+
+.process-palette__group {
+  margin-bottom: 0.5rem;
+  color: var(--cui-secondary-color);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+// WHY: sem o mínimo zero, entradas e saídas longas do subprocesso vazam do bloco em vez de ganhar reticências; e um
+// texto sem espaço, como um e-mail ou um endereço, só quebra com a quebra em qualquer ponto.
+.process-block__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+// Nome e gatilho da exceção, à direita do círculo. WHY: as exceções da mesma etapa ficam a 40px uma da outra na borda;
+// o rótulo de cada uma sai para a direita da fila inteira e desce uma linha por posição, para nenhum cobrir o outro.
+.process-exception__caption {
+  position: absolute;
+  top: calc(50% - 0.7rem + var(--exception-slot, 0) * 1.6rem);
+  left: calc(100% + 0.375rem + var(--exception-slot, 0) * 40px);
+  display: flex;
+  flex-direction: column;
+  max-width: 11rem;
+  padding: 0 0.25rem;
+  border-radius: var(--cui-border-radius-sm);
+  background: var(--cui-body-bg);
+  color: var(--cui-body-color);
+  font-size: 0.65rem;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+  // WHY: o rótulo só informa; sem os eventos de ponteiro, ele não fica na frente de um bloco ou conexão vizinha.
+  pointer-events: none;
+
+  > strong,
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  > span:last-child {
+    color: var(--cui-secondary-color);
+  }
+}
+
+// Raias: retângulos fechados no fundo do canvas, abaixo dos blocos e das conexões.
+.process-lanes {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+// WHY: o BPMN desenha a raia como um retângulo de cantos retos em linha simples contínua e, sem sub-raias, sem linha
+// entre o nome e o conteúdo; por isso o nome não tem borda nem fundo próprio.
+.process-lane {
+  position: absolute;
+  border: 1px solid var(--cui-border-color);
+  background: rgba(var(--cui-body-color-rgb), 0.02);
+}
+
+.process-lane__name {
+  display: block;
+  padding: 0.5rem;
+  overflow-wrap: anywhere;
+  color: var(--cui-secondary-color);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+// Alças das raias: uma faixa estreita sobre a borda direita de cada uma; a linha só aparece ao passar ou focar.
+.process-lane-resizers {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.process-lane-resizer {
+  position: absolute;
+  width: 0.75rem;
+  margin-left: -0.375rem;
+  cursor: col-resize;
+  pointer-events: auto;
+  // WHY: sem isto o navegador trata o arraste no toque como rolagem e cancela o gesto.
+  touch-action: none;
+
+  &::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - 1px);
+    width: 2px;
+    content: '';
+  }
+
+  &:hover::after,
+  &:focus-visible::after {
+    background: var(--cui-primary);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+// Largura da raia no painel: cabe quatro dígitos sem roubar espaço do nome.
+.process-lane-width {
+  flex: 0 0 5.5rem;
+  width: 5.5rem;
+}
+
+// Rótulo da conexão: significado, texto e o botão de inserir, que fica discreto até o foco ou o passar do mouse.
+.process-edge-label {
+  position: absolute;
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
+  padding: 0.125rem 0.25rem;
+  border-radius: var(--cui-border-radius-sm);
+  background: var(--cui-body-bg);
+  font-size: 0.7rem;
+  pointer-events: all;
+}
+
+.process-edge-label__meaning {
+  color: var(--cui-secondary-color);
+  text-transform: uppercase;
+}
+
+.process-edge-label__insert {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 1px solid var(--cui-border-color);
+  border-radius: 50%;
+  background: var(--cui-body-bg);
+  color: var(--cui-primary);
+  opacity: 0.5;
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cui-focus-ring-color);
+  }
+}
+
+.process-edge-label--selected {
+  box-shadow: 0 0 0 1px var(--cui-primary);
+}
+
+.process-edge-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 0.75rem;
+
+  dd {
+    margin: 0;
+  }
+}
+
+.process-block__kind,
+.process-block__description {
+  color: var(--cui-secondary-color);
+  font-size: 0.75rem;
+}
+
+.process-block__kind {
+  display: block;
+  text-transform: uppercase;
+}
+
+.process-block__label,
+.process-block__description {
+  display: block;
+}
+
+.process-block__issue {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  color: var(--cui-danger);
+}
+
+// WHY: o amarelo do aviso não contrasta com o fundo do bloco nos dois temas; o par de texto e fundo do CoreUI contrasta.
+.process-block__issue--warning {
+  padding: 0 0.125rem;
+  border-radius: var(--cui-border-radius-sm);
+  background: var(--cui-warning-bg-subtle);
+  color: var(--cui-warning-text-emphasis);
+}
+
+// Anotação: o retângulo aberto do BPMN, em linha simples contínua, com o texto dentro. WHY: o fundo é o do canvas, porque
+// um fundo de outra cor desenharia o lado que fica aberto.
+.process-annotation {
+  max-width: 15rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--cui-body-color);
+  border-right: 0;
+  background: var(--cui-body-bg);
+  color: var(--cui-body-color);
+  font-size: 0.8rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+// WHY: o React Flow só desenha seleção e foco nos blocos padrão; os blocos do processo precisam dos próprios.
+.react-flow__node.selected > .process-annotation {
+  box-shadow: 0 0 0 2px var(--cui-primary);
+}
+
+.react-flow__node:focus-visible {
+  outline: 2px solid var(--cui-focus-ring-color);
+  outline-offset: 4px;
+}
+
+.process-connection-line {
+  stroke: var(--cui-secondary-color);
+  stroke-width: 2;
+}
+
+// WHY: o contorno do texto usa o fundo que o CoreUI casa com essa cor de texto; com o fundo do canvas, o motivo da recusa
+// não se lê no tema escuro.
+.process-connection-reason {
+  fill: var(--cui-danger-text-emphasis);
+  font-size: 0.75rem;
+  paint-order: stroke;
+  stroke: var(--cui-danger-bg-subtle);
+  stroke-width: 4px;
+}
+
+.process-connection-line--valid {
+  stroke: var(--cui-success);
+}
+
+// WHY: o fluxo de sequência do BPMN é sempre uma linha contínua; quem quebra uma regra se distingue pela espessura e pelo
+// texto ao lado da linha.
+.react-flow__edge.process-edge--invalid .react-flow__edge-path,
+.process-connection-line--invalid {
+  stroke: var(--cui-danger);
+  stroke-width: 3;
+}
+
+.process-issue-list {
+  padding-left: 0;
+  list-style: none;
+}
+
+// WHY: a cor de texto sozinha some no fundo do painel no tema escuro; o par de texto e fundo do CoreUI contrasta nos dois.
+.process-issue {
+  padding: 0.25rem 0.5rem;
+  margin-bottom: 0.25rem;
+  border-radius: var(--cui-border-radius-sm);
+}
+
+.process-issue--error {
+  background: var(--cui-danger-bg-subtle);
+}
+
+.process-issue--warning {
+  background: var(--cui-warning-bg-subtle);
+}
+
+.process-issue--error,
+.process-issue--error .process-issue__button {
+  color: var(--cui-danger-text-emphasis);
+}
+
+.process-issue--warning,
+.process-issue--warning .process-issue__button {
+  color: var(--cui-warning-text-emphasis);
+}

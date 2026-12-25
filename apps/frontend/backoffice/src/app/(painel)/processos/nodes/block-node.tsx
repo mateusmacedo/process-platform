@@ -1,117 +1,14 @@
 import { cilExternalLink } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
-import {
-  Handle,
-  type NodeProps,
-  Position,
-  useUpdateNodeInternals,
-} from '@xyflow/react';
-import { useEffect, useRef } from 'react';
+import type { NodeProps } from '@xyflow/react';
 
 import { useCanvasActions } from '../canvas-actions';
-import { useElementIssues } from '../issues-context';
-import { blockName, kindOf, specOf } from '../model/block-specs';
-import { INPUT_HANDLE } from '../model/blocks';
-import {
-  inputPortLabel,
-  type OutputPort,
-  outputPortLabel,
-  outputPorts,
-  type PortNode,
-} from '../model/ports';
+import { blockName, kindOf } from '../model/block-specs';
+import type { PortNode } from '../model/ports';
 import type { ProcessNode } from '../process-graph';
 import { BlockBody } from './block-body';
-import { BorderZones } from './border-zones';
-import { blockClassName, IssueMarker } from './issue-marker';
+import { ActivityShape } from './element-shape';
 import { nodeDetail } from './node-details';
-
-export interface PortsProps {
-  readonly node: PortNode;
-  readonly ports: readonly OutputPort[];
-}
-
-/**
- * Saídas com nome (ramos, desfechos da espera, pareceres da aprovação, prazo expirado), distribuídas na base do bloco,
- * cada uma sob o próprio nome; a saída normal da tarefa humana com prazo não tem nome.
- */
-export function NamedOutputs({ node, ports }: Readonly<PortsProps>) {
-  return (
-    <div className="process-branches">
-      {ports.map((port, index) => (
-        <span key={port.id} className="process-branch">
-          {port.label}
-          <Handle
-            type="source"
-            position={Position.Bottom}
-            id={port.id}
-            style={{ left: `${((index + 0.5) / ports.length) * 100}%` }}
-            aria-label={outputPortLabel({ node, port })}
-          />
-        </span>
-      ))}
-    </div>
-  );
-}
-
-export interface BlockPortsProps {
-  readonly id: string;
-  readonly node: PortNode;
-}
-
-/**
- * Pontos de entrada e saída do bloco conforme o tipo; o React Flow é avisado quando as saídas mudam. O tipo de saída
- * única que ganha a saída "Prazo expirado" passa a mostrar as saídas com nome. Durante o arraste de uma conexão, a borda
- * inteira aceita a ponta.
- *
- * WHY: na montagem quem mede é o próprio React Flow, todos os blocos juntos; avisar aqui, bloco a bloco, o faria
- * enquadrar o canvas só com o primeiro medido.
- *
- * NOTE: as faixas da borda vêm depois dos pontos porque repetem o id deles, e o React Flow usa o primeiro que acha.
- */
-export function BlockPorts({ id, node }: Readonly<BlockPortsProps>) {
-  const spec = specOf(kindOf(node));
-  const ports = outputPorts(node);
-  const portIds = ports.map((port) => port.id).join(' ');
-  const updateNodeInternals = useUpdateNodeInternals();
-  const [single] = ports;
-  const isSingle =
-    spec.output === 'single' && single !== undefined && ports.length === 1;
-
-  const measuredPorts = useRef(portIds);
-
-  useEffect(() => {
-    if (measuredPorts.current === portIds) {
-      return;
-    }
-    measuredPorts.current = portIds;
-    updateNodeInternals(id);
-  }, [id, portIds, updateNodeInternals]);
-
-  return (
-    <>
-      {spec.input === 'none' ? null : (
-        <Handle
-          type="target"
-          position={Position.Top}
-          id={INPUT_HANDLE}
-          aria-label={inputPortLabel(node)}
-        />
-      )}
-      {isSingle ? (
-        <Handle
-          type="source"
-          position={Position.Bottom}
-          id={single.id}
-          aria-label={outputPortLabel({ node, port: single })}
-        />
-      ) : null}
-      {!isSingle && ports.length > 0 ? (
-        <NamedOutputs node={node} ports={ports} />
-      ) : null}
-      <BorderZones id={id} node={node} />
-    </>
-  );
-}
 
 interface SubprocessSummaryProps {
   readonly data: ProcessNode['data'];
@@ -142,17 +39,16 @@ function SubprocessSummary({ data }: Readonly<SubprocessSummaryProps>) {
   );
 }
 
-/** Atividades e subprocesso: símbolo, cor e nome do tipo, o detalhe principal e as saídas que o tipo tem. */
+/** Atividades e subprocesso: a forma da atividade com o nome do tipo, o nome do bloco e o detalhe principal dentro. */
 export function BlockNode({ id, type, data }: NodeProps<ProcessNode>) {
   const kind = kindOf({ type });
-  const issues = useElementIssues(id);
   const { openSubprocess } = useCanvasActions();
   const node: PortNode = { type: kind, data };
   const name = blockName(node);
   const detail = nodeDetail(node);
 
   return (
-    <div className={blockClassName({ kind, issues })}>
+    <ActivityShape id={id} node={node}>
       <BlockBody node={node}>
         {detail ? (
           <span className="process-block__description">{detail}</span>
@@ -169,8 +65,6 @@ export function BlockNode({ id, type, data }: NodeProps<ProcessNode>) {
           </button>
         ) : null}
       </BlockBody>
-      <IssueMarker issues={issues} />
-      <BlockPorts id={id} node={node} />
-    </div>
+    </ActivityShape>
   );
 }

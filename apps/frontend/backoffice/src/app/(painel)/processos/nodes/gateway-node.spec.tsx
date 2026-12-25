@@ -1,20 +1,16 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { render, screen } from '@testing-library/react';
 import { ReactFlowProvider } from '@xyflow/react';
 
 import { CanvasActionsProvider } from '../canvas-actions';
 import { IssuesProvider } from '../issues-context';
 import { mockReactFlow } from '../react-flow-test-setup';
+import { flatSheet, pageStylesheet } from '../stylesheet-test-kit';
 import { GatewayNode } from './gateway-node';
 import { symbolClasses } from './symbol-test-kit';
 
 mockReactFlow();
 
 type GatewayNodeProps = Parameters<typeof GatewayNode>[0];
-
-const STYLESHEET = join(import.meta.dirname, '../../../../scss/_custom.scss');
 
 interface RenderGatewayParams {
   readonly type: string;
@@ -99,16 +95,12 @@ describe('GatewayNode', () => {
 });
 
 describe('GatewayNode: borda', () => {
-  const source = readFileSync(STYLESHEET, 'utf8');
+  const notation = flatSheet('_process-notation.scss');
+  const shapes = flatSheet('_process-shapes.scss');
   let stylesheet: HTMLStyleElement;
 
   beforeEach(() => {
-    const start = source.indexOf('\n.process-block {');
-    stylesheet = document.createElement('style');
-    stylesheet.textContent = [
-      ':root { --cui-border-color: #ccc; }',
-      source.slice(start, source.indexOf('\n}', start) + 2),
-    ].join('\n');
+    stylesheet = pageStylesheet({ rules: [notation] });
     document.head.append(stylesheet);
   });
 
@@ -124,11 +116,13 @@ describe('GatewayNode: borda', () => {
     'parallel-split',
     'parallel-join',
     'loop',
-  ])('desenha %s com uma linha fina, igual nos quatro lados', (type) => {
+  ])('desenha o losango de %s com uma linha fina nos quatro lados', (type) => {
     const { container } = renderGateway({ type, data: { label: '' } });
-    const gateway = container.querySelector('.process-gateway') as HTMLElement;
+    const diamond = container.querySelector(
+      '.process-gateway .process-symbol__diamond',
+    ) as HTMLElement;
 
-    const style = getComputedStyle(gateway);
+    const style = getComputedStyle(diamond);
 
     expect([
       style.borderTopStyle,
@@ -145,6 +139,9 @@ describe('GatewayNode: borda', () => {
   });
 
   it('não tem na folha de estilo uma borda própria para as reuniões', () => {
-    expect(source).not.toMatch(/\.process-gateway--join \{/);
+    const joinRules = shapes.match(/\.process-gateway--join[^}]*\}/g) ?? [];
+
+    expect(joinRules).toHaveLength(1);
+    expect(joinRules[0]).not.toContain('border');
   });
 });

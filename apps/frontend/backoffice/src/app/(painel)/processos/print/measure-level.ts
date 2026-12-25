@@ -70,16 +70,26 @@ function edgeLines(host: Element): EdgeLine[] {
   return lines;
 }
 
-/** O que os blocos e as ligações escrevem fora da própria caixa. */
-const TEXTS =
-  '.process-edge-label, .process-exception__caption, .process-run-badge, .process-run-progress';
+/**
+ * O que os blocos e as ligações desenham fora da própria caixa. NOTE: a forma entra por causa do losango, que passa da
+ * altura da caixa quando tem muitas saídas.
+ */
+const OUTSIDE_THE_BOX = [
+  '.process-edge-label',
+  '.process-element > .process-block__text',
+  '.process-exception__caption',
+  '.process-port-name',
+  '.process-shape',
+  '.process-run-badge',
+  '.process-run-progress',
+].join(', ');
 
 function textAreas(host: Element): Area[] {
   const origin = host
     .querySelector('.react-flow__viewport')
     ?.getBoundingClientRect();
   const areas: Area[] = [];
-  for (const text of host.querySelectorAll(TEXTS)) {
+  for (const text of host.querySelectorAll(OUTSIDE_THE_BOX)) {
     const box = text.getBoundingClientRect();
     if (origin === undefined || box.width === 0) {
       continue;

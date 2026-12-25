@@ -6,8 +6,10 @@ import {
 } from '@xyflow/react';
 
 import { kindOf } from '../model/block-specs';
-import type { Point } from '../model/blocks';
+import type { BlockData, Point } from '../model/blocks';
 import type { AnchorSide, EdgeAnchor } from '../model/edge-anchors';
+import type { PortNode } from '../model/ports';
+import { shapeBox } from '../model/shape-geometry';
 import {
   anchorPoint,
   type BlockBorder,
@@ -16,7 +18,10 @@ import {
 } from './anchor-point';
 
 /** O que o cálculo da borda lê de um bloco do canvas. */
-export type DrawnBlock = Pick<InternalNode, 'type' | 'measured' | 'internals'>;
+export type DrawnBlock = Pick<
+  InternalNode,
+  'type' | 'data' | 'measured' | 'internals'
+>;
 
 /** Onde uma ponta da linha está e para que lado ela sai do bloco. */
 export interface EndSpot extends Point {
@@ -30,14 +35,21 @@ export const SIDE_POSITION: Readonly<Record<AnchorSide, Position>> = {
   left: Position.Left,
 };
 
-/** A borda do bloco no canvas; `null` antes de o React Flow o medir. */
+/** A borda da forma do bloco no canvas; `null` antes de o React Flow medir o bloco. */
 function borderOf(block: DrawnBlock): BlockBorder | null {
   const { width, height } = block.measured;
   if (width === undefined || height === undefined) {
     return null;
   }
   const { x, y } = block.internals.positionAbsolute;
-  return { box: { x, y, width, height }, outline: outlineOf(kindOf(block)) };
+  const node: PortNode = {
+    type: block.type,
+    data: block.data as BlockData,
+  };
+  return {
+    box: shapeBox({ node, box: { x, y, width, height } }),
+    outline: outlineOf(kindOf(node)),
+  };
 }
 
 export interface EndSpotParams {

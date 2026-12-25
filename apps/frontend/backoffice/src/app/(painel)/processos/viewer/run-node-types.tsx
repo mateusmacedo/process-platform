@@ -1,6 +1,7 @@
 import type { NodeTypes } from '@xyflow/react';
 import type { ComponentProps } from 'react';
 
+import { shapeSizeStyle } from '../nodes/element-shape';
 import { nodeTypes } from '../nodes/node-types';
 import { RunMarkBadge } from './run-mark-badge';
 import { type ProgressUnit, progressText } from './run-marks';
@@ -19,20 +20,22 @@ function unitOf(kind: string): ProgressUnit {
 }
 
 /**
- * O bloco do editor com o selo da marca da execução por cima, quando a execução já o alcançou, e, no Laço e no "para
- * cada" com andamento em curso, o andamento por baixo, na unidade do tipo do bloco.
+ * O bloco do editor, na mesma forma, com o selo da marca da execução, quando a execução já o alcançou, e, no Laço e no
+ * "para cada" com andamento em curso, o andamento, na unidade do tipo do bloco. O selo e o andamento ficam fora da borda:
+ * em cima e embaixo da atividade, e à esquerda do evento e do desvio, que têm o nome à direita.
  */
 function withRunMark(Component: NodeComponent): NodeComponent {
   function MarkedNode(props: ComponentProps<NodeComponent>) {
     const mark = useNodeMark(props.id);
     const progress = useNodeProgress(props.id);
     const unit = unitOf(props.type);
+    const style = shapeSizeStyle({ type: props.type, data: props.data });
     return (
       <>
         <Component {...props} />
-        {mark === undefined ? null : <RunMarkBadge mark={mark} />}
+        {mark === undefined ? null : <RunMarkBadge mark={mark} style={style} />}
         {progress === undefined ? null : (
-          <span className="process-run-progress">
+          <span className="process-run-progress" style={style}>
             <span className="visually-hidden">{PROGRESS_NAME[unit]}</span>
             {progressText({ progress, unit })}
           </span>

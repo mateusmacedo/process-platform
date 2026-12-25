@@ -106,15 +106,23 @@ describe('measureLevel', () => {
         <svg><g class="react-flow__edge" data-id="a-out-b"><path class="react-flow__edge-path" d="M90 64L90 200" /></g></svg>
         <svg><g class="react-flow__edge" data-id="lost"></g></svg>
         <div class="process-edge-label">Sim</div>
+        <div class="process-element"><div class="process-block__text">Início</div></div>
+        <div class="process-activity"><div class="process-block__text">Conferir</div></div>
         <span class="process-run-badge"></span>
       </div>`;
     const viewport = host.querySelector('.react-flow__viewport');
     const label = host.querySelector('.process-edge-label');
-    if (viewport === null || label === null) {
-      throw new Error('O desenho do teste não tem a janela e o rótulo.');
+    const name = host.querySelector('.process-element > .process-block__text');
+    const inside = host.querySelector(
+      '.process-activity > .process-block__text',
+    );
+    if (!viewport || !label || !name || !inside) {
+      throw new Error('O desenho do teste não tem a janela e os textos.');
     }
     placeAt({ element: viewport, rect: new DOMRect(-1000, 0, 500, 500) });
     placeAt({ element: label, rect: new DOMRect(-930, 120, 40, 20) });
+    placeAt({ element: name, rect: new DOMRect(-880, 10, 90, 20) });
+    placeAt({ element: inside, rect: new DOMRect(-990, 210, 90, 20) });
 
     const measure = measureLevel({
       host,
@@ -137,6 +145,7 @@ describe('measureLevel', () => {
     ]);
     expect(measure.texts).toEqual([
       { left: 70, top: 120, right: 110, bottom: 140 },
+      { left: 120, top: 10, right: 210, bottom: 30 },
     ]);
     expect(measure.lanes).toEqual([
       { id: 'l', name: 'Compras', left: 0, top: -64, right: 256, bottom: 328 },
