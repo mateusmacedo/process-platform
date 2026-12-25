@@ -70,11 +70,12 @@ public class RunIncidentResolutionsResource {
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "409",
-      description = "A execução está encerrada ou em cancelamento"
-          + " (run_closed) ou pausada (run_paused), o incidente já foi"
-          + " resolvido (incident_resolved), a chave de idempotência foi"
-          + " usada em outro pedido (idempotency_key_reused) ou outro pedido"
-          + " mudava a execução ao mesmo tempo (conflict)",
+      description = "A execução está encerrada ou em cancelamento (run_closed)"
+          + " ou pausada (run_paused), o incidente já foi resolvido"
+          + " (incident_resolved), está sendo migrada"
+          + " (migration_in_progress), a chave de idempotência foi usada em"
+          + " outro pedido (idempotency_key_reused) ou outro pedido mudava a"
+          + " execução ao mesmo tempo (conflict)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @APIResponse(responseCode = "422",

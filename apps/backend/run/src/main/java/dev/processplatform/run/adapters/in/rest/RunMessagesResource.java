@@ -69,7 +69,8 @@ public class RunMessagesResource {
   @APIResponse(responseCode = "409",
       description = "A execução está encerrada ou em cancelamento"
           + " (run_closed), a ativação não espera essa mensagem"
-          + " (activation_not_waiting), a chave de idempotência foi usada em"
+          + " (activation_not_waiting), está sendo migrada"
+          + " (migration_in_progress), a chave de idempotência foi usada em"
           + " outro pedido (idempotency_key_reused) ou outro pedido mudava a"
           + " execução ao mesmo tempo (conflict)",
       content = @Content(

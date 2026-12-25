@@ -82,9 +82,10 @@ public class RunInterventionsResource {
   }
 
   @APIResponse(responseCode = "409",
-      description = "A execução já foi encerrada (run_closed), a chave de"
-          + " idempotência foi usada em outro pedido (idempotency_key_reused)"
-          + " ou outro pedido mudava a execução ao mesmo tempo (conflict)",
+      description = "A execução já foi encerrada (run_closed), está sendo"
+          + " migrada (migration_in_progress), a chave de idempotência foi"
+          + " usada em outro pedido (idempotency_key_reused) ou outro pedido"
+          + " mudava a execução ao mesmo tempo (conflict)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST
@@ -103,9 +104,10 @@ public class RunInterventionsResource {
   @APIResponse(responseCode = "409",
       description = "A execução está encerrada ou em cancelamento"
           + " (run_closed), já está pausada (run_paused), é uma execução"
-          + " filha, que pausa com a mãe (run_is_child), a chave de"
-          + " idempotência foi usada em outro pedido (idempotency_key_reused)"
-          + " ou outro pedido mudava a execução ao mesmo tempo (conflict)",
+          + " filha, que pausa com a mãe (run_is_child), está sendo migrada"
+          + " (migration_in_progress), a chave de idempotência foi usada em"
+          + " outro pedido (idempotency_key_reused) ou outro pedido mudava a"
+          + " execução ao mesmo tempo (conflict)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST
@@ -124,9 +126,10 @@ public class RunInterventionsResource {
   @APIResponse(responseCode = "409",
       description = "A execução está encerrada ou em cancelamento"
           + " (run_closed), não está pausada (run_not_paused), é uma execução"
-          + " filha, que retoma com a mãe (run_is_child), a chave de"
-          + " idempotência foi usada em outro pedido (idempotency_key_reused)"
-          + " ou outro pedido mudava a execução ao mesmo tempo (conflict)",
+          + " filha, que retoma com a mãe (run_is_child), está sendo migrada"
+          + " (migration_in_progress), a chave de idempotência foi usada em"
+          + " outro pedido (idempotency_key_reused) ou outro pedido mudava a"
+          + " execução ao mesmo tempo (conflict)",
       content = @Content(
           schema = @Schema(implementation = ErrorResponse.class)))
   @POST
