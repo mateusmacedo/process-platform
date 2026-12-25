@@ -22,6 +22,7 @@ import { DECLARATION_TEXTS } from './declaration-texts';
 import { DeclarationsTab } from './declarations-tab';
 import {
   COLLABORATION_TAB,
+  CORRELATION_TAB,
   INTERFACES_TAB,
   ITEMS_TAB,
   openingTab,
@@ -29,8 +30,6 @@ import {
 import type { DefinitionsTabProps } from './definitions-types';
 import { InterfacesTab } from './interfaces-tab';
 import { ItemsTab } from './items-tab';
-
-const CORRELATION_TAB = 'correlation';
 
 /** A ordem das abas é a do desenho: mensagens, sinais, erros e escalações. */
 const DECLARATION_TABS: readonly EventDefinitionType[] = [
