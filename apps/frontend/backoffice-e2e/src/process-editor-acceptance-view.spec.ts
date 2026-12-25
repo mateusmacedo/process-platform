@@ -39,7 +39,8 @@ const CASCADE_LENGTH = 5;
 const CENTER_TOLERANCE = 8;
 /** Zoom em que o editor enquadra o bloco de um problema selecionado (o máximo do enquadramento). */
 const FOCUS_ZOOM = 1.2;
-const ZOOM_IN_CLICKS = 3;
+/** Teto de cliques em "Aumentar o zoom": do menor zoom do canvas ao maior são 17 passos de 1,2. */
+const ZOOM_IN_CLICKS_LIMIT = 20;
 
 /** NOTE: o enquadramento do problema é animado; ele termina quando o zoom chega ao máximo do enquadramento. */
 async function waitForFocusAnimation(page: Page) {
@@ -48,6 +49,22 @@ async function waitForFocusAnimation(page: Page) {
 
 function nodeWith(page: Page, text: string) {
   return nodes(page).filter({ hasText: text }).first();
+}
+
+/**
+ * Aproxima até o zoom máximo, em que o botão se desabilita.
+ *
+ * WHY: o bloco solto só sai da área visível com o desenho aproximado, e quantos cliques isso pede depende do zoom em
+ * que o editor abre o desenho; no zoom máximo, não depende.
+ */
+async function zoomInToTheMaximum(page: Page) {
+  const zoomIn = page.getByRole('button', { name: 'Aumentar o zoom' });
+  for (let click = 0; click < ZOOM_IN_CLICKS_LIMIT; click += 1) {
+    if (await zoomIn.isDisabled()) {
+      return;
+    }
+    await zoomIn.click();
+  }
 }
 
 async function positionsOf(
@@ -69,9 +86,7 @@ test.describe('editor de processos: aceite do enquadramento e da persistência',
     processes.answerValidation(missingConnections);
     processes.seed(mainProcessWith(LOOSE_STEP_DRAFT));
     await openEditor(page);
-    for (let click = 0; click < ZOOM_IN_CLICKS; click += 1) {
-      await page.getByRole('button', { name: 'Aumentar o zoom' }).click();
-    }
+    await zoomInToTheMaximum(page);
     const zoomed = await viewportText(page);
     await expect(nodeWith(page, LOOSE_STEP)).not.toBeInViewport();
 

@@ -126,8 +126,8 @@ function nodeOf(page: Page, text: string): Locator {
 /**
  * Enquadra o desenho inteiro e espera ele caber no canvas.
  *
- * WHY: o editor abre aproximado no primeiro bloco, com os da direita fora da área visível, e o mouse não alcança o que
- * está lá: o React Flow desfaz a rolagem que o Playwright usa para mostrar a alça, e o botão aperta fora dela.
+ * WHY: o mouse só alcança o que está na área visível: o React Flow desfaz a rolagem que o Playwright usa para mostrar a
+ * alça, e o botão aperta fora dela. Pedir "Ajustar à tela" não depende de como o editor abriu o desenho.
  */
 async function frameDrawing(page: Page) {
   await expect(nodeOf(page, SPLIT)).toBeVisible();
