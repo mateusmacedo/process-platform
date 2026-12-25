@@ -45,6 +45,12 @@ final class DeclarationReader {
   private static final String EVENT_DEFINITIONS = "eventDefinitions";
   private static final String ESCALATIONS = "escalations";
   private static final String SIGNALS = "signals";
+  private static final String MESSAGES = "messages";
+  private static final String PROPERTIES_OF_KEYS = "correlationProperties";
+  private static final String KEYS = "correlationKeys";
+  private static final String SUBSCRIPTIONS = "correlationSubscriptions";
+  private static final String INTERFACES = "interfaces";
+  private static final String SUPPORTED = "supportedInterfaceRefs";
   private static final String COLLECTION = "collection";
   private static final String STRUCTURE = "structure";
   private static final String STRUCTURE_REF = "structureRef";
@@ -59,7 +65,8 @@ final class DeclarationReader {
   private static final String TEXT_FORMAT = "textFormat";
   private static final Set<String> MEMBERS = Set.of(TYPE_LANGUAGE_MEMBER,
       ITEM_DEFINITIONS, ERRORS, EVENT_DEFINITIONS, ESCALATIONS, SIGNALS,
-      CollaborationReader.COLLABORATION);
+      MESSAGES, PROPERTIES_OF_KEYS, KEYS, SUBSCRIPTIONS, INTERFACES,
+      SUPPORTED, CollaborationReader.COLLABORATION);
   private static final Set<String> ITEM_MEMBERS = Set.of(ID, "kind",
       COLLECTION, STRUCTURE, DOCUMENTATION, EXTENSIONS);
   private static final Set<String> ERROR_MEMBERS = Set.of(ID, NAME, ERROR_CODE,
@@ -99,6 +106,18 @@ final class DeclarationReader {
         escalations(declarations.get(ESCALATIONS),
             path.member(ESCALATIONS)),
         signals(declarations.get(SIGNALS), path.member(SIGNALS)),
+        MessageDeclarationReader.messages(declarations.get(MESSAGES),
+            path.member(MESSAGES)),
+        CorrelationDeclarationReader.properties(
+            declarations.get(PROPERTIES_OF_KEYS),
+            path.member(PROPERTIES_OF_KEYS)),
+        CorrelationDeclarationReader.keys(declarations.get(KEYS),
+            path.member(KEYS)),
+        CorrelationDeclarationReader.subscriptions(
+            declarations.get(SUBSCRIPTIONS), path.member(SUBSCRIPTIONS)),
+        InterfaceDeclarationReader.interfaces(declarations.get(INTERFACES),
+            path.member(INTERFACES)),
+        texts(declarations.get(SUPPORTED), path.member(SUPPORTED)),
         CollaborationReader.read(declarations, path));
   }
 
@@ -127,6 +146,7 @@ final class DeclarationReader {
       case ERROR -> errorDefinition(written, path);
       case ESCALATION -> escalationDefinition(written, path);
       case SIGNAL -> signalDefinition(written, path);
+      case MESSAGE -> MessageDeclarationReader.definition(written, path);
     };
   }
 

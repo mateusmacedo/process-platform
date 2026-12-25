@@ -61,6 +61,9 @@ final class DeclarationWriter {
     }
     writeEscalations(written, declarations.escalations());
     writeSignals(written, declarations.signals());
+    MessageDeclarationWriter.write(written, declarations.messages());
+    InterfaceDeclarationWriter.write(written, declarations);
+    CorrelationDeclarationWriter.write(written, declarations);
     CollaborationWriter.write(written, declarations.collaboration());
     return written;
   }
@@ -111,6 +114,12 @@ final class DeclarationWriter {
           .putOrRemove(written, "escalationRef", escalation.escalationRef());
       case EventDefinition.SignalDefinition signal -> DocumentWriter
           .putOrRemove(written, "signalRef", signal.signalRef());
+      case EventDefinition.MessageDefinition message -> {
+        DocumentWriter.putOrRemove(written, "messageRef",
+            message.messageRef());
+        DocumentWriter.putOrRemove(written, "operationRef",
+            message.operationRef());
+      }
     }
     baseElement(written, definition);
     return written;
