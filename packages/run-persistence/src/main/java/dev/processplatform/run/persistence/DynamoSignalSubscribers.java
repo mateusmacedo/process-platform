@@ -1,6 +1,5 @@
 package dev.processplatform.run.persistence;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -13,8 +12,6 @@ import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
-import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 
 /**
  * Quem escuta um sinal, pelas partições das inscrições
@@ -23,50 +20,29 @@ import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 @ApplicationScoped
 public class DynamoSignalSubscribers implements SignalSubscribers {
 
-  private final DynamoDbAsyncClient dynamo;
-  private final String table;
+  private final PartitionReader partitions;
 
   public DynamoSignalSubscribers(DynamoDbAsyncClient dynamo,
       TableName tableName) {
-    this.dynamo = dynamo;
-    this.table = tableName.value();
+    this.partitions = new PartitionReader(dynamo, tableName);
   }
 
   @Override
   public Uni<List<RunId>> hearing(WorkspaceId workspace, String signalName) {
     Set<RunId> found = new LinkedHashSet<>();
-    return readInto(found,
-        RunTable.signalSubscribers(workspace, signalName), null)
-        .flatMap(done -> readInto(found,
-            RunTable.signalSubscribers(workspace, null), null))
-        .map(done -> List.copyOf(new ArrayList<>(found)));
+    return partitions
+        .itemsIn(RunTable.signalSubscribers(workspace, signalName))
+        .invoke(items -> collect(found, items))
+        .chain(() -> partitions
+            .itemsIn(RunTable.signalSubscribers(workspace, null)))
+        .invoke(items -> collect(found, items))
+        .map(done -> List.copyOf(found));
   }
 
-  private Uni<Void> readInto(Set<RunId> found, String partition,
-      Map<String, AttributeValue> after) {
-    return Uni.createFrom()
-        .completionStage(() -> dynamo.query(query(partition, after)))
-        .flatMap(response -> {
-          collect(found, response);
-          if (!response.hasLastEvaluatedKey()
-              || response.lastEvaluatedKey().isEmpty()) {
-            return Uni.createFrom().voidItem();
-          }
-          return readInto(found, partition, response.lastEvaluatedKey());
-        });
-  }
-
-  private static void collect(Set<RunId> found, QueryResponse response) {
-    for (Map<String, AttributeValue> item : response.items()) {
+  private static void collect(Set<RunId> found,
+      List<Map<String, AttributeValue>> items) {
+    for (Map<String, AttributeValue> item : items) {
       found.add(new RunId(item.get(SignalSubscriptionItems.RUN).s()));
     }
-  }
-
-  private QueryRequest query(String partition,
-      Map<String, AttributeValue> after) {
-    return QueryRequest.builder().tableName(table)
-        .keyConditionExpression("pk = :pk")
-        .expressionAttributeValues(Map.of(":pk", RunTable.text(partition)))
-        .consistentRead(true).exclusiveStartKey(after).build();
   }
 }

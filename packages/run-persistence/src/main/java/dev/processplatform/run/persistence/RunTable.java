@@ -74,6 +74,17 @@ final class RunTable {
         : base + "signal#" + signalName;
   }
 
+  /** A partição de quem espera a mensagem desse nome. */
+  static String messageSubscribers(WorkspaceId workspace,
+      String messageName) {
+    return "WS#" + workspace.value() + "#SUB#message#" + messageName;
+  }
+
+  /** A partição da espera escolhida para a mensagem. */
+  static String messageDestination(WorkspaceId workspace, String messageId) {
+    return "WS#" + workspace.value() + "#MESSAGE#" + messageId;
+  }
+
   static String runs(WorkspaceId workspace) {
     return "WS#" + workspace.value() + "#RUNS";
   }

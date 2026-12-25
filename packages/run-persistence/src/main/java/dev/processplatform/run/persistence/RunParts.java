@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -19,6 +20,8 @@ import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.IncidentId;
 import dev.processplatform.run.core.domain.model.IncidentResolution;
 import dev.processplatform.run.core.domain.model.Intervention;
+import dev.processplatform.run.core.domain.model.MessageListener;
+import dev.processplatform.run.core.domain.model.MessageSubscription;
 import dev.processplatform.run.core.domain.model.Outcome;
 import dev.processplatform.run.core.domain.model.ResolutionKind;
 import dev.processplatform.run.core.domain.model.RunId;
@@ -43,7 +46,8 @@ final class RunParts {
 
   /**
    * NOTE: {@code item} só existe na tarefa de um item de um "para cada";
-   * {@code dueAt}, na espera por tempo e na espera por sinal com prazo; e
+   * {@code dueAt}, na espera por tempo e na espera por sinal ou por mensagem
+   * com prazo; e
    * {@code eventName} e {@code signalReceivedAt}, na espera por sinal; e
    * {@code incidentId}, na etapa parada num incidente; e
    * {@code childRunId}, na etapa que espera a execução filha;
@@ -170,6 +174,17 @@ final class RunParts {
       @JsonInclude(JsonInclude.Include.NON_NULL) ExceptionEntry exception) {
   }
 
+  /**
+   * NOTE: {@code exception}, a borda que espera, sai do JSON na espera da
+   * própria etapa, e {@code requestedAt}, na que não teve mensagem registrada
+   * pela API.
+   */
+  record MessageEntry(String step, String stepName, String token,
+      String message,
+      @JsonInclude(JsonInclude.Include.NON_NULL) ExceptionEntry exception,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String requestedAt) {
+  }
+
   private RunParts() {
   }
 
@@ -193,6 +208,32 @@ final class RunParts {
           Optional.ofNullable(entry.exception()).map(RunParts::exceptionOf)));
     }
     return listeners;
+  }
+
+  static String messages(List<MessageListener> listeners) {
+    return JsonText.write(
+        listeners.stream().map(RunParts::messageEntry).toList());
+  }
+
+  private static MessageEntry messageEntry(MessageListener listener) {
+    MessageSubscription wait = listener.subscription();
+    return new MessageEntry(wait.step(), listener.stepName(), wait.token(),
+        wait.message(),
+        listener.exception().map(RunParts::exceptionEntry).orElse(null),
+        listener.requestedAt().map(Instant::toString).orElse(null));
+  }
+
+  static List<MessageListener> messages(String json) {
+    return Stream.of(JsonText.read(json, MessageEntry[].class))
+        .map(RunParts::messageListener).toList();
+  }
+
+  private static MessageListener messageListener(MessageEntry entry) {
+    return new MessageListener(
+        new MessageSubscription(entry.step(), entry.token(), entry.message()),
+        entry.stepName(),
+        Optional.ofNullable(entry.exception()).map(RunParts::exceptionOf),
+        Optional.ofNullable(entry.requestedAt()).map(Instant::parse));
   }
 
   static String activations(List<Activation> activations) {

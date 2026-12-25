@@ -27,9 +27,9 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
  * NOTE: a projeção das execuções na tabela do serviço. Toda gravação passa
  * pelo {@link CommandRecords}, que junta à transação o recibo e a outbox; a
  * gravação junta também os itens dos incidentes que a mudança alcança
- * ({@link IncidentItems}), as inscrições de sinal que mudaram
- * ({@link SignalSubscriptionItems}) e, na execução filha, o item dela na
- * partição da mãe ({@link ChildItems}).
+ * ({@link IncidentItems}), as inscrições de sinal e de mensagem que mudaram
+ * ({@link SignalSubscriptionItems} e {@link MessageSubscriptionItems}) e, na
+ * execução filha, o item dela na partição da mãe ({@link ChildItems}).
  */
 @ApplicationScoped
 public class DynamoRuns implements Runs {
@@ -125,6 +125,7 @@ public class DynamoRuns implements Runs {
         IncidentItems.writes(table, workspace, run, creation.facts()));
     aggregate.addAll(ChildItems.writes(table, workspace, run, image));
     aggregate.addAll(SignalSubscriptionItems.writes(table, workspace, run));
+    aggregate.addAll(MessageSubscriptionItems.writes(table, workspace, run));
     return records.commit(aggregate,
         new CommandRecords.Written(workspace, run.id(), context,
             creation.facts(), stored, Outcome.CREATED, image),
@@ -145,6 +146,7 @@ public class DynamoRuns implements Runs {
         IncidentItems.writes(table, workspace, run, change.facts()));
     aggregate.addAll(ChildItems.writes(table, workspace, run, image));
     aggregate.addAll(SignalSubscriptionItems.writes(table, workspace, run));
+    aggregate.addAll(MessageSubscriptionItems.writes(table, workspace, run));
     return records.commit(aggregate,
         new CommandRecords.Written(workspace, run.id(), context,
             change.facts(), stored, Outcome.CHANGED, image),

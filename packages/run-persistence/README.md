@@ -1,6 +1,6 @@
 # run-persistence
 
-Os adaptadores da tabela do serviço `run` no DynamoDB, no pacote `dev.processplatform.run.persistence`: a implementação das portas de dados do `run-core` (`Runs`, a projeção das execuções, em `DynamoRuns`, e `RunTimeline`, a linha do tempo, em `DynamoRunTimeline`), o ponto único que completa a transação de cada gravação (`CommandRecords`: o recibo da chave do contexto, que serve à `Idempotency-Key` da API e ao `eventId` da mensagem consumida, e a outbox, ADR 0032 e ADR 0040), a leitura do recibo (`DynamoReceipts`, a porta `Receipts` da lib) e os itens da tabela (`RunItem`, com as partes em JSON em `RunParts`, `ReceiptItem` e `OutboxItem`, com o corpo de cada tipo em `EventBodies`). O desenho da tabela está na seção "Dados" do [README do `run`](../../apps/backend/run/README.md#dados).
+Os adaptadores da tabela do serviço `run` no DynamoDB, no pacote `dev.processplatform.run.persistence`: a implementação das portas de dados do `run-core` (`Runs`, a projeção das execuções, em `DynamoRuns`, e `RunTimeline`, a linha do tempo, em `DynamoRunTimeline`), o ponto único que completa a transação de cada gravação (`CommandRecords`: o recibo da chave do contexto, que serve à `Idempotency-Key` da API e ao `eventId` da mensagem consumida, e a outbox, ADR 0032 e ADR 0040), a leitura do recibo (`DynamoReceipts`, a porta `Receipts` da lib) e os itens da tabela (`RunItem`, com as partes em JSON em `RunParts`, `ReceiptItem` e `OutboxItem`, com o corpo de cada tipo em `EventBodies` e, o dos fatos de mensagem, em `MessageBodies`). O desenho da tabela está na seção "Dados" do [README do `run`](../../apps/backend/run/README.md#dados).
 
 A lib existe porque mais de uma aplicação do serviço grava a mesma tabela pelos mesmos adaptadores ([ADR 0040](../../docs/adr/0040-topologia-de-mensagens-da-execucao.md)). Ela é do `run` (tag `scope:run`): nenhum outro serviço a usa, porque a tabela é só dele ([ADR 0030](../../docs/adr/0030-fronteira-dos-servicos-de-quadros-e-processos.md)).
 
@@ -25,6 +25,7 @@ Os adaptadores são beans de CDI (`META-INF/beans.xml`), e a raiz de composiçã
 - Na mesma `TransactWriteItems` vão o recibo da chave do contexto, por autor, chave e execução, e um evento de outbox por fato, com `eventId` determinístico (UUID por nome do serviço, workspace, execução, revisão gravada e posição do fato) e a condição de não existir.
 - O item da outbox, os atributos do recibo e as ações da transação com condição vêm da lib [`outbox`](../outbox/README.md), a mesma forma nas tabelas do `board`, do `run` e do `task`. A mensagem que espera publicação (o tipo com esquema em `packages/contracts`) leva as chaves do índice `gsi3`, que o publicador tira ao marcar o envio; os fatos internos ficam só na outbox. Os comandos internos da API para o worker (a lista `InternalCommands` do `run-core`) também ficam pendentes, porque vão pelo barramento sem esquema (ADR 0040).
 - A condição do recibo que falha é a repetição: com o mesmo hash do pedido, a gravação devolve a execução como a primeira a gravou, sem efeito novo; com outro hash, `idempotency_key_reused`. Por isso, a mesma mensagem que leva a duas mudanças diferentes na mesma execução, com o mesmo autor, usa chaves diferentes.
+- As inscrições de sinal e as esperas de mensagem da execução vão na mesma transação, só a diferença desde a leitura (`SignalSubscriptionItems` e `MessageSubscriptionItems`).
 - O corpo da outbox segue o esquema do tipo em `packages/contracts` (com o `runId`, o formulário achatado no `task.dispatched.v1`, com a `key` e a `visibleWhen` dos campos só quando o formulário tem regra de exibição, os subcampos do grupo em `fields`, o que o campo de arquivo aceita em `file`, e sem os opcionais vazios); os fatos que ficam na execução levam os próprios campos.
 - Depois dos eventos da outbox vem, por fato, o registro da linha do tempo, na partição da execução (`TIMELINE#<revisão>#<posição>`), com o mesmo `eventId`, o tipo, o autor, o instante, a correlação, a causa e o corpo; ele não expira. Com dois itens por fato, cabem cerca de 49 fatos numa gravação (a `TransactWriteItems` aceita 100 ações).
 
@@ -32,6 +33,8 @@ Os adaptadores são beans de CDI (`META-INF/beans.xml`), e a raiz de composiçã
 
 - `DynamoRuns.find` lê a execução com leitura forte; `list` lê uma página pelo `gsi1` (as execuções do workspace, com o ciclo de vida no começo da chave de ordenação) ou pelo `gsi2` (as do cartão), com o cursor opaco que só vale para a mesma lista (`RunListing`). A lista é eventual.
 - `DynamoRunTimeline` (a porta `RunTimeline`) lê a linha do tempo da partição da execução, do registro mais recente ao mais antigo, com leitura forte e cursor opaco.
+- `DynamoSignalSubscribers` e `DynamoMessageWaits` leem, até a última página, quem escuta um sinal e quem espera uma mensagem.
+- `DynamoMessageDestinations` guarda a espera escolhida para cada mensagem entregue pelo nome: só a primeira gravação vale, e o item vence pelo TTL em 30 dias.
 
 ## Comandos
 

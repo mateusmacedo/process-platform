@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.processplatform.run.core.domain.model.Outcome;
 import dev.processplatform.run.core.domain.model.RunFact;
 import dev.processplatform.run.core.domain.model.RunFact.AboutIncident;
+import dev.processplatform.run.core.domain.model.RunFact.AboutMessage;
 import dev.processplatform.run.core.domain.model.RunFact.AboutMigration;
 import dev.processplatform.run.core.domain.model.RunFact.AboutProcessEvent;
 import dev.processplatform.run.core.domain.model.RunFact.ActivityCompleted;
@@ -200,6 +201,7 @@ final class EventBodies {
       case EscalationUnresolved unresolved -> unresolvedEscalation(unresolved);
       case SignalThrown thrown -> thrownSignal(thrown);
       case SignalCaught caught -> caughtSignal(caught);
+      case AboutMessage about -> MessageBodies.fill(run(about), about);
       case EscalationPropagated propagated -> escalationIdentity(
           run(propagated), propagated.escalationCode())
           .put(ESCALATION_NAME, propagated.escalationName());
