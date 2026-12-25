@@ -70,6 +70,15 @@ function eventText(event: RunEvent): string {
       return withDetail({ text: 'Sinal lançado', detail });
     case 'signal-caught':
       return withDetail({ text: 'Sinal capturado', detail });
+    case 'message-sent':
+      return withDetail({ text: 'Mensagem enviada', detail });
+    case 'message-caught':
+      return withDetail({ text: 'Mensagem capturada', detail });
+    case 'activity-cancelled':
+      return withDetail({
+        text: 'Atividade cancelada, e o efeito dela pode ter ocorrido',
+        detail,
+      });
   }
 }
 

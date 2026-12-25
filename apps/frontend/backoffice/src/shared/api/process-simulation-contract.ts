@@ -58,9 +58,17 @@ export interface ActivityFailedAnswer extends AnswerOnStep {
   readonly values?: UnknownRecord;
 }
 
-/** A mensagem que a etapa esperava chegou. */
+/** O que a etapa esperava chegou; vale só na espera sem mensagem declarada. */
 export interface MessageAnswer extends AnswerOnStep {
   readonly type: 'message';
+}
+
+/** Uma mensagem que a etapa espera, por ela mesma ou por uma borda, chegou com os dados dela. */
+export interface MessageReceivedAnswer extends AnswerOnStep {
+  readonly type: 'message-received';
+  /** O nome da mensagem. */
+  readonly message: string;
+  readonly values?: UnknownRecord;
 }
 
 /** O processo chamado pela etapa de subprocesso lançou uma escalação e segue em andamento. */
@@ -86,6 +94,7 @@ export type SimulationAnswer =
   | ActivityFailedAnswer
   | DeadlineAnswer
   | MessageAnswer
+  | MessageReceivedAnswer
   | ChildEscalatedAnswer
   | SignalReceivedAnswer;
 

@@ -1,6 +1,4 @@
-import { cilTrash } from '@coreui/icons';
-import CIcon from '@coreui/icons-react';
-import { CButton, CFormInput } from '@coreui/react';
+import { CFormInput } from '@coreui/react';
 import { useId } from 'react';
 
 import { isDataKey } from '@/shared/process/data-keys';
@@ -19,7 +17,8 @@ import {
 import { EVENT_TYPE_SPECS, structureOf } from '../model/event-types';
 import type { EventBlock } from './event-block';
 import { applyStep } from './event-block';
-import { ExpressionInput, itemIssue } from './expression-input';
+import { itemIssue } from './expression-input';
+import { type PayloadRow, PayloadRows } from './payload-rows';
 
 export interface EventDataFieldsProps {
   readonly block: EventBlock;
@@ -43,15 +42,13 @@ export function ThrownPayload({
   const input = node.data.eventInputs?.find(
     (entry) => entry.definitionId === definition.id,
   );
-  const mappings = input?.mappings ?? [];
-  const used = new Set<string>();
 
-  function mappingOf(property: ItemProperty) {
-    const mapping = mappings.find((item) => item.key === property.name);
-    if (mapping !== undefined) {
-      used.add(mapping.id);
-    }
-    return mapping;
+  function issueOf({ property, mapping }: PayloadRow) {
+    return issues.find(
+      (item) =>
+        item.itemId === `${definition.id}.${property.name}` ||
+        (mapping !== undefined && item.itemId === mapping.id),
+    );
   }
 
   function write(property: ItemProperty, expression: string) {
@@ -70,61 +67,25 @@ export function ThrownPayload({
     });
   }
 
-  const rows = properties.map((property) => ({
-    property,
-    mapping: mappingOf(property),
-  }));
-  const stale = mappings.filter((mapping) => !used.has(mapping.id));
-
   return (
-    <>
-      {rows.map(({ property, mapping }) => {
-        const title = property.title || property.name;
-        const label = property.required ? `${title} (obrigatório)` : title;
-        const issue = issues.find(
-          (item) =>
-            item.itemId === `${definition.id}.${property.name}` ||
-            (mapping !== undefined && item.itemId === mapping.id),
-        );
-        return (
-          <ExpressionInput
-            key={property.name}
-            name={label}
-            label={label}
-            value={mapping?.expression ?? ''}
-            placeholder="Expressão, como etapas.pedido.valor"
-            issue={issue}
-            onChange={(expression) => write(property, expression)}
-          />
-        );
-      })}
-      {stale.map((mapping) => (
-        <div key={mapping.id} className="d-flex align-items-start gap-2 mt-1">
-          <p className="small text-danger mb-0 flex-grow-1">
-            {`"${mapping.key}" não é um campo ${ofNoun(definition)}: ${mapping.expression}`}
-          </p>
-          <CButton
-            color="danger"
-            variant="ghost"
-            size="sm"
-            aria-label={`Remover a expressão de ${mapping.key}`}
-            onClick={() =>
-              applyStep(
-                block,
-                removeMapping({
-                  data: node.data,
-                  declarations,
-                  definitionId: definition.id,
-                  mappingId: mapping.id,
-                }),
-              )
-            }
-          >
-            <CIcon icon={cilTrash} aria-hidden="true" />
-          </CButton>
-        </div>
-      ))}
-    </>
+    <PayloadRows
+      properties={properties}
+      mappings={input?.mappings ?? []}
+      owner={ofNoun(definition)}
+      issueOf={issueOf}
+      onWrite={write}
+      onRemove={(mapping) =>
+        applyStep(
+          block,
+          removeMapping({
+            data: node.data,
+            declarations,
+            definitionId: definition.id,
+            mappingId: mapping.id,
+          }),
+        )
+      }
+    />
   );
 }
 

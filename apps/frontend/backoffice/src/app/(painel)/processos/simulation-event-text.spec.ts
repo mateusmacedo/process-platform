@@ -60,7 +60,63 @@ const LINES: readonly (readonly [EventTrailEffect, string])[] = [
   ],
 ];
 
+const MESSAGE = { messageName: 'pedido' };
+
+const MESSAGE_LINES: readonly (readonly [EventTrailEffect, string])[] = [
+  [
+    { ...ON_STEP, ...MESSAGE, type: 'message-sent', values: {} },
+    'Cobrar: mensagem pedido enviada.',
+  ],
+  [
+    { ...CAUGHT, ...MESSAGE, type: 'message-caught', cancelledActivities: [] },
+    'Cobrar: mensagem pedido capturada, sem interromper a atividade, pela borda Borda.',
+  ],
+  [
+    {
+      ...CAUGHT,
+      ...MESSAGE,
+      type: 'message-caught',
+      interrupting: true,
+      cancelledActivities: ['t'],
+    },
+    'Cobrar: mensagem pedido capturada, pela borda Borda. A atividade em curso foi cancelada, e o efeito dela pode ter ocorrido.',
+  ],
+  [
+    {
+      ...ON_STEP,
+      ...MESSAGE,
+      type: 'message-mismatched',
+      fields: ['valor', 'em'],
+    },
+    'Cobrar: a mensagem pedido trouxe campos que não servem à estrutura dela: valor, em. Eles ficam de fora.',
+  ],
+  [
+    {
+      ...MESSAGE,
+      type: 'message-wait-opened',
+      step: 'a',
+      token: 't',
+      exception: null,
+    },
+    'Uma etapa passa a esperar a mensagem pedido.',
+  ],
+  [
+    {
+      ...MESSAGE,
+      type: 'message-wait-closed',
+      step: 'a',
+      token: 't',
+      exception: 'b',
+    },
+    'Uma etapa deixa de esperar a mensagem pedido.',
+  ],
+];
+
 describe('eventLineOf', () => {
+  it.each(MESSAGE_LINES)('diz a mensagem em texto %o', (effect, text) => {
+    expect(eventLineOf(effect).text).toBe(text);
+  });
+
   it.each(LINES)('diz em texto %o', (effect, text) => {
     expect(eventLineOf(effect).text).toBe(text);
   });

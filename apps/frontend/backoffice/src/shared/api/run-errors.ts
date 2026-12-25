@@ -11,6 +11,7 @@ export type RunErrorCode =
   | 'run_not_paused'
   | 'run_is_child'
   | 'activation_not_waiting'
+  | 'migration_in_progress'
   | 'incident_resolved'
   | 'resolution_not_allowed'
   | 'idempotency_key_reused'
@@ -36,6 +37,8 @@ export const RUN_ERROR_MESSAGES: Readonly<Record<RunErrorCode, string>> = {
     'Esta é uma execução filha: pausar e retomar valem na execução mãe, e as filhas acompanham.',
   activation_not_waiting:
     'A etapa não espera mais este evento. Atualize a tela para ver a situação atual.',
+  migration_in_progress:
+    'A execução está sendo migrada para outra versão. Espere a migração terminar e atualize a tela.',
   incident_resolved:
     'Esta intervenção já foi resolvida. Atualize a tela para ver a situação atual.',
   resolution_not_allowed:
@@ -81,4 +84,18 @@ export function incidentErrorMessage(error: ApiError): string {
     return RESOLVE_WHILE_PAUSED;
   }
   return runErrorMessage(error);
+}
+
+/** O que muda no texto quando a recusa é de uma mensagem: os textos gerais falam de um evento e de um pedido qualquer. */
+const MESSAGE_REFUSALS: Readonly<Record<string, string>> = {
+  invalid_input:
+    'O serviço de execuções recusou os dados da mensagem. Confira os valores e tente de novo.',
+  activation_not_waiting:
+    'A etapa não espera mais esta mensagem. Atualize a tela para ver a situação atual.',
+};
+
+/** O texto de tela de um erro ao registrar uma mensagem numa etapa que a espera. */
+export function messageErrorMessage(error: ApiError): string {
+  const refusal = MESSAGE_REFUSALS[error.problem?.type ?? ''];
+  return refusal ?? runErrorMessage(error);
 }

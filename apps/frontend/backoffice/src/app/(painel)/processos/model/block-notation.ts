@@ -17,6 +17,7 @@ export type NotationShape =
 export type NotationMarker =
   | 'none'
   | 'message'
+  | 'message-throw'
   | 'timer'
   | 'error'
   | 'escalation'
@@ -29,6 +30,7 @@ export type NotationMarker =
   | 'approval'
   | 'service'
   | 'send'
+  | 'receive'
   | 'multi-instance'
   | 'collapsed'
   | 'exclusive'
@@ -124,6 +126,12 @@ const NOTATION_BY_KIND: Readonly<Record<BlockKind, NotationDrawing>> = {
     shape: 'task',
     marker: 'send',
     bpmnName: 'Tarefa de envio',
+    ...EXACT,
+  },
+  'receive-task': {
+    shape: 'task',
+    marker: 'receive',
+    bpmnName: 'Tarefa de recebimento',
     ...EXACT,
   },
   'for-each': {

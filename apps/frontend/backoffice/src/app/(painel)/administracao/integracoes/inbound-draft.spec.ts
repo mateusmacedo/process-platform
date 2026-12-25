@@ -66,22 +66,25 @@ describe('inboundCreationFields', () => {
   });
 });
 
-describe('inboundCreationFields: publicar sinal', () => {
-  it('não leva alvo nem exige quadro e coluna', () => {
-    const draft = {
-      ...CARD_DRAFT,
-      name: ' Pagamentos ',
-      boardId: '',
-      columnId: '',
-      kind: 'PUBLISH_SIGNAL' as const,
-    };
+describe('inboundCreationFields: publicar sinal e mensagem', () => {
+  it.each(['PUBLISH_SIGNAL', 'PUBLISH_MESSAGE'] as const)(
+    '%s não leva alvo nem exige quadro e coluna',
+    (kind) => {
+      const draft = {
+        ...CARD_DRAFT,
+        name: ' Pagamentos ',
+        boardId: '',
+        columnId: '',
+        kind,
+      };
 
-    expect(inboundProblems(draft)).toEqual({});
-    expect(inboundCreationFields(draft)).toEqual({
-      name: 'Pagamentos',
-      kind: 'PUBLISH_SIGNAL',
-      target: null,
-      enabled: true,
-    });
-  });
+      expect(inboundProblems(draft)).toEqual({});
+      expect(inboundCreationFields(draft)).toEqual({
+        name: 'Pagamentos',
+        kind,
+        target: null,
+        enabled: true,
+      });
+    },
+  );
 });

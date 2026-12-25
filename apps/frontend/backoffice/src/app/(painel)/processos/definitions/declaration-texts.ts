@@ -3,7 +3,7 @@ import type { EventDefinitionType } from '../model/declarations';
 export interface DeclarationTexts {
   readonly tabLabel: string;
   readonly empty: string;
-  /** Ajuda do código ou, no sinal, do nome, que é por onde ele é entregue. */
+  /** Ajuda do código ou, no sinal e na mensagem, do nome, que é por onde eles são entregues. */
   readonly codeHelp?: string;
   readonly nameHelp?: string;
   readonly structureLabel: string;
@@ -14,6 +14,15 @@ export interface DeclarationTexts {
 export const DECLARATION_TEXTS: Readonly<
   Record<EventDefinitionType, DeclarationTexts>
 > = {
+  message: {
+    tabLabel: 'Mensagens',
+    empty:
+      'Nenhuma mensagem definida. O Enviar mensagem, o Fim ou o Lançar evento envia uma mensagem, que o Receber mensagem, a espera ou a borda de uma atividade recebe.',
+    nameHelp:
+      'É pelo nome que a mensagem chega à espera de outra execução do espaço, venha ela de um processo ou de uma integração.',
+    structureLabel: 'Dados que a mensagem leva',
+    same: 'a mesma mensagem',
+  },
   signal: {
     tabLabel: 'Sinais',
     empty:

@@ -1,5 +1,7 @@
 import {
   fakeIncidentActivation,
+  fakeMessageActivation,
+  fakeMessageSubscription,
   fakeRun,
   fakeSignalActivation,
   fakeTimelineEntry,
@@ -229,6 +231,36 @@ describe('runMarks', () => {
     expect(details.get('n-sub')).toMatchObject({
       name: 'Separar pedido',
       signalSubscriptions: [embedded],
+    });
+    expect(states.get('n-sub')).toBeUndefined();
+  });
+
+  it('leva à etapa as mensagens que ela espera, com o prazo, e ao subprocesso embutido as das bordas dele', () => {
+    const own = fakeMessageSubscription({
+      step: 'review',
+      stepName: 'Analisar',
+    });
+    const embedded = fakeMessageSubscription({
+      activationId: 'token-1',
+      step: 'n-sub',
+      stepName: 'Separar pedido',
+      exception: { id: 'x-any', name: 'Aviso', interrupting: false },
+    });
+    const dueAt = '2026-12-12T09:00:00.000Z';
+    const run = fakeRun({
+      activations: [
+        fakeMessageActivation({ step: 'review', stepName: 'Analisar', dueAt }),
+      ],
+      messageSubscriptions: [embedded, own],
+    });
+
+    const { details, states } = runMarks({ run, timeline: [], steps: STEPS });
+
+    expect(states.get('review')).toBe('active');
+    expect(details.get('review')?.messageWaits).toEqual([{ ...own, dueAt }]);
+    expect(details.get('n-sub')).toMatchObject({
+      name: 'Separar pedido',
+      messageWaits: [embedded],
     });
     expect(states.get('n-sub')).toBeUndefined();
   });

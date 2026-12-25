@@ -30,10 +30,11 @@ export const SAMPLE_DECLARATIONS: Declarations = {
   ],
   escalations: [],
   signals: [],
+  messages: [],
   eventDefinitions: [{ id: 'r-1', type: 'error', errorRef: 'e-pedido' }],
 };
 
-/** Os erros do exemplo, mais uma escalação e um sinal com estrutura e uma reutilizável de cada. */
+/** Os erros do exemplo, mais uma escalação, um sinal e uma mensagem com estrutura e uma reutilizável de cada. */
 export const EVENT_DECLARATIONS: Declarations = {
   ...SAMPLE_DECLARATIONS,
   escalations: [
@@ -47,9 +48,13 @@ export const EVENT_DECLARATIONS: Declarations = {
   signals: [
     { id: 's-pago', name: 'pedido-pago', structureRef: 'pedido_invalido' },
   ],
+  messages: [
+    { id: 'm-pedido', name: 'pedido.recebido', itemRef: 'pedido_invalido' },
+  ],
   eventDefinitions: [
     ...SAMPLE_DECLARATIONS.eventDefinitions,
     { id: 'r-atraso', type: 'escalation', escalationRef: 'x-atraso' },
     { id: 'r-pago', type: 'signal', signalRef: 's-pago' },
+    { id: 'r-pedido', type: 'message', messageRef: 'm-pedido' },
   ],
 };

@@ -12,6 +12,7 @@ const SITUATION_STYLE: Readonly<Record<RunSituationKind, string>> = {
   'waiting-decision': 'border-primary',
   running: 'border-secondary-subtle',
   'waiting-signal': 'border-info',
+  'waiting-message': 'border-info',
   'waiting-timer': 'border-info',
   incident: 'border-danger',
   'waiting-child': 'border-info',
@@ -40,9 +41,8 @@ export interface ProcessSituationProps {
 
 /**
  * A situação do processo do card em quatro linhas: o que é, a causa, a última mudança e a próxima ação; na espera por
- * vaga, também a chegada à fila e o prazo, na espera por temporizador, o vencimento, na espera por sinal, o prazo e, na
-
- * etapa que precisa de intervenção, o link para a tela das intervenções e, na que espera uma execução filha, o link
+ * vaga, também a chegada à fila e o prazo, na espera por temporizador, o vencimento, na espera por sinal ou por mensagem,
+ * o prazo e, na etapa que precisa de intervenção, o link para a tela das intervenções e, na que espera uma execução filha, o link
  * para cada filha.
  */
 export function ProcessSituation({
@@ -58,6 +58,7 @@ export function ProcessSituation({
     capacityWait,
     timerDueAt,
     signalDueAt,
+    messageDueAt,
     childLinks,
   } = situation;
   return (
@@ -103,6 +104,14 @@ export function ProcessSituation({
             <dt className="d-inline">Prazo do sinal: </dt>
             <dd className="d-inline">
               <ProcessMoment at={signalDueAt} />
+            </dd>
+          </div>
+        ) : null}
+        {messageDueAt ? (
+          <div>
+            <dt className="d-inline">Prazo da mensagem: </dt>
+            <dd className="d-inline">
+              <ProcessMoment at={messageDueAt} />
             </dd>
           </div>
         ) : null}

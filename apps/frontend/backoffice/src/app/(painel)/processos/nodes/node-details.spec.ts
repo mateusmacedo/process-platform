@@ -1,3 +1,4 @@
+import { EVENT_DECLARATIONS } from '../model/declarations-test-kit';
 import { block } from '../model/test-graph';
 import { nodeDetail } from './node-details';
 
@@ -60,6 +61,25 @@ describe('nodeDetail', () => {
     );
     expect(nodeDetail({ type: 'timer', data: { label: 'A' } })).toBe('');
     expect(nodeDetail({ type: 'approval', data: { label: 'A' } })).toBe('');
+  });
+});
+
+describe('nodeDetail: mensagem', () => {
+  const data = { label: 'Pedido', messageRef: 'm-pedido' };
+  const declarations = EVENT_DECLARATIONS;
+
+  it.each([
+    ['send-message', 'Envia: pedido.recebido'],
+    ['receive-task', 'Espera: pedido.recebido'],
+  ])('diz a mensagem da tarefa %s', (type, text) => {
+    expect(nodeDetail({ type, data, declarations })).toBe(text);
+  });
+
+  it('não inventa o nome sem as definições do processo nem sem a escolha', () => {
+    expect(nodeDetail({ type: 'receive-task', data })).toBe('');
+    expect(
+      nodeDetail({ type: 'send-message', data: { label: 'A' }, declarations }),
+    ).toBe('');
   });
 });
 

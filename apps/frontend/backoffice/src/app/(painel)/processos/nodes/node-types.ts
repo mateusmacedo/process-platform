@@ -15,6 +15,7 @@ export const nodeTypes: NodeTypes = {
   'automated-task': BlockNode,
   'for-each': BlockNode,
   'send-message': BlockNode,
+  'receive-task': BlockNode,
   'wait-event': EventNode,
   timer: EventNode,
   'throw-event': EventNode,

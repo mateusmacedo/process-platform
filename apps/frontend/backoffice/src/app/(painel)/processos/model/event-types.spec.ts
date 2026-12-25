@@ -27,10 +27,17 @@ const SIGNAL: EventDefinition = {
   signalRef: 's-pago',
 };
 
+const MESSAGE: EventDefinition = {
+  id: 'd-m',
+  type: 'message',
+  messageRef: 'm-pedido',
+};
+
 describe('referência e declaração da definição', () => {
   it.each([
     [ESCALATION, 'x-atraso', 'ATRASO'],
     [SIGNAL, 's-pago', undefined],
+    [MESSAGE, 'm-pedido', undefined],
   ])('acha a declaração do tipo', (definition, ref, code) => {
     const declaration = declarationOf(definition, EVENT_DECLARATIONS);
 
@@ -77,6 +84,15 @@ describe('nomes para a tela', () => {
     expect(definitionName(SIGNAL, declarations)).toBe('sinal que não existe');
     expect(definitionName({ id: 'd', type: 'escalation' }, declarations)).toBe(
       'qualquer escalação',
+    );
+  });
+
+  it('diz que falta escolher a mensagem, que não tem captura de qualquer uma', () => {
+    expect(
+      definitionName({ id: 'd', type: 'message' }, EVENT_DECLARATIONS),
+    ).toBe('mensagem não escolhida');
+    expect(definitionName(MESSAGE, SAMPLE_DECLARATIONS)).toBe(
+      'mensagem que não existe',
     );
   });
 

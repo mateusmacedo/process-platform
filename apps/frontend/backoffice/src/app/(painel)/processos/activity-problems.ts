@@ -9,6 +9,8 @@ import { inputExpression } from './model/activity-inputs';
 import type { BlockData, BlockKind } from './model/blocks';
 
 export const MISSING_ACTIVITY = 'Escolha a atividade que o bloco executa.';
+export const MISSING_SEND =
+  'Escolha a mensagem que o bloco envia ou a atividade que ele executa.';
 export const UNKNOWN_ACTIVITY =
   'Esta atividade não está no catálogo. Escolha outra.';
 export const MESSAGE_ONLY =
@@ -53,7 +55,8 @@ interface ActivityReading {
 function readActivity(params: ActivityReadingParams): ActivityReading {
   const { kind, id, choices } = params;
   if (id === undefined || id.trim() === '') {
-    return { activity: undefined, problem: MISSING_ACTIVITY };
+    const problem = kind === 'send-message' ? MISSING_SEND : MISSING_ACTIVITY;
+    return { activity: undefined, problem };
   }
   if (choices.activities.kind !== 'ready') {
     return { activity: undefined, problem: null };

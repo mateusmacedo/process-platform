@@ -1,4 +1,5 @@
 import type { DataValues } from '@/shared/process/fields';
+import type { UnknownRecord } from '@/shared/process/stored-values';
 import type { ApiResult } from './api-result';
 import type { Page } from './board-contract';
 import {
@@ -29,6 +30,7 @@ import {
   toIncidentPage,
   toResolutionReceipt,
 } from './run-incident-contract';
+import { type MessageReceipt, toMessageReceipt } from './run-messages-contract';
 import type { TaskAssignee } from './task-contract';
 
 export interface RunsListing extends InWorkspace {
@@ -69,6 +71,16 @@ export interface RunSignal extends OnRun {
   readonly activationId: string;
   /** O evento que a etapa espera, até 500 caracteres. */
   readonly eventName: string;
+}
+
+/** A mensagem para uma etapa que a espera, por ela mesma ou por uma borda; a chave da intenção a identifica. */
+export interface RunMessage extends OnRun {
+  readonly idempotencyKey: string;
+  /** A etapa em curso que recebe a mensagem (`activationId` da espera). */
+  readonly activationId: string;
+  readonly messageName: string;
+  /** Os dados da mensagem, pelo nome do campo da estrutura dela; sem eles, ela chega sem dados. */
+  readonly values?: UnknownRecord;
 }
 
 export interface IncidentsListing extends InWorkspace {
@@ -119,6 +131,10 @@ export interface RunApi {
   ) => Promise<ApiResult<RunData>>;
   /** Registra o sinal: o serviço o aceita (`202`) e o processo o aplica depois, ou recusa com `activation_not_waiting`. */
   readonly sendSignal: (signal: RunSignal) => Promise<ApiResult<SignalReceipt>>;
+  /** Registra a mensagem: o serviço a aceita (`202`) e o processo a aplica depois, ou recusa com o `code` do motivo. */
+  readonly sendMessage: (
+    message: RunMessage,
+  ) => Promise<ApiResult<MessageReceipt>>;
   /** Os incidentes do workspace: as etapas que pararam e esperam uma pessoa resolver. */
   readonly listIncidents: (
     listing: IncidentsListing,
@@ -281,6 +297,21 @@ export function createRunApi(client: HttpClient): RunApi {
           idempotencyKey: signal.idempotencyKey,
         },
         read: toSignalReceipt,
+      }),
+    sendMessage: (message) =>
+      call({
+        client,
+        request: {
+          method: 'POST',
+          path: `${runPath(message)}/messages`,
+          body: {
+            activationId: message.activationId,
+            messageName: message.messageName,
+            values: message.values,
+          },
+          idempotencyKey: message.idempotencyKey,
+        },
+        read: toMessageReceipt,
       }),
     listIncidents: (listing) =>
       call({

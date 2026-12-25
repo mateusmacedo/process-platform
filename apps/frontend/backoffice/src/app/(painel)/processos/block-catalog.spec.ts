@@ -85,11 +85,14 @@ describe('specsOfNodeTypes', () => {
         fields: [
           { name: 'eventOutputs', type: 'event-outputs', required: false },
         ],
-        eventDefinitionTypes: ['signal'],
+        eventDefinitionTypes: ['message', 'signal'],
       }),
     ]);
 
-    expect(wait?.event).toEqual({ role: 'catch', types: ['signal'] });
+    expect(wait?.event).toEqual({
+      role: 'catch',
+      types: ['signal', 'message'],
+    });
   });
 
   it.each([

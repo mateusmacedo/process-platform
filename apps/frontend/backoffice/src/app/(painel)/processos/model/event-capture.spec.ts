@@ -1,7 +1,10 @@
-/** O que os eventos de erro mudam no catálogo de dados, na cópia e na gravação do rascunho. */
+/** O que os eventos e as mensagens mudam no catálogo de dados, na cópia e na gravação do rascunho. */
 import { copySelection, pasteClip } from './clipboard';
 import { offeredSteps, takenDataKeys } from './data-catalog';
-import { SAMPLE_DECLARATIONS } from './declarations-test-kit';
+import {
+  EVENT_DECLARATIONS,
+  SAMPLE_DECLARATIONS,
+} from './declarations-test-kit';
 import { DOCUMENT_VERSION } from './document';
 import { parseDocument, serializeDocument } from './draft';
 import { block, sequentialIds } from './test-graph';
@@ -47,6 +50,43 @@ describe('captura no catálogo de dados', () => {
   });
 });
 
+describe('mensagem recebida no catálogo de dados', () => {
+  const receive = (outputKey?: string, messageRef = 'm-pedido') => ({
+    nodes: [
+      block({
+        id: 'receber',
+        type: 'receive-task',
+        data: { label: 'Receber', messageRef, outputKey },
+      }),
+    ],
+    edges: [],
+  });
+  const offered = (outputKey?: string, messageRef?: string) =>
+    offeredSteps({
+      graph: receive(outputKey, messageRef),
+      declarations: EVENT_DECLARATIONS,
+    });
+
+  it('oferece os campos da mensagem pela chave escrita na tarefa', () => {
+    const [step] = offered('pedido');
+
+    expect(step).toMatchObject({ key: 'pedido', name: 'Receber' });
+    expect(step.data.map((data) => data.key)).toContain('motivo');
+    expect(takenDataKeys(receive('pedido')).has('pedido')).toBe(true);
+  });
+
+  it('não oferece nada sem a chave ou com a chave fora do formato', () => {
+    expect(offered()).toEqual([]);
+    expect(offered('Ruim')).toEqual([]);
+  });
+
+  it('oferece a chave sem campos quando a mensagem não existe', () => {
+    expect(offered('pedido', 'sumiu')).toMatchObject([
+      { key: 'pedido', data: [] },
+    ]);
+  });
+});
+
 describe('cópia de um evento de erro', () => {
   it('dá ids novos às definições contidas e aponta a captura para eles', () => {
     const clip = copySelection({
@@ -88,6 +128,43 @@ describe('rascunho com definições', () => {
     });
   });
 
+  it('grava e lê a mensagem e os campos das tarefas dela', () => {
+    const send = block({
+      id: 'enviar',
+      type: 'send-message',
+      data: {
+        label: 'Enviar',
+        messageRef: 'm-pedido',
+        inputMappings: [{ id: 'i-1', key: 'motivo', expression: '"x"' }],
+      },
+    });
+    const receive = block({
+      id: 'receber',
+      type: 'receive-task',
+      data: {
+        label: 'Receber',
+        messageRef: 'm-pedido',
+        outputKey: 'pedido',
+      },
+    });
+
+    const parsed = parseDocument(
+      serializeDocument({
+        version: DOCUMENT_VERSION,
+        lanes: [],
+        graph: { nodes: [send, receive], edges: [] },
+        declarations: EVENT_DECLARATIONS,
+      }),
+    );
+
+    expect(parsed?.adjusted).toBe(0);
+    expect(parsed?.document.declarations).toEqual(EVENT_DECLARATIONS);
+    expect(parsed?.document.graph.nodes.map((node) => node.data)).toEqual([
+      send.data,
+      receive.data,
+    ]);
+  });
+
   it('não grava as definições vazias', () => {
     const text = serializeDocument({
       version: DOCUMENT_VERSION,
@@ -98,6 +175,7 @@ describe('rascunho com definições', () => {
         errors: [],
         escalations: [],
         signals: [],
+        messages: [],
         eventDefinitions: [],
       },
     });

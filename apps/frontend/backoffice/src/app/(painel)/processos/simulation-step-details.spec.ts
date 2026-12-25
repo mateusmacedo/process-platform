@@ -306,3 +306,39 @@ describe('simulationStepDetails: erros', () => {
     ]);
   });
 });
+
+describe('simulationStepDetails: mensagens', () => {
+  it('registra a enviada, a capturada e os campos que ficaram de fora, sem as esperas', () => {
+    const onStep = { step: 'a', name: 'a', messageName: 'pedido' };
+    const wait = { step: 'a', token: 't1', messageName: 'pedido' };
+    const details = simulationStepDetails({
+      steps: LINEAR,
+      result: resultOf({
+        trail: [
+          { ...wait, type: 'message-wait-opened', exception: null },
+          { ...onStep, type: 'message-sent', values: {} },
+          {
+            ...onStep,
+            type: 'message-caught',
+            exception: 'x',
+            exceptionName: 'Cancelado',
+            interrupting: true,
+            cancelledActivities: [],
+          },
+          { ...onStep, type: 'message-mismatched', fields: ['valor'] },
+          { ...wait, type: 'message-wait-closed', exception: null },
+        ],
+      }),
+    });
+
+    expect(details.get('a')?.events).toMatchObject([
+      { kind: 'message-sent', detail: 'pedido' },
+      { kind: 'message-caught', detail: 'pedido pela borda Cancelado' },
+      {
+        kind: 'rule',
+        detail:
+          'a mensagem pedido trouxe campos que não servem à estrutura dela: valor',
+      },
+    ]);
+  });
+});

@@ -65,6 +65,7 @@ export const FIELDS_BY_KIND: Readonly<
   'send-message': [
     'description',
     'key',
+    'messageRef',
     'activityType',
     'connectionId',
     'inputMappings',
@@ -75,6 +76,7 @@ export const FIELDS_BY_KIND: Readonly<
     'compensation',
     'compensationAssignee',
   ],
+  'receive-task': ['description', 'messageRef', 'outputKey', 'milestone'],
   'wait-event': [
     'description',
     'key',
@@ -161,6 +163,8 @@ export const FIELD_LABEL: Readonly<Record<BlockField, string>> = {
   recipient: 'Destinatário',
   channel: 'Canal',
   content: 'Conteúdo ou modelo',
+  messageRef: 'Mensagem',
+  outputKey: 'Chave dos dados recebidos',
   activityType: 'Atividade',
   connectionId: 'Conexão',
   inputMappings: 'Entrada da atividade',
@@ -202,7 +206,7 @@ const KIND_FIELD_LABEL: Readonly<
   end: { eventDefinitions: 'Eventos lançados' },
   'throw-event': { eventDefinitions: 'Eventos lançados' },
   exception: { eventDefinitions: 'Eventos capturados' },
-  'wait-event': { eventDefinitions: 'Sinais recebidos' },
+  'wait-event': { eventDefinitions: 'Eventos recebidos' },
   'for-each': { fields: 'Campos do resultado de cada item' },
 };
 

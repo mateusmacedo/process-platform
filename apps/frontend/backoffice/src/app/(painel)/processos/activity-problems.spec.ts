@@ -5,6 +5,7 @@ import {
   MESSAGE_ONLY,
   MISSING_ACTIVITY,
   MISSING_CONNECTION,
+  MISSING_SEND,
   UNKNOWN_ACTIVITY,
   UNKNOWN_CONNECTION,
   WRONG_CONNECTION_TYPE,
@@ -48,6 +49,16 @@ describe('activityProblems', () => {
 
     expect(problems.activityProblem).toBe(MISSING_ACTIVITY);
     expect(problems.connectionProblem).toBeNull();
+  });
+
+  it('pede a mensagem ou a atividade no envio que não tem nenhuma', () => {
+    const problems = activityProblems({
+      kind: 'send-message',
+      data: { label: 'Avisar' },
+      choices: READY,
+    });
+
+    expect(problems.activityProblem).toBe(MISSING_SEND);
   });
 
   it('aponta a atividade que não está no catálogo', () => {

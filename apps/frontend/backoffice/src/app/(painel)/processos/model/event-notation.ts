@@ -42,6 +42,7 @@ const BOUNDARY_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
     bpmnName: 'Evento de borda de escalação',
   },
   signal: { marker: 'signal', bpmnName: 'Evento de borda de sinal' },
+  message: { marker: 'message', bpmnName: 'Evento de borda de mensagem' },
 };
 
 const END_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
@@ -51,6 +52,7 @@ const END_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
     bpmnName: 'Evento de fim de escalação',
   },
   signal: { marker: 'signal-throw', bpmnName: 'Evento de fim de sinal' },
+  message: { marker: 'message-throw', bpmnName: 'Evento de fim de mensagem' },
 };
 
 const THROW_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
@@ -66,6 +68,20 @@ const THROW_BY_TYPE: Readonly<Record<EventDefinitionType, TypedNotation>> = {
     marker: 'signal-throw',
     bpmnName: 'Evento intermediário de lançamento de sinal',
   },
+  message: {
+    marker: 'message-throw',
+    bpmnName: 'Evento intermediário de lançamento de mensagem',
+  },
+};
+
+const CAUGHT_MESSAGE: TypedNotation = {
+  marker: 'message',
+  bpmnName: 'Evento intermediário de captura de mensagem',
+};
+
+const CAUGHT_SIGNAL: TypedNotation = {
+  marker: 'signal',
+  bpmnName: 'Evento intermediário de captura de sinal',
 };
 
 interface DefinedEvent {
@@ -85,7 +101,8 @@ function definedEvent(
 }
 
 // WHY: no BPMN 2.0 o evento de borda de erro sempre interrompe a atividade; o erro que abre um caminho a mais sem
-// interromper é próprio da plataforma, e a notação o marca como adaptação. Escalação e sinal aceitam as duas formas.
+// interromper é próprio da plataforma, e a notação o marca como adaptação. Escalação, sinal e mensagem aceitam as duas
+// formas.
 function exceptionNotation(
   data: BlockData,
   declarations: Declarations,
@@ -142,26 +159,24 @@ function throwingNotation(
   };
 }
 
-// NOTE: a espera sem definição é o evento de captura de mensagem; com sinal, o de captura de sinal.
-function waitNotation(data: BlockData): BlockNotation {
+// NOTE: a espera sem definição é o evento de captura, com o envelope; com uma definição, vale o tipo dela.
+function waitNotation(
+  data: BlockData,
+  declarations: Declarations,
+): BlockNotation {
   const wait = notationOf('wait-event');
-  const count =
-    (data.eventDefinitions?.length ?? 0) +
-    (data.eventDefinitionRefs?.length ?? 0);
+  const { count, type } = definedEvent(data, declarations);
   if (count === 0) {
     return wait;
   }
-  return count === 1
-    ? {
-        ...wait,
-        marker: 'signal',
-        bpmnName: 'Evento intermediário de captura de sinal',
-      }
-    : {
-        ...wait,
-        marker: 'multiple',
-        bpmnName: 'Evento intermediário de captura múltiplo',
-      };
+  if (count > 1) {
+    return {
+      ...wait,
+      marker: 'multiple',
+      bpmnName: 'Evento intermediário de captura múltiplo',
+    };
+  }
+  return { ...wait, ...(type === 'message' ? CAUGHT_MESSAGE : CAUGHT_SIGNAL) };
 }
 
 export interface EventNotationParams {
@@ -186,7 +201,7 @@ export function eventNotation({
     return throwingNotation(data, declarations, kind);
   }
   if (kind === 'wait-event') {
-    return waitNotation(data);
+    return waitNotation(data, declarations);
   }
   return notationOf(kind);
 }

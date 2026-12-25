@@ -7,6 +7,7 @@ import {
   hasEventDefinitions,
 } from '../model/declarations';
 import {
+  declaredName,
   definitionName,
   definitionsSummary,
   uniformType,
@@ -24,13 +25,14 @@ function filled(value: string | undefined): value is string {
 }
 
 export interface NodeDetailParams extends Pick<GraphNode, 'type' | 'data'> {
-  /** De onde vêm os nomes dos erros que o Fim lança. */
+  /** De onde vêm os nomes do que os eventos lançam e recebem e das mensagens das tarefas. */
   readonly declarations?: Declarations;
 }
 
 /** A informação principal de cada tipo, mostrada sob o nome no canvas; vazia quando o campo não foi preenchido. */
 export function nodeDetail(node: NodeDetailParams): string {
   const { data, declarations = EMPTY_DECLARATIONS } = node;
+  const messageName = taskMessageName(node);
   switch (kindOf(node)) {
     case 'start':
       return startDetail(data);
@@ -41,7 +43,9 @@ export function nodeDetail(node: NodeDetailParams): string {
     case 'automated-task':
       return filled(data.system) ? `Sistema: ${data.system}` : '';
     case 'send-message':
-      return messageDetail(data);
+      return messageName === '' ? channelDetail(data) : `Envia: ${messageName}`;
+    case 'receive-task':
+      return messageName === '' ? '' : `Espera: ${messageName}`;
     case 'wait-event':
       return waitDetail(data, declarations);
     case 'throw-event':
@@ -59,7 +63,15 @@ export function nodeDetail(node: NodeDetailParams): string {
   }
 }
 
-function messageDetail(data: BlockData): string {
+/** Sem as definições do processo, não há como dizer o nome da mensagem, e o bloco não mostra um nome errado. */
+function taskMessageName({ data, declarations }: NodeDetailParams): string {
+  const ref = data.messageRef;
+  return ref === undefined || declarations === undefined
+    ? ''
+    : declaredName({ type: 'message', ref, declarations });
+}
+
+function channelDetail(data: BlockData): string {
   if (!data.channel) {
     return '';
   }
@@ -86,7 +98,7 @@ function endDetail(data: BlockData, declarations: Declarations): string {
   return outcome === '' ? thrown : `${outcome} · ${thrown}`;
 }
 
-/** Só com erros, os nomes bastam; com escalação ou sinal, cada trecho diz o tipo. */
+/** Só com erros, os nomes bastam; com escalação, sinal ou mensagem, cada trecho diz o tipo. */
 function thrownText(data: BlockData, declarations: Declarations): string {
   const definitions = definitionsOf(data, declarations);
   if (uniformType(definitions) !== 'error') {

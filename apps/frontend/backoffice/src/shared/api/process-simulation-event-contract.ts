@@ -1,4 +1,7 @@
-/** Os acontecimentos da trilha sobre escalações e sinais BPMN, e as escutas de sinal que a simulação abre e fecha. */
+/**
+ * Os acontecimentos da trilha sobre escalações, sinais e mensagens BPMN, e as escutas de sinal e as esperas de mensagem
+ * que a simulação abre e fecha.
+ */
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
 /** De onde a escalação veio: um evento de lançamento ou o subprocesso chamado. */
@@ -62,6 +65,42 @@ export interface SubscriptionEffect {
   readonly signalName: string | null;
 }
 
+export interface MessageSentEffect extends EventEffectOnStep {
+  readonly type: 'message-sent';
+  readonly messageName: string;
+  readonly values: UnknownRecord;
+}
+
+export interface MessageCaughtEffect extends CaughtEffect {
+  readonly type: 'message-caught';
+  readonly messageName: string;
+  /** As fichas das atividades em curso que a borda interrompeu; vazia quando nenhuma estava no ar. */
+  readonly cancelledActivities: readonly string[];
+}
+
+/** A carga trouxe campos que não servem à estrutura da mensagem; eles ficam de fora, e a etapa segue. */
+export interface MessageMismatchedEffect extends EventEffectOnStep {
+  readonly type: 'message-mismatched';
+  readonly messageName: string;
+  readonly fields: readonly string[];
+}
+
+/** A etapa aberta passa a esperar uma mensagem, ou deixa de esperá-la. */
+export interface MessageWaitEffect {
+  readonly type: 'message-wait-opened' | 'message-wait-closed';
+  readonly step: string;
+  readonly token: string;
+  /** O id da borda que espera; `null` quando é a própria etapa. */
+  readonly exception: string | null;
+  readonly messageName: string;
+}
+
+export type MessageTrailEffect =
+  | MessageSentEffect
+  | MessageCaughtEffect
+  | MessageMismatchedEffect
+  | MessageWaitEffect;
+
 export type EventTrailEffect =
   | EscalationThrownEffect
   | EscalationCaughtEffect
@@ -69,4 +108,5 @@ export type EventTrailEffect =
   | EscalationPropagatedEffect
   | SignalThrownEffect
   | SignalCaughtEffect
-  | SubscriptionEffect;
+  | SubscriptionEffect
+  | MessageTrailEffect;

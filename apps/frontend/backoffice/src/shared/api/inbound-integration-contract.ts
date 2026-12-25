@@ -3,6 +3,7 @@ export const INBOUND_KINDS = [
   'CREATE_CARD',
   'SIGNAL_RUN',
   'PUBLISH_SIGNAL',
+  'PUBLISH_MESSAGE',
 ] as const;
 
 export type InboundKind = (typeof INBOUND_KINDS)[number];
@@ -58,7 +59,7 @@ export interface InboundReception {
   readonly outcome: InboundOutcome;
   /** Por que o evento foi aceito ou recusado; `null` quando não há motivo a mostrar. */
   readonly reason: string | null;
-  /** O tipo de integração que recebeu o evento (`CREATE_CARD`, `SIGNAL_RUN` ou `PUBLISH_SIGNAL`); `null` quando o serviço não o informa. */
+  /** O tipo de integração que recebeu o evento, um dos `INBOUND_KINDS`; `null` quando o serviço não o informa. */
   readonly kind: string | null;
   /** O resumo curto da recepção; `null` quando não há o que resumir. */
   readonly summary: string | null;

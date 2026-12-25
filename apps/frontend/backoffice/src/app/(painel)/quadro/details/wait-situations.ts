@@ -16,6 +16,8 @@ import {
   childCause,
   compensationCause,
   incidentCause,
+  messageCause,
+  nextMessageDueAt,
   nextSignalDueAt,
   nextTimerDueAt,
   signalCause,
@@ -66,6 +68,23 @@ export function signalSituation(
       ? 'Registre o sinal na etapa quando o evento acontecer.'
       : 'Quem pode gerir execuções neste espaço registra o sinal da etapa.',
     signalDueAt: nextSignalDueAt(run),
+  };
+}
+
+/** A etapa que espera uma mensagem, com o nome dela, o prazo e onde registrá-la à mão. */
+export function messageSituation(
+  params: RunSituationParams,
+  run: RunData,
+): RunSituation {
+  return {
+    kind: 'waiting-message',
+    title: 'Aguardando uma mensagem',
+    cause: messageCause(run),
+    lastChange: lastChangeOf(params.latest),
+    nextAction: params.canSignal
+      ? 'Aguarde: a etapa segue quando a mensagem chegar. Para registrá-la à mão, abra o diagrama da execução e selecione a etapa.'
+      : 'Aguarde: a etapa segue quando a mensagem chegar.',
+    messageDueAt: nextMessageDueAt(run),
   };
 }
 

@@ -121,10 +121,47 @@ describe('createDeclarationCommands: documento sem definições', () => {
   });
 });
 
-describe('createDeclarationCommands: escalação e sinal', () => {
+describe('createDeclarationCommands: mensagem de uma tarefa', () => {
+  it('cria a mensagem e a escolhe na tarefa num passo só, no lugar da atividade', () => {
+    const { commands, changes, current } = commandsOn(
+      createEditorDocument({
+        graph: {
+          nodes: [
+            {
+              id: 'enviar',
+              type: 'send-message',
+              position,
+              data: { label: 'Enviar', activityType: 'email.send.v1' },
+            },
+          ],
+          edges: [],
+        },
+      }),
+    );
+
+    commands.createDeclarationFor({
+      nodeId: 'enviar',
+      type: 'message',
+      name: ' pedido.criado ',
+      code: '',
+    });
+
+    expect(changes).toHaveLength(1);
+    expect(current().declarations?.messages).toEqual([
+      { id: 'e-novo', name: 'pedido.criado' },
+    ]);
+    expect(current().graph.nodes[0].data).toEqual({
+      label: 'Enviar',
+      messageRef: 'e-novo',
+    });
+  });
+});
+
+describe('createDeclarationCommands: escalação, sinal e mensagem', () => {
   it.each([
     ['escalation', 'escalations', { escalationCode: 'AT' }, 'escalationRef'],
     ['signal', 'signals', {}, 'signalRef'],
+    ['message', 'messages', {}, 'messageRef'],
   ] as const)(
     'cria a declaração e a escolhe no evento (%s)',
     (type, listKey, code, ref) => {

@@ -87,6 +87,14 @@ describe('usageExampleText', () => {
       `-d '{"runId":"<id da execução>","eventName":"<nome do evento>"}'`,
     );
     expect(signal).not.toContain('"data"');
+    const message = usageExampleText({
+      endpoint: null,
+      tokenUrl: null,
+      kind: 'PUBLISH_MESSAGE',
+    });
+    expect(message).toContain(
+      `-d '{"messageName":"<nome da mensagem>","values":{"<campo>":"<valor>"}}'`,
+    );
   });
 });
 
@@ -105,6 +113,7 @@ describe('shellQuote', () => {
 describe('inboundKindLabel', () => {
   it('traduz o tipo conhecido para o rótulo da tela', () => {
     expect(inboundKindLabel('SIGNAL_RUN')).toBe('Sinaliza execução');
+    expect(inboundKindLabel('PUBLISH_MESSAGE')).toBe('Publica mensagem');
   });
 
   it('mostra traço sem tipo e o texto do serviço quando o tipo é desconhecido', () => {

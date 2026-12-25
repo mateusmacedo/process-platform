@@ -12,7 +12,7 @@ import type { CollectionItem } from '@/shared/process/collection-item';
 import type { DataEntry, RunEvent } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
-import { escalationLabel } from './simulation-event-text';
+import { escalationLabel, mismatchDetail } from './simulation-event-text';
 import { errorLabel, loopPassDetail, shown } from './simulation-trail-text';
 import type { DocumentStep } from './viewer/document-steps';
 import { type StepDetails, UNNAMED_STEP } from './viewer/step-details';
@@ -28,7 +28,7 @@ type StepEffect = Extract<
   { readonly step: string; readonly name: string }
 >;
 
-/** A escuta de sinal não traz o nome da etapa e não é registro dela. */
+/** A escuta de sinal e a espera de mensagem não trazem o nome da etapa e não são registros dela. */
 function isStepEffect(effect: SimulationEffect): effect is StepEffect {
   return 'step' in effect && 'name' in effect;
 }
@@ -104,6 +104,14 @@ function eventOf(effect: StepEffect): RunEvent | null {
       const detail = `${effect.signalName} pela borda ${effect.exceptionName}`;
       return { ...base, kind: 'signal-caught', detail };
     }
+    case 'message-sent':
+      return { ...base, kind: 'message-sent', detail: effect.messageName };
+    case 'message-caught': {
+      const detail = `${effect.messageName} pela borda ${effect.exceptionName}`;
+      return { ...base, kind: 'message-caught', detail };
+    }
+    case 'message-mismatched':
+      return { ...base, kind: 'rule', detail: mismatchDetail(effect) };
     case 'step-opened':
     case 'subprocess-entered':
     case 'subprocess-finished':

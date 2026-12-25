@@ -2,6 +2,7 @@ import type { RunSignalSubscription } from '@/shared/api/run-signals-contract';
 import type { ActivityWait } from '@/shared/process/activity-text';
 import type { CollectionItem } from '@/shared/process/collection-item';
 import type { IncidentWait } from '@/shared/process/incident-wait';
+import type { MessageWait } from '@/shared/process/message-wait';
 import type { SignalWait } from '@/shared/process/signal-wait';
 import {
   type DataEntry,
@@ -51,6 +52,8 @@ export interface StepDetails {
   readonly signalWaits?: readonly SignalWait[];
   /** Os sinais que a etapa escuta, pela espera dela e pelas bordas, na ordem do serviço; sem eles, nenhum. */
   readonly signalSubscriptions?: readonly RunSignalSubscription[];
+  /** As mensagens que a etapa espera, por ela mesma e pelas bordas, na ordem do serviço; sem elas, nenhuma. */
+  readonly messageWaits?: readonly MessageWait[];
   /** As esperas por intervenção em curso na etapa, com o incidente quando a tela já o leu; sem elas, nenhuma. */
   readonly incidentWaits?: readonly IncidentWait[];
   /** As filhas que a etapa de subprocesso espera, uma por ativação; sem elas, nenhuma. */

@@ -13,7 +13,7 @@ import {
 } from './block-specs';
 
 describe('catálogo de blocos', () => {
-  it('lista os vinte e um blocos na ordem da biblioteca', () => {
+  it('lista os vinte e dois blocos na ordem da biblioteca', () => {
     expect(BLOCK_SPECS.map((spec) => spec.label)).toEqual([
       'Início',
       'Aguardar evento',
@@ -27,6 +27,7 @@ describe('catálogo de blocos', () => {
       'Tarefa automatizada',
       'Para cada',
       'Enviar mensagem',
+      'Receber mensagem',
       'Subprocesso',
       'Decisão exclusiva',
       'Convergência de alternativas',

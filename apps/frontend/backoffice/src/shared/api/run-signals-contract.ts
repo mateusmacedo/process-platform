@@ -1,6 +1,6 @@
 import { isFilledText, isRecord } from '@/shared/process/stored-values';
 
-/** A borda presa à etapa, que escuta o sinal por ela. */
+/** A borda presa à etapa, que escuta o sinal ou espera a mensagem por ela. */
 export interface RunStepException {
   readonly id: string;
   /** Vazio na borda sem nome no desenho. */
@@ -21,7 +21,8 @@ export interface RunSignalSubscription {
   readonly exception: RunStepException | null;
 }
 
-function toException(value: unknown): RunStepException | null {
+/** Lê a borda que escuta ou espera; `null` quando ela falta ou sai do formato. */
+export function toStepException(value: unknown): RunStepException | null {
   if (
     !isRecord(value) ||
     !isFilledText(value.id) ||
@@ -54,7 +55,7 @@ export function toSignalSubscription(
   if (signalName !== null && !isFilledText(signalName)) {
     return null;
   }
-  const exception = toException(value.exception);
+  const exception = toStepException(value.exception);
   if (value.exception !== null && exception === null) {
     return null;
   }

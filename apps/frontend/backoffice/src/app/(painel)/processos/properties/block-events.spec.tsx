@@ -52,19 +52,33 @@ describe('BlockEvents', () => {
     [
       'end',
       'Eventos lançados',
-      ['Adicionar erro', 'Adicionar escalação', 'Adicionar sinal'],
+      [
+        'Adicionar erro',
+        'Adicionar escalação',
+        'Adicionar sinal',
+        'Adicionar mensagem',
+      ],
     ],
     [
       'throw-event',
       'Eventos lançados',
-      ['Adicionar escalação', 'Adicionar sinal'],
+      ['Adicionar escalação', 'Adicionar sinal', 'Adicionar mensagem'],
     ],
     [
       'exception',
       'Eventos capturados',
-      ['Adicionar erro', 'Adicionar escalação', 'Adicionar sinal'],
+      [
+        'Adicionar erro',
+        'Adicionar escalação',
+        'Adicionar sinal',
+        'Adicionar mensagem',
+      ],
     ],
-    ['wait-event', 'Eventos capturados', ['Adicionar sinal']],
+    [
+      'wait-event',
+      'Eventos capturados',
+      ['Adicionar sinal', 'Adicionar mensagem'],
+    ],
   ])('oferece em %s os tipos que o catálogo aceita', (kind, title, buttons) => {
     open({ kind });
 

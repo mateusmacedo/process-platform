@@ -1,6 +1,10 @@
 import { apiResponse, clientAnswering } from './api-test-kit';
 import { createRunApi } from './run-api';
-import { isRunMissing, runErrorMessage } from './run-errors';
+import {
+  isRunMissing,
+  messageErrorMessage,
+  runErrorMessage,
+} from './run-errors';
 
 const RUN_BODY = {
   runId: 'run-1',
@@ -512,6 +516,92 @@ describe('createRunApi', () => {
     expect(!result.ok && runErrorMessage(result.error)).toBe(
       'A etapa não espera mais este evento. Atualize a tela para ver a situação atual.',
     );
+  });
+
+  it('registra a mensagem com os dados e a chave da intenção e lê o recibo', async () => {
+    const receipt = {
+      activationId: 'token-4',
+      messageName: 'pedido.recebido',
+      receivedAt: '2026-12-10T12:00:00Z',
+    };
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({ status: 202, body: receipt }),
+    );
+
+    const result = await createRunApi(client).sendMessage({
+      workspaceId: 'w-1',
+      runId: 'run/1',
+      idempotencyKey: 'key-1',
+      activationId: 'token-4',
+      messageName: 'pedido.recebido',
+      values: { numero: 7 },
+    });
+
+    const sent = lastSent();
+    expect(sent).toMatchObject({
+      method: 'POST',
+      url: '/panel-api/v1/workspaces/w-1/runs/run%2F1/messages',
+      body: {
+        activationId: 'token-4',
+        messageName: 'pedido.recebido',
+        values: { numero: 7 },
+      },
+    });
+    expect(sent.headers['idempotency-key']).toBe('key-1');
+    expect(result).toEqual({ ok: true, value: receipt });
+  });
+
+  it.each([
+    [
+      400,
+      'invalid_input',
+      'O serviço de execuções recusou os dados da mensagem. Confira os valores e tente de novo.',
+    ],
+    [403, 'forbidden', 'Você não tem permissão para fazer isso neste espaço.'],
+    [
+      404,
+      'not_found',
+      'Esta execução não está no espaço, ou o início dela ainda não chegou.',
+    ],
+    [
+      409,
+      'activation_not_waiting',
+      'A etapa não espera mais esta mensagem. Atualize a tela para ver a situação atual.',
+    ],
+    [
+      409,
+      'run_closed',
+      'A execução já foi encerrada ou está em cancelamento: nada mudou.',
+    ],
+    [
+      409,
+      'idempotency_key_reused',
+      'Esta ação já foi enviada com outros dados. Faça o pedido de novo.',
+    ],
+    [
+      409,
+      'migration_in_progress',
+      'A execução está sendo migrada para outra versão. Espere a migração terminar e atualize a tela.',
+    ],
+    [
+      409,
+      'conflict',
+      'Outro pedido mudava esta execução ao mesmo tempo. Atualize a tela e tente de novo.',
+    ],
+  ])('diz a recusa %i %s da mensagem', async (status, code, text) => {
+    const { client } = clientAnswering(() =>
+      apiResponse({ status, body: { error: { code, message: 'x' } } }),
+    );
+
+    const result = await createRunApi(client).sendMessage({
+      workspaceId: 'w-1',
+      runId: 'run-1',
+      idempotencyKey: 'key-1',
+      activationId: 'token-4',
+      messageName: 'pedido.recebido',
+    });
+
+    expect(!result.ok && messageErrorMessage(result.error)).toBe(text);
   });
 
   it('traduz as recusas do serviço no texto da tela', async () => {

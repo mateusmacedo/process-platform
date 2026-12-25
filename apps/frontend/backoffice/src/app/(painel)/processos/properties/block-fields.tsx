@@ -16,6 +16,7 @@ import {
 import type { Lane } from '../model/document';
 import { CHANNELS, isChannel, OUTCOMES } from '../model/fields';
 import type { ProcessIssue } from '../model/issues';
+import { sendsMessage } from '../model/message-tasks';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
 import { ActivityFields } from './activity-fields';
 import { AssigneeField } from './assignee-field';
@@ -34,6 +35,7 @@ import {
   type Update,
 } from './field-controls';
 import { MaxPassesField } from './max-passes-field';
+import { MessageFields } from './message-fields';
 import { MilestoneField } from './milestone-field';
 import type { PanelCommands } from './panel-commands';
 import { OptionalDuration } from './time-inputs';
@@ -41,7 +43,8 @@ import { OptionalDuration } from './time-inputs';
 /**
  * Campos que o painel desenha à parte: os ramos no editor de ramos, os campos a preencher e as entradas e saídas de
  * dados nos editores deles, a lista e o teto do "para cada", que dependem das etapas anteriores, o canvas interno
- * pela navegação, e a conexão e as entradas da atividade, que dependem da atividade escolhida e vêm junto dela.
+ * pela navegação, a conexão e as entradas da atividade, que dependem da atividade escolhida e vêm junto dela, e a chave
+ * dos dados recebidos, que vem junto da mensagem.
  */
 const SEPARATE_FIELDS = new Set<BlockField>([
   'branches',
@@ -54,6 +57,7 @@ const SEPARATE_FIELDS = new Set<BlockField>([
   'maxConcurrency',
   'connectionId',
   'inputMappings',
+  'outputKey',
   'eventDefinitions',
   'eventDefinitionRefs',
   'eventInputs',
@@ -70,10 +74,11 @@ const TEXT_FIELDS = new Set<BlockField>([
 ]);
 
 /**
- * Os campos de texto livre que a atividade escolhida substitui.
+ * Os campos de texto livre que a atividade ou a mensagem escolhida substitui.
  *
  * WHY: com a atividade, quem opera o bloco é ela e a conexão (ADR 0044), e "Destinatário" ao lado do "Para" da entrada
- * leva a preencher o campo errado; o que já foi escrito segue no documento, só sai da tela.
+ * leva a preencher o campo errado; com a mensagem declarada, é a plataforma que a entrega. O que já foi escrito segue
+ * no documento, só sai da tela.
  */
 const FREE_TEXT_OF_ACTIVITY = new Set<BlockField>([
   'system',
@@ -98,7 +103,11 @@ function isShown(node: ProcessNode, field: BlockField): boolean {
   if (SEPARATE_FIELDS.has(field)) {
     return false;
   }
-  return !(FREE_TEXT_OF_ACTIVITY.has(field) && hasActivity(node));
+  const sends = sendsMessage(node);
+  if (field === 'activityType') {
+    return !sends;
+  }
+  return !(FREE_TEXT_OF_ACTIVITY.has(field) && (sends || hasActivity(node)));
 }
 
 /** Escolher "Outro" abre o nome do desfecho; escolher da lista apaga um nome antigo. */
@@ -266,16 +275,29 @@ export function BlockFields({
   );
   return (
     <>
-      {fields.map((field) =>
-        field === 'activityType' ? (
-          <ActivityFields
-            key={field}
-            node={node}
-            graph={graph}
-            issues={issues}
-            commands={commands}
-          />
-        ) : (
+      {fields.map((field) => {
+        if (field === 'activityType') {
+          return (
+            <ActivityFields
+              key={field}
+              node={node}
+              graph={graph}
+              issues={issues}
+              commands={commands}
+            />
+          );
+        }
+        if (field === 'messageRef') {
+          return (
+            <MessageFields
+              key={field}
+              node={node}
+              issues={issues}
+              commands={commands}
+            />
+          );
+        }
+        return (
           <FieldControl
             key={field}
             field={field}
@@ -284,8 +306,8 @@ export function BlockFields({
             lanes={lanes}
             update={update}
           />
-        ),
-      )}
+        );
+      })}
     </>
   );
 }

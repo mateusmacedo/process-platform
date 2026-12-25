@@ -1,6 +1,7 @@
 import type { RunData, TimelineEntry } from '@/shared/api/run-contract';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
 import type { CollectionItem } from '@/shared/process/collection-item';
+import { messageWaitsOf } from '@/shared/process/message-wait';
 import {
   exitKey,
   type RunEvent,
@@ -14,6 +15,7 @@ import { type StepDetails, UNNAMED_STEP } from '../viewer/step-details';
 import { eventRecords } from './run-event-records';
 import {
   addCompensation,
+  addMessageWait,
   addSignalSubscription,
   addWaitMarks,
   emptyWaitMarks,
@@ -107,14 +109,30 @@ function applyStepStates(draft: MarksDraft, stepStates: StepStates) {
   }
 }
 
-// WHY: o subprocesso embutido escuta pelas bordas sem estar entre as etapas em curso; sem o nome aqui, ele ficaria sem
-// detalhes no painel do bloco.
-function addSignalSubscriptions(draft: MarksDraft, run: RunData) {
+interface ListeningStep {
+  readonly step: string;
+  readonly stepName: string;
+}
+
+// WHY: o subprocesso embutido escuta e espera pelas bordas sem estar entre as etapas em curso; sem o nome aqui, ele
+// ficaria sem detalhes no painel do bloco.
+function nameListeningStep(
+  draft: MarksDraft,
+  { step, stepName }: ListeningStep,
+) {
+  if (!draft.names.has(step)) {
+    draft.names.set(step, stepName);
+  }
+}
+
+function addListening(draft: MarksDraft, run: RunData) {
   for (const subscription of run.signalSubscriptions) {
     addSignalSubscription(draft, subscription);
-    if (!draft.names.has(subscription.step)) {
-      draft.names.set(subscription.step, subscription.stepName);
-    }
+    nameListeningStep(draft, subscription);
+  }
+  for (const wait of messageWaitsOf(run)) {
+    addMessageWait(draft, wait);
+    nameListeningStep(draft, wait);
   }
 }
 
@@ -155,6 +173,7 @@ function detailsOf(draft: MarksDraft): ReadonlyMap<string, StepDetails> {
       timerDueAts: nearestFirst(draft.timerDueAts.get(stepRef)),
       signalWaits: draft.signalWaits.get(stepRef),
       signalSubscriptions: draft.signalSubscriptions.get(stepRef),
+      messageWaits: draft.messageWaits.get(stepRef),
       incidentWaits: draft.incidentWaits.get(stepRef),
       childWaits: draft.childWaits.get(stepRef),
       activityWaits: draft.activityWaits.get(stepRef),
@@ -216,7 +235,7 @@ export function runMarks({
       children,
     });
   }
-  addSignalSubscriptions(draft, run);
+  addListening(draft, run);
   nameMarkedSteps({ draft, steps });
   return {
     states: draft.states,

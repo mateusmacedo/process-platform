@@ -2,6 +2,7 @@ import { cilX } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 import { CButton } from '@coreui/react';
 import { useId } from 'react';
+import type { MessageWait } from '@/shared/process/message-wait';
 import type { SignalWait } from '@/shared/process/signal-wait';
 import { RunMarkBadge } from './run-mark-badge';
 import { RunStepActivities } from './run-step-activities';
@@ -14,6 +15,7 @@ import {
   RunStepExceptions,
   RunStepOwner,
 } from './run-step-links';
+import { RunStepMessages } from './run-step-messages';
 import { RunStepRecords } from './run-step-records';
 import { RunStepSignals } from './run-step-signals';
 import { RunStepTimers } from './run-step-timers';
@@ -77,6 +79,8 @@ export interface RunStepPanelProps {
   readonly onClose: () => void;
   /** Abre o registro do sinal da etapa; sem ele, o painel não oferece o registro. */
   readonly onRegisterSignal?: (wait: SignalWait) => void;
+  /** Abre o registro de uma mensagem que a etapa espera; sem ele, o painel não oferece o registro. */
+  readonly onRegisterMessage?: (wait: MessageWait) => void;
 }
 
 /**
@@ -92,6 +96,7 @@ export function RunStepPanel({
   onOpenStep,
   onClose,
   onRegisterSignal,
+  onRegisterMessage,
 }: Readonly<RunStepPanelProps>) {
   const headingId = useId();
   if (block === null) {
@@ -132,6 +137,10 @@ export function RunStepPanel({
         waits={details?.signalWaits ?? []}
         subscriptions={details?.signalSubscriptions ?? []}
         onRegister={onRegisterSignal}
+      />
+      <RunStepMessages
+        waits={details?.messageWaits ?? []}
+        onRegister={onRegisterMessage}
       />
       <RunStepIncidents waits={details?.incidentWaits ?? []} />
       <RunStepChildren waits={details?.childWaits ?? []} />

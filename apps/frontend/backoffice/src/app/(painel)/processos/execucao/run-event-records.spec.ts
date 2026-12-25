@@ -65,6 +65,8 @@ describe('eventRecords', () => {
       'Atraso (código AT)',
     ],
     ['run.signal-thrown.v1', 'signal-thrown', 'pedido-pago'],
+    ['run.message-sent.v1', 'message-sent', 'pedido.recebido'],
+    ['run.activity-cancelled.v1', 'activity-cancelled', 'Chamada HTTP'],
   ])('deixa o lançamento na etapa (%s)', (type, kind, detail) => {
     const body = {
       step: 'fim',
@@ -72,6 +74,8 @@ describe('eventRecords', () => {
       escalationName: 'Atraso',
       escalationCode: 'AT',
       signalName: 'pedido-pago',
+      messageName: 'pedido.recebido',
+      activityTitle: 'Chamada HTTP',
     };
 
     const found = records(type, body);
@@ -83,12 +87,14 @@ describe('eventRecords', () => {
   it.each([
     ['run.escalation-caught.v1', 'escalation-caught', 'código AT'],
     ['run.signal-caught.v1', 'signal-caught', 'pedido-pago'],
+    ['run.message-caught.v1', 'message-caught', 'pedido.recebido'],
   ])('leva a captura à etapa e à borda (%s)', (type, kind, detail) => {
     const body = {
       step: 'sub/tarefa',
       exception: 'borda',
       escalationCode: 'AT',
       signalName: 'pedido-pago',
+      messageName: 'pedido.recebido',
     };
 
     const found = records(type, body);

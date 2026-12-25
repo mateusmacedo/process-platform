@@ -7,6 +7,7 @@ import {
 import { updateBlockData } from './model/editing';
 import { chooseDeclaration } from './model/event-data';
 import { EVENT_TYPE_SPECS } from './model/event-types';
+import { messageChange } from './model/message-tasks';
 import type { ProcessPath } from './model/subprocess';
 import type { DocumentChange } from './use-document-history';
 
@@ -20,11 +21,11 @@ export interface DeclarationChange {
 
 export interface NewDeclarationChange {
   readonly nodeId: string;
-  /** A definição do evento que passa a usar a declaração criada. */
-  readonly definitionId: string;
+  /** A definição do evento que passa a usar a declaração criada; sem ela, quem a usa é a tarefa de mensagem. */
+  readonly definitionId?: string;
   readonly type: EventDefinitionType;
   readonly name: string;
-  /** Vazio quando a pessoa não informou e no sinal, que não tem código. */
+  /** Vazio quando a pessoa não informou e no sinal e na mensagem, que não têm código. */
   readonly code: string;
 }
 
@@ -46,7 +47,7 @@ function withDeclarations(
 /**
  * Comandos sobre as definições do processo, que valem para o documento inteiro e entram no desfazer junto do desenho.
  *
- * NOTE: criar uma declaração a partir de um evento grava a declaração e a escolha dela num passo só.
+ * NOTE: criar uma declaração a partir de um evento ou de uma tarefa grava a declaração e a escolha dela num passo só.
  */
 export function createDeclarationCommands({
   changeDocument,
@@ -86,12 +87,16 @@ export function createDeclarationCommands({
             if (node === undefined) {
               return graph;
             }
-            const patch = chooseDeclaration({
-              data: node.data,
-              declarations,
-              definitionId,
-              ref: id,
-            });
+            const { data } = node;
+            const patch =
+              definitionId === undefined
+                ? messageChange({ data, messageRef: id, declarations })
+                : chooseDeclaration({
+                    data,
+                    declarations,
+                    definitionId,
+                    ref: id,
+                  });
             return updateBlockData({ graph, nodeId, patch });
           },
         });

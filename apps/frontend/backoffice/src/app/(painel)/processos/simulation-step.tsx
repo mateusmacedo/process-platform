@@ -8,20 +8,23 @@ import { type FormRules, useFormRules } from '@/shared/process/use-form-rules';
 import type { FieldChange } from '@/shared/process/use-task-decision';
 import { EMPTY_DECLARATIONS } from './model/declarations';
 import { groupsProblem, noteOf, withoutHidden } from './simulation-answers';
+import type { AwaitedMessage } from './simulation-event-answers';
 import { FieldInput } from './simulation-field-input';
 import { StepAnswers, type StepAnswersProps } from './simulation-step-answers';
 
 export interface SimulationStepProps
   extends Pick<StepAnswersProps, 'open' | 'busy' | 'onAct' | 'expiresByExit'>,
-    Partial<Pick<StepAnswersProps, 'declarations' | 'listened'>> {}
+    Partial<Pick<StepAnswersProps, 'declarations' | 'listened' | 'awaited'>> {}
 
 const NOTHING_LISTENED: readonly (string | null)[] = [];
+const NOTHING_AWAITED: readonly AwaitedMessage[] = [];
 
 /** As respostas que levam a carga do próprio evento, e não os campos da etapa. */
 const EVENT_ANSWERS: ReadonlySet<SimulationAnswer['type']> = new Set([
   'activity-failed',
   'child-escalated',
   'signal-received',
+  'message-received',
 ]);
 
 interface StepFieldsProps {
@@ -117,6 +120,7 @@ export function SimulationStep({
   expiresByExit,
   declarations = EMPTY_DECLARATIONS,
   listened = NOTHING_LISTENED,
+  awaited = NOTHING_AWAITED,
 }: Readonly<SimulationStepProps>) {
   const id = useId();
   const [values, setValues] = useState<FieldValues>(open.initialValues);
@@ -198,6 +202,7 @@ export function SimulationStep({
           expiresByExit={expiresByExit}
           declarations={declarations}
           listened={listened}
+          awaited={awaited}
           values={withoutHidden({
             values,
             fields: open.fields,

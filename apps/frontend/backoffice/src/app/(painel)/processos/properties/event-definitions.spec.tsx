@@ -167,7 +167,6 @@ describe('EventDefinitions: Fim de erro', () => {
       issues: [
         {
           key: 'unknown-error:ev:d-1',
-          code: 'unknown-error',
           severity: 'error',
           nodeId: 'ev',
           itemId: 'd-1',
@@ -175,7 +174,6 @@ describe('EventDefinitions: Fim de erro', () => {
         },
         {
           key: 'missing-payload-property:ev:d-2.motivo',
-          code: 'missing-payload-property',
           severity: 'error',
           nodeId: 'ev',
           itemId: 'd-2.motivo',
@@ -335,6 +333,121 @@ describe('EventDefinitions: valores em branco', () => {
       eventDefinitionRefs: ['r-1'],
     });
     expect(lastPatch(commands)).not.toHaveProperty('interrupting');
+  });
+});
+
+describe('EventDefinitions: mensagem', () => {
+  const contained = (messageRef?: string): Partial<BlockData> => ({
+    eventDefinitions: [
+      { id: 'd-1', type: 'message', ...(messageRef && { messageRef }) },
+    ],
+  });
+  const choice = () => screen.getByRole('combobox', { name: 'Mensagem 1' });
+
+  it.each<[BlockKind, EventRole]>([
+    ['end', 'throw'],
+    ['throw-event', 'throw'],
+    ['exception', 'catch'],
+    ['wait-event', 'catch'],
+  ])('oferece a mensagem em %s', (kind, role) => {
+    const commands = open({ role, kind, declarations: EVENT_DECLARATIONS });
+
+    click('Adicionar mensagem');
+
+    expect(lastPatch(commands)?.eventDefinitions).toEqual([
+      { id: 'id-1', type: 'message' },
+    ]);
+  });
+
+  it('envia a mensagem escolhida, com uma expressão por campo', () => {
+    const commands = open({
+      role: 'throw',
+      declarations: EVENT_DECLARATIONS,
+      data: contained(),
+    });
+
+    fireEvent.change(choice(), { target: { value: 'm-pedido' } });
+    fireEvent.change(screen.getByLabelText('Motivo (obrigatório)'), {
+      target: { value: 'etapas.a.b' },
+    });
+
+    expect(lastPatch(commands)).toMatchObject({
+      eventDefinitions: [
+        { id: 'd-1', type: 'message', messageRef: 'm-pedido' },
+      ],
+      eventInputs: [
+        {
+          definitionId: 'd-1',
+          mappings: [{ id: 'id-1', key: 'motivo', expression: 'etapas.a.b' }],
+        },
+      ],
+    });
+  });
+
+  it('recebe a mensagem escolhida, com a chave sugerida, sem forçar a interrupção', () => {
+    const commands = open({
+      role: 'catch',
+      declarations: EVENT_DECLARATIONS,
+      data: { ...contained(), interrupting: false },
+    });
+
+    fireEvent.change(choice(), { target: { value: 'm-pedido' } });
+
+    expect(lastPatch(commands)?.eventOutputs).toEqual([
+      { definitionId: 'd-1', key: 'pedido_recebido' },
+    ]);
+    expect(lastPatch(commands)).not.toHaveProperty('interrupting');
+  });
+
+  it('pede a escolha também na captura e mostra o que a validação aponta', () => {
+    open({
+      role: 'catch',
+      kind: 'wait-event',
+      declarations: EVENT_DECLARATIONS,
+      data: contained(),
+      issues: [
+        {
+          key: 'missing-message-reference:ev:d-1',
+          severity: 'error',
+          nodeId: 'ev',
+          itemId: 'd-1',
+          message: 'Espera: escolha a mensagem que o bloco espera.',
+        },
+      ],
+    });
+
+    expect(
+      within(choice()).getByRole('option', { name: 'Escolha a mensagem' }),
+    ).toBeDefined();
+    expect(
+      screen.getByText('Espera: escolha a mensagem que o bloco espera.'),
+    ).toBeDefined();
+  });
+
+  it('mostra a mensagem que não existe mais', () => {
+    open({
+      role: 'throw',
+      declarations: EVENT_DECLARATIONS,
+      data: contained('sumiu'),
+      issues: [
+        {
+          key: 'unknown-message:ev:d-1',
+          severity: 'error',
+          nodeId: 'ev',
+          itemId: 'd-1',
+          message: 'Fim: a mensagem escolhida não existe.',
+        },
+      ],
+    });
+
+    expect(
+      within(choice()).getByRole('option', {
+        name: 'Mensagem que não existe',
+      }),
+    ).toBeDefined();
+    expect(
+      screen.getByText('Fim: a mensagem escolhida não existe.'),
+    ).toBeDefined();
   });
 });
 

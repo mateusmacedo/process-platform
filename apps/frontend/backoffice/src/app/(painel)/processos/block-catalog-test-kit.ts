@@ -19,19 +19,19 @@ const NO_EVENTS: EventMembers = { fields: [], eventDefinitionTypes: [] };
 const EVENTS_BY_KIND: Readonly<Partial<Record<BlockKind, EventMembers>>> = {
   end: {
     fields: [{ name: 'eventInputs', type: 'event-inputs', required: false }],
-    eventDefinitionTypes: ['error', 'escalation', 'signal'],
+    eventDefinitionTypes: ['error', 'escalation', 'signal', 'message'],
   },
   'throw-event': {
     fields: [{ name: 'eventInputs', type: 'event-inputs', required: false }],
-    eventDefinitionTypes: ['escalation', 'signal'],
+    eventDefinitionTypes: ['escalation', 'signal', 'message'],
   },
   exception: {
     fields: [{ name: 'eventOutputs', type: 'event-outputs', required: false }],
-    eventDefinitionTypes: ['error', 'escalation', 'signal'],
+    eventDefinitionTypes: ['error', 'escalation', 'signal', 'message'],
   },
   'wait-event': {
     fields: [{ name: 'eventOutputs', type: 'event-outputs', required: false }],
-    eventDefinitionTypes: ['signal'],
+    eventDefinitionTypes: ['signal', 'message'],
   },
 };
 

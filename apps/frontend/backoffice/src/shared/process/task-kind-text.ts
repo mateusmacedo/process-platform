@@ -8,6 +8,7 @@ const KIND_TEXT: Readonly<Record<string, string>> = {
   'automated-task': 'Tarefa automatizada',
   'for-each': 'Para cada',
   'send-message': 'Enviar mensagem',
+  'receive-task': 'Receber mensagem',
   timer: 'Temporizador',
   'wait-event': 'Aguardar evento',
   'throw-event': 'Lançar evento',

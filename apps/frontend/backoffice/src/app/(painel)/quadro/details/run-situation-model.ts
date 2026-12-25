@@ -13,6 +13,7 @@ export type RunSituationKind =
   | 'waiting-decision'
   | 'running'
   | 'waiting-signal'
+  | 'waiting-message'
   | 'waiting-timer'
   | 'incident'
   | 'waiting-child'
@@ -52,6 +53,8 @@ export interface RunSituation {
   readonly timerDueAt?: string;
   /** Só na espera por sinal: o prazo mais próximo (ISO 8601), quando o nó tem prazo. */
   readonly signalDueAt?: string;
+  /** Só na espera por mensagem: o prazo mais próximo (ISO 8601), quando o nó tem prazo. */
+  readonly messageDueAt?: string;
   /** Só na espera por execução filha: as filhas que o serviço identificou, para a tela levar até elas. */
   readonly childLinks?: readonly ChildLink[];
 }
@@ -78,7 +81,7 @@ export interface RunSituationParams {
   readonly lanes?: readonly BoardLane[];
   /** Se quem vê pode tentar de novo a espera vencida (`boards:update`). */
   readonly canRetryWait?: boolean;
-  /** Se quem vê pode registrar o sinal de uma etapa que o espera (`executions:manage`). */
+  /** Se quem vê pode registrar o sinal ou a mensagem que uma etapa espera (`executions:manage`). */
   readonly canSignal?: boolean;
   /** Os incidentes abertos da execução mostrada, que dão a causa de cada etapa parada; vazio enquanto não foram lidos. */
   readonly incidents?: readonly IncidentData[];
