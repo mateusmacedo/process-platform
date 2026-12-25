@@ -79,6 +79,12 @@ class PermissionMatrixTest {
           .allOf(MANAGE_WORKSPACE),
       Route.delete(W + "/connections/{connectionId}").allOf(MANAGE_WORKSPACE),
       Route.get(W + "/node-types").allOf(READ),
+      Route.get(W + "/partners").anyOf(READ, MANAGE_WORKSPACE),
+      Route.post(W + "/partners").body("{}").allOf(MANAGE_WORKSPACE),
+      Route.get(W + "/partners/{partnerId}").anyOf(READ, MANAGE_WORKSPACE),
+      Route.patch(W + "/partners/{partnerId}").body("{}")
+          .allOf(MANAGE_WORKSPACE),
+      Route.delete(W + "/partners/{partnerId}").allOf(MANAGE_WORKSPACE),
       Route.get(W + "/processes").allOf(READ),
       Route.post(W + "/processes")
           .body("{\"name\":\"Matriz\",\"document\":" + Documents.VALID
