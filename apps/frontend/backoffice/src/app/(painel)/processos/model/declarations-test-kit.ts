@@ -35,6 +35,8 @@ export const SAMPLE_DECLARATIONS: Declarations = {
   correlationKeys: [],
   correlationSubscriptions: [],
   eventDefinitions: [{ id: 'r-1', type: 'error', errorRef: 'e-pedido' }],
+  interfaces: [],
+  supportedInterfaceRefs: [],
 };
 
 /** Os erros do exemplo, mais uma escalação, um sinal e uma mensagem com estrutura e uma reutilizável de cada. */
@@ -93,6 +95,53 @@ export const CORRELATION_DECLARATIONS: Declarations = {
   correlationKeys: [
     { id: 'k-pedido', name: 'Pedido', correlationPropertyRefs: ['p-valor'] },
   ],
+};
+
+/**
+ * O pedido e a resposta de um serviço, outra mensagem solta e duas interfaces: a de estoque, que o processo também
+ * oferece, com uma operação que responde e outra que não, e a de cobrança.
+ */
+export const SERVICE_DECLARATIONS: Declarations = {
+  ...SAMPLE_DECLARATIONS,
+  messages: [
+    { id: 'm-pedido', name: 'pedido.recebido', itemRef: ORDER_ITEM.id },
+    { id: 'm-reserva', name: 'estoque.reservado' },
+    { id: 'm-aviso', name: 'aviso' },
+  ],
+  interfaces: [
+    {
+      id: 'i-estoque',
+      name: 'Estoque',
+      operations: [
+        {
+          id: 'o-reservar',
+          name: 'Reservar itens',
+          inMessageRef: 'm-pedido',
+          outMessageRef: 'm-reserva',
+          errorRefs: ['e-estoque'],
+        },
+        {
+          id: 'o-avisar',
+          name: 'Avisar o depósito',
+          inMessageRef: 'm-aviso',
+          errorRefs: [],
+        },
+      ],
+    },
+    {
+      id: 'i-cobranca',
+      name: 'Cobrança',
+      operations: [
+        {
+          id: 'o-cobrar',
+          name: 'Cobrar o pedido',
+          inMessageRef: 'm-pedido',
+          errorRefs: [],
+        },
+      ],
+    },
+  ],
+  supportedInterfaceRefs: ['i-estoque'],
 };
 
 /** As mesmas mensagens, com duas chaves: a do pedido, que o processo calcula pelos dados, e a do cliente, da mensagem. */

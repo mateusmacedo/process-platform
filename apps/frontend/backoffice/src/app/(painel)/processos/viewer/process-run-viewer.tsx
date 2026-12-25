@@ -4,18 +4,22 @@ import '@xyflow/react/dist/style.css';
 
 import { useMemo } from 'react';
 
+import type { OperationInUse } from '@/shared/api/process-contract';
 import type { StepStates } from '@/shared/process/step-marks';
 import { parseDocument } from '../model/draft';
 import { RunLevels } from './run-levels';
 import type { StepDetails } from './step-details';
 
 const NO_DETAILS: ReadonlyMap<string, StepDetails> = new Map();
+const NO_OPERATIONS: readonly OperationInUse[] = [];
 
 export interface ProcessRunViewerProps extends StepStates {
   /** Desenho da versão em execução, no texto em que o editor o publica. */
   readonly documentText: string;
   /** O que a execução guardou de cada etapa, para o painel do bloco selecionado; sem isso, o painel só situa o bloco. */
   readonly details?: ReadonlyMap<string, StepDetails>;
+  /** As operações de serviço que valem nos blocos da versão; sem isso, o painel não fala delas. */
+  readonly operations?: readonly OperationInUse[];
   /** Oferece a impressão do diagrama. Por padrão, não: quem já o mostra dentro de uma janela abriria outra por cima. */
   readonly printable?: boolean;
 }
@@ -34,6 +38,7 @@ export function ProcessRunViewer({
   takenExits,
   progress,
   details = NO_DETAILS,
+  operations = NO_OPERATIONS,
   printable = false,
 }: Readonly<ProcessRunViewerProps>) {
   const reading = useMemo(() => parseDocument(documentText), [documentText]);
@@ -55,6 +60,7 @@ export function ProcessRunViewer({
       takenExits={takenExits}
       progress={progress}
       details={details}
+      operations={operations}
       printable={printable}
     />
   );

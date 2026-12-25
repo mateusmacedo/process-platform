@@ -16,10 +16,11 @@ import {
 import type { Lane } from '../model/document';
 import { CHANNELS, isChannel, OUTCOMES } from '../model/fields';
 import type { ProcessIssue } from '../model/issues';
-import { sendsMessage } from '../model/message-tasks';
+import { sendsMessage, sentByPlatform } from '../model/message-tasks';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
 import { ActivityFields } from './activity-fields';
 import { AssigneeField } from './assignee-field';
+import { BlockOperationField } from './block-operation-field';
 import { AutomaticField, KeyField } from './data-fields';
 import { EVENT_FIELDS, EventField } from './event-fields';
 import {
@@ -103,11 +104,11 @@ function isShown(node: ProcessNode, field: BlockField): boolean {
   if (SEPARATE_FIELDS.has(field)) {
     return false;
   }
-  const sends = sendsMessage(node);
   if (field === 'activityType') {
-    return !sends;
+    return !sentByPlatform(node);
   }
-  return !(FREE_TEXT_OF_ACTIVITY.has(field) && (sends || hasActivity(node)));
+  const replacesFreeText = sendsMessage(node) || hasActivity(node);
+  return !(FREE_TEXT_OF_ACTIVITY.has(field) && replacesFreeText);
 }
 
 /** Escolher "Outro" abre o nome do desfecho; escolher da lista apaga um nome antigo. */
@@ -282,6 +283,16 @@ export function BlockFields({
               key={field}
               node={node}
               graph={graph}
+              issues={issues}
+              commands={commands}
+            />
+          );
+        }
+        if (field === 'operationRef') {
+          return (
+            <BlockOperationField
+              key={field}
+              node={node}
               issues={issues}
               commands={commands}
             />

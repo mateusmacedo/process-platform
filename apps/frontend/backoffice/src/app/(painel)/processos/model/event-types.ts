@@ -11,6 +11,7 @@ import type {
   ItemDefinition,
 } from './declarations';
 import { definitionsOf } from './declarations';
+import { operationAfterMessage } from './operation-refs';
 
 /** A ordem em que a tela oferece os tipos. */
 export const EVENT_DEFINITION_TYPES: readonly EventDefinitionType[] = [
@@ -163,16 +164,25 @@ export function definitionRef(definition: EventDefinition): string | undefined {
   }
 }
 
+/** A definição com outra declaração; a operação da plataforma acompanha a mensagem nova. */
 export function withDefinitionRef(
   definition: EventDefinition,
   ref: string | undefined,
 ): EventDefinition {
   const member = `${definition.type}Ref`;
   const rest = Object.fromEntries(
-    Object.entries(definition).filter(([name]) => name !== member),
+    Object.entries(definition).filter(
+      ([name]) => name !== member && name !== 'operationRef',
+    ),
   );
   const chosen = ref === undefined ? rest : { ...rest, [member]: ref };
-  return chosen as unknown as EventDefinition;
+  const operationRef =
+    definition.type === 'message'
+      ? operationAfterMessage({ ...definition, messageRef: ref })
+      : undefined;
+  return (operationRef === undefined
+    ? chosen
+    : { ...chosen, operationRef }) as unknown as EventDefinition;
 }
 
 export function declaredOfType(

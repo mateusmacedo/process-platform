@@ -3,7 +3,9 @@ import { type ActivityChoices, NO_ACTIVITY_CHOICES } from '../activity-choices';
 import { ActivityChoicesProvider } from '../activity-choices-context';
 import { BlockCatalogProvider } from '../block-catalog-context';
 import { SERVICE_BLOCK_CATALOG } from '../block-catalog-test-kit';
+import { DeclarationsProvider } from '../declarations-context';
 import type { Graph } from '../model/blocks';
+import { type Declarations, EMPTY_DECLARATIONS } from '../model/declarations';
 import { LANE_WIDTH, type Lane } from '../model/document';
 import type { ProcessIssue } from '../model/issues';
 import { type ProcessNode, toProcessGraph } from '../process-graph';
@@ -25,6 +27,8 @@ export interface RenderParams {
   readonly lanes?: readonly Lane[];
   /** O catálogo de atividades e as conexões do espaço; por padrão, nenhum dos dois. */
   readonly choices?: ActivityChoices;
+  /** As definições do processo; por padrão, nenhuma. */
+  readonly declarations?: Declarations;
 }
 
 export function renderBlock(params: RenderParams): PanelCommandsMock {
@@ -34,6 +38,7 @@ export function renderBlock(params: RenderParams): PanelCommandsMock {
     issues = [],
     lanes = defaultLanes,
     choices = NO_ACTIVITY_CHOICES,
+    declarations = EMPTY_DECLARATIONS,
   } = params;
   const processGraph = toProcessGraph(graph);
   const node = processGraph.nodes.find(
@@ -43,13 +48,15 @@ export function renderBlock(params: RenderParams): PanelCommandsMock {
   render(
     <BlockCatalogProvider value={SERVICE_BLOCK_CATALOG}>
       <ActivityChoicesProvider value={choices}>
-        <BlockProperties
-          node={node}
-          graph={processGraph}
-          lanes={lanes}
-          issues={issues}
-          commands={commands}
-        />
+        <DeclarationsProvider value={declarations}>
+          <BlockProperties
+            node={node}
+            graph={processGraph}
+            lanes={lanes}
+            issues={issues}
+            commands={commands}
+          />
+        </DeclarationsProvider>
       </ActivityChoicesProvider>
     </BlockCatalogProvider>,
   );

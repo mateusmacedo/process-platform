@@ -3,6 +3,7 @@ import CIcon from '@coreui/icons-react';
 import { CButton, CFormSelect } from '@coreui/react';
 import { useId, useState } from 'react';
 
+import { FIELD_LABEL } from '../model/conversion';
 import {
   addReusableDefinition,
   changeReusableDefinition,
@@ -22,6 +23,8 @@ import {
   withDefinitionRef,
 } from '../model/event-types';
 import { declarationIssues } from '../model/issues';
+import { withMessageOperation } from '../model/operation-choice';
+import { DefinitionOperation } from '../properties/definition-operation';
 import { IssueList } from '../properties/issue-list';
 import { DECLARATION_TEXTS } from './declaration-texts';
 import { type DefinitionsTabProps, inUseMessage } from './definitions-types';
@@ -104,6 +107,19 @@ function ReusableRow({
     });
   }
 
+  function chooseOperation(operationRef: string | undefined) {
+    update((current) =>
+      current.type === 'message'
+        ? withMessageOperation({
+            definition: current,
+            operationRef,
+            sends: false,
+            declarations,
+          })
+        : current,
+    );
+  }
+
   function remove() {
     const usage = definitionUsage({ graph, definitionId: definition.id });
     if (usage.length > 0) {
@@ -131,6 +147,15 @@ function ReusableRow({
           update((current) => withDefinitionRef(current, ref || undefined))
         }
       />
+      {definition.type === 'message' ? (
+        <DefinitionOperation
+          label={FIELD_LABEL.operationRef}
+          definition={definition}
+          declarations={declarations}
+          disabled={readOnly}
+          onChoose={chooseOperation}
+        />
+      ) : null}
       <DocumentationField
         element={definition}
         readOnly={readOnly}

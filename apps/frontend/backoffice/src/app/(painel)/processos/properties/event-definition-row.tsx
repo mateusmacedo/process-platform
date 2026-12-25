@@ -20,6 +20,7 @@ import {
   EVENT_TYPE_SPECS,
   reusableDefinitionLabel,
 } from '../model/event-types';
+import { ContainedOperation } from './definition-operation';
 import { applyDefinitionStep, applyStep, type EventBlock } from './event-block';
 import { CaptureKey, ThrownPayload } from './event-payload-fields';
 import { itemIssue } from './expression-input';
@@ -176,6 +177,13 @@ export function EventDefinitionRow({
       ) : (
         <DefinitionChoice block={block} definition={definition} label={label} />
       )}
+      {!reusable && definition.type === 'message' ? (
+        <ContainedOperation
+          block={block}
+          definition={definition}
+          position={position}
+        />
+      ) : null}
       {role === 'catch' && definition.type === 'message' ? (
         <MessageCriterionNote
           messageRef={definitionRef(definition)}

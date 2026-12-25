@@ -16,10 +16,12 @@ import {
   RunStepOwner,
 } from './run-step-links';
 import { RunStepMessages } from './run-step-messages';
+import { RunStepOperations } from './run-step-operations';
 import { RunStepRecords } from './run-step-records';
 import { RunStepSignals } from './run-step-signals';
 import { RunStepTimers } from './run-step-timers';
 import type { BlockInfo, StepDetails } from './step-details';
+import type { StepOperation } from './step-operations';
 
 interface StepIndexProps {
   readonly touched: readonly StepDetails[];
@@ -70,6 +72,8 @@ export interface RunStepPanelProps {
   readonly block: BlockInfo | null;
   /** O que a execução guardou da etapa do bloco; o bloco que não é etapa, como o Evento de exceção, não tem. */
   readonly details?: StepDetails;
+  /** As operações de serviço que valem no bloco. */
+  readonly operations?: readonly StepOperation[];
   /** Etapas que a execução já tocou, na ordem do roteiro. */
   readonly touched: readonly StepDetails[];
   /** Seleciona outro bloco do mesmo nível. */
@@ -91,6 +95,7 @@ export interface RunStepPanelProps {
 export function RunStepPanel({
   block,
   details,
+  operations = [],
   touched,
   onSelectBlock,
   onOpenStep,
@@ -131,6 +136,7 @@ export function RunStepPanel({
         )}
       </p>
       <RunStepOwner owner={block.owner} onSelectBlock={onSelectBlock} />
+      <RunStepOperations operations={operations} />
       <RunStepItems items={details?.openItems ?? []} />
       <RunStepTimers dueAts={details?.timerDueAts ?? []} />
       <RunStepSignals

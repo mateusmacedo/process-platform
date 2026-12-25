@@ -127,6 +127,7 @@ export function RunSituation({
             takenExits={marks.takenExits}
             progress={marks.progress}
             details={marks.details}
+            operations={view.operations}
             printable
           />
         </MessageRegistration>

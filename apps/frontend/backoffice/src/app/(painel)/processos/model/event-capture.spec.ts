@@ -180,6 +180,8 @@ describe('rascunho com definições', () => {
         correlationKeys: [],
         correlationSubscriptions: [],
         eventDefinitions: [],
+        interfaces: [],
+        supportedInterfaceRefs: [],
       },
     });
 

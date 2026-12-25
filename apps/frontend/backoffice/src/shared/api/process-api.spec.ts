@@ -500,7 +500,49 @@ describe('createProcessApi: versões', () => {
     expect(lastSent().url).toBe(`${BASE}/processes/p-1/versions/1`);
     expect(read).toEqual({
       ok: true,
-      value: { version: VERSION, document: DRAFT.document },
+      value: { version: VERSION, document: DRAFT.document, operations: [] },
+    });
+  });
+
+  describe('operações da versão', () => {
+    const own = {
+      path: ['cobrar'],
+      nodeId: 'reservar',
+      definitionId: null,
+      interfaceRef: 'i-estoque',
+      operationRef: 'o-reservar',
+      chosen: true,
+    };
+
+    async function operationsOf(operations: unknown) {
+      const { api } = apiAnswering(() =>
+        apiResponse({
+          body: { ...VERSION, document: DRAFT.document, operations },
+        }),
+      );
+      const read = await api.readVersion({
+        workspaceId: WORKSPACE,
+        processId: 'p-1',
+        version: 1,
+      });
+      return read.ok ? read.value.operations : undefined;
+    }
+
+    it('lê a do bloco e a da definição de evento', async () => {
+      const contained = { ...own, definitionId: 'd-1', chosen: false };
+
+      expect(await operationsOf([own, contained])).toEqual([own, contained]);
+    });
+
+    it.each([
+      ['o item que não é objeto', 'o-reservar'],
+      ['o caminho que não é lista', { ...own, path: 'cobrar' }],
+      ['o caminho com id vazio', { ...own, path: [''] }],
+      ['a falta do bloco', { ...own, nodeId: '' }],
+      ['a falta da interface', { ...own, interfaceRef: undefined }],
+      ['a falta da operação', { ...own, operationRef: undefined }],
+    ])('mantém a versão legível com %s', async (_case, broken) => {
+      expect(await operationsOf([own, broken])).toEqual([]);
     });
   });
 

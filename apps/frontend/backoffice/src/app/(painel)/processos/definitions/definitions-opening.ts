@@ -1,23 +1,40 @@
 import { collaborationIds } from '../model/collaboration';
 import type { Declarations } from '../model/declarations';
 import { declaredOfType, EVENT_DEFINITION_TYPES } from '../model/event-types';
-import { isDeclarationIssue, type ProcessIssue } from '../model/issues';
+import { interfaceIds } from '../model/interfaces';
+import {
+  isDeclarationIssue,
+  isOfferedInterfacesIssue,
+  type ProcessIssue,
+} from '../model/issues';
 
 export const ITEMS_TAB = 'items';
 export const COLLABORATION_TAB = 'collaboration';
+export const INTERFACES_TAB = 'interfaces';
 
-interface TabOfItemParams {
+interface TabOfIssueParams {
   readonly declarations: Declarations;
-  /** O id da definição a que o problema se refere ou, num campo da estrutura, `<id>.<campo>`. */
-  readonly itemId: string | undefined;
+  readonly issue: ProcessIssue;
 }
 
-function tabOfItem({ declarations, itemId }: TabOfItemParams): string {
+/** NOTE: o `itemId` é o id da definição a que o problema se refere ou, num campo da estrutura, `<id>.<campo>`. */
+function tabOfIssue({ declarations, issue }: TabOfIssueParams): string {
+  if (isOfferedInterfacesIssue(issue)) {
+    return INTERFACES_TAB;
+  }
+  const { itemId } = issue;
   if (itemId === undefined) {
     return ITEMS_TAB;
   }
   if (collaborationIds(declarations.collaboration).includes(itemId)) {
     return COLLABORATION_TAB;
+  }
+  const services = [
+    ...interfaceIds(declarations),
+    ...declarations.supportedInterfaceRefs,
+  ];
+  if (services.includes(itemId)) {
+    return INTERFACES_TAB;
   }
   for (const type of EVENT_DEFINITION_TYPES) {
     const reusable = declarations.eventDefinitions.filter(
@@ -47,7 +64,7 @@ export function openingTab({
   const shown =
     issue === undefined ? issues.filter(isDeclarationIssue) : [issue];
   const tabs = new Set(
-    shown.map(({ itemId }) => tabOfItem({ declarations, itemId })),
+    shown.map((current) => tabOfIssue({ declarations, issue: current })),
   );
   const [first = ITEMS_TAB, ...others] = tabs;
   return others.length === 0 ? first : ITEMS_TAB;

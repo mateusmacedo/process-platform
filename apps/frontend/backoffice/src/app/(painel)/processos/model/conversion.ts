@@ -50,6 +50,7 @@ export const FIELDS_BY_KIND: Readonly<
   'automated-task': [
     'description',
     'key',
+    'operationRef',
     'activityType',
     'connectionId',
     'inputMappings',
@@ -66,6 +67,7 @@ export const FIELDS_BY_KIND: Readonly<
     'description',
     'key',
     'messageRef',
+    'operationRef',
     'activityType',
     'connectionId',
     'inputMappings',
@@ -76,7 +78,13 @@ export const FIELDS_BY_KIND: Readonly<
     'compensation',
     'compensationAssignee',
   ],
-  'receive-task': ['description', 'messageRef', 'outputKey', 'milestone'],
+  'receive-task': [
+    'description',
+    'messageRef',
+    'operationRef',
+    'outputKey',
+    'milestone',
+  ],
   'wait-event': [
     'description',
     'key',
@@ -164,6 +172,7 @@ export const FIELD_LABEL: Readonly<Record<BlockField, string>> = {
   channel: 'Canal',
   content: 'Conteúdo ou modelo',
   messageRef: 'Mensagem',
+  operationRef: 'Operação do serviço',
   outputKey: 'Chave dos dados recebidos',
   activityType: 'Atividade',
   connectionId: 'Conexão',

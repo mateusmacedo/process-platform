@@ -9,7 +9,11 @@ import { FIELD_LABEL } from '../model/conversion';
 import { propertiesOf } from '../model/declarations';
 import { EVENT_TYPE_SPECS, messageStructure } from '../model/event-types';
 import type { ProcessIssue } from '../model/issues';
-import { messageChange, withoutInput } from '../model/message-tasks';
+import {
+  messageChange,
+  sentByPlatform,
+  withoutInput,
+} from '../model/message-tasks';
 import type { ProcessNode } from '../process-graph';
 import { KEY_FORMAT_HELP } from './data-fields';
 import { blockIssue, itemIssue } from './expression-input';
@@ -66,7 +70,7 @@ function MessageChoice({
   function choose(messageRef: string | undefined) {
     commands.updateBlock({
       nodeId: node.id,
-      patch: messageChange({ data, messageRef, declarations }),
+      patch: messageChange({ node, messageRef, declarations }),
       typing: null,
     });
   }
@@ -95,7 +99,7 @@ function MessageChoice({
           {issue.message}
         </div>
       ) : null}
-      {value !== '' && data.activityType !== undefined ? (
+      {sentByPlatform(node) && data.activityType !== undefined ? (
         <CButton
           color="link"
           size="sm"
@@ -242,8 +246,8 @@ function ReceivedKey({ node, issues, commands }: Readonly<MessageFieldsProps>) {
 }
 
 /**
- * A mensagem de uma tarefa: a que o envio leva, no lugar da atividade, com a expressão de cada campo, ou a que a tarefa
- * de recebimento espera, com o critério que a faz chegar a ela e a chave dos dados recebidos.
+ * A mensagem de uma tarefa: a que o envio leva, com a expressão de cada campo quando é a plataforma que a publica, ou a que
+ * a tarefa de recebimento espera, com o critério que a faz chegar a ela e a chave dos dados recebidos.
  */
 export function MessageFields(props: Readonly<MessageFieldsProps>) {
   const { node } = props;
@@ -253,7 +257,7 @@ export function MessageFields(props: Readonly<MessageFieldsProps>) {
   return (
     <>
       <MessageChoice {...props} />
-      {sends && messageRef !== undefined ? <SentData {...props} /> : null}
+      {sentByPlatform(node) ? <SentData {...props} /> : null}
       {sends ? null : (
         <>
           <MessageCriterionNote

@@ -2,6 +2,7 @@ import {
   CORRELATION_DECLARATIONS,
   EVENT_DECLARATIONS,
   SAMPLE_DECLARATIONS,
+  SERVICE_DECLARATIONS,
 } from './declarations-test-kit';
 import { readDeclarations } from './draft-declarations';
 import type { Tally } from './draft-members';
@@ -178,6 +179,105 @@ describe('readDeclarations', () => {
       { id: 'k-1', correlationPropertyRefs: ['p-1'] },
     ]);
     expect(tally.count).toBe(11);
+  });
+
+  it('lê as interfaces, as operações e as interfaces que o processo oferece', () => {
+    const [stock, billing] = SERVICE_DECLARATIONS.interfaces;
+    const value = {
+      ...SERVICE_DECLARATIONS,
+      interfaces: [
+        {
+          ...stock,
+          documentation: [{ text: 'O que o depósito atende.' }],
+          operations: [
+            {
+              ...stock.operations[0],
+              documentation: [{ text: 'Separa os itens.' }],
+              extensionElements: { 'x:origem': 'erp' },
+            },
+            stock.operations[1],
+          ],
+        },
+        billing,
+        { id: 'i-rascunho', name: '', operations: [] },
+      ],
+    };
+
+    const { declarations, tally } = read(value);
+
+    expect(tally.count).toBe(0);
+    expect(declarations).toEqual(value);
+    expect(declarations?.interfaces[0].operations[1]).not.toHaveProperty(
+      'outMessageRef',
+    );
+  });
+
+  it('lê a interface sem operações e a operação sem erros, e descarta o que está fora do formato', () => {
+    const { declarations, tally } = read({
+      interfaces: [
+        'x',
+        { name: 'sem id', operations: [] },
+        { id: 'i-0' },
+        { id: 'i-1', name: 'Só o nome' },
+        {
+          id: 'i-2',
+          name: 'Estoque',
+          operations: [
+            'x',
+            { id: 'o-0', name: 'sem entrada' },
+            { id: 'o-1', inMessageRef: 'm-1' },
+            {
+              id: 'o-2',
+              name: 'Reservar',
+              inMessageRef: 'm-1',
+              outMessageRef: 7,
+              errorRefs: ['e-1', '', 3],
+            },
+          ],
+        },
+      ],
+      supportedInterfaceRefs: ['i-2', '', 5],
+    });
+
+    expect(declarations?.interfaces).toEqual([
+      { id: 'i-1', name: 'Só o nome', operations: [] },
+      {
+        id: 'i-2',
+        name: 'Estoque',
+        operations: [
+          {
+            id: 'o-2',
+            name: 'Reservar',
+            inMessageRef: 'm-1',
+            errorRefs: ['e-1'],
+          },
+        ],
+      },
+    ]);
+    expect(declarations?.supportedInterfaceRefs).toEqual(['i-2']);
+    expect(tally.count).toBe(11);
+  });
+
+  it('lê a operação só na definição de mensagem', () => {
+    const { declarations, tally } = read({
+      eventDefinitions: [
+        {
+          id: 'd-1',
+          type: 'message',
+          messageRef: 'm-1',
+          operationRef: 'o-1',
+        },
+        { id: 'd-2', type: 'signal', signalRef: 's-1', operationRef: 'o-1' },
+        { id: 'd-3', type: 'message', operationRef: 7 },
+      ],
+    });
+
+    expect(declarations?.eventDefinitions).toEqual([
+      { id: 'd-1', type: 'message', messageRef: 'm-1', operationRef: 'o-1' },
+      { id: 'd-2', type: 'signal', signalRef: 's-1' },
+      { id: 'd-3', type: 'message' },
+    ]);
+    expect(tally.count).toBe(1);
   });
 
   it('não dá definições quando o documento não as traz ou não as lê', () => {

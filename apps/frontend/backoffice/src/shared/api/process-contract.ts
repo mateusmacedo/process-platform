@@ -156,8 +156,22 @@ export interface VersionSummary {
   readonly active: boolean;
 }
 
+/** A operação de serviço que vale num bloco da versão, e se a pessoa a escolheu. */
+export interface OperationInUse {
+  /** Os ids dos subprocessos até o nível do bloco; vazio no processo principal. */
+  readonly path: readonly string[];
+  readonly nodeId: string;
+  /** A definição de evento que tem a operação; `null` quando ela é do próprio bloco. */
+  readonly definitionId: string | null;
+  readonly interfaceRef: string;
+  readonly operationRef: string;
+  /** Falso quando ninguém escolheu, e vale a operação embutida. */
+  readonly chosen: boolean;
+}
+
 /** Uma versão publicada com o grafo exato dela. */
 export interface ProcessVersionRead {
   readonly version: VersionSummary;
   readonly document: ProcessDocumentPayload;
+  readonly operations: readonly OperationInUse[];
 }

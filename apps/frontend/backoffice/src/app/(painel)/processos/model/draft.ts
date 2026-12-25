@@ -97,6 +97,7 @@ function savedDeclarations(declarations: Declarations | undefined) {
   const { messages } = declarations;
   const { correlationProperties, correlationKeys } = declarations;
   const { correlationSubscriptions } = declarations;
+  const { interfaces, supportedInterfaceRefs } = declarations;
   return {
     declarations: {
       typeLanguage: TYPE_LANGUAGE,
@@ -112,6 +113,10 @@ function savedDeclarations(declarations: Declarations | undefined) {
         : { correlationSubscriptions }),
       eventDefinitions,
       ...savedCollaboration(declarations.collaboration),
+      ...(interfaces.length === 0 ? {} : { interfaces }),
+      ...(supportedInterfaceRefs.length === 0
+        ? {}
+        : { supportedInterfaceRefs }),
     },
   };
 }

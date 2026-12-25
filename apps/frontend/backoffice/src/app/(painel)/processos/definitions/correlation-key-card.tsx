@@ -1,18 +1,13 @@
 import { CFormInput } from '@coreui/react';
 import { useId, useState } from 'react';
 
-import { CheckField } from '@/shared/ui/check-field';
-
 import { correlationName, keyUsage } from '../model/correlation';
 import {
   changeCorrelationKey,
   removeCorrelationKey,
   withKeyProperty,
 } from '../model/correlation-edits';
-import type {
-  CorrelationKey,
-  CorrelationProperty,
-} from '../model/declarations';
+import type { CorrelationKey } from '../model/declarations';
 import { declarationIssues } from '../model/issues';
 import { IssueList } from '../properties/issue-list';
 import {
@@ -21,57 +16,8 @@ import {
   inUseMessage,
 } from './definitions-types';
 import { DocumentationField } from './documentation-field';
+import { ReferenceChecks } from './reference-checks';
 import { RemoveAction } from './remove-action';
-
-interface KeyPropertiesProps {
-  readonly correlationKey: CorrelationKey;
-  readonly properties: readonly CorrelationProperty[];
-  readonly readOnly: boolean;
-  readonly onToggle: (propertyId: string, included: boolean) => void;
-}
-
-/** As propriedades do processo, com as da chave marcadas; a referência ao que não existe continua à vista. */
-function KeyProperties({
-  correlationKey,
-  properties,
-  readOnly,
-  onToggle,
-}: Readonly<KeyPropertiesProps>) {
-  const baseId = useId();
-  const chosen = new Set(correlationKey.correlationPropertyRefs);
-  const known = new Set(properties.map((property) => property.id));
-  const missing = [...chosen].filter((ref) => !known.has(ref));
-  return (
-    <fieldset className="mb-2">
-      <legend className="fs-6">Propriedades da chave</legend>
-      {properties.length === 0 ? (
-        <p className="small text-body-secondary mb-0">
-          Crie antes uma propriedade de correlação.
-        </p>
-      ) : null}
-      {properties.map((property) => (
-        <CheckField
-          key={property.id}
-          id={`${baseId}-${property.id}`}
-          label={correlationName(property)}
-          disabled={readOnly}
-          checked={chosen.has(property.id)}
-          onChange={(included) => onToggle(property.id, included)}
-        />
-      ))}
-      {missing.map((ref) => (
-        <CheckField
-          key={ref}
-          id={`${baseId}-${ref}`}
-          label="Propriedade que não existe"
-          disabled={readOnly}
-          checked
-          onChange={() => onToggle(ref, false)}
-        />
-      ))}
-    </fieldset>
-  );
-}
 
 export interface CorrelationKeyCardProps extends DefinitionsTabProps {
   readonly correlationKey: CorrelationKey;
@@ -131,9 +77,15 @@ export function CorrelationKeyCard({
           update((current) => ({ ...current, name }), 'name');
         }}
       />
-      <KeyProperties
-        correlationKey={correlationKey}
-        properties={declarations.correlationProperties}
+      <ReferenceChecks
+        legend="Propriedades da chave"
+        empty="Crie antes uma propriedade de correlação."
+        options={declarations.correlationProperties.map((property) => ({
+          id: property.id,
+          label: correlationName(property),
+        }))}
+        chosen={correlationKey.correlationPropertyRefs}
+        missingLabel="Propriedade que não existe"
         readOnly={readOnly}
         onToggle={(propertyId, included) =>
           update((current) =>

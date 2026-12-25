@@ -22,10 +22,12 @@ import { DECLARATION_TEXTS } from './declaration-texts';
 import { DeclarationsTab } from './declarations-tab';
 import {
   COLLABORATION_TAB,
+  INTERFACES_TAB,
   ITEMS_TAB,
   openingTab,
 } from './definitions-opening';
 import type { DefinitionsTabProps } from './definitions-types';
+import { InterfacesTab } from './interfaces-tab';
 import { ItemsTab } from './items-tab';
 
 const CORRELATION_TAB = 'correlation';
@@ -50,6 +52,7 @@ export interface DefinitionsDialogProps extends DefinitionsTabProps {
  * As definições do processo principal: itens de dados, mensagens, sinais, erros, escalações e definições de evento
  * reutilizáveis. Cada mudança vai direto para o rascunho aberto no editor e entra no desfazer dele.
  * A aba Correlação traz as propriedades e as chaves que dizem a qual execução cada mensagem vai.
+ * A aba Serviços traz as interfaces com as operações que os blocos escolhem.
  */
 export function DefinitionsDialog({
   onClose,
@@ -93,6 +96,7 @@ export function DefinitionsDialog({
               </CTab>
             ))}
             <CTab itemKey={CORRELATION_TAB}>Correlação</CTab>
+            <CTab itemKey={INTERFACES_TAB}>Serviços</CTab>
             <CTab itemKey={COLLABORATION_TAB}>Colaboração</CTab>
           </CTabList>
           <CTabContent>
@@ -108,6 +112,9 @@ export function DefinitionsDialog({
             ))}
             <CTabPanel className="pt-3" itemKey={CORRELATION_TAB}>
               {tab === CORRELATION_TAB ? <CorrelationTab {...props} /> : null}
+            </CTabPanel>
+            <CTabPanel className="pt-3" itemKey={INTERFACES_TAB}>
+              {tab === INTERFACES_TAB ? <InterfacesTab {...props} /> : null}
             </CTabPanel>
             <CTabPanel className="pt-3" itemKey={COLLABORATION_TAB}>
               {tab === COLLABORATION_TAB ? (

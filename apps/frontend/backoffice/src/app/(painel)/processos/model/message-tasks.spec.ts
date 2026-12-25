@@ -1,13 +1,19 @@
 import type { BlockData } from './blocks';
 import { EVENT_DECLARATIONS } from './declarations-test-kit';
-import { messageChange, sendsMessage, withoutInput } from './message-tasks';
+import {
+  messageChange,
+  sendsMessage,
+  sentByPlatform,
+  withoutInput,
+} from './message-tasks';
+import { messageOperation } from './operation-refs';
 
 const REASON = { id: 'i-1', key: 'motivo', expression: '"falta"' };
 const OLD = { id: 'i-2', key: 'antigo', expression: '1' };
 
 const change = (data: Partial<BlockData>, messageRef?: string) =>
   messageChange({
-    data: { label: 'Enviar', ...data },
+    node: { type: 'send-message', data: { label: 'Enviar', ...data } },
     messageRef,
     declarations: EVENT_DECLARATIONS,
   });
@@ -24,7 +30,58 @@ describe('sendsMessage', () => {
   });
 });
 
+describe('sentByPlatform', () => {
+  it.each<[string, Partial<BlockData>, boolean]>([
+    ['sem operação', { messageRef: 'm-pedido' }, true],
+    [
+      'com a da plataforma',
+      { messageRef: 'm-pedido', operationRef: messageOperation('m-pedido') },
+      true,
+    ],
+    ['com a declarada', { messageRef: 'm-pedido', operationRef: 'o-1' }, false],
+    [
+      'com a do catálogo',
+      { messageRef: 'm-pedido', operationRef: 'email.send.v1' },
+      false,
+    ],
+    ['sem mensagem', { operationRef: messageOperation('m-pedido') }, false],
+  ])('%s, dá %s', (_name, data, expected) => {
+    const node = { type: 'send-message', data: { label: 'A', ...data } };
+
+    expect(sentByPlatform(node)).toBe(expected);
+  });
+});
+
 describe('messageChange', () => {
+  it('com a operação declarada, só a mensagem muda: a atividade segue chamando o serviço', () => {
+    expect(
+      change(
+        {
+          operationRef: 'o-1',
+          activityType: 'email.send.v1',
+          inputMappings: [OLD],
+        },
+        'm-pedido',
+      ),
+    ).toEqual({ messageRef: 'm-pedido' });
+  });
+
+  it('a operação da plataforma acompanha a mensagem, e a do catálogo sai com a atividade', () => {
+    expect(
+      change({ operationRef: messageOperation('m-antiga') }, 'm-pedido')
+        .operationRef,
+    ).toBe(messageOperation('m-pedido'));
+    expect(
+      change({ operationRef: messageOperation('m-antiga') }).operationRef,
+    ).toBeUndefined();
+    expect(
+      change(
+        { operationRef: 'email.send.v1', activityType: 'email.send.v1' },
+        'm-pedido',
+      ),
+    ).toMatchObject({ operationRef: undefined, activityType: undefined });
+  });
+
   it('troca a atividade pela mensagem e fica só com as expressões que servem a ela', () => {
     expect(
       change(
