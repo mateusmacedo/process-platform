@@ -25,6 +25,13 @@ describe('routeTitles', () => {
     ]);
   });
 
+  it('põe os parceiros em um passo próprio da trilha', () => {
+    expect(breadcrumbs('/administracao/parceiros', routeTitles)).toEqual([
+      { label: 'Início', href: '/' },
+      { label: 'Parceiros', href: '/administracao/parceiros' },
+    ]);
+  });
+
   it('põe as pessoas em um passo próprio da trilha', () => {
     expect(breadcrumbs('/administracao/pessoas', routeTitles)).toEqual([
       { label: 'Início', href: '/' },
