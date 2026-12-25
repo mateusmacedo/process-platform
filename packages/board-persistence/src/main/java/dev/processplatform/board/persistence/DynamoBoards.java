@@ -11,10 +11,14 @@ import dev.processplatform.board.core.domain.model.Change;
 import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.Revision;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteDispute;
 import dev.processplatform.board.core.domain.port.out.Boards;
+import dev.processplatform.board.core.domain.port.out.WriteDisputes;
 import dev.processplatform.outbox.TransactionActions;
+import dev.processplatform.outbox.WriteDisputeLines;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbAsyncTable;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.enhanced.dynamodb.Key;
@@ -54,14 +58,28 @@ public class DynamoBoards implements Boards {
   private final DynamoDbAsyncTable<BoardItem> boards;
   private final DynamoDbAsyncTable<ItemKey> keys;
   private final CommandRecords records;
+  private final WriteDisputes disputes;
 
+  @Inject
   public DynamoBoards(DynamoDbEnhancedAsyncClient client, TableName tableName,
       CommandRecords records) {
+    this(client, tableName, records,
+        new LoggedWriteDisputes(WriteDisputeLines.ofThisApplication()));
+  }
+
+  DynamoBoards(DynamoDbEnhancedAsyncClient client, TableName tableName,
+      CommandRecords records, WriteDisputes disputes) {
     this.table = tableName.value();
     this.boards = client.table(tableName.value(), BOARD_SCHEMA);
     this.keys = client.table(tableName.value(),
         TableSchema.fromBean(ItemKey.class));
     this.records = records;
+    this.disputes = disputes;
+  }
+
+  @Override
+  public void disputeEnded(WriteDispute dispute) {
+    disputes.disputeEnded(dispute);
   }
 
   @Override
