@@ -143,3 +143,92 @@ export async function isInsideCanvas(
     box.y + box.height <= area.y + area.height
   );
 }
+
+/** A ponta de uma conexão: a que sai da origem ou a que chega ao destino. */
+export type FlowEnd = 'source' | 'target';
+
+export interface EndOfEdgeParams {
+  readonly edge: Locator;
+  readonly end: FlowEnd;
+}
+
+/** Onde a linha da conexão começa ou termina, em coordenadas do canvas, lido do próprio traçado. */
+export async function endOfEdge({
+  edge,
+  end,
+}: EndOfEdgeParams): Promise<FlowPoint> {
+  return edge
+    .locator('path')
+    .first()
+    .evaluate((path: SvgPathLike, wanted: FlowEnd) => {
+      const distance = wanted === 'source' ? 0 : path.getTotalLength();
+      const { x, y } = path.getPointAtLength(distance);
+      return { x, y };
+    }, end);
+}
+
+/** Um lugar da borda de um bloco: o lado e a posição nele, de 0 a 1, como o editor grava. */
+export interface BorderPlace {
+  readonly side: 'top' | 'right' | 'bottom' | 'left';
+  readonly at: number;
+}
+
+interface PlaceInBoxParams {
+  readonly origin: FlowPoint;
+  readonly width: number;
+  readonly height: number;
+  readonly place: BorderPlace;
+}
+
+// NOTE: vale para o trecho reto da borda; perto do canto, o bloco é arredondado.
+function placeInBox(params: PlaceInBoxParams): FlowPoint {
+  const { origin, width, height, place } = params;
+  const { side, at } = place;
+  if (side === 'top' || side === 'bottom') {
+    return {
+      x: origin.x + width * at,
+      y: side === 'top' ? origin.y : origin.y + height,
+    };
+  }
+  return {
+    x: side === 'left' ? origin.x : origin.x + width,
+    y: origin.y + height * at,
+  };
+}
+
+export interface BorderPointParams {
+  readonly node: Locator;
+  readonly place: BorderPlace;
+}
+
+/** O que o teste usa do elemento de um bloco: o tamanho sem o zoom, que é o do canvas. */
+interface SizedElement {
+  readonly offsetWidth: number;
+  readonly offsetHeight: number;
+}
+
+/** O lugar da borda do bloco em coordenadas do canvas. */
+export async function borderOnCanvas({
+  node,
+  place,
+}: BorderPointParams): Promise<FlowPoint> {
+  const origin = await flowPosition(node);
+  const size = await node.evaluate((element: SizedElement) => ({
+    width: element.offsetWidth,
+    height: element.offsetHeight,
+  }));
+  return placeInBox({ origin, ...size, place });
+}
+
+/** O lugar da borda do bloco em pixels da página, para o mouse. */
+export async function borderOnScreen({
+  node,
+  place,
+}: BorderPointParams): Promise<FlowPoint> {
+  const box = await node.boundingBox();
+  if (box === null) {
+    throw new Error('O bloco não está na tela.');
+  }
+  const { x, y, width, height } = box;
+  return placeInBox({ origin: { x, y }, width, height, place });
+}
