@@ -1513,6 +1513,22 @@ A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões:
 - **Definição** (23:00): "interagir sicronizar com a jarvis imediatamente friday".
 - **Estado conferido na retomada (22:58 a 23:00)**: a mesma conversa continuou; `gh` logado na conta `mateusmacedo`; nenhum agente e nenhuma tarefa em segundo plano da friday; `origin/main` em `292dd0fd2`; o PR #229 da jarvis em rascunho.
 
+#### Friday (25/12 09:15): nenhuma issue nova; o que for descoberto é feito na hora; só o que está aberto
+
+- **Alerta do mantenedor** (09:11): "estou vendo a quantidade de issues aumentar e não diminuir com as entregas justificativa imediata, já alertei sobre isso antes".
+- **Números conferidos no GitHub às 09:12** (`gh issue list` da milestone 13): 86 issues, 71 abertas e 15 fechadas. Às 19:00 de 24/12 eram 67 abertas; de lá até 25/12 02:10 foram criadas 11 e fechadas 7. Das 71 abertas: a issue da entrega (#151), as 20 partes (#156 a #175), 44 fatias das partes 1 a 5 (#179 a #223, criadas em lote em 24/12 entre 12:53 e 14:19) e 6 desta sessão (#238, #239 e #241, prontas no PR #243, que está vermelho desde 02:04; #242 e #244, abertas antes da hora, com o pacote anterior ainda sem merge; e #245, o defeito da esteira).
+- **Definição** (09:14): "PROIBIDO ABRIR NOVAS ISSUES TUDO NOVO QUE DESCOBRIR DEVE SER FEITO IMEDIATAMENTE, ATER-SE SOMENTE AO QUE ESTA ABERTO".
+- **O que muda**: nenhuma issue nova nasce até a entrega terminar, nem de fatia, nem de defeito, nem de achado. O que for descoberto pelo caminho é corrigido na hora, na branch e no PR do trabalho aberto, com o registro aqui; a lista de achados "para o fim da entrega, ou issue" deixa de existir, e cada item dela passa a ser feito no pacote em andamento. O trabalho é o das issues abertas: as três do PR #243, a #245 (que entra no mesmo PR), a #242, a #244 e as das partes. A proposta de uma issue única para os erros de tipo dos specs do painel (entrada de 00:36) cai: os erros são corrigidos agora.
+- **Gravado em**: `.agents/rules/scope-confirmation.md`, seção "Nenhuma issue nova durante a entrega" (rule `instruction-scope`), e na nota de continuidade. Repassado à jarvis na mesma hora.
+
+#### Friday (25/12 09:22): sincronia imediata com a jarvis e pelo menos cinco issues por PR
+
+- **Definição** (09:16): "SICRONIZAR IMEDIATAMENTE COM JARVIS". Feita de 09:16 a 09:21, por mensagem, ponto a ponto; o resultado está na entrada de 25/12 09:22 das escolhas desta sessão ("sincronia com a jarvis").
+- **Definição** (09:17): "CADA PR DEVE FECHAR PELO MENOS 5 ISSUES DE CADA VEZ, ESTEIRA EXTREMAMENTE ONEROSA PARA SER FEITO DE FORMA DIFERENTE".
+- **O que muda**: nenhum PR vai à esteira com menos de cinco issues. O PR #243 tinha três (#238, #239 e #241) e quatro com a #245; ele não recebe envio novo até ter pelo menos cinco, porque cada envio à branch de um PR aberto dispara a esteira inteira. O pacote passa a ser o das seis issues abertas desta sessão (entrada das escolhas, mesma hora).
+- **Gravado em**: `.agents/rules/local-ci-first.md`, seção "Código primeiro, verificação uma vez no fim" (rule `instruction-scope`), e na nota de continuidade. Repassado à jarvis.
+- **Em aberto, para o mantenedor**: depois dessas seis, as issues abertas desta sessão são só as das partes inteiras (#161, #163, #164, #165 e #169 a #175), e as fatias delas não têm issue nem podem ganhar (definição de 09:14). Como contar as cinco nesse caso é pergunta feita a ele; até a resposta, nada depende dela, porque o #243 vem antes.
+
 ### Escolhidas pela sessão friday
 
 #### Friday (24/12 14:57): divisão do trabalho entre as duas sessões
@@ -2566,3 +2582,66 @@ Origem: arquivo final e resumo do agente `conferencia-18-lote-3`, terminado às 
 - **Correção**. Opções: A, dar ao componente um valor padrão quando não há contexto, só para o teste antigo passar; B, acertar a preparação do teste (o `ReactFlowProvider`, o ponteiro e os blocos do kit `drawnBlock`), sem tocar nas asserções; C, apagar os dois testes, porque `connection-line.spec.tsx` já cobre o mesmo comportamento. Escolhida: B. A A poria em produção um caminho que não existe no painel; a C apaga teste que falha, o que a regra proíbe. O teste estava errado sobre o ambiente do componente, e não sobre o comportamento: as asserções ficaram como eram. Conferido na máquina: os specs do editor e da linha, 54 testes, passando.
 - **Lição para a validação da sessão**: quando um componente muda o que precisa em volta dele, procurar todos os specs que o desenham (`grep` pelo nome do componente), além dos que o retorno do agente lista.
 - **Envio**: um push só, com a correção e os registros que estavam sem commit (o PR #243 no relatório, o lote 3 da conferência da 18 e o pedido da fatia 19.3).
+
+#### Friday (25/12 01:58): lote 4 e fecho da conferência da parte 18, o critério da parte e a abertura do desenho
+
+Origem: arquivo final e resumo do agente `conferencia-18-lote-4`, terminado às 01:56 (`plans/backend/13-levantamento/retornos/friday-conferencia-18-lote-4.md`); li o resultado, a contagem, o que mudou, a tabela dos 11 parciais e dos 2 atendidos da lista e a seção do critério. Agente encerrado.
+
+- **Lote 4** (de `06:06-134` a `03:03-028`, com as 22 linhas de decisão, que repetem ids): 81 requisitos distintos; 75 ausentes, 5 parciais e 1 atendido, contra 68, 11 e 2 da lista; 281 citações conferidas, nenhuma divergente. Os quatro lotes somam 381 requisitos, sem buraco nem repetição (conferido por script), e 1.236 citações de código.
+- **Nenhuma mudança vem do código**: os sete requisitos que mudam no lote são correção de critério. O achado maior: o 03:03-028, que a lista dava como atendido, não está: um processo gravado com uma tarefa de coreografia é aceito (o nó é lido como Etapa e o tipo fica no documento), e há teste dessa leitura.
+- **Critério da parte**. Opções: A, o critério recomendado pelo lote 4, que é a leitura dos lotes 1 a 3 com uma regra a mais: a metade do processo conta como parcial só quando a linha da especificação põe o elemento no processo ou em todos os diagramas; o que só fala da coreografia é ausente; proibição só é atendida com a recusa e um teste; permissão que não cobra nada é atendida sem teste. B, a leitura larga: basta a metade que o processo tem, e proibição sobre o que não existe vale como atendida, o que passaria dezenas de requisitos a parciais e 22 proibições a atendidas sem teste. Escolhida: A, porque a B conta como pronto o que ninguém provou, e o que falta construir é o mesmo nas duas. Com ela a parte fica com 372 ausentes, 8 parciais e 1 atendido (a lista dizia 368, 11 e 2); dois requisitos do lote 3 (06:06-109 e 06:06-132) passam a parciais, e a mudança entra no anexo do desenho.
+- **Pontos de decisão**: dos 8 do lote, 4 têm resposta no texto ou nas figuras, 1 em parte e 3 ficam para o mantenedor, com recomendação (06:06-141, 06:06-154 e 06:06-188); há mais 11 que a lista não marca, o maior deles a coreografia que não se pode impor (a Figura 11.48 da norma é uma).
+- **Dependência**: 32 requisitos do lote usam um gateway que o processo não tem, ou tem em parte, da parte 7, ainda sem desenho; o plano dizia que a 18 depende só da 16.
+- **Desenho da parte 18**: dados da parte atualizados (`tmp/friday-13/parte-18.json`, com a soma dos quatro lotes e o critério) e pedido gerado em `plans/backend/13-levantamento/pedidos/friday-parte-18-desenho.txt`; agente `desenho-18` aberto às 25/12 01:58, com os desenhos das partes 16 e 17 como base e como modelo de formato. É a maior parte da friday em requisitos (381): o agente grava aos poucos.
+
+#### Friday (25/12 09:22): queda da sessão às 02:10, retomada às 09:10 e conferência da parte 20
+
+- **O que aconteceu**: às 02:10 a conta atingiu o limite semanal e a sessão parou sem aviso; os agentes `desenho-18` e `fatia-6-2` falharam com esse erro. Às 09:10 o mantenedor avisou a troca de conta ("troca de conta realizada").
+- **Estado conferido na retomada**: a mesma conversa continuou; `gh` na conta `mateusmacedo`; a branch igual à remota (`3bf51336`); `origin/main` em `aa2a0f067`; o PR #243 em rascunho, com 11 checks verdes e 2 vermelhos; três agentes desta sessão parados (`conferencia-20`, `desenho-18` e `fatia-6-2`); a jarvis de volta às 09:10, com um agente (`f4-painel`).
+- **Retomada dos agentes**: `fatia-6-2` e `desenho-18` foram acordados por mensagem às 09:11, cada um com a tarefa de antes. O `conferencia-20` já tinha terminado: o resultado foi lido, o resumo copiado para `plans/backend/13-levantamento/retornos/friday-conferencia-20.md`, e o agente encerrado às 09:11.
+- **Conferência da parte 20** (#175, 82 requisitos): 19 atendidos (3 com teste e 16 sem), 35 parciais e 28 ausentes; 230 citações conferidas, nenhuma divergente. Os pontos que mudam o tamanho da parte e pedem a resposta do mantenedor antes do desenho: P20-A (nenhuma lista cobre os capítulos 12, 14 e 15 da norma), P20-B (importar e exportar pela Tabela 2.5), P20-D e P20-K (a norma obriga WSDL 2.0, e o ADR 0057 escolheu 1.1).
+- **Fonte**: `tmp/friday-13/conferencia-20/FINAL.txt` e o resumo copiado; `ListAgents` e `gh pr checks 243` às 09:10.
+
+#### Friday (25/12 09:22): segunda rodada da esteira do PR #243: dois achados do Sonar corrigidos na causa
+
+- **Questão**: a rodada do commit `3bf51336` terminou com `Análise` vermelha (quality gate `OK`, mas dois achados abertos) e `E2E` vermelho (dois testes da fatia 6.2, com 451 passando; o diagnóstico e a correção estão com o agente `fatia-6-2`).
+- **Achado 1** (`java:S1135`, `PartnerIfMatch.java:7`): o Sonar lê como marcador de pendência a palavra "todo" do Javadoc em português. **Opções**: (a) reescrever a frase sem a palavra; (b) levar a leitura da revisão do parceiro para `IfMatch`, onde já está a leitura de número das outras revisões, e apagar a classe. **Escolhida**: (b), com `IfMatch.partner(header)`. **Por quê**: a classe só repetia `IfMatch.number` com outra mensagem; some a duplicação junto com o achado, e a mensagem de recusa é a mesma.
+- **Achado 2** (`java:S1192`, `ProcessTable.java:74`): o literal `"NAME#"` aparecia três vezes. **Escolhida**: a constante `NAME_PREFIX`, como as outras chaves da tabela. Sem alternativa que não fosse suprimir, o que a rule `ci-quality` proíbe.
+- **Validação na máquina** (09:12, pela trava): Spotless restrito aos três arquivos; `:process:test` com os testes de parceiro, de conexão, da matriz de permissões, do OpenAPI e da paridade das rotas: `BUILD SUCCESSFUL` (`PartnersResourceTest` 15, `DynamoPartnersTest` 14 e `ConnectionsResourceTest` 24, sem falha). Nenhuma rota e nenhuma resposta mudam.
+- **Fonte**: `search_sonar_issues_in_projects` do PR 243 (25/12, 02:05); a saída do Gradle em `/tmp/claude-1000/s/330572922916/scratchpad/teste-sonar.txt`.
+
+#### Friday (25/12 09:22): a #245 (check `E2E` verde sem rodar os testes) é corrigida no próprio PR #243
+
+- **Questão**: na primeira rodada do #243, o `nx show projects --affected` estourou o tempo do `@nx/gradle`, o `jq` devolveu vazio, a comparação `[ "" -gt 0 ]` falhou e o passo caiu no "nenhum projeto afetado": o check ficou verde sem rodar nenhum teste. A issue #245 foi aberta às 02:07; pela definição das 09:14, o defeito é corrigido agora, no trabalho aberto.
+- **Opções**: (a) `set -o pipefail` em cada passo que conta projetos; (b) `defaults.run.shell: bash` no workflow, que liga o `pipefail` em todos os passos e muda o comportamento dos que não têm relação com isso; (c) um script único, `tools/ci/count-projects.sh`, que falha quando o `nx` falha ou quando a contagem não é um número, usado nos três passos que contam (`ci.yml`, job `e2e`; `release.yml`, "Contar projetos publicáveis" e "Construir imagens").
+- **Escolhida**: (c). **Por quê**: um lugar só, com o motivo escrito uma vez; cobre também a contagem vazia com o `nx` saindo com zero; não muda o shell dos outros passos; e dá para provar na máquina.
+- **Prova na máquina**: com um `pnpm` falso no `PATH`, quatro casos: três projetos (imprime `3`, saída 0); saída vazia (erro `::error::o Nx não devolveu a lista de projetos`, saída 1); `nx` falhando (saída 1); lista vazia (imprime `0`, saída 0). `bash tools/lint-actions.sh` e `shellcheck` passam. Na esteira, a prova é o check `E2E` rodar os testes na próxima rodada.
+- **O que o PR passa a fechar**: `Closes #245`, junto das outras.
+
+#### Friday (25/12 09:22): o PR #243 passa a levar as seis issues abertas da sessão, e não recebe envio até lá
+
+- **Questão**: a definição das 09:17 pede pelo menos cinco issues por PR. O #243 fecha quatro (#238, #239, #241 e #245).
+- **Opções**: (a) acrescentar só a #244 (fatia 19.3, painel): chega a cinco, mas deixa a #242 sozinha, e o PR seguinte teria de fechar cinco issues de partes inteiras; (b) acrescentar a #244 e a #242 (fatia 16.2: serviço, painel e e2e): seis issues, todas as de fatia que esta sessão tem abertas; (c) fechar #242 e #244 sem código: não é entrega.
+- **Escolhida**: (b). **Por quê**: os dois pedidos (gravados em 25/12, 01:03 e 01:41) já mandam trabalhar nesta worktree, sobre as fatias 16.1, 19.1 e 6.2, e já preveem a frente da jarvis nos mesmos arquivos da base (cada frente em arquivo próprio e o mínimo nos da base); nada neles pede a `main`.
+- **O que muda no que estava decidido**: a branch `feat/GH-242-process-collaboration-model` não nasce; a 16.2 e a 19.3 entram na branch do #243. A ordem com a jarvis segue: o #243 primeiro, e ela refaz a base da F4 sobre ele, agora com a 16.2 e a 19.3 dentro.
+- **Envios**: nenhum envio à branch do PR até as seis estarem prontas e conferidas na máquina. Os commits ficam locais, por camada.
+- **Agentes**: `fatia-16-2-servico` (serviço) abre na primeira vaga; `fatia-19-3` (painel) abre quando o `fatia-6-2` devolver a correção dos dois e2e, porque os dois escrevem em `edges/anchor-point.ts`, `edges/anchored-ends.ts`, `nodes/border-zones.tsx` e `support/flow-geometry.ts`; o agente do painel e do e2e da 16.2 abre depois do retorno do serviço.
+
+#### Friday (25/12 09:22): agente `desenho-18` parado antes da hora e retomado dois minutos depois
+
+- **O que aconteceu**: às 09:20 esta sessão parou o `desenho-18` para abrir vaga a um agente de código, sem olhar antes os arquivos de trabalho dele. Ele tinha acabado de gravar `tmp/friday-13/18-coreografia.md` (699 linhas, seções 1 a 3) e `decisoes-18.md`, às 09:19, e estava montando as fatias.
+- **Opções**: (a) deixá-lo parado e relançar mais tarde, com o risco de perder o contexto dele numa queda da sessão; (b) retomá-lo na hora, pelo histórico dele, e abrir o agente de código na vaga seguinte.
+- **Escolhida**: (b), às 09:22 (retomado com as 341 mensagens anteriores). **Por quê**: o desenho estava a minutos do fim, e o agente de código espera pouco.
+- **Para não repetir**: antes de parar um agente, olhar a hora e o tamanho dos arquivos de trabalho dele.
+- **Acréscimo ao pedido dele** (mensagem das 09:22): o desenho não manda abrir issue para fatia nem para achado, e agrupa as fatias em pacotes de entrega.
+
+#### Friday (25/12 09:22): sincronia com a jarvis depois das definições das 09:14 e das 09:17
+
+- **Combinado por mensagem, de 09:15 a 09:21** (as mensagens se cruzaram duas vezes; vale a última de cada ponto):
+  - a definição das 09:14 chegou às duas sessões com o mesmo texto. A issue #246, que a jarvis abriu às 09:13 para um defeito dos nomes de evento dos webhooks, foi apagada por ela, e o defeito é corrigido na #182;
+  - o texto da definição na rule `scope-confirmation` fica só nesta branch; a jarvis o recebe ao refazer a base;
+  - os 28 erros de tipo dos specs do painel ficam todos com a jarvis, no PR da F4, que também liga os testes na conferência de tipos do painel. A issue única proposta para eles (entrada de 00:36) não é aberta. Conferido: nenhum dos 21 specs está no diff do #243;
+  - `.github/` é desta sessão; a jarvis não mexe nos workflows;
+  - as lacunas da base de observabilidade (20 itens do guia) não viram issue. A jarvis pergunta ao mantenedor quais entram; até a resposta, nenhuma das duas abre trabalho de lacuna, salvo a que a própria fatia atravessa. A divisão, se entrarem: `process`, `task`, `access` e `board` com esta sessão; `run`, `run-worker`, `integration`, a pilha local, o `run_routes.go`, o navegador e o `packages/outbox` com a jarvis.
+- **Agentes na máquina às 09:22**: três (`f4-painel`, da jarvis; `fatia-6-2` e `desenho-18`, desta sessão).
+- **Fonte**: as mensagens trocadas com a jarvis de 09:15 a 09:21.
