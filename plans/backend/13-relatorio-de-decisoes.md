@@ -2254,6 +2254,13 @@ O desenho veio de `retorno-lacunas-pilha-go.md`, com as quatro recomendações a
 - **Origem das integrações fora das entradas do build.** Achado de passagem: `NEXT_PUBLIC_INTEGRATION_EVENTS_ORIGIN` entra no bundle do painel e não estava nas entradas do `build` no `nx.json`; quem a mudasse receberia do cache o build com a origem antiga. Opções: relatar; corrigir agora. Escolhida: corrigir agora, pela definição de fazer na hora o que se descobre, na mesma linha das outras variáveis.
 - **Marcador do pedido do pacote D.** O núcleo dos inícios (#198 a #201, #162 e #167) vai num agente só, depois do núcleo dos intermediários e dos fins. Opções: abrir os dois em paralelo; um depois do outro. Escolhida: um depois do outro, porque os dois mexem em `RunCompiler`, `RunSettle` e na validação dos eventos.
 
+### Requisitos da fatia F7 fechados com a tela (25/12/2026, 20:30)
+
+- **Interfaces do elemento chamável.** O processo já refere as interfaces que oferece, mas a tarefa global, o outro elemento chamável, não existe no modelo e saiu do escopo reduzido. Opções: dar 03:03-140, 08:08-072 e 08:08-077 por atendidos, porque o processo os cumpre; deixá-los parciais, com o que falta escrito. Escolhida: parciais, com o destino na milestone "BPMN: próximas etapas". Por quê: o requisito fala de todo elemento chamável, e a lista não troca um item por uma versão menor sem dizer. O 04:04-122, que fala só do processo, está atendido.
+- **Forma em XML e `implementationRef`.** Opções: esperar a #186 e a parte 20 para mexer nas linhas; escrever já o que foi feito e o que falta. Escolhida: escrever já. 03:03-152 e 03:03-153 dizem os dois destinos, e o 03:03-122 espera só o XML.
+- **Os dois requisitos que a F1 deixou para a operação** (02:02-135 e 02:02-137): fechados. A operação é executada pela atividade do bloco, e a falha definitiva dela já gera o erro com o código que a operação declara. Fonte: `InterpreterOperationsTest` e o caso 02:02-137 da suíte de conformidade.
+- **Resultado:** dos 28 requisitos da F7, 22 atendidos e 6 parciais. A lista da parte 1 fica com 11 ausentes, 49 parciais e 139 atendidos.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
