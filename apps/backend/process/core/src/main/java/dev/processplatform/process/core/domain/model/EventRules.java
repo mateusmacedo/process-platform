@@ -45,6 +45,7 @@ final class EventRules {
     issues.addAll(positionIssues(node, definitions));
     if (node.kind() == NodeKind.EXCEPTION) {
       issues.addAll(boundaryIssues(node, definitions));
+      issues.addAll(BoundaryRules.of(level, node, definitions));
     }
     if (throwsEvents(node)) {
       issues.addAll(throwIssues(node, declarations, definitions));
@@ -73,6 +74,7 @@ final class EventRules {
       case EventDefinition.EscalationDefinition escalation -> "escalação";
       case EventDefinition.SignalDefinition signal -> "sinal";
       case EventDefinition.MessageDefinition message -> "mensagem";
+      case EventDefinition.TimerDefinition timer -> "tempo";
     };
   }
 
@@ -82,6 +84,7 @@ final class EventRules {
       case EventDefinition.EscalationDefinition escalation -> "uma escalação";
       case EventDefinition.SignalDefinition signal -> "um sinal";
       case EventDefinition.MessageDefinition message -> "uma mensagem";
+      case EventDefinition.TimerDefinition timer -> "um evento";
     };
   }
 
@@ -91,6 +94,7 @@ final class EventRules {
       case EventDefinition.EscalationDefinition escalation -> "a escalação";
       case EventDefinition.SignalDefinition signal -> "o sinal";
       case EventDefinition.MessageDefinition message -> "a mensagem";
+      case EventDefinition.TimerDefinition timer -> "o tempo";
     };
   }
 
@@ -100,6 +104,7 @@ final class EventRules {
       case EventDefinition.EscalationDefinition escalation -> "da escalação";
       case EventDefinition.SignalDefinition signal -> "do sinal";
       case EventDefinition.MessageDefinition message -> "da mensagem";
+      case EventDefinition.TimerDefinition timer -> "do tempo";
     };
   }
 
@@ -195,18 +200,25 @@ final class EventRules {
     }
     List<ValidationIssue> issues = new ArrayList<>();
     for (EventDefinition definition : definitions) {
-      switch (definition) {
-        case EventDefinition.ErrorDefinition error ->
-          issues.addAll(thrownErrorIssues(node, declarations, error));
-        case EventDefinition.EscalationDefinition escalation -> issues
-            .addAll(thrownEscalationIssues(node, declarations, escalation));
-        case EventDefinition.SignalDefinition signal ->
-          issues.addAll(thrownSignalIssues(node, signal));
-        case EventDefinition.MessageDefinition message ->
-          issues.addAll(MessageRules.sentIssues(node, message));
-      }
+      issues.addAll(thrownIssues(node, declarations, definition));
     }
     return issues;
+  }
+
+  /** O tempo não é lançado: a posição dele já foi recusada. */
+  private static List<ValidationIssue> thrownIssues(Node node,
+      Declarations declarations, EventDefinition definition) {
+    return switch (definition) {
+      case EventDefinition.ErrorDefinition error ->
+        thrownErrorIssues(node, declarations, error);
+      case EventDefinition.EscalationDefinition escalation ->
+        thrownEscalationIssues(node, declarations, escalation);
+      case EventDefinition.SignalDefinition signal ->
+        thrownSignalIssues(node, signal);
+      case EventDefinition.MessageDefinition message ->
+        MessageRules.sentIssues(node, message);
+      case EventDefinition.TimerDefinition timer -> List.of();
+    };
   }
 
   private static List<ValidationIssue> thrownErrorIssues(Node node,
@@ -395,7 +407,7 @@ final class EventRules {
 
   private static String thrown(EventDefinition definition) {
     return switch (definition.type()) {
-      case ERROR, SIGNAL -> "lançado";
+      case ERROR, SIGNAL, TIMER -> "lançado";
       case ESCALATION, MESSAGE -> "lançada";
     };
   }

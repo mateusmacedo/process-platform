@@ -24,6 +24,8 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.BoundaryGraphs;
+import dev.processplatform.process.graph.domain.model.ErrorGraphs;
 import dev.processplatform.process.graph.domain.model.EscalationGraphs;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Graph;
@@ -262,6 +264,32 @@ class SimulationTest {
     assertEquals(RunStepStates.State.ACTIVE, result.states().get("k"));
     assertEquals(List.of("k", "tx", "ty"),
         result.open().stream().map(RunOpenStep::step).toList());
+  }
+
+  /** O aviso vence e a atividade segue; o prazo a encerra, uma vez só. */
+  @Test
+  void theClockOfABoundaryFiresAsTheExecutionFires() {
+    Node reminder = EscalationGraphs
+        .nonInterrupting(BoundaryGraphs.after("aviso", "t", "PT1H"));
+    Graph drawing = ErrorGraphs.guarded(task("t"), reminder,
+        BoundaryGraphs.after("prazo", "t", "PT2H"));
+
+    RunOpenStep armed = run(drawing, Map.of(), List.of()).open().get(0);
+    SimulationResult reminded = run(drawing, Map.of(),
+        List.of(BoundaryGraphs.due("t", "aviso")));
+    SimulationResult closed = run(drawing, Map.of(),
+        List.of(BoundaryGraphs.due("t", "aviso"),
+            BoundaryGraphs.due("t", "prazo"),
+            BoundaryGraphs.due("t", "prazo")));
+
+    assertEquals(List.of("aviso", "prazo"), armed.boundaryTimers().stream()
+        .map(RunOpenStep.BoundaryTimer::exception).toList());
+    assertEquals(List.of("t", "r-aviso"),
+        reminded.open().stream().map(RunOpenStep::step).toList());
+    assertEquals(List.of("r-aviso", "r-prazo"),
+        closed.open().stream().map(RunOpenStep::step).toList());
+    assertEquals(2, closed.applied());
+    assertEquals("not-actionable", closed.issues().get(0).code());
   }
 
   @Test

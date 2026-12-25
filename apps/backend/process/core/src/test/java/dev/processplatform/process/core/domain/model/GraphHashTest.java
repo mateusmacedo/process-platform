@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.Assignee;
+import dev.processplatform.process.graph.domain.model.BoundaryGraphs;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.Collaboration;
@@ -35,6 +36,7 @@ import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.OperationGraphs;
+import dev.processplatform.process.graph.domain.model.RunGraphs;
 import dev.processplatform.process.graph.domain.model.Schedule;
 import dev.processplatform.process.graph.domain.model.SignalGraphs;
 import dev.processplatform.process.graph.domain.model.StepField;
@@ -285,6 +287,53 @@ class GraphHashTest {
           "da068a13c64ba21ce22727147a28de19f0ec04fa599d8566683920daa285d105",
           GraphHash.of(Graph.empty().withDeclarations(same)).value());
     }
+  }
+
+  /**
+   * O texto e o resumo foram escritos à mão, da forma de antes do relógio da
+   * borda: as versões já publicadas com borda continuam com o mesmo.
+   */
+  @Test
+  void keepsTheTextAndTheHashOfTheBoundariesPublishedBeforeTheClock() {
+    Node reminder = RunGraphs.timeout("prazo", "t", new Duration(2, "days"))
+        .with(NodeField.INTERRUPTING, false);
+    Node failure = BoundaryGraphs.defining(RunGraphs.exception("falha", "t"),
+        EventDefinition.ErrorDefinition.of("d1", "err"),
+        EventDefinition.SignalDefinition.of("d2", null));
+    Graph graph = graph(
+        List.of(node("t", NodeKind.HUMAN_TASK), reminder, failure),
+        List.of());
+
+    assertEquals("{\"edges\":[],\"format\":1,\"lanes\":[],\"nodes\":["
+        + "{\"data\":{},\"id\":\"t\",\"kind\":\"human-task\","
+        + "\"label\":\"t\"},{\"data\":{\"exceptionTrigger\":\"timeout\","
+        + "\"interrupting\":false,\"timeout\":{\"amount\":2,"
+        + "\"unit\":\"days\"}},\"id\":\"prazo\",\"kind\":\"exception\","
+        + "\"label\":\"prazo\",\"parentId\":\"t\"},{\"data\":"
+        + "{\"eventDefinitions\":[{\"errorRef\":\"err\",\"id\":\"d1\","
+        + "\"type\":\"error\"},{\"id\":\"d2\",\"type\":\"signal\"}]},"
+        + "\"id\":\"falha\",\"kind\":\"exception\",\"label\":\"falha\","
+        + "\"parentId\":\"t\"}]}", CanonicalGraph.text(graph));
+    assertEquals(
+        "a4d43092a3e7bbea9bbe506c7e0dc63c6d62ffc960bc16d8ead5edb446b313b2",
+        GraphHash.of(graph).value());
+  }
+
+  @Test
+  void writesEachTimeOfAClockOnlyWhenItHasOne() {
+    Node boundary = BoundaryGraphs.defining(RunGraphs.exception("b", "t"),
+        EventDefinition.TimerDefinition.after("d1", "PT1H"),
+        EventDefinition.TimerDefinition.at("d2", "2026-12-25T10:00Z"),
+        new EventDefinition.TimerDefinition("d3", null, null, "R3/PT10M",
+            List.of(), Map.of()));
+
+    assertContains(
+        CanonicalGraph.text(graph(List.of(boundary), List.of())),
+        "\"eventDefinitions\":[{\"id\":\"d1\",\"timeDuration\":\"PT1H\","
+            + "\"type\":\"timer\"},{\"id\":\"d2\","
+            + "\"timeDate\":\"2026-12-25T10:00Z\",\"type\":\"timer\"},"
+            + "{\"id\":\"d3\",\"timeCycle\":\"R3/PT10M\","
+            + "\"type\":\"timer\"}]");
   }
 
   @Test

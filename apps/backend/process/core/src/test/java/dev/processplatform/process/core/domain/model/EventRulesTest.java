@@ -106,13 +106,15 @@ class EventRulesTest {
 
   @Test
   void warnsOfAnOldErrorExceptionThatDoesNotInterrupt() {
-    Node old = exception("b", "t").with(NodeField.INTERRUPTING, false);
+    Node interrupting = exception("b", "t").with(NodeField.EXCEPTION_TRIGGER,
+        "error");
+    Node old = interrupting.with(NodeField.INTERRUPTING, false);
 
     ValidationIssue warning = issue(of(old),
         "non-interrupting-error-exception:b");
 
     assertEquals(Severity.WARNING, warning.severity());
-    assertEquals(List.of(), of(exception("b", "t")));
+    assertEquals(List.of(), of(interrupting));
     assertEquals(List.of(),
         of(old.with(NodeField.EXCEPTION_TRIGGER, "timeout")));
   }
