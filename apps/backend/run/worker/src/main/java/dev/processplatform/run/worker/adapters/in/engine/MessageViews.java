@@ -3,6 +3,7 @@ package dev.processplatform.run.worker.adapters.in.engine;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import dev.processplatform.process.graph.domain.model.RunEffect;
 import dev.processplatform.process.graph.domain.model.RunKeyCriterion;
@@ -36,9 +37,9 @@ final class MessageViews {
    */
   static List<EffectView> of(RunEffect.MessageEffect effect) {
     return switch (effect) {
-      case RunEffect.MessageSent sent -> List.of(new MessageSent(sent.step(),
-          EffectViews.nameOr(sent.name(), sent.step()), sent.messageName(),
-          sent.values(), sent.retention()));
+      case RunEffect.MessageSent(String step, String name, String messageName, Map<String, Object> values, String retention) ->
+        List.of(new MessageSent(step, EffectViews.nameOr(name, step),
+            messageName, values, retention));
       case RunEffect.MessageCaught caught -> List.of(new MessageCaught(
           caught.step(), EffectViews.nameOr(caught.name(), caught.step()),
           caught.exception(),
