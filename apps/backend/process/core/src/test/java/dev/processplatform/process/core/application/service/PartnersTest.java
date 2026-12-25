@@ -34,6 +34,8 @@ class PartnersTest {
 
   private final FakeGrants grants = new FakeGrants().allowAll(WS);
   private final InMemoryPartners partners = new InMemoryPartners();
+  private final InMemoryDefinitions definitions = new InMemoryDefinitions(
+      new InMemoryReceipts());
   private final AtomicInteger ids = new AtomicInteger();
 
   private Uni<Partner> creating(WorkspaceId workspace, String type,
@@ -61,12 +63,13 @@ class PartnersTest {
   }
 
   private Uni<Partner> viewing(WorkspaceId workspace, PartnerId id) {
-    return new ViewPartner(grants, partners)
-        .execute(new ViewPartner.Command(workspace, id));
+    return new ViewPartner(grants, partners, definitions)
+        .execute(new ViewPartner.Command(workspace, id))
+        .map(ViewPartner.Result::partner);
   }
 
   private Uni<Void> removing(PartnerId id, long revision) {
-    return new RemovePartner(grants, partners)
+    return new RemovePartner(grants, partners, definitions)
         .execute(new RemovePartner.Command(WS, id, revision));
   }
 

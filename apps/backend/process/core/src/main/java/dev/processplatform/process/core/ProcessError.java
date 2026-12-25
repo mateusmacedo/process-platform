@@ -27,6 +27,7 @@ public final class ProcessError extends RuntimeException {
     CONNECTION_NOT_FOUND("connection_not_found"),
     CONNECTION_NAME_TAKEN("connection_name_taken"),
     CONNECTION_IN_USE("connection_in_use"),
+    PARTNER_IN_USE("partner_in_use"),
     INVALID_DESTINATION("invalid_destination");
 
     private final String value;
@@ -137,6 +138,11 @@ public final class ProcessError extends RuntimeException {
   /** Uma versão publicada usa a conexão, que por isso não sai. */
   public static ProcessError connectionInUse(String message) {
     return new ProcessError(Code.CONNECTION_IN_USE, message);
+  }
+
+  /** Uma versão publicada cita o parceiro, que por isso não sai. */
+  public static ProcessError partnerInUse(String message) {
+    return new ProcessError(Code.PARTNER_IN_USE, message);
   }
 
   /** O destino da conexão não serve ao tipo dela. */

@@ -59,6 +59,10 @@ final class DeclarationRules {
     elements.addAll(declarations.escalations());
     elements.addAll(declarations.signals());
     elements.addAll(declarations.eventDefinitions());
+    declarations.collaboration().ifPresent(collaboration -> {
+      elements.add(collaboration);
+      elements.addAll(collaboration.elements());
+    });
     collectContained(graph, elements);
     Set<String> seen = new HashSet<>();
     Set<String> reported = new HashSet<>();

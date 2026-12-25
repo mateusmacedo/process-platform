@@ -65,7 +65,7 @@ class CalledVersionsTest {
 
     private HeldVersions(Scenario scenario) {
       super(scenario.definitions, scenario.drafts, scenario.receipts,
-          scenario.connections);
+          scenario.connections, scenario.partners);
     }
 
     @Override

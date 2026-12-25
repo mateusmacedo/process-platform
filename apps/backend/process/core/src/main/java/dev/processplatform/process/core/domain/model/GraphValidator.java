@@ -22,7 +22,8 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
  * Puro: as expressões passam pela porta {@link ExpressionEngine}, as
  * atividades pela porta {@link ActivityTypes}, e as versões chamadas por
  * subprocesso e as conexões citadas pelos blocos chegam já lidas em
- * {@link PublishedGraphs} e {@link WorkspaceConnections}.
+ * {@link PublishedGraphs} e {@link WorkspaceConnections}; os parceiros e as
+ * versões que a colaboração cita, em {@link CollaborationReferences}.
  *
  * <p>
  * NOTE: a ordem é a do editor: raias; Início; por nó, na ordem do desenho,
@@ -61,12 +62,22 @@ public final class GraphValidator {
     return validate(graph, published, WorkspaceConnections.none());
   }
 
-  /** O processo principal: as raias e o nível raiz. */
+  /** O processo principal, sem parceiros nem versões da colaboração lidos. */
   public List<ValidationIssue> validate(Graph graph,
       PublishedGraphs published, WorkspaceConnections connections) {
+    return validate(graph, published, connections,
+        CollaborationReferences.none());
+  }
+
+  /** O processo principal: as raias, as definições e o nível raiz. */
+  public List<ValidationIssue> validate(Graph graph,
+      PublishedGraphs published, WorkspaceConnections connections,
+      CollaborationReferences references) {
     List<ValidationIssue> issues = new ArrayList<>(
         LaneRules.of(graph.lanes()));
     issues.addAll(DeclarationRules.of(graph));
+    issues.addAll(CollaborationRules.of(graph, references));
+    issues.addAll(MessageFlowRules.of(graph, references));
     issues.addAll(validateLevel(graph, null, published, connections));
     issues.addAll(CallRules.depthIssues(graph));
     return issues;

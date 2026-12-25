@@ -52,6 +52,7 @@ final class CanonicalDeclarations {
     members.put("itemDefinitions", array(items));
     putEscalations(members, declarations.escalations());
     putSignals(members, declarations.signals());
+    CanonicalCollaboration.put(members, declarations.collaboration());
     return object(members);
   }
 
@@ -152,7 +153,7 @@ final class CanonicalDeclarations {
     return object(members);
   }
 
-  private static Map<String, String> base(BaseElement element) {
+  static Map<String, String> base(BaseElement element) {
     Map<String, String> members = new TreeMap<>();
     members.put("id", string(element.id()));
     if (!element.documentation().isEmpty()) {

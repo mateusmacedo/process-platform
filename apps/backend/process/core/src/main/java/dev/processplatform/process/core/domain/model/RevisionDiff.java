@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Set;
 
 import dev.processplatform.process.graph.domain.model.BaseElement;
+import dev.processplatform.process.graph.domain.model.Collaboration;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
@@ -17,9 +18,11 @@ import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
 import dev.processplatform.process.graph.domain.model.SignalDeclaration;
 import dev.processplatform.process.graph.domain.model.Lane;
+import dev.processplatform.process.graph.domain.model.MessageFlow;
 import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
+import dev.processplatform.process.graph.domain.model.Participant;
 
 /**
  * O que mudou entre duas revisões do desenho, pelo id estável de cada nó,
@@ -204,7 +207,23 @@ public record RevisionDiff(List<NodeChange> nodes, List<EdgeChange> edges,
     elements.addAll(declarations.escalations());
     elements.addAll(declarations.signals());
     elements.addAll(declarations.eventDefinitions());
+    declarations.collaboration().ifPresent(
+        collaboration -> elements.addAll(comparedIn(collaboration)));
     return elements;
+  }
+
+  /**
+   * Os participantes e os fluxos e, antes deles, a colaboração, quando ela tem
+   * nome, documentação ou extensões: sem ela, mudar só isso mudaria o resumo
+   * da versão, e a comparação diria que nada mudou.
+   */
+  private static List<BaseElement> comparedIn(Collaboration collaboration) {
+    List<BaseElement> compared = new ArrayList<>();
+    if (collaboration.describesItself()) {
+      compared.add(collaboration.withoutElements());
+    }
+    compared.addAll(collaboration.elements());
+    return compared;
   }
 
   private static Map<String, BaseElement> byElementId(
@@ -227,9 +246,22 @@ public record RevisionDiff(List<NodeChange> nodes, List<EdgeChange> edges,
           signal.name(), "Sinal", change);
       case ItemDeclaration item -> new DeclarationChange(item.id(), item.id(),
           "Estrutura de dados", change);
+      case Collaboration collaboration -> named(collaboration.id(),
+          collaboration.name(), "Colaboração", change);
+      case Participant participant -> named(participant.id(),
+          participant.name(), "Participante", change);
+      case MessageFlow flow -> named(flow.id(), flow.name(),
+          "Fluxo de mensagem", change);
       default -> new DeclarationChange(element.id(), element.id(),
           "Definição de evento", change);
     };
+  }
+
+  /** A definição cujo nome pode faltar: sem ele, a mudança leva o id. */
+  private static DeclarationChange named(String id, String name,
+      String kindLabel, RevisionChange change) {
+    return new DeclarationChange(id, CollaborationIssues.nameOrId(name, id),
+        kindLabel, change);
   }
 
   private static Map<String, Node> byId(List<Node> nodes) {

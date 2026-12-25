@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import dev.processplatform.process.core.domain.model.CollaborationReferences;
 import dev.processplatform.process.core.domain.model.ProcessDocument;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.ProcessPermission;
@@ -25,7 +26,8 @@ import io.smallrye.mutiny.Uni;
  * <p>
  * NOTE: as conexões que os blocos usam ({@link GraphCheck}) são lidas do
  * workspace como na publicação, para o editor ver antes de publicar a
- * conexão que sumiu ou que é de outro tipo (ADR 0044).
+ * conexão que sumiu ou que é de outro tipo (ADR 0044); e também os parceiros
+ * e as versões que a colaboração cita (ADR 0059).
  */
 public final class ValidateProcess {
 
@@ -69,9 +71,12 @@ public final class ValidateProcess {
     this.check = Objects.requireNonNull(check, "check");
   }
 
-  /** O que a validação lê antes: as versões chamadas e as conexões. */
+  /**
+   * O que a validação lê antes: as versões chamadas, as conexões e o que a
+   * colaboração cita.
+   */
   private record Reads(PublishedGraphs published,
-      WorkspaceConnections connections) {
+      WorkspaceConnections connections, CollaborationReferences references) {
   }
 
   public Uni<Result> execute(Command command) {
@@ -83,17 +88,19 @@ public final class ValidateProcess {
         .flatMap(found -> Uni.combine().all()
             .unis(CalledVersions.of(versions, command.workspace(), graph),
                 UsedConnections.of(check.connections(), command.workspace(),
-                    check.connectionsOf().apply(graph)))
+                    check.connectionsOf().apply(graph)),
+                CollaborationReads.of(check.partners(), versions,
+                    command.workspace(), graph))
             .asTuple())
-        .map(loaded -> validate(graph,
-            new Reads(loaded.getItem1(), loaded.getItem2())));
+        .map(loaded -> validate(graph, new Reads(loaded.getItem1(),
+            loaded.getItem2(), loaded.getItem3())));
   }
 
   private Result validate(Graph graph, Reads reads) {
     List<Level> levels = new ArrayList<>();
     collectLevels(graph, List.of(), reads, levels);
     return new Result(check.validator().validate(graph, reads.published(),
-        reads.connections()), levels);
+        reads.connections(), reads.references()), levels);
   }
 
   /** O canvas interno vai com as definições do processo. */

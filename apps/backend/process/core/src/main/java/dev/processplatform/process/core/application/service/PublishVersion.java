@@ -4,11 +4,10 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 import dev.processplatform.process.core.ProcessError;
+import dev.processplatform.process.core.domain.model.CollaborationReferences;
 import dev.processplatform.process.core.domain.model.CommandContext;
-import dev.processplatform.process.core.domain.model.ConnectionId;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
 import dev.processplatform.process.core.domain.model.IdempotencyKey;
 import dev.processplatform.process.core.domain.model.ProcessDefinition;
@@ -19,7 +18,9 @@ import dev.processplatform.process.core.domain.model.ProcessSummary;
 import dev.processplatform.process.core.domain.model.Severity;
 import dev.processplatform.process.core.domain.model.StoredVersion;
 import dev.processplatform.process.core.domain.model.ValidationIssue;
+import dev.processplatform.process.core.domain.model.VersionPartners;
 import dev.processplatform.process.core.domain.model.VersionSummary;
+import dev.processplatform.process.core.domain.model.VersionUses;
 import dev.processplatform.process.core.domain.model.WorkspaceConnections;
 import dev.processplatform.process.core.domain.model.WorkspaceGrants;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
@@ -28,6 +29,7 @@ import dev.processplatform.process.core.domain.port.out.DraftDocuments;
 import dev.processplatform.process.core.domain.port.out.Grants;
 import dev.processplatform.process.core.domain.port.out.Receipts;
 import dev.processplatform.process.core.domain.port.out.Versions;
+import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.PublishedGraphs;
 import io.smallrye.mutiny.Uni;
 
@@ -38,9 +40,9 @@ import io.smallrye.mutiny.Uni;
  * idempotência devolve a versão da primeira vez.
  *
  * <p>
- * NOTE: as conexões que os blocos usam ({@link GraphCheck}) são lidas do
- * workspace para a validação e vão para o índice de uso gravado com a versão
- * (ADR 0044).
+ * NOTE: as conexões que os blocos usam ({@link GraphCheck}) e os parceiros que
+ * a colaboração cita são lidos do workspace para a validação e vão para o
+ * índice de uso gravado com a versão (ADR 0044 e ADR 0059).
  */
 public final class PublishVersion {
 
@@ -132,20 +134,28 @@ public final class PublishVersion {
         read.draftRevision(), document.graph(),
         latest.map(StoredVersion::version), granted.person(),
         clock.instant());
-    Set<ConnectionId> used = check.connectionsOf().apply(document.graph());
+    Graph graph = document.graph();
+    VersionUses uses = new VersionUses(check.connectionsOf().apply(graph),
+        VersionPartners.of(graph));
     return Uni.combine().all()
-        .unis(CalledVersions.of(versions, command.workspace(),
-            document.graph()),
+        .unis(CalledVersions.of(versions, command.workspace(), graph),
             UsedConnections.of(check.connections(), command.workspace(),
-                used))
+                uses.connections()),
+            CollaborationReads.of(check.partners(), versions,
+                command.workspace(), graph))
         .asTuple()
         .flatMap(loaded -> persist(context, read, published, document,
-            new Reads(loaded.getItem1(), loaded.getItem2(), used)));
+            new Reads(loaded.getItem1(), loaded.getItem2(),
+                loaded.getItem3(), uses)));
   }
 
-  /** O que a validação e a gravação leem antes: versões e conexões. */
+  /**
+   * O que a validação e a gravação leem antes: as versões chamadas, as
+   * conexões e o que a colaboração cita.
+   */
   private record Reads(PublishedGraphs called,
-      WorkspaceConnections connections, Set<ConnectionId> used) {
+      WorkspaceConnections connections, CollaborationReferences references,
+      VersionUses uses) {
   }
 
   private Uni<VersionSummary> persist(CommandContext context,
@@ -153,11 +163,12 @@ public final class PublishVersion {
       ProcessDefinition.Published published, ProcessDocument document,
       Reads reads) {
     List<ValidationIssue> issues = check.validator().validate(
-        document.graph(), reads.called(), reads.connections());
+        document.graph(), reads.called(), reads.connections(),
+        reads.references());
     if (issues.stream().anyMatch(i -> i.severity() == Severity.ERROR)) {
       throw ProcessError.invalidGraph(INVALID_GRAPH, issues);
     }
     return versions.publish(read, published, read.draftRevision().id(),
-        reads.used(), context);
+        reads.uses(), context);
   }
 }

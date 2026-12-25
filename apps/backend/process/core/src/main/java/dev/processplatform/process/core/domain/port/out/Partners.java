@@ -5,6 +5,7 @@ import java.util.List;
 import dev.processplatform.process.core.domain.model.Partner;
 import dev.processplatform.process.core.domain.model.PartnerId;
 import dev.processplatform.process.core.domain.model.PartnerType;
+import dev.processplatform.process.core.domain.model.PartnerUse;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
 import io.smallrye.mutiny.Uni;
 
@@ -16,8 +17,10 @@ import io.smallrye.mutiny.Uni;
  * workspace. {@code add} recusa com {@code conflict} o nome que outro parceiro
  * do mesmo tipo já tem no workspace (sem diferenciar maiúsculas).
  * {@code replace} e {@code remove} gravam só se a revisão gravada ainda for a
- * de {@code read} (senão, {@code precondition_failed}), e {@code replace}
- * recusa o nome tomado como {@code add}.
+ * de {@code read} (senão, {@code precondition_failed}); {@code replace} recusa
+ * o nome tomado como {@code add}, e {@code remove} recusa o parceiro que alguma
+ * versão publicada cita com {@code partner_in_use}, conferido na própria
+ * gravação (ADR 0059).
  */
 public interface Partners {
 
@@ -28,6 +31,9 @@ public interface Partners {
   Uni<List<Partner>> list(WorkspaceId workspace, PartnerType type);
 
   Uni<Partner> find(WorkspaceId workspace, PartnerId id);
+
+  /** As versões publicadas que citam o parceiro; vazia quando nenhuma cita. */
+  Uni<List<PartnerUse>> uses(WorkspaceId workspace, PartnerId id);
 
   Uni<Void> add(Partner partner);
 

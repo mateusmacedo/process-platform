@@ -16,6 +16,7 @@ import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.Assignee;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
+import dev.processplatform.process.graph.domain.model.Collaboration;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Documentation;
@@ -32,6 +33,7 @@ import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.Schedule;
+import dev.processplatform.process.graph.domain.model.SignalGraphs;
 import dev.processplatform.process.graph.domain.model.StepField;
 
 class GraphHashTest {
@@ -261,6 +263,24 @@ class GraphHashTest {
         + "\"title\":\"Nível\",\"type\":\"choice\"}]}]}");
     assertNotEquals(GraphHash.of(Graph.empty()),
         GraphHash.of(Graph.empty().withDeclarations(declarations)));
+  }
+
+  /**
+   * O resumo foi calculado à mão, da forma canônica de antes da colaboração:
+   * as versões já publicadas com definições continuam com o mesmo.
+   */
+  @Test
+  void keepsTheHashOfAProcessPublishedWithoutACollaboration() {
+    Declarations signal = new Declarations(List.of(), List.of(), List.of(),
+        List.of(), List.of(SignalGraphs.signal("parada", "parada.geral",
+            null)));
+
+    for (Declarations same : List.of(signal, signal.withCollaboration(
+        Collaboration.of("col", List.of(), List.of())))) {
+      assertEquals(
+          "da068a13c64ba21ce22727147a28de19f0ec04fa599d8566683920daa285d105",
+          GraphHash.of(Graph.empty().withDeclarations(same)).value());
+    }
   }
 
   @Test
