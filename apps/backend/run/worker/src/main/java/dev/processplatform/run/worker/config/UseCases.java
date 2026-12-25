@@ -10,20 +10,26 @@ import dev.processplatform.run.core.application.service.CancelWorkspaceRuns;
 import dev.processplatform.run.core.application.service.ConfirmMilestone;
 import dev.processplatform.run.core.application.service.DeliverDecision;
 import dev.processplatform.run.core.application.service.DeliverExternalSignal;
+import dev.processplatform.run.core.application.service.DeliverMessage;
 import dev.processplatform.run.core.application.service.DeliverResolution;
 import dev.processplatform.run.core.application.service.DeliverSignal;
 import dev.processplatform.run.core.application.service.ForwardIntervention;
 import dev.processplatform.run.core.application.service.MigrationConductor;
 import dev.processplatform.run.core.application.service.ProjectRunEffects;
+import dev.processplatform.run.core.application.service.PublishMessage;
 import dev.processplatform.run.core.application.service.ReconcileMigrations;
 import dev.processplatform.run.core.application.service.ReconcileRun;
 import dev.processplatform.run.core.application.service.RecordChildRun;
 import dev.processplatform.run.core.application.service.RecordRunStart;
 import dev.processplatform.run.core.application.service.RejectDecision;
+import dev.processplatform.run.core.application.service.RejectMessage;
 import dev.processplatform.run.core.application.service.RejectResolution;
 import dev.processplatform.run.core.application.service.RejectSignal;
 import dev.processplatform.run.core.application.service.ReportCapacityExpiry;
 import dev.processplatform.run.core.domain.port.out.ExecutionEngine;
+import dev.processplatform.run.core.domain.port.out.MessageDelivery;
+import dev.processplatform.run.core.domain.port.out.MessageDestinations;
+import dev.processplatform.run.core.domain.port.out.MessageWaits;
 import dev.processplatform.run.core.domain.port.out.SignalDelivery;
 import dev.processplatform.run.core.domain.port.out.SignalSubscribers;
 import dev.processplatform.run.core.domain.port.out.MigrationAnalyses;
@@ -97,6 +103,26 @@ public class UseCases {
   BroadcastSignal broadcastSignal(SignalSubscribers subscribers,
       SignalDelivery delivery) {
     return new BroadcastSignal(subscribers, delivery);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DeliverMessage deliverMessage(Runs runs, RunTimeline timeline,
+      MessageDelivery delivery, Clock clock) {
+    return new DeliverMessage(runs, timeline, delivery, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  PublishMessage publishMessage(MessageWaits waits,
+      MessageDestinations destinations, MessageDelivery delivery) {
+    return new PublishMessage(waits, destinations, delivery);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RejectMessage rejectMessage(Runs runs, Clock clock) {
+    return new RejectMessage(runs, clock);
   }
 
   @Produces

@@ -40,7 +40,9 @@ import dev.processplatform.process.graph.domain.model.RunToken;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
 import dev.processplatform.process.graph.domain.model.SubprocessCalls;
 import dev.processplatform.run.core.domain.model.ActivationId;
+import dev.processplatform.run.core.domain.model.AddressedMessage;
 import dev.processplatform.run.core.domain.model.Incident;
+import dev.processplatform.run.core.domain.model.MessageVerdict;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
@@ -205,6 +207,17 @@ import io.temporal.workflow.Workflow;
  * nada disso é projetado.
  *
  * <p>
+ * NOTE: nas versões com eventos de mensagem, a etapa que espera uma mensagem
+ * declarada, sem tarefa, e a borda que a espera entram na projeção com quem
+ * espera o quê, e a mensagem enviada vai à outbox, para fora desta execução. A
+ * que chega vem pelo update {@code message}, endereçada a uma ativação: ele a
+ * confere contra o estado, responde com os campos da carga que não servem e a
+ * põe na fila; o laço a aplica, também na pausa, como o sinal. A borda que
+ * interrompe cancela a atividade em curso e registra que o efeito dela pode ter
+ * ocorrido. No histórico gravado antes do {@link #BPMN_MESSAGES}, nada disso é
+ * projetado.
+ *
+ * <p>
  * INVARIANT: nada aqui lê o relógio do sistema, gera número aleatório ou faz
  * I/O fora das atividades; o replay de um histórico gravado tem de dar o
  * mesmo resultado. O vencimento de uma etapa usa o relógio do workflow
@@ -314,6 +327,12 @@ public class InterpreterWorkflow implements RunWorkflow {
   private static final int WITH_BPMN_SIGNALS = 1;
   private static final String SIGNAL_RECEIVED = "/signal-received-";
 
+  // WHY: projetar a espera, o envio e o recebimento das mensagens muda os
+  // comandos do workflow; o histórico gravado antes (sem o marcador) segue
+  // sem eles no replay.
+  static final String BPMN_MESSAGES = "bpmn-messages";
+  private static final int WITH_BPMN_MESSAGES = 1;
+
   private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);
   private final RunInterpreter interpreter = new RunInterpreter();
   private final Incidents openIncidents = new Incidents();
@@ -397,6 +416,9 @@ public class InterpreterWorkflow implements RunWorkflow {
   private record Broadcasted(SignalBroadcast broadcast) implements Pending {
   }
 
+  private record Addressed(AddressedMessage message) implements Pending {
+  }
+
   /**
    * A atividade do worker Go da ativação concluiu, com os valores da saída e
    * o resumo do efeito.
@@ -443,7 +465,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   /**
    * Uma etapa despachada: para uma pessoa ({@code TASK}), o temporizador que
    * espera o relógio ({@code TIMER}), a espera por evento que espera o
-   * sinal ({@code SIGNAL}) ou a atividade do worker Go ({@code ACTIVITY}),
+   * sinal ({@code SIGNAL}), a que espera a mensagem declarada
+   * ({@code MESSAGE}) ou a atividade do worker Go ({@code ACTIVITY}),
    * com o instante em que vence, calculado uma vez, no despacho; falta
    * ({@code null}) na etapa sem prazo e na atividade, que tem o prazo dela.
    */
@@ -454,7 +477,13 @@ public class InterpreterWorkflow implements RunWorkflow {
     TASK,
     TIMER,
     SIGNAL,
-    ACTIVITY
+    MESSAGE,
+    ACTIVITY;
+
+    /** A espera por evento, que sai resolvida pelo evento ou pelo prazo. */
+    boolean forEvent() {
+      return this == SIGNAL || this == MESSAGE;
+    }
   }
 
   @Override
@@ -573,6 +602,60 @@ public class InterpreterWorkflow implements RunWorkflow {
   public void signal(SignalInput signal) {
     signalled.add(signal.activationId());
     queue.addLast(new Signaled(signal));
+  }
+
+  /**
+   * Recusa a mensagem da execução encerrada ou em cancelamento e a da
+   * ativação que não a espera. A já recebida passa, para ter a mesma resposta.
+   */
+  @Override
+  public void validateMessage(AddressedMessage message) {
+    if (!events.messages().knows(message)) {
+      rehearsed(message);
+    }
+  }
+
+  /**
+   * Aceita a mensagem e a põe na fila; a repetida só recebe a resposta que a
+   * primeira teve.
+   */
+  @Override
+  public MessageVerdict.Accepted message(AddressedMessage message) {
+    if (events.messages().knows(message)) {
+      return events.messages().repeated(message);
+    }
+    MessageVerdict.Accepted verdict = events.messages().accept(message, plan,
+        rehearsed(message));
+    queue.addLast(new Addressed(message));
+    return verdict;
+  }
+
+  /** O passo que a mensagem dá no estado de agora, sem aplicá-lo. */
+  private InterpreterResult.Accepted rehearsed(AddressedMessage message) {
+    if (cancelling || state != null && !isRunning()) {
+      throw refusal(message, MessageVerdict.Rejected.Reason.RUN_CLOSED,
+          ALREADY_CLOSED);
+    }
+    Optional<RunEvent> arrival = state == null
+        ? Optional.empty()
+        : events.messages().eventOf(message, plan, state);
+    return arrival.flatMap(this::acceptedStep)
+        .orElseThrow(() -> refusal(message,
+            MessageVerdict.Rejected.Reason.ACTIVATION_NOT_WAITING,
+            "A etapa não espera essa mensagem."));
+  }
+
+  private Optional<InterpreterResult.Accepted> acceptedStep(RunEvent event) {
+    return interpreter.apply(plan, state,
+        event) instanceof InterpreterResult.Accepted accepted
+            ? Optional.of(accepted)
+            : Optional.empty();
+  }
+
+  private ApplicationFailure refusal(AddressedMessage message,
+      MessageVerdict.Rejected.Reason reason, String text) {
+    events.messages().discard(message, reason.value());
+    return refusal(reason.value(), text);
   }
 
   /**
@@ -785,6 +868,16 @@ public class InterpreterWorkflow implements RunWorkflow {
     return plan.semantics().runsSignalEvents()
         && Workflow.getVersion(BPMN_SIGNALS, Workflow.DEFAULT_VERSION,
             WITH_BPMN_SIGNALS) >= WITH_BPMN_SIGNALS;
+  }
+
+  /**
+   * Se a execução projeta as mensagens; o marcador só é consultado quando há o
+   * que fazer com uma, para os demais históricos não o ganharem.
+   */
+  private boolean messageEventsOn() {
+    return plan.semantics().runsMessageEvents()
+        && Workflow.getVersion(BPMN_MESSAGES, Workflow.DEFAULT_VERSION,
+            WITH_BPMN_MESSAGES) >= WITH_BPMN_MESSAGES;
   }
 
   private boolean fail(String reason) {
@@ -1128,19 +1221,33 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
-   * O sinal difundido e a escalação da filha que esperavam na fila quando a
-   * execução foi encerrada não têm quem os receba.
+   * O sinal difundido, a escalação da filha e a mensagem que esperavam na fila
+   * quando a execução foi encerrada não têm quem os receba; a mensagem, que
+   * tinha sido aceita, sai como recusa.
    */
   private void discardPendingEvents() {
+    List<AddressedMessage> unanswered = new ArrayList<>();
     for (Pending waiting : queue) {
       if (waiting instanceof Broadcasted(var broadcast)) {
         events.discard(broadcast, WorkflowMeasures.RUN_CLOSED);
       } else if (waiting instanceof ChildThrew(var raised)) {
         events.discard(raised, WorkflowMeasures.RUN_CLOSED);
+      } else if (waiting instanceof Addressed(var message)) {
+        unanswered.add(message);
       }
     }
     queue.removeIf(Broadcasted.class::isInstance);
     queue.removeIf(ChildThrew.class::isInstance);
+    queue.removeIf(Addressed.class::isInstance);
+    for (AddressedMessage message : unanswered) {
+      reject(message, MessageVerdict.Rejected.Reason.RUN_CLOSED);
+    }
+  }
+
+  private void reject(AddressedMessage message,
+      MessageVerdict.Rejected.Reason reason) {
+    events.messages().discard(message, reason.value());
+    calls.rejectMessage(message, reason);
   }
 
   private static boolean decisionRejectionsOn() {
@@ -1159,6 +1266,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       case CapacityExpired(var expiry) -> capacityExpired(expiry);
       case ChildThrew(var escalation) -> childThrew(escalation);
       case Broadcasted(var broadcast) -> receive(broadcast);
+      case Addressed(var message) -> receive(message);
       case ChildEnded(var activation, var view, var fault) ->
         childEnded(activation, view, fault);
       case ChildPaused(var childRunId) -> childPausedAtSafePoint(childRunId);
@@ -1368,6 +1476,45 @@ public class InterpreterWorkflow implements RunWorkflow {
       events.discard(broadcast, WorkflowMeasures.NOT_LISTENING);
     }
     reportPauseAtSafePoint();
+  }
+
+  /**
+   * Aplica a mensagem à ativação que ela endereça; a que a ativação não espera
+   * mais, porque outro passo que veio antes a fechou, sai como recusa.
+   */
+  private void receive(AddressedMessage message) {
+    Optional<InterpreterResult.Accepted> step = MessageExchange
+        .arrivalOf(message, plan, state).flatMap(this::acceptedStep);
+    if (step.isEmpty()) {
+      reject(message, isRunning()
+          ? MessageVerdict.Rejected.Reason.ACTIVATION_NOT_WAITING
+          : MessageVerdict.Rejected.Reason.RUN_CLOSED);
+      return;
+    }
+    InterpreterResult.Accepted accepted = step.get();
+    events.messages().warnMismatch(message, accepted);
+    List<EffectView> start = cancelledActivities(message, accepted);
+    adopt(accepted);
+    start.addAll(closedSteps(accepted, null));
+    projectEffects(start, message.deliveryId(), accepted.effects());
+    reportPauseAtSafePoint();
+  }
+
+  /**
+   * Cancela as atividades em curso que a borda tirou ao receber a mensagem; a
+   * que ainda não tinha saído do workflow não teve efeito, e não é avisada.
+   */
+  private List<EffectView> cancelledActivities(AddressedMessage message,
+      InterpreterResult.Accepted accepted) {
+    List<EffectView> cancelled = new ArrayList<>();
+    for (String activation : MessageExchange.cancelledIn(accepted)) {
+      Dispatched running = dispatched.get(activation);
+      if (running != null && calls.cancelActivity(activation)) {
+        cancelled.add(
+            events.messages().cancelled(message, running.step(), plan));
+      }
+    }
+    return cancelled;
   }
 
   /**
@@ -1789,6 +1936,8 @@ public class InterpreterWorkflow implements RunWorkflow {
         List.of(EffectViews.signalThrown(thrown));
       case RunEffect.SignalCaught caught when signalEventsOn() ->
         List.of(EffectViews.signalCaught(caught));
+      case RunEffect.MessageEffect about when messageEventsOn() ->
+        MessageViews.of(about);
       case RunEffect.EscalationThrown thrown when escalationsOn() ->
         List.of(EffectViews.escalationThrown(thrown));
       case RunEffect.EscalationCaught caught when escalationsOn() ->
@@ -1835,7 +1984,10 @@ public class InterpreterWorkflow implements RunWorkflow {
     return List.of(waitFor(step));
   }
 
-  /** A etapa que passa a esperar o relógio, um sinal ou uma pessoa. */
+  /**
+   * A etapa que passa a esperar o relógio, um sinal, uma mensagem ou uma
+   * pessoa.
+   */
   private EffectView waitFor(RunOpenStep step) {
     Instant timerDue = timerDueAt(step);
     if (timerDue != null) {
@@ -1844,12 +1996,9 @@ public class InterpreterWorkflow implements RunWorkflow {
     }
     ResumeEntry resumed = resumeAt(step);
     if (waitsForSignal(step)) {
-      Instant signalDue = resumed != null
+      return waitForEvent(step, resumed != null
           ? resumed.dueAt()
-          : EffectViews.dueAt(now(), step.times().deadline());
-      dispatched.put(step.token(),
-          new Dispatched(step, signalDue, Wait.SIGNAL));
-      return EffectViews.signalWaitStarted(step, signalDue);
+          : EffectViews.dueAt(now(), step.times().deadline()));
     }
     Instant dueAt = resumed != null
         ? resumed.dueAt()
@@ -1866,6 +2015,20 @@ public class InterpreterWorkflow implements RunWorkflow {
           dueAt);
     }
     return EffectViews.opened(step, input.cardAssignee(), dueAt);
+  }
+
+  /**
+   * A etapa que espera o evento até o instante dado, que falta sem prazo: a
+   * mensagem declarada, quando ela refere alguma, ou o sinal.
+   */
+  private EffectView waitForEvent(RunOpenStep step, Instant dueAt) {
+    List<String> messages = MessageExchange.awaitedBy(step, plan, state);
+    if (messages.isEmpty() || !messageEventsOn()) {
+      dispatched.put(step.token(), new Dispatched(step, dueAt, Wait.SIGNAL));
+      return EffectViews.signalWaitStarted(step, dueAt);
+    }
+    dispatched.put(step.token(), new Dispatched(step, dueAt, Wait.MESSAGE));
+    return MessageViews.waitStarted(step, messages, dueAt);
   }
 
   /**
@@ -2254,9 +2417,9 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
-   * A espera por evento espera o sinal, sem tarefa, na semântica a partir da
-   * 2; na semântica 1 e no histórico anterior ao {@link #SIGNALS}, ela abre
-   * como tarefa.
+   * A espera por evento espera o sinal ou a mensagem, sem tarefa, na semântica
+   * a partir da 2; na semântica 1 e no histórico anterior ao {@link #SIGNALS},
+   * ela abre como tarefa.
    */
   private boolean waitsForSignal(RunOpenStep step) {
     return step.waiting() == RunStep.Waiting.MESSAGE
@@ -2309,7 +2472,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   /**
    * As etapas abertas que o passo resolveu: a ficha que deixou a etapa não
    * volta. Cada caso (decisão, retirada, vencimento, temporizador e espera por
-   * sinal) está em "Etapas fechadas pelo passo", no README do
+   * sinal ou mensagem) está em "Etapas fechadas pelo passo", no README do
    * {@code run-worker}.
    */
   private List<EffectView> closedSteps(InterpreterResult.Accepted accepted,
@@ -2343,7 +2506,7 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * O que a etapa despachada que o passo resolveu vira na projeção: a espera
-   * por sinal resolvida e o temporizador vencido, como a decisão da própria
+   * por evento resolvida e o temporizador vencido, como a decisão da própria
    * ativação; a etapa da decisão (ou a de qualquer etapa no passo que encerra
    * a execução), como a decisão tomada; a atividade do worker Go, que
    * ninguém decide, e as demais, como retiradas.
@@ -2360,7 +2523,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       return new EffectView.StepWithdrawn(step.token(), step.step(), name,
           withdrawal);
     }
-    RunEffect.StepResolved resolved = sent.kind() == Wait.SIGNAL
+    RunEffect.StepResolved resolved = sent.kind().forEvent()
         ? resolutionOf(step, effects)
         : null;
     if (resolved != null) {
@@ -2380,8 +2543,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /**
-   * A resolução da espera por sinal no passo: pelo sinal ou pelo prazo dela;
-   * {@code null} quando ela saiu por outro motivo.
+   * A resolução da espera por evento no passo: pelo sinal, pela mensagem ou
+   * pelo prazo dela; {@code null} quando ela saiu por outro motivo.
    */
   private static RunEffect.StepResolved resolutionOf(RunOpenStep step,
       List<RunEffect> effects) {
@@ -2414,25 +2577,27 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * Por que as etapas saíram sem decisão: uma exceção interruptiva acionada no
-   * passo (a da etapa ou o prazo de uma exceção vencido), uma escalação ou um
-   * sinal capturados por borda que interrompe ou um erro capturado, ou entregue à
-   * mãe, as interrompeu; sem isso, o caminho delas terminou.
+   * passo (a da etapa ou o prazo de uma exceção vencido), uma escalação, um
+   * sinal ou uma mensagem capturados por borda que interrompe ou um erro
+   * capturado, ou entregue à mãe, as interrompeu; sem isso, o caminho delas
+   * terminou.
    */
   static String withdrawalOf(List<RunEffect> effects) {
-    for (RunEffect effect : effects) {
-      boolean raised = effect instanceof RunEffect.ExceptionRaised found
-          && found.interrupting();
-      boolean escalated = effect instanceof RunEffect.EscalationCaught caught
-          && caught.interrupting();
-      boolean signalExit = effect instanceof RunEffect.SignalCaught signal
-          && signal.interrupting();
-      if (raised || escalated || signalExit
-          || effect instanceof RunEffect.ErrorCaught
-          || effect instanceof RunEffect.ErrorPropagated) {
-        return INTERRUPTED;
-      }
-    }
-    return PATH_ENDED;
+    return effects.stream().anyMatch(InterpreterWorkflow::interrupts)
+        ? INTERRUPTED
+        : PATH_ENDED;
+  }
+
+  private static boolean interrupts(RunEffect effect) {
+    return switch (effect) {
+      case RunEffect.ExceptionRaised raised -> raised.interrupting();
+      case RunEffect.EscalationCaught caught -> caught.interrupting();
+      case RunEffect.SignalCaught caught -> caught.interrupting();
+      case RunEffect.MessageCaught caught -> caught.interrupting();
+      case RunEffect.ErrorCaught caught -> true;
+      case RunEffect.ErrorPropagated propagated -> true;
+      default -> false;
+    };
   }
 
   private static List<String> takenBy(DecisionInput decision) {
@@ -2512,7 +2677,8 @@ public class InterpreterWorkflow implements RunWorkflow {
    * só muda no laço principal, então o valor é o mesmo durante o passo.
    */
   private void project(List<EffectView> effects, String cause) {
-    calls.project(withSubscriptions(effects), cause, plan, state);
+    calls.project(events.messages().withListeners(withSubscriptions(effects),
+        plan, state, this::messageEventsOn), cause, plan, state);
   }
 
   /**

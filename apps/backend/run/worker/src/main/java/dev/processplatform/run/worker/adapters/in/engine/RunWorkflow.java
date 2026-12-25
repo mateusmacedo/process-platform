@@ -1,5 +1,7 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
+import dev.processplatform.run.core.domain.model.AddressedMessage;
+import dev.processplatform.run.core.domain.model.MessageVerdict;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import io.temporal.workflow.QueryMethod;
 import io.temporal.workflow.SignalMethod;
@@ -34,6 +36,18 @@ import io.temporal.workflow.WorkflowMethod;
  * pelo sinal {@code childEscalated}, a cada escalação que não captura. O sinal
  * do BPMN que outra execução lançou, ou que veio de fora, é o sinal
  * {@code signalBroadcast}.
+ *
+ * <p>
+ * NOTE: a mensagem do BPMN é o update {@code message}, endereçado a uma
+ * ativação, que responde com os campos da carga que ficaram de fora; o
+ * validador recusa a execução encerrada ({@code run_closed}) e a ativação que
+ * não a espera ({@code activation_not_waiting}).
+ *
+ * <p>
+ * WHY: quem reconhece a mensagem repetida é o próprio workflow, pelo
+ * {@code messageId} e pela ativação (ADR 0032), e não o id do update: com o
+ * mesmo id, o Temporal responderia sem o workflow ver a repetição, e ela não
+ * deixaria linha nem medida.
  */
 @WorkflowInterface
 public interface RunWorkflow {
@@ -43,6 +57,8 @@ public interface RunWorkflow {
   String SIGNAL_UPDATE = "signal";
 
   String RESOLVE_UPDATE = "resolveIncident";
+
+  String MESSAGE_UPDATE = "message";
 
   @WorkflowMethod
   RunView run(RunInput input);
@@ -64,6 +80,13 @@ public interface RunWorkflow {
 
   @UpdateValidatorMethod(updateName = RESOLVE_UPDATE)
   void validateResolveIncident(ResolutionInput resolution);
+
+  /** Uma mensagem do processo endereçada a uma ativação que a espera. */
+  @UpdateMethod(name = MESSAGE_UPDATE)
+  MessageVerdict.Accepted message(AddressedMessage message);
+
+  @UpdateValidatorMethod(updateName = MESSAGE_UPDATE)
+  void validateMessage(AddressedMessage message);
 
   /** Um sinal do processo difundido por outra execução ou de fora. */
   @SignalMethod

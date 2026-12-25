@@ -69,7 +69,7 @@ class WorkflowTracingReplayTest {
       "gateways", "exception-subprocess", "milestone-blocking",
       "milestone-parking", "loops", "for-each", "real-timers", "signals",
       "pause-gates", "incidents", "child-runs", "compensation",
-      "activities", "errors", "escalations", "signal-broadcast",
+      "activities", "errors", "escalations", "signal-broadcast", "messages",
       "decision-left-queued", "decision-rejections");
 
   private static final String EVENT = "pago";

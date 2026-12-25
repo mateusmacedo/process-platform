@@ -1,7 +1,10 @@
 package dev.processplatform.run.worker.adapters.in.engine;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import dev.processplatform.process.graph.domain.model.ActivityBlocks;
@@ -13,10 +16,13 @@ import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.RunLevel;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunState;
+import dev.processplatform.run.core.domain.model.AddressedMessage;
 import dev.processplatform.run.core.domain.model.Incident;
+import dev.processplatform.run.core.domain.model.MessageVerdict;
 import dev.processplatform.run.worker.adapters.out.rest.ConnectionDocument;
 import io.temporal.activity.ActivityOptions;
 import io.temporal.common.RetryOptions;
+import io.temporal.workflow.CancellationScope;
 import io.temporal.workflow.Promise;
 import io.temporal.workflow.Workflow;
 
@@ -51,6 +57,7 @@ final class RunActivityCalls {
   private final RunActivities activities = Workflow
       .newActivityStub(RunActivities.class, ACTIVITY_OPTIONS);
   private final UncheckedMarks unchecked = new UncheckedMarks();
+  private final Map<String, CancellationScope> scheduled = new HashMap<>();
   private final RunInput input;
   private int interventions;
 
@@ -119,6 +126,15 @@ final class RunActivityCalls {
         input.correlationId()));
   }
 
+  /** NOTE: a recusa não leva os valores da carga. */
+  void rejectMessage(AddressedMessage message,
+      MessageVerdict.Rejected.Reason reason) {
+    activities.rejectMessage(new MessageRejection(input.workspaceId(),
+        input.runId(), message.activationId(), message.messageName(),
+        message.messageId(), reason.value(), message.deliveryId(),
+        input.correlationId()));
+  }
+
   void rejectResolution(ResolutionInput resolution, String reason,
       String message) {
     activities.rejectResolution(new ResolutionRejection(input.workspaceId(),
@@ -160,16 +176,37 @@ final class RunActivityCalls {
    * Agenda a atividade do bloco pelo nome versionado na fila
    * {@code activity-standard} do worker Go (ADR 0044), com a política do
    * catálogo, a conexão lida e a chave do efeito da tentativa; o fim chega
-   * pela promessa.
+   * pela promessa. Ela roda num escopo próprio, que
+   * {@link #cancelActivity} cancela.
    */
   Promise<ActivityReply> runActivity(Node node, String activation,
       int attempt, ConnectionDocument connection, ActivityInput values) {
     ActivityRef activity = ActivityBlocks.activityOf(node).orElseThrow();
     ActivityCatalog.Policy policy = ActivityCatalog.BUILT_IN
         .policyOf(activity).orElseThrow();
-    return Workflow.newUntypedActivityStub(optionsOf(policy)).executeAsync(
-        activity.text(), ActivityReply.class,
-        callOf(activation, attempt, activity, connection, values));
+    ActivityCall call = callOf(activation, attempt, activity, connection,
+        values);
+    List<Promise<ActivityReply>> started = new ArrayList<>(1);
+    CancellationScope scope = Workflow.newCancellationScope(() -> started
+        .add(Workflow.newUntypedActivityStub(optionsOf(policy))
+            .executeAsync(activity.text(), ActivityReply.class, call)));
+    scope.run();
+    scheduled.put(activation, scope);
+    return started.getFirst();
+  }
+
+  /**
+   * Pede ao worker Go o cancelamento da atividade da ativação e diz se ela
+   * tinha saído do workflow. O pedido chega pelo heartbeat, e o efeito pode já
+   * ter ocorrido.
+   */
+  boolean cancelActivity(String activation) {
+    CancellationScope scope = scheduled.remove(activation);
+    if (scope == null) {
+      return false;
+    }
+    scope.cancel();
+    return true;
   }
 
   private ActivityCall callOf(String activation, int attempt,

@@ -9,6 +9,7 @@ import org.jboss.logging.Logger;
 
 import dev.processplatform.outbox.LogContext;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
+import dev.processplatform.run.core.domain.model.AddressedMessage;
 import dev.processplatform.run.core.domain.model.CapacityExpiry;
 import dev.processplatform.run.core.domain.model.Closing;
 import dev.processplatform.run.core.domain.model.CommandContext;
@@ -16,6 +17,7 @@ import dev.processplatform.run.core.domain.model.Decision;
 import dev.processplatform.run.core.domain.model.DecisionVerdict;
 import dev.processplatform.run.core.domain.model.EngineState;
 import dev.processplatform.run.core.domain.model.IdempotencyKey;
+import dev.processplatform.run.core.domain.model.MessageVerdict;
 import dev.processplatform.run.core.domain.model.MilestoneResult;
 import dev.processplatform.run.core.domain.model.Outcome;
 import dev.processplatform.run.core.domain.model.PersonId;
@@ -27,6 +29,7 @@ import dev.processplatform.run.core.domain.model.Signal;
 import dev.processplatform.run.core.domain.model.SignalVerdict;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
 import dev.processplatform.run.core.domain.port.out.ExecutionEngine;
+import dev.processplatform.run.core.domain.port.out.MessageDelivery;
 import dev.processplatform.run.core.domain.port.out.SignalDelivery;
 import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import dev.processplatform.run.core.domain.model.RunId;
@@ -72,14 +75,16 @@ import jakarta.enterprise.context.ApplicationScoped;
  * com o identificador do sinal como id (ADR 0043), e a resolução de um
  * incidente, o update {@code resolveIncident}, com o {@code eventId} da
  * mensagem como id; o vencimento da espera por vaga é um sinal, como a
- * resposta do marco.
+ * resposta do marco. A mensagem do processo é o update {@code message}, sem id
+ * próprio: quem reconhece a repetida é o workflow ({@link RunWorkflow}).
  * As chamadas ao Temporal bloqueiam e rodam no pool de workers do Mutiny.
  */
 @ApplicationScoped
 public class TemporalExecutionEngine
     implements
       ExecutionEngine,
-      SignalDelivery {
+      SignalDelivery,
+      MessageDelivery {
 
   static final SearchAttributeKey<String> WORKSPACE = SearchAttributeKey
       .forKeyword("workspaceId");
@@ -422,6 +427,48 @@ public class TemporalExecutionEngine
         return false;
       }
     });
+  }
+
+  /**
+   * NOTE: a recusa não é logada aqui: o workflow diz por que a mensagem não
+   * mudou nada, e a rota, no que ela deu.
+   */
+  @Override
+  public Uni<MessageVerdict> deliver(RunId run, AddressedMessage message) {
+    return blocking(() -> verdictOn(run, message));
+  }
+
+  private MessageVerdict verdictOn(RunId run, AddressedMessage message) {
+    UpdateOptions<MessageVerdict.Accepted> options = UpdateOptions
+        .newBuilder(MessageVerdict.Accepted.class)
+        .setUpdateName(RunWorkflow.MESSAGE_UPDATE)
+        .setWaitForStage(WorkflowUpdateStage.COMPLETED).build();
+    try {
+      return client.newUntypedWorkflowStub(run.value())
+          .startUpdate(options, message).getResult();
+    } catch (WorkflowNotFoundException closed) {
+      return new MessageVerdict.Rejected(
+          MessageVerdict.Rejected.Reason.RUN_CLOSED);
+    } catch (WorkflowUpdateException refused) {
+      return messageVerdictOf(refused);
+    }
+  }
+
+  /**
+   * A recusa do validador do update da mensagem como veredito; recusa de outro
+   * tipo é falha, e a mensagem fica na fila.
+   */
+  private static MessageVerdict messageVerdictOf(
+      WorkflowUpdateException refused) {
+    if (refused.getCause() instanceof ApplicationFailure failure) {
+      for (MessageVerdict.Rejected.Reason reason : MessageVerdict.Rejected.Reason
+          .values()) {
+        if (reason.value().equals(failure.getType())) {
+          return new MessageVerdict.Rejected(reason);
+        }
+      }
+    }
+    throw refused;
   }
 
   /** O sinal a um workflow já encerrado não muda nada. */

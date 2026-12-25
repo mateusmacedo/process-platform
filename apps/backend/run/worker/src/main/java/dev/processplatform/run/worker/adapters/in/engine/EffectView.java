@@ -77,6 +77,16 @@ import dev.processplatform.run.core.domain.model.SignalSubscription;
         name = "signal-thrown"),
     @JsonSubTypes.Type(value = EffectView.SignalCaught.class,
         name = "signal-caught"),
+    @JsonSubTypes.Type(value = EffectView.MessageWaitStarted.class,
+        name = "message-wait-started"),
+    @JsonSubTypes.Type(value = EffectView.MessageListeners.class,
+        name = "message-listeners"),
+    @JsonSubTypes.Type(value = EffectView.MessageSent.class,
+        name = "message-sent"),
+    @JsonSubTypes.Type(value = EffectView.MessageCaught.class,
+        name = "message-caught"),
+    @JsonSubTypes.Type(value = EffectView.ActivityCancelled.class,
+        name = "activity-cancelled"),
     @JsonSubTypes.Type(value = EffectView.Finished.class, name = "finished")})
 public sealed interface EffectView {
 
@@ -270,6 +280,58 @@ public sealed interface EffectView {
       String exceptionName, String signalName, boolean interrupting)
       implements
         EffectView {
+  }
+
+  /** O que o passo fez com as mensagens do processo. */
+  sealed interface MessageView extends EffectView {
+  }
+
+  /**
+   * A etapa passou a esperar uma das mensagens declaradas, sem tarefa, com o
+   * instante em que vence ({@code AAAA-MM-DDTHH:MM:SSZ}), que falta na espera
+   * sem prazo.
+   */
+  record MessageWaitStarted(String activation, String step, String stepName,
+      List<String> messageNames,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String dueAt)
+      implements
+        MessageView {
+
+    public MessageWaitStarted {
+      messageNames = List.copyOf(messageNames);
+    }
+  }
+
+  /** Quem espera mensagens na execução depois do passo, todos. */
+  record MessageListeners(List<MessageListenerView> listeners)
+      implements
+        MessageView {
+  }
+
+  /** Uma espera; sem {@code exception}, é a da própria etapa. */
+  record MessageListenerView(String step, String stepName, String activation,
+      String message,
+      @JsonInclude(JsonInclude.Include.NON_NULL) ExceptionView exception) {
+  }
+
+  /** A etapa enviou a mensagem, com os valores da carga. */
+  record MessageSent(String step, String stepName, String messageName,
+      Map<String, Object> values) implements MessageView {
+  }
+
+  /** A borda da etapa recebeu a mensagem. */
+  record MessageCaught(String step, String stepName, String exception,
+      String exceptionName, String messageName, boolean interrupting)
+      implements
+        MessageView {
+  }
+
+  /**
+   * A mensagem que a borda recebeu cancelou a atividade que o worker Go
+   * executava na ativação; o efeito dela pode ter ocorrido.
+   */
+  record ActivityCancelled(String activation, String step, String stepName,
+      String activityTitle, String messageName) implements MessageView {
   }
 
   /**

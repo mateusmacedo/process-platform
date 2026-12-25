@@ -59,7 +59,11 @@ import io.temporal.testing.WorkflowReplayer;
  * entrega à mãe no lançamento; o {@code signal-broadcast} sai do cenário
  * {@code theInterruptingBoundaryCatchesTheBroadcastSignal} do
  * {@link InterpreterWorkflowSignalEventsTest} e prova o sinal difundido que a
- * borda captura (ADR 0057). O {@code decision-rejections} sai do cenário
+ * borda captura (ADR 0057); o {@code messages} sai do cenário
+ * {@code theRunReceivesSendsAndCancelsTheActivityByMessage} do
+ * {@link InterpreterWorkflowMessagesTest} e prova a mensagem recebida, a
+ * enviada e a atividade em curso que a borda cancela (ADR 0057). O
+ * {@code decision-rejections} sai do cenário
  * {@code aDecisionOnItsWayWhenTheRunEndsIsRejectedAsClosed} do
  * {@link InterpreterWorkflowTest} e prova a recusa {@code run_closed} da
  * decisão que fica na fila quando outro passo encerra a execução; o
@@ -74,7 +78,7 @@ class RecordedHistoriesReplayTest {
       "milestone-parking", "loops", "for-each", "real-timers", "signals",
       "pause-gates", "incidents", "child-runs", "compensation",
       "activities", "decision-left-queued", "decision-rejections", "errors",
-      "escalations", "signal-broadcast");
+      "escalations", "signal-broadcast", "messages");
 
   /**
    * WHY: os históricos gravados com a forma de hoje da projeção. O
@@ -87,7 +91,8 @@ class RecordedHistoriesReplayTest {
       "milestone-blocking", "milestone-parking", "loops", "for-each",
       "real-timers", "signals", "pause-gates", "incidents", "child-runs",
       "compensation", "activities", "decision-left-queued",
-      "decision-rejections", "errors", "escalations", "signal-broadcast");
+      "decision-rejections", "errors", "escalations", "signal-broadcast",
+      "messages");
   private static final String PROJECT_ACTIVITY = "Project";
   private static final ObjectMapper JSON = new ObjectMapper();
 

@@ -12,8 +12,9 @@ import io.temporal.workflow.Workflow;
 
 /**
  * Os eventos do processo que a execução troca com outras: as escalações que a
- * filha entrega à mãe e os sinais difundidos. Entrega as escalações desta
- * execução e registra, com a linha e a medida, o que fica sem quem o receba.
+ * filha entrega à mãe, os sinais difundidos e as mensagens
+ * ({@link MessageExchange}). Entrega as escalações desta execução e registra,
+ * com a linha e a medida, o que fica sem quem o receba.
  *
  * <p>
  * WHY: as linhas saem pelo logger do workflow, que cala no replay.
@@ -32,11 +33,13 @@ final class ExchangedEvents {
   private final Logger log;
   private final ChildEscalations escalations = new ChildEscalations();
   private final WorkflowMeasures measures = new WorkflowMeasures();
+  private final MessageExchange messages;
   private String runId;
   private String operation;
 
   ExchangedEvents(Logger log) {
     this.log = log;
+    this.messages = new MessageExchange(log, measures);
   }
 
   /**
@@ -49,6 +52,11 @@ final class ExchangedEvents {
   void identify(RunInput input) {
     runId = input.runId();
     operation = input.correlationId();
+    messages.identify(input);
+  }
+
+  MessageExchange messages() {
+    return messages;
   }
 
   /** Guarda a escalação que a execução entrega à mãe. */

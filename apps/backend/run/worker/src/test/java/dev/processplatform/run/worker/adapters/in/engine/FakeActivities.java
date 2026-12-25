@@ -38,6 +38,7 @@ public final class FakeActivities implements RunActivities {
   private final BlockingQueue<EngineResult> results = new LinkedBlockingQueue<>();
   private final BlockingQueue<Rejection> rejections = new LinkedBlockingQueue<>();
   private final BlockingQueue<SignalRejection> signalRejections = new LinkedBlockingQueue<>();
+  private final BlockingQueue<MessageRejection> messageRejections = new LinkedBlockingQueue<>();
   private final BlockingQueue<ResolutionRejection> resolutionRejections = new LinkedBlockingQueue<>();
   private final List<Object> calls = new CopyOnWriteArrayList<>();
   private final Map<String, VersionDocuments> versions = new ConcurrentHashMap<>();
@@ -247,6 +248,16 @@ public final class FakeActivities implements RunActivities {
   public void rejectSignal(SignalRejection rejection) {
     concludeBeforeTheTestSees();
     signalRejections.add(rejection);
+  }
+
+  @Override
+  public void rejectMessage(MessageRejection rejection) {
+    concludeBeforeTheTestSees();
+    messageRejections.add(rejection);
+  }
+
+  public MessageRejection nextMessageRejection() {
+    return next(messageRejections);
   }
 
   @Override
