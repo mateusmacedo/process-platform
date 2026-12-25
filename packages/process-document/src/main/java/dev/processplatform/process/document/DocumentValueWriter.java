@@ -31,6 +31,7 @@ final class DocumentValueWriter {
   private static final String LAST_DAY_OF_MONTH = "last";
   private static final String SUBFIELDS = "fields";
   private static final String CHECK_KEY = "check";
+  private static final String DEFINITION_ID = "definitionId";
 
   private DocumentValueWriter() {
   }
@@ -75,7 +76,7 @@ final class DocumentValueWriter {
 
   private static ObjectNode called(CalledProcess called, JsonNode source) {
     ObjectNode written = DocumentWriter.copyOf(source);
-    written.put("definitionId", called.definitionId());
+    written.put(DEFINITION_ID, called.definitionId());
     written.put("name", called.name());
     written.put("version", called.version());
     return written;
@@ -125,7 +126,7 @@ final class DocumentValueWriter {
       return null;
     }
     for (JsonNode item : items) {
-      if (definitionId.equals(item.path("definitionId").asText(null))) {
+      if (definitionId.equals(item.path(DEFINITION_ID).asText(null))) {
         return item;
       }
     }
@@ -134,14 +135,14 @@ final class DocumentValueWriter {
 
   private static ObjectNode eventInput(EventInput input, JsonNode source) {
     ObjectNode written = DocumentWriter.copyOf(source);
-    written.put("definitionId", input.definitionId());
+    written.put(DEFINITION_ID, input.definitionId());
     written.set("mappings", list(input.mappings(), written.get("mappings")));
     return written;
   }
 
   private static ObjectNode eventOutput(EventOutput output, JsonNode source) {
     ObjectNode written = DocumentWriter.copyOf(source);
-    written.put("definitionId", output.definitionId());
+    written.put(DEFINITION_ID, output.definitionId());
     written.put("key", output.key());
     return written;
   }
