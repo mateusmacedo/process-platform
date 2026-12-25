@@ -1,5 +1,10 @@
 import { collectionProgress } from '../execution/collections';
 import { intervene } from '../execution/interventions';
+import { receiveMessage } from '../execution/message-delivery';
+import {
+  type MessageSubscription,
+  messageSubscriptionsOf,
+} from '../execution/message-listening';
 import type {
   ActivationRecord,
   InterventionKind,
@@ -83,6 +88,17 @@ function activationView(activation: ActivationRecord): JsonObject {
   };
 }
 
+/** Uma espera no formato do `RunMessageSubscription` do `run`. */
+function messageSubscriptionView({
+  exception,
+  ...subscription
+}: MessageSubscription): JsonObject {
+  return {
+    ...subscription,
+    exception: exception === null ? null : { ...exception },
+  };
+}
+
 /** A execução no formato do `RunResponse` do `run`. */
 export function runView(run: RunRecord): JsonObject {
   return {
@@ -105,6 +121,9 @@ export function runView(run: RunRecord): JsonObject {
     migratedTo: run.closing?.migratedTo ?? null,
     activations: run.activations.map(activationView),
     signalSubscriptions: signalSubscriptionsOf(run),
+    messageSubscriptions: messageSubscriptionsOf(run).map(
+      messageSubscriptionView,
+    ),
     data: dataView(run),
     ...stepStatesView(run),
     pending: run.pending === null ? null : { ...run.pending },
@@ -193,6 +212,19 @@ function signal({ world, params, body }: RunRequest): ServiceAnswer {
   return { status: ACCEPTED, body: receipt };
 }
 
+/** A mensagem registrada: `202` com o recibo; as recusas saem do motor simulado, como as do sinal. */
+function message({ world, params, body }: RunRequest): ServiceAnswer {
+  const asked = (body ?? {}) as JsonObject;
+  const receipt = receiveMessage({
+    world,
+    runId: params.runId,
+    activationId: textOf(asked.activationId),
+    messageName: textOf(asked.messageName),
+    values: (asked.values ?? {}) as JsonObject,
+  });
+  return { status: ACCEPTED, body: receipt };
+}
+
 /** Os handlers do `run`, pelo método e pelo caminho do contrato depois de `/v1/workspaces/{workspaceId}`. */
 export const RUN_HANDLERS: ServiceHandlers<ExecutionWorld> = {
   'get /runs': listRuns,
@@ -204,6 +236,7 @@ export const RUN_HANDLERS: ServiceHandlers<ExecutionWorld> = {
   'post /runs/{runId}/pauses': intervention('pause'),
   'post /runs/{runId}/resumptions': intervention('resume'),
   'post /runs/{runId}/signals': signal,
+  'post /runs/{runId}/messages': message,
   ...INCIDENT_HANDLERS,
   ...MIGRATION_HANDLERS,
 };

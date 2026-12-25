@@ -10,6 +10,7 @@ export type RunWaiting =
   | 'milestone'
   | 'time'
   | 'signal'
+  | 'message'
   | 'incident'
   | 'child'
   | 'activity';
@@ -22,7 +23,7 @@ export interface ItemRecord {
 
 /**
  * Uma etapa em curso da execução: a que espera uma pessoa tem a tarefa; a que espera um marco, o nome dele; a que espera
- * o tempo (`time`) ou um sinal (`signal`) não tem tarefa.
+ * o tempo (`time`), um sinal (`signal`) ou uma mensagem (`message`) não tem tarefa.
  */
 export interface ActivationRecord {
   readonly activationId: string;
@@ -34,7 +35,7 @@ export interface ActivationRecord {
   readonly milestone: string | null;
   /** O item do "para cada" que a etapa resolve; sem ele, a etapa não é de um item. */
   readonly item?: ItemRecord;
-  /** O instante em que o temporizador vence, ou em que a espera por sinal expira; sem ele, a espera não tem prazo. */
+  /** O instante em que o temporizador vence, ou em que a espera por sinal ou mensagem expira; sem ele, não há prazo. */
   readonly dueAt?: string;
   /** O evento que a espera por sinal aguarda, lido do bloco; sem ele, o bloco não define o evento. */
   readonly eventName?: string;
@@ -180,6 +181,15 @@ export interface ListeningRecord {
   readonly exception: ExceptionRecord | null;
 }
 
+/** Uma mensagem que uma etapa da parada espera, lida do bloco dela na abertura. */
+export interface AwaitedMessageRecord {
+  /** O endereço da etapa no desenho. */
+  readonly step: string;
+  readonly messageName: string;
+  /** A borda que espera; `null` quando quem espera é a própria etapa. */
+  readonly exception: ExceptionRecord | null;
+}
+
 /** A execução como o `run` a guarda; `stop` é a parada do roteiro em que ela está. */
 export interface RunRecord {
   readonly runId: string;
@@ -198,6 +208,8 @@ export interface RunRecord {
   readonly activations: readonly ActivationRecord[];
   /** Os sinais que as etapas da parada escutam enquanto estão em curso; sem ele, nenhum. */
   readonly listening?: readonly ListeningRecord[];
+  /** As mensagens que as etapas da parada esperam enquanto estão em curso; sem ele, nenhuma. */
+  readonly awaitedMessages?: readonly AwaitedMessageRecord[];
   readonly pending: PendingRecord | null;
   readonly closing: ClosingRecord | null;
   /** Os dados do processo, pelo endereço da etapa, na ordem em que as etapas os deixaram. */

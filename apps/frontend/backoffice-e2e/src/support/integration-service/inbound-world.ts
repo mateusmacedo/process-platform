@@ -1,4 +1,8 @@
-export type InboundKindName = 'CREATE_CARD' | 'SIGNAL_RUN' | 'PUBLISH_SIGNAL';
+export type InboundKindName =
+  | 'CREATE_CARD'
+  | 'SIGNAL_RUN'
+  | 'PUBLISH_SIGNAL'
+  | 'PUBLISH_MESSAGE';
 
 export type InboundOutcomeName = 'ACCEPTED' | 'DUPLICATE' | 'REJECTED';
 

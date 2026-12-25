@@ -1,10 +1,12 @@
 import { InboundWorld } from './inbound-world';
 
+/** Os nomes que o `integration` aceita e devolve, com a versão do esquema, como o `WebhookEventName` do contrato. */
 export type WebhookEventName =
-  | 'card.created'
-  | 'card.moved'
-  | 'task.decided'
-  | 'run.closed';
+  | 'card.created.v1'
+  | 'card.moved.v1'
+  | 'task.decided.v1'
+  | 'run.closed.v1'
+  | 'message.sent.v1';
 
 export interface StoredWebhook {
   readonly id: string;
