@@ -19,6 +19,7 @@ import dev.processplatform.process.graph.domain.model.RunState;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
 import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.MessageVerdict;
+import dev.processplatform.run.worker.adapters.in.engine.RetainedLookup.RetainedWait;
 import dev.processplatform.run.worker.adapters.out.rest.ConnectionDocument;
 import io.temporal.activity.ActivityOptions;
 import io.temporal.common.RetryOptions;
@@ -96,6 +97,15 @@ final class RunActivityCalls {
     activities.project(new Projection(input.workspaceId(), input.runId(),
         SignalOrigins.describedIn(plan, effects), cause,
         input.correlationId(), StepStatesView.of(plan, state, unchecked)));
+  }
+
+  /**
+   * Procura a mensagem guardada de cada espera que a projeção gravou; a que
+   * serve chega pelo update {@code message}, como as outras.
+   */
+  void deliverRetained(List<RetainedWait> waits) {
+    activities.deliverRetained(new RetainedLookup(input.workspaceId(),
+        input.runId(), input.correlationId(), waits));
   }
 
   /** Encerra a execução com a causa e o motivo, se houver. */

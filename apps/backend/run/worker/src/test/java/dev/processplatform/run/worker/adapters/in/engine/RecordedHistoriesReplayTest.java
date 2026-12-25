@@ -62,7 +62,11 @@ import io.temporal.testing.WorkflowReplayer;
  * borda captura (ADR 0057); o {@code messages} sai do cenário
  * {@code theRunReceivesSendsAndCancelsTheActivityByMessage} do
  * {@link InterpreterWorkflowMessagesTest} e prova a mensagem recebida, a
- * enviada e a atividade em curso que a borda cancela (ADR 0057). O
+ * enviada e a atividade em curso que a borda cancela (ADR 0057); o
+ * {@code correlation} sai do cenário
+ * {@code theRetainedMessageOfTheSameKeyReachesTheWaitThatOpens} do
+ * {@link InterpreterWorkflowCorrelationTest} e prova as chaves de correlação
+ * projetadas e a mensagem guardada antes da espera (ADR 0057). O
  * {@code decision-rejections} sai do cenário
  * {@code aDecisionOnItsWayWhenTheRunEndsIsRejectedAsClosed} do
  * {@link InterpreterWorkflowTest} e prova a recusa {@code run_closed} da
@@ -78,7 +82,8 @@ class RecordedHistoriesReplayTest {
       "milestone-parking", "loops", "for-each", "real-timers", "signals",
       "pause-gates", "incidents", "child-runs", "compensation",
       "activities", "decision-left-queued", "decision-rejections", "errors",
-      "escalations", "signal-broadcast", "messages");
+      "escalations", "signal-broadcast", "messages",
+      "correlation");
 
   /**
    * WHY: os históricos gravados com a forma de hoje da projeção. O
@@ -92,7 +97,7 @@ class RecordedHistoriesReplayTest {
       "real-timers", "signals", "pause-gates", "incidents", "child-runs",
       "compensation", "activities", "decision-left-queued",
       "decision-rejections", "errors", "escalations", "signal-broadcast",
-      "messages");
+      "messages", "correlation");
   private static final String PROJECT_ACTIVITY = "Project";
   private static final ObjectMapper JSON = new ObjectMapper();
 

@@ -29,9 +29,11 @@ final class MessageTranslation {
       case EffectView.MessageListeners(var listeners) ->
         new InterpreterEffect.MessageListeners(listeners.stream()
             .map(MessageTranslation::listenerOf).toList());
-      case EffectView.MessageSent(var step, var stepName, var messageName, var values) ->
+      case EffectView.CorrelationKeys(var keys) ->
+        new InterpreterEffect.CorrelationKeys(keys);
+      case EffectView.MessageSent(var step, var stepName, var messageName, var values, var retention) ->
         new InterpreterEffect.MessageSent(step, stepName, messageName,
-            values);
+            values, Optional.ofNullable(retention));
       case EffectView.MessageCaught(var step, var stepName, var exception, var exceptionName, var messageName, var interrupting) ->
         new InterpreterEffect.MessageCaught(step, stepName, exception,
             exceptionName, messageName, interrupting);
@@ -44,7 +46,7 @@ final class MessageTranslation {
   private static MessageListener listenerOf(MessageListenerView view) {
     return new MessageListener(
         new MessageSubscription(view.step(), view.activation(),
-            view.message()),
+            view.message(), view.keys()),
         view.stepName(), Optional.ofNullable(view.exception())
             .map(MessageTranslation::exceptionOf));
   }

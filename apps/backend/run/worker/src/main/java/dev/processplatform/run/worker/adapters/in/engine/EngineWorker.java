@@ -22,9 +22,10 @@ import jakarta.enterprise.event.Observes;
 
 /**
  * O worker do Temporal no processo: registra na fila de tarefas o workflow
- * interpretador, o de verificação, o do reconciliador e as atividades, começa
- * a buscar tarefas na partida e drena na parada. Antes de buscar, carrega o
- * catálogo de atividades que o workflow usa (ADR 0044).
+ * interpretador, o de verificação, os dos reconciliadores, o do vencimento das
+ * mensagens guardadas e as atividades, começa a buscar tarefas na partida e
+ * drena na parada. Antes de buscar, carrega o catálogo de atividades que o
+ * workflow usa (ADR 0044).
  *
  * <p>
  * NOTE: na parada, a fábrica deixa de buscar tarefas e termina as que já
@@ -45,17 +46,20 @@ public class EngineWorker {
   private final RunActivities activities;
   private final ReconcilerActivities reconciler;
   private final MigrationReconcileActivities migrationReconcile;
+  private final MessageExpiryActivities messageExpiry;
 
   public EngineWorker(WorkerFactory factory, TemporalSettings settings,
       VersioningSettings versioning, RunActivities activities,
       ReconcilerActivities reconciler,
-      MigrationReconcileActivities migrationReconcile) {
+      MigrationReconcileActivities migrationReconcile,
+      MessageExpiryActivities messageExpiry) {
     this.factory = factory;
     this.settings = settings;
     this.versioning = versioning;
     this.activities = activities;
     this.reconciler = reconciler;
     this.migrationReconcile = migrationReconcile;
+    this.messageExpiry = messageExpiry;
   }
 
   void start(
@@ -64,9 +68,9 @@ public class EngineWorker {
         optionsOf(versioning));
     worker.registerWorkflowImplementationTypes(EchoVerification.class,
         InterpreterWorkflow.class, ClosedRunsReconciliation.class,
-        MigrationReconciliation.class);
+        MigrationReconciliation.class, RetainedMessagesExpiration.class);
     worker.registerActivitiesImplementations(activities, reconciler,
-        migrationReconcile);
+        migrationReconcile, messageExpiry);
     Set<String> catalog = ActivityCatalog.BUILT_IN.names();
     factory.start();
     LOG.infof(

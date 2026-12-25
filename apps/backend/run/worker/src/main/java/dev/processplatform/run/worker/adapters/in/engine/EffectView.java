@@ -9,6 +9,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
+import dev.processplatform.process.graph.domain.model.RunKeyValue;
+import dev.processplatform.run.core.domain.model.AwaitedKey;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
 
 /**
@@ -81,6 +83,8 @@ import dev.processplatform.run.core.domain.model.SignalSubscription;
         name = "message-wait-started"),
     @JsonSubTypes.Type(value = EffectView.MessageListeners.class,
         name = "message-listeners"),
+    @JsonSubTypes.Type(value = EffectView.CorrelationKeys.class,
+        name = "correlation-keys"),
     @JsonSubTypes.Type(value = EffectView.MessageSent.class,
         name = "message-sent"),
     @JsonSubTypes.Type(value = EffectView.MessageCaught.class,
@@ -308,15 +312,50 @@ public sealed interface EffectView {
         MessageView {
   }
 
-  /** Uma espera; sem {@code exception}, é a da própria etapa. */
+  /**
+   * Uma espera; sem {@code exception}, é a da própria etapa, e sem {@code keys},
+   * a mensagem não leva chave de correlação nesse processo.
+   */
   record MessageListenerView(String step, String stepName, String activation,
       String message,
-      @JsonInclude(JsonInclude.Include.NON_NULL) ExceptionView exception) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) ExceptionView exception,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<AwaitedKey> keys) {
+
+    public MessageListenerView {
+      keys = keys == null ? List.of() : List.copyOf(keys);
+    }
+
+    /** A espera que casa só pelo nome. */
+    public MessageListenerView(String step, String stepName,
+        String activation, String message, ExceptionView exception) {
+      this(step, stepName, activation, message, exception, List.of());
+    }
   }
 
-  /** A etapa enviou a mensagem, com os valores da carga. */
+  /** O valor de cada chave de correlação da execução depois do passo, todas. */
+  record CorrelationKeys(List<RunKeyValue> keys) implements MessageView {
+
+    public CorrelationKeys {
+      keys = List.copyOf(keys);
+    }
+  }
+
+  /**
+   * A etapa enviou a mensagem, com os valores da carga e o prazo declarado em
+   * que ela fica guardada sem ninguém a esperar, que falta ({@code null}) sem
+   * um.
+   */
   record MessageSent(String step, String stepName, String messageName,
-      Map<String, Object> values) implements MessageView {
+      Map<String, Object> values,
+      @JsonInclude(JsonInclude.Include.NON_NULL) String retention)
+      implements
+        MessageView {
+
+    /** O envio da mensagem que não é guardada. */
+    public MessageSent(String step, String stepName, String messageName,
+        Map<String, Object> values) {
+      this(step, stepName, messageName, values, null);
+    }
   }
 
   /** A borda da etapa recebeu a mensagem. */

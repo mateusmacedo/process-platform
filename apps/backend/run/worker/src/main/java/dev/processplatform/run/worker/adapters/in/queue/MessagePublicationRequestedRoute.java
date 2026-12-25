@@ -12,7 +12,8 @@ import jakarta.inject.Inject;
 /**
  * A mensagem publicada de fora pela integração
  * ({@code run.message-publication-requested.v1}) à espera de uma execução do
- * workspace, pelo nome, com o {@code PublishMessage}.
+ * workspace, pelo nome e pelas chaves de correlação, com o
+ * {@code PublishMessage}.
  *
  * <p>
  * NOTE: a mensagem é identificada pela integração e pela chave do remetente,
@@ -53,11 +54,10 @@ public class MessagePublicationRequestedRoute implements InboxRoute {
         .execute(new PublishMessage.Command(
             new WorkspaceId(message.workspaceId()), Optional.empty(),
             messageName, body.values("values"), messageId,
-            message.eventId()))
+            message.eventId(), Optional.empty()))
         .invoke(outcome -> report.register(message,
             new MessageReport.Entry(MessageReport.Origin.INTEGRATION,
-                integrationId, messageId, messageName, outcome.result(),
-                outcome.waits(), outcome.target())))
+                integrationId, messageId, messageName, outcome)))
         .replaceWithVoid();
   }
 }

@@ -10,6 +10,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 import org.jboss.logging.Logger;
 
@@ -48,6 +49,9 @@ public final class FakeActivities implements RunActivities {
   private final Map<String, CountDownLatch> versionGates = new ConcurrentHashMap<>();
   private final Map<String, ConnectionDocument> connections = new ConcurrentHashMap<>();
   private final List<ConnectionRequest> connectionReads = new CopyOnWriteArrayList<>();
+  private final BlockingQueue<RetainedLookup> lookups = new LinkedBlockingQueue<>();
+  private volatile Consumer<RetainedLookup> retained = lookup -> {
+  };
   private volatile CountDownLatch loadGate = new CountDownLatch(0);
   private volatile CountDownLatch resultGate = new CountDownLatch(0);
   private volatile CountDownLatch projectionGate = new CountDownLatch(0);
@@ -117,6 +121,22 @@ public final class FakeActivities implements RunActivities {
 
   public List<ConnectionRequest> connectionReads() {
     return List.copyOf(connectionReads);
+  }
+
+  /** Faz o papel de quem guarda as mensagens, a cada espera que abre. */
+  public void whenLookingForRetained(Consumer<RetainedLookup> delivery) {
+    retained = delivery;
+  }
+
+  @Override
+  public void deliverRetained(RetainedLookup lookup) {
+    retained.accept(lookup);
+    concludeBeforeTheTestSees();
+    lookups.add(lookup);
+  }
+
+  public RetainedLookup nextLookup() {
+    return next(lookups);
   }
 
   /** A próxima projeção da execução dada, na ordem em que o workflow a pediu. */

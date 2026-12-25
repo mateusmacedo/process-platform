@@ -2,6 +2,8 @@ package dev.processplatform.run.worker.config;
 
 import java.time.Clock;
 
+import dev.processplatform.process.cel.CelExpressionEngine;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.run.core.application.service.AdvanceMigrationBatch;
 import dev.processplatform.run.core.application.service.AnalyzeMigrationPlan;
 import dev.processplatform.run.core.application.service.ApplyEngineResult;
@@ -12,7 +14,9 @@ import dev.processplatform.run.core.application.service.DeliverDecision;
 import dev.processplatform.run.core.application.service.DeliverExternalSignal;
 import dev.processplatform.run.core.application.service.DeliverMessage;
 import dev.processplatform.run.core.application.service.DeliverResolution;
+import dev.processplatform.run.core.application.service.DeliverRetainedMessages;
 import dev.processplatform.run.core.application.service.DeliverSignal;
+import dev.processplatform.run.core.application.service.ExpireRetainedMessages;
 import dev.processplatform.run.core.application.service.ForwardIntervention;
 import dev.processplatform.run.core.application.service.MigrationConductor;
 import dev.processplatform.run.core.application.service.ProjectRunEffects;
@@ -30,6 +34,7 @@ import dev.processplatform.run.core.domain.port.out.ExecutionEngine;
 import dev.processplatform.run.core.domain.port.out.MessageDelivery;
 import dev.processplatform.run.core.domain.port.out.MessageDestinations;
 import dev.processplatform.run.core.domain.port.out.MessageWaits;
+import dev.processplatform.run.core.domain.port.out.RetainedMessages;
 import dev.processplatform.run.core.domain.port.out.SignalDelivery;
 import dev.processplatform.run.core.domain.port.out.SignalSubscribers;
 import dev.processplatform.run.core.domain.port.out.MigrationAnalyses;
@@ -112,11 +117,36 @@ public class UseCases {
     return new DeliverMessage(runs, timeline, delivery, clock);
   }
 
+  /** A linguagem das expressões que tiram as chaves de uma mensagem. */
+  @Produces
+  @ApplicationScoped
+  ExpressionEngine expressionEngine() {
+    return new CelExpressionEngine();
+  }
+
   @Produces
   @ApplicationScoped
   PublishMessage publishMessage(MessageWaits waits,
-      MessageDestinations destinations, MessageDelivery delivery) {
-    return new PublishMessage(waits, destinations, delivery);
+      MessageDestinations destinations, MessageDelivery delivery,
+      RetainedMessages retained, ExpressionEngine expressions, Clock clock) {
+    return new PublishMessage(waits, destinations, delivery, retained,
+        expressions, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  DeliverRetainedMessages deliverRetainedMessages(RetainedMessages retained,
+      MessageDestinations destinations, MessageDelivery delivery,
+      ExpressionEngine expressions, Clock clock) {
+    return new DeliverRetainedMessages(retained, destinations, delivery,
+        expressions, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  ExpireRetainedMessages expireRetainedMessages(RetainedMessages retained,
+      Clock clock) {
+    return new ExpireRetainedMessages(retained, clock);
   }
 
   @Produces
