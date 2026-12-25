@@ -40,9 +40,8 @@ final class SignalOrigins {
       List<EffectView> effects) {
     List<EffectView> described = new ArrayList<>();
     for (EffectView effect : effects) {
-      described.add(effect instanceof SignalSubscriptions listening
-          ? new SignalListeners(
-              listenersOf(plan, listening.subscriptions()))
+      described.add(effect instanceof SignalSubscriptions(var subscriptions)
+          ? new SignalListeners(listenersOf(plan, subscriptions))
           : effect);
     }
     return described;

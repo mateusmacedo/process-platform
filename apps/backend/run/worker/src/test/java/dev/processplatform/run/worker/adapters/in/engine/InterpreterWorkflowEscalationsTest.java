@@ -167,8 +167,9 @@ class InterpreterWorkflowEscalationsTest {
       rig.activities().nextProjectionOf(RUN);
       Projection raised = payInTheChild(rig);
       Projection caught = rig.activities().nextProjectionOf(RUN);
+      WorkflowStub child = rig.stub(CHILD);
       assertThrows(WorkflowFailedException.class,
-          () -> rig.stub(CHILD).getResult(RunView.class));
+          () -> child.getResult(RunView.class));
       mother.decide(complete(RUN, effectOf(StepOpened.class, caught)));
       RunView done = rig.stub(RUN).getResult(RunView.class);
       rig.recordHistory(RUN, "escalations");

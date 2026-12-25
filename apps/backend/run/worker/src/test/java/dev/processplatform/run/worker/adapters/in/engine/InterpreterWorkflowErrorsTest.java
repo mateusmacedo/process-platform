@@ -289,10 +289,11 @@ class InterpreterWorkflowErrorsTest {
       rig.activities().nextProjection();
       IncidentOpened uncertain = effectOf(IncidentOpened.class,
           rig.activities().nextProjection());
+      ResolutionInput failing = resolution("d-fail", "incident-1", "token-1",
+          ResolutionInput.FAIL);
       WorkflowUpdateException refused = assertThrows(
           WorkflowUpdateException.class,
-          () -> workflow.resolveIncident(resolution("d-fail", "incident-1",
-              "token-1", ResolutionInput.FAIL)));
+          () -> workflow.resolveIncident(failing));
 
       assertFalse(uncertain.acceptsFailure());
       assertEquals(ResolutionInput.INVALID_RESOLUTION,
