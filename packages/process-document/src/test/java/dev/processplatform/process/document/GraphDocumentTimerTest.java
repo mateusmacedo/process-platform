@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,6 +38,8 @@ class GraphDocumentTimerTest {
           "eventDefinitions":[
            {"id":"data","type":"timer","timeDate":"2026-12-25T10:00Z"},
            {"id":"ciclo","type":"timer","timeCycle":"R3/PT10M"},
+           {"id":"calculada","type":"timer",
+            "timeCycle":"etapas.contrato.repeticao"},
            {"id":"vazia","type":"timer"}],
           "eventDefinitionRefs":["prazo"]}}],
        "edges":[]}}
@@ -55,8 +56,9 @@ class GraphDocumentTimerTest {
     assertEquals(
         List.of(
             EventDefinition.TimerDefinition.at("data", "2026-12-25T10:00Z"),
-            new EventDefinition.TimerDefinition("ciclo", null, null,
-                "R3/PT10M", List.of(), Map.of()),
+            EventDefinition.TimerDefinition.every("ciclo", "R3/PT10M"),
+            EventDefinition.TimerDefinition.every("calculada",
+                "etapas.contrato.repeticao"),
             EventDefinition.TimerDefinition.after("vazia", null)),
         graph.node("borda").orElseThrow().data().eventDefinitions());
     assertEquals(EventDefinition.TimerDefinition.after("prazo", "P2D"),
