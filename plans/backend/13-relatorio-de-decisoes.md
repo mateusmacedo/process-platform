@@ -2144,6 +2144,25 @@ Origem: [retorno-184-painel.md](./13-levantamento/retornos/retorno-184-painel.md
 - **O que não foi conferido na máquina**: os três testes que abrem página. Fora do CI, o painel do E2E vem do Floci, e subir o `next start` no host é proibido (rule `floci-only`). Opções: subir o ambiente local só para isso, com 4,5 GB de memória e outros agentes trabalhando; ou conferir pela leitura do componente e deixar a esteira provar. Escolhida: a segunda.
 - **Agente da tela da #185**: um agente isolado só escreve na worktree dele, e ela some quando o turno acaba sem mudança. O agente foi aberto de novo para trabalhar nela do começo ao fim; o resultado vem para a branch da #185 por quem orquestra.
 
+#### Segunda esteira do PR #247 e os 27 achados do Sonar (25/12 18:15 a 18:20)
+
+`Checks` e `E2E` passaram na ponta `346d2781`. A `Análise` reprovou só pelos achados abertos: quality gate `OK`, 98,8% de cobertura e 0,2% de duplicação no código novo, nenhum hotspot, 27 achados. Todos foram corrigidos na causa, sem marcar nem suprimir nenhum. As escolhas:
+
+- **`@Singleton` sem motivo escrito** (`java:S9068`, em `EngineRejections` e `RetainedDeliveries`). Opções: escrever o motivo do escopo; trocar por `@ApplicationScoped`. Escolhida: trocar. Por quê: o motivo que os outros `@Singleton` do pacote têm (o Temporal registra a instância e lê a classe dela, `EngineActivities`) não vale para estes dois, que são injetados.
+- **Chamada dentro da linha de log** (`java:S2629`, seis linhas em `MessageExchange`). Opções: cercar com a pergunta do nível; pôr a chave da execução numa variável antes. Escolhida: a variável. Por quê: as linhas são `INFO` e `WARN`, sempre ligadas, e o cerco só acrescentaria um desvio a testar.
+- **Conjunto dado como não usado** (`java:S4030`, em `RunCorrelations`). Opções: manter o laço e trocar a leitura; dizer a regra com dois conjuntos (as chaves calculadas antes e as que ficaram sem valor) e perguntar se eles se cruzam. Escolhida: os dois conjuntos. Por quê: o comportamento é o mesmo e a regra fica escrita uma vez.
+- **Valor da chave como texto** (`typescript:S6551`, em `correlation-view.ts`). Opções: `String(value)` com o tipo estreitado; o texto como veio e o resto em JSON. Escolhida: a segunda. Por quê: um valor estruturado aparecia como `[object Object]`; número continua igual.
+- Os demais são de forma: padrão de record, parâmetro sem uso, nome de campo igual ao da constante, `includes` e `Set` no lugar de `some` e lista, `push` único, a palavra "todo" lida como pendência em três comentários, `toBeNull` e variável local para o parâmetro no roteiro de teste da guarda do disco.
+
+#### O núcleo dos eventos de borda num agente só (25/12 18:00 a 18:20)
+
+- **Questão:** como dividir as cinco issues da borda (#189 a #193) entre agentes, com uma vaga só para esta sessão.
+- **Opções:** (1) um agente por fatia, do núcleo à tela; (2) um agente por camada, com o núcleo das quatro primeiras fatias (#189, #192, #193 e #190) junto e a #191, dos ciclos, depois; (3) o núcleo das cinco de uma vez.
+- **Escolhida:** 2.
+- **Por quê:** as quatro mexem nos mesmos arquivos (`RunCompiler`, `EventRules`, `NodeTypes`), e a parte 1 já fez boa parte da #192 e da #193, o que o desenho, anterior a ela, não sabia. Separar por fatia faria quatro agentes passarem pelos mesmos arquivos. A #191 depende do temporizador da #190 e fica menor depois dele. A primeira entrega do agente é a tabela do que já existe.
+- **Números:** catálogo de nós 10 e semântica 5 nesta parte; a sessão friday fica no catálogo 9 e na semântica 4 (combinado às 17:58).
+- **Fonte:** `13-levantamento/pedidos/borda-nucleo.md`; `EventRules.java`, linhas 157 a 190; `NodeTypes.java`, linha 316.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
