@@ -62,7 +62,7 @@ O painel usa as definições de processo chamando o [`process`](../process/READM
 - `GET` e `PUT /processes/{processId}/draft`; `GET /processes/{processId}/draft/revisions`.
 - `GET /node-types`; `POST /processes/{processId}/validations` e `/simulations`; `GET /processes/{processId}/comparisons?from=&to=`.
 - `GET` e `POST /processes/{processId}/versions`; `GET /processes/{processId}/versions/{number}`; `POST /processes/{processId}/versions/{number}/deactivation`.
-- `GET /activity-types` (o catálogo das atividades automáticas); `GET` e `POST /connections`; `GET`, `PATCH` e `DELETE /connections/{connectionId}` (as conexões do workspace; o segredo só vai no corpo da ida e nunca volta).
+- `GET /activity-types` (o catálogo das atividades automáticas); `GET` e `POST /connections`; `GET`, `PATCH` e `DELETE /connections/{connectionId}` (as conexões do workspace; o segredo só vai no corpo da ida e nunca volta); `GET` e `POST /partners`; `GET`, `PATCH` e `DELETE /partners/{partnerId}` (os parceiros do workspace).
 
 Um teste lê o contrato do `process`, o [`openapi.yaml`](../process/openapi/openapi.yaml), e falha se uma operação dele não estiver na lista, então rota nova do `process` só chega ao painel depois de entrar nela. A tabela das rotas, das permissões e dos códigos de erro é a do README do `process`. As rotas antigas `/panel-api/process-definitions*`, servidas pelo mock, não existem mais: respondem `404`.
 
