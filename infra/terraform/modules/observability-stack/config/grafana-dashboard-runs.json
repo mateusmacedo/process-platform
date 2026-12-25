@@ -292,7 +292,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "Mensagens por resultado",
-      "description": "Uma contagem por mensagem consumida: delivered e mismatched têm uma espera que recebeu; retained ficou guardada até alguém a esperar; ambiguous, correlation_mismatch, key_not_extracted e not_waiting não têm nenhuma.",
+      "description": "Uma contagem por mensagem consumida: delivered e mismatched têm ao menos uma espera que recebeu; repeated já tinha chegado a todas; retained ficou guardada até alguém a esperar; ambiguous, correlation_mismatch, key_not_extracted e not_waiting não têm nenhuma.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
