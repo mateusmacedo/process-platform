@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { Position } from '@xyflow/react';
+import { Position, ReactFlowProvider } from '@xyflow/react';
 
 import type { ValidationIssue } from '@/shared/api/process-contract';
 import { isRecord } from '@/shared/process/stored-values';
@@ -14,6 +14,7 @@ import { isRecord } from '@/shared/process/stored-values';
 import { BLOCK_DRAG_TYPE } from './block-palette';
 import { CanvasActionsProvider } from './canvas-actions';
 import { ProcessConnectionLine } from './connection-line';
+import { drawnBlock } from './edges/drawn-block-test-kit';
 import { memoryDraftStore } from './memory-draft-store-test-kit';
 import { sampleProcess } from './model/sample-process';
 import { ProcessEditor } from './process-editor';
@@ -332,32 +333,35 @@ describe('ProcessConnectionLine', () => {
 
   function renderLine(status: 'valid' | 'invalid' | null) {
     const { container } = render(
-      <CanvasActionsProvider
-        value={{
-          openSubprocess: vi.fn(),
-          requestInsertOnEdge: vi.fn(),
-          explainConnection,
-        }}
-      >
-        <svg>
-          <title>linha</title>
-          <ProcessConnectionLine
-            {...({
-              fromX: 0,
-              fromY: 0,
-              fromPosition: Position.Bottom,
-              toX: 50,
-              toY: 80,
-              toPosition: Position.Top,
-              connectionStatus: status,
-              fromNode: { id: 'a' },
-              fromHandle: { id: 'out', type: 'source' },
-              toNode: { id: 'b' },
-              toHandle: { id: 'in', type: 'target' },
-            } as unknown as Parameters<typeof ProcessConnectionLine>[0])}
-          />
-        </svg>
-      </CanvasActionsProvider>,
+      <ReactFlowProvider>
+        <CanvasActionsProvider
+          value={{
+            openSubprocess: vi.fn(),
+            requestInsertOnEdge: vi.fn(),
+            explainConnection,
+          }}
+        >
+          <svg>
+            <title>linha</title>
+            <ProcessConnectionLine
+              {...({
+                fromX: 0,
+                fromY: 0,
+                fromPosition: Position.Bottom,
+                toX: 50,
+                toY: 80,
+                toPosition: Position.Top,
+                connectionStatus: status,
+                pointer: { x: 50, y: 80 },
+                fromNode: drawnBlock({ id: 'a', x: 0, y: 0 }),
+                fromHandle: { id: 'out', type: 'source' },
+                toNode: drawnBlock({ id: 'b', x: 0, y: 80 }),
+                toHandle: { id: 'in', type: 'target' },
+              } as unknown as Parameters<typeof ProcessConnectionLine>[0])}
+            />
+          </svg>
+        </CanvasActionsProvider>
+      </ReactFlowProvider>,
     );
     return container;
   }
