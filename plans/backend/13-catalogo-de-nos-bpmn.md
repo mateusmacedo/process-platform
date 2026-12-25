@@ -17,6 +17,13 @@ A primeira passagem desta entrega ([#147](https://github.com/mateusmacedo/proces
 - Sem etapas de agentes conferindo e revisando: as checagens e a esteira do projeto acusam o erro.
 - Três extras entram na entrega: a trava contra escopo não confirmado ([#154](https://github.com/mateusmacedo/process-platform/issues/154)), a suíte de conformidade BPMN ([#153](https://github.com/mateusmacedo/process-platform/issues/153)) e os achados do Escoteiro da primeira passagem ([#155](https://github.com/mateusmacedo/process-platform/issues/155)).
 
+### Só nesta entrega (25/12/2026)
+
+Valem até a entrega 13 terminar. Não são regra do projeto e não passam para a entrega seguinte.
+
+- Não se cria issue, "salvo necessidade extrema caso comprometa a vida do projeto". O que for descoberto é feito na hora, no PR do trabalho aberto, com registro no relatório.
+- Cada PR fecha pelo menos cinco issues, porque a esteira é cara.
+
 ## Estado atual (com evidência)
 
 O levantamento de 24/12/2026 tem três bases, todas com citação conferida por script (arquivo, linha e trecho):

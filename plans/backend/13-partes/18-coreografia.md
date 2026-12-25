@@ -669,7 +669,7 @@ Cada decisão traz a questão, as opções com o que cada uma ganha e perde, a r
   - C. Um PR por fatia. Ganha: PRs pequenos. Perde: trinta PRs, e nenhum fecha cinco issues.
 - **Escolhida:** A (recomendada).
 - **Por quê:** Sozinha, a #173 fecha uma issue. A companhia de cada pacote é escolha de quem orquestra na hora, pelas issues que estiverem prontas; a seção 5.2 traz as candidatas e o que cada pacote espera.
-- **Fonte:** definições do mantenedor de 25/12/2026, 09:14 e 09:17, repassadas por quem orquestra; `.agents/rules/scope-confirmation.md`, seção "Nenhuma issue nova durante a entrega" (na branch da GH-234; ainda não está em `1504c5ede`).
+- **Fonte:** definições do mantenedor de 25/12/2026, 09:14 e 09:17, repassadas por quem orquestra; `plans/backend/13-catalogo-de-nos-bpmn.md`, seção "Só nesta entrega (25/12/2026)".
 
 ### 3.3 Onde cada ponto e cada pergunta é respondida
 
