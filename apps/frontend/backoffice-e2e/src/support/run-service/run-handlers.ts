@@ -1,4 +1,5 @@
 import { collectionProgress } from '../execution/collections';
+import { correlationKeysOf } from '../execution/context-correlation';
 import { intervene } from '../execution/interventions';
 import { receiveMessage } from '../execution/message-delivery';
 import {
@@ -14,6 +15,7 @@ import type {
   TimelineRecord,
 } from '../execution/records';
 import { signalSubscriptionsOf } from '../execution/signal-listening';
+import { documentOf, type RunAt } from '../execution/task-opening';
 import { receiveSignal } from '../execution/waits';
 import type { ExecutionWorld } from '../execution/world';
 import type {
@@ -100,7 +102,8 @@ function messageSubscriptionView({
 }
 
 /** A execução no formato do `RunResponse` do `run`. */
-export function runView(run: RunRecord): JsonObject {
+export function runView({ world, run }: RunAt): JsonObject {
+  const document = documentOf({ world, run });
   return {
     runId: run.runId,
     cardId: run.cardId,
@@ -124,7 +127,7 @@ export function runView(run: RunRecord): JsonObject {
     messageSubscriptions: messageSubscriptionsOf(run).map(
       messageSubscriptionView,
     ),
-    correlationKeys: (run.correlationKeys ?? []).map((known) => ({
+    correlationKeys: correlationKeysOf({ document, run }).map((known) => ({
       key: known.key,
       values: { ...known.values },
       missing: [...known.missing],
@@ -149,9 +152,15 @@ function timelineEntryView(entry: TimelineRecord): JsonObject {
   return { ...entry, body: { ...entry.body } };
 }
 
+interface RunsOf {
+  readonly world: ExecutionWorld;
+  readonly runs: readonly RunRecord[];
+}
+
 /** Uma página só: o e2e não tem execuções nem fatos que passem do tamanho da página do serviço. */
-function runsPage(runs: readonly RunRecord[]): ServiceAnswer {
-  return { status: OK, body: { items: runs.map(runView), nextCursor: null } };
+function runsPage({ world, runs }: RunsOf): ServiceAnswer {
+  const items = runs.map((run) => runView({ world, run }));
+  return { status: OK, body: { items, nextCursor: null } };
 }
 
 function lifecycleOf(query: URLSearchParams): RunLifecycle | undefined {
@@ -160,21 +169,23 @@ function lifecycleOf(query: URLSearchParams): RunLifecycle | undefined {
 }
 
 function listRuns({ world, query }: RunRequest): ServiceAnswer {
-  return runsPage(world.listRuns({ lifecycle: lifecycleOf(query) }));
+  const runs = world.listRuns({ lifecycle: lifecycleOf(query) });
+  return runsPage({ world, runs });
 }
 
 /** As filhas da execução, das iniciadas há mais tempo para as mais novas, numa página só; a mãe que não existe é `404`. */
 function listChildren({ world, params }: RunRequest): ServiceAnswer {
   const mother = world.run(params.runId);
-  return runsPage(world.childrenOf(mother.runId));
+  return runsPage({ world, runs: world.childrenOf(mother.runId) });
 }
 
 function listCardRuns({ world, params }: RunRequest): ServiceAnswer {
-  return runsPage(world.runsOfCard(params.cardId));
+  return runsPage({ world, runs: world.runsOfCard(params.cardId) });
 }
 
 function viewRun({ world, params }: RunRequest): ServiceAnswer {
-  return { status: OK, body: runView(world.run(params.runId)) };
+  const run = world.run(params.runId);
+  return { status: OK, body: runView({ world, run }) };
 }
 
 function listTimeline({ world, params }: RunRequest): ServiceAnswer {
@@ -197,7 +208,7 @@ function intervention(kind: InterventionKind): ServiceHandler<ExecutionWorld> {
       kind,
       reason: reasonOf(body),
     });
-    return { status: ACCEPTED, body: runView(requested) };
+    return { status: ACCEPTED, body: runView({ world, run: requested }) };
   };
 }
 

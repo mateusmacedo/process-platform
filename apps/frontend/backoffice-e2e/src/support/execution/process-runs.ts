@@ -12,11 +12,16 @@ import { requestResolution } from './incident-resolution';
 import type { ResolutionRequest } from './incident-resolution-rules';
 import { expireCapacityWaitWithIncident } from './incidents';
 import { reachSafePoint } from './interventions';
-import { receiveMessage } from './message-delivery';
+import {
+  type MessagePublication,
+  publishMessage,
+  receiveMessage,
+} from './message-delivery';
 import type {
   CandidateRecord,
   CorrelationKeyRecord,
   IncidentRecord,
+  JsonObject,
   RunLifecycle,
   TaskRecord,
 } from './records';
@@ -68,6 +73,12 @@ export interface SignalElsewhere extends ActivationOf {
 
 export interface MessageElsewhere extends ActivationOf {
   readonly messageName: string;
+}
+
+export interface TaskCompletion {
+  readonly taskId: string;
+  /** Os valores dos campos, pelo id de cada um. */
+  readonly values: JsonObject;
 }
 
 export interface CorrelatedRun {
@@ -362,6 +373,26 @@ export class ProcessRuns implements ExecutionPort {
   /** Outra pessoa registra a mensagem, sem dados e sem passar pela tela, com as regras do `run`. */
   messageElsewhere(message: MessageElsewhere): void {
     receiveMessage({ ...message, world: this.world, values: {} });
+  }
+
+  /** Outro sistema publica a mensagem pelo nome: ela chega a todas as esperas que casam pelos dados do processo. */
+  publishMessage(message: Omit<MessagePublication, 'world'>): void {
+    publishMessage({ ...message, world: this.world });
+  }
+
+  /** Outra pessoa conclui a tarefa com os dados, sem passar pela tela, com as regras do `task`. */
+  completeElsewhere({ taskId, values }: TaskCompletion): void {
+    decideTask({
+      world: this.world,
+      taskId,
+      asked: {
+        action: 'complete',
+        exits: [],
+        values,
+        note: null,
+        exception: null,
+      },
+    });
   }
 
   /** O que as mensagens de antes deixaram nas chaves de correlação da execução, sem passar pela tela. */
