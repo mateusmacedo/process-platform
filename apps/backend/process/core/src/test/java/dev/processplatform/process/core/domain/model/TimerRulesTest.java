@@ -6,6 +6,7 @@ import static dev.processplatform.process.graph.domain.model.RunGraphs.exception
 import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -59,7 +60,7 @@ class TimerRulesTest {
         Arguments.of(timer(DATE, DURATION, null), "timer-with-many-times"),
         Arguments.of(timer(DATE, DURATION, CYCLE), "timer-with-many-times"),
         Arguments.of(timer(null, DURATION, CYCLE), "timer-with-many-times"),
-        Arguments.of(timer(null, null, CYCLE), "timer-cycle-unsupported"));
+        Arguments.of(timer(null, null, CYCLE), "timer-cycle-interrupting"));
   }
 
   @ParameterizedTest
@@ -75,12 +76,29 @@ class TimerRulesTest {
 
   @Test
   void saysWhatToWriteInEachCase() {
-    assertEquals("b: indique a data ou a duração do evento de tempo.",
+    assertEquals(
+        "b: indique a data, a duração ou a repetição do evento de tempo.",
         messageOf(timer(null, null, null)));
     assertEquals("b: o evento de tempo aceita só um entre a data, a duração e "
         + "a repetição.", messageOf(timer(DATE, DURATION, null)));
-    assertEquals("b: a repetição do evento de tempo ainda não é executada; use "
-        + "a data ou a duração.", messageOf(timer(null, null, CYCLE)));
+  }
+
+  @Test
+  void warnsThatTheInterruptingBoundaryUsesOnlyTheFirstOccurrence() {
+    ValidationIssue issue = of(boundary(timer(null, null, CYCLE))).get(0);
+
+    assertFalse(issue.isError());
+    assertEquals("b: a borda interrompe a atividade, e só a primeira "
+        + "ocorrência da repetição vale; para repetir, use uma borda que não "
+        + "interrompe.", issue.message());
+  }
+
+  @Test
+  void acceptsTheCycleOnTheBoundaryThatDoesNotInterrupt() {
+    Node reminder = boundary(timer(null, null, CYCLE))
+        .with(NodeField.INTERRUPTING, false);
+
+    assertEquals(List.of(), of(reminder));
   }
 
   private static String messageOf(TimerDefinition timer) {

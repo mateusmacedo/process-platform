@@ -293,6 +293,24 @@ class SimulationTest {
   }
 
   @Test
+  void theCycleOfABoundaryPassesOneOccurrenceAtATime() {
+    Graph drawing = ErrorGraphs.guarded(task("t"), EscalationGraphs
+        .nonInterrupting(BoundaryGraphs.every("aviso", "t", "R2/PT1H")));
+    RunEvent due = BoundaryGraphs.due("t", "aviso");
+
+    SimulationResult first = run(drawing, Map.of(), List.of(due));
+    SimulationResult last = run(drawing, Map.of(), List.of(due, due, due));
+
+    assertEquals(2, first.open().get(0).boundaryTimers().get(0).timer()
+        .occurrence());
+    assertEquals(List.of(), last.open().get(0).boundaryTimers());
+    assertEquals(List.of("t", "r-aviso", "r-aviso"),
+        last.open().stream().map(RunOpenStep::step).toList());
+    assertEquals(2, last.applied());
+    assertEquals("timer-not-armed", last.issues().get(0).code());
+  }
+
+  @Test
   void describesTheTokensThatDoNotWaitForAPerson() {
     Graph drawing = graph(
         List.of(node("s", NodeKind.START), RunGraphs.split("p", "a", "b"),

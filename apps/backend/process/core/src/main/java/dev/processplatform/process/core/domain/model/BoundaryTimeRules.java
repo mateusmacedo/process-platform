@@ -16,11 +16,12 @@ import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.OfferedStep;
+import dev.processplatform.process.graph.domain.model.TimerCycle;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
 /**
- * O que a data e a duração de uma borda dizem: o texto em ISO 8601 ou a
- * expressão que o calcula.
+ * O que a data, a duração e a repetição de uma borda dizem: o texto em ISO 8601
+ * ou a expressão que o calcula.
  *
  * <p>
  * WHY: o relógio arma quando a atividade começa, e por isso a expressão só lê o
@@ -32,6 +33,8 @@ final class BoundaryTimeRules {
       "2026-12-25T10:00");
   private static final Form DURATION = new Form("a duração",
       IsoTime::isDuration, "PT30M ou P2D");
+  private static final Form CYCLE = new Form("a repetição", TimerCycle::isCycle,
+      "R3/PT1H ou R/P1D");
 
   private final ExpressionEngine expressions;
 
@@ -59,9 +62,39 @@ final class BoundaryTimeRules {
             .ifPresent(issues::add);
         timeIssue(node, timer.id(), timer.timeDuration(), DURATION, before)
             .ifPresent(issues::add);
+        cycleLimit(node, timer)
+            .or(() -> timeIssue(node, timer.id(), timer.timeCycle(), CYCLE,
+                before))
+            .ifPresent(issues::add);
       }
     }
     return issues;
+  }
+
+  /**
+   * O ciclo escrito em ISO 8601 que nunca acontece ou que acontece rápido
+   * demais. O calculado por expressão é conferido quando o relógio arma.
+   */
+  private static Optional<ValidationIssue> cycleLimit(Node boundary,
+      EventDefinition.TimerDefinition timer) {
+    if (Names.isBlank(timer.timeCycle())) {
+      return Optional.empty();
+    }
+    TimerCycle.Problem problem = TimerCycle
+        .problemOf(Names.trim(timer.timeCycle()));
+    if (problem == TimerCycle.Problem.NO_REPETITION) {
+      return Optional.of(EventRules.issue("timer-cycle-without-repetition",
+          boundary, timer.id(), "a repetição precisa acontecer ao menos uma "
+              + "vez; o número depois do R é o total de ocorrências",
+          NodeField.EVENT_DEFINITIONS));
+    }
+    if (problem == TimerCycle.Problem.TOO_SHORT) {
+      return Optional.of(EventRules.issue("timer-cycle-too-short", boundary,
+          timer.id(),
+          "o intervalo da repetição precisa ser de pelo menos 1 minuto",
+          NodeField.EVENT_DEFINITIONS));
+    }
+    return Optional.empty();
   }
 
   private Optional<ValidationIssue> timeIssue(Node boundary,
