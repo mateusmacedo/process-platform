@@ -67,17 +67,17 @@ func TestMetricsWriterEscreveUmaLinhaEMFComOServicoEAsDimensoes(t *testing.T) {
 	line := emfLines(t, &output)[0]
 	want := emfMetadata{Timestamp: 1_765_800_000_456, CloudWatchMetrics: []emfDirective{{
 		Namespace:  "ProcessPlatform",
-		Dimensions: [][]string{{"Service", "Connector"}},
+		Dimensions: [][]string{{"Service", "Connector"}, {"Service", "Application", "Connector"}},
 		Metrics:    []emfMetric{{Name: "ConnectorCallDuration", Unit: "Milliseconds"}},
 	}}}
 	got := line.metadata
 	if got.Timestamp != want.Timestamp || len(got.CloudWatchMetrics) != 1 ||
 		got.CloudWatchMetrics[0].Namespace != "ProcessPlatform" ||
-		!slices.Equal(got.CloudWatchMetrics[0].Dimensions[0], want.CloudWatchMetrics[0].Dimensions[0]) ||
+		!slices.EqualFunc(got.CloudWatchMetrics[0].Dimensions, want.CloudWatchMetrics[0].Dimensions, slices.Equal[[]string]) ||
 		!slices.Equal(got.CloudWatchMetrics[0].Metrics, want.CloudWatchMetrics[0].Metrics) {
 		t.Fatalf("bloco _aws %+v, esperava %+v", got, want)
 	}
-	if line.root["Service"] != "activity-worker" || line.root["Connector"] != "email" ||
+	if line.root["Service"] != "activity-worker" || line.root["Application"] != "activity-worker" || line.root["Connector"] != "email" ||
 		line.root["ConnectorCallDuration"] != float64(40) || line.root["runId"] != "run-1" {
 		t.Fatalf("valores da raiz inesperados: %v", line.root)
 	}
@@ -130,6 +130,7 @@ func assertConnectorLine(t *testing.T, root map[string]any, wantFailures float64
 		"ConnectorCallDuration": float64(250),
 		"ConnectorFailures":     wantFailures,
 		"Service":               "activity-worker",
+		"Application":           "activity-worker",
 		"Connector":             "http",
 		"activity":              "http.request.v1",
 		"workspaceId":           "ws",
