@@ -4,7 +4,9 @@ import type { Declarations } from './model/declarations';
 import { filledValues, noteOf } from './simulation-answers';
 import {
   ActivityFailure,
+  type AwaitedMessage,
   ChildEscalation,
+  MessageArrival,
   SignalArrival,
 } from './simulation-event-answers';
 import {
@@ -23,6 +25,8 @@ export interface StepAnswersProps extends PersonAnswerProps {
   readonly declarations: Declarations;
   /** Os sinais que a etapa escuta agora; `null` é a escuta de qualquer sinal. */
   readonly listened: readonly (string | null)[];
+  /** As mensagens declaradas que a etapa espera agora. */
+  readonly awaited: readonly AwaitedMessage[];
 }
 
 type DeadlineProps = Pick<
@@ -69,15 +73,21 @@ function DeadlineAction(props: Readonly<DeadlineProps>) {
   );
 }
 
-/** O que a etapa espera de fora: o resultado de uma atividade ou uma mensagem. */
+/**
+ * O que a etapa espera de fora: o resultado de uma atividade ou o evento da espera.
+ *
+ * WHY: a etapa que espera uma mensagem declarada só é resolvida com o nome dela; o serviço recusa a resposta sem nome.
+ */
 function SignalActions({
   open,
   busy,
   blocked,
   onAct,
   values,
-}: Readonly<PersonAnswerProps>) {
+  awaited,
+}: Readonly<StepAnswersProps>) {
   const base = { step: open.step, token: open.token };
+  const awaitsByName = awaited.some((wait) => wait.exception === null);
   return (
     <>
       {open.waiting === 'activity' ? (
@@ -97,7 +107,7 @@ function SignalActions({
           Informar o resultado
         </CButton>
       ) : null}
-      {open.waiting === 'message' ? (
+      {open.waiting === 'message' && !awaitsByName ? (
         <CButton
           size="sm"
           color="primary"
@@ -151,7 +161,7 @@ function StepActions(props: Readonly<StepAnswersProps>) {
 
 /** O que se pode responder à etapa aberta, conforme o que ela espera: uma pessoa, o tempo ou algo de fora. */
 export function StepAnswers(props: Readonly<StepAnswersProps>) {
-  const { open, busy, onAct, declarations, listened } = props;
+  const { open, busy, onAct, declarations, listened, awaited } = props;
   return (
     <>
       <StepActions {...props} />
@@ -177,6 +187,15 @@ export function StepAnswers(props: Readonly<StepAnswersProps>) {
           busy={busy}
           declarations={declarations}
           listened={listened}
+          onAct={onAct}
+        />
+      ) : null}
+      {awaited.length > 0 ? (
+        <MessageArrival
+          open={open}
+          busy={busy}
+          declarations={declarations}
+          awaited={awaited}
           onAct={onAct}
         />
       ) : null}

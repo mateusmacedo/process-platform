@@ -7,6 +7,7 @@ import type { RunActivation, RunData } from '@/shared/api/run-contract';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
 import type { TaskData } from '@/shared/api/task-contract';
 import { decisionBlocked } from '@/shared/process/compensation';
+import { messageWaitsOf } from '@/shared/process/message-wait';
 import { ReassignDialog } from '@/shared/process/reassign-dialog';
 import { SignalDialog } from '@/shared/process/signal-dialog';
 import { TaskDecisionDialog } from '@/shared/process/task-decision-dialog';
@@ -168,7 +169,7 @@ function PersonStep({
  * quem olha, entregar a etapa a um card filho a quem responde por ela ou tem `tasks:assign` e, com `tasks:assign`,
  * reatribuí-la; a que espera um marco diz o que o quadro tem de fazer, a que espera um temporizador diz quando ele vence e
  * a que espera um sinal diz o evento e o prazo, com o registro do sinal para quem tem `executions:manage`, e a que
- * parou num incidente diz a causa e leva à tela das intervenções.
+ * parou num incidente diz a causa e leva à tela das intervenções. A que espera uma mensagem diz qual é e o prazo.
  */
 export function ProcessSteps({
   run,
@@ -189,6 +190,7 @@ export function ProcessSteps({
     runId: run.runId,
     onDone: onChanged,
   });
+  const messageWaits = messageWaitsOf(run);
   const now = new Date();
   const [delegating, setDelegating] = useState<RunActivation | null>(null);
   const [busy, setBusy] = useState(false);
@@ -244,6 +246,9 @@ export function ProcessSteps({
               <StepWaitNote
                 activation={activation}
                 incidents={incidents}
+                messageWaits={messageWaits.filter(
+                  (wait) => wait.activationId === activation.activationId,
+                )}
                 onSignal={acceptsSignal ? signal.open : undefined}
               />
             )}

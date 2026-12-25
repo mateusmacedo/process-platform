@@ -18,7 +18,7 @@ import {
   type PropertyType,
   propertiesOf,
 } from './declarations';
-import { structureOf } from './event-types';
+import { messageStructure, structureOf } from './event-types';
 import { nextBlocks, previousBlocks, walk } from './validation-graph';
 
 /** Tipo de um dado oferecido: o do campo ou, no que o motor e as expressões produzem, texto ou o que a expressão der. */
@@ -57,7 +57,17 @@ export function hasDataKey(kind: BlockKind): boolean {
   return FIELDS_BY_KIND[kind].includes('key');
 }
 
-/** As chaves escritas nas capturas dos eventos de borda, que as chaves dos blocos não podem repetir. */
+/** A chave escrita na tarefa de recebimento, por onde as etapas seguintes leem os dados da mensagem. */
+function receivedKey(node: GraphNode): string | undefined {
+  const written = node.data.outputKey?.trim();
+  return kindOf(node) === 'receive-task' && isDataKey(written)
+    ? written
+    : undefined;
+}
+
+/**
+ * As chaves escritas nas capturas dos eventos e nas tarefas de recebimento, que as chaves dos blocos não podem repetir.
+ */
 function capturedKeys(graph: Graph): Set<string> {
   const keys = new Set<string>();
   for (const node of graph.nodes) {
@@ -67,11 +77,15 @@ function capturedKeys(graph: Graph): Set<string> {
         keys.add(key);
       }
     }
+    const received = receivedKey(node);
+    if (received !== undefined) {
+      keys.add(received);
+    }
   }
   return keys;
 }
 
-/** As chaves de dados em uso no canvas: as dos blocos e as das capturas dos eventos de borda. */
+/** As chaves de dados em uso no canvas: as dos blocos, as das capturas dos eventos e as das mensagens recebidas. */
 export function takenDataKeys(graph: Graph): ReadonlySet<string> {
   const keys = capturedKeys(graph);
   for (const key of stepKeys(graph).values()) {
@@ -163,8 +177,9 @@ function offeredData({
   if (FIELDS_BY_KIND[kind].includes('fields')) {
     data.push(...fieldData(node));
   }
-  const activityType = node.data.activityType;
-  if (usesActivity(kind) && activityType !== undefined) {
+  const { activityType, messageRef } = node.data;
+  const runsActivity = usesActivity(kind) && messageRef === undefined;
+  if (runsActivity && activityType !== undefined) {
     data.push(...activityResult(activityType));
   }
   if (kind === 'subprocess') {
@@ -226,15 +241,28 @@ function capturedSteps({ node, declarations }: CapturedParams): OfferedStep[] {
   return steps;
 }
 
+/** O que a tarefa de recebimento entrega: os campos da estrutura da mensagem, lidos pela chave escrita nela. */
+function receivedSteps({ node, declarations }: CapturedParams): OfferedStep[] {
+  const key = receivedKey(node);
+  if (key === undefined) {
+    return [];
+  }
+  const { messageRef } = node.data;
+  const item = messageStructure({ messageRef, declarations });
+  const properties = item === undefined ? [] : propertiesOf(item);
+  const data = properties.map(propertyData);
+  return [{ nodeId: node.id, key, name: blockName(node), data }];
+}
+
 export interface OfferedStepsParams {
   readonly graph: Graph;
   /** De onde vêm os campos do resultado das atividades; sem ele, os blocos de atividade não oferecem nenhum. */
   readonly activityResult?: ActivityResult;
-  /** As estruturas dos erros, de onde vêm os dados que as bordas capturam. */
+  /** As estruturas de onde vêm os dados que as bordas, as esperas e as tarefas de recebimento capturam. */
   readonly declarations?: Declarations;
 }
 
-/** Blocos do canvas que têm chave, com os dados que cada um oferece, e o que as bordas capturam. */
+/** Blocos do canvas que têm chave, com os dados que cada um oferece, e o que os eventos e as mensagens entregam. */
 export function offeredSteps(
   params: OfferedStepsParams,
 ): readonly OfferedStep[] {
@@ -256,6 +284,7 @@ export function offeredSteps(
       });
     }
     steps.push(...capturedSteps({ node, declarations }));
+    steps.push(...receivedSteps({ node, declarations }));
   }
   return steps;
 }

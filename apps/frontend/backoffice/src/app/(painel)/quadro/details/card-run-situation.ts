@@ -11,6 +11,7 @@ import {
   type RunSituationParams,
 } from './run-situation-model';
 import {
+  messageActivations,
   runningCause,
   signalActivations,
   timerActivations,
@@ -21,6 +22,7 @@ import {
   childSituation,
   compensationSituation,
   incidentSituation,
+  messageSituation,
   signalSituation,
   timerSituation,
   waitingSituation,
@@ -199,6 +201,9 @@ function activeSituation(
   }
   if (signalActivations(run).length > 0) {
     return signalSituation(params, run);
+  }
+  if (messageActivations(run).length > 0) {
+    return messageSituation(params, run);
   }
   if (timerActivations(run).length > 0) {
     return timerSituation(params, run);

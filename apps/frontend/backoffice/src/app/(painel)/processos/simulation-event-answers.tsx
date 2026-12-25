@@ -2,9 +2,11 @@ import type {
   OpenStep,
   SimulationAnswer,
 } from '@/shared/api/process-simulation-contract';
+import type { MessageWaitEffect } from '@/shared/api/process-simulation-event-contract';
 
+import { declaredKeys } from './event-payload';
 import type { Declarations } from './model/declarations';
-import { declaredKeys, EventAnswerForm } from './simulation-event-form';
+import { EventAnswerForm } from './simulation-event-form';
 
 export interface EventAnswerProps {
   readonly open: OpenStep;
@@ -112,6 +114,49 @@ export function SignalArrival({
           step: open.step,
           token: open.token,
           signal: key,
+          ...(values && { values }),
+        })
+      }
+    />
+  );
+}
+
+/** Uma mensagem que a etapa aberta espera, por ela mesma ou por uma borda. */
+export type AwaitedMessage = Pick<
+  MessageWaitEffect,
+  'exception' | 'messageName'
+>;
+
+export interface MessageArrivalProps extends EventAnswerProps {
+  readonly awaited: readonly AwaitedMessage[];
+}
+
+/** Uma mensagem declarada que chega a uma etapa que a espera, com os dados dela. */
+export function MessageArrival({
+  open,
+  busy,
+  declarations,
+  awaited,
+  onAct,
+}: Readonly<MessageArrivalProps>) {
+  const options = [...new Set(awaited.map((wait) => wait.messageName))];
+  return (
+    <EventAnswerForm
+      summary="Mensagem recebida"
+      inputLabel="Nome da mensagem"
+      buttonLabel="Informar mensagem"
+      color="primary"
+      type="message"
+      options={options}
+      initialKey={options.length === 1 ? options[0] : ''}
+      declarations={declarations}
+      busy={busy}
+      onSend={({ key, values }) =>
+        onAct({
+          type: 'message-received',
+          step: open.step,
+          token: open.token,
+          message: key,
           ...(values && { values }),
         })
       }

@@ -1,6 +1,6 @@
 /**
- * Os três tipos de definição de evento, erro, escalação e sinal: onde cada um guarda a declaração que refere, como a
- * tela o chama e como as definições de um evento são lidas.
+ * Os quatro tipos de definição de evento, erro, escalação, sinal e mensagem: onde cada um guarda a declaração que
+ * refere, como a tela o chama e como as definições de um evento são lidas.
  */
 import type {
   Declarations,
@@ -17,21 +17,31 @@ export const EVENT_DEFINITION_TYPES: readonly EventDefinitionType[] = [
   'error',
   'escalation',
   'signal',
+  'message',
 ];
 
-export type DeclarationListKey = 'errors' | 'escalations' | 'signals';
+export type DeclarationListKey =
+  | 'errors'
+  | 'escalations'
+  | 'signals'
+  | 'messages';
 
 export type CodeMember = 'errorCode' | 'escalationCode';
 
+/** O membro da estrutura da carga na declaração: na mensagem ele é o `itemRef`. */
+export type StructureMember = 'structureRef' | 'itemRef';
+
 export interface EventTypeSpec {
   readonly listKey: DeclarationListKey;
-  /** O membro do código na declaração; o sinal é casado pelo nome e não tem código. */
+  readonly structureMember: StructureMember;
+  /** O membro do código na declaração; o sinal e a mensagem são casados pelo nome e não têm código. */
   readonly codeMember?: CodeMember;
   /** A base do nome e do código sugeridos. */
   readonly baseName: string;
   readonly baseCode: string;
   readonly noun: string;
   readonly title: string;
+  /** Sem escolha, a captura vale para qualquer um; a mensagem não tem essa captura, e o texto diz o que falta. */
   readonly anyText: string;
   readonly anyOption: string;
   readonly chooseOption: string;
@@ -53,6 +63,7 @@ export const EVENT_TYPE_SPECS: Readonly<
 > = {
   error: {
     listKey: 'errors',
+    structureMember: 'structureRef',
     codeMember: 'errorCode',
     baseName: 'erro',
     baseCode: 'ERRO',
@@ -74,6 +85,7 @@ export const EVENT_TYPE_SPECS: Readonly<
   },
   escalation: {
     listKey: 'escalations',
+    structureMember: 'structureRef',
     codeMember: 'escalationCode',
     baseName: 'escalacao',
     baseCode: 'ESCALACAO',
@@ -95,6 +107,7 @@ export const EVENT_TYPE_SPECS: Readonly<
   },
   signal: {
     listKey: 'signals',
+    structureMember: 'structureRef',
     baseName: 'sinal',
     baseCode: 'SINAL',
     noun: 'sinal',
@@ -113,17 +126,41 @@ export const EVENT_TYPE_SPECS: Readonly<
     addButton: 'Adicionar sinal',
     article: 'o',
   },
+  message: {
+    listKey: 'messages',
+    structureMember: 'itemRef',
+    baseName: 'mensagem',
+    baseCode: 'MENSAGEM',
+    noun: 'mensagem',
+    title: 'Mensagem',
+    anyText: 'mensagem não escolhida',
+    anyOption: 'Escolha a mensagem',
+    chooseOption: 'Escolha a mensagem',
+    missingName: 'mensagem que não existe',
+    missingOption: 'Mensagem que não existe',
+    unnamedName: 'mensagem sem nome',
+    unnamedOption: 'Mensagem sem nome',
+    createButton: 'Nova mensagem',
+    draftLegend: 'Mensagem nova',
+    draftNameLabel: 'Nome da mensagem nova',
+    removeButton: 'Remover mensagem',
+    addButton: 'Adicionar mensagem',
+    article: 'a',
+  },
 };
 
-/** O id da declaração que a definição refere; sem ele, a definição vale para qualquer uma do tipo. */
+/** O id da declaração que a definição refere; sem ele, a definição vale para qualquer uma do tipo ou falta escolher. */
 export function definitionRef(definition: EventDefinition): string | undefined {
-  if (definition.type === 'error') {
-    return definition.errorRef;
+  switch (definition.type) {
+    case 'error':
+      return definition.errorRef;
+    case 'escalation':
+      return definition.escalationRef;
+    case 'signal':
+      return definition.signalRef;
+    case 'message':
+      return definition.messageRef;
   }
-  if (definition.type === 'escalation') {
-    return definition.escalationRef;
-  }
-  return definition.signalRef;
 }
 
 export function withDefinitionRef(
@@ -166,15 +203,82 @@ export function declarationOf(
   );
 }
 
+/** O id da estrutura da carga da declaração. */
+export function structureRefOf(
+  declaration: EventDeclaration,
+  type: EventDefinitionType,
+): string | undefined {
+  const member = EVENT_TYPE_SPECS[type].structureMember;
+  return (declaration as Partial<Record<StructureMember, string>>)[member];
+}
+
+export interface DeclaredStructureParams {
+  readonly declaration: EventDeclaration | undefined;
+  readonly type: EventDefinitionType;
+  readonly declarations: Declarations;
+}
+
+/** A estrutura da carga da declaração, quando ela tem uma que o processo declara. */
+export function declaredStructure(
+  params: DeclaredStructureParams,
+): ItemDefinition | undefined {
+  const { declaration, type, declarations } = params;
+  if (declaration === undefined) {
+    return undefined;
+  }
+  const ref = structureRefOf(declaration, type);
+  return declarations.itemDefinitions.find((item) => item.id === ref);
+}
+
+export interface MessageStructureParams {
+  readonly messageRef: string | undefined;
+  readonly declarations: Declarations;
+}
+
+/** A estrutura da mensagem que uma tarefa envia ou espera. */
+export function messageStructure({
+  messageRef,
+  declarations,
+}: MessageStructureParams): ItemDefinition | undefined {
+  const declaration = declarations.messages.find(
+    (message) => message.id === messageRef,
+  );
+  return declaredStructure({ declaration, type: 'message', declarations });
+}
+
 /** A estrutura da carga que a definição leva, quando a declaração dela tem uma. */
 export function structureOf(
   definition: EventDefinition,
   declarations: Declarations,
 ): ItemDefinition | undefined {
-  const declaration = declarationOf(definition, declarations);
-  return declarations.itemDefinitions.find(
-    (item) => item.id === declaration?.structureRef,
+  return declaredStructure({
+    declaration: declarationOf(definition, declarations),
+    type: definition.type,
+    declarations,
+  });
+}
+
+export interface DeclaredNameParams {
+  readonly type: EventDefinitionType;
+  /** O id da declaração escolhida. */
+  readonly ref: string | undefined;
+  readonly declarations: Declarations;
+}
+
+/** O nome da declaração escolhida como a tela o mostra. */
+export function declaredName(params: DeclaredNameParams): string {
+  const { type, ref, declarations } = params;
+  const spec = EVENT_TYPE_SPECS[type];
+  if (ref === undefined) {
+    return spec.anyText;
+  }
+  const declaration = declaredOfType(declarations, type).find(
+    (candidate) => candidate.id === ref,
   );
+  if (declaration === undefined) {
+    return spec.missingName;
+  }
+  return declaration.name.trim() === '' ? spec.unnamedName : declaration.name;
 }
 
 /** O nome do que a definição refere como a tela o mostra. */
@@ -182,15 +286,8 @@ export function definitionName(
   definition: EventDefinition,
   declarations: Declarations,
 ): string {
-  const spec = EVENT_TYPE_SPECS[definition.type];
-  if (definitionRef(definition) === undefined) {
-    return spec.anyText;
-  }
-  const declaration = declarationOf(definition, declarations);
-  if (declaration === undefined) {
-    return spec.missingName;
-  }
-  return declaration.name.trim() === '' ? spec.unnamedName : declaration.name;
+  const ref = definitionRef(definition);
+  return declaredName({ type: definition.type, ref, declarations });
 }
 
 /** O tipo único das definições do evento; `undefined` sem definição ou com tipos diferentes. */

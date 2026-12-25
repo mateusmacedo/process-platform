@@ -10,6 +10,10 @@ import type {
   EscalationThrownEffect,
   EscalationUnresolvedEffect,
   EventTrailEffect,
+  MessageCaughtEffect,
+  MessageMismatchedEffect,
+  MessageSentEffect,
+  MessageWaitEffect,
   SignalCaughtEffect,
   SignalThrownEffect,
   SubscriptionEffect,
@@ -131,6 +135,78 @@ function toSubscription(value: UnknownRecord): SubscriptionEffect | null {
   return { type, step, token, signalName: textOrNull(value.signalName) };
 }
 
+/** Os textos da lista; o que não é texto fica de fora. */
+function textsOf(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter(isFilledText) : [];
+}
+
+function toMessageSent(value: UnknownRecord): MessageSentEffect | null {
+  const { step, messageName } = value;
+  if (!isFilledText(step) || !isFilledText(messageName)) {
+    return null;
+  }
+  return {
+    type: 'message-sent',
+    step,
+    name: nameOf(value, step),
+    messageName,
+    values: recordOrEmpty(value.values),
+  };
+}
+
+function toMessageCaught(value: UnknownRecord): MessageCaughtEffect | null {
+  const { step, exception, messageName } = value;
+  if (
+    !isFilledText(step) ||
+    !isFilledText(exception) ||
+    !isFilledText(messageName)
+  ) {
+    return null;
+  }
+  return {
+    type: 'message-caught',
+    step,
+    name: nameOf(value, step),
+    exception,
+    exceptionName: textOrNull(value.exceptionName) ?? exception,
+    messageName,
+    interrupting: value.interrupting === true,
+    cancelledActivities: textsOf(value.cancelledActivities),
+  };
+}
+
+function toMessageMismatched(
+  value: UnknownRecord,
+): MessageMismatchedEffect | null {
+  const { step, messageName } = value;
+  if (!isFilledText(step) || !isFilledText(messageName)) {
+    return null;
+  }
+  return {
+    type: 'message-mismatched',
+    step,
+    name: nameOf(value, step),
+    messageName,
+    fields: textsOf(value.fields),
+  };
+}
+
+function toMessageWait(value: UnknownRecord): MessageWaitEffect | null {
+  const { type, step, token, messageName } = value;
+  const known =
+    type === 'message-wait-opened' || type === 'message-wait-closed';
+  if (
+    !known ||
+    !isFilledText(step) ||
+    !isFilledText(token) ||
+    !isFilledText(messageName)
+  ) {
+    return null;
+  }
+  const exception = textOrNull(value.exception);
+  return { type, step, token, exception, messageName };
+}
+
 type EventEffectReader = (value: UnknownRecord) => EventTrailEffect | null;
 
 export const EVENT_EFFECT_READERS: Readonly<Record<string, EventEffectReader>> =
@@ -143,4 +219,9 @@ export const EVENT_EFFECT_READERS: Readonly<Record<string, EventEffectReader>> =
     'signal-caught': toSignalCaught,
     'subscription-opened': toSubscription,
     'subscription-closed': toSubscription,
+    'message-sent': toMessageSent,
+    'message-caught': toMessageCaught,
+    'message-mismatched': toMessageMismatched,
+    'message-wait-opened': toMessageWait,
+    'message-wait-closed': toMessageWait,
   };

@@ -5,6 +5,7 @@ import type {
   ChildrenListing,
   RunApi,
   RunIntervention,
+  RunMessage,
   RunSignal,
   RunsListing,
 } from './run-api';
@@ -12,6 +13,7 @@ import {
   type AcceptedSignal,
   FAKE_REQUESTED_AT,
   intervened,
+  messageRefusal,
   NOT_FOUND,
   pageOf,
   runRefusal,
@@ -26,6 +28,10 @@ import type {
 } from './run-contract';
 import type { IncidentData } from './run-incident-contract';
 import { fakeIncidents, type ReceivedResolution } from './run-incident-fake';
+import type {
+  MessageReceipt,
+  RunMessageSubscription,
+} from './run-messages-contract';
 
 /** Quando as execuções do falso começaram e quando vence o temporizador delas. */
 export const FAKE_RUN_STARTED_AT = '2026-12-10T09:00:00.000Z';
@@ -45,6 +51,8 @@ export interface FakeRunApi extends RunApi {
   readonly interventions: readonly ReceivedIntervention[];
   /** Os sinais recebidos, aceitos ou não, na ordem em que chegaram. */
   readonly signals: readonly RunSignal[];
+  /** As mensagens recebidas, aceitas ou não, na ordem em que chegaram. */
+  readonly messages: readonly RunMessage[];
   readonly listings: readonly RunsListing[];
   /** Os incidentes em memória, abertos e resolvidos. */
   readonly incidents: () => readonly IncidentData[];
@@ -92,6 +100,7 @@ export function fakeRun(overrides: Partial<RunData> = {}): RunData {
       },
     ],
     signalSubscriptions: [],
+    messageSubscriptions: [],
     stepStates: null,
     data: null,
     pending: null,
@@ -136,6 +145,37 @@ export function fakeSignalActivation(
   };
 }
 
+export const FAKE_MESSAGE = 'pedido.recebido';
+
+/** A tarefa de recebimento em curso: sem tarefa de pessoa, esperando a mensagem `FAKE_MESSAGE`. */
+export function fakeMessageActivation(
+  overrides: Partial<RunActivation> = {},
+): RunActivation {
+  return {
+    activationId: 'token-4',
+    taskId: null,
+    step: 'message-1',
+    stepName: 'Receber o pedido',
+    waiting: 'message',
+    milestone: null,
+    ...overrides,
+  };
+}
+
+/** A espera da mensagem pela etapa de `fakeMessageActivation`, com o que o teste não informar. */
+export function fakeMessageSubscription(
+  overrides: Partial<RunMessageSubscription> = {},
+): RunMessageSubscription {
+  return {
+    activationId: 'token-4',
+    step: 'message-1',
+    stepName: 'Receber o pedido',
+    messageName: FAKE_MESSAGE,
+    exception: null,
+    ...overrides,
+  };
+}
+
 /** A etapa parada num incidente: sem tarefa, esperando uma pessoa resolver `inc-1`, com o que o teste não informar. */
 export function fakeIncidentActivation(
   overrides: Partial<RunActivation> = {},
@@ -172,6 +212,7 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
   const failures = new Map<RunOperation, ApiFailure>();
   const interventions: ReceivedIntervention[] = [];
   const signals: RunSignal[] = [];
+  const messages: RunMessage[] = [];
   const acceptedSignals = new Map<string, AcceptedSignal>();
   const listings: RunsListing[] = [];
   let pageSize = DEFAULT_PAGE_SIZE;
@@ -236,6 +277,18 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
     return succeeded(receipt);
   }
 
+  function message(received: RunMessage): ApiResult<MessageReceipt> {
+    const run = store.find((item) => item.runId === received.runId);
+    if (run === undefined) {
+      return NOT_FOUND;
+    }
+    const { activationId, messageName } = received;
+    return (
+      messageRefusal(run, received) ??
+      succeeded({ activationId, messageName, receivedAt: FAKE_REQUESTED_AT })
+    );
+  }
+
   function cardRuns(listing: CardRunsListing): Page<RunData> {
     const items = store.filter((run) => run.cardId === listing.cardId);
     return pageOf({ items, cursor: listing.cursor, size: pageSize });
@@ -257,6 +310,7 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
     runs: () => [...store],
     interventions,
     signals,
+    messages,
     listings,
     incidents: incidents.all,
     putIncident: incidents.put,
@@ -293,6 +347,10 @@ export function fakeRunApi(seeds: readonly RunData[] = []): FakeRunApi {
     sendSignal: async (received) => {
       signals.push(received);
       return failure('sendSignal') ?? signal(received);
+    },
+    sendMessage: async (received) => {
+      messages.push(received);
+      return failure('sendMessage') ?? message(received);
     },
     listIncidents: async (listing) =>
       failure('listIncidents') ?? succeeded(incidents.list(listing)),

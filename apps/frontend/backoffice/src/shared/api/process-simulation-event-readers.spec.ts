@@ -3,6 +3,71 @@ import { toTrail } from './process-simulation-trail-readers';
 const ON_STEP = { step: 'a', name: 'Cobrar' };
 const CAUGHT = { ...ON_STEP, exception: 'b' };
 
+describe('leitura das mensagens da trilha', () => {
+  const messageName = 'pedido';
+
+  it('lê cada efeito, com o que o serviço omite preenchido', () => {
+    const wait = { step: 'a', token: 't', messageName };
+    const trail = toTrail([
+      { ...ON_STEP, type: 'message-sent', messageName },
+      {
+        ...CAUGHT,
+        type: 'message-caught',
+        messageName,
+        interrupting: true,
+        cancelledActivities: ['t', 1],
+      },
+      { ...CAUGHT, type: 'message-caught', messageName },
+      {
+        ...ON_STEP,
+        type: 'message-mismatched',
+        messageName,
+        fields: ['valor'],
+      },
+      { ...wait, type: 'message-wait-opened', exception: 'b' },
+      { ...wait, type: 'message-wait-closed', exception: null },
+    ]);
+
+    expect(trail).toEqual([
+      { ...ON_STEP, type: 'message-sent', messageName, values: {} },
+      {
+        ...CAUGHT,
+        type: 'message-caught',
+        messageName,
+        exceptionName: 'b',
+        interrupting: true,
+        cancelledActivities: ['t'],
+      },
+      {
+        ...CAUGHT,
+        type: 'message-caught',
+        messageName,
+        exceptionName: 'b',
+        interrupting: false,
+        cancelledActivities: [],
+      },
+      {
+        ...ON_STEP,
+        type: 'message-mismatched',
+        messageName,
+        fields: ['valor'],
+      },
+      { ...wait, type: 'message-wait-opened', exception: 'b' },
+      { ...wait, type: 'message-wait-closed', exception: null },
+    ]);
+  });
+
+  it.each([
+    'message-sent',
+    'message-caught',
+    'message-mismatched',
+    'message-wait-opened',
+    'message-wait-closed',
+  ])('recusa a resposta com %s incompleto', (type) => {
+    expect(toTrail([{ type }])).toBeNull();
+  });
+});
+
 describe('leitura das escalações e dos sinais da trilha', () => {
   it('lê cada efeito, com o que o serviço omite preenchido', () => {
     const trail = toTrail([

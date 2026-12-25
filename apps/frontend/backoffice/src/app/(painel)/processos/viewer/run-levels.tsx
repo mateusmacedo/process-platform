@@ -1,9 +1,13 @@
 import { CButton } from '@coreui/react';
 
+import type { MessageWait } from '@/shared/process/message-wait';
 import { useSignalRegistration } from '@/shared/process/signal-registration';
 import { DeclarationsProvider } from '../declarations-context';
+import { payloadProperties } from '../event-payload';
+import { EMPTY_DECLARATIONS } from '../model/declarations';
 import { RunPrint } from '../print/run-print';
 import { SubprocessBreadcrumb } from '../subprocess-breadcrumb';
+import { useMessageRegistration } from './message-registration';
 import { RunCanvas } from './run-canvas';
 import { RunLegend } from './run-legend';
 import { RunStepPanel } from './run-step-panel';
@@ -28,6 +32,7 @@ export function RunLevels({
   printable,
 }: Readonly<RunLevelsProps>) {
   const onRegisterSignal = useSignalRegistration();
+  const registerMessage = useMessageRegistration();
   const {
     crumbs,
     path,
@@ -49,6 +54,17 @@ export function RunLevels({
     restore,
     openLevel,
   } = useRunLevels({ document, states, takenExits, progress, details });
+
+  function openMessage(wait: MessageWait) {
+    const { declarations = EMPTY_DECLARATIONS } = document;
+    const key = wait.messageName;
+    const properties = payloadProperties({
+      declarations,
+      type: 'message',
+      key,
+    });
+    registerMessage?.({ wait, properties });
+  }
 
   return (
     <div className="process-run-viewer">
@@ -118,6 +134,7 @@ export function RunLevels({
           onOpenStep={openStep}
           onClose={() => selectBlock(null)}
           onRegisterSignal={onRegisterSignal}
+          onRegisterMessage={registerMessage && openMessage}
         />
       </div>
     </div>

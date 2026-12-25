@@ -1,6 +1,7 @@
 /**
- * Os erros, as escalações e os sinais da linha do tempo como registros do painel do diagrama: o lançado e a escalação
- * sem captura ficam na etapa que os lançou, e o capturado, na etapa e na borda que o pegou.
+ * Os erros, as escalações, os sinais e as mensagens da linha do tempo como registros do painel do diagrama: o lançado, a
+ * escalação sem captura e a atividade que uma mensagem cancelou ficam na etapa deles, e o capturado, na etapa e na borda
+ * que o pegou.
  */
 import type { TimelineEntry } from '@/shared/api/run-contract';
 import {
@@ -13,7 +14,12 @@ import { isFilledText } from '@/shared/process/stored-values';
 interface FactSpec {
   readonly kind: RunEventKind;
   /** Os membros do corpo com o nome e o código do que aconteceu. */
-  readonly nameMember: 'errorName' | 'escalationName' | 'signalName';
+  readonly nameMember:
+    | 'errorName'
+    | 'escalationName'
+    | 'signalName'
+    | 'messageName'
+    | 'activityTitle';
   readonly codeMember?: 'errorCode' | 'escalationCode';
   /** O fato traz a borda que capturou. */
   readonly capture: boolean;
@@ -25,6 +31,7 @@ const ESCALATION = {
   codeMember: 'escalationCode',
 } as const;
 const SIGNAL = { nameMember: 'signalName' } as const;
+const MESSAGE = { nameMember: 'messageName' } as const;
 
 const FACTS: Readonly<Record<string, FactSpec>> = {
   'run.error-thrown.v1': { ...ERROR, kind: 'error-thrown', capture: false },
@@ -46,6 +53,17 @@ const FACTS: Readonly<Record<string, FactSpec>> = {
   },
   'run.signal-thrown.v1': { ...SIGNAL, kind: 'signal-thrown', capture: false },
   'run.signal-caught.v1': { ...SIGNAL, kind: 'signal-caught', capture: true },
+  'run.message-sent.v1': { ...MESSAGE, kind: 'message-sent', capture: false },
+  'run.message-caught.v1': {
+    ...MESSAGE,
+    kind: 'message-caught',
+    capture: true,
+  },
+  'run.activity-cancelled.v1': {
+    nameMember: 'activityTitle',
+    kind: 'activity-cancelled',
+    capture: false,
+  },
 };
 
 function textOf(value: unknown): string {
@@ -77,7 +95,7 @@ export interface EventRecord {
   readonly event: RunEvent;
 }
 
-/** Os registros de um fato de erro, escalação ou sinal; outro fato, e o fato sem etapa, não dão nenhum. */
+/** Os registros de um fato de erro, escalação, sinal ou mensagem; outro fato, e o fato sem etapa, não dão nenhum. */
 export function eventRecords(entry: TimelineEntry): readonly EventRecord[] {
   const stepRef = textOf(entry.body.step);
   const spec = FACTS[entry.type];

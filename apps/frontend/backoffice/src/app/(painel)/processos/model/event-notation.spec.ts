@@ -1,8 +1,11 @@
-/** A notação, os textos e os detalhes dos eventos: o gatilho, o erro, a escalação e o sinal. */
+/** A notação, os textos e os detalhes dos eventos: o gatilho, o erro, a escalação, o sinal e a mensagem. */
 import { nodeDetail } from '../nodes/node-details';
 import { notationOf } from './block-notation';
 import type { BlockData } from './blocks';
-import { SAMPLE_DECLARATIONS } from './declarations-test-kit';
+import {
+  EVENT_DECLARATIONS,
+  SAMPLE_DECLARATIONS,
+} from './declarations-test-kit';
 import { exceptionTriggerText } from './exceptions';
 import { nodeNotation } from './node-notation';
 import { block } from './test-graph';
@@ -141,14 +144,35 @@ describe('notação do início e da borda pelo gatilho', () => {
   });
 });
 
-describe('notação dos eventos de escalação e de sinal', () => {
-  const contained = (...types: readonly ('escalation' | 'signal')[]) =>
-    types.map((type, index) => ({ id: `d-${index}`, type }));
+describe('notação dos eventos de escalação, de sinal e de mensagem', () => {
+  const contained = (
+    ...types: readonly ('escalation' | 'signal' | 'message')[]
+  ) => types.map((type, index) => ({ id: `d-${index}`, type }));
 
   it.each([
     ['end', ['escalation'], 'escalation-throw', 'Evento de fim de escalação'],
     ['end', ['signal'], 'signal-throw', 'Evento de fim de sinal'],
+    ['end', ['message'], 'message-throw', 'Evento de fim de mensagem'],
     ['end', ['signal', 'signal'], 'multiple-throw', 'Evento de fim múltiplo'],
+    [
+      'throw-event',
+      ['message'],
+      'message-throw',
+      'Evento intermediário de lançamento de mensagem',
+    ],
+    ['exception', ['message'], 'message', 'Evento de borda de mensagem'],
+    [
+      'wait-event',
+      ['message'],
+      'message',
+      'Evento intermediário de captura de mensagem',
+    ],
+    [
+      'wait-event',
+      ['message', 'signal'],
+      'multiple',
+      'Evento intermediário de captura múltiplo',
+    ],
     [
       'throw-event',
       ['escalation'],
@@ -183,6 +207,16 @@ describe('notação dos eventos de escalação e de sinal', () => {
     });
 
     expect(notation).toMatchObject({ marker, bpmnName });
+  });
+
+  it('lê nas declarações o tipo da definição reutilizável que a espera usa', () => {
+    const data = { label: 'Espera', eventDefinitionRefs: ['r-pedido'] };
+    const notation = nodeNotation(
+      { type: 'wait-event', data },
+      EVENT_DECLARATIONS,
+    );
+
+    expect(notation.marker).toBe('message');
   });
 
   it('aceita a borda de sinal sem interromper, sem marcar adaptação', () => {

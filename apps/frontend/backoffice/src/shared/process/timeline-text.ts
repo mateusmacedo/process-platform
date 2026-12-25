@@ -22,9 +22,11 @@ import {
   RESOLUTION_ASKED_TEXT,
   RESOLUTION_DONE_TEXT,
 } from './incident-text';
+import { MESSAGE_TEXTS } from './message-timeline-text';
 import { milestoneRefusalText } from './milestone-refusals';
 import { formatMoment } from './process-moment';
 import { isFilledText, isRecord } from './stored-values';
+import { withdrawalText } from './wait-withdrawals';
 
 function textOf(value: unknown): string {
   return isFilledText(value) ? value : '';
@@ -134,18 +136,6 @@ function signalWaitStartedText(entry: TimelineEntry): string {
   return due === '' ? text : `${text}, prazo até ${due}`;
 }
 
-const SIGNAL_WAIT_WITHDRAWALS: Readonly<Record<string, string>> = {
-  interrupted: 'a etapa foi interrompida por uma exceção ou pelo prazo',
-  path_ended: 'o caminho da etapa terminou',
-};
-
-function signalWaitWithdrawnText(entry: TimelineEntry): string {
-  const reason = SIGNAL_WAIT_WITHDRAWALS[textOf(entry.body.reason)];
-  return reason === undefined
-    ? 'Espera do sinal retirada'
-    : `Espera do sinal retirada: ${reason}`;
-}
-
 const SIGNAL_REJECTIONS: Readonly<Record<string, string>> = {
   run_closed: 'a execução já estava encerrada',
   activation_not_waiting: 'a etapa não esperava mais este evento',
@@ -204,13 +194,6 @@ function incidentResolutionRejectedText(entry: TimelineEntry): string {
     : `Resolução da intervenção recusada: ${detail}`;
 }
 
-function incidentWithdrawnText(entry: TimelineEntry): string {
-  const reason = SIGNAL_WAIT_WITHDRAWALS[textOf(entry.body.reason)];
-  return reason === undefined
-    ? 'Intervenção retirada'
-    : `Intervenção retirada: ${reason}`;
-}
-
 function childStartedText(entry: TimelineEntry): string {
   return `Etapa "${stepOf(entry)}" iniciou uma execução filha`;
 }
@@ -230,13 +213,6 @@ function childClosedText(entry: TimelineEntry): string {
 
 function compensationStartedText(entry: TimelineEntry): string {
   return `Compensação da etapa "${stepOf(entry)}" iniciada`;
-}
-
-function childWithdrawnText(entry: TimelineEntry): string {
-  const reason = SIGNAL_WAIT_WITHDRAWALS[textOf(entry.body.reason)];
-  return reason === undefined
-    ? 'Espera da execução filha retirada'
-    : `Espera da execução filha retirada: ${reason}`;
 }
 
 type EntryText = (entry: TimelineEntry) => string;
@@ -269,18 +245,21 @@ const TEXTS: Readonly<Record<string, EntryText>> = {
   'run.timer-withdrawn.v1': () => 'Temporizador retirado',
   'run.signal-requested.v1': signalRequestedText,
   'run.signal-wait-started.v1': signalWaitStartedText,
-  'run.signal-wait-withdrawn.v1': signalWaitWithdrawnText,
+  'run.signal-wait-withdrawn.v1': (entry) =>
+    withdrawalText('Espera do sinal retirada', entry.body.reason),
   'run.signal-rejected.v1': signalRejectedText,
   'run.incident-opened.v1': incidentOpenedText,
   'run.incident-resolution-requested.v1': incidentResolutionRequestedText,
   'run.incident-resolution-rejected.v1': incidentResolutionRejectedText,
   'run.incident-resolved.v1': incidentResolvedText,
-  'run.incident-withdrawn.v1': incidentWithdrawnText,
+  'run.incident-withdrawn.v1': (entry) =>
+    withdrawalText('Intervenção retirada', entry.body.reason),
   'run.compensation-started.v1': compensationStartedText,
   'run.compensation-completed.v1': () => 'Compensação concluída',
   'run.child-started.v1': childStartedText,
   'run.child-closed.v1': childClosedText,
-  'run.child-withdrawn.v1': childWithdrawnText,
+  'run.child-withdrawn.v1': (entry) =>
+    withdrawalText('Espera da execução filha retirada', entry.body.reason),
   'run.activity-started.v1': activityStartedText,
   'run.activity-completed.v1': activityCompletedText,
   'run.activity-withdrawn.v1': activityWithdrawnText,
@@ -293,6 +272,7 @@ const TEXTS: Readonly<Record<string, EntryText>> = {
   'run.escalation-propagated.v1': escalationPropagatedText,
   'run.signal-thrown.v1': signalThrownText,
   'run.signal-caught.v1': signalCaughtText,
+  ...MESSAGE_TEXTS,
 };
 
 /** O fato da linha do tempo da execução em uma frase para a tela; tipo desconhecido vira o próprio nome. */

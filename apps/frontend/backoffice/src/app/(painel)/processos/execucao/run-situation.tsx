@@ -15,6 +15,7 @@ import { useRunChildren } from '@/shared/process/use-run-children';
 import { useRunIncidents } from '@/shared/process/use-run-incidents';
 
 import { documentSteps } from '../viewer/document-steps';
+import { MessageRegistration } from '../viewer/message-registration';
 import { ProcessRunViewer } from '../viewer/process-run-viewer';
 import { runMarks } from './run-step-states';
 import { runStatusText } from './run-texts';
@@ -42,9 +43,9 @@ export interface RunSituationProps {
 /**
  * A situação de uma execução sobre o desenho da versão dela: o processo, a situação, a última mudança, os pedidos de
  * pausar, retomar e cancelar (para quem tem `executions:manage`) e o diagrama, com o registro de cada etapa tocada no
- * painel do bloco selecionado, onde a etapa que espera um sinal oferece o registro dele (também com `executions:manage`)
- * e a que parou num incidente diz a causa e leva à tela das intervenções; a que espera uma execução filha diz o estado
- * dela e leva ao diagrama dela.
+ * painel do bloco selecionado, onde a etapa que espera um sinal ou uma mensagem oferece o registro dele (também com
+ * `executions:manage`) e a que parou num incidente diz a causa e leva à tela das intervenções; a que espera uma execução
+ * filha diz o estado dela e leva ao diagrama dela.
  */
 export function RunSituation({
   view,
@@ -55,7 +56,7 @@ export function RunSituation({
   const { run, documentText, timeline } = view;
   const session = useOptionalSession();
   const canManage = sessionAllows({ session, permission: 'executions:manage' });
-  const acceptsSignal =
+  const acceptsEvent =
     canManage && (run.lifecycle === 'active' || run.lifecycle === 'paused');
   const steps = useMemo(() => documentSteps(documentText), [documentText]);
   const incidents = useRunIncidents({ workspaceId, run });
@@ -106,17 +107,24 @@ export function RunSituation({
       <SignalRegistration
         workspaceId={workspaceId}
         runId={run.runId}
-        enabled={acceptsSignal}
+        enabled={acceptsEvent}
         onDone={onChanged}
       >
-        <ProcessRunViewer
-          documentText={documentText}
-          states={marks.states}
-          takenExits={marks.takenExits}
-          progress={marks.progress}
-          details={marks.details}
-          printable
-        />
+        <MessageRegistration
+          workspaceId={workspaceId}
+          runId={run.runId}
+          enabled={acceptsEvent}
+          onDone={onChanged}
+        >
+          <ProcessRunViewer
+            documentText={documentText}
+            states={marks.states}
+            takenExits={marks.takenExits}
+            progress={marks.progress}
+            details={marks.details}
+            printable
+          />
+        </MessageRegistration>
       </SignalRegistration>
       <div className="mt-3">
         <ProcessTimeline

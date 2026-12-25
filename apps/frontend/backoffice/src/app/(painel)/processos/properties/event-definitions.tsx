@@ -32,14 +32,15 @@ function emptyText({ node, role }: EventBlock): string {
     return 'Sem evento: o bloco apenas segue o fluxo.';
   }
   if (kind === 'wait-event') {
-    return 'Sem sinal escolhido, vale o evento aguardado.';
+    return 'Sem sinal nem mensagem, vale o evento aguardado.';
   }
   return role === 'throw'
     ? 'Sem evento: o fim encerra o caminho com o desfecho.'
     : 'Sem evento escolhido, a borda só é acionada por uma pessoa.';
 }
 
-// WHY: a captura de erro sempre interrompe a atividade; a de escalação e a de sinal deixam a pessoa escolher.
+// WHY: a captura de erro sempre interrompe a atividade; a de escalação, a de sinal e a de mensagem deixam a pessoa
+// escolher.
 function withInterruption(
   block: EventBlock,
   type: EventDefinitionType,

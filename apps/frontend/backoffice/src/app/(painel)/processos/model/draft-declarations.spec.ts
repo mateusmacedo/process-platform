@@ -1,4 +1,7 @@
-import { SAMPLE_DECLARATIONS } from './declarations-test-kit';
+import {
+  EVENT_DECLARATIONS,
+  SAMPLE_DECLARATIONS,
+} from './declarations-test-kit';
 import {
   readDeclarations,
   readDefinitionRefs,
@@ -30,6 +33,26 @@ describe('readDeclarations', () => {
 
     expect(tally.count).toBe(0);
     expect(declarations).toEqual(value);
+  });
+
+  it('lê a mensagem com a estrutura no itemRef e descarta a que não tem nome', () => {
+    const { declarations, tally } = read({
+      ...EVENT_DECLARATIONS,
+      messages: [
+        ...EVENT_DECLARATIONS.messages,
+        { id: 'm-2', name: 'aviso', structureRef: 'pedido_invalido' },
+        { id: 'm-3' },
+      ],
+    });
+
+    expect(declarations?.messages).toEqual([
+      { id: 'm-pedido', name: 'pedido.recebido', itemRef: 'pedido_invalido' },
+      { id: 'm-2', name: 'aviso' },
+    ]);
+    expect(declarations?.eventDefinitions).toEqual(
+      EVENT_DECLARATIONS.eventDefinitions,
+    );
+    expect(tally.count).toBe(1);
   });
 
   it('não dá definições quando o documento não as traz ou não as lê', () => {

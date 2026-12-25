@@ -10,6 +10,7 @@ import {
 } from '@/shared/process/compensation';
 import { incidentCauseText } from '@/shared/process/incident-text';
 import { incidentWaitsOf } from '@/shared/process/incident-wait';
+import { messageWaitsOf } from '@/shared/process/message-wait';
 
 /** O fim da frase sobre as etapas, com uma etapa e com várias. */
 interface StepsEnding {
@@ -26,6 +27,7 @@ interface StepsPhraseParams {
 
 const TIMER_WAITING: readonly ActivationWaiting[] = ['time'];
 const SIGNAL_WAITING: readonly ActivationWaiting[] = ['signal'];
+const MESSAGE_WAITING: readonly ActivationWaiting[] = ['message'];
 const INCIDENT_WAITING: readonly ActivationWaiting[] = ['incident'];
 const CHILD_WAITING: readonly ActivationWaiting[] = ['child'];
 const ACTIVITY_WAITING: readonly ActivationWaiting[] = ['activity'];
@@ -140,6 +142,39 @@ export function signalCause(run: RunData): string {
 /** O prazo mais próximo entre as esperas por sinal; sem prazo nos nós, nenhum. */
 export function nextSignalDueAt(run: RunData): string | undefined {
   return nearestDueAt(signalActivations(run));
+}
+
+/** As etapas em curso que esperam uma mensagem. */
+export function messageActivations(run: RunData): RunActivation[] {
+  return activationsWaiting(run, MESSAGE_WAITING);
+}
+
+/** A mensagem que as etapas esperam, quando é uma só; as das bordas não seguram a etapa e não contam. */
+function sharedMessageName(run: RunData): string | undefined {
+  const names = new Set<string>();
+  for (const wait of messageWaitsOf(run)) {
+    if (wait.exception === null) {
+      names.add(wait.messageName);
+    }
+  }
+  const [only] = names;
+  return names.size === 1 ? only : undefined;
+}
+
+/** A frase das etapas que esperam uma mensagem, com o nome dela quando é uma só. */
+export function messageCause(run: RunData): string {
+  const name = sharedMessageName(run);
+  const awaited = name === undefined ? 'uma mensagem' : `a mensagem "${name}"`;
+  return stepsPhrase({
+    run,
+    waiting: MESSAGE_WAITING,
+    ending: { one: `espera ${awaited}.`, many: `esperam ${awaited}.` },
+  });
+}
+
+/** O prazo mais próximo entre as esperas por mensagem; sem prazo nos nós, nenhum. */
+export function nextMessageDueAt(run: RunData): string | undefined {
+  return nearestDueAt(messageActivations(run));
 }
 
 /**

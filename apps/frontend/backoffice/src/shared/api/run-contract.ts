@@ -2,6 +2,7 @@ import type { CollectionItem } from '@/shared/process/collection-item';
 import type { StepStates } from '@/shared/process/step-marks';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 import type { RunProcessData } from './run-data-contract';
+import type { RunMessageSubscription } from './run-messages-contract';
 import type { RunSignalSubscription } from './run-signals-contract';
 
 /** O ciclo de vida da execução: ativa, pausada, em cancelamento ou encerrada. */
@@ -16,13 +17,15 @@ export const RUN_LIFECYCLES: readonly RunLifecycle[] = [
 
 /**
  * O que a etapa em curso espera: uma pessoa (pela tarefa), o quadro aplicar um marco, o vencimento de um temporizador,
- * um sinal, uma pessoa resolver um incidente, a execução filha acabar ou a atividade automática terminar.
+ * um sinal, uma mensagem declarada, uma pessoa resolver um incidente, a execução filha acabar ou a atividade automática
+ * terminar.
  */
 export type ActivationWaiting =
   | 'person'
   | 'milestone'
   | 'time'
   | 'signal'
+  | 'message'
   | 'incident'
   | 'child'
   | 'activity';
@@ -47,7 +50,7 @@ export type OutcomeKind =
 export interface RunActivation {
   /** O identificador da ativação, que o pedido de sinal usa para dizer qual etapa recebe; vazio quando o serviço não o enviou. */
   readonly activationId: string;
-  /** No formato `<runId>.<activationId>`; `null` na etapa que não espera pessoa (marco, temporizador, sinal). */
+  /** No formato `<runId>.<activationId>`; `null` na etapa que não espera pessoa (marco, temporizador, sinal, mensagem). */
   readonly taskId: string | null;
   /** O endereço da etapa no desenho, com os subprocessos separados por `/`. */
   readonly step: string;
@@ -108,6 +111,8 @@ export interface RunData {
   readonly activations: readonly RunActivation[];
   /** Os sinais que a execução escuta agora, pela espera de cada etapa e pelas bordas dela; vazia sem escuta. */
   readonly signalSubscriptions: readonly RunSignalSubscription[];
+  /** As mensagens que a execução espera agora, pela espera de cada etapa e pelas bordas dela; vazia sem espera. */
+  readonly messageSubscriptions: readonly RunMessageSubscription[];
   /** O estado de cada etapa depois do último passo, para o diagrama; `null` antes do primeiro passo e nas execuções antigas. */
   readonly stepStates: StepStates | null;
   /** O que cada etapa deixou para as seguintes; `null` antes do primeiro passo e nas execuções antigas. */

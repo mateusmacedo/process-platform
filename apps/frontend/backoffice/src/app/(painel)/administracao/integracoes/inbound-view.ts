@@ -9,6 +9,7 @@ export const INBOUND_KIND_LABELS: Readonly<Record<InboundKind, string>> = {
   CREATE_CARD: 'Cria cartão',
   SIGNAL_RUN: 'Sinaliza execução',
   PUBLISH_SIGNAL: 'Publica sinal',
+  PUBLISH_MESSAGE: 'Publica mensagem',
 };
 
 /** O rótulo do tipo de uma recepção; sem tipo, um traço, e um tipo desconhecido aparece como o serviço o mandou. */
@@ -37,6 +38,8 @@ export const INBOUND_KIND_WARNINGS: Readonly<Record<InboundKind, string>> = {
     'O sinal só vale se a execução já espera o evento. Sinal não leva dados. Se a execução não existir, for de outro espaço de trabalho, já tiver terminado ou houver zero ou mais de uma espera por esse evento, o sinal é recusado sem erro para quem enviou.',
   PUBLISH_SIGNAL:
     'O sinal é entregue a todas as execuções do espaço de trabalho que escutam o nome naquele momento, inclusive de outros processos. Sem nenhuma escuta, nada acontece.',
+  PUBLISH_MESSAGE:
+    'A mensagem é entregue a uma única espera: a execução do espaço de trabalho que aguarda esse nome naquele momento. Sem nenhuma espera, ou com mais de uma, ela não é entregue, sem erro para quem enviou.',
 };
 
 /** O aviso que vale para todos os tipos. */
@@ -78,6 +81,8 @@ export const INBOUND_BODY_EXAMPLES: Readonly<Record<InboundKind, string>> = {
   SIGNAL_RUN: '{"runId":"<id da execução>","eventName":"<nome do evento>"}',
   PUBLISH_SIGNAL:
     '{"signalName":"<nome do sinal>","values":{"<campo>":"<valor>"}}',
+  PUBLISH_MESSAGE:
+    '{"messageName":"<nome da mensagem>","values":{"<campo>":"<valor>"}}',
 };
 
 /** Os limites do corpo de cada tipo, para a pessoa ver o que o serviço recusa. */
@@ -88,6 +93,8 @@ export const INBOUND_BODY_NOTES: Readonly<Record<InboundKind, string>> = {
     'Informe a execução pelo id e o evento pelo nome. O sinal não leva campo de dados.',
   PUBLISH_SIGNAL:
     'Informe o sinal pelo nome, como está nas definições do processo. O campo values, opcional, leva os dados do sinal.',
+  PUBLISH_MESSAGE:
+    'Informe a mensagem pelo nome, como está nas definições do processo. O campo values, opcional, leva os dados da mensagem.',
 };
 
 /**

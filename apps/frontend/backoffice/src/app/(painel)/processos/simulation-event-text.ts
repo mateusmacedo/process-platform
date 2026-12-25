@@ -1,7 +1,10 @@
-/** As linhas da trilha sobre escalações, sinais e escutas. */
+/** As linhas da trilha sobre escalações, sinais, mensagens e o que as etapas escutam e esperam. */
 import type {
   EscalationOrigin,
   EventTrailEffect,
+  MessageCaughtEffect,
+  MessageMismatchedEffect,
+  MessageTrailEffect,
   SubscriptionEffect,
 } from '@/shared/api/process-simulation-event-contract';
 import type { UnknownRecord } from '@/shared/process/stored-values';
@@ -44,6 +47,48 @@ function subscriptionText(effect: SubscriptionEffect): string {
     : `Uma etapa deixa de escutar ${signal}.`;
 }
 
+/** A borda que interrompe uma atividade em curso não desfaz o que ela já fez. */
+export const CANCELLED_ACTIVITY =
+  'A atividade em curso foi cancelada, e o efeito dela pode ter ocorrido.';
+
+function messageCaughtText(effect: MessageCaughtEffect): string {
+  const caught = caughtBy('a', effect.interrupting);
+  const text = `${effect.name}: mensagem ${effect.messageName} ${caught}, pela borda ${effect.exceptionName}.`;
+  return effect.cancelledActivities.length === 0
+    ? text
+    : `${text} ${CANCELLED_ACTIVITY}`;
+}
+
+/** Os campos da carga que ficaram de fora, em poucas palavras. */
+export function mismatchDetail(effect: MessageMismatchedEffect): string {
+  const { messageName, fields } = effect;
+  return `a mensagem ${messageName} trouxe campos que não servem à estrutura dela: ${fields.join(', ')}`;
+}
+
+function messageLineOf(effect: MessageTrailEffect): EventLine {
+  switch (effect.type) {
+    case 'message-sent':
+      return {
+        text: `${effect.name}: mensagem ${effect.messageName} enviada.`,
+        values: effect.values,
+      };
+    case 'message-caught':
+      return { text: messageCaughtText(effect) };
+    case 'message-mismatched':
+      return {
+        text: `${effect.name}: ${mismatchDetail(effect)}. Eles ficam de fora.`,
+      };
+    case 'message-wait-opened':
+      return {
+        text: `Uma etapa passa a esperar a mensagem ${effect.messageName}.`,
+      };
+    case 'message-wait-closed':
+      return {
+        text: `Uma etapa deixa de esperar a mensagem ${effect.messageName}.`,
+      };
+  }
+}
+
 export function eventLineOf(effect: EventTrailEffect): EventLine {
   switch (effect.type) {
     case 'escalation-thrown':
@@ -78,5 +123,7 @@ export function eventLineOf(effect: EventTrailEffect): EventLine {
     case 'subscription-opened':
     case 'subscription-closed':
       return { text: subscriptionText(effect) };
+    default:
+      return messageLineOf(effect);
   }
 }

@@ -2,8 +2,8 @@ import { notationCaption, notationOf } from './block-notation';
 import { BLOCK_SPECS } from './block-specs';
 
 describe('notationOf', () => {
-  it('dá a cada um dos vinte e um tipos um nome em BPMN e termos de busca', () => {
-    expect(BLOCK_SPECS).toHaveLength(21);
+  it('dá a cada um dos vinte e dois tipos um nome em BPMN e termos de busca', () => {
+    expect(BLOCK_SPECS).toHaveLength(22);
     for (const spec of BLOCK_SPECS) {
       const { bpmnName, keywords, interrupting } = notationOf(spec.kind);
 
@@ -30,6 +30,7 @@ describe('notationOf', () => {
     ['approval', 'task', 'approval', 'Tarefa de usuário'],
     ['automated-task', 'task', 'service', 'Tarefa de serviço'],
     ['send-message', 'task', 'send', 'Tarefa de envio'],
+    ['receive-task', 'task', 'receive', 'Tarefa de recebimento'],
     ['for-each', 'task', 'multi-instance', 'Atividade multi-instância'],
     ['subprocess', 'subprocess', 'collapsed', 'Subprocesso'],
     ['decision', 'gateway', 'exclusive', 'Gateway exclusivo (divergente)'],

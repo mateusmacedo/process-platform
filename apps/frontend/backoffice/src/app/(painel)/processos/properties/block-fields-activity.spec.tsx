@@ -1,6 +1,7 @@
 import { screen } from '@testing-library/react';
 
 import { readyChoices } from '../activity-choices-test-kit';
+import { MISSING_SEND } from '../activity-problems';
 import type { BlockData, Graph } from '../model/blocks';
 import { block } from '../model/test-graph';
 import { renderBlock } from './block-properties-test-kit';
@@ -34,6 +35,54 @@ const OLD_TEXT: Partial<BlockData> = {
   channel: 'email',
   content: 'Olá',
 };
+
+describe('BlockFields: envio de uma mensagem declarada', () => {
+  const LABELS = ['Atividade', ...MESSAGE_FREE_TEXT];
+
+  it('mostra a mensagem no lugar da atividade e dos campos livres', () => {
+    renderBlock({
+      graph: singleBlock({
+        type: 'send-message',
+        data: { ...OLD_TEXT, messageRef: 'm-pedido' },
+      }),
+      nodeId: 'call',
+      choices: readyChoices(),
+    });
+
+    expect(screen.getByLabelText('Mensagem')).toBeTruthy();
+    for (const label of LABELS) {
+      expect(screen.queryByLabelText(label)).toBeNull();
+    }
+  });
+
+  it('sem mensagem, oferece as duas formas e diz o que falta', () => {
+    renderBlock({
+      graph: singleBlock({ type: 'send-message' }),
+      nodeId: 'call',
+      choices: readyChoices(),
+    });
+
+    for (const label of ['Mensagem', ...LABELS]) {
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    }
+    expect(screen.getByText(MISSING_SEND)).toBeTruthy();
+  });
+});
+
+describe('BlockFields: tarefa de recebimento', () => {
+  it('só tem a descrição, a mensagem e o marco', () => {
+    renderBlock({
+      graph: singleBlock({ type: 'receive-task' }),
+      nodeId: 'call',
+      choices: readyChoices(),
+    });
+
+    expect(screen.getByLabelText('Descrição')).toBeTruthy();
+    expect(screen.getByLabelText('Mensagem')).toBeTruthy();
+    expect(screen.queryByLabelText('Atividade')).toBeNull();
+    expect(screen.queryByLabelText('Chave nas expressões')).toBeNull();
+  });
+});
 
 describe('BlockFields: campos de texto livre e atividade', () => {
   it.each([

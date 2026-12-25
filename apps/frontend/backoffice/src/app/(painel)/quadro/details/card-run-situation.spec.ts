@@ -2,6 +2,8 @@ import { fakeActivityActivation } from '@/shared/api/run-activity-fake';
 import {
   FAKE_TIMER_DUE_AT,
   fakeIncidentActivation,
+  fakeMessageActivation,
+  fakeMessageSubscription,
   fakeRun,
   fakeSignalActivation,
   fakeTimelineEntry,
@@ -588,6 +590,71 @@ describe('runSituation: etapa que espera uma execução filha', () => {
       }),
     ).toBe('incident');
     expect(run({ pending: fakePending('pause') })).toBe('pause-requested');
+  });
+});
+
+describe('runSituation: etapa que espera uma mensagem', () => {
+  const DUE_AT = '2026-12-12T09:00:00.000Z';
+  const OTHER_STEP = {
+    activationId: 'token-5',
+    step: 'message-2',
+    stepName: 'Receber a nota',
+  };
+
+  it('diz a mensagem e o prazo mais próximo', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [fakeMessageActivation({ dueAt: DUE_AT })],
+        messageSubscriptions: [
+          fakeMessageSubscription(),
+          fakeMessageSubscription({
+            messageName: 'aviso',
+            exception: { id: 'x', name: 'Aviso', interrupting: false },
+          }),
+        ],
+      }),
+      canDecide: true,
+      canSignal: true,
+    });
+
+    expect(situation).toMatchObject({
+      kind: 'waiting-message',
+      cause: 'A etapa "Receber o pedido" espera a mensagem "pedido.recebido".',
+      messageDueAt: DUE_AT,
+    });
+  });
+
+  it('não escolhe um nome quando as etapas esperam mensagens diferentes', () => {
+    const situation = runSituation({
+      run: fakeRun({
+        activations: [
+          fakeMessageActivation(),
+          fakeMessageActivation(OTHER_STEP),
+        ],
+        messageSubscriptions: [
+          fakeMessageSubscription(),
+          fakeMessageSubscription({ ...OTHER_STEP, messageName: 'nota' }),
+        ],
+      }),
+      canDecide: true,
+    });
+
+    expect(situation.cause).toBe(
+      'As etapas "Receber o pedido" e "Receber a nota" esperam uma mensagem.',
+    );
+    expect(situation.messageDueAt).toBeUndefined();
+  });
+
+  it('o sinal vale mais que a mensagem, e a mensagem mais que o temporizador', () => {
+    const kindOf = (activations: RunData['activations']) =>
+      runSituation({ run: fakeRun({ activations }), canDecide: true }).kind;
+
+    expect(kindOf([fakeMessageActivation(), fakeSignalActivation()])).toBe(
+      'waiting-signal',
+    );
+    expect(kindOf([fakeTimerActivation(), fakeMessageActivation()])).toBe(
+      'waiting-message',
+    );
   });
 });
 

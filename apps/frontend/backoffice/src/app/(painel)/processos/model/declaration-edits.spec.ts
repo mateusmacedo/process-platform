@@ -17,7 +17,7 @@ import {
   removeReusableDefinition,
   renameItem,
 } from './declaration-edits';
-import { EMPTY_DECLARATIONS } from './declarations';
+import { EMPTY_DECLARATIONS, type EventDefinitionType } from './declarations';
 import {
   EVENT_DECLARATIONS,
   SAMPLE_DECLARATIONS,
@@ -184,6 +184,16 @@ describe('edição das declarações de evento', () => {
     expect(next.signals).toEqual([{ id: 's-1', name: 'sinal_1' }]);
   });
 
+  it('cria a mensagem só com o nome', () => {
+    const next = addDeclaration({
+      declarations: EMPTY_DECLARATIONS,
+      type: 'message',
+      id: 'm-1',
+    });
+
+    expect(next.messages).toEqual([{ id: 'm-1', name: 'mensagem_1' }]);
+  });
+
   it('altera e remove', () => {
     const changed = changeDeclaration({
       declarations,
@@ -201,10 +211,11 @@ describe('edição das declarações de evento', () => {
     expect(removed.errors).toHaveLength(1);
   });
 
-  it.each([
-    ['escalation', 'x-atraso', 'r-atraso'],
-    ['signal', 's-pago', 'r-pago'],
-  ] as const)(
+  it.each<[EventDefinitionType, string]>([
+    ['escalation', 'x-atraso'],
+    ['signal', 's-pago'],
+    ['message', 'm-pedido'],
+  ])(
     'diz onde a declaração é usada e onde o item dela é usado (%s)',
     (type, id) => {
       const usage = declarationUsage({
@@ -218,7 +229,22 @@ describe('edição das declarações de evento', () => {
     },
   );
 
-  it('cita escalação e sinal no uso do item e acompanha o novo nome', () => {
+  it.each(['send-message', 'receive-task'])(
+    'diz que a mensagem é usada pela tarefa (%s)',
+    (type) => {
+      const data = { label: 'Pedido', messageRef: 'm-pedido' };
+      const usage = declarationUsage({
+        graph: { nodes: [{ id: 't', type, position, data }], edges: [] },
+        declarations: { ...EVENT_DECLARATIONS, eventDefinitions: [] },
+        type: 'message',
+        id: 'm-pedido',
+      });
+
+      expect(usage).toEqual(['bloco "Pedido"']);
+    },
+  );
+
+  it('cita escalação, sinal e mensagem no uso do item e acompanha o novo nome', () => {
     const renamed = renameItem({
       declarations: EVENT_DECLARATIONS,
       from: 'pedido_invalido',
@@ -234,9 +260,15 @@ describe('edição das declarações de evento', () => {
       'erro "Pedido inválido"',
       'escalação "Atraso"',
       'sinal "pedido-pago"',
+      'mensagem "pedido.recebido"',
     ]);
     expect(renamed.escalations[0].structureRef).toBe('recusa');
     expect(renamed.signals[0].structureRef).toBe('recusa');
+    expect(renamed.messages[0]).toEqual({
+      id: 'm-pedido',
+      name: 'pedido.recebido',
+      itemRef: 'recusa',
+    });
   });
 });
 

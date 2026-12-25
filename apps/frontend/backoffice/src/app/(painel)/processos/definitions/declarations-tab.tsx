@@ -16,7 +16,7 @@ export interface DeclarationsTabProps extends DefinitionsTabProps {
   readonly type: EventDefinitionType;
 }
 
-/** A aba de um tipo: os erros, sinais ou escalações do processo e, abaixo, as definições reutilizáveis dele. */
+/** A aba de um tipo: os erros, sinais, mensagens ou escalações do processo e, abaixo, as definições reutilizáveis dele. */
 export function DeclarationsTab({
   type,
   ...props

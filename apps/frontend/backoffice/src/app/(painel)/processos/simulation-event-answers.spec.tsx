@@ -4,6 +4,7 @@ import {
   EVENT_DECLARATIONS,
   SAMPLE_DECLARATIONS,
 } from './model/declarations-test-kit';
+import type { AwaitedMessage } from './simulation-event-answers';
 import { SimulationStep } from './simulation-step';
 import { openStep } from './simulation-test-kit';
 
@@ -138,6 +139,84 @@ describe('SimulationStep: escalação do processo chamado', () => {
       code: 'ATRASO',
       values: { motivo: 'fila', urgente: false },
     });
+  });
+});
+
+describe('SimulationStep: mensagem recebida', () => {
+  const OWN: AwaitedMessage = {
+    exception: null,
+    messageName: 'pedido.recebido',
+  };
+  const ON_BOUNDARY: AwaitedMessage = {
+    exception: 'borda',
+    messageName: 'aviso',
+  };
+
+  function renderAwaiting(awaited: readonly AwaitedMessage[]) {
+    const onAct = vi.fn();
+    render(
+      <SimulationStep
+        open={openStep({ waiting: 'message', resolution: null })}
+        busy={false}
+        onAct={onAct}
+        declarations={EVENT_DECLARATIONS}
+        awaited={awaited}
+      />,
+    );
+    return onAct;
+  }
+
+  const inform = () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Informar mensagem' }));
+  const withoutName = () =>
+    screen.queryByRole('button', { name: 'Mensagem recebida' });
+
+  it('entrega a mensagem que a etapa espera, com os dados dela', () => {
+    const onAct = renderAwaiting([OWN]);
+
+    type('Motivo (obrigatório)', 'novo');
+    type('valor', '7');
+    inform();
+
+    expect(onAct).toHaveBeenCalledWith({
+      type: 'message-received',
+      step: 'a',
+      token: 't1',
+      message: 'pedido.recebido',
+      values: { motivo: 'novo', valor: 7, urgente: false },
+    });
+    expect(withoutName()).toBeNull();
+  });
+
+  it('entrega a mensagem de uma borda, sem dados quando ela não tem estrutura', () => {
+    const onAct = renderAwaiting([ON_BOUNDARY]);
+
+    inform();
+
+    expect(onAct).toHaveBeenCalledWith({
+      type: 'message-received',
+      step: 'a',
+      token: 't1',
+      message: 'aviso',
+    });
+    expect(withoutName()).not.toBeNull();
+  });
+
+  it('pede o nome quando há mais de uma mensagem esperada', () => {
+    renderAwaiting([OWN, ON_BOUNDARY]);
+
+    expect(
+      (screen.getByLabelText('Nome da mensagem') as HTMLInputElement).value,
+    ).toBe('');
+  });
+
+  it('sem mensagem declarada, vale a resposta sem nome', () => {
+    renderAwaiting([]);
+
+    expect(withoutName()).not.toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Informar mensagem' }),
+    ).toBeNull();
   });
 });
 

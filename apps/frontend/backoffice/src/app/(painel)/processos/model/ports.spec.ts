@@ -278,6 +278,7 @@ describe('saída da borda de escalação e de sinal', () => {
   it.each([
     ['Escalação', { eventDefinitions: [{ id: 'd', type: 'escalation' }] }],
     ['Sinal', { eventDefinitions: [{ id: 'd', type: 'signal' }] }],
+    ['Mensagem', { eventDefinitions: [{ id: 'd', type: 'message' }] }],
     [
       'Evento capturado',
       {

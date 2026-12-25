@@ -75,6 +75,7 @@ describe('BlockSymbol', () => {
   it.each([
     ['message', cilEnvelopeClosed],
     ['send', cilEnvelopeClosed],
+    ['receive', cilEnvelopeClosed],
     ['timer', cilClock],
     ['error', cilBolt],
     ['user', cilUser],
@@ -93,6 +94,20 @@ describe('BlockSymbol', () => {
     const symbol = symbolFor({ ...notationOf('end'), marker });
 
     expect(symbol.querySelector('polygon')?.getAttribute('fill')).toBe(fill);
+  });
+
+  it('desenha cheio, e não com o ícone vazado, o envelope do lançamento de mensagem', () => {
+    const symbol = symbolFor({
+      ...notationOf('throw-event'),
+      marker: 'message-throw',
+    });
+
+    expect(symbol.querySelector('path')?.getAttribute('fill')).toBe(
+      'currentColor',
+    );
+    expect(symbol.querySelector('svg')?.innerHTML).not.toBe(
+      drawingOf(cilEnvelopeClosed),
+    );
   });
 
   it.each(['start', 'end', 'task', 'annotation'] as const)(

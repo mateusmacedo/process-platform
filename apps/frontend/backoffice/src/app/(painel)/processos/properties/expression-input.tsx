@@ -19,6 +19,15 @@ export function itemIssue(params: ItemIssueParams): ProcessIssue | undefined {
   return issues.find((issue) => keys.has(issue.key));
 }
 
+export type BlockIssueParams = Omit<ItemIssueParams, 'itemId'>;
+
+/** O primeiro problema do bloco inteiro, sem item, entre os códigos dados. */
+export function blockIssue(params: BlockIssueParams): ProcessIssue | undefined {
+  const { issues, codes, nodeId } = params;
+  const keys = new Set(codes.map((code) => `${code}:${nodeId}`));
+  return issues.find((issue) => keys.has(issue.key));
+}
+
 export interface ExpressionInputProps {
   /** Nome do campo para leitor de tela. */
   readonly name: string;

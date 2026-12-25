@@ -11,6 +11,7 @@ export type BlockKind =
   | 'automated-task'
   | 'for-each'
   | 'send-message'
+  | 'receive-task'
   | 'wait-event'
   | 'throw-event'
   | 'timer'
@@ -169,6 +170,13 @@ export type BlockData = {
   readonly activityType?: string;
   /** A conexão do espaço que a atividade usa; ela precisa ser do tipo de conexão da atividade. */
   readonly connectionId?: string;
+  /**
+   * A mensagem declarada que o envio leva, no lugar da atividade e com os dados em `inputMappings`, ou que a tarefa de
+   * recebimento espera.
+   */
+  readonly messageRef?: string;
+  /** A chave com que as etapas seguintes leem os dados recebidos pela tarefa; sem ela, eles não saem da tarefa. */
+  readonly outputKey?: string;
   /** A expressão de cada campo da entrada da atividade; a `key` é o nome do campo no esquema da entrada. */
   readonly inputMappings?: readonly DataMapping[];
   readonly eventName?: string;

@@ -6,6 +6,7 @@ import type {
   SimulationResult,
 } from '@/shared/api/process-simulation-contract';
 import type { Declarations } from './model/declarations';
+import type { AwaitedMessage } from './simulation-event-answers';
 import { SimulationStep } from './simulation-step';
 import { simulationStepDetails } from './simulation-step-details';
 import { SimulationTrail } from './simulation-trail';
@@ -52,6 +53,29 @@ function listenedSignals(
   return listening;
 }
 
+/** As mensagens que cada ficha espera, pelo que a trilha abriu e ainda não fechou. */
+function awaitedMessages(
+  trail: readonly SimulationEffect[],
+): ReadonlyMap<string, readonly AwaitedMessage[]> {
+  const waits = new Map<string, readonly AwaitedMessage[]>();
+  for (const effect of trail) {
+    if (effect.type === 'message-wait-opened') {
+      const { exception, messageName } = effect;
+      const open = waits.get(effect.token) ?? [];
+      waits.set(effect.token, [...open, { exception, messageName }]);
+    } else if (effect.type === 'message-wait-closed') {
+      const open = waits.get(effect.token) ?? [];
+      const kept = open.filter(
+        (wait) =>
+          wait.exception !== effect.exception ||
+          wait.messageName !== effect.messageName,
+      );
+      waits.set(effect.token, kept);
+    }
+  }
+  return waits;
+}
+
 export interface SimulationRunProps {
   /** O desenho em edição, no texto em que o editor o grava. */
   readonly documentText: string;
@@ -84,6 +108,7 @@ export function SimulationRun({
     () => listenedSignals(result.trail),
     [result.trail],
   );
+  const awaited = useMemo(() => awaitedMessages(result.trail), [result.trail]);
   const problems = result.issues.filter((issue) => issue.answer === null);
   return (
     <div className="process-simulation">
@@ -117,6 +142,7 @@ export function SimulationRun({
                 expiresByExit={expiresByExit({ steps, step: step.step })}
                 declarations={declarations}
                 listened={listening.get(step.token)}
+                awaited={awaited.get(step.token)}
               />
             ))}
           </ul>

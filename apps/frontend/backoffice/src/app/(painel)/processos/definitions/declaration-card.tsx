@@ -7,13 +7,18 @@ import {
   changeDeclaration,
   declarationUsage,
   removeDeclaration,
+  withStructure,
 } from '../model/declaration-edits';
 import type {
   EventDeclaration,
   EventDefinitionType,
   ItemDefinition,
 } from '../model/declarations';
-import { declarationCode, EVENT_TYPE_SPECS } from '../model/event-types';
+import {
+  declarationCode,
+  EVENT_TYPE_SPECS,
+  structureRefOf,
+} from '../model/event-types';
 import { declarationIssues } from '../model/issues';
 import { IssueList } from '../properties/issue-list';
 import { DECLARATION_TEXTS } from './declaration-texts';
@@ -26,10 +31,11 @@ const CODE_LIMIT = 80;
 
 interface StructureSelectProps {
   readonly label: string;
-  readonly declaration: EventDeclaration;
+  /** O id do item escolhido. */
+  readonly itemId: string | undefined;
   readonly items: readonly ItemDefinition[];
   readonly readOnly: boolean;
-  readonly onChange: (structureRef: string | undefined) => void;
+  readonly onChange: (itemId: string | undefined) => void;
 }
 
 /**
@@ -38,17 +44,15 @@ interface StructureSelectProps {
  */
 function StructureSelect({
   label,
-  declaration,
+  itemId,
   items,
   readOnly,
   onChange,
 }: Readonly<StructureSelectProps>) {
   const id = useId();
   const offered = items.filter((item) => item.collection !== true);
-  const { structureRef } = declaration;
   const stray =
-    structureRef !== undefined &&
-    offered.every((item) => item.id !== structureRef);
+    itemId !== undefined && offered.every((item) => item.id !== itemId);
   return (
     <CFormSelect
       id={id}
@@ -56,7 +60,7 @@ function StructureSelect({
       size="sm"
       className="mb-2"
       disabled={readOnly}
-      value={structureRef ?? ''}
+      value={itemId ?? ''}
       onChange={(event) => onChange(event.target.value || undefined)}
     >
       <option value="">Nenhum dado</option>
@@ -65,9 +69,7 @@ function StructureSelect({
           {item.id}
         </option>
       ))}
-      {stray ? (
-        <option value={structureRef}>{`${structureRef} (inválido)`}</option>
-      ) : null}
+      {stray ? <option value={itemId}>{`${itemId} (inválido)`}</option> : null}
     </CFormSelect>
   );
 }
@@ -77,7 +79,7 @@ export interface DeclarationCardProps extends DefinitionsTabProps {
   readonly declaration: EventDeclaration;
 }
 
-/** Um erro, uma escalação ou um sinal do processo: nome, código, dados que leva e documentação. */
+/** Um erro, uma escalação, um sinal ou uma mensagem do processo: nome, código, dados que leva e documentação. */
 export function DeclarationCard({
   type,
   declaration,
@@ -178,11 +180,13 @@ export function DeclarationCard({
       )}
       <StructureSelect
         label={texts.structureLabel}
-        declaration={declaration}
+        itemId={structureRefOf(declaration, type)}
         items={declarations.itemDefinitions}
         readOnly={readOnly}
-        onChange={(structureRef) =>
-          update((current) => ({ ...current, structureRef }))
+        onChange={(itemId) =>
+          update((current) =>
+            withStructure({ declaration: current, type, itemId }),
+          )
         }
       />
       <DocumentationField

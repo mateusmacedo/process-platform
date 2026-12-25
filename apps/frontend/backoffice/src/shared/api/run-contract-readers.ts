@@ -29,6 +29,10 @@ import {
 } from './run-contract';
 import { toRunProcessData } from './run-data-contract';
 import {
+  type RunMessageSubscription,
+  toMessageSubscription,
+} from './run-messages-contract';
+import {
   type RunSignalSubscription,
   toSignalSubscription,
 } from './run-signals-contract';
@@ -39,6 +43,7 @@ const WAITINGS: readonly ActivationWaiting[] = [
   'milestone',
   'time',
   'signal',
+  'message',
   'incident',
   'child',
   'activity',
@@ -166,6 +171,7 @@ interface RunState {
   readonly trigger: RunTrigger;
   readonly activations: readonly RunActivation[];
   readonly signalSubscriptions: readonly RunSignalSubscription[];
+  readonly messageSubscriptions: readonly RunMessageSubscription[];
   readonly milestones: readonly string[];
 }
 
@@ -180,17 +186,29 @@ function stateOf(value: UnknownRecord): RunState | null {
     value.signalSubscriptions ?? [],
     toSignalSubscription,
   );
+  const messageSubscriptions = listOf(
+    value.messageSubscriptions ?? [],
+    toMessageSubscription,
+  );
   const milestones = listOf(value.milestones ?? [], textOrNull);
   if (
     lifecycle === undefined ||
     trigger === undefined ||
     activations === null ||
     signalSubscriptions === null ||
+    messageSubscriptions === null ||
     milestones === null
   ) {
     return null;
   }
-  return { lifecycle, trigger, activations, signalSubscriptions, milestones };
+  return {
+    lifecycle,
+    trigger,
+    activations,
+    signalSubscriptions,
+    messageSubscriptions,
+    milestones,
+  };
 }
 
 /** Lê o recibo do sinal; `null` quando ele sai do formato. */

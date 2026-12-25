@@ -13,6 +13,7 @@ import type { BlockNotation, NotationMarker } from './model/block-notation';
 const MARKER_ICON: Readonly<Partial<Record<NotationMarker, string[]>>> = {
   message: cilEnvelopeClosed,
   send: cilEnvelopeClosed,
+  receive: cilEnvelopeClosed,
   timer: cilClock,
   error: cilBolt,
   user: cilUser,
@@ -81,7 +82,26 @@ interface PentagonProps {
   readonly filled: boolean;
 }
 
+/**
+ * O envelope cheio do lançamento de mensagem, como no BPMN.
+ *
+ * WHY: o conjunto livre do CoreUI só tem o envelope vazado; o vão entre a aba e o corpo é a dobra, em qualquer tema.
+ */
+function FilledEnvelope() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 10 10" width="1em" height="1em">
+      <path
+        d="M0.8 1.8H9.2L5 5.2Z M0.8 3L5 6.4L9.2 3V8.2H0.8Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 function markerContent(marker: NotationMarker) {
+  if (marker === 'message-throw') {
+    return <FilledEnvelope />;
+  }
   if (marker === 'multiple' || marker === 'multiple-throw') {
     return <Pentagon filled={marker === 'multiple-throw'} />;
   }

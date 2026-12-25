@@ -6,7 +6,7 @@ import {
   succeeded,
 } from './api-result';
 import type { Page } from './board-contract';
-import type { RunSignal } from './run-api';
+import type { RunMessage, RunSignal } from './run-api';
 import type {
   PendingKind,
   RunData,
@@ -101,6 +101,24 @@ export function signalRefusal(
     (activation.eventName === undefined ||
       activation.eventName === signal.eventName);
   return waits
+    ? null
+    : runRefusal({ status: 409, code: 'activation_not_waiting' });
+}
+
+/** Por que o serviço recusa a mensagem; `null` quando ele a aceita. */
+export function messageRefusal(
+  run: RunData,
+  message: RunMessage,
+): ApiFailure | null {
+  if (run.lifecycle === 'closed' || run.lifecycle === 'cancelling') {
+    return runRefusal({ status: 409, code: 'run_closed' });
+  }
+  const awaited = run.messageSubscriptions.some(
+    (item) =>
+      item.activationId === message.activationId &&
+      item.messageName === message.messageName,
+  );
+  return awaited
     ? null
     : runRefusal({ status: 409, code: 'activation_not_waiting' });
 }

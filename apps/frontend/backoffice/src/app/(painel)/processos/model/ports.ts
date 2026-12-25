@@ -123,6 +123,7 @@ function singlePort(node: PortNode): OutputPort {
 const CAPTURE_PORT_LABEL = {
   escalation: 'Escalação',
   signal: 'Sinal',
+  message: 'Mensagem',
 } as const;
 
 /** A referida não diz o tipo aqui, sem as definições do processo: a saída fica genérica. */
@@ -139,9 +140,9 @@ function exceptionPortLabel(node: PortNode): string {
     return EXCEPTION_LABEL.error;
   }
   const type = uniformType(contained);
-  return type === 'escalation' || type === 'signal'
-    ? CAPTURE_PORT_LABEL[type]
-    : 'Evento capturado';
+  return type === undefined || type === 'error'
+    ? 'Evento capturado'
+    : CAPTURE_PORT_LABEL[type];
 }
 
 function modePorts(node: PortNode): readonly OutputPort[] {

@@ -245,3 +245,36 @@ describe('SimulationRun: sinais escutados', () => {
     ).toBe('pago');
   });
 });
+
+describe('SimulationRun: mensagens esperadas', () => {
+  const wait = (
+    type: 'message-wait-opened' | 'message-wait-closed',
+    messageName: string,
+    exception: string | null = null,
+  ) => ({ type, step: 'review', token: 't-review', exception, messageName });
+
+  it('oferece a mensagem que a etapa ainda espera e fecha só a espera igual', () => {
+    render(
+      <SimulationRun
+        documentText={serializeDocument(document)}
+        result={{
+          ...REVIEW_OPENED,
+          trail: [
+            ...REVIEW_OPENED.trail,
+            wait('message-wait-opened', 'velha'),
+            wait('message-wait-opened', 'pedido'),
+            wait('message-wait-opened', 'pedido', 'borda'),
+            wait('message-wait-closed', 'velha'),
+            wait('message-wait-closed', 'pedido'),
+          ],
+        }}
+        busy={false}
+        onAct={vi.fn()}
+      />,
+    );
+
+    expect(
+      (screen.getByLabelText('Nome da mensagem') as HTMLInputElement).value,
+    ).toBe('pedido');
+  });
+});

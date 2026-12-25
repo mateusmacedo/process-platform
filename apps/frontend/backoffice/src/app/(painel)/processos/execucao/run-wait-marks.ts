@@ -10,6 +10,7 @@ import {
   type IncidentWait,
   incidentWaitOf,
 } from '@/shared/process/incident-wait';
+import type { MessageWait } from '@/shared/process/message-wait';
 import { type SignalWait, signalWaitOf } from '@/shared/process/signal-wait';
 
 import type { StepChild, StepCompensation } from '../viewer/step-details';
@@ -23,6 +24,8 @@ export interface WaitMarks {
   readonly signalWaits: Map<string, SignalWait[]>;
   /** Os sinais que cada etapa escuta, pela espera dela ou por uma borda. */
   readonly signalSubscriptions: Map<string, RunSignalSubscription[]>;
+  /** As mensagens que cada etapa espera, por ela mesma ou por uma borda. */
+  readonly messageWaits: Map<string, MessageWait[]>;
   /** As esperas por intervenção em curso. */
   readonly incidentWaits: Map<string, IncidentWait[]>;
   /** As filhas esperadas. */
@@ -39,6 +42,7 @@ export function emptyWaitMarks(): WaitMarks {
     timerDueAts: new Map(),
     signalWaits: new Map(),
     signalSubscriptions: new Map(),
+    messageWaits: new Map(),
     incidentWaits: new Map(),
     childWaits: new Map(),
     activityWaits: new Map(),
@@ -150,6 +154,13 @@ export function addSignalSubscription(
   const subscriptions = marks.signalSubscriptions.get(subscription.step) ?? [];
   subscriptions.push(subscription);
   marks.signalSubscriptions.set(subscription.step, subscriptions);
+}
+
+/** Leva a mensagem esperada para a etapa que a espera. */
+export function addMessageWait(marks: WaitMarks, wait: MessageWait) {
+  const waits = marks.messageWaits.get(wait.step) ?? [];
+  waits.push(wait);
+  marks.messageWaits.set(wait.step, waits);
 }
 
 /** Leva a compensação em curso para a etapa concluída que ela desfaz. */

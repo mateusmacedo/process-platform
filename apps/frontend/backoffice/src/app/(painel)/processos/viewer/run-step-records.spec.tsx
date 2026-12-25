@@ -24,17 +24,25 @@ describe('RunStepRecords: erros do processo', () => {
   });
 });
 
-describe('RunStepRecords: escalação e sinal', () => {
+describe('RunStepRecords: escalação, sinal e mensagem', () => {
   it.each([
     ['escalation-thrown', 'Escalação lançada'],
     ['escalation-caught', 'Escalação capturada'],
     ['escalation-unresolved', 'Escalação sem captura'],
     ['signal-thrown', 'Sinal lançado'],
     ['signal-caught', 'Sinal capturado'],
+    ['message-sent', 'Mensagem enviada'],
+    ['message-caught', 'Mensagem capturada'],
+    [
+      'activity-cancelled',
+      'Atividade cancelada, e o efeito dela pode ter ocorrido',
+    ],
   ] as const)('diz o registro %s', (kind, text) => {
     render(
       <RunStepRecords
         details={{
+          stepRef: 'etapa',
+          name: 'Etapa',
           entries: [],
           events: [{ at: '', kind, label: 'Etapa', detail: 'pago' }],
         }}
