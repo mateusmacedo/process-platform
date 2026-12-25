@@ -1,0 +1,145 @@
+package dev.processplatform.run.worker.adapters.in.engine;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.slf4j.Logger;
+
+import dev.processplatform.run.core.domain.model.SignalBroadcast;
+import io.temporal.failure.ApplicationFailure;
+import io.temporal.workflow.Workflow;
+
+/**
+ * Os eventos do processo que a execução troca com outras: as escalações que a
+ * filha entrega à mãe e os sinais difundidos. Entrega as escalações desta
+ * execução e registra, com a linha e a medida, o que fica sem quem o receba.
+ *
+ * <p>
+ * WHY: as linhas saem pelo logger do workflow, que cala no replay.
+ */
+final class ExchangedEvents {
+
+  /**
+   * WHY: o SDK entrega a recusa do sinal a um workflow que já fechou como
+   * falha de aplicação com este tipo, e não como
+   * {@code SignalExternalWorkflowException}.
+   */
+  private static final String SIGNAL_REFUSAL_TYPE = "SIGNAL_EXTERNAL_WORKFLOW_EXECUTION_FAILED_CAUSE_";
+
+  private final Logger log;
+  private final ChildEscalations escalations = new ChildEscalations();
+  private final WorkflowMeasures measures = new WorkflowMeasures();
+  private String runId;
+  private String operation;
+
+  ExchangedEvents(Logger log) {
+    this.log = log;
+  }
+
+  /**
+   * Diz de qual execução são as linhas.
+   *
+   * <p>
+   * NOTE: o sinal difundido pode chegar antes de o workflow receber a entrada;
+   * por isso ela não vem no construtor.
+   */
+  void identify(RunInput input) {
+    runId = input.runId();
+    operation = input.correlationId();
+  }
+
+  /** Guarda a escalação que a execução entrega à mãe. */
+  void raise(RunView.EscalationView escalation) {
+    escalations.raise(escalation);
+  }
+
+  List<RunView.EscalationView> thrown() {
+    return escalations.thrown();
+  }
+
+  /** Se a escalação da filha é nova; a repetida não é aplicada de novo. */
+  boolean accept(ChildEscalation raised) {
+    return escalations.accept(raised);
+  }
+
+  /** As escalações do resultado da filha que o sinal dela não trouxe. */
+  List<ChildEscalation> missing(String childRunId,
+      List<RunView.EscalationView> all) {
+    return escalations.missing(childRunId, all);
+  }
+
+  /** Entrega à mãe, quando há uma, as escalações que ela ainda não recebeu. */
+  void tellMother() {
+    List<ChildEscalation> unsent = escalations.takeUnsent(runId);
+    if (unsent.isEmpty()) {
+      return;
+    }
+    Workflow.getInfo().getParentWorkflowId()
+        .ifPresent(motherId -> tell(motherId, unsent));
+  }
+
+  /**
+   * Manda à mãe as escalações ainda não entregues; a mãe que já fechou recusa
+   * o sinal, e as que faltavam ficam sem destino.
+   */
+  private void tell(String motherId, List<ChildEscalation> unsent) {
+    RunWorkflow mother = Workflow.newExternalWorkflowStub(RunWorkflow.class,
+        motherId);
+    int sent = 0;
+    try {
+      for (ChildEscalation raised : unsent) {
+        mother.childEscalated(raised);
+        sent++;
+      }
+    } catch (ApplicationFailure refused) {
+      if (!isSignalRefusal(refused)) {
+        throw refused;
+      }
+      leaveWithoutMother(motherId, unsent.subList(sent, unsent.size()));
+    }
+  }
+
+  private static boolean isSignalRefusal(ApplicationFailure failure) {
+    String type = failure.getType();
+    return type != null && type.startsWith(SIGNAL_REFUSAL_TYPE);
+  }
+
+  private void leaveWithoutMother(String motherId,
+      List<ChildEscalation> undelivered) {
+    List<String> codes = new ArrayList<>();
+    for (ChildEscalation raised : undelivered) {
+      codes.add(raised.escalation().code());
+      measures.escalationDiscarded(raised.escalation().code(),
+          WorkflowMeasures.MOTHER_CLOSED);
+    }
+    int count = codes.size();
+    log.info("Mãe já encerrada; as escalações da filha ficam sem destino"
+        + " run={} mãe={} escalações={} códigos={} operação={}", runId,
+        motherId, count, codes, operation);
+  }
+
+  /** NOTE: a linha leva o código da escalação, e não os valores da carga. */
+  void discard(ChildEscalation raised, String reason) {
+    log.info("Escalação da filha descartada; nada muda run={} filha={}"
+        + " código={} motivo={} operação={}", runId, raised.childRunId(),
+        raised.escalation().code(), reason, operation);
+    measures.escalationDiscarded(raised.escalation().code(), reason);
+  }
+
+  /** NOTE: a linha leva o nome do sinal, e não os valores da carga. */
+  void discard(SignalBroadcast broadcast, String reason) {
+    log.info("Sinal difundido descartado; nada muda run={} sinal={} motivo={}"
+        + " operação={}", Workflow.getInfo().getWorkflowId(),
+        broadcast.signalName(), reason, operation);
+    measures.signalDiscarded(broadcast.signalName(), reason);
+  }
+
+  /** Registra a escalação da filha que o interpretador não aceitou. */
+  void refuse(ChildEscalation raised) {
+    log.warn("Escalação da filha recusada pelo interpretador; nada muda"
+        + " run={} filha={} código={} operação={}", runId,
+        raised.childRunId(), raised.escalation().code(), operation);
+    measures.escalationDiscarded(raised.escalation().code(),
+        WorkflowMeasures.REFUSED);
+  }
+}

@@ -318,7 +318,6 @@ public class InterpreterWorkflow implements RunWorkflow {
   private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);
   private final RunInterpreter interpreter = new RunInterpreter();
   private final Incidents openIncidents = new Incidents();
-  private static final String SIGNAL_REFUSAL_TYPE = "SIGNAL_EXTERNAL_WORKFLOW_EXECUTION_FAILED_CAUSE_";
 
   private final Deque<Pending> queue = new ArrayDeque<>();
   private final List<MilestoneAnswer> answers = new ArrayList<>();
@@ -333,9 +332,8 @@ public class InterpreterWorkflow implements RunWorkflow {
   private final Set<String> pausedChildren = new HashSet<>();
   private final List<Compensable> compensable = new ArrayList<>();
   private final Set<String> undone = new HashSet<>();
-  private final ChildEscalations escalations = new ChildEscalations();
   private final Set<String> broadcasts = new HashSet<>();
-  private final WorkflowMeasures measures = new WorkflowMeasures();
+  private final ExchangedEvents events = new ExchangedEvents(log);
 
   private RunInput input;
   private String operation;
@@ -464,6 +462,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   public RunView run(RunInput input) {
     this.input = input;
     this.operation = input.correlationId();
+    events.identify(input);
     this.calls = new RunActivityCalls(input);
     try {
       if (!started()) {
@@ -680,7 +679,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   @Override
   public void signalBroadcast(SignalBroadcast broadcast) {
     if (!broadcasts.add(broadcast.deliveryId())) {
-      discard(broadcast, WorkflowMeasures.REPEATED);
+      events.discard(broadcast, WorkflowMeasures.REPEATED);
       return;
     }
     queue.addLast(new Broadcasted(broadcast));
@@ -702,7 +701,7 @@ public class InterpreterWorkflow implements RunWorkflow {
         paused, outcome == null ? null : outcome.kind(),
         outcome == null ? null : outcome.label(), null, dataOf(state),
         openSteps(), RunInterpreter.offeredBy(plan, state), propagated,
-        escalations.thrown());
+        events.thrown());
   }
 
   /** Os valores que cada etapa gravou, pela chave dela. */
@@ -1136,9 +1135,9 @@ public class InterpreterWorkflow implements RunWorkflow {
   private void discardPendingEvents() {
     for (Pending waiting : queue) {
       if (waiting instanceof Broadcasted(var broadcast)) {
-        discard(broadcast, WorkflowMeasures.RUN_CLOSED);
+        events.discard(broadcast, WorkflowMeasures.RUN_CLOSED);
       } else if (waiting instanceof ChildThrew(var raised)) {
-        discard(raised, WorkflowMeasures.RUN_CLOSED);
+        events.discard(raised, WorkflowMeasures.RUN_CLOSED);
       }
     }
     queue.removeIf(Broadcasted.class::isInstance);
@@ -1161,7 +1160,8 @@ public class InterpreterWorkflow implements RunWorkflow {
       case CapacityExpired(var expiry) -> capacityExpired(expiry);
       case ChildThrew(var escalation) -> childThrew(escalation);
       case Broadcasted(var broadcast) -> receive(broadcast);
-      case ChildEnded ended -> childEnded(ended);
+      case ChildEnded(var activation, var view, var fault) ->
+        childEnded(activation, view, fault);
       case ChildPaused(var childRunId) -> childPausedAtSafePoint(childRunId);
       case ActivityDone(var activation, var output, var summary) ->
         activityDone(activation, output, summary);
@@ -1357,11 +1357,11 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   private void receive(SignalBroadcast broadcast) {
     if (!isRunning()) {
-      discard(broadcast, WorkflowMeasures.RUN_CLOSED);
+      events.discard(broadcast, WorkflowMeasures.RUN_CLOSED);
       return;
     }
     if (!signalEventsOn()) {
-      discard(broadcast, WorkflowMeasures.EVENTS_OFF);
+      events.discard(broadcast, WorkflowMeasures.EVENTS_OFF);
       return;
     }
     InterpreterResult result = interpreter.receive(plan, state,
@@ -1370,17 +1370,9 @@ public class InterpreterWorkflow implements RunWorkflow {
       advance(accepted, input.runId() + SIGNAL_RECEIVED + (++receptions),
           null);
     } else {
-      discard(broadcast, WorkflowMeasures.NOT_LISTENING);
+      events.discard(broadcast, WorkflowMeasures.NOT_LISTENING);
     }
     reportPauseAtSafePoint();
-  }
-
-  /** NOTE: a linha leva o nome do sinal, e não os valores da carga. */
-  private void discard(SignalBroadcast broadcast, String reason) {
-    log.info("Sinal difundido descartado; nada muda run={} sinal={} motivo={}"
-        + " operação={}", Workflow.getInfo().getWorkflowId(),
-        broadcast.signalName(), reason, operation);
-    measures.signalDiscarded(broadcast.signalName(), reason);
   }
 
   /**
@@ -1477,16 +1469,16 @@ public class InterpreterWorkflow implements RunWorkflow {
   /** Espera a decisão da compensação aberta e a tira da fila. */
   private DecisionInput awaitCompensation(String activation) {
     Workflow.await(() -> compensationDecision(activation) != null);
-    Decided decided = compensationDecision(activation);
-    queue.remove(decided);
-    return decided.decision();
+    DecisionInput decision = compensationDecision(activation);
+    queue.remove(new Decided(decision));
+    return decision;
   }
 
-  private Decided compensationDecision(String activation) {
+  private DecisionInput compensationDecision(String activation) {
     for (Pending waiting : queue) {
-      if (waiting instanceof Decided decided
-          && activation.equals(decided.decision().activationId())) {
-        return decided;
+      if (waiting instanceof Decided(var decision)
+          && activation.equals(decision.activationId())) {
+        return decision;
       }
     }
     return null;
@@ -1513,7 +1505,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     for (RunEffect effect : accepted.effects()) {
       if (effect instanceof RunEffect.EscalationPropagated raised
           && escalationsOn()) {
-        escalations.raise(new RunView.EscalationView(raised.escalationCode(),
+        events.raise(new RunView.EscalationView(raised.escalationCode(),
             raised.escalationName(), raised.values()));
       }
     }
@@ -1526,61 +1518,7 @@ public class InterpreterWorkflow implements RunWorkflow {
   private void projectEffects(List<EffectView> start, String cause,
       List<RunEffect> effects) {
     projectSegments(start, cause, effects);
-    tellMotherEscalations();
-  }
-
-  private void tellMotherEscalations() {
-    List<ChildEscalation> unsent = escalations.takeUnsent(input.runId());
-    if (unsent.isEmpty()) {
-      return;
-    }
-    Workflow.getInfo().getParentWorkflowId()
-        .ifPresent(motherId -> tellMother(motherId, unsent));
-  }
-
-  /**
-   * Manda à mãe as escalações ainda não entregues; a mãe que já fechou recusa
-   * o sinal, e as que faltavam ficam sem destino.
-   */
-  private void tellMother(String motherId, List<ChildEscalation> unsent) {
-    RunWorkflow mother = Workflow.newExternalWorkflowStub(RunWorkflow.class,
-        motherId);
-    int sent = 0;
-    try {
-      for (ChildEscalation raised : unsent) {
-        mother.childEscalated(raised);
-        sent++;
-      }
-    } catch (ApplicationFailure refused) {
-      if (!isSignalRefusal(refused)) {
-        throw refused;
-      }
-      leaveWithoutMother(motherId, unsent.subList(sent, unsent.size()));
-    }
-  }
-
-  /**
-   * WHY: o SDK entrega a recusa do sinal a um workflow que já fechou como
-   * falha de aplicação com este tipo, e não como
-   * {@code SignalExternalWorkflowException}.
-   */
-  private static boolean isSignalRefusal(ApplicationFailure failure) {
-    String type = failure.getType();
-    return type != null && type.startsWith(SIGNAL_REFUSAL_TYPE);
-  }
-
-  private void leaveWithoutMother(String motherId,
-      List<ChildEscalation> undelivered) {
-    List<String> codes = new ArrayList<>();
-    for (ChildEscalation raised : undelivered) {
-      codes.add(raised.escalation().code());
-      measures.escalationDiscarded(raised.escalation().code(),
-          WorkflowMeasures.MOTHER_CLOSED);
-    }
-    int count = codes.size();
-    log.info("Mãe já encerrada; as escalações da filha ficam sem destino"
-        + " run={} mãe={} escalações={} códigos={} operação={}", input.runId(),
-        motherId, count, codes, operation);
+    events.tellMother();
   }
 
   /**
@@ -1592,25 +1530,17 @@ public class InterpreterWorkflow implements RunWorkflow {
    * resultado trouxe e a mãe aplicou não ser contada como perdida.
    */
   private void childThrew(ChildEscalation raised) {
-    if (!escalations.accept(raised)) {
-      discard(raised, WorkflowMeasures.REPEATED);
+    if (!events.accept(raised)) {
+      events.discard(raised, WorkflowMeasures.REPEATED);
       return;
     }
     OpenChild child = openChild(raised.childRunId());
     if (child == null) {
-      discard(raised, WorkflowMeasures.NO_CHILD_WAITING);
+      events.discard(raised, WorkflowMeasures.NO_CHILD_WAITING);
       return;
     }
     escalate(child, raised);
     reportPauseAtSafePoint();
-  }
-
-  /** NOTE: a linha leva o código da escalação, e não os valores da carga. */
-  private void discard(ChildEscalation raised, String reason) {
-    log.info("Escalação da filha descartada; nada muda run={} filha={}"
-        + " código={} motivo={} operação={}", input.runId(),
-        raised.childRunId(), raised.escalation().code(), reason, operation);
-    measures.escalationDiscarded(raised.escalation().code(), reason);
   }
 
   /**
@@ -1619,7 +1549,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   private void escalate(OpenChild child, ChildEscalation told) {
     if (!escalationsOn()) {
-      discard(told, WorkflowMeasures.EVENTS_OFF);
+      events.discard(told, WorkflowMeasures.EVENTS_OFF);
       return;
     }
     RunOpenStep step = child.step();
@@ -1628,10 +1558,7 @@ public class InterpreterWorkflow implements RunWorkflow {
         new RunEvent.ChildEscalated(step.step(), step.token(),
             new RunEscalation(raised.code(), raised.name(), raised.values())));
     if (!(result instanceof InterpreterResult.Accepted accepted)) {
-      log.warn("Escalação da filha recusada pelo interpretador; nada muda"
-          + " run={} filha={} código={} operação={}", input.runId(),
-          child.childRunId(), raised.code(), operation);
-      measures.escalationDiscarded(raised.code(), WorkflowMeasures.REFUSED);
+      events.refuse(told);
       return;
     }
     adopt(accepted);
@@ -1650,12 +1577,12 @@ public class InterpreterWorkflow implements RunWorkflow {
     if (view == null) {
       return;
     }
-    for (ChildEscalation missed : escalations.missing(child.childRunId(),
+    for (ChildEscalation missed : events.missing(child.childRunId(),
         view.escalations())) {
       if (children.containsKey(child.activation())) {
         escalate(child, missed);
       } else {
-        discard(missed, WorkflowMeasures.NO_CHILD_WAITING);
+        events.discard(missed, WorkflowMeasures.NO_CHILD_WAITING);
       }
     }
   }
@@ -2202,19 +2129,20 @@ public class InterpreterWorkflow implements RunWorkflow {
    * na mesma ativação. A filha que a mãe já tinha largado (a etapa saiu por
    * outro caminho) não muda nada.
    */
-  private void childEnded(ChildEnded ended) {
-    OpenChild open = children.get(ended.activation());
+  private void childEnded(String activation, RunView view,
+      RuntimeException fault) {
+    OpenChild open = children.get(activation);
     if (open != null) {
-      escalateMissed(open, ended.view());
+      escalateMissed(open, view);
     }
-    OpenChild child = children.remove(ended.activation());
+    OpenChild child = children.remove(activation);
     if (child == null) {
       log.info("Filha encerrada depois de a etapa sair; nada muda run={}"
-          + " ativação={}", input.runId(), ended.activation());
+          + " ativação={}", input.runId(), activation);
       return;
     }
     pausedChildren.remove(child.childRunId());
-    String closing = closingOf(ended.view(), ended.failure());
+    String closing = closingOf(view, fault);
     String cause = input.runId() + CHILD_CLOSED + child.activation();
     EffectView closed = new EffectView.ChildClosed(child.activation(),
         child.childRunId(), closing);
@@ -2222,7 +2150,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       RunOpenStep step = child.step();
       InterpreterResult.Accepted accepted = (InterpreterResult.Accepted) interpreter
           .apply(plan, state, new RunEvent.ChildFinished(step.step(),
-              step.token(), ended.view().offered(), errorOf(ended.view())));
+              step.token(), view.offered(), errorOf(view)));
       adopt(accepted);
       List<EffectView> start = new ArrayList<>();
       start.add(closed);
