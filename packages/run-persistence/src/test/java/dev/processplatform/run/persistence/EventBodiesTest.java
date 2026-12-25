@@ -499,6 +499,59 @@ class EventBodiesTest {
   }
 
   @Test
+  void writesTheMessagesThatLeaveWithTheirValues()
+      throws JsonProcessingException {
+    assertBody("{'runId':'r-1','step':'x','stepName':'Avisar',"
+        + "'messageName':'pagamento','values':{'valor':10}}",
+        new RunFact.MessageSent(BY_SYSTEM, "x", "Avisar", "pagamento",
+            Map.of("valor", 10)));
+    assertBody("{'runId':'r-1','activationId':'token-2',"
+        + "'messageName':'pagamento','messageId':'k-message',"
+        + "'values':{'valor':10}}",
+        new RunFact.MessageRequested(BY_SYSTEM, "token-2", "pagamento",
+            "k-message", Map.of("valor", 10)));
+  }
+
+  @Test
+  void writesTheWaitForAMessageAndHowItEnded()
+      throws JsonProcessingException {
+    assertBody("{'runId':'r-1','activationId':'token-2','step':'n-wait',"
+        + "'stepName':'Esperar','messageNames':['pagamento','estorno'],"
+        + "'dueAt':'2026-12-11T12:00:00Z'}",
+        new RunFact.MessageWaitStarted(BY_SYSTEM, "token-2", "n-wait",
+            "Esperar", List.of("pagamento", "estorno"),
+            Optional.of(Instant.parse("2026-12-11T12:00:00Z"))));
+    assertBody("{'runId':'r-1','activationId':'token-2','step':'n-wait',"
+        + "'stepName':'Esperar','messageNames':['pagamento']}",
+        new RunFact.MessageWaitStarted(BY_SYSTEM, "token-2", "n-wait",
+            "Esperar", List.of("pagamento"), Optional.empty()));
+    assertBody("{'runId':'r-1','activationId':'token-2',"
+        + "'reason':'interrupted'}",
+        new RunFact.MessageWaitWithdrawn(BY_SYSTEM, "token-2",
+            "interrupted"));
+    assertBody("{'runId':'r-1','activationId':'token-2',"
+        + "'messageName':'pagamento','messageId':'k-message',"
+        + "'reason':'activation_not_waiting'}",
+        new RunFact.MessageRejected(BY_SYSTEM, "token-2", "pagamento",
+            "k-message", "activation_not_waiting"));
+  }
+
+  @Test
+  void writesTheCaughtMessageAndTheActivityItCancelled()
+      throws JsonProcessingException {
+    assertBody("{'runId':'r-1','step':'pay','stepName':'Cobrar',"
+        + "'exception':'borda','exceptionName':'Cancelado',"
+        + "'messageName':'cancelamento','interrupting':true}",
+        new RunFact.MessageCaught(BY_SYSTEM, "pay", "Cobrar", "borda",
+            "Cancelado", "cancelamento", true));
+    assertBody("{'runId':'r-1','activationId':'token-1','step':'pay',"
+        + "'stepName':'Cobrar','activityTitle':'Requisição HTTP',"
+        + "'messageName':'cancelamento'}",
+        new RunFact.ActivityCancelled(BY_SYSTEM, "token-1", "pay", "Cobrar",
+            "Requisição HTTP", "cancelamento"));
+  }
+
+  @Test
   void writesTheFactsOfTheProcessErrors() throws JsonProcessingException {
     assertBody("{'runId':'r-1','step':'fim','stepName':'Fim',"
         + "'errorCode':'NO_STOCK','errorName':'Sem estoque',"

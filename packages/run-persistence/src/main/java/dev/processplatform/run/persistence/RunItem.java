@@ -16,6 +16,7 @@ import dev.processplatform.run.core.domain.model.BoardId;
 import dev.processplatform.run.core.domain.model.CardId;
 import dev.processplatform.run.core.domain.model.CausalChain;
 import dev.processplatform.run.core.domain.model.Lifecycle;
+import dev.processplatform.run.core.domain.model.MessageListening;
 import dev.processplatform.run.core.domain.model.ParentRun;
 import dev.processplatform.run.core.domain.model.PersonId;
 import dev.processplatform.run.core.domain.model.ProcessRef;
@@ -65,6 +66,7 @@ final class RunItem {
   private static final String MIGRATED_FROM = "migratedFrom";
   private static final String MIGRATED_TO = "migratedTo";
   private static final String SIGNALS = "signals";
+  private static final String MESSAGES = "messages";
 
   private RunItem() {
   }
@@ -123,6 +125,10 @@ final class RunItem {
       item.put(SIGNALS,
           text(RunParts.signals(run.listening().current())));
     }
+    if (!run.messages().current().isEmpty()) {
+      item.put(MESSAGES,
+          text(RunParts.messages(run.messages().current())));
+    }
     return item;
   }
 
@@ -154,7 +160,9 @@ final class RunItem {
         optionalText(item, MIGRATED_FROM).map(RunId::new),
         optionalText(item, MIGRATED_TO).map(RunId::new),
         SignalListening.of(optionalText(item, SIGNALS)
-            .map(RunParts::signals).orElse(List.of())));
+            .map(RunParts::signals).orElse(List.of())),
+        MessageListening.of(optionalText(item, MESSAGES)
+            .map(RunParts::messages).orElse(List.of())));
   }
 
   /** Execuções gravadas antes da cadeia de automações valem a da pessoa. */

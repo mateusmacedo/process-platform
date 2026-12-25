@@ -111,7 +111,8 @@ final class RunSamples {
         run.trigger(), run.cardAssignee(), run.startedBy(), run.startedAt(),
         run.lifecycle(), run.activations(), run.incidents(), run.steps(),
         run.pending(), run.closing(), revision, run.parent(), run.chain(),
-        run.migratedFrom(), run.migratedTo(), run.listening());
+        run.migratedFrom(), run.migratedTo(), run.listening(),
+        run.messages());
   }
 
   static CommandContext context(Actor actor, String key) {

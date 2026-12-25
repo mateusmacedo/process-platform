@@ -103,7 +103,15 @@ class DynamoRunsMetricTest {
         Arguments.of("SignalCaught",
             new RunFact.SignalCaught(at, "pay", "Pagar", "catch", "Tratar",
                 "parada", true),
-            Map.of("signalName", "parada", "interrupting", "true")));
+            Map.of("signalName", "parada", "interrupting", "true")),
+        Arguments.of("MessageSent",
+            new RunFact.MessageSent(at, "pay", "Pagar", "pagamento",
+                Map.of("motivo", SECRET)),
+            Map.of("messageName", "pagamento")),
+        Arguments.of("MessageCaught",
+            new RunFact.MessageCaught(at, "pay", "Pagar", "catch", "Tratar",
+                "pagamento", false),
+            Map.of("messageName", "pagamento", "interrupting", "false")));
   }
 
   private static RunFact incident(Occurrence at, String cause,
@@ -115,7 +123,7 @@ class DynamoRunsMetricTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("eventFacts")
-  void countsEachFactOfErrorEscalationAndSignal(String metric, RunFact fact,
+  void countsEachFactOfTheProcessEvents(String metric, RunFact fact,
       Map<String, String> properties) throws Exception {
     dynamo.acceptsWrites();
 

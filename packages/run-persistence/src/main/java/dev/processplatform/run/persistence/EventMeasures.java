@@ -10,13 +10,13 @@ import dev.processplatform.run.core.domain.model.Incident;
 import dev.processplatform.run.core.domain.model.RunFact;
 
 /**
- * As medidas (EMF) dos fatos de erro, de escalação e de sinal (ADR 0057): uma
- * linha por fato gravado, de valor 1, com um nome por acontecimento, para a
- * soma de cada nome dizer quantos houve.
+ * As medidas (EMF) dos fatos de erro, de escalação, de sinal e de mensagem
+ * (ADR 0057): uma linha por fato gravado, de valor 1, com um nome por
+ * acontecimento, para a soma de cada nome dizer quantos houve.
  *
  * <p>
- * NOTE: a linha leva o código, o nome do sinal e a origem; os valores da carga
- * ficam só no fato.
+ * NOTE: a linha leva o código, o nome do sinal ou da mensagem e a origem; os
+ * valores da carga ficam só no fato.
  */
 final class EventMeasures {
 
@@ -24,6 +24,7 @@ final class EventMeasures {
   private static final String ERROR_CODE = "errorCode";
   private static final String ESCALATION_CODE = "escalationCode";
   private static final String SIGNAL_NAME = "signalName";
+  private static final String MESSAGE_NAME = "messageName";
   private static final String ORIGIN = "origin";
   private static final String INTERRUPTING = "interrupting";
 
@@ -98,6 +99,13 @@ final class EventMeasures {
       case RunFact.SignalCaught caught -> Optional.of(
           Measure.of(MetricLines.SIGNAL_CAUGHT)
               .with(SIGNAL_NAME, caught.signalName())
+              .with(INTERRUPTING, caught.interrupting()));
+      case RunFact.MessageSent sent -> Optional.of(
+          Measure.of(MetricLines.MESSAGE_SENT)
+              .with(MESSAGE_NAME, sent.messageName()));
+      case RunFact.MessageCaught caught -> Optional.of(
+          Measure.of(MetricLines.MESSAGE_CAUGHT)
+              .with(MESSAGE_NAME, caught.messageName())
               .with(INTERRUPTING, caught.interrupting()));
       default -> Optional.empty();
     };
