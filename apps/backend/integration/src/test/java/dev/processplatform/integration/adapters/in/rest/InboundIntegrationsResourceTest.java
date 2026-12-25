@@ -97,6 +97,18 @@ class InboundIntegrationsResourceTest extends ResourceTestBase {
   }
 
   @Test
+  void aMessagePublicationIntegrationHasNoTarget() {
+    given().contentType(ContentType.JSON)
+        .header("Idempotency-Key", "in-key-message")
+        .body(Map.of("name", "Pedidos", "kind", "PUBLISH_MESSAGE",
+            "enabled", true))
+        .post(INBOUND)
+        .then().statusCode(201)
+        .body("kind", is("PUBLISH_MESSAGE"))
+        .body("target", nullValue());
+  }
+
+  @Test
   void aCardIntegrationWithoutTargetIsRefusedWithFields() {
     given().contentType(ContentType.JSON)
         .header("Idempotency-Key", "in-key-4")

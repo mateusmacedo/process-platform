@@ -21,7 +21,7 @@ public record InboundIntegrationResponse(String id, String name, String kind,
     String scope, String eventsPath, long revision, Instant createdAt,
     Instant updatedAt, String clientSecret, String tokenUrl) {
 
-  /** O alvo do cartão; some no tipo {@code SIGNAL_RUN}. */
+  /** O alvo do cartão; só existe no tipo {@code CREATE_CARD}. */
   public record Target(String boardId, String columnId) {
   }
 
