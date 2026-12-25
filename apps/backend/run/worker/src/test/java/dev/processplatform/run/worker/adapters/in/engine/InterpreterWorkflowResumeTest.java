@@ -12,12 +12,17 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.CorrelationGraphs;
+import dev.processplatform.process.graph.domain.model.MessageGraphs;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
+import dev.processplatform.process.graph.domain.model.RunKeyOwner;
+import dev.processplatform.process.graph.domain.model.RunKeyValue;
 import dev.processplatform.process.graph.domain.model.RunStepData;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
+import dev.processplatform.run.worker.adapters.in.engine.EffectView.CorrelationKeys;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.StepOpened;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.TimerStarted;
 import io.temporal.client.WorkflowClient;
@@ -84,6 +89,24 @@ class InterpreterWorkflowResumeTest {
           opened.steps().data().get("pedido").uncheckedFields());
       assertEquals(List.of("documento"),
           last.steps().data().get("pedido").uncheckedFields());
+    }
+  }
+
+  @Test
+  void aResumedExecutionKeepsItsCorrelationKeys() {
+    RunKeyValue order = new RunKeyValue(RunKeyOwner.RUN, "key-pedido",
+        Map.of("prop-numero", 7.0), List.of());
+    ResumeEntry entry = new ResumeEntry("p", "token-4", 5, List.of(),
+        Map.of(), Map.of(), null, null, null, Map.of(), List.of(order));
+    try (WorkflowRig rig = WorkflowRig.of(
+        CorrelationGraphs.sequence(MessageGraphs.receiving("p", "pago")),
+        Semantics.CURRENT)) {
+      startResumed(rig, "r-6", entry);
+
+      assertEquals(new CorrelationKeys(List.of(order)),
+          rig.activities().nextProjection().effects().getFirst());
+      assertEquals(order.values(), rig.activities().nextLookup().waits()
+          .getFirst().keys().getFirst().values());
     }
   }
 

@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.run.core.application.service.DeliverMessage;
+import dev.processplatform.run.core.application.service.PublishMessage.Outcome;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
 import dev.processplatform.run.core.domain.model.MessageResult;
@@ -65,9 +66,9 @@ public class MessageRequestedRoute implements InboxRoute {
   private static MessageReport.Entry entryOf(InboxMessage message,
       AddressedMessage addressed, MessageTarget target,
       MessageResult result) {
-    return new MessageReport.Entry(MessageReport.Origin.SCREEN,
-        "-", addressed.messageId(),
-        addressed.messageName(), result, result.received() ? 1 : 0,
-        Optional.of(target));
+    Outcome outcome = new Outcome(result, result.received() ? 1 : 0,
+        Optional.of(target), Optional.empty(), Optional.empty());
+    return new MessageReport.Entry(MessageReport.Origin.SCREEN, "-",
+        addressed.messageId(), addressed.messageName(), outcome);
   }
 }

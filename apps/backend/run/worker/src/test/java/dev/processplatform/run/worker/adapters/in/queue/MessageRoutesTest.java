@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import org.jboss.logmanager.ExtLogRecord;
+import org.jboss.logmanager.Level;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -21,7 +23,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.process.cel.CelExpressionEngine;
+import dev.processplatform.process.graph.domain.model.MessageCorrelation.Candidate;
+import dev.processplatform.process.graph.domain.model.RunCorrelationKey;
+import dev.processplatform.process.graph.domain.model.RunKeyCriterion;
+import dev.processplatform.process.graph.domain.model.RunKeyCriterion.Binding;
+import dev.processplatform.process.graph.domain.model.RunKeyType;
 import dev.processplatform.run.core.application.service.DeliverMessage;
+import dev.processplatform.run.core.application.service.InMemoryMessageDestinations;
+import dev.processplatform.run.core.application.service.InMemoryRetainedMessages;
 import dev.processplatform.run.core.application.service.InMemoryRunTimeline;
 import dev.processplatform.run.core.application.service.InMemoryRuns;
 import dev.processplatform.run.core.application.service.PublishMessage;
@@ -45,7 +55,6 @@ import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.StartRequest;
 import dev.processplatform.run.core.domain.model.Trigger;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
-import dev.processplatform.run.core.domain.port.out.MessageDestinations;
 import dev.processplatform.run.worker.CapturedLog;
 import io.smallrye.mutiny.Uni;
 
@@ -61,42 +70,53 @@ class MessageRoutesTest {
   private static final String REQUESTED = "run.message-requested.v1";
   private static final String SECRET = "Ana Confidencial";
   private static final Map<String, Object> VALUES = Map.of("cliente", SECRET);
-  private static final MessageTarget FIRST = target("r-1");
+  /** Chaves tiradas do dado secreto, para a linha provar que não o leva. */
+  private static final RunCorrelationKey CUSTOMER = key("Cliente",
+      "mensagem.cliente");
+  private static final RunCorrelationKey ORDER = key("Pedido",
+      "mensagem.numero");
   private static final MessageTarget SECOND = target("r-2");
+  private static final MessageTarget THIRD = target("r-3");
+  private static final Instant EXPIRY = CLOCK.instant()
+      .plus(Duration.ofHours(24));
 
   private final List<RunId> delivered = new ArrayList<>();
   private final List<AddressedMessage> messages = new ArrayList<>();
-  private final List<MessageTarget> waits = new ArrayList<>(
-      List.of(FIRST, SECOND));
+  private final List<Candidate<MessageTarget>> waits = new ArrayList<>();
+  private final InMemoryRetainedMessages retained = new InMemoryRetainedMessages();
   private MessageVerdict answer = new Accepted(List.of());
   private final List<String> measures = new ArrayList<>();
   private final MetricLines metrics = new MetricLines("run-worker", CLOCK,
       measures::add);
   private final PublishMessage publishMessage = new PublishMessage(
       (workspace, name) -> Uni.createFrom().item(() -> List.copyOf(waits)),
-      new FirstChoice(), this::deliver);
+      new InMemoryMessageDestinations(), this::deliver, retained,
+      new CelExpressionEngine(), CLOCK);
   private final InMemoryRuns runs = new InMemoryRuns();
   private final DeliverMessage deliverMessage = new DeliverMessage(runs,
       new InMemoryRunTimeline(), this::deliver, CLOCK);
 
-  /** Nenhuma mensagem tem destino gravado: a escolha de agora vale. */
-  private static final class FirstChoice implements MessageDestinations {
-
-    @Override
-    public Uni<Optional<MessageTarget>> of(WorkspaceId workspace,
-        String messageId) {
-      return Uni.createFrom().item(Optional.empty());
-    }
-
-    @Override
-    public Uni<MessageTarget> settle(WorkspaceId workspace, String messageId,
-        MessageTarget chosen) {
-      return Uni.createFrom().item(chosen);
-    }
-  }
-
   private static MessageTarget target(String run) {
     return new MessageTarget(new RunId(run), new ActivationId("token-1"));
+  }
+
+  private static RunCorrelationKey key(String name, String messagePath) {
+    return new RunCorrelationKey("key-" + name, name,
+        List.of(new RunCorrelationKey.Part("prop-" + name, name + " (campo)",
+            RunKeyType.ANY, messagePath)));
+  }
+
+  private static RunKeyCriterion open(RunCorrelationKey key) {
+    return new RunKeyCriterion(key, Binding.OPEN, Map.of(), List.of());
+  }
+
+  private static RunKeyCriterion filled(RunCorrelationKey key, Object value) {
+    return new RunKeyCriterion(key, Binding.FILLED,
+        Map.of("prop-" + key.name(), value), List.of());
+  }
+
+  private void awaits(MessageTarget target, RunKeyCriterion... keys) {
+    waits.add(new Candidate<>(target, List.of(keys)));
   }
 
   private Uni<MessageVerdict> deliver(RunId run, AddressedMessage message) {
@@ -116,10 +136,17 @@ class MessageRoutesTest {
     return InboxMessage.parse(JSON, InboxSamples.event(type, content));
   }
 
+  private static ObjectNode sending() {
+    return JSON.createObjectNode().put("runId", "r-1").put("step", "x")
+        .put("stepName", "Avisar").put("messageName", "pagamento");
+  }
+
   private static InboxMessage sent() {
-    return message(SENT, "run", JSON.createObjectNode().put("runId", "r-1")
-        .put("step", "x").put("stepName", "Avisar")
-        .put("messageName", "pagamento"));
+    return message(SENT, "run", sending());
+  }
+
+  private static InboxMessage sentToKeep() {
+    return message(SENT, "run", sending().put("retention", "PT24H"));
   }
 
   private static InboxMessage published(String workspace) {
@@ -177,8 +204,20 @@ class MessageRoutesTest {
         + activation + " " + origin + " eventId=evt-9";
   }
 
+  /** A única linha, com o nível dela, sem o dado secreto. */
+  private static String onlyLine(CapturedLog log, Level level) {
+    ExtLogRecord line = log.lineStartingWith("Mensagem do processo consumida");
+    assertEquals(1, log.messages().size());
+    assertEquals(level, line.getLevel());
+    assertFalse(line.getFormattedMessage().contains(SECRET),
+        line.getFormattedMessage());
+    return line.getFormattedMessage();
+  }
+
   @Test
   void theSentMessageReachesTheWaitOfAnotherRun() throws Exception {
+    awaits(target("r-1"));
+    awaits(SECOND);
     MessageSentRoute route = new MessageSentRoute(publishMessage, metrics);
 
     try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
@@ -200,8 +239,6 @@ class MessageRoutesTest {
 
   @Test
   void theMessageNobodyAwaitsIsLoggedAndMeasuredAsZero() throws Exception {
-    waits.remove(SECOND);
-
     try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
       consume(new MessageSentRoute(publishMessage, metrics), sent());
 
@@ -213,16 +250,21 @@ class MessageRoutesTest {
   }
 
   @Test
-  void theMessageWithTwoWaitsIsAmbiguousAndReachesNobody() throws Exception {
+  void theMessageWithTwoCandidatesIsWarnedWithTheCountAndTheKeys()
+      throws Exception {
+    awaits(SECOND, open(CUSTOMER));
+    awaits(THIRD, open(CUSTOMER));
     MessagePublicationRequestedRoute route = new MessagePublicationRequestedRoute(
         publishMessage, metrics);
 
     try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
       consume(route, published("ws-1"));
 
-      assertEquals(List.of(line(PUBLISHED, "int-01:conta-7731", "ambiguous",
+      assertEquals(line(PUBLISHED, "int-01:conta-7731", "ambiguous",
           "esperas=2 receberam=0", "null", "null",
-          "origem=integration remetente=int-01")), log.messages());
+          "origem=integration remetente=int-01")
+          + " motivo=message_ambiguous candidatas=2 execuções=[r-2, r-3]"
+          + " chaves=[Cliente] propriedades=[]", onlyLine(log, Level.WARN));
     }
     assertEquals(PUBLISHED, route.type());
     assertEquals(List.of(), delivered);
@@ -230,8 +272,83 @@ class MessageRoutesTest {
   }
 
   @Test
+  void theMessageThatDivergesInAKeyIsWarnedWithTheRunAndTheKey()
+      throws Exception {
+    awaits(SECOND, filled(CUSTOMER, SECRET), filled(ORDER, 8.0));
+    ObjectNode body = sending();
+    InboxMessage message = message(SENT, "run", body);
+    ((ObjectNode) message.body().path("values")).put("numero", 774411);
+
+    try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
+      consume(new MessageSentRoute(publishMessage, metrics), message);
+
+      String line = onlyLine(log, Level.WARN);
+      assertEquals(line(SENT, "evt-9", "correlation_mismatch",
+          "esperas=1 receberam=0", "null", "null",
+          "origem=run remetente=r-1")
+          + " motivo=correlation_mismatch candidatas=1 execuções=[r-2]"
+          + " chaves=[Pedido] propriedades=[]", line);
+    }
+    assertFalse(measures.getFirst().contains("774411"), measures.getFirst());
+    assertMeasured(SENT, "correlation_mismatch", 0);
+  }
+
+  @Test
+  void theMessageWithoutADeclaredKeyIsWarnedWithTheProperty()
+      throws Exception {
+    awaits(SECOND, open(ORDER));
+
+    try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
+      consume(new MessageSentRoute(publishMessage, metrics), sentToKeep());
+
+      assertEquals(line(SENT, "evt-9", "key_not_extracted",
+          "esperas=1 receberam=0", "null", "null",
+          "origem=run remetente=r-1")
+          + " motivo=key_not_extracted candidatas=1 execuções=[r-2]"
+          + " chaves=[] propriedades=[Pedido (campo)]",
+          onlyLine(log, Level.WARN));
+    }
+    assertEquals(List.of(), retained.all());
+    assertMeasured(SENT, "key_not_extracted", 0);
+  }
+
+  @Test
+  void theMessageWithoutAWaitIsRetainedUntilTheDeclaredExpiry()
+      throws Exception {
+    awaits(SECOND, filled(CUSTOMER, "outra pessoa"));
+
+    try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
+      InboxMessage message = sentToKeep();
+      consume(new MessageSentRoute(publishMessage, metrics), message);
+
+      log.assertCorrelated("Mensagem do processo consumida", "ws-1",
+          message.context().correlationId());
+      assertEquals(line(SENT, "evt-9", "retained", "esperas=1 receberam=0",
+          "null", "null", "origem=run remetente=r-1") + " vence=" + EXPIRY,
+          onlyLine(log, Level.INFO));
+    }
+    assertEquals(EXPIRY, retained.all().getFirst().expiresAt());
+    assertMeasured(SENT, "retained", 0);
+  }
+
+  @Test
+  void theRefusalOfTheChosenRunIsNotWarnedAgain() throws Exception {
+    awaits(SECOND, open(CUSTOMER));
+    answer = new Rejected(Rejected.Reason.CORRELATION_MISMATCH);
+
+    try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
+      consume(new MessageSentRoute(publishMessage, metrics), sent());
+
+      assertEquals(line(SENT, "evt-9", "correlation_mismatch",
+          "esperas=1 receberam=0", "r-2", "token-1",
+          "origem=run remetente=r-1"), onlyLine(log, Level.INFO));
+    }
+    assertMeasured(SENT, "correlation_mismatch", 0);
+  }
+
+  @Test
   void thePublishedMessageIsKnownByTheKeyOfTheSender() throws Exception {
-    waits.remove(SECOND);
+    awaits(SECOND);
     answer = new Accepted(List.of("cliente"));
 
     consume(new MessagePublicationRequestedRoute(publishMessage, metrics),

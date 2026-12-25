@@ -22,12 +22,16 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import dev.processplatform.process.cel.CelExpressionEngine;
 import dev.processplatform.process.document.GraphDocument;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.run.core.application.service.ApplyEngineResult;
+import dev.processplatform.run.core.application.service.DeliverRetainedMessages;
+import dev.processplatform.run.core.application.service.InMemoryMessageDestinations;
+import dev.processplatform.run.core.application.service.InMemoryRetainedMessages;
 import dev.processplatform.run.core.application.service.InMemoryRuns;
 import dev.processplatform.run.core.application.service.ProjectRunEffects;
 import dev.processplatform.run.core.application.service.RecordChildRun;
@@ -46,10 +50,12 @@ import dev.processplatform.run.core.domain.model.IdempotencyKey;
 import dev.processplatform.run.core.domain.model.Lifecycle;
 import dev.processplatform.run.core.domain.model.MessageListener;
 import dev.processplatform.run.core.domain.model.MessageSubscription;
+import dev.processplatform.run.core.domain.model.MessageVerdict;
 import dev.processplatform.run.core.domain.model.ParentRun;
 import dev.processplatform.run.core.domain.model.ProcessRef;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.PublishedVersion;
+import dev.processplatform.run.core.domain.model.RetainedMessage;
 import dev.processplatform.run.core.domain.model.RunFact;
 import dev.processplatform.run.core.domain.model.SignalListener;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
@@ -63,9 +69,11 @@ import dev.processplatform.run.worker.adapters.in.engine.EffectView.ExceptionVie
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.FieldView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.FormView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.OptionView;
+import dev.processplatform.run.worker.adapters.in.engine.RetainedLookup.RetainedWait;
 import dev.processplatform.run.worker.adapters.out.rest.ConnectionDocument;
 import dev.processplatform.run.worker.adapters.out.rest.FakeProcess;
 import dev.processplatform.run.worker.adapters.out.rest.ProcessApi;
+import io.smallrye.mutiny.Uni;
 import io.vertx.core.Vertx;
 
 class EngineActivitiesTest {
@@ -80,13 +88,20 @@ class EngineActivitiesTest {
 
   private final FakeProcess process = new FakeProcess();
   private final InMemoryRuns runs = new InMemoryRuns();
+  private final InMemoryRetainedMessages retained = new InMemoryRetainedMessages();
   private final EngineActivities activities = new EngineActivities(
       new ProcessApi(process, UNTRACED), new ProjectRunEffects(runs, CLOCK),
       new ApplyEngineResult(runs, CLOCK),
       new EngineRejections(new RejectDecision(runs, CLOCK),
           new RejectSignal(runs, CLOCK), new RejectMessage(runs, CLOCK),
           new RejectResolution(runs, CLOCK)),
-      new RecordChildRun(runs, new ProcessApi(process, UNTRACED), CLOCK));
+      new RecordChildRun(runs, new ProcessApi(process, UNTRACED), CLOCK),
+      new RetainedDeliveries(
+          new DeliverRetainedMessages(retained,
+              new InMemoryMessageDestinations(),
+              (run, message) -> Uni.createFrom()
+                  .item(new MessageVerdict.Accepted(List.of())),
+              new CelExpressionEngine(), CLOCK)));
 
   private void publish(String processId, int number, Graph graph) {
     process.publish("w-1", processId, FakeProcess.version(number, true,
@@ -490,6 +505,19 @@ class EngineActivitiesTest {
         "pago", "k-signal", "lost", "evt-12", "corr-1");
     assertThrows(IllegalArgumentException.class,
         () -> activities.rejectSignal(lost));
+  }
+
+  @Test
+  void deliversTheRetainedMessageToTheWaitThatOpened() {
+    retained.put(new RetainedMessage(WORKSPACE, "pagamento", "m-1", "evt-m-1",
+        Optional.of(new RunId("r-9")), Map.of("numero", 7),
+        CLOCK.instant().minusSeconds(90), CLOCK.instant().plusSeconds(60)));
+
+    activities.deliverRetained(new RetainedLookup("w-1", "r-1", "corr-1",
+        List.of(new RetainedWait("token-1", "pagamento", List.of(), null,
+            false))));
+
+    assertEquals(List.of(), retained.all());
   }
 
   @Test

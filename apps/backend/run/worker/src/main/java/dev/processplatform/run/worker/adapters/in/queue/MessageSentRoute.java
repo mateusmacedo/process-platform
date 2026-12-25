@@ -12,8 +12,10 @@ import jakarta.inject.Inject;
 
 /**
  * A mensagem que uma execução enviou ({@code run.message-sent.v1}) à espera de
- * outra execução do workspace, pelo nome, com o {@code PublishMessage}. O
- * {@code eventId} do envio é o identificador da mensagem.
+ * outra execução do workspace, pelo nome e pelas chaves de correlação, com o
+ * {@code PublishMessage}. O {@code eventId} do envio é o identificador da
+ * mensagem, e o {@code retention}, o prazo que o processo de quem enviou
+ * declara para ela.
  */
 @ApplicationScoped
 public class MessageSentRoute implements InboxRoute {
@@ -45,11 +47,11 @@ public class MessageSentRoute implements InboxRoute {
         .execute(new PublishMessage.Command(
             new WorkspaceId(message.workspaceId()),
             Optional.of(new RunId(sender)), messageName,
-            body.values("values"), message.eventId(), message.eventId()))
+            body.values("values"), message.eventId(), message.eventId(),
+            body.optionalText("retention")))
         .invoke(outcome -> report.register(message,
             new MessageReport.Entry(MessageReport.Origin.RUN, sender,
-                message.eventId(), messageName, outcome.result(),
-                outcome.waits(), outcome.target())))
+                message.eventId(), messageName, outcome)))
         .replaceWithVoid();
   }
 }

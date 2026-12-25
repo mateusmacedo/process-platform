@@ -29,8 +29,9 @@ import jakarta.inject.Singleton;
  * As atividades do workflow interpretador: carregam o grafo da versão no
  * {@code process} e gravam a projeção pelos casos de uso do
  * {@code run-core}, com as mensagens na mesma transação (ADR 0040), a
- * execução filha antes de o workflow filho começar (ADR 0043) e leem no
- * {@code process} a conexão da atividade do worker Go (ADR 0044).
+ * execução filha antes de o workflow filho começar (ADR 0043), leem no
+ * {@code process} a conexão da atividade do worker Go (ADR 0044) e entregam a
+ * mensagem guardada antes de a espera abrir ({@link RetainedDeliveries}).
  *
  * <p>
  * NOTE: a atividade que roda de novo depois de gravar encontra o recibo e não
@@ -54,16 +55,18 @@ public class EngineActivities implements RunActivities {
   private final ApplyEngineResult applyEngineResult;
   private final EngineRejections rejections;
   private final RecordChildRun recordChildRun;
+  private final RetainedDeliveries retainedDeliveries;
 
   public EngineActivities(ProcessApi process,
       ProjectRunEffects projectRunEffects,
       ApplyEngineResult applyEngineResult, EngineRejections rejections,
-      RecordChildRun recordChildRun) {
+      RecordChildRun recordChildRun, RetainedDeliveries retainedDeliveries) {
     this.process = process;
     this.projectRunEffects = projectRunEffects;
     this.applyEngineResult = applyEngineResult;
     this.rejections = rejections;
     this.recordChildRun = recordChildRun;
+    this.retainedDeliveries = retainedDeliveries;
   }
 
   /**
@@ -159,6 +162,11 @@ public class EngineActivities implements RunActivities {
         .execute(new RecordChildRun.Command(start,
             ActivityContexts.of(child.key(), child.correlationId(), child)))
         .await().atMost(CALL_TIMEOUT);
+  }
+
+  @Override
+  public void deliverRetained(RetainedLookup lookup) {
+    retainedDeliveries.deliver(lookup).await().atMost(CALL_TIMEOUT);
   }
 
   @Override

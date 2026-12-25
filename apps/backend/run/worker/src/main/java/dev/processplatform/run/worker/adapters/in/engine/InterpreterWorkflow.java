@@ -218,6 +218,15 @@ import io.temporal.workflow.Workflow;
  * projetado.
  *
  * <p>
+ * NOTE: nas mesmas versões, a execução projeta o valor das chaves de correlação
+ * quando ele muda e, depois da projeção que grava uma espera, procura a
+ * mensagem que chegou antes dela; a que serve chega pelo mesmo update. A que
+ * leva outro valor numa chave que a execução já tem é recusada, também quando a
+ * chave é a de uma mensagem que ainda está na fila. No histórico gravado antes
+ * do {@link #BPMN_CORRELATION}, a chave não é projetada nem a guardada é
+ * procurada.
+ *
+ * <p>
  * INVARIANT: nada aqui lê o relógio do sistema, gera número aleatório ou faz
  * I/O fora das atividades; o replay de um histórico gravado tem de dar o
  * mesmo resultado. O vencimento de uma etapa usa o relógio do workflow
@@ -332,6 +341,13 @@ public class InterpreterWorkflow implements RunWorkflow {
   // sem eles no replay.
   static final String BPMN_MESSAGES = "bpmn-messages";
   private static final int WITH_BPMN_MESSAGES = 1;
+
+  // WHY: projetar as chaves de correlação e procurar a mensagem guardada antes
+  // de a espera abrir mudam os comandos do workflow; o histórico gravado antes
+  // (sem o marcador) segue sem eles no replay.
+  static final String BPMN_CORRELATION = "bpmn-correlation";
+  private static final int WITH_BPMN_CORRELATION = 1;
+  private static final String NOT_AWAITED = "A etapa não espera essa mensagem.";
 
   private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);
   private final RunInterpreter interpreter = new RunInterpreter();
@@ -639,22 +655,21 @@ public class InterpreterWorkflow implements RunWorkflow {
     Optional<RunEvent> arrival = state == null
         ? Optional.empty()
         : events.messages().eventOf(message, plan, state);
-    return arrival.flatMap(this::acceptedStep)
-        .orElseThrow(() -> refusal(message,
-            MessageVerdict.Rejected.Reason.ACTIVATION_NOT_WAITING,
-            "A etapa não espera essa mensagem."));
-  }
-
-  private Optional<InterpreterResult.Accepted> acceptedStep(RunEvent event) {
-    return interpreter.apply(plan, state,
-        event) instanceof InterpreterResult.Accepted accepted
-            ? Optional.of(accepted)
-            : Optional.empty();
+    if (arrival.isEmpty()) {
+      throw refusal(message,
+          MessageVerdict.Rejected.Reason.ACTIVATION_NOT_WAITING, NOT_AWAITED);
+    }
+    return switch (interpreter.apply(plan, events.messages().ahead(state),
+        arrival.get())) {
+      case InterpreterResult.Accepted accepted -> accepted;
+      case InterpreterResult.Refused(var refused) -> throw refusal(message,
+          MessageExchange.reasonOf(refused), refused.message());
+    };
   }
 
   private ApplicationFailure refusal(AddressedMessage message,
       MessageVerdict.Rejected.Reason reason, String text) {
-    events.messages().discard(message, reason.value());
+    events.messages().refuse(message, reason, text);
     return refusal(reason.value(), text);
   }
 
@@ -878,6 +893,17 @@ public class InterpreterWorkflow implements RunWorkflow {
     return plan.semantics().runsMessageEvents()
         && Workflow.getVersion(BPMN_MESSAGES, Workflow.DEFAULT_VERSION,
             WITH_BPMN_MESSAGES) >= WITH_BPMN_MESSAGES;
+  }
+
+  /**
+   * Se a execução projeta as chaves de correlação e procura as mensagens
+   * guardadas; o marcador só é consultado quando há uma chave ou uma espera
+   * nova, para os demais históricos não o ganharem.
+   */
+  private boolean correlationOn() {
+    return plan.semantics().correlatesMessages()
+        && Workflow.getVersion(BPMN_CORRELATION, Workflow.DEFAULT_VERSION,
+            WITH_BPMN_CORRELATION) >= WITH_BPMN_CORRELATION;
   }
 
   private boolean fail(String reason) {
@@ -1240,13 +1266,14 @@ public class InterpreterWorkflow implements RunWorkflow {
     queue.removeIf(ChildThrew.class::isInstance);
     queue.removeIf(Addressed.class::isInstance);
     for (AddressedMessage message : unanswered) {
-      reject(message, MessageVerdict.Rejected.Reason.RUN_CLOSED);
+      reject(message, MessageVerdict.Rejected.Reason.RUN_CLOSED,
+          ALREADY_CLOSED);
     }
   }
 
   private void reject(AddressedMessage message,
-      MessageVerdict.Rejected.Reason reason) {
-    events.messages().discard(message, reason.value());
+      MessageVerdict.Rejected.Reason reason, String text) {
+    events.messages().refuse(message, reason, text);
     calls.rejectMessage(message, reason);
   }
 
@@ -1480,24 +1507,35 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * Aplica a mensagem à ativação que ela endereça; a que a ativação não espera
-   * mais, porque outro passo que veio antes a fechou, sai como recusa.
+   * mais, porque outro passo que veio antes a fechou ou mudou uma chave de
+   * correlação, sai como recusa.
    */
   private void receive(AddressedMessage message) {
-    Optional<InterpreterResult.Accepted> step = MessageExchange
-        .arrivalOf(message, plan, state).flatMap(this::acceptedStep);
-    if (step.isEmpty()) {
-      reject(message, isRunning()
-          ? MessageVerdict.Rejected.Reason.ACTIVATION_NOT_WAITING
-          : MessageVerdict.Rejected.Reason.RUN_CLOSED);
+    events.messages().leftQueue(message);
+    InterpreterResult step = MessageExchange.arrivalOf(message, plan, state)
+        .map(event -> interpreter.apply(plan, state, event)).orElse(null);
+    if (!(step instanceof InterpreterResult.Accepted accepted)) {
+      reject(message, step);
       return;
     }
-    InterpreterResult.Accepted accepted = step.get();
     events.messages().warnMismatch(message, accepted);
     List<EffectView> start = cancelledActivities(message, accepted);
     adopt(accepted);
     start.addAll(closedSteps(accepted, null));
     projectEffects(start, message.deliveryId(), accepted.effects());
     reportPauseAtSafePoint();
+  }
+
+  private void reject(AddressedMessage message, InterpreterResult step) {
+    if (!isRunning()) {
+      reject(message, MessageVerdict.Rejected.Reason.RUN_CLOSED,
+          ALREADY_CLOSED);
+    } else if (step instanceof InterpreterResult.Refused(var refused)) {
+      reject(message, MessageExchange.reasonOf(refused), refused.message());
+    } else {
+      reject(message, MessageVerdict.Rejected.Reason.ACTIVATION_NOT_WAITING,
+          NOT_AWAITED);
+    }
   }
 
   /**
@@ -1938,6 +1976,8 @@ public class InterpreterWorkflow implements RunWorkflow {
         List.of(EffectViews.signalCaught(caught));
       case RunEffect.MessageEffect about when messageEventsOn() ->
         MessageViews.of(about);
+      case RunEffect.CorrelationEffect about ->
+        events.messages().reported(about);
       case RunEffect.EscalationThrown thrown when escalationsOn() ->
         List.of(EffectViews.escalationThrown(thrown));
       case RunEffect.EscalationCaught caught when escalationsOn() ->
@@ -2674,11 +2714,15 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   /**
    * Projeta os efeitos com o estado de cada etapa de agora; o {@code state}
-   * só muda no laço principal, então o valor é o mesmo durante o passo.
+   * só muda no laço principal, então o valor é o mesmo durante o passo. Com a
+   * espera de mensagem gravada, procura a que chegou antes dela.
    */
   private void project(List<EffectView> effects, String cause) {
-    calls.project(events.messages().withListeners(withSubscriptions(effects),
-        plan, state, this::messageEventsOn), cause, plan, state);
+    List<EffectView> listening = events.messages().withListeners(
+        withSubscriptions(effects), plan, state, this::messageEventsOn);
+    calls.project(events.messages().withKeys(listening, state,
+        this::correlationOn), cause, plan, state);
+    events.messages().searchRetained(calls, plan, this::correlationOn);
   }
 
   /**
