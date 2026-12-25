@@ -1,7 +1,9 @@
 package dev.processplatform.run.worker.adapters.out.engine;
 
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -88,6 +90,12 @@ public class TemporalExecutionEngine
 
   static final SearchAttributeKey<String> WORKSPACE = SearchAttributeKey
       .forKeyword("workspaceId");
+  private static final Set<WorkflowExecutionStatus> CLOSED = EnumSet.of(
+      WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_COMPLETED,
+      WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_FAILED,
+      WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_CANCELED,
+      WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_TERMINATED,
+      WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_TIMED_OUT);
   private static final Logger LOG = Logger
       .getLogger(TemporalExecutionEngine.class);
 
@@ -376,14 +384,22 @@ public class TemporalExecutionEngine
   /**
    * O cancelamento de um workflow encerrado não muda nada; o "não encontrado"
    * de um workflow que nunca começou diz que o motor não conhece a execução.
+   * WHY: o Temporal aceita calado o cancelamento de um workflow encerrado, e só
+   * o estado, lido antes do pedido, permite registrar que ele não mudou nada.
    */
   private boolean cancelled(WorkflowStub stub, ProcessRun run,
       CommandContext cause) {
     try {
+      WorkflowExecutionStatus found = stub.describe().getStatus();
       stub.cancel();
+      if (CLOSED.contains(found)) {
+        tell("Workflow encerrado; o cancelamento não muda nada", run, cause);
+      }
       return true;
-    } catch (WorkflowNotFoundException notOpen) {
-      return existed(stub, run, cause);
+    } catch (WorkflowNotFoundException neverStarted) {
+      tell("Workflow nunca iniciado; o cancelamento fecha a projeção", run,
+          cause);
+      return false;
     }
   }
 
@@ -399,19 +415,6 @@ public class TemporalExecutionEngine
     } catch (WorkflowNotFoundException notOpen) {
       tell("Workflow já encerrado ou desconhecido; o encerramento não muda"
           + " nada", run, cause);
-    }
-  }
-
-  private boolean existed(WorkflowStub stub, ProcessRun run,
-      CommandContext cause) {
-    try {
-      stub.describe();
-      tell("Workflow encerrado; o cancelamento não muda nada", run, cause);
-      return true;
-    } catch (WorkflowNotFoundException neverStarted) {
-      tell("Workflow nunca iniciado; o cancelamento fecha a projeção", run,
-          cause);
-      return false;
     }
   }
 
