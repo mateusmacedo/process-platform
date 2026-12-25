@@ -9,7 +9,7 @@ import { NODE_ID, partOf, renderNode } from './node-test-kit';
 
 mockReactFlow();
 
-/** Os vinte tipos do fluxo; a Anotação fica fora dele e tem a forma e o teste dela. */
+/** Os vinte e um tipos do fluxo; a Anotação fica fora dele e tem a forma e o teste dela. */
 const FLOW_SPECS = BLOCK_SPECS.filter((spec) => spec.category !== 'notes');
 const EVENTS = FLOW_SPECS.filter((spec) => spec.category === 'events');
 const GATEWAYS = FLOW_SPECS.filter((spec) => spec.category === 'gateways');
@@ -30,8 +30,8 @@ const kindsOf = (specs: typeof BLOCK_SPECS): BlockKind[] =>
   specs.map((spec) => spec.kind);
 
 describe('a forma de cada elemento', () => {
-  it('cobre os vinte tipos do fluxo', () => {
-    expect(FLOW_SPECS).toHaveLength(20);
+  it('cobre os vinte e um tipos do fluxo', () => {
+    expect(FLOW_SPECS).toHaveLength(21);
   });
 
   it.each(kindsOf(EVENTS))('desenha %s como círculo, sem losango', (type) => {
@@ -139,6 +139,7 @@ describe('o tipo e os marcadores da atividade', () => {
     ['approval', 'approval'],
     ['automated-task', 'service'],
     ['send-message', 'send'],
+    ['receive-task', 'receive'],
   ] as const)('põe o tipo de %s no canto superior esquerdo', (type, marker) => {
     const { container } = renderNode({ type });
 
