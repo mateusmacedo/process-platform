@@ -1,9 +1,8 @@
 package dev.processplatform.task.consumer.adapters.in.queue;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-
-import org.jboss.logging.Logger;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -39,7 +38,6 @@ public class InboxMessages {
   static final String COMPLETION_REQUESTED = "task.completion-requested.v1";
   static final String TASK_WITHDRAWN = "task.withdrawn.v1";
   static final String RUN_MIGRATED = "run.migrated.v1";
-  private static final Logger LOG = Logger.getLogger(InboxMessages.class);
 
   private final OpenTask openTask;
   private final BlockRunTasks blockRunTasks;
@@ -70,58 +68,66 @@ public class InboxMessages {
     this.withdrawTask = Objects.requireNonNull(withdrawTask, "withdrawTask");
   }
 
-  public Uni<Void> apply(InboxMessage message) {
+  /**
+   * Aplica a mensagem e emite o que ela deixou, para a linha do resultado: a
+   * tarefa e o estado dela ou, na mensagem da execução inteira, quantas tarefas
+   * ela alcançou.
+   */
+  public Uni<String> apply(InboxMessage message) {
     return switch (message.type()) {
       case TASK_DISPATCHED -> openTask
           .execute(new OpenTask.Command(Dispatches.of(message),
               message.context()))
-          .replaceWithVoid();
+          .map(InboxMessages::described);
       case RUN_PAUSED -> blockRunTasks
           .execute(new BlockRunTasks.Command(message.workspace(),
               runOf(message), message.aggregateVersion(), message.context()))
-          .replaceWithVoid();
+          .map(InboxMessages::counted);
       case RUN_RESUMED -> releaseRunTasks
           .execute(new ReleaseRunTasks.Command(message.workspace(),
               runOf(message), message.aggregateVersion(), message.context()))
-          .replaceWithVoid();
+          .map(InboxMessages::counted);
       case DECISION_REJECTED -> applyDecisionRejection
           .execute(new ApplyDecisionRejection.Command(message.workspace(),
               taskOf(message), reasonOf(message),
               refusalOf(message), message.context()))
-          .replaceWithVoid();
+          .map(InboxMessages::described);
       case RUN_CLOSED -> closeRunTasks
           .execute(new CloseRunTasks.Command(message.workspace(),
               runOf(message), message.aggregateVersion(), message.context()))
-          .replaceWithVoid();
+          .map(InboxMessages::counted);
       case COMPLETION_REQUESTED -> completeDelegatedTask
           .execute(new CompleteDelegatedTask.Command(message.workspace(),
               taskOf(message), runOf(message),
               message.text("cardTitle"), message.personContext()))
-          .invoke(InboxMessages::logCompletion).replaceWithVoid();
+          .map(InboxMessages::described);
       case TASK_WITHDRAWN -> withdrawTask
           .execute(new WithdrawTask.Command(message.workspace(),
               taskOf(message), runOf(message),
               new ActivationId(message.text("activationId")),
               withdrawalOf(message), message.context()))
-          .replaceWithVoid();
+          .map(InboxMessages::described);
       case RUN_MIGRATED -> supersedeMigratedTasks
           .execute(new SupersedeMigratedTasks.Command(message.workspace(),
               runOf(message), new RunId(message.text("migratedTo")),
               new ActivationId(message.text("activationId")),
               message.aggregateVersion(), message.context()))
-          .replaceWithVoid();
+          .replaceWith("migratedTo=" + message.text("migratedTo"));
       default -> Uni.createFrom().failure(new IllegalArgumentException(
           "tipo de mensagem sem caso de uso no task: " + message.type()));
     };
   }
 
   /**
-   * WHY: a tarefa que já não estava aberta fica como estava, e a linha diz o
-   * estado em que o pedido do cartão filho a encontrou.
+   * WHY: a tarefa que já não estava aberta fica como estava, e o estado diz
+   * como a mensagem a encontrou.
    */
-  private static void logCompletion(HumanTask task) {
-    LOG.infof("Completion requested by the child card handled taskId=%s"
-        + " state=%s", task.id().value(), task.state().value());
+  private static String described(HumanTask task) {
+    return "taskId=" + task.id().value() + " state=" + task.state().value();
+  }
+
+  private static String counted(List<HumanTask> tasks) {
+    return "tasks=" + tasks.size();
   }
 
   private static TaskId taskOf(InboxMessage message) {

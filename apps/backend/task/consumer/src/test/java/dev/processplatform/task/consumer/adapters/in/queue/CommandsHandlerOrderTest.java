@@ -67,7 +67,7 @@ class CommandsHandlerOrderTest {
       new WithdrawTask(tasks, CLOCK)) {
 
     @Override
-    public Uni<Void> apply(InboxMessage message) {
+    public Uni<String> apply(InboxMessage message) {
       seen.put(LogContext.WORKSPACE_ID, MDC.get(LogContext.WORKSPACE_ID));
       seen.put(LogContext.OPERATION_ID, MDC.get(LogContext.OPERATION_ID));
       seen.put(LogContext.RUN_ID, MDC.get(LogContext.RUN_ID));

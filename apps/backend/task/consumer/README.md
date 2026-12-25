@@ -41,7 +41,7 @@ Os dois gatilhos do stream começam em `LATEST`, com lotes de até 100 registros
 
 ## Traces
 
-A aplicação usa a lib `tracing` ([ADR 0055](../../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, a função `publisher` abre o span `publish <tipo>`, e a `commands` um `process <tipo>` por mensagem. Cada span é a raiz de um trace próprio, ligado por link ao de quem gravou o fato; sem o endereço, o SDK nasce desligado.
+A aplicação usa a lib `tracing` ([ADR 0055](../../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, a função `publisher` abre o span `publish <tipo>`, e a `commands` um `process <tipo>` por mensagem. Cada span desses é a raiz de um trace próprio, ligado por link ao de quem gravou o fato. A `stream`, que só registra, e a `sweep` abrem um `process <função>` por execução, sem link, porque nenhum fato a causa. Sem o endereço, o SDK nasce desligado.
 
 ## Comandos
 

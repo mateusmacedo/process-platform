@@ -123,7 +123,9 @@ public class CommandsHandler implements RequestStreamHandler {
       MessageSpan span) {
     try {
       measureAge(message);
-      messages.apply(message).await().atMost(MESSAGE_TIMEOUT);
+      String left = messages.apply(message).await().atMost(MESSAGE_TIMEOUT);
+      LOG.infof("Inbox message handled messageId=%s eventId=%s type=%s %s",
+          queued.messageId(), message.eventId(), message.type(), left);
       return true;
     } catch (RuntimeException failure) {
       span.failed(failure);
