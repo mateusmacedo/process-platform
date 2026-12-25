@@ -255,6 +255,14 @@ run "grafana_provisions_the_run_dashboard" {
     ])
     error_message = "As medidas de negócio só existem como linha de log: o painel lê o Loki."
   }
+
+  assert {
+    condition = anytrue([
+      for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"]).panels :
+      strcontains(panel.targets[0].expr, "MessageDeliveries") && strcontains(panel.targets[0].expr, "sum by (resultado)") && strcontains(panel.targets[0].expr, "resultado=\"result\"")
+    ])
+    error_message = "O painel da execução precisa mostrar as mensagens por resultado."
+  }
 }
 
 run "rejects_a_prefix_that_reaches_the_stack_itself" {
