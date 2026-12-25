@@ -3,12 +3,13 @@ import { openActivity } from './activity-opening';
 import { settleParent } from './child-closing';
 import { openChild } from './child-opening';
 import { openCollection } from './collections';
+import { awaitedMessagesOf } from './message-listening';
 import type {
   ActivationRecord,
   ClosingCause,
-  ListeningRecord,
   OutcomeKind,
   ProgressRecord,
+  RunRecord,
 } from './records';
 import { type ScriptStop, stepOf } from './run-scripts';
 import { listeningOf } from './signal-listening';
@@ -134,15 +135,23 @@ interface OpenedStop extends RunAt {
   readonly activations: readonly ActivationRecord[];
 }
 
-/** O que a parada escuta; a que só tem marcos já aplicados não abre etapa nenhuma, e não há desenho a ler. */
+/**
+ * Os sinais que a parada escuta e as mensagens que ela espera; a que só tem marcos já aplicados não abre etapa nenhuma,
+ * e não há desenho a ler.
+ */
 function stopListening({
   world,
   run,
   activations,
-}: OpenedStop): readonly ListeningRecord[] {
-  return activations.length === 0
-    ? []
-    : listeningOf({ document: documentOf({ world, run }), activations });
+}: OpenedStop): Pick<RunRecord, 'listening' | 'awaitedMessages'> {
+  if (activations.length === 0) {
+    return { listening: [], awaitedMessages: [] };
+  }
+  const document = documentOf({ world, run });
+  return {
+    listening: listeningOf({ document, activations }),
+    awaitedMessages: awaitedMessagesOf({ document, activations }),
+  };
 }
 
 export interface StopEntry extends RunAt {
@@ -174,7 +183,7 @@ export function enterStop({ world, run, stop }: StopEntry): void {
     ...world.run(run.runId),
     stop,
     activations,
-    listening: stopListening({ world, run, activations }),
+    ...stopListening({ world, run, activations }),
     progress: stopProgress(entries),
   });
   for (const activation of activations) {

@@ -29,6 +29,7 @@ const KINDS: readonly InboundKindName[] = [
   'CREATE_CARD',
   'SIGNAL_RUN',
   'PUBLISH_SIGNAL',
+  'PUBLISH_MESSAGE',
 ];
 
 type InboundRequest = ServiceRequest<WebhookWorld>;
@@ -119,6 +120,7 @@ interface CreationFields {
 const NO_TARGET = {
   SIGNAL_RUN: 'Sinal de execução não leva alvo.',
   PUBLISH_SIGNAL: 'Publicar sinal não aceita quadro nem coluna.',
+  PUBLISH_MESSAGE: 'Publicar mensagem não aceita quadro nem coluna.',
 } as const;
 
 function isText(value: unknown): value is string {

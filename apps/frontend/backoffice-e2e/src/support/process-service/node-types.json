@@ -101,7 +101,7 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["signal"],
+      "eventDefinitionTypes": ["signal", "message"],
       "messageFlowSide": "target"
     },
     {
@@ -150,7 +150,7 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["escalation", "signal"],
+      "eventDefinitionTypes": ["escalation", "signal", "message"],
       "messageFlowSide": "source"
     },
     {
@@ -250,7 +250,7 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["error", "escalation", "signal"],
+      "eventDefinitionTypes": ["error", "escalation", "signal", "message"],
       "messageFlowSide": "target"
     },
     {
@@ -301,7 +301,7 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["error", "escalation", "signal"],
+      "eventDefinitionTypes": ["error", "escalation", "signal", "message"],
       "messageFlowSide": "source"
     },
     {
@@ -672,16 +672,22 @@
           "requirement": "optional"
         },
         {
+          "name": "messageRef",
+          "type": "message-reference",
+          "required": false,
+          "requirement": "conditional"
+        },
+        {
           "name": "activityType",
           "type": "activity-reference",
-          "required": true,
-          "requirement": "required"
+          "required": false,
+          "requirement": "conditional"
         },
         {
           "name": "connectionId",
           "type": "connection-reference",
-          "required": true,
-          "requirement": "required"
+          "required": false,
+          "requirement": "conditional"
         },
         {
           "name": "inputMappings",
@@ -728,6 +734,49 @@
         {
           "name": "compensationAssignee",
           "type": "assignee",
+          "required": false,
+          "requirement": "optional"
+        }
+      ],
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "both"
+    },
+    {
+      "kind": "receive-task",
+      "inputLimit": 1,
+      "outputMode": "single",
+      "ports": [
+        {
+          "id": "in",
+          "direction": "in"
+        },
+        {
+          "id": "out",
+          "direction": "out"
+        }
+      ],
+      "fields": [
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "messageRef",
+          "type": "message-reference",
+          "required": true,
+          "requirement": "required"
+        },
+        {
+          "name": "outputKey",
+          "type": "data-key",
+          "required": false,
+          "requirement": "optional"
+        },
+        {
+          "name": "milestone",
+          "type": "text",
           "required": false,
           "requirement": "optional"
         }

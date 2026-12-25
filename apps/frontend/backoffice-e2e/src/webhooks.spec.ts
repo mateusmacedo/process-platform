@@ -26,7 +26,7 @@ test.describe('Integrações: webhooks', () => {
       id: SEED_ID,
       name: 'Pedidos',
       url: SEED_URL,
-      events: ['card.created'],
+      events: ['card.created.v1'],
       enabled: true,
       revision: 1,
     });
@@ -91,7 +91,7 @@ test.describe('Integrações: webhooks', () => {
       id: SEED_ID,
       name: 'Pedidos',
       url: SEED_URL,
-      events: ['card.created'],
+      events: ['card.created.v1'],
       enabled: true,
       revision: 1,
     });
@@ -113,7 +113,7 @@ test.describe('Integrações: webhooks', () => {
       id: SEED_ID,
       name: 'Pedidos',
       url: SEED_URL,
-      events: ['card.created'],
+      events: ['card.created.v1'],
       enabled: true,
       revision: 1,
     });
@@ -134,7 +134,7 @@ test.describe('Integrações: webhooks', () => {
       id: SEED_ID,
       name: 'Pedidos',
       url: SEED_URL,
-      events: ['card.created'],
+      events: ['card.created.v1'],
       enabled: true,
       revision: 1,
     });
@@ -158,14 +158,14 @@ test.describe('Integrações: webhooks', () => {
       id: SEED_ID,
       name: 'Pedidos',
       url: SEED_URL,
-      events: ['card.created'],
+      events: ['card.created.v1'],
       enabled: true,
       revision: 1,
     });
     integration.seedDelivery({
       id: 'del-1',
       webhookId: SEED_ID,
-      eventType: 'card.created',
+      eventType: 'card.created.v1',
       state: 'failed',
       attempts: 1,
       lastStatusCode: null,

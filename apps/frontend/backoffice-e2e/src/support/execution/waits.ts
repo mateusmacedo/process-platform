@@ -94,7 +94,8 @@ export interface SignalReceipt {
   readonly receivedAt: string;
 }
 
-function refuse(code: string, message: string): never {
+/** A recusa do `run` com `409` e o código do motivo. */
+export function refuse(code: string, message: string): never {
   throw new ServiceRefusal({ status: CONFLICT, code, message });
 }
 

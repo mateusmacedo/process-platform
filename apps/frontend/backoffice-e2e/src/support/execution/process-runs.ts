@@ -12,6 +12,7 @@ import { requestResolution } from './incident-resolution';
 import type { ResolutionRequest } from './incident-resolution-rules';
 import { expireCapacityWaitWithIncident } from './incidents';
 import { reachSafePoint } from './interventions';
+import { receiveMessage } from './message-delivery';
 import type {
   CandidateRecord,
   IncidentRecord,
@@ -62,6 +63,10 @@ export interface ActivationOf {
 
 export interface SignalElsewhere extends ActivationOf {
   readonly eventName: string;
+}
+
+export interface MessageElsewhere extends ActivationOf {
+  readonly messageName: string;
 }
 
 export interface ResolveElsewhere extends IncidentOf {
@@ -345,5 +350,10 @@ export class ProcessRuns implements ExecutionPort {
   /** Outra pessoa registra o sinal, sem passar pela tela, com as regras do `run`: para o teste da tela já desatualizada. */
   signalElsewhere({ runId, activationId, eventName }: SignalElsewhere): void {
     receiveSignal({ world: this.world, runId, activationId, eventName });
+  }
+
+  /** Outra pessoa registra a mensagem, sem dados e sem passar pela tela, com as regras do `run`. */
+  messageElsewhere(message: MessageElsewhere): void {
+    receiveMessage({ ...message, world: this.world, values: {} });
   }
 }

@@ -1,13 +1,17 @@
+import { ownMessagesOf } from './message-listening';
 import type { ActivationRecord } from './records';
 import type { ScriptWait } from './run-scripts';
 import { eventNameOf, stepNameOf } from './step-forms';
 import { documentOf, type RunAt, type StepOpening } from './task-opening';
 
-/** As esperas que esta abertura trata: o temporizador e o sinal; a execução filha tem a abertura própria. */
-export type TimeOrSignalWait = Extract<ScriptWait, { kind: 'time' | 'signal' }>;
+/** As esperas que esta abertura trata: o temporizador, o sinal e a mensagem; a execução filha tem a abertura própria. */
+export type EventWait = Extract<
+  ScriptWait,
+  { kind: 'time' | 'signal' | 'message' }
+>;
 
 export interface WaitOpening extends StepOpening {
-  readonly wait: TimeOrSignalWait;
+  readonly wait: EventWait;
 }
 
 interface OpenedWait {
@@ -67,9 +71,36 @@ function openSignalWait({
   return { ...withoutTask(opened), waiting: 'signal', eventName, dueAt };
 }
 
+interface MessageOpening extends RunAt {
+  readonly opened: OpenedWait;
+  readonly messageNames: readonly string[];
+  readonly dueAt: string | undefined;
+}
+
+/** A etapa que espera uma mensagem declarada: `run.message-wait-started.v1` com os nomes e o prazo, quando há. */
+function openMessageWait({
+  world,
+  run,
+  opened,
+  messageNames,
+  dueAt,
+}: MessageOpening): ActivationRecord {
+  world.record({
+    run,
+    type: 'run.message-wait-started.v1',
+    body: {
+      runId: run.runId,
+      ...opened,
+      messageNames: [...messageNames],
+      ...(dueAt === undefined ? {} : { dueAt }),
+    },
+  });
+  return { ...withoutTask(opened), waiting: 'message', dueAt };
+}
+
 /**
- * A etapa do roteiro que espera o tempo ou um sinal, como a semântica 2 a abre: a ativação nasce sem tarefa, com o nome
- * da etapa e o evento lidos do bloco da versão publicada.
+ * A etapa do roteiro que espera o tempo, um sinal ou uma mensagem, como a semântica 2 a abre: a ativação nasce sem
+ * tarefa, com o nome da etapa e o que ela espera lidos do bloco da versão publicada.
  */
 export function openWait({
   world,
@@ -85,6 +116,16 @@ export function openWait({
   };
   if (wait.kind === 'time') {
     return openTimer({ world, run, opened, dueAt: wait.dueAt });
+  }
+  if (wait.kind === 'message') {
+    const messageNames = ownMessagesOf({ document, step: scripted.step });
+    return openMessageWait({
+      world,
+      run,
+      opened,
+      messageNames,
+      dueAt: wait.dueAt,
+    });
   }
   return openSignalWait({
     world,
