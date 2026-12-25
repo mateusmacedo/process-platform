@@ -24,9 +24,13 @@ import dev.processplatform.board.core.domain.model.RelationChange;
 import dev.processplatform.board.core.domain.model.Revision;
 import dev.processplatform.board.core.domain.model.TaskId;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteDispute;
 import dev.processplatform.board.core.domain.port.out.Cards;
+import dev.processplatform.board.core.domain.port.out.WriteDisputes;
+import dev.processplatform.outbox.WriteDisputeLines;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import software.amazon.awssdk.enhanced.dynamodb.DynamoDbEnhancedAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -54,9 +58,17 @@ public class DynamoCards implements Cards {
   private final CardReads reads;
   private final CardLinkWrites links;
   private final CardTreeWrites trees;
+  private final WriteDisputes disputes;
 
+  @Inject
   public DynamoCards(DynamoDbEnhancedAsyncClient client, TableName tableName,
       CommandRecords records) {
+    this(client, tableName, records,
+        new LoggedWriteDisputes(WriteDisputeLines.ofThisApplication()));
+  }
+
+  DynamoCards(DynamoDbEnhancedAsyncClient client, TableName tableName,
+      CommandRecords records, WriteDisputes disputes) {
     this.actions = new CardActions(tableName.value());
     this.records = records;
     this.reads = new CardReads(
@@ -65,6 +77,12 @@ public class DynamoCards implements Cards {
         client.table(tableName.value(), CardActions.DELEGATION_SCHEMA));
     this.links = new CardLinkWrites(actions, records);
     this.trees = new CardTreeWrites(actions, records);
+    this.disputes = disputes;
+  }
+
+  @Override
+  public void disputeEnded(WriteDispute dispute) {
+    disputes.disputeEnded(dispute);
   }
 
   @Override
