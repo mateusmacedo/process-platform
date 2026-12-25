@@ -180,7 +180,7 @@ jobs:
       - name: Contar projetos publicáveis
         id: publishable
         run: |
-          count="$(pnpm exec nx show projects --withTarget=nx-release-publish -p 'tag:publishable,tag:release:image' --json | jq 'length')"
+          count="$(bash tools/ci/count-projects.sh --withTarget=nx-release-publish -p 'tag:publishable,tag:release:image')"
           echo "projetos publicáveis: ${count}"
           echo "count=${count}" >> "$GITHUB_OUTPUT"
 
@@ -190,7 +190,7 @@ jobs:
       - name: Construir imagens (dry-run)
         if: ${{ inputs.dry-run }}
         run: |
-          count="$(pnpm exec nx show projects --withTarget=docker:build --json | jq 'length')"
+          count="$(bash tools/ci/count-projects.sh --withTarget=docker:build)"
           if [ "${count}" -gt 0 ]; then
             pnpm exec nx run-many -t docker:build
           else

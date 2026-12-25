@@ -143,7 +143,7 @@ jobs:
       - name: Verificar se há e2e afetado
         id: affected
         run: |
-          count="$(pnpm exec nx show projects --affected --withTarget=e2e --json | jq 'length')"
+          count="$(bash tools/ci/count-projects.sh --affected --withTarget=e2e)"
           echo "projetos de e2e afetados: ${count}"
           if [ "${count}" -gt 0 ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
