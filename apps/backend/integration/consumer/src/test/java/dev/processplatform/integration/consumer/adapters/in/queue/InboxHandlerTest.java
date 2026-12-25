@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -26,6 +29,7 @@ import dev.processplatform.integration.core.application.service.Scenario;
 import dev.processplatform.integration.core.domain.model.DeliveryAttempt;
 import dev.processplatform.integration.core.domain.model.WebhookId;
 import dev.processplatform.outbox.LogContext;
+import dev.processplatform.outbox.MetricLines;
 import io.smallrye.mutiny.Uni;
 
 class InboxHandlerTest {
@@ -48,6 +52,37 @@ class InboxHandlerTest {
     scenario.store.seed(Scenario.subscription(new WebhookId("sub-1"), 1));
     handler = new InboxHandler(json, new FanOutEvent(scenario.store,
         scenario.store, this::publish, Scenario.CLOCK));
+  }
+
+  @Test
+  void measuresTheAgeOfTheEventWhenItArrives() throws Exception {
+    List<String> lines = new ArrayList<>();
+    Clock tenSecondsLater = Clock.fixed(
+        Instant.parse("2026-12-17T11:59:10Z"), ZoneOffset.UTC);
+    handler = new InboxHandler(json, new FanOutEvent(scenario.store,
+        scenario.store, this::publish, Scenario.CLOCK),
+        new MetricLines("integration-consumer", tenSecondsLater, lines::add),
+        tenSecondsLater);
+
+    run(sqsRecord("m-1", EVENT));
+
+    assertEquals(1, lines.size());
+    JsonNode age = json.readTree(lines.get(0));
+    assertEquals(10000, age.path("MessageAge").asLong());
+    assertEquals("card.created.v1", age.path("messageType").asText());
+  }
+
+  @Test
+  void leavesNoMeasureForAMessageThatIsNotABusEvent() throws Exception {
+    List<String> lines = new ArrayList<>();
+    handler = new InboxHandler(json, new FanOutEvent(scenario.store,
+        scenario.store, this::publish, Scenario.CLOCK),
+        new MetricLines("integration-consumer", Scenario.CLOCK, lines::add),
+        Scenario.CLOCK);
+
+    run(sqsRecord("m-1", "{\"detail-type\":\"card.created.v1\"}"));
+
+    assertEquals(List.of(), lines);
   }
 
   @Test
