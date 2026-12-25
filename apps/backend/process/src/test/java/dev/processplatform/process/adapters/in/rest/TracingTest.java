@@ -6,9 +6,11 @@ import static dev.processplatform.tracing.fixtures.Traces.traceparent;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.lessThan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.processplatform.tracing.fixtures.FakeAccess;
+import dev.processplatform.tracing.fixtures.MeasureLines;
 import dev.processplatform.tracing.fixtures.RecordedSpans;
 import dev.processplatform.tracing.fixtures.RequestLines;
 import dev.processplatform.tracing.fixtures.Traces;
@@ -85,6 +87,29 @@ class TracingTest {
         .header("X-Request-Id", "req-trace").when().get(PATH);
 
     assertEquals("req-trace", lines.lineOf(traceId).requestId());
+  }
+
+  @Test
+  void writesTheCodeOfTheRefusalInTheRequestLineAndInTheMeasure() {
+    String refused = newTraceId();
+    String accepted = newTraceId();
+
+    try (MeasureLines measures = MeasureLines.capture()) {
+      given().header("traceparent", traceparent(refused, "01")).when()
+          .get(PATH).then().statusCode(404);
+      given().header("traceparent", traceparent(accepted, "01")).when()
+          .get("/v1/workspaces/w-1/processes").then().statusCode(200);
+
+      assertEquals("not_found", lines.lineOf(refused).code());
+      assertNull(lines.lineOf(accepted).code());
+      assertEquals(1, measures.of("RequestRefusals").size());
+      String measure = measures.of("RequestRefusals").getFirst();
+      assertTrue(measure.contains("\"code\":\"not_found\""), measure);
+      assertTrue(measure.contains("\"status\":\"404\""), measure);
+      assertTrue(measure.contains(
+          "\"route\":\"/v1/workspaces/{workspaceId}/processes/{processId}/versions/{number}\""),
+          measure);
+    }
   }
 
   @Test

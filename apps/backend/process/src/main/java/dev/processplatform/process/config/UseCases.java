@@ -2,6 +2,7 @@ package dev.processplatform.process.config;
 
 import java.time.Clock;
 
+import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.process.adapters.out.persistence.ConnectionSecretPrefix;
 import dev.processplatform.process.adapters.out.persistence.DraftsBucket;
 import dev.processplatform.process.adapters.out.persistence.TableName;
@@ -55,6 +56,7 @@ import dev.processplatform.process.core.domain.port.out.Receipts;
 import dev.processplatform.process.core.domain.port.out.Versions;
 import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
+import dev.processplatform.rest.errors.RefusalCounter;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
@@ -67,6 +69,15 @@ import jakarta.inject.Singleton;
  */
 @ApplicationScoped
 public class UseCases {
+
+  /** A medida dos pedidos que a API responde com erro, por código. */
+  @Produces
+  @ApplicationScoped
+  RefusalCounter refusals() {
+    MetricLines metrics = MetricLines.ofThisApplication();
+    return refusal -> metrics.count(MetricLines.REQUEST_REFUSALS, 1,
+        refusal.properties());
+  }
 
   /** NOTE: {@code Singleton}, porque um record não aceita proxy. */
   @Produces
