@@ -10,10 +10,10 @@ import java.util.List;
  */
 final class RunEscalations {
 
+  static final String NOT_CAPTURED = "Dados da escalação não capturados.";
+
   private static final String NOT_EVALUATED = "Dados da escalação não "
       + "calculados.";
-  private static final String NOT_CAPTURED = "Dados da escalação não "
-      + "capturados.";
 
   private record Raised(RunEscalation escalation, RunHandlers.Handler handler) {
   }

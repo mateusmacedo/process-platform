@@ -1,5 +1,6 @@
 package dev.processplatform.process.graph.domain.model;
 
+import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -95,6 +96,24 @@ public record RunState(Status status, List<RunToken> tokens, int nextToken,
       RunStep.Outcome outcome, Milestone milestone) {
     this(status, tokens, nextToken, takenExits, data, outcome, milestone,
         Map.of());
+  }
+
+  /**
+   * O estado com {@code now} como começo da contagem dos relógios que ainda não
+   * têm o deles, os que o último passo armou.
+   *
+   * <p>
+   * WHY: o interpretador não sabe a hora. Quem executa a versão chama isto a
+   * cada passo aceito, com o mesmo instante em que arma os relógios, e o estado
+   * passa a dizer sozinho quando cada um vence ({@link RunTimer#dueAt}) e de
+   * onde o ciclo conta a ocorrência seguinte.
+   */
+  public RunState clocksStartedAt(Instant now) {
+    Objects.requireNonNull(now, "now");
+    return new RunState(status, tokens, nextToken, takenExits, data, outcome,
+        milestone, passes, collections, keys, boundaryTimers.stream()
+            .map(armed -> armed.with(armed.timer().startedFrom(now)))
+            .toList());
   }
 
   /** A execução antes do início: sem ficha, sem dado. */

@@ -178,6 +178,12 @@ public sealed interface EventDefinition extends BaseElement {
           Map.of());
     }
 
+    /** O relógio que vence a cada ocorrência do ciclo ({@link TimerCycle}). */
+    public static TimerDefinition every(String id, String timeCycle) {
+      return new TimerDefinition(id, null, null, timeCycle, List.of(),
+          Map.of());
+    }
+
     @Override
     public Type type() {
       return Type.TIMER;

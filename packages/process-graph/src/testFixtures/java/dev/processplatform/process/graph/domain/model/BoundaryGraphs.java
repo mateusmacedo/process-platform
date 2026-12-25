@@ -36,6 +36,12 @@ public final class BoundaryGraphs {
         EventDefinition.TimerDefinition.at("def-" + id, date));
   }
 
+  /** A borda que vence a cada ocorrência do ciclo. */
+  public static Node every(String id, String parentId, String cycle) {
+    return defining(RunGraphs.exception(id, parentId),
+        EventDefinition.TimerDefinition.every("def-" + id, cycle));
+  }
+
   public static Node defining(Node boundary, EventDefinition... definitions) {
     return boundary.with(NodeField.EVENT_DEFINITIONS, List.of(definitions));
   }

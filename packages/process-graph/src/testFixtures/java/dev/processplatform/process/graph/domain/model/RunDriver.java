@@ -3,6 +3,7 @@ package dev.processplatform.process.graph.domain.model;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -79,6 +80,12 @@ public final class RunDriver {
   /** Entrega à execução inteira um sinal lançado fora dela. */
   public RunDriver receive(RunSignal signal) {
     accept(interpreter.receive(plan, state, signal));
+    return this;
+  }
+
+  /** Grava o começo dos relógios do último passo, como quem executa faz. */
+  public RunDriver clocksStartedAt(Instant now) {
+    state = state.clocksStartedAt(now);
     return this;
   }
 

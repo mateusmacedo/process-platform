@@ -28,6 +28,7 @@ final class ConformanceCases {
         EventCases.all(),
         BoundaryCases.all(),
         BoundaryTriggerCases.all(),
+        BoundaryCycleCases.all(),
         ErrorCases.all(),
         EscalationCases.all(),
         SignalCases.all(),
