@@ -11,6 +11,7 @@ import java.util.Set;
 import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.CorrelationKey;
 import dev.processplatform.process.graph.domain.model.CorrelationProperty;
+import dev.processplatform.process.graph.domain.model.CorrelationSubscription;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.EventDefinitions;
@@ -22,6 +23,7 @@ import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.RetrievalExpression;
 import dev.processplatform.process.graph.domain.model.RunKeyType;
+import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Check;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Checked;
@@ -29,7 +31,8 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Checke
 /**
  * As propriedades e as chaves de correlação do processo (ADR 0057): referências
  * que existem, tipo conferível, expressão de extração bem escrita sobre um
- * campo da mensagem e, nas mensagens que o processo troca, chaves completas.
+ * campo da mensagem e, nas mensagens que o processo troca, chaves completas. As
+ * assinaturas das chaves ficam em {@link CorrelationSubscriptionRules}.
  *
  * <p>
  * WHY: a chave pela metade é erro, e não aviso: na execução, a mensagem não a
@@ -41,12 +44,21 @@ final class CorrelationRules {
   private static final String READING = MESSAGE + ".<campo>";
   private static final String PROPERTY = "A propriedade de correlação ";
   private static final String KEY = "A chave de correlação ";
-  private static final String SEPARATOR = ".";
+  /** Liga os ids que dizem onde, na definição, está o problema. */
+  static final String SEPARATOR = ".";
 
   private final ExpressionEngine expressions;
+  private final CorrelationSubscriptionRules subscriptions;
 
+  /** Sem catálogo de atividades. */
   CorrelationRules(ExpressionEngine expressions) {
+    this(expressions, ActivityTypes.none());
+  }
+
+  CorrelationRules(ExpressionEngine expressions, ActivityTypes activities) {
     this.expressions = Objects.requireNonNull(expressions, "expressions");
+    this.subscriptions = new CorrelationSubscriptionRules(expressions,
+        activities);
   }
 
   /** {@code graph} é o desenho principal, com as definições. */
@@ -66,6 +78,7 @@ final class CorrelationRules {
       issues.addAll(expressionIssues(declarations, property));
     }
     issues.addAll(keyIssues(declarations));
+    issues.addAll(subscriptions.of(graph));
     issues.addAll(usageIssues(graph));
     return issues;
   }
@@ -168,7 +181,8 @@ final class CorrelationRules {
                 + ", que não é do tipo da propriedade."));
   }
 
-  private static boolean isStructured(CorrelationProperty property) {
+  /** O tipo da propriedade é uma estrutura, e não um valor simples. */
+  static boolean isStructured(CorrelationProperty property) {
     String type = writtenType(property);
     return !type.isEmpty() && RunKeyType.simpleOf(type).isEmpty();
   }
@@ -250,25 +264,41 @@ final class CorrelationRules {
     return issues;
   }
 
-  /** O que as mensagens que o processo envia ou espera pedem das chaves. */
+  /**
+   * O que as mensagens que o processo envia ou espera, e as assinaturas, pedem
+   * das chaves.
+   */
   private static List<ValidationIssue> usageIssues(Graph graph) {
     Declarations declarations = graph.declarations();
     List<MessageDeclaration> used = usedMessages(graph);
-    if (used.isEmpty()) {
-      return List.of();
-    }
-    List<ValidationIssue> issues = new ArrayList<>();
-    for (CorrelationKey key : declarations.correlationKeys()) {
-      if (key.correlationPropertyRefs().isEmpty()) {
-        issues.add(ValidationIssue.ofDeclaration(
-            "correlation-key-without-property", key.id(),
-            KEY + quoted(key.displayName())
-                + " vale para as mensagens do processo e precisa de ao menos "
-                + "uma propriedade."));
-      }
-    }
+    List<ValidationIssue> issues = new ArrayList<>(
+        emptyKeyIssues(declarations, !used.isEmpty()));
     for (MessageDeclaration message : used) {
       issues.addAll(coverageIssues(declarations, message));
+    }
+    return issues;
+  }
+
+  /** A chave sem propriedade só passa enquanto ninguém a usa. */
+  private static List<ValidationIssue> emptyKeyIssues(
+      Declarations declarations, boolean exchangesMessages) {
+    Set<String> subscribed = new HashSet<>();
+    for (CorrelationSubscription subscription : declarations
+        .correlationSubscriptions()) {
+      subscribed.add(subscription.correlationKeyRef());
+    }
+    String use = exchangesMessages
+        ? " vale para as mensagens do processo"
+        : " é usada por uma assinatura";
+    List<ValidationIssue> issues = new ArrayList<>();
+    for (CorrelationKey key : declarations.correlationKeys()) {
+      boolean used = exchangesMessages || subscribed.contains(key.id());
+      if (used && key.correlationPropertyRefs().isEmpty()) {
+        issues.add(ValidationIssue.ofDeclaration(
+            "correlation-key-without-property", key.id(),
+            KEY + quoted(key.displayName()) + use
+                + " e precisa de ao menos uma propriedade."));
+      }
     }
     return issues;
   }
@@ -342,7 +372,7 @@ final class CorrelationRules {
     }
   }
 
-  private static String quoted(String name) {
+  static String quoted(String name) {
     return "\"" + name + "\"";
   }
 }
