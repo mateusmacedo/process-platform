@@ -2,7 +2,7 @@
 
 Descrição: núcleo do temporizador de borda cíclico (fatia B3 da parte 2 da entrega 13), issue #191.
 
-Escrito em: 25/12/2026 19:35. Abre quando o núcleo da borda estiver com commit na branch do pacote.
+Escrito em: 25/12/2026 19:19. Abre quando o núcleo da borda estiver com commit na branch do pacote.
 
 Projeto process-platform. Você trabalha SÓ na worktree isolada em que abriu. O seu resultado entra na branch `feat/GH-185-service-interfaces-and-contracts`. Sua camada é o NÚCLEO: o grafo, o documento, o interpretador puro, a validação, a simulação e a API do `process`. A execução (`run`), com o recomeço do histórico (`continueAsNew`), e o painel são de outros agentes, a partir do seu retorno.
 

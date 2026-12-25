@@ -40,7 +40,7 @@ Quem lança preenche cada campo da carga com uma expressão. Quem captura guarda
 - **Erro**: a captura sempre interrompe a atividade inteira, com o que está dentro dela. O Fim de erro termina primeiro as fichas do escopo em que está.
 - **Erro sem captura**: a ficha fica `failed` no lugar do lançamento e o `run` abre o incidente `unhandled-error`, cuja resolução `confirm` encerra o caminho.
 - **Falha de atividade**: a falha definitiva vira um erro com o código dela antes de virar incidente. Sem captura, abre o incidente `activity-failed`, como antes. O efeito incerto continua incidente, e a resolução `fail` o registra como falha, com o código `effect_uncertain` ([ADR 0044](./0044-atividades-automaticas-e-conectores-no-worker-go.md)).
-- **Borda de erro sem definição**: captura qualquer erro e continua acionável por pessoa. A borda com definição não se aciona à mão (`thrown-only`). A borda que não interrompe não captura erro.
+- **Borda de erro sem definição**: captura qualquer erro e continua acionável por pessoa. A borda com definição não se aciona à mão (`thrown-only`). A borda que não interrompe não captura erro. Na semântica 5, a pessoa também registra a borda de erro e a de escalação com definição; a de sinal e a de mensagem continuam só do gatilho ([ADR 0060](./0060-eventos-de-borda.md)).
 - **Escalação**: não para o caminho que a lançou. A borda pode interromper a atividade ou abrir um caminho a mais. Sem captura, só é registrada.
 - **Fim com mais de um tipo**: primeiro o sinal, depois a escalação e por fim o erro. Havendo erro, a captura de escalação que interromperia é descartada.
 - **Erro na execução filha**: o erro sem captura lançado por um Fim da filha, ou recebido de uma filha dela, sempre a encerra e sobe pela etapa que a chamou.

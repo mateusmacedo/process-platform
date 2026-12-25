@@ -2,7 +2,7 @@
 
 Descrição: execução dos eventos de borda (fatias B1, B4, B5 e B2 da parte 2 da entrega 13), issues #189, #192, #193 e #190.
 
-Escrito em: 25/12/2026 19:25. Abre quando o núcleo da borda estiver com commit na branch do pacote.
+Escrito em: 25/12/2026 19:19. Abre quando o núcleo da borda estiver com commit na branch do pacote.
 
 Projeto process-platform. Você trabalha SÓ na worktree isolada em que abriu. O seu resultado entra na branch `feat/GH-185-service-interfaces-and-contracts`, o pacote das issues #185, #186 e #189 a #193, que saem num PR só. Sua camada é a EXECUÇÃO: o serviço que roda os processos (`run`: núcleo, API e workers), a persistência dele, os contratos que mudam e a observabilidade disso. O painel vem depois, de outro agente, a partir do seu retorno.
 
