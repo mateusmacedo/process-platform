@@ -2954,3 +2954,12 @@ Origem: arquivo final e resumo do agente `conferencia-18-lote-4`, terminado às 
 - **Avisos**: esta sessão avisa antes da 9.4, porque o agente da execução da F6 mexe no `InterpreterWorkflow`; ela avisa o começo e o fim da F7, que toca `NodeTypes`, `NodeField` e as Definições do painel.
 - **Pedido gravado**: `13-levantamento/pedidos/friday-164-fatia-9-3-servico.txt`. O agente abre depois do merge do #243, na branch nova.
 - **Fonte**: mensagem da jarvis das 15:35; `13-partes/01-mensagens-sinais-erros.md`, linhas 499 a 560.
+
+#### Friday (25/12 15:56): os três achados do Sonar no #243 corrigidos na causa
+
+- **Resultado da rodada das 15:31** (ponta `24753b29`): verdes `Format`, `Checks`, `E2E` (8 min 16 s, com o alvo `backoffice-e2e` executado), CodeQL, labels, actionlint e `PR rules`. A `Análise` reprovou só por três achados abertos; o quality gate passou, com 99,5% de cobertura e 0% de duplicação no código novo e as quatro notas em A.
+- **`java:S1192` no `SweepHandler`** (o texto `"sweep"` repetia a constante `FUNCTION`). **Opções**: (a) usar a constante na mensagem do `requireNonNull`: cala a regra, mas o nome da função da Lambda passaria a ser o nome do parâmetro, por coincidência; (b) dar ao campo e ao parâmetro o nome do que são, `outboxSweep`. **Escolhida**: (b). **Por quê**: a coincidência era o defeito, e o comportamento não muda.
+- **`css:S125` no `_process-editor.scss` e `typescript:S1135` no `process-graph.ts`**: comentários em português lidos como código (linha terminada em ponto e vírgula) e como pendência (linha começada por "todo"). Reescritos, com o mesmo conteúdo. O resto do PR foi varrido atrás dos dois padrões, e nada mais tem a forma apontada.
+- **Validação na máquina**: `:outbox:spotlessApply` e `:outbox:test` (164 testes, nenhuma falha) e o Biome nos dois arquivos do painel.
+- **Como o Gradle é chamado**: o hook da máquina recusa `gradlew` num comando que não mostre o `heavy-run`. A forma passa a ser `flock <trava> ~/.claude/bin/heavy-run '<comando>'`, com a mesma trava combinada com a jarvis.
+- **Fonte**: registro da `Análise` (SonarQube run 51829545260) e a busca de achados do PR 243 no SonarCloud.
