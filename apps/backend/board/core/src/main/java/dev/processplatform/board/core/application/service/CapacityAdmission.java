@@ -20,6 +20,7 @@ import dev.processplatform.board.core.domain.model.ColumnId;
 import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.WipAdmission;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.CapacityWaits;
 import dev.processplatform.board.core.domain.port.out.Cards;
 import dev.processplatform.board.core.domain.port.out.Columns;
@@ -133,7 +134,8 @@ final class CapacityAdmission {
       return Uni.createFrom().item(tally);
     }
     return WriteAttempts
-        .retrying(() -> oldestOf(workspace, board, column), BUSY)
+        .retrying(cards, WriteSubject.ofBoard(workspace, board.id()),
+            () -> oldestOf(workspace, board, column), BUSY)
         .flatMap(step -> {
           if (!step.continues()) {
             return Uni.createFrom().item(tally);

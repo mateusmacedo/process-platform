@@ -18,6 +18,7 @@ import dev.processplatform.board.core.domain.model.CommandRequest;
 import dev.processplatform.board.core.domain.model.RunId;
 import dev.processplatform.board.core.domain.model.RunTrigger;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.Bindings;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.Cards;
@@ -70,7 +71,10 @@ public final class StartCardRun {
         .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
-            .retrying(() -> attempt(command, context), BUSY));
+            .retrying(cards,
+                WriteSubject.ofCard(command.workspace(), command.card())
+                    .within(context),
+                () -> attempt(command, context), BUSY));
   }
 
   private Uni<CardView> attempt(Command command, CommandContext context) {

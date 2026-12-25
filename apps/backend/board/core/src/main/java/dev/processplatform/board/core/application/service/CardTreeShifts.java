@@ -60,7 +60,8 @@ final class CardTreeShifts {
     return grants.in(target.workspace())
         .invoke(granted -> granted.require(required))
         .map(granted -> target.request().by(Actor.of(granted.person())))
-        .flatMap(context -> WriteAttempts.retrying(
+        .flatMap(context -> WriteAttempts.retrying(cards,
+            target.subject(context),
             () -> attempt(target, context, reading, shifting), busy));
   }
 

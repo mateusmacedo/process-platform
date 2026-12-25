@@ -22,6 +22,7 @@ import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.CommandRequest;
 import dev.processplatform.board.core.domain.model.RunId;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.Bindings;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.Cards;
@@ -107,7 +108,10 @@ public final class CreateCard {
    */
   public Uni<CardView> createFor(Command command, CommandContext context) {
     CardId id = ids.get();
-    return WriteAttempts.retrying(() -> attempt(command, id, context), BUSY);
+    return WriteAttempts.retrying(cards,
+        WriteSubject.ofBoard(command.workspace(), command.board())
+            .within(context),
+        () -> attempt(command, id, context), BUSY);
   }
 
   private Uni<CardView> attempt(Command command, CardId id,

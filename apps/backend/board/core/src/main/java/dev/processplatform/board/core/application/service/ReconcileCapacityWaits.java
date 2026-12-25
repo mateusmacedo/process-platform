@@ -19,6 +19,7 @@ import dev.processplatform.board.core.domain.model.CardCapacityWaits;
 import dev.processplatform.board.core.domain.model.Change;
 import dev.processplatform.board.core.domain.model.ColumnId;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.CapacityWaits;
 import dev.processplatform.board.core.domain.port.out.Cards;
@@ -161,7 +162,11 @@ public final class ReconcileCapacityWaits {
   }
 
   private Uni<Expiry> expiredOne(CapacityWaits.Queued queued) {
-    return WriteAttempts.retrying(() -> expiry(queued), BUSY).onFailure()
+    CapacityWait wait = queued.capacityWait();
+    WriteSubject subject = WriteSubject.ofCard(queued.workspace(), wait.card())
+        .within(WaitContexts.of(WaitContexts.EXPIRY, wait));
+    return WriteAttempts
+        .retrying(cards, subject, () -> expiry(queued), BUSY).onFailure()
         .recoverWithItem(Expiry.FAILED);
   }
 

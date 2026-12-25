@@ -26,7 +26,7 @@ import io.smallrye.mutiny.Uni;
  * o cursor da página seguinte é {@code null} na última, e um cursor que ela
  * não emitiu é entrada inválida.
  */
-public interface Boards {
+public interface Boards extends WriteDisputes {
 
   Uni<Board> find(WorkspaceId workspace, BoardId id);
 

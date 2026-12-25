@@ -61,7 +61,8 @@ final class ColumnPolicy {
         .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> target.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
-            .retrying(() -> attempt(target, context, intention), BUSY));
+            .retrying(boards, target.subject(context),
+                () -> attempt(target, context, intention), BUSY));
   }
 
   private Uni<Column> attempt(ColumnTarget target, CommandContext context,

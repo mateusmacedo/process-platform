@@ -26,6 +26,7 @@ import dev.processplatform.board.core.domain.model.RunId;
 import dev.processplatform.board.core.domain.model.RunReservation;
 import dev.processplatform.board.core.domain.model.WipAdmission;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.Bindings;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.CapacityWaits;
@@ -155,7 +156,10 @@ public final class ApplyMilestone {
     Objects.requireNonNull(command, "command");
     CommandContext context = command.delivery().context(POLICY + "#"
         + command.card().value() + "#" + command.milestone());
-    return WriteAttempts.retrying(() -> attempt(command, context), BUSY);
+    return WriteAttempts.retrying(cards,
+        WriteSubject.ofCard(command.delivery().workspace(), command.card())
+            .within(context),
+        () -> attempt(command, context), BUSY);
   }
 
   private Uni<Handling> attempt(Command command, CommandContext context) {

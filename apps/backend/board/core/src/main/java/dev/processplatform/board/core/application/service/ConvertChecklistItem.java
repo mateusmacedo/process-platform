@@ -66,7 +66,8 @@ public final class ConvertChecklistItem {
         .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> target.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
-            .retrying(() -> attempt(command, child, context), BUSY));
+            .retrying(cards, target.subject(context),
+                () -> attempt(command, child, context), BUSY));
   }
 
   private Uni<CardView> attempt(Command command, CardId child,

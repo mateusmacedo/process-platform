@@ -125,10 +125,11 @@ final class CardPolicy {
    */
   Uni<CardView> systemPlanned(CardTarget target, Plan plan) {
     CommandContext context = target.request().by(Actor.system());
-    return WriteAttempts.retrying(() -> attempt(target, context,
-        (read, board, by, ctx) -> plan.apply(read, board, by)
-            .map(change -> new Nesting(change, List.of()))
-            .flatMap(nesting -> save(target, read, board, nesting, ctx))),
+    return WriteAttempts.retrying(cards, target.subject(context),
+        () -> attempt(target, context,
+            (read, board, by, ctx) -> plan.apply(read, board, by)
+                .map(change -> new Nesting(change, List.of()))
+                .flatMap(nesting -> save(target, read, board, nesting, ctx))),
         BUSY);
   }
 
@@ -156,7 +157,8 @@ final class CardPolicy {
         .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> target.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
-            .retrying(() -> attempt(target, context, step), BUSY));
+            .retrying(cards, target.subject(context),
+                () -> attempt(target, context, step), BUSY));
   }
 
   private Uni<CardView> attempt(CardTarget target, CommandContext context,

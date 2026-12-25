@@ -23,6 +23,7 @@ import dev.processplatform.board.core.domain.model.CommandRequest;
 import dev.processplatform.board.core.domain.model.ProcessTask;
 import dev.processplatform.board.core.domain.model.TaskId;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.Cards;
 import dev.processplatform.board.core.domain.port.out.Columns;
@@ -95,7 +96,9 @@ public final class DelegateTask {
         .invoke(granted -> REQUIRED.forEach(granted::require))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> taskOf(command)
-            .flatMap(task -> WriteAttempts.retrying(
+            .flatMap(task -> WriteAttempts.retrying(cards,
+                WriteSubject.ofCard(command.workspace(), command.owner())
+                    .within(context),
                 () -> attempt(command, task, child, context), BUSY)));
   }
 

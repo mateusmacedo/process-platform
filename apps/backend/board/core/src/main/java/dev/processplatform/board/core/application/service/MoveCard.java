@@ -21,6 +21,7 @@ import dev.processplatform.board.core.domain.model.RunReservation;
 import dev.processplatform.board.core.domain.model.WipAdmission;
 import dev.processplatform.board.core.domain.model.WorkspaceGrants;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.Bindings;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.Cards;
@@ -104,9 +105,16 @@ public final class MoveCard {
     Objects.requireNonNull(command, "command");
     return grants.in(command.workspace())
         .invoke(granted -> granted.require(REQUIRED))
-        .flatMap(granted -> WriteAttempts.retrying(() -> attempt(command,
-            granted, command.request().by(Actor.of(granted.person()))),
-            BUSY));
+        .flatMap(granted -> moved(command, granted));
+  }
+
+  private Uni<CardView> moved(Command command, WorkspaceGrants granted) {
+    CommandContext context = command.request()
+        .by(Actor.of(granted.person()));
+    return WriteAttempts.retrying(cards,
+        WriteSubject.ofCard(command.workspace(), command.card())
+            .within(context),
+        () -> attempt(command, granted, context), BUSY);
   }
 
   private Uni<CardView> attempt(Command command, WorkspaceGrants granted,

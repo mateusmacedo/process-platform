@@ -21,6 +21,7 @@ import dev.processplatform.board.core.domain.model.CommandContext;
 import dev.processplatform.board.core.domain.model.CommandRequest;
 import dev.processplatform.board.core.domain.model.Revision;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.CardFieldsValidator;
 import dev.processplatform.board.core.domain.port.out.CardTypes;
@@ -78,7 +79,10 @@ public final class ChangeCardType {
         .invoke(granted -> granted.require(REQUIRED))
         .map(granted -> command.request().by(Actor.of(granted.person())))
         .flatMap(context -> WriteAttempts
-            .retrying(() -> attempt(command, context), BUSY));
+            .retrying(cards,
+                WriteSubject.ofCard(command.workspace(), command.card())
+                    .within(context),
+                () -> attempt(command, context), BUSY));
   }
 
   private Uni<CardView> attempt(Command command, CommandContext context) {

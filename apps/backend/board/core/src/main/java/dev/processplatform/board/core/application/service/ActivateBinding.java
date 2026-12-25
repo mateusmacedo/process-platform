@@ -26,6 +26,7 @@ import dev.processplatform.board.core.domain.model.CommandRequest;
 import dev.processplatform.board.core.domain.model.PublishedVersion;
 import dev.processplatform.board.core.domain.model.Revision;
 import dev.processplatform.board.core.domain.model.WorkspaceId;
+import dev.processplatform.board.core.domain.model.WriteSubject;
 import dev.processplatform.board.core.domain.port.out.Bindings;
 import dev.processplatform.board.core.domain.port.out.Boards;
 import dev.processplatform.board.core.domain.port.out.CardTypes;
@@ -97,7 +98,9 @@ public final class ActivateBinding {
             .flatMap(board -> reads.processes().find(workspace,
                 command.terms().process()))
             .map(Optional::ofNullable)
-            .flatMap(published -> WriteAttempts.retrying(
+            .flatMap(published -> WriteAttempts.retrying(reads.boards(),
+                WriteSubject.ofBoard(workspace, command.board())
+                    .within(context),
                 () -> attempt(command, published, context), BUSY)));
   }
 

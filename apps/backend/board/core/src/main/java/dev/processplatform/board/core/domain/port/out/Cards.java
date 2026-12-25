@@ -76,7 +76,7 @@ import io.smallrye.mutiny.Uni;
  * o cartão do pedido com a revisão nova; falha com
  * {@code precondition_failed} quando alguma das pontas mudou desde a leitura.
  */
-public interface Cards {
+public interface Cards extends WriteDisputes {
 
   Uni<Card> find(WorkspaceId workspace, CardId id);
 
