@@ -118,13 +118,14 @@ public final class MetricLines {
     }
   }
 
-  private final String application;
+  private final String sourceApplication;
   private final String serviceName;
   private final Clock clock;
   private final Consumer<String> sink;
 
   public MetricLines(String application, Clock clock, Consumer<String> sink) {
-    this.application = Objects.requireNonNull(application, "application");
+    this.sourceApplication = Objects.requireNonNull(application,
+        "application");
     this.serviceName = serviceOf(application);
     this.clock = Objects.requireNonNull(clock, "clock");
     this.sink = Objects.requireNonNull(sink, "sink");
@@ -175,7 +176,7 @@ public final class MetricLines {
     dimensions.addArray().add(SERVICE).add(APPLICATION);
     directive.putArray("Metrics").addObject().put("Name", metric)
         .put("Unit", unit.value());
-    root.put(SERVICE, serviceName).put(APPLICATION, application);
+    root.put(SERVICE, serviceName).put(APPLICATION, sourceApplication);
     for (Map.Entry<String, String> property : properties.entrySet()) {
       if (!root.has(property.getKey()) && !property.getKey().equals(metric)) {
         root.put(property.getKey(), property.getValue());
