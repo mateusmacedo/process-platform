@@ -1,5 +1,6 @@
 import { ServiceRefusal } from '../service-refusal';
 import type { ServiceAnswer } from '../service-types';
+import { operationsInUse } from './operations-in-use';
 import type { IssueBody, StoredVersion } from './records';
 import {
   expectRevisionId,
@@ -52,7 +53,9 @@ function listVersions(request: ProcessRequest): ServiceAnswer {
 }
 
 function readVersion(request: ProcessRequest): ServiceAnswer {
-  return { status: OK, body: versionOfPath(request) };
+  const version = versionOfPath(request);
+  const operations = operationsInUse(version.document);
+  return { status: OK, body: { ...version, operations } };
 }
 
 /**

@@ -162,7 +162,7 @@ test.describe('processos: mensagens no editor', () => {
     const panel = await openBlock({ page, label: THROW_BLOCK });
     await panel.getByRole('button', { name: 'Adicionar mensagem' }).click();
     await panel
-      .getByRole('combobox', { name: 'Mensagem 1' })
+      .getByRole('combobox', { name: 'Mensagem 1', exact: true })
       .selectOption({ label: ORDER_MESSAGE });
     await panel.getByLabel('Número (obrigatório)').fill('7');
     await saveDraft(page);
@@ -183,7 +183,7 @@ test.describe('processos: mensagens no editor', () => {
     const panel = await openBlock({ page, label: WAIT_BLOCK });
     await panel.getByRole('button', { name: 'Adicionar mensagem' }).click();
     await panel
-      .getByRole('combobox', { name: 'Mensagem 1' })
+      .getByRole('combobox', { name: 'Mensagem 1', exact: true })
       .selectOption({ label: ORDER_MESSAGE });
     await saveDraft(page);
 

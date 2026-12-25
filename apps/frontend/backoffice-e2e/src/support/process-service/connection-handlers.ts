@@ -10,6 +10,7 @@ import {
   type ProcessHandlers,
   type ProcessRequest,
 } from './request';
+import { embeddedInterfaces } from './service-interfaces';
 
 const OK = 200;
 const CREATED = 201;
@@ -88,7 +89,8 @@ function removeConnection(request: ProcessRequest): ServiceAnswer {
 }
 
 function listActivityTypes(): ServiceAnswer {
-  return { status: OK, body: { items: activityCatalog() } };
+  const items = activityCatalog();
+  return { status: OK, body: { items, interfaces: embeddedInterfaces(items) } };
 }
 
 /** O catálogo das atividades automáticas e as conexões do workspace: lista, criação, leitura, alteração e remoção. */
