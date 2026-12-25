@@ -20,6 +20,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Item"
+        interfaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceInterface"
     Boundary:
       type: object
       properties:
@@ -175,6 +179,84 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ConnectionResponse"
+    CorrelationMismatched:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: correlation-mismatched
+        step:
+          type: string
+        name:
+          type: string
+        messageName:
+          type: string
+        keys:
+          type: array
+          items:
+            type: string
+      type: object
+    CorrelationNotEvaluated:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: correlation-not-evaluated
+        step:
+          type: string
+        name:
+          type: string
+        messageName:
+          type: string
+        properties:
+          type: array
+          items:
+            type: string
+      type: object
+    CorrelationUpdated:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: correlation-updated
+        step:
+          type:
+          - string
+          - "null"
+        name:
+          type:
+          - string
+          - "null"
+        messageName:
+          type:
+          - string
+          - "null"
+        key:
+          type: string
+        keyName:
+          type: string
+        origin:
+          type: string
+      type: object
+    CorrelationValue:
+      type: object
+      properties:
+        key:
+          type: string
+        step:
+          type:
+          - string
+          - "null"
+        values:
+          type: object
+          additionalProperties: {}
+        failed:
+          type: array
+          items:
+            type: string
     CreateConnectionRequest:
       type: object
       properties:
@@ -814,6 +896,103 @@ components:
         exhausted:
           type: boolean
       type: object
+    MessageCaught:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: message-caught
+        step:
+          type: string
+        token:
+          type: string
+        name:
+          type: string
+        exception:
+          type: string
+        exceptionName:
+          type: string
+        messageName:
+          type: string
+        interrupting:
+          type: boolean
+        cancelledActivities:
+          type: array
+          items:
+            type: string
+      type: object
+    MessageMismatched:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: message-mismatched
+        step:
+          type: string
+        name:
+          type: string
+        messageName:
+          type: string
+        fields:
+          type: array
+          items:
+            type: string
+      type: object
+    MessageSent:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: message-sent
+        step:
+          type: string
+        name:
+          type: string
+        messageName:
+          type: string
+        values:
+          type: object
+          additionalProperties: {}
+      type: object
+    MessageWaitClosed:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: message-wait-closed
+        step:
+          type: string
+        token:
+          type: string
+        exception:
+          type:
+          - string
+          - "null"
+        messageName:
+          type: string
+      type: object
+    MessageWaitOpened:
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          const: message-wait-opened
+        step:
+          type: string
+        token:
+          type: string
+        exception:
+          type:
+          - string
+          - "null"
+        messageName:
+          type: string
+      type: object
     MilestoneReached:
       required:
       - type
@@ -864,6 +1043,25 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Item1"
+    OperationInUseResponse:
+      type: object
+      properties:
+        path:
+          type: array
+          items:
+            type: string
+        nodeId:
+          type: string
+        definitionId:
+          type:
+          - string
+          - "null"
+        interfaceRef:
+          type: string
+        operationRef:
+          type: string
+        chosen:
+          type: boolean
     Outcome:
       type: object
       properties:
@@ -1037,6 +1235,34 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RevisionResponse"
+    ServiceInterface:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        operations:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServiceOperation"
+    ServiceOperation:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        input:
+          type: object
+          additionalProperties: {}
+        output:
+          type: object
+          additionalProperties: {}
+        errors:
+          type: array
+          items:
+            type: string
     SignalCaught:
       required:
       - type
@@ -1101,6 +1327,14 @@ components:
       - $ref: "#/components/schemas/SignalCaught"
       - $ref: "#/components/schemas/SubscriptionOpened"
       - $ref: "#/components/schemas/SubscriptionClosed"
+      - $ref: "#/components/schemas/MessageSent"
+      - $ref: "#/components/schemas/MessageCaught"
+      - $ref: "#/components/schemas/MessageMismatched"
+      - $ref: "#/components/schemas/MessageWaitOpened"
+      - $ref: "#/components/schemas/MessageWaitClosed"
+      - $ref: "#/components/schemas/CorrelationUpdated"
+      - $ref: "#/components/schemas/CorrelationMismatched"
+      - $ref: "#/components/schemas/CorrelationNotEvaluated"
       type: object
     SimulationOpenStepResponse:
       type: object
@@ -1210,6 +1444,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Issue"
+        correlations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CorrelationValue"
     Span:
       type: object
       properties:
@@ -1408,6 +1646,10 @@ components:
           type: string
         document:
           $ref: "#/components/schemas/JsonObject"
+        operations:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationInUseResponse"
     VersionSummaryResponse:
       type: object
       properties:
@@ -1464,7 +1706,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "200":
-          description: "As atividades do catálogo, todas as versões"
+          description: "As atividades do catálogo, todas as versões, e as interfaces\
+            \ embutidas com as operações"
           content:
             application/json:
               schema:

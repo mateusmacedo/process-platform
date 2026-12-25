@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 
 import java.util.List;
 import java.util.Map;
@@ -145,6 +146,23 @@ class VersionsResourceTest extends ResourceTestBase {
             equalTo("Primeira etapa"));
     given().get(versions(id) + "/2").then().body(
         "document.graph.nodes[1].data.label", equalTo("Triagem"));
+  }
+
+  @Test
+  void saysTheOperationInForceInEachBlockOfTheVersion() {
+    String id = createdId("Cobrança");
+    saveDraft(id, draftRevisionOf(id), Documents.WITH_OPERATIONS);
+    publish(id, draftRevisionOf(id), "k-1").then().statusCode(201);
+
+    given().get(versions(id) + "/1").then().statusCode(200)
+        .body("operations.nodeId", equalTo(List.of("first", "second")))
+        .body("operations.interfaceRef",
+            equalTo(List.of("platform.messages.v1", "pedidos")))
+        .body("operations.operationRef",
+            equalTo(List.of("platform.message.pago.v1", "receber")))
+        .body("operations.chosen", equalTo(List.of(false, true)))
+        .body("operations[0].path", hasSize(0))
+        .body("operations[0].definitionId", nullValue());
   }
 
   @Test

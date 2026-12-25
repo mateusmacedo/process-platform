@@ -6,17 +6,21 @@ import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
 import dev.processplatform.process.core.domain.model.ActivityType;
+import dev.processplatform.process.core.domain.model.EmbeddedInterface;
 
 /**
  * O catálogo das atividades automáticas, com os campos de cada entrada de
- * {@code packages/contracts/activities} (ADR 0044): uma entrada por versão.
+ * {@code packages/contracts/activities} (ADR 0044): uma entrada por versão. E
+ * as interfaces embutidas da plataforma, com cada atividade como operação.
  *
  * <p>
  * NOTE: {@code input} e {@code output} são os esquemas do recorte do ADR 0035,
- * como estão no catálogo.
+ * como estão no catálogo. A interface das mensagens vem sem operações: as dela
+ * são do processo, uma por mensagem declarada.
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
-public record ActivityTypesResponse(List<Item> items) {
+public record ActivityTypesResponse(List<Item> items,
+    List<ServiceInterface> interfaces) {
 
   public record Item(String name, int version, String title,
       String description, String category, String connectionType,
@@ -29,9 +33,35 @@ public record ActivityTypesResponse(List<Item> items) {
       int maximumIntervalSeconds, int maximumAttempts) {
   }
 
+  public record ServiceInterface(String id, String name,
+      List<ServiceOperation> operations) {
+  }
+
+  /**
+   * NOTE: {@code id} é o valor do {@code operationRef} e, na operação de uma
+   * atividade, também o do {@code activityType}; {@code errors} são os códigos
+   * de falha.
+   */
+  public record ServiceOperation(String id, String name,
+      Map<String, Object> input, Map<String, Object> output,
+      List<String> errors) {
+  }
+
   static ActivityTypesResponse of(List<ActivityType> types) {
     return new ActivityTypesResponse(
-        types.stream().map(ActivityTypesResponse::item).toList());
+        types.stream().map(ActivityTypesResponse::item).toList(),
+        EmbeddedInterface.of(types).stream()
+            .map(ActivityTypesResponse::serviceInterface).toList());
+  }
+
+  private static ServiceInterface serviceInterface(
+      EmbeddedInterface embedded) {
+    return new ServiceInterface(embedded.id(), embedded.name(),
+        embedded.operations().stream()
+            .map(operation -> new ServiceOperation(operation.id(),
+                operation.name(), operation.input(), operation.output(),
+                operation.errors()))
+            .toList());
   }
 
   private static Item item(ActivityType type) {

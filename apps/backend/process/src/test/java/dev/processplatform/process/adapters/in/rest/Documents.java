@@ -27,6 +27,35 @@ public final class Documents {
       {"id":"a","type":"task","position":{"x":0,"y":0},\
       "data":{"label":"a"}}],"edges":[]}}""";
 
+  /**
+   * Duas esperas da mesma mensagem: a primeira sem escolher a operação, e a
+   * segunda com a de uma interface do processo.
+   */
+  public static final String WITH_OPERATIONS = """
+      {"version":2,"lanes":[],"declarations":{\
+      "typeLanguage":"https://json-schema.org/draft/2020-12/schema",\
+      "itemDefinitions":[],"errors":[],"eventDefinitions":[],\
+      "messages":[{"id":"pago","name":"pedido.pago"}],\
+      "interfaces":[{"id":"pedidos","name":"Pedidos","operations":[\
+      {"id":"receber","name":"Receber","inMessageRef":"pago",\
+      "errorRefs":[]}]}],"supportedInterfaceRefs":["pedidos"]},\
+      "graph":{"nodes":[\
+      {"id":"start","type":"start","position":{"x":40,"y":0},\
+      "data":{"label":"Início","trigger":"manual"}},\
+      {"id":"first","type":"receive-task","position":{"x":0,"y":120},\
+      "data":{"label":"Primeira","messageRef":"pago"}},\
+      {"id":"second","type":"receive-task","position":{"x":0,"y":200},\
+      "data":{"label":"Segunda","messageRef":"pago",\
+      "operationRef":"receber"}},\
+      {"id":"end","type":"end","position":{"x":40,"y":280},\
+      "data":{"label":"Fim","outcome":"completed"}}],"edges":[\
+      {"id":"start-first","source":"start","target":"first",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"first-second","source":"first","target":"second",\
+      "sourceHandle":"out","targetHandle":"in"},\
+      {"id":"second-end","source":"second","target":"end",\
+      "sourceHandle":"out","targetHandle":"in"}]}}""";
+
   private Documents() {
   }
 

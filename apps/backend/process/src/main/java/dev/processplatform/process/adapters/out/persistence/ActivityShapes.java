@@ -16,7 +16,8 @@ import dev.processplatform.process.graph.domain.model.ActivityType;
 /**
  * Uma entrada do catálogo como a porta {@code ActivityTypes} da lib a lê: os
  * campos da entrada e da saída saem do esquema no recorte do ADR 0035 (texto,
- * data, lista fechada, número e verdadeiro ou falso), com título e exigência.
+ * data, lista fechada, número e verdadeiro ou falso), com título e exigência, e
+ * os códigos de falha, da lista dela.
  */
 final class ActivityShapes {
 
@@ -36,7 +37,8 @@ final class ActivityShapes {
     return new ActivityType(ref, entry.path("title").asText(), category,
         entry.path("connectionType").asText(),
         fieldsOf(ref, entry.path("input")),
-        fieldsOf(ref, entry.path("output")));
+        fieldsOf(ref, entry.path("output")),
+        textsOf(entry.path("failureCodes")));
   }
 
   private static List<ActivityField> fieldsOf(ActivityRef ref,
@@ -60,18 +62,19 @@ final class ActivityShapes {
     String type = property.path("type").asText();
     if (TEXT.equals(type) && property.has("enum")) {
       return ActivityField.choice(name, title, required,
-          optionsOf(property.path("enum")));
+          textsOf(property.path("enum")));
     }
     return ActivityField.of(name, title, typeOf(ref, name, type, property),
         required);
   }
 
-  private static List<String> optionsOf(JsonNode values) {
-    List<String> options = new ArrayList<>();
+  /** Os textos da lista, nenhum quando a entrada não a traz. */
+  static List<String> textsOf(JsonNode values) {
+    List<String> texts = new ArrayList<>();
     for (JsonNode value : values) {
-      options.add(value.asText());
+      texts.add(value.asText());
     }
-    return options;
+    return texts;
   }
 
   private static ActivityField.Type typeOf(ActivityRef ref, String name,

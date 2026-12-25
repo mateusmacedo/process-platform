@@ -124,7 +124,8 @@ public class ClasspathActivityCatalog
             retry.required("maximumIntervalSeconds").asInt(),
             retry.required("maximumAttempts").asInt()),
         JSON.convertValue(node.required("input"), TREE),
-        JSON.convertValue(node.required("output"), TREE));
+        JSON.convertValue(node.required("output"), TREE),
+        ActivityShapes.textsOf(node.required("failureCodes")));
   }
 
   private static IllegalStateException unknown(String field, JsonNode node) {

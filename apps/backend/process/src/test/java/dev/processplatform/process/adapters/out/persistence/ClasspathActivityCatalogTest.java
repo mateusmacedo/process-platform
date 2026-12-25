@@ -80,6 +80,18 @@ class ClasspathActivityCatalogTest {
   }
 
   @Test
+  void readsTheFailureCodesOfEachActivity() {
+    ClasspathActivityCatalog catalog = new ClasspathActivityCatalog(
+        "/activity-catalog/");
+
+    assertEquals(List.of("sample_failed"),
+        catalog.all().get(0).failureCodes());
+    assertEquals(List.of("sample_failed"),
+        catalog.find(new ActivityRef("sample.do", 1)).orElseThrow()
+            .failureCodes());
+  }
+
+  @Test
   void readsTheDateTheNumberAndTheCheckboxOfTheCut() {
     dev.processplatform.process.graph.domain.model.ActivityType plan = new ClasspathActivityCatalog(
         "/activity-catalog-dated/")
