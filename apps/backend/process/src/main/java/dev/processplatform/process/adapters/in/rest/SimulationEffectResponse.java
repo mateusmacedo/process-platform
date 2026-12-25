@@ -59,7 +59,12 @@ import dev.processplatform.process.graph.domain.model.RunStep;
     SimulationEffectResponse.SignalThrown.class,
     SimulationEffectResponse.SignalCaught.class,
     SimulationEffectResponse.SubscriptionOpened.class,
-    SimulationEffectResponse.SubscriptionClosed.class})
+    SimulationEffectResponse.SubscriptionClosed.class,
+    SimulationEffectResponse.MessageSent.class,
+    SimulationEffectResponse.MessageCaught.class,
+    SimulationEffectResponse.MessageMismatched.class,
+    SimulationEffectResponse.MessageWaitOpened.class,
+    SimulationEffectResponse.MessageWaitClosed.class})
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = SimulationEffectResponse.ProcessStarted.class,
@@ -117,7 +122,17 @@ import dev.processplatform.process.graph.domain.model.RunStep;
         name = SimulationEffectTypes.SUBSCRIPTION_OPENED),
     @JsonSubTypes.Type(
         value = SimulationEffectResponse.SubscriptionClosed.class,
-        name = SimulationEffectTypes.SUBSCRIPTION_CLOSED)})
+        name = SimulationEffectTypes.SUBSCRIPTION_CLOSED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.MessageSent.class,
+        name = SimulationEffectTypes.MESSAGE_SENT),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.MessageCaught.class,
+        name = SimulationEffectTypes.MESSAGE_CAUGHT),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.MessageMismatched.class,
+        name = SimulationEffectTypes.MESSAGE_MISMATCHED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.MessageWaitOpened.class,
+        name = SimulationEffectTypes.MESSAGE_WAIT_OPENED),
+    @JsonSubTypes.Type(value = SimulationEffectResponse.MessageWaitClosed.class,
+        name = SimulationEffectTypes.MESSAGE_WAIT_CLOSED)})
 public sealed interface SimulationEffectResponse {
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
@@ -325,6 +340,54 @@ public sealed interface SimulationEffectResponse {
         SimulationEffectResponse {
   }
 
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.MESSAGE_SENT))
+  record MessageSent(String step, String name, String messageName,
+      Map<String, Object> values) implements SimulationEffectResponse {
+  }
+
+  /**
+   * A borda recebeu a mensagem; {@code cancelledActivities} são as fichas das
+   * atividades em curso que ela interrompeu.
+   */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.MESSAGE_CAUGHT))
+  record MessageCaught(String step, String token, String name,
+      String exception, String exceptionName, String messageName,
+      boolean interrupting, List<String> cancelledActivities)
+      implements
+        SimulationEffectResponse {
+  }
+
+  /** Os campos da carga recebida cujo valor não é do tipo deles. */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.MESSAGE_MISMATCHED))
+  record MessageMismatched(String step, String name, String messageName,
+      List<String> fields) implements SimulationEffectResponse {
+  }
+
+  /** {@code exception} é a borda que espera, ou nulo quando é a etapa. */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.MESSAGE_WAIT_OPENED))
+  record MessageWaitOpened(String step, String token,
+      @Schema(nullable = true) String exception, String messageName)
+      implements
+        SimulationEffectResponse {
+  }
+
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.MESSAGE_WAIT_CLOSED))
+  record MessageWaitClosed(String step, String token,
+      @Schema(nullable = true) String exception, String messageName)
+      implements
+        SimulationEffectResponse {
+  }
+
   /** Uma saída seguida, com a condição que a escolheu, quando houve. */
   record ExitTaken(String id, String name,
       @Schema(nullable = true) String condition) {
@@ -411,6 +474,29 @@ public sealed interface SimulationEffectResponse {
         new SubscriptionOpened(step, token, signalName);
       case RunEffect.SubscriptionClosed(String step, String token, String signalName) ->
         new SubscriptionClosed(step, token, signalName);
+      case RunEffect.MessageEffect message -> ofMessage(message);
+    };
+  }
+
+  private static SimulationEffectResponse ofMessage(
+      RunEffect.MessageEffect effect) {
+    return switch (effect) {
+      case RunEffect.MessageSent sent -> new MessageSent(sent.step(),
+          sent.name(), sent.messageName(),
+          SimulationValues.values(sent.values()));
+      case RunEffect.MessageCaught caught -> new MessageCaught(caught.step(),
+          caught.token(), caught.name(), caught.exception(),
+          caught.exceptionName(), caught.messageName(), caught.interrupting(),
+          caught.cancelledActivities());
+      case RunEffect.MessageMismatched mismatched -> new MessageMismatched(
+          mismatched.step(), mismatched.name(), mismatched.messageName(),
+          mismatched.fields());
+      case RunEffect.MessageWaitOpened opened -> new MessageWaitOpened(
+          opened.step(), opened.token(), opened.exception(),
+          opened.messageName());
+      case RunEffect.MessageWaitClosed closed -> new MessageWaitClosed(
+          closed.step(), closed.token(), closed.exception(),
+          closed.messageName());
     };
   }
 }
