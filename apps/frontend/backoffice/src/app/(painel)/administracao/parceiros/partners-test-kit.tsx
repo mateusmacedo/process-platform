@@ -37,6 +37,8 @@ export interface RenderPartnersParams {
   readonly api?: FakePartnerApi;
   /** O workspace ativo; com `null`, sem nenhum. */
   readonly workspaceId?: string | null;
+  /** O que a pessoa pode no workspace; por padrão, só administrá-lo. */
+  readonly permissions?: readonly string[];
 }
 
 export interface PartnersView extends RenderResult {
@@ -47,9 +49,10 @@ export interface PartnersView extends RenderResult {
 export function renderPartners({
   api = fakePartnerApi([COMPANY, ROLE]),
   workspaceId = TEST_WORKSPACE_ID,
+  permissions = ['workspace:manage'],
 }: RenderPartnersParams = {}): PartnersView {
   const view = render(
-    <SessionProvider value={testSession(workspaceId, ['workspace:manage'])}>
+    <SessionProvider value={testSession(workspaceId, permissions)}>
       <ToastProvider>
         <PartnersScreen api={api} />
       </ToastProvider>

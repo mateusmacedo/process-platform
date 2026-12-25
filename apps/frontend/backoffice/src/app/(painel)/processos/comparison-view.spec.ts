@@ -1,9 +1,15 @@
-import type { RevisionComparison } from '@/shared/api/process-contract';
+import type {
+  DeclarationChanges,
+  RevisionComparison,
+} from '@/shared/api/process-contract';
 import { toComparison } from '@/shared/api/process-contract-readers';
 
 import { comparisonView, isUnchanged } from './comparison-view';
 import { payloadOfText } from './document-payload';
 import type { Graph, GraphNode } from './model/blocks';
+import type { Collaboration } from './model/collaboration';
+import { SHOP_COLLABORATION } from './model/collaboration-test-kit';
+import { EMPTY_DECLARATIONS } from './model/declarations';
 import { DOCUMENT_VERSION } from './model/document';
 import { serializeDocument } from './model/draft';
 import type { LabeledEdge } from './model/editing';
@@ -211,5 +217,95 @@ describe('comparação das definições', () => {
       { declarationId: 'i-1', name: 'i-1', kindLabel: '', change: 'removed' },
     ]);
     expect(isUnchanged(view)).toBe(false);
+  });
+});
+
+describe('comparação da colaboração', () => {
+  function payloadWith(collaboration: Collaboration | undefined) {
+    const text = serializeDocument({
+      version: DOCUMENT_VERSION,
+      lanes: [],
+      graph: { nodes: [], edges: [] },
+      declarations: { ...EMPTY_DECLARATIONS, collaboration },
+    });
+    return payloadOfText(text);
+  }
+
+  const participantChange = {
+    declarationId: 'p-fornecedor',
+    name: 'Fornecedor',
+    kindLabel: 'Participante',
+  };
+  const flowChange = {
+    declarationId: 'mf-pedido',
+    name: 'Pedido',
+    kindLabel: 'Fluxo de mensagem',
+  };
+  const unchanged = { added: [], removed: [], changed: [] };
+
+  function compared(declarations: DeclarationChanges): RevisionComparison {
+    return {
+      from: '1',
+      to: '2',
+      nodes: unchanged,
+      edges: unchanged,
+      declarations,
+    };
+  }
+
+  it('mostra o participante e o fluxo que entraram, com quem o fluxo liga', () => {
+    const view = comparisonView({
+      comparison: compared({
+        ...unchanged,
+        added: [participantChange, flowChange],
+      }),
+      from: payloadWith(undefined),
+      to: payloadWith(SHOP_COLLABORATION),
+    });
+
+    expect(view.declarations).toEqual([
+      { ...participantChange, change: 'added' },
+      {
+        ...flowChange,
+        name: 'Pedido, de Loja para Fornecedor',
+        change: 'added',
+      },
+    ]);
+  });
+
+  it('lê do lado antigo o que saiu e do novo o que mudou, sem mostrar o id de quem não tem nome', () => {
+    const [shop, supplier] = SHOP_COLLABORATION.participants;
+    const unnamed = {
+      ...SHOP_COLLABORATION,
+      participants: [shop, { ...supplier, name: undefined }],
+      messageFlows: [],
+    };
+
+    const view = comparisonView({
+      comparison: compared({
+        ...unchanged,
+        removed: [flowChange],
+        changed: [{ ...participantChange, name: 'p-fornecedor' }],
+      }),
+      from: payloadWith(SHOP_COLLABORATION),
+      to: payloadWith(unnamed),
+    });
+
+    expect(view.declarations.map(({ name, change }) => [name, change])).toEqual(
+      [
+        ['Pedido, de Loja para Fornecedor', 'removed'],
+        ['Participante sem nome', 'changed'],
+      ],
+    );
+  });
+
+  it('fica com o nome do serviço quando não deu para ler os documentos', () => {
+    const view = comparisonView({
+      comparison: compared({ ...unchanged, added: [flowChange] }),
+      from: null,
+      to: null,
+    });
+
+    expect(view.declarations[0].name).toBe('Pedido');
   });
 });

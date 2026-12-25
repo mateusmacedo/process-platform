@@ -4,6 +4,7 @@
  */
 import { blockName } from './block-specs';
 import type { Graph, GraphNode } from './blocks';
+import { collaborationIds } from './collaboration';
 import type {
   Declarations,
   EventDeclaration,
@@ -76,6 +77,9 @@ export function declarationIds({ graph, declarations }: UsageParams) {
     for (const definition of node.data.eventDefinitions ?? []) {
       ids.add(definition.id);
     }
+  }
+  for (const id of collaborationIds(declarations.collaboration)) {
+    ids.add(id);
   }
   return ids;
 }

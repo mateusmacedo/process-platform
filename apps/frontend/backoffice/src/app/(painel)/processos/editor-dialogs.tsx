@@ -7,6 +7,7 @@ import { DefinitionsDialog } from './definitions/definitions-dialog';
 import { FormBuilderDialog } from './form-builder/form-builder-dialog';
 import { hasStepFields, kindOf } from './model/block-specs';
 import type { BlockKind } from './model/blocks';
+import type { ProcessIssue } from './model/issues';
 import type { ProcessGraph } from './process-graph';
 import type { ProcessEditorState } from './use-process-editor';
 
@@ -21,6 +22,7 @@ export function useEditorDialogs(graph: ProcessGraph) {
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [formNodeId, setFormNodeId] = useState<string | null>(null);
   const [definitionsOpen, setDefinitionsOpen] = useState(false);
+  const [definitionsIssue, setDefinitionsIssue] = useState<ProcessIssue>();
   const formNode = graph.nodes.find(
     (node) => node.id === formNodeId && hasStepFields(kindOf(node)),
   );
@@ -42,8 +44,12 @@ export function useEditorDialogs(graph: ProcessGraph) {
     openForm: setFormNodeId,
     closeForm: () => setFormNodeId(null),
     definitionsOpen,
-    openDefinitions: () => setDefinitionsOpen(true),
+    openDefinitions: (issue?: ProcessIssue) => {
+      setDefinitionsIssue(issue);
+      setDefinitionsOpen(true);
+    },
     closeDefinitions: () => setDefinitionsOpen(false),
+    definitionsIssue,
   };
 }
 
@@ -74,12 +80,15 @@ export interface EditorDialogsProps {
   readonly dialogs: EditorDialogsState;
   /** A pessoa pode gravar o processo; sem isso, o construtor abre só para leitura. */
   readonly canSave: boolean;
+  /** O nome do processo aberto, para o participante que é ele mesmo. */
+  readonly processName?: string;
 }
 
 export function EditorDialogs({
   editor,
   dialogs,
   canSave,
+  processName,
 }: Readonly<EditorDialogsProps>) {
   const { formNode } = dialogs;
   return (
@@ -124,6 +133,8 @@ export function EditorDialogs({
           editor={editor}
           readOnly={!canSave}
           onClose={dialogs.closeDefinitions}
+          issue={dialogs.definitionsIssue}
+          processName={processName}
         />
       ) : null}
     </>

@@ -1,11 +1,16 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useRef, useState } from 'react';
 
+import { apiResponse } from '@/shared/api/api-test-kit';
+import { ProcessProviders } from '@/shared/process/process-providers-test-kit';
+
 import type { DeclarationChange } from '../declaration-commands';
 import type { Graph } from '../model/blocks';
+import { SHOP_COLLABORATION } from '../model/collaboration-test-kit';
 import { type Declarations, EMPTY_DECLARATIONS } from '../model/declarations';
 import { SAMPLE_DECLARATIONS } from '../model/declarations-test-kit';
 import type { ProcessIssue } from '../model/issues';
+import { processesWithSides } from './collaboration-tab-test-kit';
 import { DefinitionsButton } from './definitions-button';
 import { DefinitionsDialog } from './definitions-dialog';
 
@@ -571,5 +576,76 @@ describe('DefinitionsDialog: sinais e escalações', () => {
     expect(seen.current.eventDefinitions).toMatchObject([
       { type: 'escalation' },
     ]);
+  });
+});
+
+describe('DefinitionsDialog: colaboração', () => {
+  const declarations: Declarations = {
+    ...SAMPLE_DECLARATIONS,
+    collaboration: SHOP_COLLABORATION,
+  };
+  const selectedTab = () =>
+    screen.getByRole('tab', { selected: true }).textContent;
+
+  function renderDialog(issue?: ProcessIssue) {
+    render(
+      <ProcessProviders processes={processesWithSides()}>
+        <DefinitionsDialog
+          declarations={declarations}
+          graph={EMPTY_GRAPH}
+          issues={[]}
+          readOnly={false}
+          issue={issue}
+          onClose={() => {}}
+          editor={{
+            changeDeclarations: () => {},
+            createId: () => 'novo',
+            canUndo: false,
+            canRedo: false,
+            undo: () => {},
+            redo: () => {},
+          }}
+        />
+      </ProcessProviders>,
+    );
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async () => apiResponse({ body: { items: [] } })),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('é a última aba e mostra os participantes, lendo os parceiros pelo BFF', async () => {
+    renderDialog();
+    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
+
+    expect(selectedTab()).toBe('Itens de dados');
+    expect(tabs.at(-1)).toBe('Colaboração');
+    fireEvent.click(screen.getByRole('tab', { name: 'Colaboração' }));
+
+    expect(region('Participante: Fornecedor')).toBeDefined();
+    expect(
+      await screen.findByText(/Nenhuma empresa nem papel cadastrado/),
+    ).toBeDefined();
+  });
+
+  it('abre na aba do problema que a pessoa escolheu', async () => {
+    renderDialog({
+      key: 'participant-self-repeated:p-fornecedor',
+      message: 'Repete o próprio processo.',
+      severity: 'error',
+      itemId: 'p-fornecedor',
+    });
+
+    expect(selectedTab()).toBe('Colaboração');
+    expect(
+      await screen.findByText(/Nenhuma empresa nem papel cadastrado/),
+    ).toBeDefined();
   });
 });

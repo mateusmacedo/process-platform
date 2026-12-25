@@ -4,9 +4,14 @@ import { useState } from 'react';
 
 import type { PartnerApi } from '@/shared/api/partner-api';
 import type { PartnerData } from '@/shared/api/partner-contract';
-import { partnerErrorMessage } from '@/shared/api/partner-errors';
+import {
+  isPartnerInUse,
+  partnerErrorMessage,
+} from '@/shared/api/partner-errors';
 import { ConfirmModal } from '@/shared/ui/confirm-modal';
 import { useToast } from '@/shared/ui/toast';
+
+import { PartnerUsage } from './partner-usage';
 
 export interface PartnerRemoveDialogProps {
   readonly api: PartnerApi;
@@ -16,7 +21,7 @@ export interface PartnerRemoveDialogProps {
   readonly onRemoved: () => void;
 }
 
-/** Remove o parceiro; a recusa do serviço deixa a janela aberta com o motivo. */
+/** Remove o parceiro; a recusa do serviço deixa a janela aberta com o motivo e, no que está em uso, os processos. */
 export function PartnerRemoveDialog({
   api,
   partner,
@@ -26,11 +31,13 @@ export function PartnerRemoveDialog({
   const toast = useToast();
   const [removing, setRemoving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [inUse, setInUse] = useState(false);
   const { workspaceId, partnerId, revision, name } = partner;
 
   const remove = async () => {
     setRemoving(true);
     setFailure(null);
+    setInUse(false);
     const result = await api.removePartner({
       workspaceId,
       partnerId,
@@ -39,6 +46,7 @@ export function PartnerRemoveDialog({
     setRemoving(false);
     if (!result.ok) {
       setFailure(partnerErrorMessage(result.error));
+      setInUse(isPartnerInUse(result.error));
       return;
     }
     toast.success(`Parceiro "${name}" removido.`);
@@ -63,6 +71,11 @@ export function PartnerRemoveDialog({
       {failure && (
         <div className="alert alert-danger mt-2 mb-0" role="alert">
           {failure}
+        </div>
+      )}
+      {inUse && (
+        <div className="mt-2">
+          <PartnerUsage api={api} partner={partner} />
         </div>
       )}
     </ConfirmModal>

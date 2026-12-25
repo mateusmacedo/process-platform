@@ -10,6 +10,7 @@ import {
 import type { StepField } from '@/shared/process/fields';
 
 import { EditorDialogs, useEditorDialogs } from './editor-dialogs';
+import { SHOP_COLLABORATION } from './model/collaboration-test-kit';
 import { EMPTY_DECLARATIONS } from './model/declarations';
 import type { ProcessIssue } from './model/issues';
 import { block } from './model/test-graph';
@@ -186,6 +187,37 @@ describe('EditorDialogs nas definições do processo', () => {
     fireEvent.click(within(window).getByRole('button', { name: 'Fechar' }));
 
     expect(result.current.definitionsOpen).toBe(false);
+  });
+
+  it('abre as definições na aba do problema escolhido', async () => {
+    const { editor, result, refresh } = renderDialogs();
+    editor.declarations = {
+      ...EMPTY_DECLARATIONS,
+      collaboration: SHOP_COLLABORATION,
+    };
+
+    act(() =>
+      result.current.openDefinitions({
+        key: 'participant-self-repeated:p-fornecedor',
+        message: 'O participante "Fornecedor" repete o próprio processo.',
+        severity: 'error',
+        itemId: 'p-fornecedor',
+      }),
+    );
+    refresh();
+    const window = await screen.findByRole('dialog', {
+      name: 'Definições do processo',
+    });
+
+    expect(
+      within(window).getByRole('tab', { selected: true }).textContent,
+    ).toBe('Colaboração');
+    expect(
+      within(window).getByRole('region', { name: 'Participante: Fornecedor' }),
+    ).toBeTruthy();
+    expect(
+      await within(window).findByText(/Não foi possível ler os parceiros/),
+    ).toBeTruthy();
   });
 });
 

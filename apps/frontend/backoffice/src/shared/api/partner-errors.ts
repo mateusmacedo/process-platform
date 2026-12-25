@@ -5,18 +5,21 @@ import {
   processErrorMessage,
 } from './process-errors';
 
-type PartnerErrorCode = Extract<
-  ProcessErrorCode,
-  | 'invalid_input'
-  | 'not_found'
-  | 'conflict'
-  | 'precondition_failed'
-  | 'precondition_required'
->;
+type PartnerErrorCode =
+  | 'partner_in_use'
+  | Extract<
+      ProcessErrorCode,
+      | 'invalid_input'
+      | 'not_found'
+      | 'conflict'
+      | 'precondition_failed'
+      | 'precondition_required'
+    >;
 
 /**
  * O texto de tela dos `code` que nas rotas de parceiro dizem outra coisa que nas de processo: `conflict` é o nome
- * repetido. Os demais (permissão, sessão, tamanho e serviço fora do ar) ficam com o texto das rotas de processo.
+ * repetido, e `partner_in_use` só existe nelas. Os demais (permissão, sessão, tamanho e serviço fora do ar) ficam com o
+ * texto das rotas de processo.
  */
 export const PARTNER_ERROR_MESSAGES: Readonly<
   Record<PartnerErrorCode, string>
@@ -26,6 +29,8 @@ export const PARTNER_ERROR_MESSAGES: Readonly<
   not_found:
     'Este parceiro não está mais no espaço. Ele pode ter sido removido.',
   conflict: 'Já existe um parceiro do mesmo tipo com esse nome neste espaço.',
+  partner_in_use:
+    'Este parceiro não pode sair, porque versões publicadas de processos o usam.',
   precondition_failed:
     'Este parceiro mudou em outro lugar depois que você o abriu. Feche e abra de novo.',
   precondition_required:
@@ -60,6 +65,11 @@ export function partnerErrorMessage(error: ApiError): string {
     return message;
   }
   return `${message} ${refusedRule(error)}`.trimEnd();
+}
+
+/** O parceiro continua no espaço porque uma versão publicada o cita; a tela mostra quais. */
+export function isPartnerInUse(error: ApiError): boolean {
+  return processErrorCode(error) === 'partner_in_use';
 }
 
 /** O motivo que cabe junto do campo do nome, quando foi ele que o serviço recusou. */

@@ -19,6 +19,20 @@ describe('isEmptyDeclarations', () => {
       }),
     ).toBe(false);
   });
+
+  it('conta a colaboração com participantes, e a que só tem o id vale como nenhuma', () => {
+    const collaboration = { id: 'c', participants: [], messageFlows: [] };
+
+    expect(isEmptyDeclarations({ ...EMPTY_DECLARATIONS, collaboration })).toBe(
+      true,
+    );
+    expect(
+      isEmptyDeclarations({
+        ...EMPTY_DECLARATIONS,
+        collaboration: { ...collaboration, participants: [{ id: 'p' }] },
+      }),
+    ).toBe(false);
+  });
 });
 
 describe('propertiesOf e withProperties', () => {

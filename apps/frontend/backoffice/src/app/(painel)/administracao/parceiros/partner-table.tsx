@@ -6,6 +6,8 @@ import { PARTNER_TYPE_LABELS } from './partner-type-labels';
 
 export interface PartnerTableProps {
   readonly partners: readonly PartnerData[];
+  /** Mostra os processos que usam o parceiro. */
+  readonly onShowUsage: (partner: PartnerData) => void;
   readonly onEdit: (partner: PartnerData) => void;
   readonly onRemove: (partner: PartnerData) => void;
 }
@@ -13,6 +15,7 @@ export interface PartnerTableProps {
 /** Tabela dos parceiros do espaço: nome, tipo e descrição, com as ações de cada um. */
 export function PartnerTable({
   partners,
+  onShowUsage,
   onEdit,
   onRemove,
 }: Readonly<PartnerTableProps>) {
@@ -41,6 +44,17 @@ export function PartnerTable({
                 )}
               </td>
               <td className="text-nowrap text-end">
+                <CButton
+                  aria-label={`Onde é usado o parceiro ${partner.name}`}
+                  className="me-1"
+                  color="secondary"
+                  onClick={() => onShowUsage(partner)}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  Onde é usado
+                </CButton>
                 <CButton
                   aria-label={`Editar o parceiro ${partner.name}`}
                   className="me-1"

@@ -5,6 +5,7 @@ import {
   SESSION_EXPIRED_MESSAGE,
 } from './api-result';
 import {
+  isPartnerInUse,
   PARTNER_ERROR_MESSAGES,
   partnerErrorMessage,
   refusedPartnerName,
@@ -29,6 +30,7 @@ describe('partnerErrorMessage', () => {
   it.each([
     [404, 'not_found', PARTNER_ERROR_MESSAGES.not_found],
     [409, 'conflict', PARTNER_ERROR_MESSAGES.conflict],
+    [409, 'partner_in_use', PARTNER_ERROR_MESSAGES.partner_in_use],
     [412, 'precondition_failed', PARTNER_ERROR_MESSAGES.precondition_failed],
     [
       428,
@@ -74,6 +76,17 @@ describe('partnerErrorMessage', () => {
     const { error } = failed({ kind: 'network' });
 
     expect(partnerErrorMessage(error)).toBe(error.message);
+  });
+});
+
+describe('isPartnerInUse', () => {
+  it('separa o parceiro em uso do nome repetido, que têm o mesmo status', () => {
+    expect(
+      isPartnerInUse(errorOf({ status: 409, code: 'partner_in_use' })),
+    ).toBe(true);
+    expect(isPartnerInUse(errorOf({ status: 409, code: 'conflict' }))).toBe(
+      false,
+    );
   });
 });
 

@@ -3,6 +3,8 @@
  * escalações, sinais e definições de evento reutilizáveis, no formato do membro `declarations` do documento.
  */
 
+import { type Collaboration, isEmptyCollaboration } from './collaboration';
+
 export const TYPE_LANGUAGE = 'https://json-schema.org/draft/2020-12/schema';
 
 export type ItemKind = 'information' | 'physical';
@@ -106,6 +108,8 @@ export interface Declarations {
   readonly signals: readonly SignalDeclaration[];
   /** As definições de evento reutilizáveis, que os eventos referem por id. */
   readonly eventDefinitions: readonly EventDefinition[];
+  /** Com quem o processo conversa; ausente no que não declara participante. */
+  readonly collaboration?: Collaboration;
 }
 
 export const EMPTY_DECLARATIONS: Declarations = {
@@ -122,7 +126,8 @@ export function isEmptyDeclarations(declarations: Declarations): boolean {
     declarations.errors.length === 0 &&
     declarations.escalations.length === 0 &&
     declarations.signals.length === 0 &&
-    declarations.eventDefinitions.length === 0
+    declarations.eventDefinitions.length === 0 &&
+    isEmptyCollaboration(declarations.collaboration)
   );
 }
 

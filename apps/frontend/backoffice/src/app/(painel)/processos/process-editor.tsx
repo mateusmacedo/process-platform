@@ -23,6 +23,7 @@ import { type EditorOpening, openEditor } from './editor-opening';
 import { EditorTop } from './editor-top';
 import { cascadeOffset } from './insert-cascade';
 import type { BlockKind, Graph, Point } from './model/blocks';
+import { isDeclarationIssue, type ProcessIssue } from './model/issues';
 import { ProcessCanvas } from './process-canvas';
 import { blockOrigin } from './process-graph';
 import { ProcessSearch } from './process-search';
@@ -67,6 +68,8 @@ export interface ProcessEditorProps {
    * o que se muda na tela não é gravado. Por padrão, pode.
    */
   readonly canSave?: boolean;
+  /** O nome do processo aberto, que o participante dele recebe na colaboração. */
+  readonly processName?: string;
 }
 
 interface CanvasCenterParams {
@@ -121,6 +124,7 @@ interface EditorLayoutProps
   > {
   readonly opening: EditorOpening;
   readonly store: DraftStore;
+  readonly processName?: string;
 }
 
 // NOTE: `insertions` conta as inserções pelo `+` desde que o editor abriu, para a cascata não depender de quantos
@@ -133,6 +137,7 @@ function EditorLayout({
   validator,
   simulator,
   canSave = true,
+  processName,
 }: Readonly<EditorLayoutProps>) {
   const editor = useProcessEditor({
     initial: opening.graph,
@@ -158,7 +163,10 @@ function EditorLayout({
   const focus = useEditorFocus({ graph, selectOnly: editor.selectOnly });
   const commands = {
     ...editor,
-    focusIssue: focus.focusIssue,
+    focusIssue: (issue: ProcessIssue) =>
+      isDeclarationIssue(issue)
+        ? dialogs.openDefinitions(issue)
+        : focus.focusIssue(issue),
     focusBlock: focus.focusNode,
     requestInsertOnEdge: (edgeId: string) =>
       dialogs.requestPick({ purpose: 'edge', edgeId }),
@@ -217,7 +225,7 @@ function EditorLayout({
             editor={editor}
             onFocusNode={focus.focusNode}
             onInsert={insertAtCenter}
-            onOpenDefinitions={dialogs.openDefinitions}
+            onOpenDefinitions={() => dialogs.openDefinitions()}
           />
           <div className="process-editor__stage">
             <SubprocessBreadcrumb
@@ -252,7 +260,12 @@ function EditorLayout({
           </div>
         </div>
       </DeclarationsProvider>
-      <EditorDialogs editor={editor} dialogs={dialogs} canSave={canSave} />
+      <EditorDialogs
+        editor={editor}
+        dialogs={dialogs}
+        canSave={canSave}
+        processName={processName}
+      />
     </div>
   );
 }
@@ -271,6 +284,7 @@ function OpenedEditor({
   catalog,
   simulator,
   canSave,
+  processName,
 }: Readonly<ProcessEditorProps>) {
   const [opening] = useState(() => openEditor({ store, sample: initial }));
   return (
@@ -287,6 +301,7 @@ function OpenedEditor({
             validator={validator}
             simulator={simulator}
             canSave={canSave}
+            processName={processName}
           />
         </BlockCatalogProvider>
       </CallableProcessesProvider>

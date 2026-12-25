@@ -87,6 +87,60 @@ describe('createPartnerApi', () => {
     expect(result).toMatchObject({ ok: false, error: { kind: 'unexpected' } });
   });
 
+  it('lê um parceiro com os processos que o usam', async () => {
+    const usedBy = [{ processId: 'process-1', name: 'Comprar', versions: [1] }];
+    const { client, lastSent } = clientAnswering(() =>
+      apiResponse({ body: { ...PARTNER_BODY, usedBy } }),
+    );
+
+    const result = await createPartnerApi(client).readPartner({
+      ...WORKSPACE,
+      partnerId: 'partner/1',
+    });
+
+    expect(lastSent()).toMatchObject({
+      method: 'GET',
+      url: '/panel-api/v1/workspaces/ws%201/partners/partner%2F1',
+    });
+    expect(result).toEqual({ ok: true, value: { ...PARTNER_BODY, usedBy } });
+  });
+
+  it.each([
+    ['um corpo que não é um parceiro', {}],
+    ['o uso que não veio', PARTNER_BODY],
+    ['um uso que não é objeto', { ...PARTNER_BODY, usedBy: ['process-1'] }],
+    [
+      'um processo sem nome',
+      { ...PARTNER_BODY, usedBy: [{ processId: 'process-1', versions: [1] }] },
+    ],
+    [
+      'um processo sem id',
+      { ...PARTNER_BODY, usedBy: [{ name: 'Comprar', versions: [1] }] },
+    ],
+    [
+      'uma versão que não é número',
+      {
+        ...PARTNER_BODY,
+        usedBy: [{ processId: 'process-1', name: 'Comprar', versions: ['1'] }],
+      },
+    ],
+  ])(
+    'na leitura de um parceiro, trata como resposta inesperada %s',
+    async (_case, body) => {
+      const { client } = clientAnswering(() => apiResponse({ body }));
+
+      const result = await createPartnerApi(client).readPartner({
+        ...WORKSPACE,
+        partnerId: 'partner-1',
+      });
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: { kind: 'unexpected' },
+      });
+    },
+  );
+
   it('cria o parceiro com o tipo, o nome e a descrição', async () => {
     const { client, lastSent } = clientAnswering(() =>
       apiResponse({ status: 201, body: PARTNER_BODY }),

@@ -1,11 +1,16 @@
 import { type ApiFailure, type ApiResult, succeeded } from './api-result';
 import type {
+  OnPartner,
   PartnerApi,
   PartnerChange,
   PartnerCreation,
   PartnerRemoval,
 } from './partner-api';
-import type { PartnerData } from './partner-contract';
+import type {
+  PartnerData,
+  PartnerDetails,
+  UsingProcess,
+} from './partner-contract';
 import { refusal } from './process-api-fake';
 
 /** Quando os parceiros do falso foram criados e alterados. */
@@ -15,7 +20,7 @@ type PartnerOperation = keyof PartnerApi;
 
 /**
  * O serviço `process` simulado só nos parceiros, em memória: nome único por tipo no espaço, sem diferença de
- * maiúsculas, e revisão conferida no `If-Match`.
+ * maiúsculas, revisão conferida no `If-Match` e a remoção recusada enquanto um processo usa o parceiro.
  */
 export interface FakePartnerApi extends PartnerApi {
   /** Os parceiros guardados, na ordem em que entraram. */
@@ -24,6 +29,11 @@ export interface FakePartnerApi extends PartnerApi {
   readonly creations: readonly PartnerCreation[];
   readonly changes: readonly PartnerChange[];
   readonly removals: readonly PartnerRemoval[];
+  /** Os processos passam a usar o parceiro, como depois de publicar uma versão que o cita. */
+  readonly markUsed: (
+    partnerId: string,
+    processes: readonly UsingProcess[],
+  ) => void;
   /** A próxima chamada da operação falha com `failure`; as seguintes voltam ao normal. */
   readonly failNext: (operation: PartnerOperation, failure: ApiFailure) => void;
 }
@@ -61,6 +71,7 @@ export function fakePartnerApi(
   seeds: readonly PartnerData[] = [],
 ): FakePartnerApi {
   const store = new Map(seeds.map((seed) => [seed.partnerId, seed]));
+  const uses = new Map<string, readonly UsingProcess[]>();
   const failures = new Map<PartnerOperation, ApiFailure>();
   const creations: PartnerCreation[] = [];
   const changes: PartnerChange[] = [];
@@ -92,6 +103,17 @@ export function fakePartnerApi(
       : refusal(412, 'precondition_failed');
   }
 
+  function usesOf(partnerId: string): readonly UsingProcess[] {
+    return uses.get(partnerId) ?? [];
+  }
+
+  function read({ partnerId }: OnPartner): ApiResult<PartnerDetails> {
+    const partner = store.get(partnerId);
+    return partner === undefined
+      ? refusal(404, 'not_found')
+      : succeeded({ ...partner, usedBy: usesOf(partnerId) });
+  }
+
   function create(creation: PartnerCreation): ApiResult<PartnerData> {
     const partnerId = `partner-${nextId}`;
     nextId += 1;
@@ -119,6 +141,9 @@ export function fakePartnerApi(
     if (!found.ok) {
       return found;
     }
+    if (usesOf(request.partnerId).length > 0) {
+      return refusal(409, 'partner_in_use');
+    }
     store.delete(request.partnerId);
     return succeeded(undefined);
   }
@@ -128,6 +153,7 @@ export function fakePartnerApi(
     creations,
     changes,
     removals,
+    markUsed: (partnerId, processes) => uses.set(partnerId, processes),
     failNext: (operation, failure) => failures.set(operation, failure),
     listPartners: async ({ workspaceId, type }) => {
       const items = [...store.values()].filter(
@@ -139,6 +165,7 @@ export function fakePartnerApi(
         failureOf('listPartners') ?? succeeded({ items, nextCursor: null })
       );
     },
+    readPartner: async (on) => failureOf('readPartner') ?? read(on),
     createPartner: async (creation) => {
       creations.push(creation);
       return failureOf('createPartner') ?? create(creation);

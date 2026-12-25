@@ -98,6 +98,29 @@ describe('fakePartnerApi', () => {
     expect(api.removals).toHaveLength(3);
   });
 
+  it('diz na leitura quem usa o parceiro e recusa remover o que está em uso', async () => {
+    const api = fakePartnerApi([AURORA, BANK]);
+    const uses = [{ processId: 'process-1', name: 'Comprar', versions: [1] }];
+    api.markUsed('p-1', uses);
+
+    const used = await api.readPartner({ ...WORKSPACE, partnerId: 'p-1' });
+    const free = await api.readPartner({ ...WORKSPACE, partnerId: 'p-2' });
+    const missing = await api.readPartner({ ...WORKSPACE, partnerId: 'p-9' });
+    const removal = await api.removePartner({
+      ...WORKSPACE,
+      partnerId: 'p-1',
+      revision: 1,
+    });
+
+    expect(used).toMatchObject({ value: { name: AURORA.name, usedBy: uses } });
+    expect(free).toMatchObject({ value: { usedBy: [] } });
+    expect(missing).toMatchObject({ error: { status: 404 } });
+    expect(removal).toMatchObject({
+      error: { status: 409, problem: { type: 'partner_in_use' } },
+    });
+    expect(api.partners()).toHaveLength(2);
+  });
+
   it('falha uma vez na operação pedida e volta ao normal', async () => {
     const api = fakePartnerApi([AURORA]);
     api.failNext('listPartners', failed({ kind: 'server', status: 500 }));
