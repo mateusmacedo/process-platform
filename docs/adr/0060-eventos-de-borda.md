@@ -17,9 +17,11 @@ O erro, a escalação, o sinal e a mensagem já disparam a borda pelo [ADR 0057]
 
 **O tempo dispara sozinho.**
 
-- **O que se escreve**: uma data (`timeDate`) ou uma duração (`timeDuration`) em ISO 8601, literal ou por expressão que resulta em ISO 8601. Data sem fuso vale em UTC, e meses e anos contam no calendário em UTC.
+- **O que se escreve**: uma data (`timeDate`), uma duração (`timeDuration`) ou uma repetição (`timeCycle`) em ISO 8601, literal ou por expressão que resulta em ISO 8601. Data sem fuso vale em UTC, e meses e anos contam no calendário em UTC.
 - **Quando conta**: a partir do começo da ativação. A expressão é calculada uma vez, com os dados do que veio antes da atividade. Reatribuição, incidente que reabre a etapa e pausa não reiniciam a contagem. Na pausa, o relógio corre, e o que ele abre fica no portão.
 - **Data que já passou**: dispara em seguida.
+- **Repetição**: o ciclo do ISO 8601 (`R/PT1H`, `R5/P1D`), com início ou fim opcionais. O número depois do `R` é o total de ocorrências; sem ele, o ciclo só acaba com a atividade. O menor intervalo é de 1 minuto. A borda que não interrompe dispara a cada ocorrência, e a que interrompe, só na primeira: a publicação avisa.
+- **Atraso**: cada ocorrência conta do começo da contagem, e não do disparo anterior. As que venceram com o worker parado disparam todas, em ordem, cada uma com o seu número.
 - **"Para cada"**: um relógio por ativação do bloco, e não por item.
 - **Expressão que falha**: o relógio não arma, a atividade segue e o motivo fica na trilha.
 - **Migração**: a execução migrada leva o vencimento de cada borda; o que já corria não recomeça, e o que já disparou não dispara de novo ([ADR 0049](./0049-migracao-de-execucoes-entre-versoes.md)).
@@ -28,7 +30,7 @@ O erro, a escalação, o sinal e a mensagem já disparam a borda pelo [ADR 0057]
 
 **A pessoa registra o que é dela.** Na tarefa, ela aciona a borda de erro e a de escalação, com ou sem definição: "sem estoque" e "fora da minha alçada" são resultados do trabalho de quem faz. A de tempo é do relógio, e a de sinal ou mensagem é do gatilho dela. A linha do tempo diz se a origem foi a pessoa ou a atividade.
 
-**A publicação confere.** Recusa a borda sem evento, a definição de tempo sem data nem duração ou fora do ISO 8601, e duas bordas da mesma atividade para a mesma declaração quando uma das duas interrompe: quem dispararia dependeria da ordem do desenho. Avisa, sem bloquear, quando o caminho de uma borda que não interrompe volta ao fluxo principal.
+**A publicação confere.** Recusa a borda sem evento, a definição de tempo sem data, duração nem repetição, fora do ISO 8601, com repetição que nunca acontece ou com intervalo menor que 1 minuto, e duas bordas da mesma atividade para a mesma declaração quando uma das duas interrompe: quem dispararia dependeria da ordem do desenho. Avisa, sem bloquear, quando o caminho de uma borda que não interrompe volta ao fluxo principal.
 
 **Semântica 5.** O relógio, a interrupção da atividade inteira e o que a pessoa registra valem para a versão publicada a partir dela. A publicada antes mantém o comportamento e o hash: a borda de tempo dela continua oferecida à pessoa.
 

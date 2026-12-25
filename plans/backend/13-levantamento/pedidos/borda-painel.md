@@ -2,9 +2,11 @@
 
 Descrição: tela e e2e dos eventos de borda (fatias B1, B2, B3, B4 e B5 da parte 2 da entrega 13), issues #189 a #193.
 
-Escrito em: 25/12/2026 19:41. Abre quando a execução da borda e o núcleo do ciclo estiverem com commit na branch do pacote.
+Escrito em: 25/12/2026 19:41; ajustado às 20:36. Abre com o núcleo do ciclo já com commit na branch do pacote e com a execução da borda ainda nos testes, em outra worktree.
 
-Projeto process-platform. Você trabalha SÓ na worktree isolada em que abriu. O seu resultado entra na branch `feat/GH-185-service-interfaces-and-contracts`, o pacote das issues #185, #186 e #189 a #193. Sua camada é o PAINEL e o E2E.
+ATENÇÃO, a execução ainda não está na sua base: leia o contrato dela, somente leitura, em `.claude/worktrees/agent-a92827928fbc379f4` do checkout principal (`apps/backend/run/openapi/openapi.yaml`, `packages/contracts/schemas/run.boundary-triggered.v1.json` e `plans/backend/13-levantamento/retornos/retorno-borda-execucao.md`), e copie-o para o seu retorno com a data da leitura. O simulador do e2e confere pedido e resposta contra o OpenAPI da sua própria worktree: escreva os testes da execução contra o contrato novo e diga no retorno quais só passam depois da junção. Nada disso autoriza alterar arquivo fora de `apps/frontend`. Os nomes do contrato da ocorrência estão combinados entre a execução e o painel: em `RunBoundary`, `occurrence` (inteiro ou nulo: o número da ocorrência que o relógio espera) e `occurrences` (inteiro ou nulo: o total, quando o ciclo tem fim); no fato `run.boundary-triggered.v1` e no item da linha do tempo, `occurrence` (inteiro, ausente sem ciclo). A execução do ciclo entra depois da sua entrega; escreva a leitura já com esses campos opcionais.
+
+Projeto process-platform. Você trabalha SÓ na worktree isolada em que abriu. O seu resultado entra na branch `feat/GH-185-service-interfaces-and-contracts`, o pacote das issues #185 e #189 a #193. Sua camada é o PAINEL e o E2E.
 
 Objetivo do mantenedor (25/12/2026): o que tem uso prático num processo interno de empresa. O evento de borda é o "se passar de dois dias, avise o gerente", o "se faltar estoque, siga por aqui" e o "se o cliente cancelar, pare a análise", preso à atividade. Todo recurso que uma pessoa opera nasce com a tela (rule `frontend-delivery`).
 

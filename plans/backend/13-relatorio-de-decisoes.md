@@ -2261,6 +2261,26 @@ O desenho veio de `retorno-lacunas-pilha-go.md`, com as quatro recomendações a
 - **Os dois requisitos que a F1 deixou para a operação** (02:02-135 e 02:02-137): fechados. A operação é executada pela atividade do bloco, e a falha definitiva dela já gera o erro com o código que a operação declara. Fonte: `InterpreterOperationsTest` e o caso 02:02-137 da suíte de conformidade.
 - **Resultado:** dos 28 requisitos da F7, 22 atendidos e 6 parciais. A lista da parte 1 fica com 11 ausentes, 49 parciais e 139 atendidos.
 
+### Núcleo do tempo que se repete, #191 (retorno do agente `ciclo-nucleo`, 25/12/2026, 20:35)
+
+Origem: `13-levantamento/retornos/retorno-ciclo-nucleo.md`, seção 3, com as opções inteiras. As decisões do desenho (E09 a E28) foram seguidas na opção A. As que o agente tomou, e que esta sessão adotou:
+
+- **Origem da pessoa.** Opções: campo no fim de `ExceptionRaised`; valor novo em `ErrorOrigin`; efeito novo. Escolhida: o campo, porque o valor novo quebraria a tradução do `run` e o efeito novo criaria dois registros do mesmo fato.
+- **Borda com mais de uma definição.** Opções: vale a primeira; a pessoa escolhe. Escolhida: a primeira. A borda com vários gatilhos é de outra fatia.
+- **Número depois do `R`.** Opções: total de ocorrências; repetições além da primeira. Escolhida: o total, como no exemplo do ISO 8601 e na documentação do Camunda para `R3/PT10H`. Contra: há um exemplo da mesma documentação que conta de outro jeito.
+- **De onde cada ocorrência conta.** Opções: do começo da contagem; do vencimento da anterior; do instante do disparo. Escolhida: do começo. O atraso não se acumula, e o dia 31 não vira 28 para sempre.
+- **Como o interpretador sabe o começo sem ler a hora.** Opções: quem executa grava o começo no estado; um instante no acontecimento do prazo; o ciclo fora do estado. Escolhida: gravar no estado, porque ele precisa bastar sozinho quando o histórico recomeça.
+- **Worker parado por várias ocorrências.** Opções: disparam todas, em ordem; dispara uma e pula para a próxima futura. Escolhida: todas, como a especificação pede da borda que não interrompe e como a D09 do Início por tempo. Custo: rajada na volta (ciclo de 1 minuto com 8 horas parado abre 480 caminhos).
+- **Migração no meio do ciclo.** Opções: levar o relógio que corria; levar só o instante. Escolhida: levar o relógio (E28).
+- **Ciclo todo no passado.** Opções: vence no começo, uma vez; não arma; vira problema. Escolhida: vence uma vez, como a data que já passou (E11).
+- **Ordem dos efeitos.** Opções: o relógio seguinte arma depois do disparo; antes. Escolhida: depois, porque a chave é a mesma e quem executa apagaria o relógio novo.
+- **Ciclo na borda que interrompe.** Opções: aviso; recusa. Escolhida: aviso (E12).
+- **Fuso.** Opções: criar o campo já; usar UTC até a parte 3 criar o campo. Escolhida: UTC por enquanto (D07).
+- **Simulação sem relógio.** Opções: contar só pelo número de repetições; pedir um instante. Escolhida: contar, porque a simulação não tem hora.
+- **Reuso do cálculo das automações do quadro.** Opções: classe nova só com `java.time`; levar a do quadro para uma lib comum. Escolhida: classe nova. A do quadro anda em segundos fixos, sem mês, sem número de ocorrências, e pula as perdidas.
+
+Junção: três vias sobre `9c3c3bb5`, sem conflito.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
