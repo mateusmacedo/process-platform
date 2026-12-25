@@ -349,6 +349,46 @@ public sealed interface RunEffect {
         RunEffect {
   }
 
+  /** O que um passo faz com o relógio dos eventos de borda. */
+  sealed interface BoundaryEffect extends RunEffect {
+  }
+
+  /**
+   * A atividade começou, e o relógio da borda {@code exception} armou na
+   * ativação {@code token}. Quem executa a versão conta o tempo e devolve o
+   * vencimento com o {@link RunEvent.DeadlineReached} da borda.
+   */
+  record BoundaryTimerArmed(String step, String token, String exception,
+      String exceptionName, RunTimer timer) implements BoundaryEffect {
+
+    public BoundaryTimerArmed {
+      Objects.requireNonNull(timer, "timer");
+    }
+  }
+
+  /**
+   * A mesma ativação passou da ficha {@code previousToken} para a
+   * {@code token}: o relógio da borda continua, com o vencimento que já tinha.
+   */
+  record BoundaryTimerCarried(String step, String token, String exception,
+      String previousToken) implements BoundaryEffect {
+  }
+
+  /**
+   * O gatilho da borda aconteceu, sem ninguém a acionar.
+   * {@code cancelledActivities} é como no {@link MessageCaught}, e
+   * {@code cancelledItems} são os itens do "para cada" que não terminaram.
+   */
+  record BoundaryTriggered(String step, String token, String name,
+      String exception, String exceptionName, EventDefinition.Type trigger,
+      boolean interrupting, List<String> cancelledActivities,
+      int cancelledItems) implements BoundaryEffect {
+
+    public BoundaryTriggered {
+      cancelledActivities = List.copyOf(cancelledActivities);
+    }
+  }
+
   /** Um caminho terminou, num Fim ou sem continuação. */
   record PathEnded(String step, String name, RunStep.Outcome outcome)
       implements

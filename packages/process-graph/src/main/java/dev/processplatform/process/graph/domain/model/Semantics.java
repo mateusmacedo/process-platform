@@ -12,6 +12,7 @@ public record Semantics(int number) {
   private static final int SECOND_NUMBER = 2;
   private static final int THIRD_NUMBER = 3;
   private static final int FOURTH_NUMBER = 4;
+  private static final int FIFTH_NUMBER = 5;
 
   /** A semântica das versões publicadas antes do atributo. */
   public static final Semantics FIRST = new Semantics(FIRST_NUMBER);
@@ -20,14 +21,12 @@ public record Semantics(int number) {
    * A semântica que toda publicação nova grava.
    *
    * <p>
-   * WHY: a quarta, porque o fim de erro passou a lançar o erro, o evento de
-   * borda passou a capturá-lo, a falha definitiva da atividade passou a ser um
-   * erro capturável, a escalação e o sinal passaram a ser lançados e
-   * capturados, e a mensagem declarada passou a ser enviada e recebida, com as
-   * chaves de correlação; as versões publicadas antes seguem com a semântica
-   * gravada nelas.
+   * WHY: a quinta, porque o evento de borda de tempo passou a disparar sozinho,
+   * sem interromper ou interrompendo, e a borda que a pessoa aciona passou a
+   * valer para a atividade inteira; as versões publicadas antes seguem com a
+   * semântica gravada nelas.
    */
-  public static final Semantics CURRENT = new Semantics(FOURTH_NUMBER);
+  public static final Semantics CURRENT = new Semantics(FIFTH_NUMBER);
 
   public Semantics {
     if (number < FIRST_NUMBER) {
@@ -109,5 +108,24 @@ public record Semantics(int number) {
    */
   public boolean correlatesMessages() {
     return number >= FOURTH_NUMBER;
+  }
+
+  /**
+   * O relógio do evento de borda arma quando a atividade começa e dispara
+   * sozinho, inclusive o do formato antigo; a pessoa deixa de registrar o que é
+   * dele. Antes, a borda de tempo só era acionada por fora.
+   */
+  public boolean boundaryTimersFire() {
+    return number >= FIFTH_NUMBER;
+  }
+
+  /**
+   * A borda que a pessoa ou o relógio aciona vale para a atividade inteira:
+   * tira todos os itens do "para cada" e a execução filha que a etapa espera.
+   * Antes, ela tirava só a ficha do item e era recusada na etapa com execução
+   * filha.
+   */
+  public boolean boundaryEndsWholeActivity() {
+    return number >= FIFTH_NUMBER;
   }
 }

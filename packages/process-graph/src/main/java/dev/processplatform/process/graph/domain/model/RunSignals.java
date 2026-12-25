@@ -31,11 +31,18 @@ final class RunSignals {
    * Sem a exceção escolhida, vale o prazo da própria etapa (o do
    * temporizador, o da espera por evento ou o de atendimento) ou, sem ele, a
    * exceção por tempo que vence primeiro.
+   *
+   * <p>
+   * WHY: quando o relógio da borda dispara sozinho, cada borda armada vence com
+   * o nome dela, e o vencimento sem borda é só o da etapa.
    */
   static InterpreterResult deadline(RunTarget target, String boundaryId) {
     RunStep step = target.step();
+    boolean clocked = target.plan().semantics().boundaryTimersFire();
     if (boundaryId != null) {
-      return raiseByTime(target, step.boundary(boundaryId));
+      return clocked
+          ? RunBoundaries.expire(target, boundaryId)
+          : raiseByTime(target, step.boundary(boundaryId));
     }
     if (step.kind() == NodeKind.TIMER) {
       return RunActions.complete(target, Map.of(), null,
@@ -44,7 +51,7 @@ final class RunSignals {
     if (step.expiresByDeadline()) {
       return RunActions.expire(target);
     }
-    RunStep.Boundary first = firstToExpire(step);
+    RunStep.Boundary first = clocked ? null : firstToExpire(step);
     if (first == null) {
       return refused(RunRefusal.NO_DEADLINE);
     }

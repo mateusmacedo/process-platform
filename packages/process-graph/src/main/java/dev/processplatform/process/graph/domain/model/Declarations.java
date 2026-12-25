@@ -186,6 +186,7 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
       case EventDefinition.EscalationDefinition escalation -> Optional.empty();
       case EventDefinition.SignalDefinition signal -> Optional.empty();
       case EventDefinition.MessageDefinition message -> Optional.empty();
+      case EventDefinition.TimerDefinition timer -> Optional.empty();
     };
   }
 
@@ -198,6 +199,7 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
           .ofNullable(escalation.escalationRef()).flatMap(this::escalation);
       case EventDefinition.SignalDefinition signal -> Optional.empty();
       case EventDefinition.MessageDefinition message -> Optional.empty();
+      case EventDefinition.TimerDefinition timer -> Optional.empty();
     };
   }
 
@@ -209,6 +211,7 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
       case EventDefinition.SignalDefinition signal ->
         Optional.ofNullable(signal.signalRef()).flatMap(this::signal);
       case EventDefinition.MessageDefinition message -> Optional.empty();
+      case EventDefinition.TimerDefinition timer -> Optional.empty();
     };
   }
 
@@ -238,6 +241,7 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
         signalOf(definition).map(SignalDeclaration::structureRef);
       case EventDefinition.MessageDefinition message ->
         messageOf(definition).map(MessageDeclaration::itemRef);
+      case EventDefinition.TimerDefinition timer -> Optional.empty();
     };
     return ref.flatMap(this::item);
   }

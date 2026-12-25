@@ -20,13 +20,15 @@ import java.util.Objects;
  * a última vez que o contador dele voltou a zero; o Laço zerado fica fora
  * (ADR 0041). {@code collections} guarda, pelo endereço do "para cada", os
  * itens dele enquanto há item por terminar. {@code keys} são os valores das
- * chaves de correlação, cada um com o dono (ADR 0057).
+ * chaves de correlação, cada um com o dono (ADR 0057). {@code boundaryTimers}
+ * são os relógios das bordas que estão correndo: o que não está na lista não
+ * vence, e quem executa a versão desarma o dele.
  */
 public record RunState(Status status, List<RunToken> tokens, int nextToken,
     List<String> takenExits, Map<String, RunStepData> data,
     RunStep.Outcome outcome, Milestone milestone,
     Map<String, Integer> passes, Map<String, RunCollection> collections,
-    List<RunKeyValue> keys) {
+    List<RunKeyValue> keys, List<RunBoundaryTimer> boundaryTimers) {
 
   public enum Status {
     RUNNING,
@@ -56,6 +58,17 @@ public record RunState(Status status, List<RunToken> tokens, int nextToken,
     collections = Collections
         .unmodifiableMap(new LinkedHashMap<>(collections));
     keys = List.copyOf(keys);
+    boundaryTimers = List.copyOf(boundaryTimers);
+  }
+
+  /** O estado sem nenhum relógio de borda correndo. */
+  public RunState(Status status, List<RunToken> tokens, int nextToken,
+      List<String> takenExits, Map<String, RunStepData> data,
+      RunStep.Outcome outcome, Milestone milestone,
+      Map<String, Integer> passes, Map<String, RunCollection> collections,
+      List<RunKeyValue> keys) {
+    this(status, tokens, nextToken, takenExits, data, outcome, milestone,
+        passes, collections, keys, List.of());
   }
 
   /** O estado sem nenhuma chave de correlação. */

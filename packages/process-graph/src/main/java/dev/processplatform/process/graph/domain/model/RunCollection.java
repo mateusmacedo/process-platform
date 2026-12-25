@@ -42,6 +42,11 @@ public record RunCollection(List<Object> items, int nextIndex,
     return done == items.size();
   }
 
+  /** Quantos itens não terminaram, abertos ou ainda por abrir. */
+  int unfinished() {
+    return items.size() - done;
+  }
+
   /** O índice do item da ficha, ou {@code null} quando ela não é de item. */
   Integer indexOf(String tokenId) {
     return openItems.get(tokenId);

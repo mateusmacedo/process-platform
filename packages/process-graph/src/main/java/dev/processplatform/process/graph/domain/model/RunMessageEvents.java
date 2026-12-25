@@ -158,7 +158,7 @@ final class RunMessageEvents {
   }
 
   /** As fichas da etapa e de dentro dela que executam uma atividade. */
-  private static List<String> activitiesWithin(RunFlow flow, String ref) {
+  static List<String> activitiesWithin(RunFlow flow, String ref) {
     List<String> activities = new ArrayList<>();
     for (RunToken token : flow.tokens()) {
       boolean within = token.ref().equals(ref)

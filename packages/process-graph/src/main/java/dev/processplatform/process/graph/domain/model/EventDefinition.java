@@ -12,7 +12,7 @@ import java.util.Optional;
  *
  * <p>
  * NOTE: cada tipo do BPMN é um subtipo selado; por enquanto, o de erro, o de
- * escalação, o de sinal e o de mensagem.
+ * escalação, o de sinal, o de mensagem e o de tempo.
  */
 public sealed interface EventDefinition extends BaseElement {
 
@@ -23,7 +23,8 @@ public sealed interface EventDefinition extends BaseElement {
     ERROR("error"),
     ESCALATION("escalation"),
     SIGNAL("signal"),
-    MESSAGE("message");
+    MESSAGE("message"),
+    TIMER("timer");
 
     private final String value;
 
@@ -147,6 +148,39 @@ public sealed interface EventDefinition extends BaseElement {
     @Override
     public Type type() {
       return Type.MESSAGE;
+    }
+  }
+
+  /**
+   * O {@code TimerEventDefinition}: a data, a duração ou o ciclo, em ISO 8601
+   * ({@link IsoTime}) ou na expressão que o calcula. O processo executável leva
+   * exatamente um dos três; o rascunho pode não ter nenhum.
+   */
+  record TimerDefinition(String id, String timeDate, String timeDuration,
+      String timeCycle, List<Documentation> documentation,
+      Map<String, Object> extensionElements) implements EventDefinition {
+
+    public TimerDefinition {
+      Objects.requireNonNull(id, "id");
+      documentation = List.copyOf(documentation);
+      extensionElements = Extensions.copy(extensionElements);
+    }
+
+    /** O relógio que vence na data. */
+    public static TimerDefinition at(String id, String timeDate) {
+      return new TimerDefinition(id, timeDate, null, null, List.of(),
+          Map.of());
+    }
+
+    /** O relógio que vence depois da duração. */
+    public static TimerDefinition after(String id, String timeDuration) {
+      return new TimerDefinition(id, null, timeDuration, null, List.of(),
+          Map.of());
+    }
+
+    @Override
+    public Type type() {
+      return Type.TIMER;
     }
   }
 }

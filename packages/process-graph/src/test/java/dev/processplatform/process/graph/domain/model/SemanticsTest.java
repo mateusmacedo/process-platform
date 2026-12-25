@@ -39,10 +39,19 @@ class SemanticsTest {
 
   @Test
   void theErrorEventsRunFromTheFourthSemanticsOn() {
-    assertEquals(new Semantics(4), Semantics.CURRENT);
     assertFalse(Semantics.FIRST.runsErrorEvents());
     assertFalse(new Semantics(3).runsErrorEvents());
+    assertTrue(new Semantics(4).runsErrorEvents());
     assertTrue(Semantics.CURRENT.runsErrorEvents());
+  }
+
+  @Test
+  void theBoundariesFireByThemselvesFromTheFifthSemanticsOn() {
+    assertEquals(new Semantics(5), Semantics.CURRENT);
+    assertFalse(new Semantics(4).boundaryTimersFire());
+    assertTrue(Semantics.CURRENT.boundaryTimersFire());
+    assertFalse(new Semantics(4).boundaryEndsWholeActivity());
+    assertTrue(Semantics.CURRENT.boundaryEndsWholeActivity());
   }
 
   @Test

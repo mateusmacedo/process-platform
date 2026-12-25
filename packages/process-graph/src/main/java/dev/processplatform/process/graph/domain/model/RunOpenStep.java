@@ -21,6 +21,8 @@ import java.util.Objects;
  * {@code item} é o item do "para cada" que a ficha conclui, e falta nas
  * demais fichas. {@code eventName} é o evento que a espera por evento
  * aguarda, e falta nas demais fichas e quando o desenho não o define.
+ * {@code boundaryTimers} são os relógios armados das bordas da etapa, que
+ * vencem sozinhos e por isso ficam fora das {@code exceptions}.
  */
 public record RunOpenStep(String token, String step, NodeKind kind,
     String name, List<String> within, RunToken.State state,
@@ -28,7 +30,18 @@ public record RunOpenStep(String token, String step, NodeKind kind,
     List<Choice> choices, boolean multiple,
     List<RunStep.Boundary> exceptions, List<StepField> fields,
     Map<String, Object> initialValues, String role, StepAssignee assignee,
-    Times times, Item item, String eventName) {
+    Times times, Item item, String eventName,
+    List<BoundaryTimer> boundaryTimers) {
+
+  /** Uma borda da etapa com o relógio armado e o tempo dele. */
+  public record BoundaryTimer(String exception, String name,
+      boolean interrupting, RunTimer timer) {
+
+    public BoundaryTimer {
+      Objects.requireNonNull(exception, "exception");
+      Objects.requireNonNull(timer, "timer");
+    }
+  }
 
   /**
    * O item de um "para cada": a posição dele na lista da fonte, a partir de
@@ -67,6 +80,19 @@ public record RunOpenStep(String token, String step, NodeKind kind,
     fields = List.copyOf(fields);
     initialValues = Collections
         .unmodifiableMap(new LinkedHashMap<>(initialValues));
+    boundaryTimers = List.copyOf(boundaryTimers);
+  }
+
+  /** A ficha sem relógio de borda armado. */
+  public RunOpenStep(String token, String step, NodeKind kind, String name,
+      List<String> within, RunToken.State state, RunStep.Waiting waiting,
+      RunStep.Resolution resolution, List<Choice> choices, boolean multiple,
+      List<RunStep.Boundary> exceptions, List<StepField> fields,
+      Map<String, Object> initialValues, String role, StepAssignee assignee,
+      Times times, Item item, String eventName) {
+    this(token, step, kind, name, within, state, waiting, resolution, choices,
+        multiple, exceptions, fields, initialValues, role, assignee, times,
+        item, eventName, List.of());
   }
 
   /** A etapa sem responsável, na forma de antes do {@code assignee}. */

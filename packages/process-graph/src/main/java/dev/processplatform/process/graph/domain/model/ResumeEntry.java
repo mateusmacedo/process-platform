@@ -25,13 +25,36 @@ import java.util.Objects;
  * passaram sem a conferência da API (ADR 0054). O interpretador não as lê, e
  * elas faltam ({@code null}) na entrada gravada antes delas. {@code keys} são
  * os valores das chaves de correlação da execução anterior, e também faltam na
- * entrada gravada antes deles.
+ * entrada gravada antes deles. {@code boundaryDues} são os vencimentos dos
+ * relógios das bordas da etapa, com a mesma ressalva: a borda sem o dela arma
+ * do começo.
  */
 public record ResumeEntry(String step, String activationId, int nextToken,
     List<String> takenExits, Map<String, RunStepData> data,
     Map<String, Integer> passes, StepAssignee assignee, Instant dueAt,
     String eventName, Map<String, List<String>> uncheckedFields,
-    List<RunKeyValue> keys) {
+    List<RunKeyValue> keys, List<BoundaryDue> boundaryDues) {
+
+  /**
+   * O vencimento do relógio de uma borda da etapa de destino; sem
+   * {@code dueAt}, ele já venceu na execução anterior e não arma de novo.
+   */
+  public record BoundaryDue(String exception, Instant dueAt) {
+
+    public BoundaryDue {
+      Objects.requireNonNull(exception, "exception");
+    }
+  }
+
+  /** A entrada sem relógio de borda. */
+  public ResumeEntry(String step, String activationId, int nextToken,
+      List<String> takenExits, Map<String, RunStepData> data,
+      Map<String, Integer> passes, StepAssignee assignee, Instant dueAt,
+      String eventName, Map<String, List<String>> uncheckedFields,
+      List<RunKeyValue> keys) {
+    this(step, activationId, nextToken, takenExits, data, passes, assignee,
+        dueAt, eventName, uncheckedFields, keys, List.of());
+  }
 
   /** A entrada sem chave de correlação. */
   public ResumeEntry(String step, String activationId, int nextToken,
@@ -61,5 +84,8 @@ public record ResumeEntry(String step, String activationId, int nextToken,
         ? Map.of()
         : Collections.unmodifiableMap(new LinkedHashMap<>(uncheckedFields));
     keys = keys == null ? List.of() : List.copyOf(keys);
+    boundaryDues = boundaryDues == null
+        ? List.of()
+        : List.copyOf(boundaryDues);
   }
 }

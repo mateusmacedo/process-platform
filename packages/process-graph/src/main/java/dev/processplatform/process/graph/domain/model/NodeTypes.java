@@ -79,7 +79,7 @@ import java.util.Optional;
  */
 public final class NodeTypes {
 
-  public static final int VERSION = 8;
+  public static final int VERSION = 10;
 
   private static final List<EventDefinition.Type> ENDING_DEFINITIONS = List
       .of(EventDefinition.Type.ERROR, EventDefinition.Type.ESCALATION,
@@ -89,6 +89,10 @@ public final class NodeTypes {
           EventDefinition.Type.MESSAGE);
   private static final List<EventDefinition.Type> AWAITED_DEFINITIONS = List
       .of(EventDefinition.Type.SIGNAL, EventDefinition.Type.MESSAGE);
+  private static final List<EventDefinition.Type> BOUNDARY_DEFINITIONS = List
+      .of(EventDefinition.Type.ERROR, EventDefinition.Type.ESCALATION,
+          EventDefinition.Type.SIGNAL, EventDefinition.Type.MESSAGE,
+          EventDefinition.Type.TIMER);
   private static final PortSpec SINGLE_OUTPUT = new PortSpec(
       Ports.SINGLE_OUTPUT, PortMeaning.NEXT, null, null);
   private static final PortSpec EXCEPTION_OUTPUT = new PortSpec(
@@ -147,8 +151,7 @@ public final class NodeTypes {
   private static NodeType task() {
     return activity(NodeKind.TASK, OutputMode.SINGLE,
         fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, MILESTONE, OPTIONAL,
-            FIELDS, OPTIONAL),
-        false);
+            FIELDS, OPTIONAL));
   }
 
   private static NodeType humanTask() {
@@ -184,8 +187,7 @@ public final class NodeTypes {
             ACTIVITY_TYPE, REQUIRED, CONNECTION_ID, REQUIRED, INPUT_MAPPINGS,
             CONDITIONAL, SYSTEM, OPTIONAL, OPERATION, OPTIONAL, INPUTS,
             OPTIONAL, OUTPUTS, OPTIONAL, MILESTONE, OPTIONAL, FIELDS, OPTIONAL,
-            COMPENSATION, OPTIONAL, COMPENSATION_ASSIGNEE, OPTIONAL),
-        true);
+            COMPENSATION, OPTIONAL, COMPENSATION_ASSIGNEE, OPTIONAL));
   }
 
   /**
@@ -201,8 +203,7 @@ public final class NodeTypes {
             CONDITIONAL, INPUT_MAPPINGS, CONDITIONAL, RECIPIENT, OPTIONAL,
             CHANNEL, OPTIONAL, CONTENT, OPTIONAL, MILESTONE, OPTIONAL, FIELDS,
             OPTIONAL, COMPENSATION, OPTIONAL, COMPENSATION_ASSIGNEE,
-            OPTIONAL),
-        false);
+            OPTIONAL));
   }
 
   /**
@@ -212,8 +213,7 @@ public final class NodeTypes {
   private static NodeType receiveTask() {
     return activity(NodeKind.RECEIVE_TASK, OutputMode.SINGLE,
         fields(DESCRIPTION, OPTIONAL, MESSAGE_REF, REQUIRED, OPERATION_REF,
-            OPTIONAL, OUTPUT_KEY, OPTIONAL, MILESTONE, OPTIONAL),
-        false);
+            OPTIONAL, OUTPUT_KEY, OPTIONAL, MILESTONE, OPTIONAL));
   }
 
   private static NodeType waitEvent() {
@@ -306,8 +306,7 @@ public final class NodeTypes {
   private static NodeType forEach() {
     return activity(NodeKind.FOR_EACH, OutputMode.SINGLE,
         fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, SOURCE, REQUIRED,
-            MAX_CONCURRENCY, REQUIRED, FIELDS, OPTIONAL),
-        false);
+            MAX_CONCURRENCY, REQUIRED, FIELDS, OPTIONAL));
   }
 
   private static NodeType exception() {
@@ -316,7 +315,7 @@ public final class NodeTypes {
         fields(EXCEPTION_TRIGGER, OPTIONAL, TIMEOUT, CONDITIONAL,
             INTERRUPTING, OPTIONAL, EVENT_DEFINITIONS, OPTIONAL,
             EVENT_DEFINITION_REFS, OPTIONAL, EVENT_OUTPUTS, OPTIONAL),
-        false, Optional.empty(), ENDING_DEFINITIONS)
+        false, Optional.empty(), BOUNDARY_DEFINITIONS)
         .onMessageFlow(MessageFlowSide.TARGET);
   }
 
@@ -325,8 +324,7 @@ public final class NodeTypes {
         fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, GOAL, OPTIONAL, INPUTS,
             OPTIONAL, OUTPUTS, OPTIONAL, DATA_INPUTS, OPTIONAL, DATA_OUTPUTS,
             OPTIONAL, PROCESS, OPTIONAL, CALLED, OPTIONAL,
-            CANCEL_PROPAGATION, OPTIONAL, MILESTONE, OPTIONAL),
-        true);
+            CANCEL_PROPAGATION, OPTIONAL, MILESTONE, OPTIONAL));
   }
 
   private static NodeType end() {
@@ -346,9 +344,15 @@ public final class NodeTypes {
   }
 
   private static NodeType activity(NodeKind kind, OutputMode output,
-      List<FieldSpec> fields, boolean acceptsExceptions) {
+      List<FieldSpec> fields) {
+    return activityWith(kind, output, activityOutputs(output), fields);
+  }
+
+  /** Toda atividade aceita evento de borda, por ser uma atividade. */
+  private static NodeType activityWith(NodeKind kind, OutputMode output,
+      List<PortSpec> ports, List<FieldSpec> fields) {
     return new NodeType(kind, NodeCategory.ACTIVITIES, InputLimit.ONE, output,
-        activityOutputs(output), fields, acceptsExceptions, Optional.empty())
+        ports, fields, true, Optional.empty())
         .onMessageFlow(MessageFlowSide.BOTH);
   }
 
@@ -360,9 +364,7 @@ public final class NodeTypes {
       List<FieldSpec> fields) {
     List<PortSpec> ports = new ArrayList<>(activityOutputs(output));
     ports.add(DUE_EXPIRED);
-    return new NodeType(kind, NodeCategory.ACTIVITIES, InputLimit.ONE, output,
-        ports, fields, true, Optional.empty())
-        .onMessageFlow(MessageFlowSide.BOTH);
+    return activityWith(kind, output, ports, fields);
   }
 
   private static List<PortSpec> activityOutputs(OutputMode output) {

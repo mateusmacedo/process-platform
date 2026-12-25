@@ -81,9 +81,22 @@ class InterpreterIncidentsTest {
 
     assertEquals(RunRefusal.NO_DEADLINE, RunDriver.started(around(human))
         .refuse(new RunEvent.DeadlineReached("h", null, null)));
-    RunDriver guarded = RunDriver.started(withTimeout(human));
+    RunDriver guarded = BoundaryGraphs
+        .startedWithoutClocks(withTimeout(human));
     guarded.apply(new RunEvent.DeadlineReached("h", null, null));
     assertEquals(List.of("handle"), guarded.refs());
+  }
+
+  @Test
+  void theDeadlineOfTheIncidentDoesNotFireTheClockOfTheBoundary() {
+    RunDriver run = RunDriver.started(withTimeout(
+        node("h", NodeKind.HUMAN_TASK).with(NodeField.DUE_IN, hours(8))
+            .with(NodeField.ON_EXPIRY, "open-incident")));
+
+    assertEquals(RunRefusal.NO_DEADLINE,
+        run.refuse(new RunEvent.DeadlineReached("h", null, null)));
+    run.apply(new RunEvent.DeadlineReached("h", null, "x"));
+    assertEquals(List.of("handle"), run.refs());
   }
 
   @Test

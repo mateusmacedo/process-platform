@@ -223,7 +223,8 @@ final class RunCompiler {
             : List.of(),
         receiving
             ? RunMessageCompiler.catchesOf(exception, graph.declarations())
-            : List.of());
+            : List.of(),
+        BoundaryClock.of(exception, graph.declarations(), level.semantics()));
   }
 
   /**

@@ -522,12 +522,14 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
    * {@code timeout} só existe no gatilho por tempo, quando é válido;
    * {@code catches} são os erros, {@code escalationCatches} as escalações,
    * {@code signalCatches} os sinais e {@code messageCatches} as mensagens que
-   * ela captura, nas semânticas que os lançam.
+   * ela captura, nas semânticas que os lançam; {@code clock} é a definição de
+   * tempo dela, na semântica em que o relógio da borda dispara.
    */
   public record Boundary(String id, String name, String trigger,
       boolean interrupting, Duration timeout, String target,
       List<Catch> catches, List<Catch> escalationCatches,
-      List<Catch> signalCatches, List<Catch> messageCatches)
+      List<Catch> signalCatches, List<Catch> messageCatches,
+      BoundaryClock clock)
       implements
         Way {
 
@@ -541,6 +543,15 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
       escalationCatches = List.copyOf(escalationCatches);
       signalCatches = List.copyOf(signalCatches);
       messageCatches = List.copyOf(messageCatches);
+    }
+
+    /** A exceção sem definição de tempo. */
+    public Boundary(String id, String name, String trigger,
+        boolean interrupting, Duration timeout, String target,
+        List<Catch> catches, List<Catch> escalationCatches,
+        List<Catch> signalCatches, List<Catch> messageCatches) {
+      this(id, name, trigger, interrupting, timeout, target, catches,
+          escalationCatches, signalCatches, messageCatches, null);
     }
 
     /** A exceção que não captura mensagem. */
@@ -576,6 +587,14 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
 
     public boolean byTime() {
       return TIMEOUT_TRIGGER.equals(trigger);
+    }
+
+    /**
+     * A borda que o tempo dispara: a que tem a definição de tempo ou a do
+     * formato antigo, com o tempo limite.
+     */
+    public boolean hasClock() {
+      return clock != null || byTime();
     }
 
     /** Tudo o que a borda captura: erros, escalações, sinais e mensagens. */

@@ -35,6 +35,7 @@ final class RunFlow {
   private final Deque<Pending> pending = new ArrayDeque<>();
   private final List<RunSubscription> subscribed;
   private final List<RunMessageWait> awaited;
+  private final RunClocks clocks;
   private int nextToken;
   private RunStep.Outcome outcome = RunStep.Outcome.DEAD_END;
   private RunState.Milestone milestone;
@@ -53,6 +54,7 @@ final class RunFlow {
     this.milestone = state.milestone();
     this.subscribed = subscriptions();
     this.awaited = messageWaits();
+    this.clocks = RunClocks.of(state);
   }
 
   /** O que está a caminho, na ordem em que o passo o faz. */
@@ -115,6 +117,11 @@ final class RunFlow {
     return List.copyOf(keys);
   }
 
+  /** Os relógios das bordas neste passo. */
+  RunClocks clocks() {
+    return clocks;
+  }
+
   /** Guarda o valor da chave, no lugar do que o mesmo dono tinha dela. */
   void keepKey(RunKeyValue value) {
     keys.removeIf(kept -> kept.isOf(value.owner(), value.key()));
@@ -131,12 +138,15 @@ final class RunFlow {
 
   void dropCollection(String forEachRef) {
     collections.remove(forEachRef);
+    clocks.endCollections(forEachRef::equals);
   }
 
   /** Descarta as coleções de dentro do escopo; sem escopo, todas. */
   void dropCollectionsWithin(String scope) {
-    collections.keySet()
-        .removeIf(ref -> scope == null || RunRefs.isWithin(ref, scope));
+    Predicate<String> dropped = ref -> scope == null
+        || RunRefs.isWithin(ref, scope);
+    collections.keySet().removeIf(dropped);
+    clocks.endCollections(dropped);
   }
 
   /** As passagens já contadas no Laço desde que o contador zerou. */
@@ -296,7 +306,8 @@ final class RunFlow {
   /**
    * O estado depois do passo; sem fichas, a execução termina. As chaves de
    * correlação que vêm dos dados do processo são recalculadas antes de se dizer
-   * o que cada espera exige.
+   * o que cada espera exige. Os relógios das bordas armam aqui, com o que o
+   * passo deixou nos dados.
    */
   RunState close() {
     RunContextKeys.refresh(this);
@@ -305,7 +316,8 @@ final class RunFlow {
     if (!tokens.isEmpty()) {
       return new RunState(RunState.Status.RUNNING, tokens, nextToken,
           List.copyOf(takenExits), data, null, milestone, passes,
-          collections, keys);
+          collections, keys, clocks.settle(this,
+              RunListening.of(plan, tokens, collections)));
     }
     addEffect(new RunEffect.ProcessFinished(outcome));
     return new RunState(RunState.Status.COMPLETED, List.of(), nextToken,

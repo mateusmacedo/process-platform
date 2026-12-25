@@ -175,18 +175,33 @@ class InterpreterChildRunsTest {
   }
 
   @Test
-  void anExceptionOnTheStepThatWaitsForTheChildIsRefused() {
-    Node subprocess = called();
-    Graph withException = graph(
-        List.of(node("s", NodeKind.START), subprocess,
+  void anExceptionOnTheStepThatWaitsForTheChildIsRefusedUpToTheFourth() {
+    RunLevel plan = RunLevel.withChildRuns(withException(),
+        PublishedGraphs.none(), new Semantics(4));
+
+    assertEquals(RunRefusal.NOT_ACTIONABLE, RunDriver
+        .started(plan, expressions()).refuse(RunDriver.raise("sp", "x")));
+  }
+
+  @Test
+  void anExceptionInterruptsTheStepThatWaitsForTheChild() {
+    RunDriver driver = RunDriver.startedWithChildRuns(withException(),
+        expressions());
+
+    driver.apply(RunDriver.raise("sp", "x"));
+
+    assertEquals("x",
+        driver.effect(RunEffect.ExceptionRaised.class).exception());
+    assertEquals(List.of("after"), driver.refs());
+  }
+
+  /** O subprocesso com uma borda sem definição, que leva à "after". */
+  private static Graph withException() {
+    return graph(
+        List.of(node("s", NodeKind.START), called(),
             RunGraphs.exception("x", "sp"), task("after"), end("e")),
         List.of(link("s", "sp"), link("sp", "after"), link("x", "after"),
             link("after", "e")));
-    RunDriver driver = RunDriver.startedWithChildRuns(withException,
-        expressions());
-
-    assertEquals(RunRefusal.NOT_ACTIONABLE,
-        driver.refuse(RunDriver.raise("sp", "x")));
   }
 
   @Test
