@@ -4,7 +4,7 @@ import {
   readEventDefinitions,
   readEventInputs,
   readEventOutputs,
-} from './draft-declarations';
+} from './draft-event-definitions';
 import { readChannel, readDuration, readOutcome } from './draft-legacy';
 import {
   isCancelPropagation,
