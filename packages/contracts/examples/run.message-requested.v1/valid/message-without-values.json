@@ -1,0 +1,19 @@
+{
+  "eventId": "b81e4f60-2c9d-4d57-a3f8-61d0c7e5a924",
+  "type": "run.message-requested.v1",
+  "workspaceId": "4a1f7c2e-9d3b-4e8a-b6c5-1f2e3d4c5b6a",
+  "aggregateId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b",
+  "aggregateVersion": 4,
+  "actor": "p-3c1a7e52",
+  "correlationId": "req-2026-12-24-0001",
+  "causationId": "msg-7d1f0c2e",
+  "origin": "run",
+  "occurredAt": "2026-12-24T12:00:00.250Z",
+  "body": {
+    "runId": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b",
+    "activationId": "token-4",
+    "messageName": "pedido.confirmado",
+    "messageId": "msg-7d1f0c2e",
+    "values": {}
+  }
+}

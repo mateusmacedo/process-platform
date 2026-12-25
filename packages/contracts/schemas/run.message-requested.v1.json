@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:process-platform:contracts:run.message-requested.v1",
+  "title": "run.message-requested.v1",
+  "description": "Comando do run para o run-worker: uma pessoa registrou, pela tela da execução, uma mensagem do processo para a espera de uma ativação. O run-worker a entrega ao motor e grava a recusa, quando a ativação já não a espera, como run.message-rejected.v1.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único desta emissão. O identificador da mensagem é body.messageId.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "run.message-requested.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace da execução.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Execução a que a mensagem é endereçada.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "Revisão da execução depois do registro, para o consumidor conferir a ordem.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "Quem registrou a mensagem: o ID interno da pessoa no access.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido que originou a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: a Idempotency-Key do pedido.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o evento.",
+      "const": "run"
+    },
+    "occurredAt": {
+      "description": "Instante do registro, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "chainDepth": {
+      "description": "Profundidade da cadeia de automações: 0 quando uma pessoa causou o fato, e a profundidade de origem mais 1 quando uma automação causou. Ausente vale 0.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "automationId": {
+      "description": "Automação que causou o fato. Ausente quando uma pessoa causou o fato.",
+      "type": "string",
+      "minLength": 1
+    },
+    "traceparent": {
+      "description": "Contexto W3C do trace que gravou o fato, para o consumidor apontar para ele por link. Ausente quando não há trace amostrado; um valor inválido é ignorado.",
+      "type": "string"
+    },
+    "body": {
+      "description": "A mensagem registrada: a execução, a ativação que a espera, o nome, o identificador e os valores.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runId",
+        "activationId",
+        "messageName",
+        "messageId",
+        "values"
+      ],
+      "properties": {
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Execução a que a mensagem é endereçada (o mesmo valor de aggregateId)."
+        },
+        "activationId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Ativação que espera a mensagem, na própria etapa ou numa borda dela."
+        },
+        "messageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Nome da mensagem que a ativação espera."
+        },
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Identificador da mensagem, a Idempotency-Key do pedido. Com a ativação, impede que a repetição a entregue de novo."
+        },
+        "values": {
+          "type": "object",
+          "description": "Valores da carga, pelo nome: texto, número, verdadeiro ou falso, nulo ou lista; vazio sem carga.",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

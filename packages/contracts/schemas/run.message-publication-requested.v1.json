@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:process-platform:contracts:run.message-publication-requested.v1",
+  "title": "run.message-publication-requested.v1",
+  "description": "Comando do integration para o run: um sistema de fora publicou uma mensagem do processo no workspace, pela integração de entrada (ADR 0048). O run-worker a entrega, pelo nome, à única espera do workspace, uma vez por chave integrationId:senderKey.",
+  "type": "object",
+  "required": [
+    "eventId",
+    "type",
+    "workspaceId",
+    "aggregateId",
+    "aggregateVersion",
+    "actor",
+    "correlationId",
+    "causationId",
+    "origin",
+    "occurredAt",
+    "body"
+  ],
+  "properties": {
+    "eventId": {
+      "description": "Identificador único desta emissão, gerado pelo integration. Não é a chave de idempotência da mensagem: a repetição da mesma mensagem usa outro eventId e a mesma chave no body.",
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "description": "Nome e versão do esquema.",
+      "const": "run.message-publication-requested.v1"
+    },
+    "workspaceId": {
+      "description": "Workspace da integração que recebeu a mensagem. O run-worker só entrega a mensagem a execução deste workspace.",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateId": {
+      "description": "Integração de entrada que recebeu a mensagem (o mesmo valor de body.integrationId).",
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateVersion": {
+      "description": "O comando externo não tem revisão: o integration manda sempre 1.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "description": "integration: a mensagem veio de fora, pela integração de entrada.",
+      "type": "string",
+      "minLength": 1
+    },
+    "correlationId": {
+      "description": "Pedido externo que originou a mensagem, para rastrear a cadeia de mudanças.",
+      "type": "string",
+      "minLength": 1
+    },
+    "causationId": {
+      "description": "Causa direta: o mesmo identificador de pedido externo de correlationId, porque a mensagem nasce do pedido e de nenhum fato anterior do barramento.",
+      "type": "string",
+      "minLength": 1
+    },
+    "origin": {
+      "description": "Serviço que publicou o comando.",
+      "const": "integration"
+    },
+    "occurredAt": {
+      "description": "Instante em que o integration recebeu a mensagem, em UTC (ISO-8601).",
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "traceparent": {
+      "description": "Contexto W3C do trace que gravou o fato, para o consumidor apontar para ele por link. Ausente quando não há trace amostrado; um valor inválido é ignorado.",
+      "type": "string"
+    },
+    "body": {
+      "description": "A mensagem publicada: a integração que a recebeu, o remetente dentro dela, o nome da mensagem e os valores.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "integrationId",
+        "integrationName",
+        "senderKey",
+        "messageName",
+        "values"
+      ],
+      "properties": {
+        "workspaceId": {
+          "description": "Workspace da integração. Tem de ser igual ao workspaceId do envelope.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "integrationId": {
+          "description": "Integração de entrada que recebeu a mensagem. Sem dois-pontos, para a chave integrationId:senderKey não ficar ambígua.",
+          "type": "string",
+          "pattern": "^[!-9;-~]{1,64}$"
+        },
+        "integrationName": {
+          "description": "Nome da integração, para a linha do tempo mostrar quem agiu.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "senderKey": {
+          "description": "Identificador do remetente dentro da integração, do ponto de vista dela. Com integrationId, forma a chave de idempotência da mensagem.",
+          "type": "string",
+          "pattern": "^[!-~]{1,63}$"
+        },
+        "messageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Nome da mensagem, pelo qual ela acha a espera."
+        },
+        "values": {
+          "type": "object",
+          "description": "Valores da carga, pelo nome: texto, número, verdadeiro ou falso, nulo ou lista; vazio sem carga.",
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "array"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "chainDepth": {
+      "description": "Profundidade da cadeia de automações: 0 quando uma pessoa causou o fato, e a profundidade de origem mais 1 quando uma automação causou. Ausente vale 0.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "automationId": {
+      "description": "Automação que causou o fato. Ausente quando uma pessoa causou o fato.",
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}
