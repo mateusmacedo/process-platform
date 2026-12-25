@@ -34,7 +34,7 @@ Os adaptadores são beans de CDI (`META-INF/beans.xml`), e a raiz de composiçã
 - `DynamoRuns.find` lê a execução com leitura forte; `list` lê uma página pelo `gsi1` (as execuções do workspace, com o ciclo de vida no começo da chave de ordenação) ou pelo `gsi2` (as do cartão), com o cursor opaco que só vale para a mesma lista (`RunListing`). A lista é eventual.
 - `DynamoRunTimeline` (a porta `RunTimeline`) lê a linha do tempo da partição da execução, do registro mais recente ao mais antigo, com leitura forte e cursor opaco.
 - `DynamoSignalSubscribers` e `DynamoMessageWaits` leem, até a última página, quem escuta um sinal e quem espera uma mensagem.
-- `DynamoMessageDestinations` guarda a espera escolhida para cada mensagem entregue pelo nome: só a primeira gravação vale, a espera que recusa a mensagem libera a escolha, e o item vence pelo TTL em 30 dias.
+- `DynamoMessageDestinations` guarda as esperas escolhidas para cada mensagem entregue pelo nome, as que faltam (`pendingWaits`) e as que já a receberam (`receivedWaits`): só a primeira escolha vale, a mensagem que volta da fila vai só a quem falta, a escolha que todas recusaram é desfeita, e o item vence pelo TTL em 30 dias. O item é regravado inteiro, com a condição de não ter mudado desde a leitura, e as esperas de uma mensagem cabem juntas no teto de 400 KB dele.
 - `DynamoRetainedMessages` guarda a mensagem que ninguém esperou, um item por mensagem. A lista das vencidas sai do `gsi4`, na partição global `MESSAGES#RETAINED`, até 200 por leitura; quem apaga cada uma é quem a registra, e o TTL só age 7 dias depois do vencimento.
 
 ## Comandos
