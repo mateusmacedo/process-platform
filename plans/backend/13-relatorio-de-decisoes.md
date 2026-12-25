@@ -2929,3 +2929,11 @@ Origem: arquivo final e resumo do agente `conferencia-18-lote-4`, terminado às 
 - **Vagas de agente** (pedido da jarvis às 15:25): **opções**: (a) a divisão de antes, duas desta sessão e uma dela; (b) duas dela e uma desta sessão. **Escolhida**: (b). **Por quê**: o pacote do #243 está escrito, e desta sessão só o desenho da parte 20 precisa de agente antes do merge; a jarvis tem três frentes paradas. Se a esteira pedir correção por agente, a vaga é pedida por mensagem.
 - **O que rodar antes do envio**: **opções**: (a) repetir tudo, inclusive a compilação Java; (b) rodar o que vale para a branch inteira e não repetir o que não mudou. **Escolhida**: (b). **Por quê**: desde `63627aa6`, onde o Java e o Go foram compilados e testados, só mudaram o painel, o e2e e os documentos (`git diff --name-only 63627aa6..HEAD`). Rodaram e passaram: `pnpm format:check`, `pnpm nx sync:check`, `pnpm nx affected -t lint` e `-t typecheck` contra `origin/main`, `gofmt -l`, `bash tools/lint-actions.sh` e as três checagens de texto.
 - **Fonte**: `git status`, `git rev-parse`, `gh pr view 243`, `gh issue view` das seis issues; a saída das conferências; mensagem da jarvis das 15:25.
+
+#### Friday (25/12 15:32): quem liga as lacunas Java da jarvis nos serviços desta sessão
+
+- **Questão**: as lacunas 12, 13 e 20 da jarvis pedem quatro ligações em `board`, `task`, `access` e `process` (um `RefusalCounter` por serviço, com o bloco EMF no `access` e no `process`; `CodedReply` em `GuardedColumnResponse` e `InvalidGraphResponse`; `quarkus.<serviço>.telemetry.enabled`; e a expectativa do `WriteDisputeLinesTest`). Dependem de um commit dela que ainda não está na `main`.
+- **Opções**: (a) esperar o commit dela e pôr no #243: atrasa o PR e pede outra rodada da esteira; (b) um pacote desta sessão depois da junção: ocupa um PR com pouca coisa; (c) a jarvis liga os quatro no PR dela, depois de refazer a base sobre a `main` com o #243.
+- **Escolhida**: (c), proposta por ela. **Por quê**: não atrasa nenhum dos dois PRs e não gasta esteira a mais. Até lá esta sessão não mexe nesses arquivos.
+- **Desenho da parte 20**: o agente `desenho-20` abriu às 15:31, com o pedido já gravado, na vaga combinada; só lê o código e grava na pasta de trabalho.
+- **Fonte**: mensagem da jarvis das 15:33; `13-levantamento/retornos/retorno-lacunas-java.md`, na branch dela.
