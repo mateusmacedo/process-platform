@@ -34,11 +34,43 @@ public final class MessageTasks {
   }
 
   /**
+   * A tarefa de envio que leva a mensagem a uma operação de serviço, pela
+   * atividade do bloco, em vez de a plataforma a publicar.
+   */
+  public static boolean callsOperation(Node node) {
+    return node.kind() == NodeKind.SEND_MESSAGE
+        && OperationRefs.chosenBy(node).map(OperationRefs::originOf)
+            .filter(origin -> origin != OperationRefs.Origin.PLATFORM)
+            .isPresent();
+  }
+
+  /** A tarefa de envio cuja mensagem a própria plataforma publica. */
+  public static boolean sentByPlatform(Node node) {
+    return sendsMessage(node) && !callsOperation(node);
+  }
+
+  /**
+   * A mensagem que a tarefa de envio leva: a que ela refere ou, sem uma, a de
+   * entrada da operação declarada que ela chama.
+   */
+  public static Optional<MessageDeclaration> sentBy(Node node,
+      Declarations declarations) {
+    if (sendsMessage(node)) {
+      return messageOf(node, declarations);
+    }
+    return callsOperation(node)
+        ? OperationRefs.chosenBy(node).flatMap(declarations::operation)
+            .map(OperationDeclaration::inMessageRef)
+            .flatMap(declarations::message)
+        : Optional.empty();
+  }
+
+  /**
    * O envio que a própria plataforma publica na semântica dada, sem atividade
    * do catálogo nem pessoa.
    */
   public static boolean publishes(Node node, Semantics semantics) {
-    return semantics.runsMessageEvents() && sendsMessage(node);
+    return semantics.runsMessageEvents() && sentByPlatform(node);
   }
 
   /**

@@ -115,6 +115,13 @@ class ActivityTypeTest {
   }
 
   @Test
+  void keepsTheFailureCodesWhenTheCatalogSaysThem() {
+    assertEquals(List.of("order_not_found"),
+        OperationGraphs.ORDER_LOOKUP.failureCodes());
+    assertEquals(List.of(), HTTP_REQUEST.failureCodes());
+  }
+
+  @Test
   void theCatalogFindsEachVersionByItsReference() {
     ActivityTypes catalog = TestActivities.catalog();
 

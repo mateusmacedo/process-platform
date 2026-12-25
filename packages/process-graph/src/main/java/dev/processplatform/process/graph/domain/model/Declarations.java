@@ -5,17 +5,26 @@ import java.util.Optional;
 
 /**
  * As definições do processo, o que o {@code Definitions} do BPMN contém além
- * do fluxo: estruturas de dados, erros, escalações, sinais e definições de
- * evento reutilizáveis.
- * Ficam no documento do processo, na versão publicada, só no nível de cima.
+ * do fluxo: estruturas de dados, erros, escalações, sinais, mensagens,
+ * propriedades, chaves e assinaturas de correlação, interfaces de serviço,
+ * colaboração e definições de evento reutilizáveis. Ficam no documento do
+ * processo, na versão publicada, só no nível de cima.
  *
  * <p>
- * NOTE: a colaboração sem conteúdo conta como nenhuma: o processo que não diz
- * com quem conversa continua sem o membro.
+ * NOTE: {@code supportedInterfaceRefs} diz que interfaces o próprio processo
+ * oferece a quem o chama; é só declaração, e não muda a execução. A
+ * colaboração sem conteúdo conta como nenhuma: o processo que não diz com quem
+ * conversa continua sem o membro.
  */
 public record Declarations(List<ItemDeclaration> itemDefinitions,
     List<ErrorDeclaration> errors, List<EventDefinition> eventDefinitions,
     List<EscalationDeclaration> escalations, List<SignalDeclaration> signals,
+    List<MessageDeclaration> messages,
+    List<CorrelationProperty> correlationProperties,
+    List<CorrelationKey> correlationKeys,
+    List<CorrelationSubscription> correlationSubscriptions,
+    List<InterfaceDeclaration> interfaces,
+    List<String> supportedInterfaceRefs,
     Optional<Collaboration> collaboration) {
 
   /**
@@ -33,16 +42,71 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
     eventDefinitions = List.copyOf(eventDefinitions);
     escalations = List.copyOf(escalations);
     signals = List.copyOf(signals);
+    messages = List.copyOf(messages);
+    correlationProperties = List.copyOf(correlationProperties);
+    correlationKeys = List.copyOf(correlationKeys);
+    correlationSubscriptions = List.copyOf(correlationSubscriptions);
+    interfaces = List.copyOf(interfaces);
+    supportedInterfaceRefs = List.copyOf(supportedInterfaceRefs);
     collaboration = collaboration.filter(Collaboration::hasContent);
   }
 
   /** As definições de um processo sem colaboração. */
   public Declarations(List<ItemDeclaration> itemDefinitions,
       List<ErrorDeclaration> errors, List<EventDefinition> eventDefinitions,
+      List<EscalationDeclaration> escalations, List<SignalDeclaration> signals,
+      List<MessageDeclaration> messages,
+      List<CorrelationProperty> correlationProperties,
+      List<CorrelationKey> correlationKeys,
+      List<CorrelationSubscription> correlationSubscriptions,
+      List<InterfaceDeclaration> interfaces,
+      List<String> supportedInterfaceRefs) {
+    this(itemDefinitions, errors, eventDefinitions, escalations, signals,
+        messages, correlationProperties, correlationKeys,
+        correlationSubscriptions, interfaces, supportedInterfaceRefs,
+        Optional.empty());
+  }
+
+  /** As definições de um processo sem interface de serviço. */
+  public Declarations(List<ItemDeclaration> itemDefinitions,
+      List<ErrorDeclaration> errors, List<EventDefinition> eventDefinitions,
+      List<EscalationDeclaration> escalations, List<SignalDeclaration> signals,
+      List<MessageDeclaration> messages,
+      List<CorrelationProperty> correlationProperties,
+      List<CorrelationKey> correlationKeys,
+      List<CorrelationSubscription> correlationSubscriptions) {
+    this(itemDefinitions, errors, eventDefinitions, escalations, signals,
+        messages, correlationProperties, correlationKeys,
+        correlationSubscriptions, List.of(), List.of());
+  }
+
+  /** As definições de um processo sem assinatura de correlação. */
+  public Declarations(List<ItemDeclaration> itemDefinitions,
+      List<ErrorDeclaration> errors, List<EventDefinition> eventDefinitions,
+      List<EscalationDeclaration> escalations, List<SignalDeclaration> signals,
+      List<MessageDeclaration> messages,
+      List<CorrelationProperty> correlationProperties,
+      List<CorrelationKey> correlationKeys) {
+    this(itemDefinitions, errors, eventDefinitions, escalations, signals,
+        messages, correlationProperties, correlationKeys, List.of());
+  }
+
+  /** As definições de um processo sem correlação por chave. */
+  public Declarations(List<ItemDeclaration> itemDefinitions,
+      List<ErrorDeclaration> errors, List<EventDefinition> eventDefinitions,
+      List<EscalationDeclaration> escalations, List<SignalDeclaration> signals,
+      List<MessageDeclaration> messages) {
+    this(itemDefinitions, errors, eventDefinitions, escalations, signals,
+        messages, List.of(), List.of());
+  }
+
+  /** As definições de um processo sem mensagens. */
+  public Declarations(List<ItemDeclaration> itemDefinitions,
+      List<ErrorDeclaration> errors, List<EventDefinition> eventDefinitions,
       List<EscalationDeclaration> escalations,
       List<SignalDeclaration> signals) {
     this(itemDefinitions, errors, eventDefinitions, escalations, signals,
-        Optional.empty());
+        List.of());
   }
 
   /** As definições de um processo sem sinais. */
@@ -65,7 +129,10 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
   public boolean isEmpty() {
     return itemDefinitions.isEmpty() && errors.isEmpty()
         && eventDefinitions.isEmpty() && escalations.isEmpty()
-        && signals.isEmpty() && collaboration.isEmpty();
+        && signals.isEmpty() && messages.isEmpty()
+        && correlationProperties.isEmpty() && correlationKeys.isEmpty()
+        && correlationSubscriptions.isEmpty() && interfaces.isEmpty()
+        && supportedInterfaceRefs.isEmpty() && collaboration.isEmpty();
   }
 
   public Optional<ItemDeclaration> item(String id) {
@@ -84,6 +151,29 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
     return find(signals, id);
   }
 
+  public Optional<MessageDeclaration> message(String id) {
+    return find(messages, id);
+  }
+
+  public Optional<CorrelationProperty> correlationProperty(String id) {
+    return find(correlationProperties, id);
+  }
+
+  public Optional<CorrelationKey> correlationKey(String id) {
+    return find(correlationKeys, id);
+  }
+
+  public Optional<InterfaceDeclaration> declaredInterface(String id) {
+    return find(interfaces, id);
+  }
+
+  /** A operação com o id, em qualquer interface declarada. */
+  public Optional<OperationDeclaration> operation(String id) {
+    return interfaces.stream()
+        .flatMap(declared -> declared.operations().stream())
+        .filter(operation -> operation.id().equals(id)).findFirst();
+  }
+
   public Optional<EventDefinition> eventDefinition(String id) {
     return find(eventDefinitions, id);
   }
@@ -95,6 +185,7 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
         Optional.ofNullable(error.errorRef()).flatMap(this::error);
       case EventDefinition.EscalationDefinition escalation -> Optional.empty();
       case EventDefinition.SignalDefinition signal -> Optional.empty();
+      case EventDefinition.MessageDefinition message -> Optional.empty();
     };
   }
 
@@ -106,6 +197,7 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
       case EventDefinition.EscalationDefinition escalation -> Optional
           .ofNullable(escalation.escalationRef()).flatMap(this::escalation);
       case EventDefinition.SignalDefinition signal -> Optional.empty();
+      case EventDefinition.MessageDefinition message -> Optional.empty();
     };
   }
 
@@ -116,12 +208,25 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
       case EventDefinition.EscalationDefinition escalation -> Optional.empty();
       case EventDefinition.SignalDefinition signal ->
         Optional.ofNullable(signal.signalRef()).flatMap(this::signal);
+      case EventDefinition.MessageDefinition message -> Optional.empty();
     };
   }
 
+  /** A mensagem que a definição refere, vazio sem referência declarada. */
+  public Optional<MessageDeclaration> messageOf(EventDefinition definition) {
+    return definition instanceof EventDefinition.MessageDefinition message
+        ? Optional.ofNullable(message.messageRef()).flatMap(this::message)
+        : Optional.empty();
+  }
+
+  /** A estrutura da carga da mensagem, vazia sem {@code itemRef} declarado. */
+  public Optional<ItemDeclaration> structureOf(MessageDeclaration message) {
+    return Optional.ofNullable(message.itemRef()).flatMap(this::item);
+  }
+
   /**
-   * A estrutura da carga que a definição leva, vazia sem erro, escalação ou
-   * sinal declarados ou sem {@code structureRef}.
+   * A estrutura da carga que a definição leva, vazia sem erro, escalação, sinal
+   * ou mensagem declarados ou sem a referência deles à estrutura.
    */
   public Optional<ItemDeclaration> structureOf(EventDefinition definition) {
     Optional<String> ref = switch (definition) {
@@ -131,6 +236,8 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
         escalationOf(definition).map(EscalationDeclaration::structureRef);
       case EventDefinition.SignalDefinition signal ->
         signalOf(definition).map(SignalDeclaration::structureRef);
+      case EventDefinition.MessageDefinition message ->
+        messageOf(definition).map(MessageDeclaration::itemRef);
     };
     return ref.flatMap(this::item);
   }
@@ -138,7 +245,9 @@ public record Declarations(List<ItemDeclaration> itemDefinitions,
   /** As mesmas definições, com a colaboração dada. */
   public Declarations withCollaboration(Collaboration newCollaboration) {
     return new Declarations(itemDefinitions, errors, eventDefinitions,
-        escalations, signals, Optional.of(newCollaboration));
+        escalations, signals, messages, correlationProperties, correlationKeys,
+        correlationSubscriptions, interfaces, supportedInterfaceRefs,
+        Optional.of(newCollaboration));
   }
 
   private static <T extends BaseElement> Optional<T> find(List<T> elements,

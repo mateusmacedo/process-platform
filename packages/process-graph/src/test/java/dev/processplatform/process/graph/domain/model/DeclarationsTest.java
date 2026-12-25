@@ -106,6 +106,49 @@ class DeclarationsTest {
   }
 
   @Test
+  void findsTheMessageOfADefinitionAndItsStructure() {
+    Declarations declarations = MessageGraphs.declarations();
+    EventDefinition order = EventDefinition.MessageDefinition.of("d",
+        "pedido");
+    EventDefinition none = EventDefinition.MessageDefinition.of("d", null);
+    EventDefinition signal = EventDefinition.SignalDefinition.of("d", "x");
+
+    assertEquals(MessageGraphs.ORDER,
+        declarations.messageOf(order).orElseThrow().name());
+    assertEquals("item-pedido",
+        declarations.structureOf(order).orElseThrow().id());
+    assertEquals(Optional.empty(), declarations.messageOf(none));
+    assertEquals(Optional.empty(), declarations.structureOf(none));
+    assertEquals(Optional.empty(), declarations.messageOf(signal));
+    assertEquals(Optional.empty(), declarations.errorOf(order));
+    assertEquals(Optional.empty(), declarations.escalationOf(order));
+    assertEquals(Optional.empty(), declarations.signalOf(order));
+    assertEquals(Optional.of(EventDefinition.Type.MESSAGE),
+        EventDefinition.Type.fromValue("message"));
+    assertFalse(declarations.isEmpty());
+  }
+
+  @Test
+  void findsTheInterfacesAndTheirOperations() {
+    Declarations declarations = OperationGraphs.declarations();
+    Declarations none = Declarations.empty();
+    Declarations onlySupported = new Declarations(none.itemDefinitions(),
+        none.errors(), none.eventDefinitions(), none.escalations(),
+        none.signals(), none.messages(), none.correlationProperties(),
+        none.correlationKeys(), none.correlationSubscriptions(), List.of(),
+        List.of("if-pedidos"));
+
+    assertEquals("Pedidos",
+        declarations.declaredInterface(OperationGraphs.ORDERS).orElseThrow()
+            .name());
+    assertEquals("cancelado", declarations.operation(OperationGraphs.NOTIFY)
+        .orElseThrow().inMessageRef());
+    assertEquals(Optional.empty(), declarations.operation("nada"));
+    assertEquals(Optional.empty(), declarations.declaredInterface("nada"));
+    assertFalse(onlySupported.isEmpty());
+  }
+
+  @Test
   void aProcessThatOnlyDeclaresParticipantsIsNotEmpty() {
     Collaboration participants = Collaboration.of("col",
         List.of(Participant.of("p", "Loja", new ParticipantProcess.Self())),
@@ -199,5 +242,80 @@ class DeclarationsTest {
 
     assertEquals(List.of(), step.boundaries().get(0).catches());
     assertFalse(step.boundaries().get(0).thrownOnly());
+  }
+
+  @Test
+  void findsTheCorrelationPropertyAndItsExpressionForAMessage() {
+    Declarations declarations = CorrelationGraphs.declarations();
+    CorrelationProperty number = declarations
+        .correlationProperty("prop-numero").orElseThrow();
+    Declarations onlyProperties = new Declarations(List.of(), List.of(),
+        List.of(), List.of(), List.of(), List.of(), List.of(number),
+        List.of());
+    Declarations onlyKeys = new Declarations(List.of(), List.of(), List.of(),
+        List.of(), List.of(), List.of(), List.of(),
+        List.of(CorrelationGraphs.key("k", null)));
+
+    assertEquals("mensagem.codigo",
+        number.expressionFor("pago").orElseThrow().messagePath());
+    assertEquals(Optional.empty(), number.expressionFor("cancelado"));
+    assertEquals(Optional.empty(), declarations.correlationProperty("nada"));
+    assertFalse(onlyProperties.isEmpty());
+    assertFalse(onlyKeys.isEmpty());
+  }
+
+  @Test
+  void aCorrelationElementWithoutANameShowsItsId() {
+    assertEquals("Pedido",
+        CorrelationGraphs.key("k", " Pedido ").displayName());
+    assertEquals("k", CorrelationGraphs.key("k", null).displayName());
+    assertEquals("p",
+        CorrelationGraphs.property("p", " ", null).displayName());
+    assertEquals("Número",
+        CorrelationGraphs.property("p", "Número", null).displayName());
+  }
+
+  @Test
+  void anExpressionIsInCelUnlessItSaysOtherwise() {
+    RetrievalExpression byShortName = new RetrievalExpression("x", "pedido",
+        "mensagem.numero", "cel", List.of(), Map.of());
+    RetrievalExpression another = new RetrievalExpression("x", "pedido",
+        "/numero", "http://www.w3.org/1999/XPath", List.of(), Map.of());
+
+    assertTrue(RetrievalExpression.of("pedido", "x").isCel());
+    assertTrue(byShortName.isCel());
+    assertEquals(RetrievalExpression.CEL, byShortName.language());
+    assertFalse(another.isCel());
+  }
+
+  @Test
+  void findsTheBindingOfAPropertyInTheSubscriptionOfAKey() {
+    Declarations declarations = SubscriptionGraphs.declarations();
+    CorrelationSubscription subscription = declarations
+        .correlationSubscriptions().getFirst();
+    Declarations onlySubscriptions = SubscriptionGraphs
+        .subscribing(Declarations.empty(), subscription);
+
+    assertEquals("Pedido",
+        declarations.correlationKey(subscription.correlationKeyRef())
+            .orElseThrow().name());
+    assertEquals(Optional.empty(), declarations.correlationKey("nada"));
+    assertEquals(SubscriptionGraphs.NUMBER_PATH, subscription
+        .bindingFor("prop-numero").orElseThrow().dataPath());
+    assertEquals(Optional.empty(), subscription.bindingFor("prop-loja"));
+    assertFalse(onlySubscriptions.isEmpty());
+  }
+
+  @Test
+  void aBindingIsInCelUnlessItSaysOtherwise() {
+    CorrelationPropertyBinding byShortName = new CorrelationPropertyBinding(
+        "v", "p", "etapas.t.numero", "cel", List.of(), Map.of());
+    CorrelationPropertyBinding another = new CorrelationPropertyBinding("v",
+        "p", "/numero", "http://www.w3.org/1999/XPath", List.of(), Map.of());
+
+    assertTrue(CorrelationPropertyBinding.of("p", "x").isCel());
+    assertTrue(byShortName.isCel());
+    assertEquals(RetrievalExpression.CEL, byShortName.language());
+    assertFalse(another.isCel());
   }
 }

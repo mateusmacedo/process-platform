@@ -33,10 +33,13 @@ final class RunMessageCompiler {
 
   private static List<RunStep.SentMessage> sentByTask(Node node,
       Declarations declarations) {
-    return ofTask(node, declarations)
+    return MessageTasks.sentBy(node, declarations)
+        .flatMap(message -> usable(message, declarations))
         .map(message -> List.of(new RunStep.SentMessage(message.name(),
-            message.payload(), RunCompiler.payloadMappings(
-                node.data().inputMappings(), message.payload()))))
+            message.payload(),
+            RunCompiler.payloadMappings(node.data().inputMappings(),
+                message.payload()),
+            MessageTasks.sentByPlatform(node))))
         .orElse(List.of());
   }
 

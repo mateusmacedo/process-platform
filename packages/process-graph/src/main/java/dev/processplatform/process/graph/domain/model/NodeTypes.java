@@ -35,12 +35,15 @@ import static dev.processplatform.process.graph.domain.model.NodeField.INTERRUPT
 import static dev.processplatform.process.graph.domain.model.NodeField.KEY;
 import static dev.processplatform.process.graph.domain.model.NodeField.MAX_CONCURRENCY;
 import static dev.processplatform.process.graph.domain.model.NodeField.MAX_PASSES;
+import static dev.processplatform.process.graph.domain.model.NodeField.MESSAGE_REF;
 import static dev.processplatform.process.graph.domain.model.NodeField.MILESTONE;
 import static dev.processplatform.process.graph.domain.model.NodeField.ON_EXPIRY;
 import static dev.processplatform.process.graph.domain.model.NodeField.OPERATION;
+import static dev.processplatform.process.graph.domain.model.NodeField.OPERATION_REF;
 import static dev.processplatform.process.graph.domain.model.NodeField.OUTCOME;
 import static dev.processplatform.process.graph.domain.model.NodeField.OUTCOME_LABEL;
 import static dev.processplatform.process.graph.domain.model.NodeField.OUTPUTS;
+import static dev.processplatform.process.graph.domain.model.NodeField.OUTPUT_KEY;
 import static dev.processplatform.process.graph.domain.model.NodeField.PAIR_ID;
 import static dev.processplatform.process.graph.domain.model.NodeField.PROCESS;
 import static dev.processplatform.process.graph.domain.model.NodeField.RECIPIENT;
@@ -65,7 +68,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * O catálogo dos 21 tipos de nó, que o {@code GET /node-types} serve: portas,
+ * O catálogo dos 22 tipos de nó, que o {@code GET /node-types} serve: portas,
  * limite de entrada, modo de saída e campos de configuração de cada tipo, fiel
  * ao editor do painel ({@code blocks.ts}, {@code ports.ts} e
  * {@code conversion.ts}).
@@ -76,15 +79,16 @@ import java.util.Optional;
  */
 public final class NodeTypes {
 
-  public static final int VERSION = 7;
+  public static final int VERSION = 8;
 
   private static final List<EventDefinition.Type> ENDING_DEFINITIONS = List
       .of(EventDefinition.Type.ERROR, EventDefinition.Type.ESCALATION,
-          EventDefinition.Type.SIGNAL);
+          EventDefinition.Type.SIGNAL, EventDefinition.Type.MESSAGE);
   private static final List<EventDefinition.Type> THROWN_DEFINITIONS = List
-      .of(EventDefinition.Type.ESCALATION, EventDefinition.Type.SIGNAL);
+      .of(EventDefinition.Type.ESCALATION, EventDefinition.Type.SIGNAL,
+          EventDefinition.Type.MESSAGE);
   private static final List<EventDefinition.Type> AWAITED_DEFINITIONS = List
-      .of(EventDefinition.Type.SIGNAL);
+      .of(EventDefinition.Type.SIGNAL, EventDefinition.Type.MESSAGE);
   private static final PortSpec SINGLE_OUTPUT = new PortSpec(
       Ports.SINGLE_OUTPUT, PortMeaning.NEXT, null, null);
   private static final PortSpec EXCEPTION_OUTPUT = new PortSpec(
@@ -106,8 +110,8 @@ public final class NodeTypes {
 
   private static final List<NodeType> LIBRARY = List.of(start(), waitEvent(),
       throwEvent(), timer(), exception(), end(), task(), humanTask(),
-      approval(), automatedTask(), sendMessage(), subprocess(), decision(),
-      merge(), inclusiveSplit(), inclusiveJoin(), parallelSplit(),
+      approval(), automatedTask(), sendMessage(), receiveTask(), subprocess(),
+      decision(), merge(), inclusiveSplit(), inclusiveJoin(), parallelSplit(),
       parallelJoin(), loop(), forEach(), annotation());
 
   private static final Map<NodeKind, NodeType> BY_KIND = byKind();
@@ -176,21 +180,39 @@ public final class NodeTypes {
    */
   private static NodeType automatedTask() {
     return activity(NodeKind.AUTOMATED_TASK, OutputMode.SINGLE,
-        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, ACTIVITY_TYPE, REQUIRED,
-            CONNECTION_ID, REQUIRED, INPUT_MAPPINGS, CONDITIONAL, SYSTEM,
-            OPTIONAL, OPERATION, OPTIONAL, INPUTS, OPTIONAL, OUTPUTS,
-            OPTIONAL, MILESTONE, OPTIONAL, FIELDS, OPTIONAL, COMPENSATION,
-            OPTIONAL, COMPENSATION_ASSIGNEE, OPTIONAL),
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, OPERATION_REF, OPTIONAL,
+            ACTIVITY_TYPE, REQUIRED, CONNECTION_ID, REQUIRED, INPUT_MAPPINGS,
+            CONDITIONAL, SYSTEM, OPTIONAL, OPERATION, OPTIONAL, INPUTS,
+            OPTIONAL, OUTPUTS, OPTIONAL, MILESTONE, OPTIONAL, FIELDS, OPTIONAL,
+            COMPENSATION, OPTIONAL, COMPENSATION_ASSIGNEE, OPTIONAL),
         true);
   }
 
+  /**
+   * O envio tem dois modos, e por isso a mensagem, a atividade e a conexão são
+   * condicionais: com a mensagem declarada, a plataforma a publica; sem ela, ou
+   * com uma operação de serviço escolhida, o bloco executa a atividade do
+   * catálogo pela conexão.
+   */
   private static NodeType sendMessage() {
     return activity(NodeKind.SEND_MESSAGE, OutputMode.SINGLE,
-        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, ACTIVITY_TYPE, REQUIRED,
-            CONNECTION_ID, REQUIRED, INPUT_MAPPINGS, CONDITIONAL, RECIPIENT,
-            OPTIONAL, CHANNEL, OPTIONAL, CONTENT, OPTIONAL, MILESTONE,
-            OPTIONAL, FIELDS, OPTIONAL, COMPENSATION, OPTIONAL,
-            COMPENSATION_ASSIGNEE, OPTIONAL),
+        fields(DESCRIPTION, OPTIONAL, KEY, OPTIONAL, MESSAGE_REF, CONDITIONAL,
+            OPERATION_REF, OPTIONAL, ACTIVITY_TYPE, CONDITIONAL, CONNECTION_ID,
+            CONDITIONAL, INPUT_MAPPINGS, CONDITIONAL, RECIPIENT, OPTIONAL,
+            CHANNEL, OPTIONAL, CONTENT, OPTIONAL, MILESTONE, OPTIONAL, FIELDS,
+            OPTIONAL, COMPENSATION, OPTIONAL, COMPENSATION_ASSIGNEE,
+            OPTIONAL),
+        false);
+  }
+
+  /**
+   * A tarefa de recebimento: espera a mensagem e segue pela saída. Sem a chave
+   * dos dados recebidos, a carga não sai da tarefa.
+   */
+  private static NodeType receiveTask() {
+    return activity(NodeKind.RECEIVE_TASK, OutputMode.SINGLE,
+        fields(DESCRIPTION, OPTIONAL, MESSAGE_REF, REQUIRED, OPERATION_REF,
+            OPTIONAL, OUTPUT_KEY, OPTIONAL, MILESTONE, OPTIONAL),
         false);
   }
 

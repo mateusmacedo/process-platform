@@ -83,6 +83,22 @@ class ActivityRulesTest {
   }
 
   @Test
+  void aSendTaskWithADeclaredOperationTakesAnyActivityThatCallsTheService() {
+    Node calling = block("m", NodeKind.SEND_MESSAGE, HTTP_REQUEST, "c-erp",
+        "method", "\"POST\"", "path", "\"/pedidos\"")
+        .with(NodeField.OPERATION_REF, OperationGraphs.LOOKUP);
+    Node embedded = calling.with(NodeField.OPERATION_REF, "http.request.v1");
+    Node missing = node("m", NodeKind.SEND_MESSAGE)
+        .with(NodeField.OPERATION_REF, OperationGraphs.LOOKUP);
+
+    assertEquals(List.of(), problemsOf(calling));
+    assertEquals(List.of(Code.ACTIVITY_NOT_MESSAGE),
+        codesOf(problemsOf(embedded)));
+    assertEquals("m: escolha a atividade que chama a operação do serviço.",
+        problemsOf(missing).get(0).message());
+  }
+
+  @Test
   void theMessageBlockOnlyTakesAMessageActivity() {
     Node message = block("m", NodeKind.SEND_MESSAGE, HTTP_REQUEST, "c-erp",
         "method", "\"GET\"", "path", "\"/\"");
