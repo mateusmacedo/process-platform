@@ -78,15 +78,16 @@ public final class DecideTask {
       CommandContext context = command.request()
           .by(Actor.of(granted.person()));
       Map<String, FieldVerdict> known = new LinkedHashMap<>();
-      return TaskWrites.retrying(() -> TaskLookup
-          .require(tasks, target.workspace(), target.task())
-          .flatMap(task -> callers.actingOn(granted, task)
-              .flatMap(caller -> files.sentTo(task)
-                  .flatMap(sent -> checking(command, task, caller, sent,
-                      granted.person(), known).flatMap(
-                          verdicts -> decide(
-                              command, task, caller, context, sent,
-                              verdicts))))));
+      return TaskWrites.retrying(tasks, target.subject(context),
+          () -> TaskLookup
+              .require(tasks, target.workspace(), target.task())
+              .flatMap(task -> callers.actingOn(granted, task)
+                  .flatMap(caller -> files.sentTo(task)
+                      .flatMap(sent -> checking(command, task, caller, sent,
+                          granted.person(), known).flatMap(
+                              verdicts -> decide(
+                                  command, task, caller, context, sent,
+                                  verdicts))))));
     });
   }
 

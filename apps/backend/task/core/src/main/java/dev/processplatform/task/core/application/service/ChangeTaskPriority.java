@@ -49,12 +49,13 @@ public final class ChangeTaskPriority {
       granted.require(REQUIRED);
       CommandContext context = command.request()
           .by(Actor.of(granted.person()));
-      return TaskWrites.retrying(() -> TaskLookup
-          .require(tasks, target.workspace(), target.task())
-          .flatMap(task -> TaskWrites.save(tasks, target.workspace(),
-              task.prioritize(command.priority(),
-                  authorship(target, context)),
-              context)));
+      return TaskWrites.retrying(tasks, target.subject(context),
+          () -> TaskLookup
+              .require(tasks, target.workspace(), target.task())
+              .flatMap(task -> TaskWrites.save(tasks, target.workspace(),
+                  task.prioritize(command.priority(),
+                      authorship(target, context)),
+                  context)));
     });
   }
 

@@ -52,12 +52,13 @@ public final class ClaimTask {
       granted.require(REQUIRED);
       CommandContext context = command.request()
           .by(Actor.of(granted.person()));
-      return TaskWrites.retrying(() -> TaskLookup
-          .require(tasks, target.workspace(), target.task())
-          .flatMap(task -> callers.actingOn(granted, task)
-              .flatMap(caller -> TaskWrites.save(tasks, target.workspace(),
-                  task.claim(caller, authorship(target, context)),
-                  context))));
+      return TaskWrites.retrying(tasks, target.subject(context),
+          () -> TaskLookup
+              .require(tasks, target.workspace(), target.task())
+              .flatMap(task -> callers.actingOn(granted, task)
+                  .flatMap(caller -> TaskWrites.save(tasks, target.workspace(),
+                      task.claim(caller, authorship(target, context)),
+                      context))));
     });
   }
 

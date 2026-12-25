@@ -10,6 +10,7 @@ import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.RunStatus;
 import dev.processplatform.task.core.domain.model.TaskDispatch;
 import dev.processplatform.task.core.domain.model.TaskId;
+import dev.processplatform.task.core.domain.model.WriteSubject;
 import dev.processplatform.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
 
@@ -47,8 +48,11 @@ public final class OpenTask {
     Objects.requireNonNull(command, "command");
     TaskDispatch dispatch = command.dispatch();
     return TaskWrites
-        .retrying(() -> tasks.find(dispatch.workspace(), dispatch.task())
-            .flatMap(found -> foundOrOpened(found, command)));
+        .retrying(tasks,
+            WriteSubject.ofTask(dispatch.workspace(), dispatch.task(),
+                command.context()),
+            () -> tasks.find(dispatch.workspace(), dispatch.task())
+                .flatMap(found -> foundOrOpened(found, command)));
   }
 
   private Uni<HumanTask> foundOrOpened(HumanTask found, Command command) {

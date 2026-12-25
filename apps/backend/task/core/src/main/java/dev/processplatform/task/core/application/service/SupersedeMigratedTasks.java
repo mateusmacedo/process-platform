@@ -12,6 +12,7 @@ import dev.processplatform.task.core.domain.model.RunId;
 import dev.processplatform.task.core.domain.model.RunStatus;
 import dev.processplatform.task.core.domain.model.TaskId;
 import dev.processplatform.task.core.domain.model.WorkspaceId;
+import dev.processplatform.task.core.domain.model.WriteSubject;
 import dev.processplatform.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
 
@@ -64,7 +65,9 @@ public final class SupersedeMigratedTasks {
   }
 
   private Uni<RunStatus> recordPredecessor(Command command) {
-    return TaskWrites.retrying(() -> tasks
+    WriteSubject control = WriteSubject.ofRun(command.workspace(),
+        command.to(), command.context());
+    return TaskWrites.retrying(tasks, control, () -> tasks
         .runStatus(command.workspace(), command.to())
         .flatMap(current -> savedPredecessor(command, current)));
   }
@@ -81,7 +84,9 @@ public final class SupersedeMigratedTasks {
   private Uni<HumanTask> inheritIntoSuccessor(Command command) {
     TaskId successor = TaskId.of(command.to(), command.activation());
     TaskId predecessor = TaskId.of(command.from(), command.activation());
-    return TaskWrites.retrying(() -> tasks
+    WriteSubject inheritance = WriteSubject.ofTask(command.workspace(),
+        successor, command.context());
+    return TaskWrites.retrying(tasks, inheritance, () -> tasks
         .find(command.workspace(), successor)
         .flatMap(next -> inherited(command, next, predecessor)));
   }
