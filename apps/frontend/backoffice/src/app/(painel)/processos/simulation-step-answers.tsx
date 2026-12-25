@@ -2,9 +2,9 @@ import { CButton } from '@coreui/react';
 
 import type { Declarations } from './model/declarations';
 import { filledValues, noteOf } from './simulation-answers';
+import type { AwaitedMessage, MessageDelivery } from './simulation-delivery';
 import {
   ActivityFailure,
-  type AwaitedMessage,
   ChildEscalation,
   MessageArrival,
   SignalArrival,
@@ -27,6 +27,8 @@ export interface StepAnswersProps extends PersonAnswerProps {
   readonly listened: readonly (string | null)[];
   /** As mensagens declaradas que a etapa espera agora. */
   readonly awaited: readonly AwaitedMessage[];
+  /** Como entregar a mensagem que alcança também outras etapas abertas. */
+  readonly delivery?: MessageDelivery;
 }
 
 type DeadlineProps = Pick<
@@ -161,7 +163,8 @@ function StepActions(props: Readonly<StepAnswersProps>) {
 
 /** O que se pode responder à etapa aberta, conforme o que ela espera: uma pessoa, o tempo ou algo de fora. */
 export function StepAnswers(props: Readonly<StepAnswersProps>) {
-  const { open, busy, onAct, declarations, listened, awaited } = props;
+  const { open, busy, onAct, declarations, listened, awaited, delivery } =
+    props;
   return (
     <>
       <StepActions {...props} />
@@ -196,6 +199,7 @@ export function StepAnswers(props: Readonly<StepAnswersProps>) {
           busy={busy}
           declarations={declarations}
           awaited={awaited}
+          delivery={delivery}
           onAct={onAct}
         />
       ) : null}

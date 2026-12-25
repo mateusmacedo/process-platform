@@ -7,6 +7,7 @@ import type { Declarations, EventRole } from '../model/declarations';
 import {
   EVENT_DECLARATIONS,
   SAMPLE_DECLARATIONS,
+  SUBSCRIBED_DECLARATIONS,
 } from '../model/declarations-test-kit';
 import type { ProcessIssue } from '../model/issues';
 import { type ProcessNode, toProcessGraph } from '../process-graph';
@@ -517,5 +518,36 @@ describe('EventDefinitions: escalação e sinal', () => {
       name: 'pago',
       code: '',
     });
+  });
+});
+
+describe('EventDefinitions: critério da mensagem esperada', () => {
+  const eventDefinitions = [
+    { id: 'd-1', type: 'message', messageRef: 'm-pedido' },
+  ] as const;
+
+  it('diz na captura que a espera é por predicado', () => {
+    open({
+      role: 'catch',
+      kind: 'wait-event',
+      data: { eventDefinitions },
+      declarations: SUBSCRIBED_DECLARATIONS,
+    });
+
+    expect(
+      within(screen.getByRole('listitem', { name: 'Mensagem 1' })).getByText(
+        /^Esta espera é por predicado/,
+      ),
+    ).toBeDefined();
+  });
+
+  it('não diz nada no lançamento', () => {
+    open({
+      role: 'throw',
+      data: { eventDefinitions },
+      declarations: SUBSCRIBED_DECLARATIONS,
+    });
+
+    expect(screen.queryByText(/^Esta espera/)).toBeNull();
   });
 });

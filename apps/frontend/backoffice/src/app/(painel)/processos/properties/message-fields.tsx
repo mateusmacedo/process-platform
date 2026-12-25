@@ -13,6 +13,7 @@ import { messageChange, withoutInput } from '../model/message-tasks';
 import type { ProcessNode } from '../process-graph';
 import { KEY_FORMAT_HELP } from './data-fields';
 import { blockIssue, itemIssue } from './expression-input';
+import { MessageCriterionNote } from './message-criterion-note';
 import { NewDeclarationForm } from './new-declaration-form';
 import type { PanelCommands } from './panel-commands';
 import { type PayloadRow, PayloadRows } from './payload-rows';
@@ -242,17 +243,26 @@ function ReceivedKey({ node, issues, commands }: Readonly<MessageFieldsProps>) {
 
 /**
  * A mensagem de uma tarefa: a que o envio leva, no lugar da atividade, com a expressão de cada campo, ou a que a tarefa
- * de recebimento espera, com a chave dos dados recebidos.
+ * de recebimento espera, com o critério que a faz chegar a ela e a chave dos dados recebidos.
  */
 export function MessageFields(props: Readonly<MessageFieldsProps>) {
   const { node } = props;
-  const chosen = node.data.messageRef !== undefined;
+  const declarations = useDeclarations();
+  const { messageRef } = node.data;
   const sends = kindOf(node) === 'send-message';
   return (
     <>
       <MessageChoice {...props} />
-      {sends && chosen ? <SentData {...props} /> : null}
-      {sends ? null : <ReceivedKey {...props} />}
+      {sends && messageRef !== undefined ? <SentData {...props} /> : null}
+      {sends ? null : (
+        <>
+          <MessageCriterionNote
+            messageRef={messageRef}
+            declarations={declarations}
+          />
+          <ReceivedKey {...props} />
+        </>
+      )}
     </>
   );
 }

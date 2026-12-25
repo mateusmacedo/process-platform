@@ -1,6 +1,6 @@
 /** Edição das propriedades e das chaves de correlação do processo, sempre devolvendo uma cópia. */
 
-import { messageFields, readField } from './correlation';
+import { isCelLanguage, messageFields, readField } from './correlation';
 import { numberedName, type RemoveParams } from './declaration-edits';
 import type {
   CorrelationKey,
@@ -192,12 +192,6 @@ export function withMessage({
   };
 }
 
-const CEL_LANGUAGES: readonly (string | undefined)[] = [
-  undefined,
-  'cel',
-  'urn:process-platform:expression:cel',
-];
-
 export interface WriteExpressionParams {
   readonly expression: RetrievalExpression;
   readonly messagePath: string;
@@ -215,7 +209,7 @@ export function withPath({
 }: WriteExpressionParams): RetrievalExpression {
   const { language, ...rest } = expression;
   const written = { ...rest, messagePath };
-  return language === undefined || !CEL_LANGUAGES.includes(language)
+  return language === undefined || !isCelLanguage(language)
     ? written
     : { ...written, language };
 }

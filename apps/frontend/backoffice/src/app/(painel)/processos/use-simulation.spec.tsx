@@ -79,6 +79,22 @@ describe('useSimulation', () => {
     ]);
   });
 
+  it('manda num pedido só as respostas da mensagem que chega a várias etapas', async () => {
+    const simulator = vi.fn<ProcessSimulator>((body) =>
+      Promise.resolve(succeeded(resultOf({ applied: body.answers.length }))),
+    );
+    const { result } = renderSimulation(simulator);
+    await waitFor(() => expect(result.current.busy).toBe(false));
+
+    act(() => result.current.deliver([MESSAGE, { ...MESSAGE, step: 'c' }]));
+    await waitFor(() => expect(result.current.busy).toBe(false));
+
+    expect(simulator.mock.calls.map(([body]) => body.answers)).toEqual([
+      [],
+      [MESSAGE, { ...MESSAGE, step: 'c' }],
+    ]);
+  });
+
   it('ignora a ação enquanto um pedido corre', async () => {
     const { asked, simulator } = heldSimulator();
     const { result } = renderSimulation(simulator);

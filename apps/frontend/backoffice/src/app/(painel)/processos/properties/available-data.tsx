@@ -3,13 +3,15 @@ import { useState } from 'react';
 
 import type { OfferedStep } from '../model/data-catalog';
 import { INPUT_ROOT, STEPS_ROOT } from '../model/expression-roots';
-import type { DataPick } from './condition-builder';
+import type { DataPick } from '../model/pinned-keys';
 
 export interface AvailableDataProps {
   /** Blocos anteriores e o que cada um oferece. */
   readonly steps: readonly OfferedStep[];
   /** Entradas do subprocesso dono do canvas; vazio no processo principal. */
   readonly inputs: readonly string[];
+  /** O que dizer quando não há dado a oferecer; sem ele, o texto de um bloco sem blocos antes. */
+  readonly emptyText?: string;
   /** Avisa o dado copiado, para o editor fixar as chaves que a expressão passa a citar. */
   readonly onPick: (pick: DataPick) => void;
 }
@@ -46,6 +48,9 @@ function ReferenceRow({
   );
 }
 
+const NO_PREVIOUS_DATA =
+  'Nenhum bloco anterior oferece dados. Um bloco oferece os campos que tem, o caminho que seguiu ou as saídas do subprocesso.';
+
 /**
  * Dados que as expressões deste bloco podem ler: os dos blocos por onde o fluxo passa antes e, dentro de um
  * subprocesso, as entradas dele. Copiar põe a referência na área de transferência, pronta para colar numa expressão.
@@ -55,6 +60,7 @@ function ReferenceRow({
 export function AvailableData({
   steps,
   inputs,
+  emptyText = NO_PREVIOUS_DATA,
   onPick,
 }: Readonly<AvailableDataProps>) {
   const [copied, setCopied] = useState<string | null>(null);
@@ -69,10 +75,7 @@ export function AvailableData({
     <details className="mb-3">
       <summary className="fs-6 fw-semibold">Dados disponíveis</summary>
       {offering.length === 0 && inputs.length === 0 ? (
-        <p className="small text-body-secondary mt-2 mb-0">
-          Nenhum bloco anterior oferece dados. Um bloco oferece os campos que
-          tem, o caminho que seguiu ou as saídas do subprocesso.
-        </p>
+        <p className="small text-body-secondary mt-2 mb-0">{emptyText}</p>
       ) : null}
       {inputs.length > 0 ? (
         <>

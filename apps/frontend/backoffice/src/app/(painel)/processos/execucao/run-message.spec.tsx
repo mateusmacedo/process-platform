@@ -30,6 +30,28 @@ const DECLARATIONS: Declarations = {
     { id: 'm-pedido', name: FAKE_MESSAGE, itemRef: ORDER_ITEM.id },
     { id: 'm-aviso', name: 'aviso' },
   ],
+  correlationProperties: [
+    {
+      id: 'p-valor',
+      name: 'Valor',
+      type: 'number',
+      retrievalExpressions: [
+        { id: 'x-1', messageRef: 'm-pedido', messagePath: 'mensagem.valor' },
+      ],
+    },
+  ],
+  correlationKeys: [
+    { id: 'k-valor', name: 'Valor', correlationPropertyRefs: ['p-valor'] },
+  ],
+  correlationSubscriptions: [
+    {
+      id: 'a-valor',
+      correlationKeyRef: 'k-valor',
+      bindings: [
+        { correlationPropertyRef: 'p-valor', dataPath: 'etapas.pedido.valor' },
+      ],
+    },
+  ],
 };
 
 const DRAWING = payloadOfText(
@@ -174,6 +196,44 @@ describe('RunDiagram: etapa que espera uma mensagem', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
 
     expect(runs.messages).toEqual([]);
+  });
+
+  it('com a chave calculada pelos dados, mostra todas as esperas que a mensagem alcança', async () => {
+    const { section } = await openStep(
+      waitingRun({
+        messageSubscriptions: [
+          OWN,
+          fakeMessageSubscription({
+            activationId: 'token-5',
+            step: 'charge',
+            stepName: 'Cobrar',
+          }),
+        ],
+        correlationKeys: [
+          { key: 'k-valor', values: { 'p-valor': 10 }, missing: [] },
+        ],
+      }),
+    );
+
+    expect(
+      within(section).getByText(
+        'Pelos dados do processo, a mesma mensagem chega também a: Cobrar. Registrada nesta tela, ela vai só a esta espera.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('com a chave calculada e uma espera só, diz que nesta execução ela chega só a ela', async () => {
+    const { section } = await openStep(
+      waitingRun({
+        correlationKeys: [
+          { key: 'k-valor', values: { 'p-valor': 10 }, missing: [] },
+        ],
+      }),
+    );
+
+    expect(
+      within(section).getByText(/nesta execução, só a esta\./),
+    ).toBeTruthy();
   });
 
   it('sem executions:manage, mostra a espera e não oferece o registro', async () => {

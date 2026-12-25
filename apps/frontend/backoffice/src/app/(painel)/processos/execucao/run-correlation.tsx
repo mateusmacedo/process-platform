@@ -3,8 +3,7 @@ import { useMemo } from 'react';
 import type { RunData } from '@/shared/api/run-contract';
 
 import { CorrelationKeys } from '../correlation-keys';
-import { EMPTY_DECLARATIONS } from '../model/declarations';
-import { parseDocument } from '../model/draft';
+import { versionDeclarations } from './version-declarations';
 
 export interface RunCorrelationProps {
   readonly run: RunData;
@@ -18,8 +17,7 @@ export function RunCorrelation({
   documentText,
 }: Readonly<RunCorrelationProps>) {
   const declarations = useMemo(
-    () =>
-      parseDocument(documentText)?.document.declarations ?? EMPTY_DECLARATIONS,
+    () => versionDeclarations(documentText),
     [documentText],
   );
   return (

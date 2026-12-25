@@ -67,6 +67,7 @@ function editorMock(issues: readonly ProcessIssue[]) {
     declarations: EMPTY_DECLARATIONS,
     document: { graph: { nodes: [], edges: [] } },
     changeDeclarations: vi.fn(),
+    pinDataKeys: vi.fn(),
     createId: vi.fn(),
     insertStepField: vi.fn(),
     moveStepField: vi.fn(),

@@ -43,7 +43,7 @@ src/
 - O menu é hierárquico: a rota filha de outra entra em `nav.ts` como filho do grupo do pai, e não como link solto. Se o pai ainda é um link, ele vira o grupo, e a rota dele passa a ser o primeiro filho.
 - A dependência aponta para dentro: `app` depende de `layout` e `shared`, que não dependem de `app`.
 - `quadro` e `processos` não se importam, em nenhum sentido, e o React Flow (`@xyflow/react`) só entra em `src/app/(painel)/processos`. O que os dois dividem mora em `src/shared/process`. O diagrama da execução de um card mora em `/processos/execucao` por causa disso (ADRs [0016](../../../docs/adr/0016-react-flow-no-editor-de-processos.md) e [0017](../../../docs/adr/0017-diagrama-da-execucao-em-processos-execucao.md)).
-- As expressões (condição de um ramo, valor inicial de um campo, entradas e saídas de um subprocesso, entrada de cada campo da atividade de um bloco) são texto no editor: quem confere e avalia é o backend (a exceção é a regra de exibição de um campo, que o painel também avalia), e o painel mostra os problemas que a validação do `process` aponta ([ADR 0019](../../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md)). As raízes delas (`etapas`, `entrada` e, só na regra de exibição, `formulario`) ficam em `processos/model/expression-roots.ts`.
+- As expressões (condição de um ramo, valor inicial de um campo, entradas e saídas de um subprocesso, entrada de cada campo da atividade de um bloco, valor de uma propriedade de correlação em cada mensagem e, na assinatura de uma chave, nos dados do processo) são texto no editor: quem confere e avalia é o backend (a exceção é a regra de exibição de um campo, que o painel também avalia), e o painel mostra os problemas que a validação do `process` aponta ([ADR 0019](../../../docs/adr/0019-dados-entre-etapas-e-expressoes-em-cel.md)). As raízes delas (`etapas`, `entrada`, só na regra de exibição, `formulario` e, só na correlação, `mensagem`) ficam em `processos/model/expression-roots.ts`.
 
 ## Autorização, sessão e erros
 
@@ -64,7 +64,7 @@ src/
 
 - Vitest com `jsdom` e `@testing-library/react` (`fireEvent`; não há `user-event`), com os globals do Vitest ligados. Exemplo: `src/layout/nav.spec.ts`.
 - Teste o comportamento visível ao usuário e consulte por papel e rótulo (`getByRole`), não por classe.
-- O projeto não tem target `typecheck`: o `next build` faz a checagem de tipos.
+- O target `typecheck` confere os tipos do código e dos testes (`tsconfig.spec.json`), declarado no `package.json`, porque o plugin do Nx não o cria em projeto Next. O `next build` confere só o código.
 
 ## Assets de IA deste projeto
 

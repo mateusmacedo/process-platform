@@ -1,6 +1,10 @@
 import type { EventTrailEffect } from '@/shared/api/process-simulation-event-contract';
 
+import { SUBSCRIBED_DECLARATIONS } from './model/declarations-test-kit';
 import { escalationLabel, eventLineOf } from './simulation-event-text';
+
+const textOf = (effect: EventTrailEffect) =>
+  eventLineOf({ effect, declarations: SUBSCRIBED_DECLARATIONS }).text;
 
 const ON_STEP = { step: 'a', name: 'Cobrar' };
 const CAUGHT = {
@@ -134,13 +138,42 @@ const MESSAGE_LINES: readonly (readonly [EventTrailEffect, string])[] = [
   ],
 ];
 
+const CALCULATED = {
+  type: 'correlation-updated',
+  key: 'k-pedido',
+  keyName: 'Pedido',
+  origin: 'context',
+} as const;
+
+const CALCULATED_LINES: readonly (readonly [EventTrailEffect, string])[] = [
+  [
+    CALCULATED,
+    'Os dados do processo mudaram a chave de correlação Pedido (Valor do pedido).',
+  ],
+  [
+    { ...CALCULATED, key: 'k-sumiu' },
+    'Os dados do processo mudaram a chave de correlação Pedido.',
+  ],
+  [
+    { ...CALCULATED, calledBy: ON_STEP },
+    'Cobrar: os dados do processo chamado mudaram a chave de correlação Pedido.',
+  ],
+];
+
 describe('eventLineOf', () => {
   it.each(MESSAGE_LINES)('diz a mensagem em texto %o', (effect, text) => {
-    expect(eventLineOf(effect).text).toBe(text);
+    expect(textOf(effect)).toBe(text);
   });
 
+  it.each(CALCULATED_LINES)(
+    'diz a chave que os dados mudaram %o',
+    (effect, text) => {
+      expect(textOf(effect)).toBe(text);
+    },
+  );
+
   it.each(LINES)('diz em texto %o', (effect, text) => {
-    expect(eventLineOf(effect).text).toBe(text);
+    expect(textOf(effect)).toBe(text);
   });
 
   it('não repete o código igual ao nome nem o código ausente', () => {

@@ -4,7 +4,7 @@ import {
   EVENT_DECLARATIONS,
   SAMPLE_DECLARATIONS,
 } from './model/declarations-test-kit';
-import type { AwaitedMessage } from './simulation-event-answers';
+import type { AwaitedMessage, MessageDelivery } from './simulation-delivery';
 import { SimulationStep } from './simulation-step';
 import { openStep } from './simulation-test-kit';
 
@@ -152,7 +152,10 @@ describe('SimulationStep: mensagem recebida', () => {
     messageName: 'aviso',
   };
 
-  function renderAwaiting(awaited: readonly AwaitedMessage[]) {
+  function renderAwaiting(
+    awaited: readonly AwaitedMessage[],
+    delivery?: MessageDelivery,
+  ) {
     const onAct = vi.fn();
     render(
       <SimulationStep
@@ -161,6 +164,7 @@ describe('SimulationStep: mensagem recebida', () => {
         onAct={onAct}
         declarations={EVENT_DECLARATIONS}
         awaited={awaited}
+        delivery={delivery}
       />,
     );
     return onAct;
@@ -200,6 +204,52 @@ describe('SimulationStep: mensagem recebida', () => {
       message: 'aviso',
     });
     expect(withoutName()).not.toBeNull();
+  });
+
+  it('diz todas as esperas que a mensagem alcança e responde a cada uma, a começar por esta', () => {
+    const others = [
+      openStep({ token: 't2', step: 'b', name: 'Etapa B' }),
+      openStep({
+        token: 't3',
+        step: 'c',
+        name: 'Etapa C',
+        item: { index: 1, value: 'Caixa' },
+      }),
+    ];
+    const deliver = vi.fn();
+    const onAct = renderAwaiting([ON_BOUNDARY], {
+      recipientsOf: () => [others[0], openStep(), others[1]],
+      deliver,
+    });
+
+    expect(
+      screen.getByText(
+        'Pelos dados do processo, a mensagem chega a todas estas esperas: Etapa B; Etapa A; Etapa C, Item 2: Caixa.',
+      ),
+    ).toBeTruthy();
+    inform();
+
+    const answer = { type: 'message-received', message: 'aviso' };
+    expect(deliver).toHaveBeenCalledWith([
+      { ...answer, step: 'a', token: 't1' },
+      { ...answer, step: 'b', token: 't2' },
+      { ...answer, step: 'c', token: 't3' },
+    ]);
+    expect(onAct).not.toHaveBeenCalled();
+  });
+
+  it('responde só a esta etapa quando ela é a única que a mensagem alcança', () => {
+    const deliver = vi.fn();
+    const onAct = renderAwaiting([ON_BOUNDARY], {
+      recipientsOf: () => [openStep()],
+      deliver,
+    });
+
+    inform();
+
+    expect(screen.queryByText(/chega a todas estas esperas/)).toBeNull();
+    expect(deliver).not.toHaveBeenCalled();
+    expect(onAct).toHaveBeenCalledTimes(1);
   });
 
   it('pede o nome quando há mais de uma mensagem esperada', () => {

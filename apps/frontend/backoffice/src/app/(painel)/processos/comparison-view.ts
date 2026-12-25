@@ -6,8 +6,9 @@ import type {
 } from '@/shared/api/process-contract';
 import { blockName, kindOf, specOf } from './model/block-specs';
 import type { Graph, GraphEdge, GraphNode } from './model/blocks';
-import type { Collaboration } from './model/collaboration';
 import { elementDescription } from './model/collaboration-description';
+import { subscriptionName } from './model/correlation';
+import type { Declarations } from './model/declarations';
 import type { ProcessDocument } from './model/document';
 import { parseDocument } from './model/draft';
 import type { LabeledEdge } from './model/editing';
@@ -52,31 +53,49 @@ export function isUnchanged(view: ComparisonView): boolean {
 
 const CHANGES: readonly ComparisonChange[] = ['added', 'removed', 'changed'];
 
+interface DeclarationNameParams {
+  readonly declaration: ChangedDeclaration;
+  /** As definições dos dois lados, a começar pelo mais novo. */
+  readonly sides: readonly Declarations[];
+}
+
 /**
- * WHY: o serviço dá o id no lugar do nome que falta, e o de um participante ou de um fluxo sem nome não diz nada a quem
- * compara; o do fluxo ganha também os participantes que ele liga.
+ * WHY: o serviço dá o id no lugar do nome que falta. Quem compara reconhece a assinatura pela chave que ela calcula, e o
+ * fluxo de mensagem, pelos participantes que ele liga.
  */
-function declarationName(
-  { declarationId, name }: ChangedDeclaration,
-  collaborations: readonly Collaboration[],
-): string {
-  for (const collaboration of collaborations) {
-    const description = elementDescription(collaboration, declarationId);
+function declarationName({
+  declaration,
+  sides,
+}: DeclarationNameParams): string {
+  for (const declarations of sides) {
+    const subscription = declarations.correlationSubscriptions.find(
+      ({ id }) => id === declaration.declarationId,
+    );
+    if (subscription !== undefined) {
+      return subscriptionName({ subscription, declarations });
+    }
+    const description =
+      declarations.collaboration &&
+      elementDescription(declarations.collaboration, declaration.declarationId);
     if (description !== undefined) {
       return description;
     }
   }
-  return name;
+  return declaration.name;
 }
 
-function declarationViews(
-  changes: DeclarationChanges | undefined,
-  collaborations: readonly Collaboration[],
-): DeclarationChangeView[] {
+interface DeclarationViewsParams extends Pick<DeclarationNameParams, 'sides'> {
+  readonly changes: DeclarationChanges | undefined;
+}
+
+function declarationViews({
+  changes,
+  sides,
+}: DeclarationViewsParams): DeclarationChangeView[] {
   const views: DeclarationChangeView[] = [];
   for (const change of CHANGES) {
     for (const declaration of changes?.[change] ?? []) {
-      const name = declarationName(declaration, collaborations);
+      const name = declarationName({ declaration, sides });
       views.push({ ...declaration, name, change });
     }
   }
@@ -90,15 +109,6 @@ function documentOf(
     return null;
   }
   return parseDocument(JSON.stringify(payload))?.document ?? null;
-}
-
-/** As colaborações dos dois lados, a de `to` antes: o que foi removido só existe no lado de `from`. */
-function collaborationsOf(
-  documents: readonly (ProcessDocument | null)[],
-): readonly Collaboration[] {
-  return documents
-    .map((document) => document?.declarations?.collaboration)
-    .filter((collaboration) => collaboration !== undefined);
 }
 
 function findNode(graph: Graph, nodeId: string): GraphNode | undefined {
@@ -217,9 +227,15 @@ export function comparisonView(params: ComparisonViewParams): ComparisonView {
     ...edges.removed.map((id) => connectionView(sides, id, 'removed')),
     ...edges.changed.map((item) => connectionView(sides, item.id, 'changed')),
   ];
-  const declarations = declarationViews(
-    comparison.declarations,
-    collaborationsOf([to, from]),
-  );
+  const declared: Declarations[] = [];
+  for (const document of [to, from]) {
+    if (document?.declarations !== undefined) {
+      declared.push(document.declarations);
+    }
+  }
+  const declarations = declarationViews({
+    changes: comparison.declarations,
+    sides: declared,
+  });
   return { blocks, connections, declarations };
 }

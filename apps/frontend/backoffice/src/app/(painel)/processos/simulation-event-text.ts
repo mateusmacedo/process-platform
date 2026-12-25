@@ -1,6 +1,7 @@
 /** As linhas da trilha sobre escalações, sinais, mensagens e o que as etapas escutam e esperam. */
 import type {
-  CorrelationOrigin,
+  CorrelationCalculatedEffect,
+  CorrelationMessageOrigin,
   CorrelationUpdatedEffect,
   EscalationOrigin,
   EventTrailEffect,
@@ -10,6 +11,9 @@ import type {
   SubscriptionEffect,
 } from '@/shared/api/process-simulation-event-contract';
 import type { UnknownRecord } from '@/shared/process/stored-values';
+
+import { keyProperties, propertyName } from './model/correlation';
+import type { Declarations } from './model/declarations';
 
 export interface EventLine {
   readonly text: string;
@@ -67,18 +71,49 @@ export function mismatchDetail(effect: MessageMismatchedEffect): string {
   return `a mensagem ${messageName} trouxe campos que não servem à estrutura dela: ${fields.join(', ')}`;
 }
 
-const KEY_ORIGIN_TEXT: Readonly<Record<CorrelationOrigin, string>> = {
+const KEY_ORIGIN_TEXT: Readonly<Record<CorrelationMessageOrigin, string>> = {
   sent: 'enviada',
   received: 'recebida',
 };
 
-/** NOTE: a linha diz a chave e a mensagem; o valor fica na lista das chaves da simulação. */
-function correlationText(effect: CorrelationUpdatedEffect): string {
+interface EffectParams<T> {
+  readonly effect: T;
+  /** As definições do processo simulado, que dão o nome das propriedades de uma chave. */
+  readonly declarations: Declarations;
+}
+
+/** NOTE: as definições de um processo chamado não estão no desenho aberto; da chave dele, a linha só diz o nome. */
+function calculatedText({
+  effect,
+  declarations,
+}: EffectParams<CorrelationCalculatedEffect>): string {
+  const { keyName, calledBy } = effect;
+  if (calledBy !== undefined) {
+    return `${calledBy.name}: os dados do processo chamado mudaram a chave de correlação ${keyName}.`;
+  }
+  const names = keyProperties({ declarations, id: effect.key }).map((id) =>
+    propertyName({ declarations, id }),
+  );
+  const properties = names.length === 0 ? '' : ` (${names.join(', ')})`;
+  return `Os dados do processo mudaram a chave de correlação ${keyName}${properties}.`;
+}
+
+/** NOTE: a linha diz a chave e o que a mudou; o valor fica na lista das chaves da simulação. */
+function correlationText({
+  effect,
+  declarations,
+}: EffectParams<CorrelationUpdatedEffect>): string {
+  if (effect.origin === 'context') {
+    return calculatedText({ effect, declarations });
+  }
   const { name, keyName, messageName, origin } = effect;
   return `${name}: a mensagem ${messageName} ${KEY_ORIGIN_TEXT[origin]} preencheu a chave de correlação ${keyName}.`;
 }
 
-function messageLineOf(effect: MessageTrailEffect): EventLine {
+function messageLineOf({
+  effect,
+  declarations,
+}: EffectParams<MessageTrailEffect>): EventLine {
   switch (effect.type) {
     case 'message-sent':
       return {
@@ -100,11 +135,16 @@ function messageLineOf(effect: MessageTrailEffect): EventLine {
         text: `Uma etapa deixa de esperar a mensagem ${effect.messageName}.`,
       };
     case 'correlation-updated':
-      return { text: correlationText(effect) };
+      return { text: correlationText({ effect, declarations }) };
   }
 }
 
-export function eventLineOf(effect: EventTrailEffect): EventLine {
+export type EventLineParams = EffectParams<EventTrailEffect>;
+
+export function eventLineOf({
+  effect,
+  declarations,
+}: EventLineParams): EventLine {
   switch (effect.type) {
     case 'escalation-thrown':
       return {
@@ -139,6 +179,6 @@ export function eventLineOf(effect: EventTrailEffect): EventLine {
     case 'subscription-closed':
       return { text: subscriptionText(effect) };
     default:
-      return messageLineOf(effect);
+      return messageLineOf({ effect, declarations });
   }
 }

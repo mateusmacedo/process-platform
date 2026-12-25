@@ -1,9 +1,9 @@
 import { CFormInput } from '@coreui/react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 
 import { CheckField } from '@/shared/ui/check-field';
 
-import { correlationName } from '../model/correlation';
+import { correlationName, keyUsage } from '../model/correlation';
 import {
   changeCorrelationKey,
   removeCorrelationKey,
@@ -18,6 +18,7 @@ import { IssueList } from '../properties/issue-list';
 import {
   CORRELATION_NAME_LIMIT,
   type DefinitionsTabProps,
+  inUseMessage,
 } from './definitions-types';
 import { DocumentationField } from './documentation-field';
 import { RemoveAction } from './remove-action';
@@ -86,6 +87,7 @@ export function CorrelationKeyCard({
 }: Readonly<CorrelationKeyCardProps>) {
   const headingId = useId();
   const nameId = useId();
+  const [refusal, setRefusal] = useState<string | null>(null);
   const { id } = correlationKey;
   const shownName = correlationName(correlationKey);
 
@@ -97,6 +99,17 @@ export function CorrelationKeyCard({
       key: typing === undefined ? undefined : `correlation-key:${id}:${typing}`,
       update: (current) =>
         changeCorrelationKey({ declarations: current, id, change }),
+    });
+  }
+
+  function remove() {
+    const usage = keyUsage({ declarations, id });
+    if (usage.length > 0) {
+      setRefusal(inUseMessage(usage));
+      return;
+    }
+    editor.changeDeclarations({
+      update: (current) => removeCorrelationKey({ declarations: current, id }),
     });
   }
 
@@ -137,14 +150,9 @@ export function CorrelationKeyCard({
       <RemoveAction
         label="Remover chave"
         accessibleName={`Remover a chave de correlação ${shownName}`}
-        refusal={null}
+        refusal={refusal}
         readOnly={readOnly}
-        onRemove={() =>
-          editor.changeDeclarations({
-            update: (current) =>
-              removeCorrelationKey({ declarations: current, id }),
-          })
-        }
+        onRemove={remove}
       />
     </section>
   );

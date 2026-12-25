@@ -20,6 +20,7 @@ import { ProcessRunViewer } from '../viewer/process-run-viewer';
 import { runMarks } from './run-step-states';
 import { runStatusText } from './run-texts';
 import type { OlderTimeline, RunView } from './use-run-view';
+import { versionDeclarations } from './version-declarations';
 
 const moment = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -59,11 +60,15 @@ export function RunSituation({
   const acceptsEvent =
     canManage && (run.lifecycle === 'active' || run.lifecycle === 'paused');
   const steps = useMemo(() => documentSteps(documentText), [documentText]);
+  const declarations = useMemo(
+    () => versionDeclarations(documentText),
+    [documentText],
+  );
   const incidents = useRunIncidents({ workspaceId, run });
   const children = useRunChildren({ workspaceId, run });
   const marks = useMemo(
-    () => runMarks({ run, timeline, steps, incidents, children }),
-    [run, timeline, steps, incidents, children],
+    () => runMarks({ run, timeline, steps, declarations, incidents, children }),
+    [run, timeline, steps, declarations, incidents, children],
   );
   const latest = timeline[0];
   return (

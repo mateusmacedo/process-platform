@@ -33,6 +33,7 @@ export const SAMPLE_DECLARATIONS: Declarations = {
   messages: [],
   correlationProperties: [],
   correlationKeys: [],
+  correlationSubscriptions: [],
   eventDefinitions: [{ id: 'r-1', type: 'error', errorRef: 'e-pedido' }],
 };
 
@@ -91,5 +92,37 @@ export const CORRELATION_DECLARATIONS: Declarations = {
   ],
   correlationKeys: [
     { id: 'k-pedido', name: 'Pedido', correlationPropertyRefs: ['p-valor'] },
+  ],
+};
+
+/** As mesmas mensagens, com duas chaves: a do pedido, que o processo calcula pelos dados, e a do cliente, da mensagem. */
+export const SUBSCRIBED_DECLARATIONS: Declarations = {
+  ...CORRELATION_DECLARATIONS,
+  correlationProperties: [
+    ...CORRELATION_DECLARATIONS.correlationProperties,
+    {
+      id: 'p-motivo',
+      name: 'Motivo do pedido',
+      retrievalExpressions: [
+        { id: 'x-2', messageRef: 'm-pedido', messagePath: 'mensagem.motivo' },
+      ],
+    },
+  ],
+  correlationKeys: [
+    ...CORRELATION_DECLARATIONS.correlationKeys,
+    { id: 'k-motivo', name: 'Motivo', correlationPropertyRefs: ['p-motivo'] },
+  ],
+  correlationSubscriptions: [
+    {
+      id: 'a-pedido',
+      correlationKeyRef: 'k-pedido',
+      bindings: [
+        {
+          id: 'b-valor',
+          correlationPropertyRef: 'p-valor',
+          dataPath: 'etapas.pedido.valor',
+        },
+      ],
+    },
   ],
 };

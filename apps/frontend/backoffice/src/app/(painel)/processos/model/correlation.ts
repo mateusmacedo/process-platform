@@ -1,10 +1,12 @@
 /**
- * A correlação declarada no processo: os dados de negócio que as mensagens levam (propriedades) e o conjunto deles que
- * diz de qual execução é a mensagem (chaves), com o nome de cada um e onde cada definição é usada.
+ * A correlação declarada no processo: os dados de negócio que as mensagens levam (propriedades), o conjunto deles que
+ * diz de qual execução é a mensagem (chaves) e as chaves que o processo calcula pelos dados dele (assinaturas), com o
+ * nome de cada um e onde cada definição é usada.
  */
 import {
   type CorrelationKey,
   type CorrelationProperty,
+  type CorrelationSubscription,
   type Declarations,
   type ItemProperty,
   propertiesOf,
@@ -45,6 +47,61 @@ export function correlationName(
   return element.name?.trim() || element.id;
 }
 
+export interface CorrelationElementParams {
+  readonly declarations: Declarations;
+  readonly id: string;
+}
+
+/** O nome da propriedade; da que não existe mais, o id. */
+export function propertyName({
+  declarations,
+  id,
+}: CorrelationElementParams): string {
+  const property = declarations.correlationProperties.find(
+    (candidate) => candidate.id === id,
+  );
+  return property === undefined ? id : correlationName(property);
+}
+
+/** Os ids das propriedades da chave, na ordem dela e uma vez cada; nenhum quando a chave não existe. */
+export function keyProperties({
+  declarations,
+  id,
+}: CorrelationElementParams): readonly string[] {
+  const key = declarations.correlationKeys.find(
+    (candidate) => candidate.id === id,
+  );
+  return [...new Set(key?.correlationPropertyRefs)];
+}
+
+export interface SubscriptionNameParams {
+  readonly subscription: CorrelationSubscription;
+  readonly declarations: Declarations;
+}
+
+/** Como a tela chama a assinatura, que não tem nome: pela chave que ela calcula, ou pelo id da que não existe mais. */
+export function subscriptionName({
+  subscription,
+  declarations,
+}: SubscriptionNameParams): string {
+  const { correlationKeyRef } = subscription;
+  const key = declarations.correlationKeys.find(
+    ({ id }) => id === correlationKeyRef,
+  );
+  return key === undefined ? correlationKeyRef : correlationName(key);
+}
+
+const CEL_LANGUAGES: readonly (string | undefined)[] = [
+  undefined,
+  'cel',
+  'urn:process-platform:expression:cel',
+];
+
+/** A linguagem que a plataforma calcula; a expressão que não diz a dela está em CEL. */
+export function isCelLanguage(language: string | undefined): boolean {
+  return CEL_LANGUAGES.includes(language);
+}
+
 /** O campo que a expressão lê, quando ela é só a leitura de um campo. */
 export function readField(expression: string): string | undefined {
   const [root, field, ...rest] = expression.trim().split('.');
@@ -68,10 +125,15 @@ export function messageFields(
   return structure === undefined ? [] : propertiesOf(structure);
 }
 
-/** Os ids das propriedades e das chaves: no documento inteiro, o id não se repete. */
+/** Os ids das propriedades, das chaves e das assinaturas: no documento inteiro, o id não se repete. */
 export function correlationIds(declarations: Declarations): readonly string[] {
-  const { correlationProperties, correlationKeys } = declarations;
-  return [...correlationProperties, ...correlationKeys].map(({ id }) => id);
+  const { correlationProperties, correlationKeys, correlationSubscriptions } =
+    declarations;
+  return [
+    ...correlationProperties,
+    ...correlationKeys,
+    ...correlationSubscriptions,
+  ].map(({ id }) => id);
 }
 
 function propertyUses(
@@ -85,11 +147,8 @@ function propertyUses(
     );
 }
 
-export interface CorrelationUsageParams {
-  readonly declarations: Declarations;
-  /** O id da definição que talvez esteja em uso. */
-  readonly id: string;
-}
+/** Leva o id da definição que talvez esteja em uso. */
+export type CorrelationUsageParams = CorrelationElementParams;
 
 /** As propriedades que têm a estrutura como tipo. */
 export function structureUsage(params: CorrelationUsageParams): string[] {
@@ -110,12 +169,38 @@ export function messageUsage(params: CorrelationUsageParams): string[] {
   );
 }
 
-/** As chaves de que a propriedade faz parte. */
+function subscriptionUses(
+  declarations: Declarations,
+  uses: (subscription: CorrelationSubscription) => boolean,
+): string[] {
+  return declarations.correlationSubscriptions
+    .filter(uses)
+    .map(
+      (subscription) =>
+        `assinatura da chave "${subscriptionName({ subscription, declarations })}"`,
+    );
+}
+
+/** As chaves de que a propriedade faz parte e as assinaturas que dizem de onde vem o valor dela. */
 export function propertyUsage(params: CorrelationUsageParams): string[] {
   const { declarations, id } = params;
-  return declarations.correlationKeys
+  const keys = declarations.correlationKeys
     .filter((key) => key.correlationPropertyRefs.includes(id))
     .map((key) => `chave de correlação "${correlationName(key)}"`);
+  const bindsProperty = (subscription: CorrelationSubscription) =>
+    subscription.bindings.some(
+      (binding) => binding.correlationPropertyRef === id,
+    );
+  return [...keys, ...subscriptionUses(declarations, bindsProperty)];
+}
+
+/** As assinaturas que calculam a chave. */
+export function keyUsage(params: CorrelationUsageParams): string[] {
+  const { declarations, id } = params;
+  return subscriptionUses(
+    declarations,
+    (subscription) => subscription.correlationKeyRef === id,
+  );
 }
 
 export interface RenamedStructureParams {

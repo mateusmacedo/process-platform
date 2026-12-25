@@ -32,6 +32,8 @@ export interface SimulationState {
   /** Por que o pedido não voltou (rede ou serviço); `retry` o repete. */
   readonly failure: string | null;
   readonly act: (answer: SimulationAnswer) => void;
+  /** Várias respostas num pedido só; o serviço as aplica em ordem e para na primeira que recusar. */
+  readonly deliver: (answers: readonly SimulationAnswer[]) => void;
   /** Zera as respostas e começa do Início. */
   readonly restart: () => void;
   readonly retry: () => void;
@@ -132,14 +134,18 @@ export function useSimulation(params: UseSimulationParams): SimulationState {
     };
   }, [attempt]);
 
-  function act(answer: SimulationAnswer) {
+  function deliver(answers: readonly SimulationAnswer[]) {
     if (reading.busy) {
       return;
     }
     setAttempt(({ count }) => ({
-      answers: [...reading.answers, answer],
+      answers: [...reading.answers, ...answers],
       count: count + 1,
     }));
+  }
+
+  function act(answer: SimulationAnswer) {
+    deliver([answer]);
   }
 
   function restart() {
@@ -152,5 +158,5 @@ export function useSimulation(params: UseSimulationParams): SimulationState {
   }
 
   const { result, busy, refusal, failure } = reading;
-  return { result, busy, refusal, failure, act, restart, retry };
+  return { result, busy, refusal, failure, act, deliver, restart, retry };
 }

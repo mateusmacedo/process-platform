@@ -23,6 +23,7 @@ import {
 import { applyDefinitionStep, applyStep, type EventBlock } from './event-block';
 import { CaptureKey, ThrownPayload } from './event-payload-fields';
 import { itemIssue } from './expression-input';
+import { MessageCriterionNote } from './message-criterion-note';
 import { NewDeclarationForm } from './new-declaration-form';
 
 interface OptionLabelParams {
@@ -175,6 +176,12 @@ export function EventDefinitionRow({
       ) : (
         <DefinitionChoice block={block} definition={definition} label={label} />
       )}
+      {role === 'catch' && definition.type === 'message' ? (
+        <MessageCriterionNote
+          messageRef={definitionRef(definition)}
+          declarations={declarations}
+        />
+      ) : null}
       {role === 'throw' ? (
         <ThrownPayload block={block} definition={definition} />
       ) : (

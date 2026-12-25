@@ -1,7 +1,6 @@
 import type { RunData, TimelineEntry } from '@/shared/api/run-contract';
 import type { IncidentData } from '@/shared/api/run-incident-contract';
 import type { CollectionItem } from '@/shared/process/collection-item';
-import { messageWaitsOf } from '@/shared/process/message-wait';
 import {
   exitKey,
   type RunEvent,
@@ -10,8 +9,10 @@ import {
 } from '@/shared/process/step-marks';
 import { isFilledText } from '@/shared/process/stored-values';
 
+import { type Declarations, EMPTY_DECLARATIONS } from '../model/declarations';
 import type { DocumentStep } from '../viewer/document-steps';
 import { type StepDetails, UNNAMED_STEP } from '../viewer/step-details';
+import { messageWaitsWithReach } from './message-reach';
 import { eventRecords } from './run-event-records';
 import {
   addCompensation,
@@ -55,6 +56,8 @@ export interface RunMarksParams {
   readonly timeline: readonly TimelineEntry[];
   /** As etapas do desenho da versão, de onde vêm os nomes das etapas que o `run` marca sem fato na linha do tempo. */
   readonly steps: readonly DocumentStep[];
+  /** As definições da versão, que dizem a quais esperas cada mensagem chega; sem elas, a uma só. */
+  readonly declarations?: Declarations;
   /** Os incidentes abertos da execução, que dão a causa das etapas paradas; sem eles, as etapas ficam com o texto geral. */
   readonly incidents?: readonly IncidentData[];
   /** As execuções filhas da execução, que dão o estado de cada filha esperada; sem elas, o painel mostra só o link. */
@@ -125,12 +128,18 @@ function nameListeningStep(
   }
 }
 
-function addListening(draft: MarksDraft, run: RunData) {
+interface AddListeningParams {
+  readonly draft: MarksDraft;
+  readonly run: RunData;
+  readonly declarations: Declarations;
+}
+
+function addListening({ draft, run, declarations }: AddListeningParams) {
   for (const subscription of run.signalSubscriptions) {
     addSignalSubscription(draft, subscription);
     nameListeningStep(draft, subscription);
   }
-  for (const wait of messageWaitsOf(run)) {
+  for (const wait of messageWaitsWithReach({ run, declarations })) {
     addMessageWait(draft, wait);
     nameListeningStep(draft, wait);
   }
@@ -194,6 +203,7 @@ export function runMarks({
   run,
   timeline,
   steps,
+  declarations = EMPTY_DECLARATIONS,
   incidents = [],
   children = [],
 }: RunMarksParams): RunMarks {
@@ -235,7 +245,7 @@ export function runMarks({
       children,
     });
   }
-  addListening(draft, run);
+  addListening({ draft, run, declarations });
   nameMarkedSteps({ draft, steps });
   return {
     states: draft.states,

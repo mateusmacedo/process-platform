@@ -24,6 +24,8 @@ export interface EventAnswerFormProps {
   readonly declarations: Declarations;
   readonly busy: boolean;
   readonly initialKey?: string;
+  /** O que dizer sobre a declaração escolhida, antes de mandar; nulo quando não há o que dizer. */
+  readonly noteFor?: (key: string) => string | null;
   readonly onSend: (event: SentEvent) => void;
 }
 
@@ -38,6 +40,7 @@ export function EventAnswerForm({
   declarations,
   busy,
   initialKey = '',
+  noteFor,
   onSend,
 }: Readonly<EventAnswerFormProps>) {
   const id = useId();
@@ -45,6 +48,7 @@ export function EventAnswerForm({
   const [typed, setTyped] = useState<TypedPayload>({});
   const key = typedKey.trim();
   const properties = payloadProperties({ declarations, type, key });
+  const note = noteFor?.(key) ?? null;
 
   function send() {
     const values = payloadValues({ properties, typed });
@@ -74,6 +78,9 @@ export function EventAnswerForm({
           typed={typed}
           onType={setTyped}
         />
+        {note === null ? null : (
+          <p className="small text-body-secondary mb-0">{note}</p>
+        )}
         <CButton
           size="sm"
           color={color}

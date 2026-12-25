@@ -89,6 +89,7 @@ function Harness({
         changeDeclarations: ({ update }: DeclarationChange) =>
           setDeclarations(update),
         createId: () => `novo-${++created.current}`,
+        pinDataKeys: () => {},
         canUndo: false,
         canRedo: false,
         undo: () => {},

@@ -1,6 +1,6 @@
 /**
  * Os acontecimentos da trilha sobre escalações, sinais e mensagens BPMN, as escutas de sinal e as esperas de mensagem que
- * a simulação abre e fecha, e a chave de correlação que uma mensagem preenche.
+ * a simulação abre e fecha, e a chave de correlação que uma mensagem preenche ou que os dados do processo mudam.
  *
  * NOTE: a chave divergente e a que não pôde ser calculada (`correlation-mismatched` e `correlation-not-evaluated`) não são
  * lidas: o serviço manda junto o problema da etapa (`node-problem`), que já diz o motivo e os nomes.
@@ -11,7 +11,7 @@ import type { UnknownRecord } from '@/shared/process/stored-values';
 export type EscalationOrigin = 'event' | 'child';
 
 /** A mensagem que preencheu a chave: a que o processo enviou ou a que recebeu. */
-export type CorrelationOrigin = 'sent' | 'received';
+export type CorrelationMessageOrigin = 'sent' | 'received';
 
 interface EventEffectOnStep {
   readonly step: string;
@@ -101,15 +101,29 @@ export interface MessageWaitEffect {
   readonly messageName: string;
 }
 
-/** A mensagem que o processo enviou ou recebeu preencheu uma chave que ainda estava livre. */
-export interface CorrelationUpdatedEffect extends EventEffectOnStep {
+interface UpdatedKey {
   readonly type: 'correlation-updated';
-  readonly messageName: string;
   /** O id da chave nas definições. */
   readonly key: string;
   readonly keyName: string;
-  readonly origin: CorrelationOrigin;
 }
+
+/** A mensagem que o processo enviou ou recebeu preencheu uma chave que ainda estava livre. */
+export interface CorrelationFilledEffect extends UpdatedKey, EventEffectOnStep {
+  readonly messageName: string;
+  readonly origin: CorrelationMessageOrigin;
+}
+
+/** Os dados do processo mudaram o valor de uma chave que ele calcula: não há mensagem nem etapa que a preencha. */
+export interface CorrelationCalculatedEffect extends UpdatedKey {
+  readonly origin: 'context';
+  /** O subprocesso que chamou o processo dono da chave; ausente quando ela é do próprio processo. */
+  readonly calledBy?: EventEffectOnStep;
+}
+
+export type CorrelationUpdatedEffect =
+  | CorrelationFilledEffect
+  | CorrelationCalculatedEffect;
 
 export type MessageTrailEffect =
   | MessageSentEffect

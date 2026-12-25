@@ -63,6 +63,7 @@ function Harness({
         changeDeclarations: ({ update }: DeclarationChange) =>
           setDeclarations(update),
         createId: () => `novo-${++created.current}`,
+        pinDataKeys: () => {},
         canUndo: false,
         canRedo: false,
         undo: () => {},
@@ -220,7 +221,6 @@ describe('DefinitionsDialog: itens de dados', () => {
       issues: [
         {
           key: 'item-property-title:pedido_invalido',
-          code: 'item-property-title',
           severity: 'error',
           itemId: 'pedido_invalido.motivo',
           message: 'Título longo demais.',
@@ -343,7 +343,10 @@ describe('DefinitionsDialog: erros', () => {
     const select = () =>
       screen.getByRole('combobox', { name: /^Definição reutilizável 1:/ });
     fireEvent.change(select(), { target: { value: 'e-estoque' } });
-    expect(seen.current.eventDefinitions[0].errorRef).toBe('e-estoque');
+    expect(seen.current.eventDefinitions[0]).toMatchObject({
+      type: 'error',
+      errorRef: 'e-estoque',
+    });
     fireEvent.change(select(), { target: { value: '' } });
     expect(seen.current.eventDefinitions[0]).toEqual({
       id: 'novo-1',
@@ -465,6 +468,7 @@ describe('DefinitionsDialog: troca de tipo do campo', () => {
 
 describe('DefinitionsDialog: nomes em branco', () => {
   const unnamed: Declarations = {
+    ...EMPTY_DECLARATIONS,
     itemDefinitions: [
       {
         id: 'i-1',
@@ -497,7 +501,6 @@ describe('DefinitionsDialog: nomes em branco', () => {
 describe('DefinitionsButton', () => {
   const issue: ProcessIssue = {
     key: 'missing-error-name:e-1',
-    code: 'missing-error-name',
     severity: 'error',
     itemId: 'e-1',
     message: 'Erro sem nome.',
@@ -533,6 +536,137 @@ describe('DefinitionsButton', () => {
     );
 
     expect(screen.getByRole('button').textContent).toContain('2 problemas');
+  });
+});
+
+describe('DefinitionsDialog: mensagens', () => {
+  const MESSAGE_ONLY: Declarations = {
+    ...EMPTY_DECLARATIONS,
+    itemDefinitions: SAMPLE_DECLARATIONS.itemDefinitions,
+    messages: [
+      { id: 'm-pedido', name: 'pedido.recebido', itemRef: 'pedido_invalido' },
+    ],
+  };
+
+  function openMessages(props: Omit<HarnessProps, 'seen'>) {
+    const seen = open(props);
+    fireEvent.click(screen.getByRole('tab', { name: 'Mensagens' }));
+    return seen;
+  }
+
+  it('começa vazia e cria a mensagem só com o nome, sem código', () => {
+    const seen = openMessages({ initial: EMPTY_DECLARATIONS });
+
+    expect(screen.getByText(/Nenhuma mensagem definida/)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Nova mensagem' }));
+    const card = region('Mensagem mensagem_1');
+
+    expect(within(card).queryByLabelText('Código')).toBeNull();
+    expect(within(card).getByText(/pelo nome que a mensagem/)).toBeDefined();
+    expect(seen.current.messages).toEqual([
+      { id: 'novo-1', name: 'mensagem_1' },
+    ]);
+  });
+
+  it('grava a estrutura no itemRef e não oferece a que é coleção', () => {
+    const [item] = SAMPLE_DECLARATIONS.itemDefinitions;
+    const seen = openMessages({
+      initial: {
+        ...EMPTY_DECLARATIONS,
+        itemDefinitions: [item, { id: 'lista', collection: true }],
+        messages: [{ id: 'm-1', name: 'aviso' }],
+      },
+    });
+    const structure = within(region('Mensagem aviso')).getByLabelText(
+      'Dados que a mensagem leva',
+    );
+
+    expect(within(structure).queryByRole('option', { name: 'lista' })).toBe(
+      null,
+    );
+    fireEvent.change(structure, { target: { value: 'pedido_invalido' } });
+
+    expect(seen.current.messages[0]).toEqual({
+      id: 'm-1',
+      name: 'aviso',
+      itemRef: 'pedido_invalido',
+    });
+  });
+
+  it('muda o nome e a documentação e mostra o problema da mensagem', () => {
+    const seen = openMessages({
+      initial: MESSAGE_ONLY,
+      issues: [
+        {
+          key: 'missing-message-name:m-pedido',
+          severity: 'error',
+          itemId: 'm-pedido',
+          message: 'Uma mensagem está sem nome.',
+        },
+      ],
+    });
+    const card = region('Mensagem pedido.recebido');
+
+    expect(within(card).getByText('Uma mensagem está sem nome.')).toBeDefined();
+    fireEvent.change(within(card).getByLabelText('Documentação'), {
+      target: { value: 'Chega do cliente.' },
+    });
+    fireEvent.change(within(card).getByLabelText('Nome'), {
+      target: { value: 'pedido.criado' },
+    });
+
+    expect(seen.current.messages[0]).toMatchObject({
+      name: 'pedido.criado',
+      documentation: [{ text: 'Chega do cliente.' }],
+    });
+  });
+
+  it('recusa remover a mensagem em uso por uma tarefa e remove a sem uso', () => {
+    const inUse: Graph = {
+      nodes: [
+        {
+          id: 'receber',
+          type: 'receive-task',
+          position: { x: 0, y: 0 },
+          data: { label: 'Receber o pedido', messageRef: 'm-pedido' },
+        },
+      ],
+      edges: [],
+    };
+    const seen = openMessages({
+      initial: {
+        ...MESSAGE_ONLY,
+        messages: [...MESSAGE_ONLY.messages, { id: 'm-2', name: 'aviso' }],
+      },
+      graph: inUse,
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Remover a mensagem pedido.recebido',
+      }),
+    );
+    expect(screen.getByRole('alert').textContent).toContain(
+      'bloco "Receber o pedido"',
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remover a mensagem aviso' }),
+    );
+
+    expect(seen.current.messages.map((message) => message.id)).toEqual([
+      'm-pedido',
+    ]);
+  });
+
+  it('só lê sem a permissão de alterar', () => {
+    openMessages({ initial: MESSAGE_ONLY, readOnly: true });
+
+    expect(
+      within(region('Mensagem pedido.recebido'))
+        .getByLabelText('Nome')
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Nova mensagem' })).toBeNull();
   });
 });
 
@@ -600,6 +734,7 @@ describe('DefinitionsDialog: colaboração', () => {
           editor={{
             changeDeclarations: () => {},
             createId: () => 'novo',
+            pinDataKeys: () => {},
             canUndo: false,
             canRedo: false,
             undo: () => {},

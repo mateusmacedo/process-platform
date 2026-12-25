@@ -20,15 +20,8 @@ import type {
 } from '../model/data-catalog';
 import { STEPS_ROOT } from '../model/expression-roots';
 import type { Option } from '../model/fields';
+import type { DataPick } from '../model/pinned-keys';
 import { ConditionValueControl } from './condition-value';
-
-/** Um dado escolhido no construtor, com o bloco e o campo de onde ele vem. */
-export interface DataPick {
-  readonly nodeId: string;
-  readonly stepKey: string;
-  readonly dataKey: string;
-  readonly fieldId?: string;
-}
 
 type Comparison = ConditionOperator | PresenceComparison;
 

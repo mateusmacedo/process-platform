@@ -2,6 +2,7 @@ import { createDeclarationCommands } from './declaration-commands';
 import { createEditorDocument, type EditorDocument } from './editor-document';
 import type { EventDefinitionType } from './model/declarations';
 import { SAMPLE_DECLARATIONS } from './model/declarations-test-kit';
+import type { ProcessPath } from './model/subprocess';
 import type { DocumentChange } from './use-document-history';
 
 const position = { x: 0, y: 0 };
@@ -29,7 +30,7 @@ function documentWith(
   });
 }
 
-function commandsOn(initial: EditorDocument) {
+function commandsOn(initial: EditorDocument, path: ProcessPath = []) {
   let document = initial;
   const changes: DocumentChange[] = [];
   const commands = createDeclarationCommands({
@@ -38,7 +39,7 @@ function commandsOn(initial: EditorDocument) {
       document = change.update(document);
     },
     createId: () => 'e-novo',
-    path: [],
+    path,
   });
   return { commands, changes, current: () => document };
 }
@@ -118,6 +119,40 @@ describe('createDeclarationCommands: documento sem definições', () => {
 
     expect(current().declarations?.errors).toEqual(SAMPLE_DECLARATIONS.errors);
     expect(current().declarations?.itemDefinitions).toEqual([]);
+  });
+});
+
+describe('createDeclarationCommands: dado do processo numa definição', () => {
+  const task = {
+    id: 'pedir',
+    type: 'human-task',
+    position,
+    data: { label: 'Pedido' },
+  };
+  const pick = { nodeId: 'pedir', stepKey: 'pedido', dataKey: 'valor' };
+
+  it('grava no processo principal a chave do bloco citado, com um subprocesso aberto', () => {
+    const { commands, changes, current } = commandsOn(
+      createEditorDocument({ graph: { nodes: [task], edges: [] } }),
+      ['sub'],
+    );
+
+    commands.pinDataKeys(pick);
+
+    expect(changes).toHaveLength(1);
+    expect(current().graph.nodes[0].data.key).toBe('pedido');
+  });
+
+  it('não troca o documento quando a chave já está gravada', () => {
+    const data = { ...task.data, key: 'pedido' };
+    const initial = createEditorDocument({
+      graph: { nodes: [{ ...task, data }], edges: [] },
+    });
+    const { commands, current } = commandsOn(initial);
+
+    commands.pinDataKeys(pick);
+
+    expect(current()).toBe(initial);
   });
 });
 

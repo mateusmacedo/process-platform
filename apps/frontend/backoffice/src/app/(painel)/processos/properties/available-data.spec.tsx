@@ -43,4 +43,17 @@ describe('AvailableData', () => {
       screen.getByText(/Nenhum bloco anterior oferece dados/),
     ).toBeTruthy();
   });
+
+  it('diz o texto de quem a usa quando não há dado a oferecer', () => {
+    render(
+      <AvailableData
+        inputs={[]}
+        onPick={vi.fn()}
+        steps={[]}
+        emptyText="O processo não oferece dados."
+      />,
+    );
+
+    expect(screen.getByText('O processo não oferece dados.')).toBeTruthy();
+  });
 });

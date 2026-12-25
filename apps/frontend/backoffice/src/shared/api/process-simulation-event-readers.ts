@@ -4,7 +4,8 @@ import {
   type UnknownRecord,
 } from '@/shared/process/stored-values';
 import type {
-  CorrelationOrigin,
+  CorrelationCalculatedEffect,
+  CorrelationMessageOrigin,
   CorrelationUpdatedEffect,
   EscalationCaughtEffect,
   EscalationOrigin,
@@ -24,7 +25,7 @@ import { nameOf, recordOrEmpty, textOrNull } from './process-simulation-values';
 
 const ORIGINS: readonly EscalationOrigin[] = ['event', 'child'];
 
-const KEY_ORIGINS: readonly CorrelationOrigin[] = ['sent', 'received'];
+const KEY_ORIGINS: readonly CorrelationMessageOrigin[] = ['sent', 'received'];
 
 function toEscalationThrown(
   value: UnknownRecord,
@@ -211,9 +212,30 @@ function toMessageWait(value: UnknownRecord): MessageWaitEffect | null {
   return { type, step, token, exception, messageName };
 }
 
+function toCorrelationCalculated(
+  value: UnknownRecord,
+): CorrelationCalculatedEffect | null {
+  const { step, key } = value;
+  if (!isFilledText(key)) {
+    return null;
+  }
+  return {
+    type: 'correlation-updated',
+    key,
+    keyName: textOrNull(value.keyName) ?? key,
+    origin: 'context',
+    ...(isFilledText(step) && {
+      calledBy: { step, name: nameOf(value, step) },
+    }),
+  };
+}
+
 function toCorrelationUpdated(
   value: UnknownRecord,
 ): CorrelationUpdatedEffect | null {
+  if (value.origin === 'context') {
+    return toCorrelationCalculated(value);
+  }
   const { step, messageName, key } = value;
   const origin = knownOption({ value: value.origin, options: KEY_ORIGINS });
   if (

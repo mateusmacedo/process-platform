@@ -94,6 +94,65 @@ describe('readDeclarations', () => {
     ).not.toHaveProperty('id');
   });
 
+  it('lê a assinatura só com o obrigatório, e o vínculo sem id', () => {
+    const extensionElements = { 'x:origem': 'erp' };
+    const correlationSubscriptions = [
+      { id: 'a-1', correlationKeyRef: 'k-1', bindings: [] },
+      {
+        id: 'a-2',
+        correlationKeyRef: 'k-2',
+        extensionElements,
+        bindings: [
+          {
+            correlationPropertyRef: 'p-1',
+            dataPath: 'etapas.pedido.numero',
+            language: 'urn:process-platform:expression:cel',
+            documentation: [{ text: 'O número que o ERP devolve.' }],
+          },
+        ],
+      },
+    ];
+
+    const { declarations, tally } = read({
+      correlationSubscriptions: [
+        { id: 'a-1', correlationKeyRef: 'k-1' },
+        correlationSubscriptions[1],
+      ],
+    });
+
+    expect(tally.count).toBe(0);
+    expect(declarations?.correlationSubscriptions).toEqual(
+      correlationSubscriptions,
+    );
+    expect(
+      declarations?.correlationSubscriptions[1].bindings[0],
+    ).not.toHaveProperty('id');
+  });
+
+  it('descarta e conta o que a assinatura traz fora do formato', () => {
+    const { declarations, tally } = read({
+      correlationSubscriptions: [
+        'x',
+        { correlationKeyRef: 'k-1' },
+        { id: 'a-1' },
+        {
+          id: 'a-2',
+          correlationKeyRef: 'k-1',
+          bindings: [
+            'x',
+            { correlationPropertyRef: 'p-1' },
+            { dataPath: 'etapas.a.b' },
+          ],
+        },
+      ],
+    });
+
+    expect(declarations?.correlationSubscriptions).toEqual([
+      { id: 'a-2', correlationKeyRef: 'k-1', bindings: [] },
+    ]);
+    expect(tally.count).toBe(6);
+  });
+
   it('descarta e conta o que a correlação traz fora do formato', () => {
     const { declarations, tally } = read({
       messages: [{ id: 'm-1', name: 'aviso', retention: 24 }],
