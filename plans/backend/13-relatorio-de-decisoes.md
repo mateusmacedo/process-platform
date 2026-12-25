@@ -2937,3 +2937,20 @@ Origem: arquivo final e resumo do agente `conferencia-18-lote-4`, terminado às 
 - **Escolhida**: (c), proposta por ela. **Por quê**: não atrasa nenhum dos dois PRs e não gasta esteira a mais. Até lá esta sessão não mexe nesses arquivos.
 - **Desenho da parte 20**: o agente `desenho-20` abriu às 15:31, com o pedido já gravado, na vaga combinada; só lê o código e grava na pasta de trabalho.
 - **Fonte**: mensagem da jarvis das 15:33; `13-levantamento/retornos/retorno-lacunas-java.md`, na branch dela.
+
+#### Friday (25/12 15:33): o pacote seguinte ao #243 é o resto da parte 9, com a Manual Task, para fechar a #164
+
+- **Questão**: que fatias escrever depois do #243. Das issues abertas desta sessão sobram só as das partes inteiras, e cada fatia é feita dentro da issue da parte.
+- **Opções**: (a) colaboração e conversas (16.3, 16.6, 16.7, 17.1 e 17.2; 55 pontos): quase não cruza com os arquivos da jarvis, mas não fecha issue nenhuma, porque o fecho das partes 16 e 17 espera outras partes; (b) o resto da parte 9 (9.3 a 9.9) com a 8.4, a Manual Task que a 9.9 pede (65 pontos): só depende da F1 da parte 1, que já está na `main`, e fecha a #164 inteira, mas mexe em arquivos do `process-graph`, do `run` e do painel que a jarvis também muda; (c) uma fatia de cada parte: PR sem unidade, e nenhuma issue fecha.
+- **Escolhida**: (b). **Por quê**: é o único conjunto desta sessão que fecha uma issue de parte sem esperar as outras, e o mantenedor cobrou que o número de issues abertas caia. O cruzamento com a jarvis é resolvido pela ordem de entrada na `main` e pelos arquivos próprios em cada registro novo.
+- **Como contar as cinco issues por PR**: pergunta aberta ao mantenedor desde 25/12 (depois das 09:17). Com a meta das 15:26 ("adotando os caminhos recomendados"), vale a recomendada: cada PR leva pelo menos cinco fatias dos desenhos, sem issue nova, e a issue da parte fecha no PR que entrega a última fatia dela. Este pacote leva oito fatias. Se ele disser outra coisa, vale o que ele disser.
+- **Ordem dentro do pacote**: 9.3, 9.8, 9.4, 8.4 com a 9.9, 9.5, 9.6 e 9.7; em cada uma, o serviço antes do painel.
+- **Fonte**: `13-partes/09-recursos-e-interacao-humana.md`, seções 5.1 e 9.3 a 9.9; `13-partes/16-colaboracao.md`, fatias 16.3 a 16.7; `13-partes/08-tarefas.md`, fatia 8.4.
+
+#### Friday (25/12 15:34): combinado com a jarvis para o pacote da parte 9
+
+- **Nomes e formas** (resposta dela às 15:35): a F6, a F7 e a F8 não criam `resources`, `rendering`, `implementation` nem `priority`. Os membros dela em `declarations` (`correlationSubscriptions`, `interfaces` e `supportedInterfaceRefs`) entram antes de `collaboration`, e `resources` entra depois dela. O atributo da Interface e da Operation é `implementationRef`.
+- **`implementation` das tarefas**: a 9.8 fixa a forma. A recusa do `implementation` que não combina com a Operation precisa da F7 na `main`, e fica para a fatia da parte 8 que a trata.
+- **Avisos**: esta sessão avisa antes da 9.4, porque o agente da execução da F6 mexe no `InterpreterWorkflow`; ela avisa o começo e o fim da F7, que toca `NodeTypes`, `NodeField` e as Definições do painel.
+- **Pedido gravado**: `13-levantamento/pedidos/friday-164-fatia-9-3-servico.txt`. O agente abre depois do merge do #243, na branch nova.
+- **Fonte**: mensagem da jarvis das 15:35; `13-partes/01-mensagens-sinais-erros.md`, linhas 499 a 560.
