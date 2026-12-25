@@ -12,9 +12,9 @@ São três projetos Gradle, que viram três projetos do Nx:
 
 Os adaptadores de saída da API ficam em `adapters/out`: a consulta de permissões ao `access` em `rest`. O DynamoDB e o Secrets Manager ficam na lib `integration-persistence` (`packages/integration-persistence`), que a API e o consumidor usam.
 
-Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`. O resultado do pedido de entrada, aceito ou com a carga recusada, fica nas recepções. O `requestId` dele segue na mensagem como correlação: é o `mdc.operationId` das linhas que ela causa depois, como a `Sinal externo difundido` e a `Mensagem do processo consumida` do `run-worker`.
+Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`. O resultado do pedido de entrada, aceito ou com a carga recusada, fica nas recepções. O `requestId` dele segue na mensagem como correlação: é o `mdc.operationId` das linhas que ela causa depois, como a `Sinal externo difundido` e a `Mensagem do processo consumida` do `run-worker`. O pedido recusado leva o código em `mdc.code` da `request_completed` e conta na medida `RequestRefusals`, com `code`, `status` e `route`.
 
-A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou e o repassa ao `access`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span. A rota de eventos, chamada de fora, abre um trace novo, e o webhook de saída não leva o contexto de trace.
+A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou e o repassa ao `access`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span. A rota de eventos, chamada de fora, abre um trace novo, e o webhook de saída não leva o contexto de trace. As chamadas ao DynamoDB, ao Secrets Manager e ao Cognito entram no trace do pedido.
 
 ## Rotas e autenticação
 
