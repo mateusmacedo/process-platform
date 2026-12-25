@@ -28,6 +28,7 @@ import dev.processplatform.process.graph.domain.model.EscalationGraphs;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Lane;
+import dev.processplatform.process.graph.domain.model.CorrelationGraphs;
 import dev.processplatform.process.graph.domain.model.MessageGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -37,6 +38,8 @@ import dev.processplatform.process.graph.domain.model.PublishedGraphs;
 import dev.processplatform.process.graph.domain.model.RunDriver;
 import dev.processplatform.process.graph.domain.model.RunEffect;
 import dev.processplatform.process.graph.domain.model.RunEvent;
+import dev.processplatform.process.graph.domain.model.RunKeyOwner;
+import dev.processplatform.process.graph.domain.model.RunKeyValue;
 import dev.processplatform.process.graph.domain.model.RunGraphs;
 import dev.processplatform.process.graph.domain.model.RunOpenStep;
 import dev.processplatform.process.graph.domain.model.RunStep;
@@ -377,6 +380,29 @@ class SimulationTest {
         result.issues().stream().map(SimulationResult.Issue::code).toList());
     assertEquals("x: nenhuma borda captura a escalação Atraso.",
         result.issues().get(0).message());
+  }
+
+  @Test
+  void deliversTheMessageByItsKeysAndShowsTheirValue() {
+    Graph drawing = CorrelationGraphs.sequence(
+        MessageGraphs.receiving("a", "pedido"),
+        MessageGraphs.receiving("b", "pago"));
+
+    SimulationResult refused = run(drawing, Map.of(), List.of(
+        CorrelationGraphs.order("a", 7), CorrelationGraphs.payment("b", 8)));
+    SimulationResult accepted = run(drawing, Map.of(), List.of(
+        CorrelationGraphs.order("a", 7), CorrelationGraphs.payment("b", 7)));
+
+    assertEquals(1, refused.applied());
+    assertEquals(List.of(new SimulationResult.Issue("correlation-mismatch",
+        "b", "b", 1, "Esta mensagem é de outra execução: o valor não é o "
+            + "mesmo em Pedido.")),
+        refused.issues());
+    assertTrue(accepted.finished());
+    assertEquals(
+        List.of(new RunKeyValue(RunKeyOwner.RUN, "key-pedido",
+            Map.of("prop-numero", 7.0), List.of())),
+        accepted.correlations());
   }
 
   @Test

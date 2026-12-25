@@ -7,11 +7,13 @@ import java.util.Set;
 
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.MessageDeclaration;
+import dev.processplatform.process.graph.domain.model.MessageRetention;
 import dev.processplatform.process.graph.domain.model.Names;
 
 /**
  * As mensagens declaradas no processo: nome único, porque o envio e a espera se
- * casam por ele, e a estrutura da carga existente e que não seja uma coleção.
+ * casam por ele, a estrutura da carga existente e que não seja uma coleção, e o
+ * prazo de retenção, quando há um, dentro do que a plataforma guarda.
  */
 final class MessageDeclarationRules {
 
@@ -34,6 +36,13 @@ final class MessageDeclarationRules {
       issues.addAll(DeclarationRules.structureIssues(declarations,
           message.id(), message.itemRef(), "A mensagem \"" + name + "\"",
           "collection-message-structure"));
+      if (message.retention() != null
+          && MessageRetention.of(message.retention()).isEmpty()) {
+        issues.add(ValidationIssue.ofDeclaration("message-retention",
+            message.id(), "A mensagem \"" + name + "\" precisa de um prazo de "
+                + "retenção de 1 minuto a " + MessageRetention.MAX.toDays()
+                + " dias."));
+      }
     }
     return issues;
   }

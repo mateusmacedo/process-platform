@@ -11,7 +11,10 @@ import java.util.Map;
 
 import dev.processplatform.process.graph.domain.model.MessageDeclaration;
 
-/** A forma canônica das mensagens declaradas no processo. */
+/**
+ * A forma canônica das mensagens declaradas no processo; o prazo só entra na
+ * mensagem que tem um.
+ */
 final class CanonicalMessages {
 
   private CanonicalMessages() {
@@ -37,6 +40,7 @@ final class CanonicalMessages {
     Map<String, String> members = CanonicalDeclarations.base(message);
     putText(members, "itemRef", message.itemRef());
     members.put("name", string(message.name()));
+    putText(members, "retention", message.retention());
     return object(members);
   }
 }
