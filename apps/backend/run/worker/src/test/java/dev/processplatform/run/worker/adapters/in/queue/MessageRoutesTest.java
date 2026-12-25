@@ -115,6 +115,13 @@ class MessageRoutesTest {
         Map.of("prop-" + key.name(), value), List.of());
   }
 
+  /** A chave calculada pelos dados do processo da espera. */
+  private static RunKeyCriterion fromContext(RunCorrelationKey key,
+      Object value) {
+    return new RunKeyCriterion(key, Binding.CONTEXT,
+        Map.of("prop-" + key.name(), value), List.of());
+  }
+
   private void awaits(MessageTarget target, RunKeyCriterion... keys) {
     waits.add(new Candidate<>(target, List.of(keys)));
   }
@@ -247,6 +254,114 @@ class MessageRoutesTest {
           "origem=run remetente=r-1")), log.messages());
     }
     assertMeasured(SENT, "not_waiting", 0);
+  }
+
+  @Test
+  void theMessageThatTwoPredicatesTakeIsOneLineWithTheCount()
+      throws Exception {
+    awaits(SECOND, fromContext(CUSTOMER, SECRET));
+    awaits(THIRD, fromContext(CUSTOMER, SECRET));
+    awaits(target("r-4"), fromContext(CUSTOMER, "outra pessoa"));
+
+    try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
+      InboxMessage message = sent();
+      consume(new MessageSentRoute(publishMessage, metrics), message);
+
+      log.assertCorrelated("Mensagem do processo consumida", "ws-1",
+          message.context().correlationId());
+      assertEquals(line(SENT, "evt-9", "delivered", "esperas=3 receberam=2",
+          "null", "null", "origem=run remetente=r-1")
+          + " destinos=[r-2/token-1, r-3/token-1] predicados=[Cliente]",
+          onlyLine(log, Level.INFO));
+    }
+    assertEquals(List.of(new RunId("r-2"), new RunId("r-3")), delivered);
+    assertMeasured(SENT, "delivered", 2);
+  }
+
+  @Test
+  void theMessageThatNoPredicateTakesIsOneLineWithZero() throws Exception {
+    awaits(SECOND, fromContext(CUSTOMER, "outra pessoa"));
+    awaits(THIRD, fromContext(CUSTOMER, "mais outra"));
+
+    try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
+      consume(new MessageSentRoute(publishMessage, metrics), sent());
+
+      assertEquals(line(SENT, "evt-9", "not_waiting", "esperas=2 receberam=0",
+          "null", "null", "origem=run remetente=r-1"),
+          onlyLine(log, Level.INFO));
+    }
+    assertEquals(List.of(), delivered);
+    assertMeasured(SENT, "not_waiting", 0);
+  }
+
+  @Test
+  void theOnlyPredicateNamesTheRunLikeAnyOtherWait() throws Exception {
+    awaits(SECOND, fromContext(CUSTOMER, SECRET));
+
+    try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
+      consume(new MessageSentRoute(publishMessage, metrics), sent());
+
+      assertEquals(line(SENT, "evt-9", "delivered", "esperas=1 receberam=1",
+          "r-2", "token-1", "origem=run remetente=r-1")
+          + " predicados=[Cliente]", onlyLine(log, Level.INFO));
+    }
+    assertMeasured(SENT, "delivered", 1);
+  }
+
+  @Test
+  void theLineNamesOnlyTheFirstOfManyRunsAndCountsAll() throws Exception {
+    for (int run = 2; run <= 8; run++) {
+      awaits(target("r-" + run), fromContext(CUSTOMER, SECRET));
+    }
+
+    try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
+      consume(new MessageSentRoute(publishMessage, metrics), sent());
+
+      assertEquals(line(SENT, "evt-9", "delivered", "esperas=7 receberam=7",
+          "null", "null", "origem=run remetente=r-1")
+          + " destinos=[r-2/token-1, r-3/token-1, r-4/token-1, r-5/token-1,"
+          + " r-6/token-1] predicados=[Cliente]", onlyLine(log, Level.INFO));
+    }
+    assertMeasured(SENT, "delivered", 7);
+  }
+
+  @Test
+  void theAmbiguousKeyBesideAPredicateIsWarnedInTheSameLine()
+      throws Exception {
+    awaits(SECOND, filled(CUSTOMER, SECRET));
+    awaits(THIRD, filled(CUSTOMER, SECRET));
+    awaits(target("r-4"), fromContext(CUSTOMER, SECRET));
+
+    try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
+      consume(new MessageSentRoute(publishMessage, metrics), sent());
+
+      assertEquals(line(SENT, "evt-9", "delivered", "esperas=3 receberam=1",
+          "r-4", "token-1", "origem=run remetente=r-1")
+          + " predicados=[Cliente] motivo=message_ambiguous candidatas=2"
+          + " execuções=[r-2, r-3] chaves=[Cliente] propriedades=[]",
+          onlyLine(log, Level.WARN));
+    }
+    assertMeasured(SENT, "delivered", 1);
+  }
+
+  @Test
+  void theMessageTheQueueRepeatsIsLoggedAsRepeatedAndCountsNothing()
+      throws Exception {
+    awaits(SECOND, fromContext(CUSTOMER, SECRET));
+    awaits(THIRD, fromContext(CUSTOMER, SECRET));
+    MessageSentRoute route = new MessageSentRoute(publishMessage, metrics);
+    consume(route, sent());
+    measures.clear();
+
+    try (CapturedLog log = CapturedLog.of(MessageReport.class)) {
+      consume(route, sent());
+
+      assertEquals(line(SENT, "evt-9", "repeated", "esperas=2 receberam=0",
+          "null", "null", "origem=run remetente=r-1")
+          + " destinos=[r-2/token-1, r-3/token-1]", onlyLine(log, Level.INFO));
+    }
+    assertEquals(2, delivered.size());
+    assertMeasured(SENT, "repeated", 0);
   }
 
   @Test

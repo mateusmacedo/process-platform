@@ -66,7 +66,11 @@ import io.temporal.testing.WorkflowReplayer;
  * {@code correlation} sai do cenário
  * {@code theRetainedMessageOfTheSameKeyReachesTheWaitThatOpens} do
  * {@link InterpreterWorkflowCorrelationTest} e prova as chaves de correlação
- * projetadas e a mensagem guardada antes da espera (ADR 0057). O
+ * projetadas e a mensagem guardada antes da espera (ADR 0057); o
+ * {@code correlation-context} sai do cenário
+ * {@code theKeyFollowsTheDataAndTheRetainedMessageReachesTheWaitOfItsValue} do
+ * {@link InterpreterWorkflowContextCorrelationTest} e prova a chave calculada
+ * pelos dados do processo, que muda com eles (ADR 0057). O
  * {@code decision-rejections} sai do cenário
  * {@code aDecisionOnItsWayWhenTheRunEndsIsRejectedAsClosed} do
  * {@link InterpreterWorkflowTest} e prova a recusa {@code run_closed} da
@@ -82,8 +86,8 @@ class RecordedHistoriesReplayTest {
       "milestone-parking", "loops", "for-each", "real-timers", "signals",
       "pause-gates", "incidents", "child-runs", "compensation",
       "activities", "decision-left-queued", "decision-rejections", "errors",
-      "escalations", "signal-broadcast", "messages",
-      "correlation");
+      "escalations", "signal-broadcast", "messages", "correlation",
+      "correlation-context");
 
   /**
    * WHY: os históricos gravados com a forma de hoje da projeção. O
@@ -97,7 +101,7 @@ class RecordedHistoriesReplayTest {
       "real-timers", "signals", "pause-gates", "incidents", "child-runs",
       "compensation", "activities", "decision-left-queued",
       "decision-rejections", "errors", "escalations", "signal-broadcast",
-      "messages", "correlation");
+      "messages", "correlation", "correlation-context");
   private static final String PROJECT_ACTIVITY = "Project";
   private static final ObjectMapper JSON = new ObjectMapper();
 
