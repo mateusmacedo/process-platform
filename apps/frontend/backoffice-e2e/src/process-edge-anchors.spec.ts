@@ -3,8 +3,6 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { seedBinding } from './support/board-setup';
 import {
   type BorderPlace,
-  borderOnCanvas,
-  borderOnScreen,
   clickEdge,
   endOfEdge,
   type FlowEnd,
@@ -25,6 +23,10 @@ import {
   properties,
   toolbar,
 } from './support/process-editor-screen';
+import {
+  outlineOnCanvas,
+  outlineOnScreen,
+} from './support/process-element-shapes';
 import type { ProcessWorld } from './support/process-service/world';
 import { publish, saveDraft } from './support/process-workspace-screen';
 import { expectCurrentStep, runDiagram } from './support/run-diagram-screen';
@@ -55,8 +57,8 @@ const RIGHT_MIDDLE: BorderPlace = { side: 'right', at: 0.5 };
 const LEFT_MIDDLE: BorderPlace = { side: 'left', at: 0.5 };
 /** Fora dos vértices do losango: o meio do lado de cima à esquerda dele. */
 const UPPER_LEFT_SIDE: BorderPlace = { side: 'top', at: 0.25 };
-/** O meio do lado de baixo à direita do losango. */
-const LOWER_RIGHT_SIDE: BorderPlace = { side: 'right', at: 0.75 };
+/** O meio do lado de cima à direita do losango; o de baixo é onde o ponto do ramo "Não" já fica. */
+const UPPER_RIGHT_SIDE: BorderPlace = { side: 'right', at: 0.25 };
 
 /** Início, Conferir pedido e Valor alto? lado a lado; Início e Conferir pedido ainda sem conexão. */
 const PURCHASE: DraftParams = {
@@ -148,7 +150,7 @@ interface DropParams {
 async function dropOnBorder({ page, from, node, place }: DropParams) {
   await from.hover();
   await page.mouse.down();
-  const { x, y } = await borderOnScreen({ node, place });
+  const { x, y } = await outlineOnScreen({ node, place });
   await page.mouse.move(x, y, { steps: DRAG_STEPS });
   await page.mouse.up();
 }
@@ -168,7 +170,7 @@ interface TouchParams {
 /** Quanto a ponta da linha está longe do lugar da borda, em pixels do canvas. */
 async function gapOf({ flow, end, node, place }: TouchParams): Promise<number> {
   const drawn = await endOfEdge({ edge: flow, end });
-  const wanted = await borderOnCanvas({ node, place });
+  const wanted = await outlineOnCanvas({ node, place });
   return Math.hypot(drawn.x - wanted.x, drawn.y - wanted.y);
 }
 
@@ -272,7 +274,7 @@ test.describe('processos: conexão em qualquer ponto da borda', () => {
         flow: exit,
         end: 'source',
         node: split,
-        place: LOWER_RIGHT_SIDE,
+        place: UPPER_RIGHT_SIDE,
       },
     } as const;
 
@@ -288,7 +290,7 @@ test.describe('processos: conexão em qualquer ponto da borda', () => {
       page,
       from: gripOf(exit, 'source'),
       node: split,
-      place: LOWER_RIGHT_SIDE,
+      place: UPPER_RIGHT_SIDE,
     });
     await expect(exit).toHaveCount(1);
     await expectTouch(onSplit.exit);

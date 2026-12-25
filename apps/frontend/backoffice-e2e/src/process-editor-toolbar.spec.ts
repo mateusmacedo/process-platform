@@ -12,6 +12,7 @@ import {
   selectWithOthers,
   toolbar,
 } from './support/process-editor-screen';
+import { circleOf, partStyleOf } from './support/process-element-shapes';
 import { singleStepSimulation } from './support/process-service/simulation-answers';
 import { missingConnections } from './support/process-service/validation-answers';
 import { test } from './support/session-test';
@@ -133,7 +134,13 @@ test.describe('editor de processos: reconexão, barra e foco', () => {
     await page.keyboard.press('Tab');
     await focused.focus();
     await expect(focused).toBeFocused();
-    await expect(focused).toHaveCSS('outline-style', 'solid');
+    const ring = { element: circleOf(focused), part: '::after' } as const;
+    expect(await partStyleOf({ ...ring, property: 'border-top-style' })).toBe(
+      'solid',
+    );
+    expect(await partStyleOf({ ...ring, property: 'border-top-width' })).toBe(
+      '2px',
+    );
   });
 });
 
