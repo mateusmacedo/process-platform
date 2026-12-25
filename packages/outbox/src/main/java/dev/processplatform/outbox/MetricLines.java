@@ -16,8 +16,14 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 /**
  * As medidas dos serviços em linhas EMF (Embedded Metric Format da
  * CloudWatch), uma por medida, no stdout: o namespace {@value #NAMESPACE}, a
- * dimensão {@code Service} (o serviço dono da aplicação) e, fora das
- * dimensões, a aplicação e as propriedades da medida, que ficam só no log.
+ * dimensão {@code Service} (o serviço dono da aplicação), a mesma com a
+ * dimensão {@code Application} e, fora das dimensões, as propriedades da
+ * medida, que ficam só no log.
+ *
+ * <p>
+ * WHY: dois conjuntos de dimensões, e não um: o do serviço soma as aplicações
+ * dele, como sempre somou, e o da aplicação separa a API, o consumidor e o
+ * worker, que caem no mesmo {@code Service}.
  *
  * <p>
  * WHY: a linha sai pela categoria {@value #CATEGORY}, que o
@@ -67,12 +73,30 @@ public final class MetricLines {
   public static final String SIGNAL_THROWN = "SignalThrown";
   /** Sinal que uma borda capturou. */
   public static final String SIGNAL_CAUGHT = "SignalCaught";
+  /** Mensagem do processo enviada por uma etapa. */
+  public static final String MESSAGE_SENT = "MessageSent";
+  /** Mensagem do processo que uma borda recebeu. */
+  public static final String MESSAGE_CAUGHT = "MessageCaught";
+  /** Esperas que receberam a mensagem do processo, com o resultado. */
+  public static final String MESSAGE_DELIVERIES = "MessageDeliveries";
+  /** Mensagem do processo que a execução não aplicou, com o motivo. */
+  public static final String MESSAGE_DISCARDED = "MessageDiscarded";
+  /** De guardar a mensagem sem ninguém a esperar até entregá-la. */
+  public static final String MESSAGE_RETENTION_TIME = "MessageRetentionTime";
+  /** Mensagem guardada que venceu sem ninguém a esperar. */
+  public static final String MESSAGE_EXPIRED = "MessageExpired";
+  /** Resposta de marco que a execução não aplicou, com o motivo. */
+  public static final String MILESTONE_ANSWER_DISCARDED = "MilestoneAnswerDiscarded";
+  /** Vencimento de espera por vaga que a execução não aplicou. */
+  public static final String CAPACITY_EXPIRY_DISCARDED = "CapacityExpiryDiscarded";
+  /** Pedido que a API respondeu com erro, com o código da resposta. */
+  public static final String REQUEST_REFUSALS = "RequestRefusals";
 
   /** Gravação que se repetiu porque outro pedido a disputou. */
   public static final String WRITE_DISPUTES = "WriteDisputes";
 
   static final String SERVICE = "Service";
-  static final String APPLICATION_PROPERTY = "Application";
+  static final String APPLICATION = "Application";
   private static final String APPLICATION_NAME = "quarkus.application.name";
   private static final String UNKNOWN = "unknown";
   private static final ObjectMapper JSON = new ObjectMapper();
@@ -148,9 +172,10 @@ public final class MetricLines {
         .addObject().put("Namespace", NAMESPACE);
     ArrayNode dimensions = directive.putArray("Dimensions");
     dimensions.addArray().add(SERVICE);
+    dimensions.addArray().add(SERVICE).add(APPLICATION);
     directive.putArray("Metrics").addObject().put("Name", metric)
         .put("Unit", unit.value());
-    root.put(SERVICE, serviceName).put(APPLICATION_PROPERTY, application);
+    root.put(SERVICE, serviceName).put(APPLICATION, application);
     for (Map.Entry<String, String> property : properties.entrySet()) {
       if (!root.has(property.getKey()) && !property.getKey().equals(metric)) {
         root.put(property.getKey(), property.getValue());

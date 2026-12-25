@@ -34,8 +34,24 @@ public final class LogContext implements AutoCloseable {
   public static final String RUN_ID = "runId";
   public static final String ACTIVATION_ID = "activationId";
   public static final String OPERATION_ID = "operationId";
+  public static final String TASK_ID = "taskId";
+  public static final String BOARD_ID = "boardId";
+  public static final String PROCESS_ID = "processId";
+  public static final String INCIDENT_ID = "incidentId";
+  /** A execução filha que a linha cita; a mãe é a {@value #RUN_ID}. */
+  public static final String CHILD_RUN_ID = "childRunId";
+  public static final String PARTNER_ID = "partnerId";
+  public static final String CONNECTION_ID = "connectionId";
+
+  /**
+   * As chaves que a rota ou a mensagem pode citar. WHY: só entram no mapa com
+   * valor, para o de quem não as cita ficar como sempre foi.
+   */
+  private static final List<String> CITED = List.of(TASK_ID, BOARD_ID,
+      PROCESS_ID, INCIDENT_ID, CHILD_RUN_ID, PARTNER_ID, CONNECTION_ID);
   static final List<String> KEYS = List.of(WORKSPACE_ID, CARD_ID, RUN_ID,
-      ACTIVATION_ID, OPERATION_ID);
+      ACTIVATION_ID, OPERATION_ID, TASK_ID, BOARD_ID, PROCESS_ID, INCIDENT_ID,
+      CHILD_RUN_ID, PARTNER_ID, CONNECTION_ID);
 
   private LogContext() {
   }
@@ -55,6 +71,10 @@ public final class LogContext implements AutoCloseable {
    */
   public static void fill(Map<String, String> fields) {
     clear();
+    put(fields);
+  }
+
+  private static void put(Map<String, String> fields) {
     for (Map.Entry<String, String> field : fields.entrySet()) {
       String value = field.getValue();
       if (KEYS.contains(field.getKey()) && value != null && !value.isBlank()) {
@@ -65,7 +85,8 @@ public final class LogContext implements AutoCloseable {
 
   /**
    * As chaves de uma mensagem do barramento: o workspace e a correlação do
-   * envelope e, do corpo, o cartão, a execução e a ativação que ele cita.
+   * envelope e, do corpo, o cartão, a execução, a ativação e os outros
+   * recursos que ele cita ({@link #TASK_ID}, {@link #BOARD_ID} e os demais).
    */
   public static Map<String, String> ofMessage(String workspaceId,
       String correlationId, JsonNode body) {
@@ -75,12 +96,14 @@ public final class LogContext implements AutoCloseable {
     fields.put(CARD_ID, textOf(body, CARD_ID));
     fields.put(RUN_ID, textOf(body, RUN_ID));
     fields.put(ACTIVATION_ID, textOf(body, ACTIVATION_ID));
+    cite(fields, key -> textOf(body, key));
     return fields;
   }
 
   /**
-   * As chaves de uma rota REST: o workspace, o cartão e a execução do
-   * caminho, lidos pelo nome do parâmetro, e o {@code requestId} como
+   * As chaves de uma rota REST: o workspace, o cartão, a execução e os outros
+   * recursos do caminho ({@link #TASK_ID}, {@link #BOARD_ID} e os demais),
+   * lidos pelo nome do parâmetro, e o {@code requestId} como
    * {@value #OPERATION_ID}, a correlação dos fatos que o pedido grava.
    */
   public static Map<String, String> ofRoute(
@@ -89,8 +112,19 @@ public final class LogContext implements AutoCloseable {
     for (String key : List.of(WORKSPACE_ID, CARD_ID, RUN_ID)) {
       fields.put(key, pathParameter.apply(key));
     }
+    cite(fields, pathParameter);
     fields.put(OPERATION_ID, requestId);
     return fields;
+  }
+
+  private static void cite(Map<String, String> fields,
+      UnaryOperator<String> source) {
+    for (String key : CITED) {
+      String value = source.apply(key);
+      if (value != null && !value.isBlank()) {
+        fields.put(key, value);
+      }
+    }
   }
 
   /**
@@ -126,12 +160,42 @@ public final class LogContext implements AutoCloseable {
   /**
    * Roda um trabalho síncrono com as chaves no MDC: a linha do resultado, que
    * sai na continuação de um cliente assíncrono, em outra thread, onde as
-   * chaves da mensagem não chegam.
+   * chaves da mensagem não chegam. As que já estavam na thread voltam depois.
    */
   public static void during(Map<String, String> fields, Runnable work) {
+    Map<String, Object> before = inPlace();
     try (LogContext scope = open(fields)) {
       work.run();
+    } finally {
+      before.forEach(MDC::put);
     }
+  }
+
+  /**
+   * Roda um trabalho síncrono com mais chaves no MDC, sem tirar as que já
+   * estão: a linha que cita um recurso a mais do que o contexto dela, como a
+   * execução filha ou o incidente. Depois, o MDC volta ao que era.
+   */
+  public static void adding(Map<String, String> fields, Runnable work) {
+    Map<String, Object> before = inPlace();
+    put(fields);
+    try {
+      work.run();
+    } finally {
+      clear();
+      before.forEach(MDC::put);
+    }
+  }
+
+  private static Map<String, Object> inPlace() {
+    Map<String, Object> present = new HashMap<>();
+    for (String key : KEYS) {
+      Object value = MDC.get(key);
+      if (value != null) {
+        present.put(key, value);
+      }
+    }
+    return present;
   }
 
   /** Tira do MDC todas as chaves de correlação. */
