@@ -13,6 +13,7 @@ import dev.processplatform.run.core.application.service.ListIncidents;
 import dev.processplatform.run.core.application.service.ListRunTimeline;
 import dev.processplatform.run.core.application.service.ListRuns;
 import dev.processplatform.run.core.application.service.RequestCancellation;
+import dev.processplatform.run.core.application.service.RequestMessage;
 import dev.processplatform.run.core.application.service.RequestMigrationAnalysis;
 import dev.processplatform.run.core.application.service.RequestPause;
 import dev.processplatform.run.core.application.service.RequestResolution;
@@ -102,6 +103,12 @@ public class UseCases {
   @ApplicationScoped
   RequestSignal requestSignal(Grants grants, Runs runs, Clock clock) {
     return new RequestSignal(grants, runs, clock);
+  }
+
+  @Produces
+  @ApplicationScoped
+  RequestMessage requestMessage(Grants grants, Runs runs, Clock clock) {
+    return new RequestMessage(grants, runs, clock);
   }
 
   @Produces

@@ -25,6 +25,8 @@ import dev.processplatform.run.core.domain.model.Closing;
 import dev.processplatform.run.core.domain.model.EngineState;
 import dev.processplatform.run.core.domain.model.IdempotencyKey;
 import dev.processplatform.run.core.domain.model.InterpreterEffect;
+import dev.processplatform.run.core.domain.model.MessageListener;
+import dev.processplatform.run.core.domain.model.MessageSubscription;
 import dev.processplatform.run.core.domain.model.Outcome;
 import dev.processplatform.run.core.domain.model.ParentRun;
 import dev.processplatform.run.core.domain.model.ProcessRef;
@@ -300,6 +302,55 @@ class RunsResourceTest extends ResourceTestBase {
     given().when().get(RUNS + "/r-1").then().statusCode(200)
         .body("$", hasKey("signalSubscriptions"))
         .body("signalSubscriptions", empty());
+  }
+
+  @Test
+  void showsTheStepThatWaitsForAMessageAndItsDueDate() {
+    runs.put(WORKSPACE, store("r-1", "c-1", 0).project(
+        new InterpreterEffect.MessageWaitStarted(new ActivationId("token-2"),
+            "n-wait", "Esperar pagamento", List.of("pagamento"),
+            Optional.of(Instant.parse("2026-12-11T12:00:00Z"))),
+        bySystem("evt-wait")).state());
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("activations[0].waiting", is("message"))
+        .body("activations[0].taskId", nullValue())
+        .body("activations[0].dueAt", is("2026-12-11T12:00:00Z"));
+  }
+
+  @Test
+  void showsTheMessagesThatTheStepAndItsBoundaryAwait() {
+    MessageListener step = new MessageListener(
+        new MessageSubscription("n-wait", "token-2", "pagamento"),
+        "Esperar pagamento", Optional.empty());
+    MessageListener boundary = new MessageListener(
+        new MessageSubscription("n-buy", "token-1", "cancelamento"),
+        "Comprar", Optional.of(
+            new TaskForm.ExceptionOption("n-stop", "Cancelado", true)));
+    runs.put(WORKSPACE, waitingForAna(store("r-1", "c-1", 0)).project(
+        new InterpreterEffect.MessageListeners(List.of(step, boundary)),
+        bySystem("evt-listening")).state());
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("messageSubscriptions.activationId",
+            contains("token-2", "token-1"))
+        .body("messageSubscriptions[0].step", is("n-wait"))
+        .body("messageSubscriptions[0].stepName", is("Esperar pagamento"))
+        .body("messageSubscriptions[0].messageName", is("pagamento"))
+        .body("messageSubscriptions[0]", hasKey("exception"))
+        .body("messageSubscriptions[0].exception", nullValue())
+        .body("messageSubscriptions[1].exception.id", is("n-stop"))
+        .body("messageSubscriptions[1].exception.name", is("Cancelado"))
+        .body("messageSubscriptions[1].exception.interrupting", is(true));
+  }
+
+  @Test
+  void theRunThatAwaitsNoMessageAnswersAnEmptyList() {
+    waitingForAna(store("r-1", "c-1", 0));
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("$", hasKey("messageSubscriptions"))
+        .body("messageSubscriptions", empty());
   }
 
   @Test
