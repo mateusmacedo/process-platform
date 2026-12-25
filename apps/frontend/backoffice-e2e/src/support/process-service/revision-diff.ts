@@ -1,3 +1,4 @@
+import { collaborationChanges } from '../process-collaboration-diff';
 import type { JsonObject } from './records';
 
 type Items = ReadonlyMap<string, JsonObject>;
@@ -120,7 +121,7 @@ function edgeChanges({ from, to }: Sides): JsonObject {
   };
 }
 
-/** O que mudou do desenho `from` para o `to`: blocos e ligações, e nenhuma raia. */
+/** O que mudou do documento `from` para o `to`: blocos, ligações e colaboração, e nenhuma raia nem outra definição. */
 export function revisionDiff({
   from,
   to,
@@ -140,5 +141,6 @@ export function revisionDiff({
     nodes: nodeChanges(nodes),
     edges: edgeChanges(edges),
     lanes: { added: [], removed: [], changed: [] },
+    declarations: collaborationChanges({ from, to }),
   };
 }

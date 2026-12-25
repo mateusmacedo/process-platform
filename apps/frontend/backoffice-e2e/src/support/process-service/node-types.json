@@ -30,7 +30,8 @@
           "requirement": "conditional"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "target"
     },
     {
       "kind": "wait-event",
@@ -100,7 +101,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["signal"]
+      "eventDefinitionTypes": ["signal"],
+      "messageFlowSide": "target"
     },
     {
       "kind": "throw-event",
@@ -148,7 +150,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["escalation", "signal"]
+      "eventDefinitionTypes": ["escalation", "signal"],
+      "messageFlowSide": "source"
     },
     {
       "kind": "timer",
@@ -196,7 +199,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "none"
     },
     {
       "kind": "exception",
@@ -246,7 +250,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["error", "escalation", "signal"]
+      "eventDefinitionTypes": ["error", "escalation", "signal"],
+      "messageFlowSide": "target"
     },
     {
       "kind": "end",
@@ -296,7 +301,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": ["error", "escalation", "signal"]
+      "eventDefinitionTypes": ["error", "escalation", "signal"],
+      "messageFlowSide": "source"
     },
     {
       "kind": "task",
@@ -338,7 +344,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "both"
     },
     {
       "kind": "human-task",
@@ -438,7 +445,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "both"
     },
     {
       "kind": "approval",
@@ -536,7 +544,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "both"
     },
     {
       "kind": "automated-task",
@@ -632,7 +641,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "both"
     },
     {
       "kind": "send-message",
@@ -722,7 +732,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "both"
     },
     {
       "kind": "subprocess",
@@ -806,7 +817,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "both"
     },
     {
       "kind": "decision",
@@ -850,7 +862,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "none"
     },
     {
       "kind": "merge",
@@ -874,7 +887,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "none"
     },
     {
       "kind": "inclusive-split",
@@ -918,7 +932,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "none"
     },
     {
       "kind": "inclusive-join",
@@ -948,7 +963,8 @@
           "requirement": "required"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "none"
     },
     {
       "kind": "parallel-split",
@@ -974,7 +990,8 @@
           "requirement": "required"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "none"
     },
     {
       "kind": "parallel-join",
@@ -1004,7 +1021,8 @@
           "requirement": "required"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "none"
     },
     {
       "kind": "loop",
@@ -1038,7 +1056,8 @@
           "requirement": "required"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "none"
     },
     {
       "kind": "for-each",
@@ -1086,7 +1105,8 @@
           "requirement": "optional"
         }
       ],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "both"
     },
     {
       "kind": "annotation",
@@ -1094,7 +1114,8 @@
       "outputMode": "none",
       "ports": [],
       "fields": [],
-      "eventDefinitionTypes": []
+      "eventDefinitionTypes": [],
+      "messageFlowSide": "none"
     }
   ]
 }

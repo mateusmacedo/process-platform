@@ -1,3 +1,4 @@
+import { partnerUses } from '../process-collaboration-partners';
 import type { ServiceAnswer } from '../service-types';
 import type { PartnerFields, PartnerType, StoredPartner } from './partners';
 import type { JsonObject } from './records';
@@ -133,8 +134,12 @@ function createPartner(request: ProcessRequest): ServiceAnswer {
   return answerWith(CREATED, request.world.partners.create(fields));
 }
 
+/** Só a leitura de um parceiro diz quem o usa: a lista, a criação e a alteração saem sem o membro. */
 function viewPartner({ world, params }: ProcessRequest): ServiceAnswer {
-  return answerWith(OK, world.partners.get(params.partnerId));
+  const partner = world.partners.get(params.partnerId);
+  const { partnerId, revision } = partner;
+  const usedBy = partnerUses({ processes: world.all(), partnerId });
+  return { status: OK, body: { ...partner, usedBy }, revision };
 }
 
 function changePartner(request: ProcessRequest): ServiceAnswer {
@@ -144,13 +149,23 @@ function changePartner(request: ProcessRequest): ServiceAnswer {
   return answerWith(OK, request.world.partners.update({ current, fields }));
 }
 
+/** O parceiro que uma versão publicada cita não sai: `409 partner_in_use`, com os processos na mensagem. */
 function removePartner(request: ProcessRequest): ServiceAnswer {
+  const { world } = request;
   const { partnerId } = partnerToChange(request);
-  request.world.partners.remove(partnerId);
+  const uses = partnerUses({ processes: world.all(), partnerId });
+  if (uses.length > 0) {
+    const names = uses.map(({ name }) => `"${name}"`).join(', ');
+    refuseConflict(
+      'partner_in_use',
+      `O parceiro não pode sair, porque versões publicadas o usam. Processos: ${names}.`,
+    );
+  }
+  world.partners.remove(partnerId);
   return { status: NO_CONTENT };
 }
 
-/** Os parceiros do workspace: lista (com o filtro por tipo), criação, leitura, alteração e remoção. */
+/** Os parceiros do workspace: lista (com o filtro por tipo), criação, leitura (com o uso), alteração e remoção. */
 export const PARTNER_HANDLERS: ProcessHandlers = {
   'get /partners': listPartners,
   'post /partners': createPartner,

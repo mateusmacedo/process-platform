@@ -10,6 +10,12 @@ import {
   PARTNERS_ADDRESS,
 } from './support/partners-screen';
 import {
+  PURCHASE_COLLABORATION,
+  processWithCollaboration,
+} from './support/process-collaboration-sample';
+import { EXAMPLE_PROCESS, MAIN_PROCESS_ID } from './support/process-documents';
+import { canvas } from './support/process-editor-screen';
+import {
   BOARD_PERMISSIONS,
   memberSession,
   PROCESS_PERMISSIONS,
@@ -140,6 +146,105 @@ test.describe('Parceiros', () => {
     ).toBeVisible();
     await expectPartnerRows(page, [ROLE_ROW]);
     expect(processes.partners.list()).toMatchObject([{ name: 'Banco' }]);
+  });
+
+  test('diz em que processos o parceiro é usado e leva ao editor de cada um', async ({
+    page,
+    processes,
+  }) => {
+    processes.partners.seed(STATIONERY_COMPANY);
+    processes.seed(
+      processWithCollaboration({
+        collaboration: PURCHASE_COLLABORATION,
+        published: true,
+      }),
+    );
+    await openPartners(page);
+
+    await page
+      .getByRole('button', { name: 'Onde é usado o parceiro Papelaria Aurora' })
+      .click();
+    const dialog = page.getByRole('dialog', {
+      name: 'Onde Papelaria Aurora é usado',
+    });
+    await expect(
+      dialog
+        .getByRole('list', { name: 'Processos que usam o parceiro' })
+        .getByRole('listitem'),
+    ).toHaveText([`${EXAMPLE_PROCESS}, versão 1`]);
+    await dialog.getByRole('link', { name: EXAMPLE_PROCESS }).click();
+
+    await expect(page).toHaveURL(
+      new RegExp(`/processos\\?processo=${MAIN_PROCESS_ID}$`),
+    );
+    await expect(canvas(page)).toBeVisible();
+  });
+
+  test('o parceiro citado só no rascunho não conta como usado e pode sair', async ({
+    page,
+    processes,
+  }) => {
+    processes.partners.seed(STATIONERY_COMPANY);
+    processes.seed(
+      processWithCollaboration({ collaboration: PURCHASE_COLLABORATION }),
+    );
+    await openPartners(page);
+
+    await page
+      .getByRole('button', { name: 'Onde é usado o parceiro Papelaria Aurora' })
+      .click();
+    const usage = page.getByRole('dialog', {
+      name: 'Onde Papelaria Aurora é usado',
+    });
+    await expect(
+      usage.getByText(
+        'Nenhuma versão publicada de processo usa este parceiro.',
+      ),
+    ).toBeVisible();
+    await usage.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Remover o parceiro Papelaria Aurora' })
+      .click();
+    await page
+      .getByRole('dialog', { name: 'Remover parceiro' })
+      .getByRole('button', { name: 'Remover' })
+      .click();
+
+    await expect(page.getByText(EMPTY_TEXT)).toBeVisible();
+    expect(processes.partners.list()).toHaveLength(0);
+  });
+
+  test('recusa remover o parceiro em uso, com o motivo e os processos', async ({
+    page,
+    processes,
+  }) => {
+    processes.partners.seed(STATIONERY_COMPANY);
+    processes.seed(
+      processWithCollaboration({
+        collaboration: PURCHASE_COLLABORATION,
+        published: true,
+      }),
+    );
+    await openPartners(page);
+
+    await page
+      .getByRole('button', { name: 'Remover o parceiro Papelaria Aurora' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Remover parceiro' });
+    await dialog.getByRole('button', { name: 'Remover' }).click();
+
+    await expect(dialog.getByRole('alert')).toHaveText(
+      'Este parceiro não pode sair, porque versões publicadas de processos o usam.',
+    );
+    await expect(
+      dialog
+        .getByRole('list', { name: 'Processos que usam o parceiro' })
+        .getByRole('listitem'),
+    ).toHaveText([`${EXAMPLE_PROCESS}, versão 1`]);
+    await expect(
+      dialog.getByRole('link', { name: EXAMPLE_PROCESS }),
+    ).toHaveAttribute('href', `/processos?processo=${MAIN_PROCESS_ID}`);
+    expect(processes.partners.list()).toHaveLength(1);
   });
 
   test('sem workspace:manage, o menu não mostra Parceiros e a rota leva para a página sem acesso', async ({
