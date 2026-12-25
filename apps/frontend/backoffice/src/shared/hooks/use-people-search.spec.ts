@@ -129,7 +129,6 @@ describe('usePeopleSearch', () => {
       succeeded({ items: [ANA], nextCursor: null }),
       failed({
         kind: 'invalid',
-        message: 'Padrão.',
         status: 403,
         problem: { type: 'forbidden', title: 'Falha ao buscar.', status: 403 },
       }),
@@ -154,7 +153,6 @@ describe('usePeopleSearch', () => {
     const { api } = apiReturning(
       failed({
         kind: 'invalid',
-        message: 'Padrão.',
         status: 403,
         problem: { type: 'forbidden', title: 'Falha ao buscar.', status: 403 },
       }),

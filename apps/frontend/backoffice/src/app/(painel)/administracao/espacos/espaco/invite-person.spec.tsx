@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { succeeded } from '@/shared/api/api-result';
+import type { WorkspaceMember } from '@/shared/api/access-contract';
+import { type ApiResult, succeeded } from '@/shared/api/api-result';
 
 import {
   AdminProviders,
@@ -119,7 +120,7 @@ describe('InvitePerson', () => {
     let finish: () => void = () => undefined;
     const inviteMember = vi.fn(
       () =>
-        new Promise<ReturnType<typeof succeeded>>((resolve) => {
+        new Promise<ApiResult<WorkspaceMember>>((resolve) => {
           finish = () =>
             resolve(
               succeeded({
@@ -128,6 +129,8 @@ describe('InvitePerson', () => {
                 email: 'nova@example.com',
                 roles: ['r-reader'],
                 status: 'pending' as const,
+                groups: [],
+                attributes: {},
               }),
             );
         }),

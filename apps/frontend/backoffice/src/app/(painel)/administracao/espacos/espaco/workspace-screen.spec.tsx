@@ -133,7 +133,14 @@ describe('WorkspaceScreen: membros', () => {
   it('busca a pessoa, escolhe os papéis e a inclui no espaço', async () => {
     const searchPeople = vi.fn(async () =>
       succeeded({
-        items: [{ id: 'p-caio', name: 'Caio', email: 'caio@example.com' }],
+        items: [
+          {
+            id: 'p-caio',
+            name: 'Caio',
+            email: 'caio@example.com',
+            active: true,
+          },
+        ],
         nextCursor: null,
       }),
     );
@@ -172,7 +179,9 @@ describe('WorkspaceScreen: membros', () => {
   it('avisa quando a pessoa escolhida já participa e mostra a recusa do access', async () => {
     const searchPeople = vi.fn(async () =>
       succeeded({
-        items: [{ id: 'p-ana', name: 'Ana', email: 'ana@example.com' }],
+        items: [
+          { id: 'p-ana', name: 'Ana', email: 'ana@example.com', active: true },
+        ],
         nextCursor: null,
       }),
     );

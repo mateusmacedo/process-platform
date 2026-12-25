@@ -54,11 +54,11 @@ const SALES: WorkspaceAccess = {
   permissions: ['boards:read', 'tasks:read'],
 };
 
-const SIGNED_IN: SessionCheck = {
+const SIGNED_IN = {
   kind: 'signed-in',
   user: { displayName: 'Ana' },
   access: { platformAdmin: false, workspaces: [LEGAL] },
-};
+} satisfies SessionCheck;
 
 function signedInWith(access: SessionAccess): SessionCheck {
   return { ...SIGNED_IN, access };

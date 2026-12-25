@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { SessionProvider } from '@/core/session/session-context';
+import type { AutomationApi } from '@/shared/api/automation-api';
 import {
   bindingInvalid,
   bindingRefusal,
@@ -9,10 +10,13 @@ import {
 import type { BoardApi } from '@/shared/api/board-api';
 import type { CardApi } from '@/shared/api/card-api';
 import type { ConnectionApi } from '@/shared/api/connection-api';
+import type { InboundIntegrationApi } from '@/shared/api/inbound-integration-api';
+import type { MigrationApi } from '@/shared/api/migration-api';
 import { PanelApiProvider } from '@/shared/api/panel-api-context';
 import { fakeProcessApi } from '@/shared/api/process-api-fake';
 import type { RunApi } from '@/shared/api/run-api';
 import type { TaskApi } from '@/shared/api/task-api';
+import type { WebhookApi } from '@/shared/api/webhook-api';
 import {
   TEST_WORKSPACE_ID,
   testSession,
@@ -292,6 +296,10 @@ describe('ProcessBindingsField', () => {
             tasks: {} as TaskApi,
             runs: {} as RunApi,
             connections: {} as ConnectionApi,
+            automations: {} as AutomationApi,
+            webhooks: {} as WebhookApi,
+            inboundIntegrations: {} as InboundIntegrationApi,
+            migrations: {} as MigrationApi,
           }}
         >
           <ProcessBindingsField boardId="b-1" names={NAMES} />

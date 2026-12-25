@@ -52,6 +52,7 @@ function Assembly({ node, editor, readOnly }: Readonly<AssemblyProps>) {
       builder={builder}
       readOnly={readOnly}
       onChangeField={editor.updateStepField}
+      createId={editor.createFieldId}
     />
   );
 }

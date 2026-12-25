@@ -125,10 +125,12 @@ describe('PeopleScreen: quem administra a plataforma', () => {
 
 describe('PeopleScreen: busca de pessoas', () => {
   it('mostra quem a busca achou, com Conceder para quem não administra e Retirar para quem administra', async () => {
-    const api = withAdministrators(ANA);
-    api.searchPeople = vi.fn(() =>
-      Promise.resolve(succeeded({ items: [ANA, BIA], nextCursor: null })),
-    );
+    const api = {
+      ...withAdministrators(ANA),
+      searchPeople: vi.fn(() =>
+        Promise.resolve(succeeded({ items: [ANA, BIA], nextCursor: null })),
+      ),
+    };
     renderScreen(api);
     await screen.findByRole('table');
 
@@ -193,10 +195,12 @@ describe('PeopleScreen: busca de pessoas', () => {
   });
 
   it('mostra o erro da busca sem trocar a tabela', async () => {
-    const api = withAdministrators(ANA);
-    api.searchPeople = vi.fn(() =>
-      Promise.resolve(accessFailure(403, 'Sem permissão para buscar')),
-    );
+    const api = {
+      ...withAdministrators(ANA),
+      searchPeople: vi.fn(() =>
+        Promise.resolve(accessFailure(403, 'Sem permissão para buscar')),
+      ),
+    };
     renderScreen(api);
     await screen.findByRole('table');
 

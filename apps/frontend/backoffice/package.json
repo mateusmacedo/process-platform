@@ -18,6 +18,17 @@
           "cwd": "{workspaceRoot}",
           "command": "pnpm nx run infra-local-backoffice:apply && pnpm nx run infra-local-backoffice:smoke"
         }
+      },
+      "typecheck": {
+        "cache": true,
+        "dependsOn": [
+          "^typecheck"
+        ],
+        "executor": "nx:run-commands",
+        "options": {
+          "cwd": "{projectRoot}",
+          "command": "tsc --noEmit -p tsconfig.spec.json"
+        }
       }
     }
   },

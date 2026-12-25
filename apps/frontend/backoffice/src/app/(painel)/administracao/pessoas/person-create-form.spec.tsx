@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { succeeded } from '@/shared/api/api-result';
+import type { Person } from '@/shared/api/access-contract';
+import { type ApiResult, succeeded } from '@/shared/api/api-result';
 
 import {
   AdminProviders,
@@ -81,10 +82,15 @@ describe('PersonCreateForm', () => {
     const api = fakeAccessApi({
       createPerson: vi.fn(
         () =>
-          new Promise((resolve) => {
+          new Promise<ApiResult<Person>>((resolve) => {
             finish = () =>
               resolve(
-                succeeded({ id: 'p-1', name: 'Bia', email: 'bia@example.com' }),
+                succeeded({
+                  id: 'p-1',
+                  name: 'Bia',
+                  email: 'bia@example.com',
+                  active: true,
+                }),
               );
           }),
       ),

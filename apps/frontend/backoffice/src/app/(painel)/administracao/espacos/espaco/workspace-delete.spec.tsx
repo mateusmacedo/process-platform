@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react';
 import type { Session } from '@/core/session/session';
 
-import { succeeded } from '@/shared/api/api-result';
+import { type ApiResult, succeeded } from '@/shared/api/api-result';
 
 import {
   AdminProviders,
@@ -143,7 +143,7 @@ describe('excluir o espaço', () => {
       workspace: vi.fn(() => Promise.resolve(succeeded(EMPTY))),
       deleteWorkspace: vi.fn(
         () =>
-          new Promise((resolve) => {
+          new Promise<ApiResult<void>>((resolve) => {
             finish = () => resolve(succeeded(undefined));
           }),
       ),

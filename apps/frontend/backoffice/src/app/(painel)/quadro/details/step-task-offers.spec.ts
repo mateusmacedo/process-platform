@@ -13,6 +13,7 @@ const PERMISSIONS: ProcessPermissions = {
   manage: true,
   decide: true,
   delegate: true,
+  updateBoard: true,
 };
 
 const RESPONDS: TaskViewer = {
