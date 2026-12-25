@@ -9,6 +9,7 @@ import {
 import { installBoardService } from './board-service/fake-board-service';
 import { installWorkspaceDetails } from './board-service/workspace-details';
 import { BoardWorld } from './board-service/world';
+import { ClientEventLog, installClientEvents } from './client-events';
 import { ProcessRuns } from './execution/process-runs';
 import { EXAMPLE_RUN, PURCHASE_RUN } from './execution/run-scripts';
 import type { TaskCaller } from './execution/task-rules';
@@ -181,6 +182,11 @@ export interface SessionFixtures {
    */
   readonly realtime: RealtimeChannelFake;
   /**
+   * O relato de erro do navegador que o BFF recebe: leia por ele o que o painel contou. Liga sozinho em todo teste, e o
+   * teste falha se a página relatar algo fora do OpenAPI do BFF.
+   */
+  readonly clientEvents: ClientEventLog;
+  /**
    * O `access` simulado no navegador (`/access/*`): semeie e leia por ele. Só liga no teste que o pede (as rotas dele
    * valem sobre as do `board`, que respondem `GET /access/workspaces/{id}` do workspace ativo), e o teste falha se a
    * tela pedir ou o fake responder algo fora do OpenAPI do `access`.
@@ -324,6 +330,15 @@ export const test = base.extend<SessionFixtures & HiddenFixtures>({
       await use(channel);
       channel.restore();
       requireContract({ service: 'backoffice-bff', fake: channel });
+    },
+    { auto: true },
+  ],
+  clientEvents: [
+    async ({ page }, use) => {
+      const log = new ClientEventLog();
+      const service = await installClientEvents({ page, log });
+      await use(log);
+      requireContract({ service: 'backoffice-bff', fake: service });
     },
     { auto: true },
   ],
