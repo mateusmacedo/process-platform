@@ -28,6 +28,7 @@ import dev.processplatform.process.graph.domain.model.EscalationGraphs;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Lane;
+import dev.processplatform.process.graph.domain.model.MessageGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
@@ -376,6 +377,26 @@ class SimulationTest {
         result.issues().stream().map(SimulationResult.Issue::code).toList());
     assertEquals("x: nenhuma borda captura a escalação Atraso.",
         result.issues().get(0).message());
+  }
+
+  @Test
+  void simulatesTheMessageThatTheProcessAwaitsAndSends() {
+    Graph drawing = MessageGraphs.sequence(
+        MessageGraphs.receiving("r", "pedido", "pedido"),
+        MessageGraphs.sending("m", "pedido", "numero",
+            "etapas.pedido.numero"));
+
+    SimulationResult result = run(drawing, Map.of(),
+        List.of(new RunEvent.MessageReceived("r", null, MessageGraphs.ORDER,
+            Map.of("numero", 7, "cliente", 5))));
+
+    assertTrue(result.finished());
+    assertTrue(result.trail().contains(new RunEffect.MessageSent("m", "m",
+        MessageGraphs.ORDER, Map.of("numero", 7.0))));
+    assertEquals(List.of(new SimulationResult.Issue("payload-not-captured",
+        "r", "r", null, "r: a mensagem pedido.recebido chegou com valores "
+            + "que não são do tipo dos campos: cliente.")),
+        result.issues());
   }
 
   private static SimulationResult run(Graph drawing,

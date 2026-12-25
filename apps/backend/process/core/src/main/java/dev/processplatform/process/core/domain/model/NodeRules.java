@@ -152,11 +152,11 @@ final class NodeRules {
 
   /**
    * O bloco que executa a atividade do catálogo opera pela atividade e pela
-   * conexão (ADR 0044): o sistema, o destinatário e o canal ficam só como
-   * descrição, sem aviso.
+   * conexão (ADR 0044), e o envio de uma mensagem declarada, pela mensagem: o
+   * sistema, o destinatário e o canal ficam só como descrição, sem aviso.
    */
   private static List<ValidationIssue> operationalIssues(Node node) {
-    if (ActivityIssues.runsActivity(node)) {
+    if (ActivityIssues.worksByItself(node)) {
       return List.of();
     }
     List<ValidationIssue> issues = new ArrayList<>();

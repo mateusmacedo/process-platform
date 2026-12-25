@@ -25,7 +25,7 @@ import dev.processplatform.process.graph.domain.model.StepField;
  * do tamanho que aceita, não tem valor inicial e só existe na etapa que uma
  * pessoa resolve (ADR 0053). Tipo de nó sem campos fica de fora, e
  * também o bloco que executa a atividade do catálogo, cujo resultado é a saída
- * dela (ADR 0044).
+ * dela (ADR 0044), e o envio de uma mensagem declarada, que não tem resultado.
  */
 final class StepFieldRules {
 
@@ -38,7 +38,8 @@ final class StepFieldRules {
   }
 
   static List<ValidationIssue> of(Node node) {
-    if (!node.type().hasStepFields() || ActivityIssues.runsActivity(node)) {
+    if (!node.type().hasStepFields()
+        || ActivityIssues.worksByItself(node)) {
       return List.of();
     }
     String name = node.name();

@@ -22,6 +22,7 @@ import dev.processplatform.process.graph.domain.model.EventDefinitions;
 import dev.processplatform.process.graph.domain.model.EventInput;
 import dev.processplatform.process.graph.domain.model.EventOutput;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.MessageTasks;
 import dev.processplatform.process.graph.domain.model.Names;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -50,6 +51,9 @@ final class DataRules {
   private static final String BAD_KEY_FORMAT = " não serve; "
       + KEY_FORMAT_TEXT;
 
+  private static final String REPEATED_KEY = "data-key-repeated";
+  private static final String USED_TWICE = " é usada por mais de um bloco";
+
   /** {@code etapas}, o bloco e o dado. */
   private static final int SOURCE_PARTS = 3;
 
@@ -77,6 +81,7 @@ final class DataRules {
     for (Node node : graph.nodes()) {
       issues.addAll(blockKeyIssues(node, repeated));
       issues.addAll(capturedKeyIssues(node, repeated));
+      issues.addAll(receivedKeyIssues(node, repeated));
       issues.addAll(payloadIssues(graph, node, steps, inputs));
       if (!node.type().hasDataKey()) {
         continue;
@@ -85,6 +90,7 @@ final class DataRules {
       DataContext context = new DataContext(steps, inputs, upstream);
       issues.addAll(drawnFieldIssues(node, context));
       issues.addAll(activityInputIssues(node, context));
+      issues.addAll(sentMessageIssues(node, context));
       issues.addAll(ruleIssues(node, context));
       issues.addAll(subprocessIssues(graph, node, context));
       issues.addAll(sourceIssues(graph, node, context));
@@ -149,7 +155,10 @@ final class DataRules {
     return keys;
   }
 
-  /** As chaves escritas nos blocos e nas saídas dos eventos de captura. */
+  /**
+   * As chaves escritas nos blocos, nas saídas dos eventos de captura e nas
+   * tarefas de recebimento.
+   */
   private static Set<String> repeatedKeys(Graph graph) {
     Set<String> seen = new HashSet<>();
     Set<String> repeated = new HashSet<>();
@@ -169,6 +178,7 @@ final class DataRules {
     if (node.type().hasDataKey() && DataKeys.isDataKey(written)) {
       keys.add(written);
     }
+    MessageTasks.outputKeyOf(node).ifPresent(keys::add);
     for (EventOutput output : node.data().eventOutputs()) {
       String key = Names.trim(output.key());
       if (DataKeys.isDataKey(key)) {
@@ -184,12 +194,41 @@ final class DataRules {
     for (EventOutput output : node.data().eventOutputs()) {
       String key = Names.trim(output.key());
       if (repeated.contains(key)) {
-        issues.add(itemIssue("data-key-repeated", node, output.definitionId(),
-            keyText(key) + " é usada por mais de um bloco")
+        issues.add(itemIssue(REPEATED_KEY, node, output.definitionId(),
+            keyText(key) + USED_TWICE)
             .about(NodeField.EVENT_OUTPUTS));
       }
     }
     return issues;
+  }
+
+  /** A chave em que a tarefa de recebimento guarda os dados da mensagem. */
+  private static List<ValidationIssue> receivedKeyIssues(Node node,
+      Set<String> repeated) {
+    String written = node.data().text(NodeField.OUTPUT_KEY);
+    if (node.kind() != NodeKind.RECEIVE_TASK || Names.isBlank(written)) {
+      return List.of();
+    }
+    String key = Names.trim(written);
+    if (!DataKeys.isDataKey(key)) {
+      return List.of(nodeIssue("data-key-format", node,
+          keyText(key) + BAD_KEY_FORMAT).about(NodeField.OUTPUT_KEY));
+    }
+    if (repeated.contains(key)) {
+      return List.of(nodeIssue(REPEATED_KEY, node,
+          keyText(key) + USED_TWICE)
+          .about(NodeField.OUTPUT_KEY));
+    }
+    return List.of();
+  }
+
+  /** A expressão de cada campo da mensagem que a tarefa de envio leva. */
+  private List<ValidationIssue> sentMessageIssues(Node node,
+      DataContext context) {
+    return MessageTasks.sendsMessage(node)
+        ? mappedIssues(node, node.data().inputMappings(), "da mensagem",
+            NodeField.INPUT_MAPPINGS, context)
+        : List.of();
   }
 
   /** A expressão de cada campo da carga que o evento de lançamento leva. */
@@ -204,19 +243,27 @@ final class DataRules {
     Map<String, String> nouns = payloadNouns(graph.declarations(), node);
     for (EventInput input : node.data().eventInputs()) {
       String owner = nouns.getOrDefault(input.definitionId(), "do evento");
-      for (DataMapping mapping : input.mappings()) {
-        String where = "o campo \"" + mapping.key() + "\" " + owner;
-        String expression = Names.trim(mapping.expression());
-        if (expression.isEmpty()) {
-          issues.add(itemIssue("payload-blank", node, mapping.id(),
-              where + " precisa de uma expressão")
-              .about(NodeField.EVENT_INPUTS));
-          continue;
-        }
-        checked(node, "payload-expression", mapping.id(), where, expression,
-            context).map(issue -> issue.about(NodeField.EVENT_INPUTS))
-            .ifPresent(issues::add);
+      issues.addAll(mappedIssues(node, input.mappings(), owner,
+          NodeField.EVENT_INPUTS, context));
+    }
+    return issues;
+  }
+
+  /** {@code owner} diz de quem é a carga, como em "da mensagem". */
+  private List<ValidationIssue> mappedIssues(Node node,
+      List<DataMapping> mappings, String owner, NodeField field,
+      DataContext context) {
+    List<ValidationIssue> issues = new ArrayList<>();
+    for (DataMapping mapping : mappings) {
+      String where = "o campo \"" + mapping.key() + "\" " + owner;
+      String expression = Names.trim(mapping.expression());
+      if (expression.isEmpty()) {
+        issues.add(itemIssue("payload-blank", node, mapping.id(),
+            where + " precisa de uma expressão").about(field));
+        continue;
       }
+      checked(node, "payload-expression", mapping.id(), where, expression,
+          context).map(issue -> issue.about(field)).ifPresent(issues::add);
     }
     return issues;
   }
@@ -243,8 +290,8 @@ final class DataRules {
           keyText(key) + BAD_KEY_FORMAT));
     }
     if (repeated.contains(key)) {
-      return List.of(nodeIssue("data-key-repeated", node,
-          keyText(key) + " é usada por mais de um bloco"));
+      return List.of(nodeIssue(REPEATED_KEY, node,
+          keyText(key) + USED_TWICE));
     }
     return List.of();
   }
@@ -260,7 +307,7 @@ final class DataRules {
    */
   private List<ValidationIssue> drawnFieldIssues(Node node,
       DataContext context) {
-    if (ActivityIssues.runsActivity(node)) {
+    if (ActivityIssues.worksByItself(node)) {
       return List.of();
     }
     List<ValidationIssue> issues = new ArrayList<>(fieldKeyIssues(node));

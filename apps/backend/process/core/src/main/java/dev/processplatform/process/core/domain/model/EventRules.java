@@ -6,9 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import dev.processplatform.process.graph.domain.model.ActivityField;
 import dev.processplatform.process.graph.domain.model.DataKeys;
-import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
 import dev.processplatform.process.graph.domain.model.EscalationDeclaration;
@@ -25,9 +23,9 @@ import dev.processplatform.process.graph.domain.model.NodeKind;
 
 /**
  * As definições de evento de um nó: a posição que as aceita, a captura de erro
- * só interruptiva, o erro, a escalação ou o sinal e o código exigidos no
- * lançamento e a correspondência entre as definições e os dados lançados ou
- * capturados.
+ * só interruptiva, o erro, a escalação, o sinal ou a mensagem e o código
+ * exigidos no lançamento e a correspondência entre as definições e os dados
+ * lançados ou capturados.
  */
 final class EventRules {
 
@@ -43,12 +41,16 @@ final class EventRules {
         declarations);
     List<ValidationIssue> issues = new ArrayList<>(
         referenceIssues(node, declarations));
+    issues.addAll(MessageRules.unknownIssues(node, declarations));
     issues.addAll(positionIssues(node, definitions));
     if (node.kind() == NodeKind.EXCEPTION) {
       issues.addAll(boundaryIssues(node, definitions));
     }
     if (throwsEvents(node)) {
       issues.addAll(throwIssues(node, declarations, definitions));
+    }
+    if (catchesEvents(node)) {
+      issues.addAll(MessageRules.awaitedIssues(node, definitions));
     }
     issues.addAll(inputIssues(node, declarations, definitions));
     issues.addAll(outputIssues(node, declarations, definitions));
@@ -59,12 +61,18 @@ final class EventRules {
     return node.kind() == NodeKind.END || node.kind() == NodeKind.THROW_EVENT;
   }
 
-  /** O erro, a escalação ou o sinal da definição, como as mensagens dizem. */
+  private static boolean catchesEvents(Node node) {
+    return node.kind() == NodeKind.EXCEPTION
+        || node.kind() == NodeKind.WAIT_EVENT;
+  }
+
+  /** O gatilho da definição, como os textos dos problemas o nomeiam. */
   static String nounOf(EventDefinition definition) {
     return switch (definition) {
       case EventDefinition.ErrorDefinition error -> "erro";
       case EventDefinition.EscalationDefinition escalation -> "escalação";
       case EventDefinition.SignalDefinition signal -> "sinal";
+      case EventDefinition.MessageDefinition message -> "mensagem";
     };
   }
 
@@ -73,6 +81,7 @@ final class EventRules {
       case EventDefinition.ErrorDefinition error -> "um erro";
       case EventDefinition.EscalationDefinition escalation -> "uma escalação";
       case EventDefinition.SignalDefinition signal -> "um sinal";
+      case EventDefinition.MessageDefinition message -> "uma mensagem";
     };
   }
 
@@ -81,6 +90,7 @@ final class EventRules {
       case EventDefinition.ErrorDefinition error -> "o erro";
       case EventDefinition.EscalationDefinition escalation -> "a escalação";
       case EventDefinition.SignalDefinition signal -> "o sinal";
+      case EventDefinition.MessageDefinition message -> "a mensagem";
     };
   }
 
@@ -89,6 +99,7 @@ final class EventRules {
       case EventDefinition.ErrorDefinition error -> "do erro";
       case EventDefinition.EscalationDefinition escalation -> "da escalação";
       case EventDefinition.SignalDefinition signal -> "do sinal";
+      case EventDefinition.MessageDefinition message -> "da mensagem";
     };
   }
 
@@ -191,6 +202,8 @@ final class EventRules {
             .addAll(thrownEscalationIssues(node, declarations, escalation));
         case EventDefinition.SignalDefinition signal ->
           issues.addAll(thrownSignalIssues(node, signal));
+        case EventDefinition.MessageDefinition message ->
+          issues.addAll(MessageRules.sentIssues(node, message));
       }
     }
     return issues;
@@ -284,8 +297,7 @@ final class EventRules {
 
   private static List<ValidationIssue> outputIssues(Node node,
       Declarations declarations, List<EventDefinition> definitions) {
-    boolean catching = node.kind() == NodeKind.EXCEPTION
-        || node.kind() == NodeKind.WAIT_EVENT;
+    boolean catching = catchesEvents(node);
     List<String> order = idsOf(definitions);
     Set<String> seen = new HashSet<>();
     List<ValidationIssue> issues = new ArrayList<>();
@@ -371,43 +383,21 @@ final class EventRules {
       if (input.mappings().isEmpty()) {
         return List.of();
       }
-      String thrown = definition.type() == EventDefinition.Type.ESCALATION
-          ? "lançada"
-          : "lançado";
       return List.of(issue("event-input-without-structure", node,
           input.definitionId(),
-          theNoun(definition) + " " + thrown
+          theNoun(definition) + " " + thrown(definition)
               + " não tem estrutura de dados a preencher",
           NodeField.EVENT_INPUTS));
     }
-    List<ValidationIssue> issues = new ArrayList<>();
-    Set<String> names = new HashSet<>();
-    for (ActivityField property : item.get().properties()) {
-      names.add(property.name());
-    }
-    Set<String> mapped = new HashSet<>();
-    for (DataMapping mapping : input.mappings()) {
-      if (!names.contains(mapping.key())) {
-        issues.add(issue("unknown-payload-property", node, mapping.id(),
-            "o campo \"" + mapping.key() + "\" não existe na estrutura "
-                + ofNoun(definition),
-            NodeField.EVENT_INPUTS));
-      } else if (!mapped.add(mapping.key())) {
-        issues.add(issue("repeated-payload-property", node, mapping.id(),
-            "o campo \"" + mapping.key() + "\" é preenchido mais de uma vez",
-            NodeField.EVENT_INPUTS));
-      }
-    }
-    for (ActivityField property : item.get().properties()) {
-      if (property.required() && !mapped.contains(property.name())) {
-        issues.add(issue("missing-payload-property", node,
-            input.definitionId() + "." + property.name(),
-            "falta preencher o campo obrigatório \"" + property.name()
-                + "\" " + ofNoun(definition),
-            NodeField.EVENT_INPUTS));
-      }
-    }
-    return issues;
+    return PayloadRules.of(node, NodeField.EVENT_INPUTS, item.get(),
+        input.mappings(), input.definitionId() + ".", ofNoun(definition));
+  }
+
+  private static String thrown(EventDefinition definition) {
+    return switch (definition.type()) {
+      case ERROR, SIGNAL -> "lançado";
+      case ESCALATION, MESSAGE -> "lançada";
+    };
   }
 
   private static List<String> idsOf(List<EventDefinition> definitions) {
@@ -418,13 +408,13 @@ final class EventRules {
     return ids;
   }
 
-  private static ValidationIssue issue(String code, Node node, String itemId,
+  static ValidationIssue issue(String code, Node node, String itemId,
       String text, NodeField field) {
     return ValidationIssue.ofNodeItem(code, node.id(), itemId,
         node.name() + ": " + text + ".").about(field);
   }
 
-  private static ValidationIssue nodeIssue(String code, Node node, String text,
+  static ValidationIssue nodeIssue(String code, Node node, String text,
       NodeField field) {
     return ValidationIssue.ofNode(code, node.id(),
         node.name() + ": " + text + ".").about(field);
