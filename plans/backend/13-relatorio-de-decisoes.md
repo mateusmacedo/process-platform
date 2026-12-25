@@ -2201,6 +2201,21 @@ Decisões da junção:
 - **Dois specs com erro de tipo.** `activity-switch.spec.ts` comparava a conexão com `ERP_CONNECTION.id`, que não existe (o campo é `connectionId`), e passava com os dois lados vazios. Corrigido para o campo certo, e continua passando, agora provando a regra. `operation-choice.spec.ts` levava um `label` que o tipo não aceita; saiu.
 - **O achado de `definitions-opening.ts`** (um problema de correlação abre a janela na aba "Itens de dados"). Opções: deixar para depois; corrigir neste pacote. Escolhida: corrigir neste pacote, com o painel da borda, pela definição do mantenedor de fazer na hora o que se descobre.
 
+#### Núcleo dos eventos de borda: decisões do agente `borda-nucleo` e as duas que o desenho deixava abertas (25/12 18:17 a 19:28)
+
+As vinte decisões do agente, com as opções, estão em `13-levantamento/retornos/retorno-borda-nucleo.md`, na seção "Decisões". As que mudam o comportamento:
+
+- **Expressão de tempo que falha ao armar (4).** Opções: falhar a etapa; não armar, seguir e deixar o motivo na trilha. Escolhida: a segunda, como as entradas que faltam já fazem (ADR 0019).
+- **Quantos relógios no "para cada" (7).** Opções: um por item; um por ativação do bloco. Escolhida: um por ativação, porque a borda vale para o conjunto (E18).
+- **`interrupting` ausente na borda de escalação (11).** Opções: ler como "não interrompe"; ler como "interrompe", e a tela grava `false`. Escolhida: a segunda, porque o padrão da especificação é `true` para toda borda e a leitura por tipo mudaria versões publicadas.
+- **Caminho sem interromper que volta ao fluxo principal (16).** Opções: avisar só na junção; avisar em qualquer nó alcançado pelos dois. Escolhida: a segunda, porque o que vem depois do encontro executa de novo nos dois casos.
+
+Decididas na junção, pela meta de seguir adotando os caminhos recomendados sem interromper:
+
+- **E15, o que a pessoa registra na tarefa.** Situação: a recomendada do desenho (a pessoa também aciona a borda de erro e de escalação com definição) contradiz a linha 43 do ADR 0057, escrita na parte 1 ("a borda com definição não se aciona à mão"). Opções: (a) manter a parte 1; (b) seguir a E15 só a partir da semântica 5. Escolhida: (b). Por quê: o erro e a escalação costumam ser o resultado do trabalho de quem faz a tarefa ("sem estoque", "fora da alçada"); com a (a), nenhum desenho novo teria borda que a pessoa acione, e a lista "registrar exceção" da tarefa ficaria vazia. Sinal, mensagem e tempo disparam só pelo gatilho. Os dados da borda recebem o código e o nome declarados e a justificativa da pessoa. Perde: a mesma borda passa a ter duas origens, e a linha do tempo diz qual foi. A semântica 4 não muda, e o ADR 0057 ganha a exceção escrita.
+- **E22, concluir a atividade espera o caminho da borda que não interrompe?** Opções: não; sim. Escolhida: não, a recomendada. Por quê: é o que o interpretador já fazia, e um caminho que volta ao fluxo principal nunca terminaria. Pode ser revista sem mudar documento gravado.
+- **Quem escreve a E15.** Opções: reabrir o agente do núcleo; levar ao agente do ciclo (#191), que mexe nos mesmos arquivos em seguida. Escolhida: a segunda, pela rule de encerrar o agente que entregou.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
