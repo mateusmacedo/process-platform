@@ -17,7 +17,8 @@ public final class RequestLines extends ExtHandler {
 
   private final BlockingQueue<Line> lines = new LinkedBlockingQueue<>();
 
-  public record Line(String requestId, String traceId) {
+  /** {@code code} falta ({@code null}) no pedido que não foi recusado. */
+  public record Line(String requestId, String traceId, String code) {
   }
 
   public static RequestLines capture() {
@@ -48,6 +49,7 @@ public final class RequestLines extends ExtHandler {
 
   @Override
   protected void doPublish(ExtLogRecord line) {
-    lines.add(new Line(line.getMdc("requestId"), line.getMdc("traceId")));
+    lines.add(new Line(line.getMdc("requestId"), line.getMdc("traceId"),
+        line.getMdc("code")));
   }
 }
