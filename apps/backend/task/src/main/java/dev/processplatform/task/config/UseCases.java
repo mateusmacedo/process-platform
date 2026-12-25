@@ -28,6 +28,8 @@ import dev.processplatform.task.core.domain.port.out.TaskFileContents;
 import dev.processplatform.task.core.domain.port.out.TaskFiles;
 import dev.processplatform.task.core.domain.port.out.Tasks;
 import dev.processplatform.task.persistence.TableName;
+import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.rest.errors.RefusalCounter;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
@@ -40,6 +42,15 @@ import jakarta.inject.Singleton;
  */
 @ApplicationScoped
 public class UseCases {
+
+  /** A medida dos pedidos que a API responde com erro, por código. */
+  @Produces
+  @ApplicationScoped
+  RefusalCounter refusals() {
+    MetricLines metrics = MetricLines.ofThisApplication();
+    return refusal -> metrics.count(MetricLines.REQUEST_REFUSALS, 1,
+        refusal.properties());
+  }
 
   /** NOTE: {@code Singleton}, porque um record não aceita proxy. */
   @Produces
