@@ -37,7 +37,7 @@ components:
         events:
           type: array
           items:
-            type: string
+            $ref: "#/components/schemas/WebhookEventName"
         enabled:
           type: boolean
     CreateInboundIntegrationRequest:
@@ -69,7 +69,7 @@ components:
         events:
           type: array
           items:
-            type: string
+            $ref: "#/components/schemas/WebhookEventName"
         enabled:
           type: boolean
     DeliveriesResponse:
@@ -250,6 +250,14 @@ components:
           type: string
         columnId:
           type: string
+    WebhookEventName:
+      type: string
+      enum:
+      - card.created.v1
+      - card.moved.v1
+      - task.decided.v1
+      - run.closed.v1
+      - message.sent.v1
     WebhookResponse:
       type: object
       properties:
@@ -262,7 +270,7 @@ components:
         events:
           type: array
           items:
-            type: string
+            $ref: "#/components/schemas/WebhookEventName"
         enabled:
           type: boolean
         removalPending:
