@@ -1,0 +1,59 @@
+Pedido ao agente "fatia-9-8-servico" (fatia 9.8, dentro da issue #164), escrito em 25/12/2026, antes de o agente abrir. Abre depois de a 9.3 ter commit.
+
+OBJETIVO
+Implementar a PARTE DE SERVIÇO da fatia 9.8 da parte 9 da entrega 13: a tarefa de usuário declara a tecnologia (`implementation`), as apresentações (`renderings`, com nome, assunto e descrição por idioma e com parâmetros) e a prioridade (`priority`, expressão que devolve inteiro); a publicação as confere; o interpretador calcula a prioridade e os parâmetros na abertura; e o `task` guarda e devolve o que a tela da decisão vai desenhar. O painel (propriedades do bloco e a tela da decisão) e o e2e são de OUTRO agente, que escreve contra o contrato que você deixar.
+
+ONDE VOCÊ TRABALHA
+Na worktree em que a sessão está: a raiz dela é o diretório atual, e todos os caminhos partem dela. Confira a branch com `git status` e o que já entrou com `git log -20 --oneline`: a fatia 9.3 (`declarations.resources`) já tem commit; não a altere. Em `tmp/friday-13/` grave só o seu retorno.
+
+A OUTRA FRENTE, NOS MESMOS ARQUIVOS DA BASE
+A jarvis escreve as fatias F4 a F8 da parte 1 na branch remota `origin/feat/GH-182-bpmn-messages`, que você pode LER com `git show origin/feat/GH-182-bpmn-messages:<caminho>` (nunca checkout, merge, cherry-pick nem cópia). Ela mexe em `NodeTypes.java`, `NodeField.java`, `RunStep.java`, `RunCompiler.java`, `InterpreterWorkflow.java` e nos OpenAPI. Combinado com ela em 25/12: ela NÃO cria `rendering`, `implementation` nem `priority` (o atributo da Interface e da Operation dela é `implementationRef`), e a forma do `implementation` das tarefas é a que esta fatia fixar. Regra da junção: registro novo em arquivo próprio; nos arquivos comuns, o mínimo de linhas, em bloco único, depois do último item; nada reordenado nem reformatado; no retorno, as linhas exatas por arquivo da base.
+
+LEIA ANTES, por faixas
+1. Desenho: `plans/backend/13-partes/09-recursos-e-interacao-humana.md`: a seção 1; as decisões D17, D18, D19, D20, D21, D26, D35, D40 e D41, pelo título; as seções 4.1 (o JSON), 4.2 (os campos no catálogo), 4.3 (as regras), 4.4, 4.5, 4.7, 4.8 e 4.11; e a seção "9.8" inteira. E `plans/backend/13-partes/08-tarefas.md`, decisões D01 (a grafia de `##WebService`) e D05 (o que o `implementation` faz nas outras tarefas), para a forma do campo ser a mesma que a parte 8 vai usar. Vale a opção RECOMENDADA de cada decisão. Onde o desenho e o código divergirem, vale o código, e a divergência vai no retorno.
+2. Os 11 requisitos, pelo id, nas listas de `plans/backend/13-requisitos/`: 01:01-424, 07:07-147 a 07:07-151, 07:07-154 a 07:07-156, 07:07-158 e 07:07-159.
+3. Convenções: o `AGENTS.md` da raiz, de `apps/backend`, do `process`, do `run` e do `task`; as rules `services-java`, `services-errors`, `testing-conventions`, `file-size-limits` e `observability-delivery`; o guia `docs/guides/observabilidade-de-recurso-novo.md`.
+4. O código-molde: `packages/process-graph` (`NodeField.java`, `FieldType.java`, `NodeTypes.java`, `RunStep.java`, `RunCompiler.java` e como um campo de expressão já é calculado na abertura de uma etapa); `packages/process-document` (`DocumentReader.java`, `DocumentWriter.java`, `DocumentValues.java`); `apps/backend/process/core` (`FieldRules.java`, `NodeRules.java`, `GraphValidator.java`); `apps/backend/run/worker` (`EffectViews.java`, `InterpreterWorkflow.java`); `packages/contracts` (`schemas/task.dispatched.v1.json` e os exemplos dele); `apps/backend/task` (`Dispatches.java`, `TaskForm.java`, `TaskDispatch.java`, `HumanTask.java`, `TaskFact.java`, os corpos dos fatos e as respostas REST) e `packages/task-persistence`. A prioridade que uma pessoa altera na tela já existe desde a fatia 9.1: reuse a escala e o campo dela.
+
+SUA PARTE (a ordem: documento e catálogo; validação; interpretador; contrato e task)
+1. Catálogo e documento: os três campos em Tarefa humana e Aprovação, com `##unspecified` como padrão do `implementation`; o `Rendering` (novo) com `id`, `type`, `language`, `name`, `subject`, `description` e `parameters`; tipo desconhecido e conteúdo desconhecido são guardados na ida e volta; a versão do catálogo sobe um número; o golden `apps/backend/process/src/test/resources/node-types.json` acompanha. O documento gravado sem os campos não muda, nem o hash dele.
+2. Validação: `RenderingRules.java` (novo): `implementation` que a publicação não aceita, com o motivo (D17); dois renderings do mesmo tipo e idioma; `{$parametro}` sem declaração, com `{{` e `}}` como chaves literais; prioridade literal fora de 0 a 10; expressão que não compila; e o aviso do tipo que a plataforma não desenha (D40).
+3. Interpretador: a prioridade e os parâmetros da apresentação calculados na abertura; expressão que falha não derruba a tarefa (D41): ela abre com o padrão, e o worker escreve "Apresentação incompleta", em `WARN`, com o nome do campo e sem o valor. Versão publicada antes não muda de comportamento (D19, D26).
+4. Contrato e task: `task.dispatched.v1` ganha campos OPCIONAIS, com um exemplo válido novo; o `task-consumer` os lê, o `task` guarda e devolve; `task.opened.v1` leva a prioridade que veio do desenho. Item gravado antes da fatia continua sendo lido.
+5. Testes de cada camada, com a prova de cada um dos 11 requisitos; o `CapturedLog` na linha do worker; o teste do contrato com o exemplo novo; o replay dos históricos continua valendo sem história alterada.
+6. Observabilidade: o item "Observabilidade" da fatia, inteiro.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `packages/process-graph/src/**`, `packages/process-document/src/**` e `apps/backend/process/core/src/**`: os arquivos novos e o mínimo nos da base citados acima, com os testes; `apps/backend/process/src/**`: o golden do catálogo e as respostas que mudarem
+- `apps/backend/run/worker/src/**`: `EffectViews.java`, `InterpreterWorkflow.java` (só a linha da apresentação incompleta) e os testes deles
+- `packages/contracts/`: `schemas/task.dispatched.v1.json` e os exemplos dele
+- `apps/backend/task/**` (núcleo, API e consumidor) e `packages/task-persistence/**`: o que a fatia pedir, com os testes
+NÃO edite: os `openapi.yaml` (gerados pelo build; a sessão os regera), `apps/frontend/**` (inclusive a cópia do `node-types.json` do e2e), `apps/backend/integration/**`, `packages/outbox/**`, `packages/run-persistence/**`, `infra/**`, `docs/**` e `plans/**`. O que a fatia pedir fora da lista vai no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Edite SÓ os arquivos da sua lista.
+- NÃO rode validação: nada de gradle, gradlew, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. O ambiente local (Floci) está parado e não pode ser religado. Quem valida é a sessão que orquestra, pela trava da máquina. Escreva o código e os testes até o fim, com cuidado redobrado na leitura (assinaturas, imports, pacotes, tipos, nomes, anotações, construtores do registro das declarações e TODOS os lugares que o chamam), porque você não vai compilar. Diga no retorno o que não foi testado.
+- Memória da máquina: NÃO use o Serena (nenhuma ferramenta `mcp__serena__*`, em especial `activate_project`). Use Read, Grep, Glob, Edit e Write. Não grave nada grande em `/tmp`.
+- Git: só leitura (`git diff`, `git status`, `git log`, `git show`), e só nesta worktree e na branch remota citada. Não faça commit, add, stash, checkout, fetch nem push.
+- Não crie issue, PR nem comentário no GitHub. Não abra subagentes nem tarefas em segundo plano; termine no seu turno, com o retorno gravado. Se precisar esperar algo, espere dentro do seu turno, por comando bloqueante com tempo limite.
+- Leitura de arquivo grande: leia por faixas (`offset` e `limit`). zsh: padrão com `*` ou `?` como argumento vai entre aspas simples.
+
+DEFINIÇÕES DO MANTENEDOR, inegociáveis
+- Nada deduzido, suposto ou pressuposto: confira no código e na especificação antes de usar. O que não der para conferir vai dito como "não conferido" no retorno.
+- 100% do funcionamento: nada conceitual e nada podado. Não entregue versão menor de um item; o que não couber na sua lista de arquivos vai dito no retorno.
+- Convenções do repositório à risca, e o código vizinho do mesmo tipo como modelo: núcleo puro (não importa SDK nem Quarkus), um caso de uso por classe, erro no formato do serviço, registros imutáveis.
+- Biblioteca ou ferramenta nova NÃO entra: use o que o repositório já tem; se algo pedir dependência nova, descreva no retorno.
+- Dado que sobrevive: o item novo da tabela não pode quebrar a leitura das versões já publicadas (versão sem `resources` lê como lista vazia, com o mesmo hash).
+- Comentários: o padrão é nenhum. Comentário só do porquê, acima da declaração, com `WHY:` ou `NOTE:`, nunca dentro do corpo (Javadoc de API pública pode). Código em inglês; texto de problema que a pessoa vê, descrição de teste e comentário em português do Brasil, com acentuação correta. Nenhuma menção a ferramenta de geração em código, teste ou documento.
+- Arquivo com cerca de 300 linhas e função com cerca de 80 no máximo: arquivo da base que já passa disso não cresce além do mínimo, e o que é novo vai em arquivo próprio.
+- Testes: cobertura de linhas e de ramos acima de 90% no código novo. Não altere teste existente só para passar; se um teste existente precisa mudar, mude e explique no retorno. Não apague teste que falha.
+- Sonar sem achado: sem literal repetido três vezes ou mais sem constante, record pattern no lugar de variável de padrão, nenhum teste sem asserção, nenhum campo ou import sem uso, sem função com complexidade alta, sem blocos duplicados (teto de 3% no código novo).
+- Valem só nesta entrega (seção "Só nesta entrega (25/12/2026)" de `plans/backend/13-catalogo-de-nos-bpmn.md`): não se cria issue, e cada PR fecha pelo menos cinco issues. No retorno, nada de "abrir issue": o que você achar fora da lista vai descrito, e a sessão faz.
+
+DECISÕES
+Toda escolha sua que o desenho não fecha entra no retorno com: questão, opções (o que cada uma ganha e perde), escolhida, por quê e fonte (arquivo e linha). Escolha a opção que segue a convenção existente; diante de lacuna ou contradição de convenção, escolha a recomendada, marque "precisa do mantenedor" e siga.
+
+RETORNO
+Grave o retorno completo em `tmp/friday-13/pacote-164/retorno-9-8-servico.md`, com: o que foi feito; arquivos por projeto; as linhas exatas em cada arquivo da base; o CONTRATO para o agente do painel (os três campos no documento, com exemplo; os campos no catálogo; cada código, com o texto, o que ele aponta e se impede a publicação; o que o `task` devolve na leitura da tarefa, com exemplo de JSON); decisões; a prova de cada um dos 11 requisitos; testes que já existiam e mudaram, e por quê; o que não foi testado; o que não foi conferido; mudanças fora da lista (com as frases para README, AGENTS, guias e ADR); e os comandos de validação, um por linha (Java só nos projetos alterados, com `--max-workers=2`). Grave aos poucos: "Situação: PARCIAL" no topo enquanto escreve e "Situação: FINAL" no fim. Na mensagem final, só um resumo de até 40 linhas.
+
+Modelo opus, esforço xhigh. Espere tarefas dentro do seu turno, por comando bloqueante com tempo limite; encerre o turno só com o retorno final gravado.
