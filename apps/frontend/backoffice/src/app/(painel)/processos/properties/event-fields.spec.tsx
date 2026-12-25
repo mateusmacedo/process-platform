@@ -74,7 +74,7 @@ afterEach(() => {
 
 describe('timerModePatch', () => {
   it('até data e horário começa em amanhã às 09:00 com o deslocamento do navegador e apaga a duração', () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 28, 15, 30));
     browserWest(180);
 
@@ -86,7 +86,7 @@ describe('timerModePatch', () => {
   });
 
   it('amanhã vira o mês quando hoje é o último dia', () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 10, 30, 23, 0));
     browserWest(180);
 
