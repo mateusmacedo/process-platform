@@ -7,6 +7,7 @@ import static dev.processplatform.run.core.RunSamples.await;
 import static dev.processplatform.run.core.domain.model.CorrelationSamples.ORDER;
 import static dev.processplatform.run.core.domain.model.CorrelationSamples.STORE;
 import static dev.processplatform.run.core.domain.model.CorrelationSamples.filled;
+import static dev.processplatform.run.core.domain.model.CorrelationSamples.fromContext;
 import static dev.processplatform.run.core.domain.model.CorrelationSamples.open;
 import static dev.processplatform.run.core.domain.model.CorrelationSamples.withoutValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -26,6 +27,7 @@ import dev.processplatform.run.core.application.service.DeliverRetainedMessages.
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
 import dev.processplatform.run.core.domain.model.FakeExpressionEngine;
+import dev.processplatform.run.core.domain.model.MessageDestination;
 import dev.processplatform.run.core.domain.model.MessageTarget;
 import dev.processplatform.run.core.domain.model.MessageVerdict;
 import dev.processplatform.run.core.domain.model.MessageVerdict.Accepted;
@@ -102,8 +104,39 @@ class DeliverRetainedMessagesTest {
         Duration.ofMinutes(10))), received);
     assertEquals(List.of("m-1 token-1"), delivered);
     assertEquals(List.of("m-2"), left());
-    assertEquals(Optional.of(new MessageTarget(RUN,
-        new ActivationId("token-1"))), destinations.settledFor("m-1"));
+    assertEquals(receivedBy("token-1"), destinations.settledFor("m-1"));
+  }
+
+  /** O destino da guardada que só esta ativação da execução recebeu. */
+  private static Optional<MessageDestination> receivedBy(String activation) {
+    return Optional.of(new MessageDestination(List.of(), List.of(
+        new MessageTarget(RUN, new ActivationId(activation)))));
+  }
+
+  @Test
+  void theHeldMessageGoesOnlyToTheFirstWaitWhosePredicateMatches() {
+    sent("m-1", 10, 7);
+
+    List<Delivered> received = whenOpened(
+        step("token-1", fromContext(ORDER, 8.0)),
+        step("token-2", fromContext(ORDER, 7.0)),
+        step("token-3", fromContext(ORDER, 7.0)));
+
+    assertEquals(1, received.size());
+    assertEquals(List.of("m-1 token-2"), delivered);
+    assertEquals(List.of(), left());
+    assertEquals(receivedBy("token-2"), destinations.settledFor("m-1"));
+  }
+
+  @Test
+  void theRoundThatRepeatsStillReportsTheMessageThatStayedHeld() {
+    sent("m-1", 10, 7);
+    await(destinations.answered(WORKSPACE, "m-1",
+        List.of(new MessageTarget(RUN, new ActivationId("token-1"))),
+        List.of()));
+
+    assertEquals(1, whenOpened(step("token-1")).size());
+    assertEquals(List.of(), left());
   }
 
   @Test

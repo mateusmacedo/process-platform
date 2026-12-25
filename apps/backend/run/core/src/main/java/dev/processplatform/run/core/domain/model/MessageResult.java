@@ -3,18 +3,20 @@ package dev.processplatform.run.core.domain.model;
 import dev.processplatform.process.graph.domain.model.CorrelationResult;
 
 /**
- * No que deu uma mensagem consumida pelo worker: entregue a uma espera, com a
- * carga inteira ({@code delivered}) ou com campo que não bate com a estrutura
- * declarada ({@code mismatched}); guardada até alguém a esperar
- * ({@code retained}); com mais de uma espera que serve, e ninguém a recebe
- * ({@code ambiguous}); com outro valor numa chave de correlação que a execução
- * já tem ({@code correlation_mismatch}); sem o valor de uma chave que ela
- * deveria levar ({@code key_not_extracted}); ou sem espera
- * ({@code not_waiting}).
+ * No que deu uma mensagem consumida pelo worker: entregue a uma ou a várias
+ * esperas, com a carga inteira ({@code delivered}) ou com campo que não bate
+ * com a estrutura declarada de alguma ({@code mismatched}); de volta da fila
+ * depois de todas as escolhidas já a terem recebido ({@code repeated});
+ * guardada até alguém a esperar ({@code retained}); com mais de uma espera que
+ * serve, e ninguém a recebe ({@code ambiguous}); com outro valor numa chave de
+ * correlação que a execução já tem ({@code correlation_mismatch}); sem o valor
+ * de uma chave que ela deveria levar ({@code key_not_extracted}); ou sem
+ * espera ({@code not_waiting}).
  */
 public enum MessageResult {
   DELIVERED("delivered"),
   MISMATCHED("mismatched"),
+  REPEATED("repeated"),
   RETAINED("retained"),
   AMBIGUOUS("ambiguous"),
   CORRELATION_MISMATCH("correlation_mismatch"),

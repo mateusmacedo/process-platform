@@ -6,17 +6,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import dev.processplatform.process.graph.domain.model.MessageCorrelation;
 import dev.processplatform.process.graph.domain.model.MessageCorrelation.Candidate;
 import dev.processplatform.process.graph.domain.model.MessageCorrelation.Choice;
+import dev.processplatform.process.graph.domain.model.MessageCorrelation.Recipients;
 import dev.processplatform.process.graph.domain.model.MessageRetention;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
+import dev.processplatform.run.core.application.service.MessageAnswers.Call;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
+import dev.processplatform.run.core.domain.model.MessageDestination;
 import dev.processplatform.run.core.domain.model.MessageResult;
 import dev.processplatform.run.core.domain.model.MessageTarget;
-import dev.processplatform.run.core.domain.model.MessageVerdict;
-import dev.processplatform.run.core.domain.model.MessageVerdict.Rejected;
+import dev.processplatform.run.core.domain.model.MessageVerdict.Rejected.Reason;
 import dev.processplatform.run.core.domain.model.RetainedMessage;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
@@ -29,9 +32,10 @@ import io.smallrye.mutiny.Uni;
 /**
  * Entrega pelo nome e pelas chaves de correlação a mensagem que outra execução
  * enviou ({@code run.message-sent.v1}) ou que um sistema de fora publicou
- * ({@code run.message-publication-requested.v1}): a uma espera só no
- * workspace, a que {@link MessageCorrelation} escolhe (ADR 0057). A que ninguém
- * recebe fica guardada pelo prazo dela, para a espera que abrir depois
+ * ({@code run.message-publication-requested.v1}): às esperas do workspace que
+ * {@link MessageCorrelation} escolhe (ADR 0057), que são todas as que casam
+ * pelos dados do processo delas e, entre as demais, uma no máximo. A que
+ * ninguém recebe fica guardada pelo prazo dela, para a espera que abrir depois
  * ({@link DeliverRetainedMessages}).
  *
  * <p>
@@ -43,6 +47,11 @@ import io.smallrye.mutiny.Uni;
  * espera que abre grava a inscrição antes de ler as guardadas; assim, quando as
  * duas coisas acontecem juntas, ao menos um dos lados vê o outro. Se os dois
  * se veem, o destino gravado primeiro vale, e a execução reconhece a repetida.
+ *
+ * <p>
+ * WHY: a falha ao chamar uma espera só derruba a entrega depois de as outras
+ * responderem e de as respostas ficarem gravadas; a mensagem volta à fila e vai
+ * só a quem falta, sem uma espera com defeito segurar as demais.
  */
 public final class PublishMessage {
 
@@ -81,24 +90,38 @@ public final class PublishMessage {
   }
 
   /**
-   * No que deu a mensagem: o resultado, quantas esperas havia pelo nome, a que
-   * foi escolhida, quando havia uma, até quando ela fica guardada e a escolha,
-   * que explica com nomes a que não achou destino e falta na repetida.
+   * No que deu a mensagem: o resultado, quantas esperas havia pelo nome,
+   * quantas a receberam, contadas as de uma entrega anterior que parou no meio,
+   * quais foram ({@code targets}; sem nenhuma, as escolhidas que não a
+   * receberam), até quando ela fica guardada e a escolha, que explica com nomes
+   * e falta na que voltou da fila.
    */
-  public record Outcome(MessageResult result, int waits,
-      Optional<MessageTarget> target, Optional<Instant> retainedUntil,
-      Optional<Choice<MessageTarget>> choice) {
+  public record Outcome(MessageResult result, int waits, int received,
+      List<MessageTarget> targets, Optional<Instant> retainedUntil,
+      Optional<Recipients<MessageTarget>> recipients) {
 
     public Outcome {
       Objects.requireNonNull(result, "result");
-      Objects.requireNonNull(target, "target");
+      targets = List.copyOf(targets);
       Objects.requireNonNull(retainedUntil, "retainedUntil");
-      Objects.requireNonNull(choice, "choice");
+      Objects.requireNonNull(recipients, "recipients");
+    }
+
+    /** O destino da mensagem, quando ele é um só. */
+    public Optional<MessageTarget> target() {
+      return targets.size() == 1
+          ? Optional.of(targets.getFirst())
+          : Optional.empty();
+    }
+
+    /** A escolha entre as esperas que têm o mesmo valor das chaves. */
+    public Optional<Choice<MessageTarget>> choice() {
+      return recipients.map(Recipients::byKey);
     }
 
     private Outcome retained(Instant until) {
-      return new Outcome(MessageResult.RETAINED, waits, Optional.empty(),
-          Optional.of(until), choice);
+      return new Outcome(MessageResult.RETAINED, waits, 0, List.of(),
+          Optional.of(until), recipients);
     }
   }
 
@@ -109,21 +132,83 @@ public final class PublishMessage {
   private record Attempt(Outcome outcome, boolean unclaimed) {
   }
 
-  /** As esperas de um instante: quantas são e a escolha entre elas. */
-  private record Look(int waits, Choice<MessageTarget> choice) {
+  /** As esperas de um instante: quantas são e quem recebe entre elas. */
+  private record Look(int waits, Recipients<MessageTarget> recipients) {
 
     private Attempt withoutTaker() {
-      MessageResult result = MessageResult.of(choice.result());
-      return new Attempt(new Outcome(result, waits, Optional.empty(),
-          Optional.empty(), Optional.of(choice)),
+      MessageResult result = MessageResult.of(recipients.result());
+      return new Attempt(
+          new Outcome(result, waits, 0, List.of(), Optional.empty(),
+              Optional.of(recipients)),
           result == MessageResult.NOT_WAITING);
     }
+  }
 
-    private Outcome handedTo(MessageTarget target, MessageVerdict verdict) {
-      return new Outcome(MessageResult.of(verdict), waits, Optional.of(target),
-          Optional.empty(), Optional.of(choice));
+  /**
+   * A entrega às esperas que faltam a um destino.
+   *
+   * <p>
+   * NOTE: {@code look} falta na mensagem que voltou da fila, que vai às mesmas
+   * esperas sem uma escolha nova.
+   */
+  private record Handover(MessageDestination destination, Optional<Look> look) {
+
+    private int waits() {
+      return look.map(Look::waits).orElseGet(() -> destination.pending().size()
+          + destination.received().size());
+    }
+
+    /**
+     * Quem deixa de ficar com a mensagem ao recusá-la: todas, quando outra a
+     * recebeu; sem nenhuma, as que a soltam para outra entrega.
+     */
+    private List<MessageTarget> refused(MessageAnswers answers) {
+      boolean reached = !destination.received().isEmpty()
+          || !answers.accepted().isEmpty();
+      if (reached) {
+        return answers.refusedExceptFor(Set.of());
+      }
+      return answers.refusedExceptFor(look.isPresent()
+          ? HOLDING
+          : HOLDING_AGAIN);
+    }
+
+    private Attempt settled(MessageAnswers answers) {
+      MessageDestination after = destination.answered(answers.accepted(),
+          refused(answers));
+      int received = after.received().size();
+      return new Attempt(new Outcome(resultOf(answers), waits(), received,
+          received == 0 ? destination.pending() : after.received(),
+          Optional.empty(), look.map(Look::recipients)), after.isFree());
+    }
+
+    private MessageResult resultOf(MessageAnswers answers) {
+      MessageResult result = answers.result();
+      return result.received() || destination.received().isEmpty()
+          ? result
+          : MessageResult.DELIVERED;
+    }
+
+    private Attempt repeated() {
+      return new Attempt(
+          new Outcome(MessageResult.REPEATED, waits(), 0,
+              destination.received(), Optional.empty(), Optional.empty()),
+          false);
     }
   }
+
+  /** Quantas esperas são chamadas ao mesmo tempo. */
+  private static final int CONCURRENCY = 8;
+
+  /** NOTE: a mensagem sem uma chave declarada falharia em toda espera. */
+  private static final Set<Reason> HOLDING = Set.of(Reason.KEY_NOT_EXTRACTED);
+
+  /**
+   * NOTE: na mensagem que voltou da fila, a execução encerrada não diz se já a
+   * tinha aplicado; por isso ela não é liberada para outra.
+   */
+  private static final Set<Reason> HOLDING_AGAIN = Set
+      .of(Reason.KEY_NOT_EXTRACTED, Reason.RUN_CLOSED);
 
   private final MessageWaits waits;
   private final MessageDestinations destinations;
@@ -147,7 +232,7 @@ public final class PublishMessage {
     Objects.requireNonNull(command, "command");
     return destinations.of(command.workspace(), command.messageId())
         .flatMap(settled -> settled.isPresent()
-            ? deliverAgain(settled.get(), command)
+            ? handOver(new Handover(settled.get(), Optional.empty()), command)
             : choose(command))
         .flatMap(attempt -> attempt.unclaimed()
             ? retain(attempt.outcome(), command)
@@ -155,21 +240,17 @@ public final class PublishMessage {
   }
 
   /**
-   * Entrega à espera que a correlação escolhe entre todas as inscritas no nome
-   * agora, ou diz por que ninguém recebe.
-   *
-   * <p>
-   * NOTE: a correlação por predicado, que entrega a mesma mensagem a várias
-   * esperas, entra aqui, ao lado desta escolha.
+   * Entrega às esperas que a correlação escolhe entre todas as inscritas no
+   * nome agora, ou diz por que ninguém recebe.
    */
   private Uni<Attempt> choose(Command command) {
     return waits.awaiting(command.workspace(), command.messageName())
         .map(found -> outside(command.source(), found))
         .map(found -> new Look(found.size(), MessageCorrelation
-            .choose(command.values(), found, expressions)))
-        .flatMap(look -> look.choice().chosen()
-            .map(chosen -> settle(chosen, look, command))
-            .orElseGet(() -> Uni.createFrom().item(look.withoutTaker())));
+            .recipients(command.values(), found, expressions)))
+        .flatMap(look -> look.recipients().all().isEmpty()
+            ? Uni.createFrom().item(look.withoutTaker())
+            : settle(look, command));
   }
 
   private static List<Candidate<MessageTarget>> outside(
@@ -178,64 +259,64 @@ public final class PublishMessage {
         wait -> !source.equals(Optional.of(wait.target().run()))).toList();
   }
 
-  /**
-   * Grava a escolha e entrega; a espera que recusa, porque fechou ou porque
-   * uma chave dela mudou nesse meio tempo, deixa a mensagem sem dono.
-   */
-  private Uni<Attempt> settle(MessageTarget chosen, Look look,
-      Command command) {
+  /** NOTE: vale a escolha gravada antes, se outra entrega chegou primeiro. */
+  private Uni<Attempt> settle(Look look, Command command) {
     return destinations
-        .settle(command.workspace(), command.messageId(), chosen)
-        .flatMap(target -> deliver(target, command).flatMap(verdict -> {
-          Outcome outcome = look.handedTo(target, verdict);
-          return leavesUnclaimed(verdict)
-              ? release(target, command)
-                  .replaceWith(new Attempt(outcome, true))
-              : Uni.createFrom().item(new Attempt(outcome, false));
-        }));
+        .settle(command.workspace(), command.messageId(),
+            look.recipients().all())
+        .flatMap(settled -> handOver(new Handover(settled, Optional.of(look)),
+            command));
   }
 
   /**
-   * A mensagem que voltou da fila vai à mesma espera.
-   *
-   * <p>
-   * NOTE: a execução encerrada não diz se já a tinha aplicado; por isso, nesse
-   * caso, ela não é liberada para outra.
+   * Entrega às esperas que faltam e grava o que elas responderam; a que recusa,
+   * porque fechou ou porque uma chave dela mudou nesse meio tempo, não desfaz
+   * as que receberam, e só sem nenhuma a mensagem fica sem dono.
    */
-  private Uni<Attempt> deliverAgain(MessageTarget target, Command command) {
-    return deliver(target, command).flatMap(verdict -> {
-      Outcome outcome = new Outcome(MessageResult.of(verdict), 1,
-          Optional.of(target), Optional.empty(), Optional.empty());
-      boolean closed = verdict.equals(new Rejected(Rejected.Reason.RUN_CLOSED));
-      return !closed && leavesUnclaimed(verdict)
-          ? release(target, command).replaceWith(new Attempt(outcome, true))
-          : Uni.createFrom().item(new Attempt(outcome, false));
-    });
+  private Uni<Attempt> handOver(Handover handover, Command command) {
+    MessageDestination destination = handover.destination();
+    if (destination.isComplete()) {
+      return Uni.createFrom().item(handover.repeated());
+    }
+    List<Uni<Call>> calls = destination.pending().stream()
+        .map(target -> call(target, command)).toList();
+    return Uni.join().all(calls).usingConcurrencyOf(CONCURRENCY).andFailFast()
+        .map(MessageAnswers::of)
+        .call(answers -> register(handover, answers, command))
+        .flatMap(answers -> answers.failures().isEmpty()
+            ? Uni.createFrom().item(handover.settled(answers))
+            : Uni.createFrom().failure(answers.failures().getFirst()));
   }
 
-  /** NOTE: a mensagem sem uma chave declarada falharia em toda espera. */
-  private static boolean leavesUnclaimed(MessageVerdict verdict) {
-    return verdict instanceof Rejected(var reason)
-        && reason != Rejected.Reason.KEY_NOT_EXTRACTED;
-  }
-
-  private Uni<Void> release(MessageTarget target, Command command) {
-    return destinations.release(command.workspace(), command.messageId(),
-        target);
-  }
-
-  private Uni<MessageVerdict> deliver(MessageTarget target, Command command) {
+  private Uni<Call> call(MessageTarget target, Command command) {
     return delivery.deliver(target.run(), command.to(target))
-        .call(verdict -> verdict instanceof MessageVerdict.Accepted
-            ? forget(command)
-            : Uni.createFrom().voidItem());
+        .map(verdict -> Call.answered(target, verdict)).onFailure()
+        .recoverWithItem(Call::failed);
+  }
+
+  /**
+   * NOTE: a guardada sai antes de o destino ficar completo, para a mensagem que
+   * volta da fila no meio disso ainda passar por aqui.
+   */
+  private Uni<Void> register(Handover handover, MessageAnswers answers,
+      Command command) {
+    List<MessageTarget> accepted = answers.accepted();
+    List<MessageTarget> refused = handover.refused(answers);
+    if (accepted.isEmpty() && refused.isEmpty()) {
+      return Uni.createFrom().voidItem();
+    }
+    Uni<Void> forgotten = accepted.isEmpty()
+        ? Uni.createFrom().voidItem()
+        : forget(command);
+    return forgotten.flatMap(done -> destinations.answered(command.workspace(),
+        command.messageId(), accepted, refused));
   }
 
   /** A entregue deixa de estar guardada, se uma entrega anterior a guardou. */
-  private Uni<?> forget(Command command) {
+  private Uni<Void> forget(Command command) {
     return command.heldFrom(clock.instant()).isPresent()
         ? retained.remove(command.workspace(), command.messageName(),
-            command.messageId())
+            command.messageId()).replaceWithVoid()
         : Uni.createFrom().voidItem();
   }
 
