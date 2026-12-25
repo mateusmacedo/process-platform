@@ -1,4 +1,5 @@
 import { withdrawActivity } from './activity-ends';
+import { correlate } from './correlation';
 import {
   type MessageSubscription,
   messageSubscriptionsOf,
@@ -99,7 +100,8 @@ function deliverToBoundary(delivery: BoundaryDelivery): void {
 /**
  * A mensagem registrada pela pessoa, como o `run` a aceita: a execução encerrada (ou em cancelamento) recusa com
  * `run_closed`, e a ativação que não espera essa mensagem, com `activation_not_waiting`. Aceita, ela fica na linha do
- * tempo (`run.message-requested.v1`) e o motor a aplica na hora, na etapa ou na borda que a espera.
+ * tempo (`run.message-requested.v1`) e o motor a aplica na hora, na etapa ou na borda que a espera, depois de conferir as
+ * chaves de correlação; a que ele recusa só ganha o `run.message-rejected.v1`.
  */
 export function receiveMessage(request: MessageRequest): MessageReceipt {
   const { world, runId, activationId, messageName, values } = request;
@@ -118,6 +120,12 @@ export function receiveMessage(request: MessageRequest): MessageReceipt {
   if (subscription === undefined || activation === undefined) {
     refuse('activation_not_waiting', 'A etapa não espera essa mensagem.');
   }
+  const receipt = {
+    activationId,
+    messageName,
+    receivedAt: new Date().toISOString(),
+  };
+  const messageId = `message-${world.nextNumber()}`;
   world.record({
     run,
     type: 'run.message-requested.v1',
@@ -125,15 +133,28 @@ export function receiveMessage(request: MessageRequest): MessageReceipt {
       runId,
       activationId,
       messageName,
-      messageId: `message-${world.nextNumber()}`,
+      messageId,
       values: { ...values },
     },
   });
+  const document = documentOf({ world, run });
+  const correlation = correlate({ document, run, messageName, values });
+  if (correlation.refusal !== null) {
+    const reason = correlation.refusal;
+    world.record({
+      run,
+      type: 'run.message-rejected.v1',
+      body: { runId, activationId, messageName, messageId, reason },
+      actor: SYSTEM_ACTOR,
+    });
+    return receipt;
+  }
+  world.saveRun({ ...run, correlationKeys: correlation.keys });
   const delivery = { world, runId, activation, subscription };
   if (subscription.exception === null) {
     deliverToStep(delivery);
   } else {
     deliverToBoundary({ ...delivery, exception: subscription.exception });
   }
-  return { activationId, messageName, receivedAt: new Date().toISOString() };
+  return receipt;
 }

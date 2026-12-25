@@ -116,6 +116,7 @@ export function openStepSimulation({
     takenExits: [],
     data: {},
     issues: [],
+    correlations: [],
   };
   const done: SimulationBody = {
     ...running,

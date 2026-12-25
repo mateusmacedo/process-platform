@@ -190,6 +190,16 @@ export interface AwaitedMessageRecord {
   readonly exception: ExceptionRecord | null;
 }
 
+/** O valor de uma chave de correlação da execução; a que nenhuma mensagem preencheu ainda não tem registro. */
+export interface CorrelationKeyRecord {
+  /** O id da chave nas definições. */
+  readonly key: string;
+  /** O valor de cada propriedade, pelo id dela; vazio na chave sem valor. */
+  readonly values: JsonObject;
+  /** Os nomes das propriedades que não puderam ser calculadas; com um, a chave está sem valor. */
+  readonly missing: readonly string[];
+}
+
 /** A execução como o `run` a guarda; `stop` é a parada do roteiro em que ela está. */
 export interface RunRecord {
   readonly runId: string;
@@ -210,6 +220,8 @@ export interface RunRecord {
   readonly listening?: readonly ListeningRecord[];
   /** As mensagens que as etapas da parada esperam enquanto estão em curso; sem ele, nenhuma. */
   readonly awaitedMessages?: readonly AwaitedMessageRecord[];
+  /** As chaves de correlação que a execução já preencheu ou não conseguiu calcular; sem ele, nenhuma. */
+  readonly correlationKeys?: readonly CorrelationKeyRecord[];
   readonly pending: PendingRecord | null;
   readonly closing: ClosingRecord | null;
   /** Os dados do processo, pelo endereço da etapa, na ordem em que as etapas os deixaram. */
