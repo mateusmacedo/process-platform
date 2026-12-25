@@ -1326,6 +1326,43 @@ Origem: [retorno-179-observabilidade-2.md](./13-levantamento/retornos/retorno-17
   - **Como conferir**: fora os cinco documentos, a árvore nova tem de ser igual à da junção automática da ponta antiga com a `main`; o guia de observabilidade é refeito a partir da versão da `main` com os dois programas desta sessão (`realinha-citacoes.py` e `ajusta-guia.py`) e conferido pelo programa da friday; o relatório fica com a seção desta sessão inteira e a da friday no fim.
 - **Fonte**: `gh pr checks 229`; `tmp/bpmn-13/logs/falha-analise-2.log`; API pública do SonarCloud (`api/issues/search`, PR 229); mensagens da friday de 21:17 e 21:18.
 
+#### Retomada (24/12 21:30): resultado da reconstrução da branch sobre a `main` e o agente dos achados do Sonar
+
+- **Reconstrução** (21:24 a 21:26, com a friday avisada antes e depois): os 92 commits da ponta antiga (`85673a576`) foram reaplicados sobre a `origin/main` (`47b15f342`) sem as mudanças nos cinco documentos em conflito; 82 ficaram como estavam (mensagem, autor e data de autoria originais), 10 só mexiam nesses documentos e foram juntados, e um commit novo traz a versão final dos cinco, com os assuntos dos dez no corpo. A branch ficou com 83 commits sobre a `main` e zero atrás.
+- **Como os cinco foram resolvidos**: o relatório ficou com esta seção inteira (inclusive as entradas escritas depois do primeiro rebase, que estavam depois da seção da friday) e, no fim, a seção "Sessão friday" da `main`; o índice dos ADRs com a linha do 0057 e a do 0058; o plano e o `AGENTS.md` do e2e pela junção em três vias refeita frase a frase, sem conflito e com a ida e a volta dos três lados conferida; o guia de observabilidade refeito a partir da versão da `main`, com as mesmas mudanças da entrada de 20:20 reaplicadas por programa e todas as citações batendo.
+- **Conferido**: fora os cinco documentos, nenhum arquivo difere entre a ponta nova e a junção automática da ponta antiga com a `main` (`git merge-tree`); nenhuma marca de conflito; 23 esquemas e 300 exemplos no `contracts`, iguais às contagens do spec; e, pela trava, um por vez (21:26 a 21:28): formatação, `sync:check`, `lint` e `typecheck` dos afetados e a compilação Java de todos os projetos, sem erro.
+- **Agente dos achados do Sonar**: `sonar-229` (modelo Opus, esforço `xhigh`), aberto às 21:32, o único desta sessão (a friday usa os outros dois da máquina). Pedido em [sonar-229.md](./13-levantamento/pedidos/sonar-229.md) e a lista dos 69 achados em [sonar-229-achados.tsv](./13-levantamento/pedidos/sonar-229-achados.tsv), gravados antes de ele abrir. Ele só altera os 30 arquivos com achado (mais um colaborador novo do `InterpreterWorkflow`, se a regra da classe com dependências demais pedir); nenhum deles está nas listas dos dois agentes da friday.
+- **Fonte**: `tmp/bpmn-13/logs/reconstrucao.log`, `reconstrucao-diferenca.txt` e `fecha2-resumo.log` da worktree; `tmp/bpmn-13/juntados.txt`.
+
+#### Retomada (24/12 21:34): o agente do Sonar pode alterar `RunFact.java`, fora da lista dele
+
+- **Fato trazido pelo agente `sonar-229`**: o achado `java:S1479` em `EventBodies.java` (um `switch` com 38 casos, para um máximo de 30) pede dividir o `switch`. O padrão que o arquivo já usa para isso é uma interface selada em `RunFact.java`, do `run-core` (`AboutIncident` e `AboutMigration`, cada uma com o seu `switch`), e `RunFact.java` não estava entre os 30 arquivos do pedido.
+- **Opções**: uma interface selada nova em `RunFact` (`AboutProcessEvent`) para os nove fatos de erro, de escalação e de sinal, com um `switch` próprio para eles; um `default` no `switch` grande e um segundo `switch` com `default` que lança.
+- **Escolhida**: a interface selada, autorizada às 21:34, só com a mudança de tipo: nenhum campo, tipo de evento nem corpo muda.
+- **Por quê**: mantém o compilador cobrando o corpo de todo fato novo; com o `default`, um fato sem corpo só falharia em execução. O `run-core` é deste pacote, e nenhuma outra sessão o edita.
+- **Fonte**: mensagem do agente `sonar-229` de 21:33.
+
+#### Retomada (24/12 21:47): decisões do agente `sonar-229` (os 69 achados do Sonar)
+
+Origem: [retorno-229-sonar.md](./13-levantamento/retornos/retorno-229-sonar.md), FINAL às 21:45. Os 69 achados foram corrigidos na causa, sem nenhuma supressão; nada foi compilado nem testado pelo agente.
+
+1. **O que saiu do `InterpreterWorkflow`** (`java:S6539`, 23 dependências para um máximo de 20). Opções: um colaborador com o aviso das escalações à mãe e o descarte de sinais e de escalações; dois colaboradores, um para cada; só o descarte. Escolhida: um colaborador, a classe nova `ExchangedEvents`, que recebeu `tellMotherEscalations`, `tellMother`, `isSignalRefusal`, `leaveWithoutMother`, os dois `discard` e o registro da escalação recusada. Por quê: tira dois tipos do workflow e acrescenta um; as outras duas não chegavam a 20. Para chegar a 20, `compensationDecision` passou a devolver a `DecisionInput`, e `childEnded` a receber os três componentes de `ChildEnded`. A ordem das atividades, dos temporizadores, dos `getVersion` e dos sinais é a mesma, e a classe usa o logger do workflow: a categoria e os textos não mudam. Ficou exatamente no máximo: o próximo tipo do pacote numa declaração do workflow reabre o achado.
+2. **O `switch` de 38 casos do `EventBodies`** (`java:S1479`): a interface selada `AboutProcessEvent` em `RunFact.java`, já registrada na entrada de 21:34. A resposta por mensagem não chegou ao agente a tempo, e ele agiu pelo registro da autorização no relatório, dentro do limite fixado.
+3. **A ordem das chaves no resumo da carga de entrada** (`java:S9402`, o achado de confiabilidade, em `InboundPayload.java`). Opções: comparador pelo texto da chave; converter o mapa para chaves de texto antes de ordenar. Escolhida: o comparador (`Comparator.comparing(Object::toString)`). Por quê: toda chave ali é texto, a ordem é a mesma de antes, e o resumo SHA-256 de uma carga já recebida não muda.
+4. **Literais repetidos** (`java:S1192`, 34). Opções: constante em cada arquivo; constantes comuns do pacote. Escolhida: constante privada em cada arquivo, como os vizinhos já fazem. No `InterpreterEffect`, as conferências repetidas viraram métodos privados, e o valor `"child"` virou a constante `CHILD_RUN`.
+5. **`git` pelo caminho do sistema** (`javascript:S4036`, o achado de segurança, em `tools/ai/session-note.mjs`). Opções: reusar `systemGit()` do `check-instructions.mjs`; caminho fixo no próprio script. Escolhida: reusar, como as outras checagens de `tools/ai`. Efeito: com o `git` fora dos caminhos do sistema, o script falha, em vez de usar o que estiver no `PATH`.
+
+- **Arquivos**: os 30 da lista, mais `RunFact.java` (autorizado), a classe nova `ExchangedEvents.java` e o teste novo `ExchangedEventsTest.java`, no `run-worker`.
+- **Não conferido pelo agente**: compilação, formatação, `lint`, `typecheck` e testes; o teste novo nunca rodou; o replay dos históricos gravados é a prova de que a extração não mudou comando nenhum; só uma nova análise do Sonar confirma que os 69 fecharam e que nada novo abriu.
+
+#### Retomada (24/12 21:53): o que foi validado na máquina depois das correções do Sonar
+
+- **Pela trava, um por vez** (21:46 a 21:52): o formatador Java dos sete projetos tocados; a compilação do código e dos testes de todos os projetos Java; os testes de `process-document`, `process-graph`, `process-core`, `integration-core`, `run-core`, `run-persistence` e `run-worker`, todos sem falha, com o teste novo do colaborador (`ExchangedEventsTest`) e o replay dos históricos gravados, que é a prova de que a extração não mudou comando nenhum do workflow; a formatação do repositório; o `lint` e o `typecheck` dos afetados; os specs do painel ligados aos quatro arquivos corrigidos (8 arquivos, 50 testes); e o teste do programa da nota (22 testes). As três checagens de texto também passaram.
+- **Por que os testes rodaram na máquina**: é a rodada de correção de uma falha da esteira, e a rule `local-ci-first` manda rodar na máquina os testes ligados ao que se corrige; as correções mexem no núcleo do motor, do `process` e do `run`.
+- **Um ajuste de quem orquestra**: o retorno do agente não estava no formato do Biome; foi formatado.
+- **O que só a esteira confirma**: que os 69 achados fecharam e que nenhum novo abriu.
+- **Fonte**: `tmp/bpmn-13/logs/sonar-resumo.log` e `sonar-ts-resumo.log` da worktree.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
