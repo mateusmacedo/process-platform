@@ -1,21 +1,22 @@
 import { cilCheckAlt } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 import {
-  BaseEdge,
   EdgeLabelRenderer,
   type EdgeProps,
   getSmoothStepPath,
 } from '@xyflow/react';
 
 import { useEdgeDisplay } from '../edges/edge-display-context';
+import { SequenceFlowLine } from '../edges/sequence-flow-marks';
 import type { ProcessEdge } from '../process-graph';
 import { RUN_EDGE_TYPE } from './run-graph';
 import { TAKEN_TEXT } from './run-marks';
 import { useEdgeTaken } from './run-marks-context';
 
 /**
- * Conexão do diagrama da execução: em degraus e com seta, como no editor, mas sem o botão de inserir bloco. O rótulo
- * mostra o significado da transição, o nome e, quando a execução já passou por ela, a marca de caminho percorrido.
+ * Conexão do diagrama da execução: em degraus, com seta e com a barra do caminho padrão, como no editor, mas sem o
+ * botão de inserir bloco. O rótulo mostra o significado da transição, o nome e, quando a execução já passou por ela, a
+ * marca de caminho percorrido.
  */
 export function RunEdgeView(props: EdgeProps<ProcessEdge>) {
   const { id, markerEnd, style } = props;
@@ -27,7 +28,13 @@ export function RunEdgeView(props: EdgeProps<ProcessEdge>) {
 
   return (
     <>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} style={style} />
+      <SequenceFlowLine
+        id={id}
+        path={path}
+        markerEnd={markerEnd}
+        style={style}
+        mark={display.mark}
+      />
       {hasLabel ? (
         <EdgeLabelRenderer>
           <div

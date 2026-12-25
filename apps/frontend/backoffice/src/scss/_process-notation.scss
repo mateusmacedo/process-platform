@@ -82,6 +82,49 @@
   content: '';
 }
 
+// Sinal do começo de uma conexão: a barra do caminho padrão e o losango vazio da condição. Na legenda, fora do canvas, o
+// traço segue a cor do texto.
+.process-flow-mark {
+  fill: var(--cui-body-bg);
+  stroke: var(--process-flow-stroke, var(--xy-edge-stroke, currentcolor));
+  stroke-width: 2;
+}
+
+// WHY: o marcador não herda o traço da linha que o usa, e o sinal recebe a cor pelo grupo da conexão. A seleção vem
+// depois do problema porque o estilo do React Flow, que pinta a linha selecionada, carrega depois deste.
+.react-flow__edge.process-edge--invalid {
+  --process-flow-stroke: var(--cui-danger);
+}
+
+.react-flow__edge.selected,
+.react-flow__edge.selectable:focus {
+  --process-flow-stroke: var(--xy-edge-stroke-selected);
+}
+
+.react-flow__edge.process-run-edge--taken {
+  --process-flow-stroke: var(--cui-success);
+}
+
+.react-flow__edge.process-run-edge--out {
+  --process-flow-stroke: var(--cui-primary);
+}
+
+.react-flow__edge.process-run-edge--in {
+  --process-flow-stroke: var(--cui-info);
+}
+
+// Amostra da linha com o sinal, nas legendas.
+.process-flow-symbol {
+  flex: 0 0 auto;
+  width: 2rem;
+  height: 1rem;
+}
+
+.process-flow-symbol__line {
+  fill: none;
+  stroke: currentcolor;
+}
+
 // Dica e legenda de um tipo de bloco, na biblioteca e no seletor.
 .process-catalog-entry__note {
   color: var(--cui-secondary-color);

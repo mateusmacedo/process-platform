@@ -1,7 +1,6 @@
 import { cilPlus } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
 import {
-  BaseEdge,
   EdgeLabelRenderer,
   type EdgeProps,
   getSmoothStepPath,
@@ -10,10 +9,11 @@ import {
 import { useCanvasActions } from '../canvas-actions';
 import type { ProcessEdge } from '../process-graph';
 import { useEdgeDisplay } from './edge-display-context';
+import { SequenceFlowLine } from './sequence-flow-marks';
 
 /**
- * Conexão em degraus com seta. O rótulo mostra o nome (ramo, desfecho ou o digitado) e o significado da transição; o
- * "+" no meio divide a conexão e insere um bloco nela.
+ * Conexão em degraus com seta e, no caminho padrão, a barra no começo. O rótulo mostra o nome (ramo, desfecho ou o
+ * digitado) e o significado da transição; o "+" no meio divide a conexão e insere um bloco nela.
  */
 export function ProcessEdgeView(props: EdgeProps<ProcessEdge>) {
   const { id, markerEnd, style, selected } = props;
@@ -24,7 +24,13 @@ export function ProcessEdgeView(props: EdgeProps<ProcessEdge>) {
 
   return (
     <>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} style={style} />
+      <SequenceFlowLine
+        id={id}
+        path={path}
+        markerEnd={markerEnd}
+        style={style}
+        mark={display.mark}
+      />
       <EdgeLabelRenderer>
         <div
           className={`process-edge-label nodrag nopan${selected ? ' process-edge-label--selected' : ''}`}

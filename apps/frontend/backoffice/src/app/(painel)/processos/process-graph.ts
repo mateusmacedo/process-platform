@@ -9,6 +9,8 @@ import type {
   BlockData,
   BlockKind,
   Graph,
+  GraphEdge,
+  GraphNode,
   LinkData,
   Point,
 } from './model/blocks';
@@ -18,6 +20,7 @@ import { BLOCK_SIZE, EXCEPTION_OVERLAP } from './model/geometry';
 import type { ProcessIssue } from './model/issues';
 import {
   findOutputPort,
+  type OutputPort,
   TRANSITION_TEXT,
   type TransitionMeaning,
 } from './model/ports';
@@ -26,8 +29,15 @@ export type ProcessNode = Node<BlockData, BlockKind>;
 export type ProcessEdge = Edge<LinkData>;
 export type ProcessGraph = Graph<ProcessNode, ProcessEdge>;
 
+/** A ligação do documento com o nome que a pessoa deu a ela; `GraphEdge` só declara as pontas. */
+interface NamedEdge extends GraphEdge {
+  readonly data?: LinkData;
+}
+
 /** Converte o grafo serializável (vindo do servidor) nos nós e conexões que o React Flow recebe. */
-export function toProcessGraph(graph: Graph): ProcessGraph {
+export function toProcessGraph(
+  graph: Graph<GraphNode, NamedEdge>,
+): ProcessGraph {
   return {
     nodes: graph.nodes.map((node) => ({
       id: node.id,
@@ -42,6 +52,7 @@ export function toProcessGraph(graph: Graph): ProcessGraph {
       target: edge.target,
       sourceHandle: edge.sourceHandle ?? null,
       targetHandle: edge.targetHandle ?? null,
+      ...(edge.data === undefined ? {} : { data: edge.data }),
     })),
   };
 }
@@ -128,21 +139,29 @@ function problemsText(issues: readonly ProcessIssue[]): string {
   return `. ${noun}: ${messages}`;
 }
 
+/** A origem, o destino, o rótulo e, na conexão que leva a barra, "caminho padrão": o que o sinal diz a quem não o vê. */
+function spokenName(display: EdgeDisplay | undefined): string {
+  const parts = [display?.description ?? 'conexão'];
+  if (display?.text) {
+    parts.push(display.text);
+  }
+  if (display?.mark === 'default') {
+    parts.push('caminho padrão');
+  }
+  const name = parts.join(', ');
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
 /**
  * Conexões como aparecem no canvas: em degraus, com seta e o traço vermelho das que quebram as regras. O nome em
- * PT-BR diz a origem, o destino, o rótulo e, na conexão com problema, qual é o problema.
+ * PT-BR diz a origem, o destino, o rótulo, o caminho padrão e, na conexão com problema, qual é o problema.
  */
 export function displayEdges(params: DisplayEdgesParams): ProcessEdge[] {
   const { graph, issuesById } = params;
   const displays = edgeDisplays(graph);
   return graph.edges.map((edge) => {
-    const display = displays.get(edge.id);
-    const description = display?.description ?? 'conexão';
-    const label = display?.text
-      ? `${description}, ${display.text}`
-      : description;
+    const name = spokenName(displays.get(edge.id));
     const issues = issuesById.get(edge.id) ?? [];
-    const name = label.charAt(0).toUpperCase() + label.slice(1);
     return {
       ...edge,
       type: 'process',
@@ -229,12 +248,37 @@ export function displayNodes(nodes: readonly ProcessNode[]): ProcessNode[] {
   });
 }
 
+/** O sinal do BPMN no começo da linha: a barra do caminho padrão ou o losango vazio da condição. */
+export type SequenceFlowMark = 'default' | 'conditional';
+
 /** O que a conexão mostra: o texto do rótulo, o significado da transição e a descrição para o leitor de tela. */
 export interface EdgeDisplay {
   readonly text: string;
   readonly meaning: TransitionMeaning;
   readonly meaningText: string;
   readonly description: string;
+  /** Sem sinal, a linha começa lisa. */
+  readonly mark?: SequenceFlowMark;
+}
+
+interface FlowMarkParams {
+  readonly port: OutputPort | undefined;
+  /** O ramo que o bloco de origem segue quando nenhuma condição é atendida. */
+  readonly defaultBranchId: string | undefined;
+}
+
+/**
+ * A barra na ligação do ramo padrão da Decisão e da Decisão inclusiva.
+ *
+ * NOTE: a condição mora no ramo de um desvio, e a ligação condicional que sai de desvio não leva o losango vazio.
+ */
+function flowMark({
+  port,
+  defaultBranchId,
+}: FlowMarkParams): SequenceFlowMark | undefined {
+  const isDefault =
+    port?.meaning === 'condition' && port.id === defaultBranchId;
+  return isDefault ? 'default' : undefined;
 }
 
 /** Rótulo e significado de cada conexão, pelo id. */
@@ -254,6 +298,7 @@ export function edgeDisplays(graph: ProcessGraph): Map<string, EdgeDisplay> {
       meaning,
       meaningText: TRANSITION_TEXT[meaning],
       description: `conexão de ${from} para ${to}`,
+      mark: flowMark({ port, defaultBranchId: source?.data.defaultBranchId }),
     });
   }
   return displays;
