@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:process-platform:contracts:run.message-publication-requested.v1",
   "title": "run.message-publication-requested.v1",
-  "description": "Comando do integration para o run: um sistema de fora publicou uma mensagem do processo no workspace, pela integração de entrada (ADR 0048). O run-worker a entrega, pelo nome, à única espera do workspace, uma vez por chave integrationId:senderKey.",
+  "description": "Comando do integration para o run: um sistema de fora publicou uma mensagem do processo no workspace, pela integração de entrada (ADR 0048). O run-worker a entrega com a mesma regra da enviada por uma execução (run.message-sent.v1), uma vez por chave integrationId:senderKey.",
   "type": "object",
   "required": [
     "eventId",
