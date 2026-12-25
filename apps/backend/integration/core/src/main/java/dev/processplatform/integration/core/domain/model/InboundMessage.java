@@ -56,22 +56,25 @@ public record InboundMessage(String eventId, String type, WorkspaceId workspace,
     body.put("integrationName", integration.name());
     body.put("senderKey", senderKey.value());
     String aggregateId = integration.id().value();
-    if (payload.kind() == InboundKind.CREATE_CARD) {
-      body.put("boardId", integration.target().boardId());
-      body.put("columnId", integration.target().columnId());
-      body.put("title", payload.fields().get("title"));
-      putIfPresent(body, "description", payload.fields().get("description"));
-    } else if (payload.kind() == InboundKind.PUBLISH_SIGNAL) {
-      body.put("signalName", payload.fields().get("signalName"));
-    } else {
-      aggregateId = payload.fields().get("runId");
-      body.put("runId", aggregateId);
-      body.put("eventName", payload.fields().get("eventName"));
+    switch (payload.kind()) {
+      case CREATE_CARD -> {
+        body.put("boardId", integration.target().boardId());
+        body.put("columnId", integration.target().columnId());
+        body.put("title", payload.fields().get("title"));
+        putIfPresent(body, "description",
+            payload.fields().get("description"));
+      }
+      case SIGNAL_RUN -> {
+        aggregateId = payload.fields().get("runId");
+        body.put("runId", aggregateId);
+        body.put("eventName", payload.fields().get("eventName"));
+      }
+      case PUBLISH_SIGNAL, PUBLISH_MESSAGE -> body.putAll(payload.fields());
     }
     return new InboundMessage(eventIdOf(integration.id(), senderKey),
         payload.messageType(), integration.workspace(), aggregateId, requestId,
         occurredAt, body,
-        payload.kind() == InboundKind.PUBLISH_SIGNAL
+        payload.kind().carriesValues()
             ? Optional.of(payload.values())
             : Optional.empty());
   }

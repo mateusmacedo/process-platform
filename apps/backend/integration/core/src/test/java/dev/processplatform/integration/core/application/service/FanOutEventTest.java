@@ -14,6 +14,7 @@ import dev.processplatform.integration.core.domain.model.DeliveryAttempt;
 import dev.processplatform.integration.core.domain.model.DeliveryId;
 import dev.processplatform.integration.core.domain.model.DeliveryState;
 import dev.processplatform.integration.core.domain.model.WebhookDefinition;
+import dev.processplatform.integration.core.domain.model.WebhookEvent;
 import dev.processplatform.integration.core.domain.model.WebhookId;
 import dev.processplatform.integration.core.domain.model.WebhookSubscription;
 import io.smallrye.mutiny.Uni;
@@ -60,6 +61,21 @@ class FanOutEventTest {
         .await().indefinitely());
 
     assertTrue(queued.isEmpty());
+  }
+
+  @Test
+  void theMessageSentByARunReachesWhoSubscribesToItsPublicName() {
+    scenario.store.seed(subscription("sub-5", "Mensagens", "message.sent.v1",
+        true, false));
+
+    assertEquals(1, fanOut.execute(event("evt-9", "run.message-sent.v1"))
+        .await().indefinitely());
+
+    DeliveryAttempt attempt = queued.get(0);
+    assertEquals(new WebhookId("sub-5"), attempt.webhook());
+    assertEquals(WebhookEvent.MESSAGE_SENT,
+        scenario.store.delivery(Scenario.WORKSPACE, attempt.webhook(),
+            attempt.delivery()).orElseThrow().eventType());
   }
 
   @Test

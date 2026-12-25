@@ -37,8 +37,11 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields,
   private static final String RUN_ID_FIELD = "runId";
   private static final String EVENT_NAME_FIELD = "eventName";
   private static final String SIGNAL_NAME_FIELD = "signalName";
+  private static final String MESSAGE_NAME_FIELD = "messageName";
   private static final String VALUES_FIELD = "values";
   private static final Set<String> PUBLISH_FIELDS = Set.of(SIGNAL_NAME_FIELD);
+  private static final Set<String> MESSAGE_FIELDS = Set
+      .of(MESSAGE_NAME_FIELD);
 
   private static final Set<String> CARD_FIELDS = Set.of(TITLE_FIELD,
       "description");
@@ -57,7 +60,7 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields,
     values = Collections.unmodifiableMap(new TreeMap<>(values));
   }
 
-  /** A carga só de textos, sem valores de sinal. */
+  /** A carga só de textos, sem valores de sinal nem de mensagem. */
   public InboundPayload(InboundKind kind, Map<String, String> fields) {
     this(kind, fields, Map.of());
   }
@@ -76,10 +79,10 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields,
       case CREATE_CARD -> CARD_FIELDS;
       case SIGNAL_RUN -> SIGNAL_FIELDS;
       case PUBLISH_SIGNAL -> PUBLISH_FIELDS;
+      case PUBLISH_MESSAGE -> MESSAGE_FIELDS;
     };
     for (Map.Entry<String, ?> entry : raw.entrySet()) {
-      if (kind == InboundKind.PUBLISH_SIGNAL
-          && VALUES_FIELD.equals(entry.getKey())) {
+      if (kind.carriesValues() && VALUES_FIELD.equals(entry.getKey())) {
         readValues(entry.getValue(), values, refusals);
       } else if (!allowed.contains(entry.getKey())) {
         refusals.add(new FieldRefusal(entry.getKey(),
@@ -106,6 +109,7 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields,
       case CREATE_CARD -> "card.create-requested.v1";
       case SIGNAL_RUN -> "run.external-signal-requested.v1";
       case PUBLISH_SIGNAL -> "run.signal-publication-requested.v1";
+      case PUBLISH_MESSAGE -> "run.message-publication-requested.v1";
     };
   }
 
@@ -115,6 +119,7 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields,
       case CREATE_CARD -> TITLE_FIELD;
       case SIGNAL_RUN -> EVENT_NAME_FIELD;
       case PUBLISH_SIGNAL -> SIGNAL_NAME_FIELD;
+      case PUBLISH_MESSAGE -> MESSAGE_NAME_FIELD;
     });
     return text.length() <= SUMMARY_MAX_LENGTH
         ? text
@@ -138,17 +143,21 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields,
   private static void checkRequired(InboundKind kind,
       Map<String, String> fields,
       List<FieldRefusal> refusals) {
-    if (kind == InboundKind.CREATE_CARD) {
-      requireText(fields, TITLE_FIELD, TITLE_MAX_LENGTH, refusals);
-      checkLength(fields, "description", DESCRIPTION_MAX_LENGTH, refusals);
-      return;
+    switch (kind) {
+      case CREATE_CARD -> {
+        requireText(fields, TITLE_FIELD, TITLE_MAX_LENGTH, refusals);
+        checkLength(fields, "description", DESCRIPTION_MAX_LENGTH, refusals);
+      }
+      case SIGNAL_RUN -> {
+        requireText(fields, RUN_ID_FIELD, RUN_ID_MAX_LENGTH, refusals);
+        requireText(fields, EVENT_NAME_FIELD, EVENT_NAME_MAX_LENGTH,
+            refusals);
+      }
+      case PUBLISH_SIGNAL -> requireText(fields, SIGNAL_NAME_FIELD,
+          EVENT_NAME_MAX_LENGTH, refusals);
+      case PUBLISH_MESSAGE -> requireText(fields, MESSAGE_NAME_FIELD,
+          EVENT_NAME_MAX_LENGTH, refusals);
     }
-    if (kind == InboundKind.PUBLISH_SIGNAL) {
-      requireText(fields, SIGNAL_NAME_FIELD, EVENT_NAME_MAX_LENGTH, refusals);
-      return;
-    }
-    requireText(fields, RUN_ID_FIELD, RUN_ID_MAX_LENGTH, refusals);
-    requireText(fields, EVENT_NAME_FIELD, EVENT_NAME_MAX_LENGTH, refusals);
   }
 
   private static void requireText(Map<String, String> fields, String name,
@@ -175,15 +184,17 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields,
       case TITLE_FIELD -> "o título";
       case RUN_ID_FIELD -> "a execução";
       case SIGNAL_NAME_FIELD -> "o sinal";
+      case MESSAGE_NAME_FIELD -> "a mensagem";
       default -> "o evento";
     };
   }
 
   /**
-   * Os valores do sinal, nas formas que a execução lê: texto, número,
-   * verdadeiro ou falso, nulo, lista de textos e números ou lista de linhas.
-   * Arquivo não entra por aqui, porque quem está de fora não tem a referência
-   * dele.
+   * Os valores do sinal ou da mensagem, nas formas que a execução lê: texto,
+   * número, verdadeiro ou falso, nulo, lista de textos e números ou lista de
+   * linhas. Arquivo não entra por aqui, porque quem está de fora não tem a
+   * referência dele. A estrutura declarada no processo é conferida na execução
+   * que recebe.
    */
   private static void readValues(Object raw, Map<String, Object> values,
       List<FieldRefusal> refusals) {

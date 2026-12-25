@@ -71,9 +71,7 @@ public record InboundDefinition(String name, InboundKind kind,
     if (kind != InboundKind.CREATE_CARD) {
       if (boardId != null || columnId != null) {
         refusals.add(new FieldRefusal("target",
-            kind == InboundKind.SIGNAL_RUN
-                ? "Sinalizar execução não aceita quadro nem coluna."
-                : "Publicar sinal não aceita quadro nem coluna."));
+            actionOf(kind) + " não aceita quadro nem coluna."));
       }
       return new InboundTarget(null, null);
     }
@@ -86,6 +84,15 @@ public record InboundDefinition(String name, InboundKind kind,
       refusals.add(new FieldRefusal("columnId", "Informe a coluna do cartão."));
     }
     return new InboundTarget(board, lane);
+  }
+
+  private static String actionOf(InboundKind kind) {
+    return switch (kind) {
+      case CREATE_CARD -> "Criar cartão";
+      case SIGNAL_RUN -> "Sinalizar execução";
+      case PUBLISH_SIGNAL -> "Publicar sinal";
+      case PUBLISH_MESSAGE -> "Publicar mensagem";
+    };
   }
 
   private static String blankToNull(String value) {

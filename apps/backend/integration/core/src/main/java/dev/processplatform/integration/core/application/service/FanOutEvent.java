@@ -59,7 +59,8 @@ public final class FanOutEvent {
 
   /** Quantas inscrições receberam o evento. */
   public Uni<Integer> execute(InboundEvent event) {
-    Optional<WebhookEvent> eventType = WebhookEvent.of(event.type());
+    Optional<WebhookEvent> eventType = WebhookEvent
+        .ofBusType(event.type());
     if (eventType.isEmpty()) {
       return Uni.createFrom().item(0);
     }
