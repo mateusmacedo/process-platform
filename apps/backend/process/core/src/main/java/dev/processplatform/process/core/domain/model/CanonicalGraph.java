@@ -42,6 +42,7 @@ public final class CanonicalGraph {
 
   public static final int FORMAT = 1;
   private static final String LABEL = "label";
+  private static final String DEFINITION_ID = "definitionId";
 
   private CanonicalGraph() {
   }
@@ -175,7 +176,7 @@ public final class CanonicalGraph {
 
   private static String called(CalledProcess called) {
     Map<String, String> members = new TreeMap<>();
-    members.put("definitionId", string(called.definitionId()));
+    members.put(DEFINITION_ID, string(called.definitionId()));
     members.put("name", string(called.name()));
     members.put("version", String.valueOf(called.version()));
     return object(members);
@@ -248,14 +249,14 @@ public final class CanonicalGraph {
 
   private static String eventInput(EventInput input) {
     Map<String, String> members = new TreeMap<>();
-    members.put("definitionId", string(input.definitionId()));
+    members.put(DEFINITION_ID, string(input.definitionId()));
     members.put("mappings", list(input.mappings()));
     return object(members);
   }
 
   private static String eventOutput(EventOutput output) {
     Map<String, String> members = new TreeMap<>();
-    members.put("definitionId", string(output.definitionId()));
+    members.put(DEFINITION_ID, string(output.definitionId()));
     members.put("key", string(output.key()));
     return object(members);
   }

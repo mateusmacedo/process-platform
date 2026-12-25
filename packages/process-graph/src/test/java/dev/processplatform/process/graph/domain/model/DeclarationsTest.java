@@ -115,10 +115,10 @@ class DeclarationsTest {
         List.of(), extensions);
     items.add("b");
 
-    assertEquals(Map.of("y", List.of("a")),
-        error.extensionElements().get("x"));
+    Map<String, Object> kept = error.extensionElements();
+    assertEquals(Map.of("y", List.of("a")), kept.get("x"));
     assertThrows(UnsupportedOperationException.class,
-        () -> error.extensionElements().put("z", 1));
+        () -> kept.put("z", 1));
   }
 
   @Test

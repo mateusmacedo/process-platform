@@ -30,7 +30,7 @@ final class DeclarationRules {
   private static final int MAX_TITLE = 80;
   private static final int MAX_OPTIONS = 50;
   private static final int MAX_OPTION = 80;
-  private static final Pattern PROPERTY_NAME = Pattern.compile("[A-Za-z0-9_]+");
+  private static final Pattern PROPERTY_NAME = Pattern.compile("\\w+");
 
   private DeclarationRules() {
   }

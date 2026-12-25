@@ -23,12 +23,11 @@ class CaughtByCallerTest {
   void keepsTheCodesOnceInAStableOrderAndImmutable() {
     List<String> given = new ArrayList<>(List.of("b", "a", "b"));
 
-    CaughtByCaller caught = new CaughtByCaller(false, given);
+    List<String> codes = new CaughtByCaller(false, given).codes();
     given.add("c");
 
-    assertEquals(List.of("a", "b"), caught.codes());
-    assertThrows(UnsupportedOperationException.class,
-        () -> caught.codes().add("c"));
+    assertEquals(List.of("a", "b"), codes);
+    assertThrows(UnsupportedOperationException.class, () -> codes.add("c"));
     assertEquals(List.of(), new CaughtByCaller(false, null).codes());
   }
 
