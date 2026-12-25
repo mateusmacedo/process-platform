@@ -46,6 +46,12 @@ class SemanticsTest {
   }
 
   @Test
+  void theMessageEventsRunFromTheFourthSemanticsOn() {
+    assertFalse(new Semantics(3).runsMessageEvents());
+    assertTrue(Semantics.CURRENT.runsMessageEvents());
+  }
+
+  @Test
   void refusesASemanticsBeforeTheFirst() {
     assertThrows(IllegalArgumentException.class, () -> new Semantics(0));
   }

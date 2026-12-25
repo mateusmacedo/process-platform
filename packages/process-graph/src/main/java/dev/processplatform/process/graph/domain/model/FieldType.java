@@ -20,6 +20,7 @@ public enum FieldType {
   BRANCH_REFERENCE("branch-reference", String.class, null),
   ACTIVITY_REFERENCE("activity-reference", String.class, null),
   CONNECTION_REFERENCE("connection-reference", String.class, null),
+  MESSAGE_REFERENCE("message-reference", String.class, null),
   BOOLEAN("boolean", Boolean.class, null),
   NUMBER("number", Double.class, null),
   DURATION("duration", Duration.class, null),

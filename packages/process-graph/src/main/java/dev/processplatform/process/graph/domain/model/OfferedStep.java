@@ -60,11 +60,16 @@ public record OfferedStep(String nodeId, String key, String name,
 
   /**
    * O que um evento de captura entrega: um bloco por saída declarada, com os
-   * campos da estrutura capturada.
+   * campos da estrutura capturada; e o que a tarefa de recebimento guarda.
    */
   private static List<OfferedStep> capturedData(Node node,
       Declarations declarations) {
     List<OfferedStep> captured = new ArrayList<>();
+    MessageTasks.outputKeyOf(node).ifPresent(key -> captured
+        .add(new OfferedStep(node.id(), key, node.name(),
+            MessageTasks.messageOf(node, declarations)
+                .flatMap(declarations::structureOf)
+                .map(OfferedStep::propertyNames).orElse(List.of()))));
     List<EventDefinition> definitions = EventDefinitions.of(node,
         declarations);
     for (EventOutput output : node.data().eventOutputs()) {
@@ -75,7 +80,8 @@ public record OfferedStep(String nodeId, String key, String name,
       for (EventDefinition definition : definitions) {
         if (definition.id().equals(output.definitionId())) {
           captured.add(new OfferedStep(node.id(), key, node.name(),
-              propertyNames(declarations, definition)));
+              declarations.structureOf(definition)
+                  .map(OfferedStep::propertyNames).orElse(List.of())));
           break;
         }
       }
@@ -83,14 +89,11 @@ public record OfferedStep(String nodeId, String key, String name,
     return captured;
   }
 
-  private static List<String> propertyNames(Declarations declarations,
-      EventDefinition definition) {
+  private static List<String> propertyNames(ItemDeclaration item) {
     List<String> names = new ArrayList<>();
-    declarations.structureOf(definition).ifPresent(item -> {
-      for (ActivityField field : item.properties()) {
-        names.add(field.name());
-      }
-    });
+    for (ActivityField field : item.properties()) {
+      names.add(field.name());
+    }
     return names;
   }
 
@@ -101,7 +104,8 @@ public record OfferedStep(String nodeId, String key, String name,
   /**
    * A chave de cada nó com chave, pelo id: a escrita, quando serve, ou a
    * sugerida pelo título; a repetida ganha um número, na ordem do desenho.
-   * As chaves escritas nas saídas dos eventos de captura ficam reservadas.
+   * As chaves escritas nas saídas dos eventos de captura e na tarefa de
+   * recebimento ficam reservadas.
    */
   private static Map<String, String> stepKeys(Graph graph) {
     Map<String, String> keys = new LinkedHashMap<>();
@@ -124,6 +128,7 @@ public record OfferedStep(String nodeId, String key, String name,
   private static Set<String> capturedKeys(Graph graph) {
     Set<String> keys = new HashSet<>();
     for (Node node : graph.nodes()) {
+      MessageTasks.outputKeyOf(node).ifPresent(keys::add);
       for (EventOutput output : node.data().eventOutputs()) {
         String key = Names.trim(output.key());
         if (DataKeys.isDataKey(key)) {
@@ -195,7 +200,8 @@ public record OfferedStep(String nodeId, String key, String name,
 
   /**
    * As chaves do resultado da etapa: o nome de cada propriedade da saída da
-   * atividade ou a chave de cada campo a preencher desenhado.
+   * atividade ou a chave de cada campo a preencher desenhado. O envio que a
+   * plataforma publica não abre formulário e não deixa resultado.
    */
   private static List<String> resultData(Node node, Semantics semantics,
       ActivityTypes activities) {
@@ -204,7 +210,8 @@ public record OfferedStep(String nodeId, String key, String name,
     if (activity.isPresent()) {
       return keysOf(activity.get());
     }
-    if (!node.type().hasStepFields()) {
+    if (!node.type().hasStepFields()
+        || MessageTasks.publishes(node, semantics)) {
       return List.of();
     }
     return fieldData(node.data().fields());

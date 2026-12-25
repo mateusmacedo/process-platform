@@ -51,6 +51,7 @@ final class RunSignals {
     return RunActions.raise(target, first.id(), null);
   }
 
+  /** A resolução direta, sem o nome da mensagem, da espera por evento. */
   static InterpreterResult messageReceived(RunTarget target) {
     if (target.step().kind() != NodeKind.WAIT_EVENT) {
       return refused(RunRefusal.NO_MESSAGE);

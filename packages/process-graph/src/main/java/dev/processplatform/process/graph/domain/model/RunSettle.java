@@ -67,6 +67,7 @@ final class RunSettle {
   private static void arrive(RunFlow flow, RunPlace place) {
     RunStep step = place.step();
     flow.reachMilestone(place);
+    RunMessageEvents.sendAt(flow, place);
     RunSignalEvents.throwAt(flow, place);
     boolean interrupted = !step.escalations().isEmpty() && RunEscalations
         .throwAt(flow, place, !step.thrown().isEmpty());

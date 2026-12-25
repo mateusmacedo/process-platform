@@ -56,9 +56,10 @@ final class RunExpressions {
       RunStepData stepData = data.get(RunRefs.of(scope, step.id()));
       if (stepData != null) {
         steps.put(step.dataKey(), stepData.offered());
+        addCaptured(steps, step.captures(), stepData);
       }
       for (RunStep.Boundary boundary : step.boundaries()) {
-        addCaptured(steps, boundary,
+        addCaptured(steps, boundary.captures(),
             data.get(RunRefs.of(scope, boundary.id())));
       }
     }
@@ -68,15 +69,15 @@ final class RunExpressions {
   }
 
   /**
-   * O que a borda capturou, guardado como {@code <chave>.<campo>}, lido como
-   * {@code etapas.<chave>.<campo>}.
+   * O que a borda ou a espera capturou, guardado como
+   * {@code <chave>.<campo>}, lido como {@code etapas.<chave>.<campo>}.
    */
   private static void addCaptured(Map<String, Map<String, Object>> steps,
-      RunStep.Boundary boundary, RunStepData captured) {
+      List<RunStep.Catch> catches, RunStepData captured) {
     if (captured == null) {
       return;
     }
-    for (RunStep.Catch caught : boundary.catches()) {
+    for (RunStep.Catch caught : catches) {
       if (caught.key() == null) {
         continue;
       }

@@ -22,9 +22,9 @@ public record Semantics(int number) {
    * <p>
    * WHY: a quarta, porque o fim de erro passou a lançar o erro, o evento de
    * borda passou a capturá-lo, a falha definitiva da atividade passou a ser um
-   * erro capturável, e a escalação e o sinal passaram a ser lançados e
-   * capturados; as versões publicadas antes seguem com a semântica gravada
-   * nelas.
+   * erro capturável, a escalação e o sinal passaram a ser lançados e
+   * capturados, e a mensagem declarada passou a ser enviada e recebida; as
+   * versões publicadas antes seguem com a semântica gravada nelas.
    */
   public static final Semantics CURRENT = new Semantics(FOURTH_NUMBER);
 
@@ -89,6 +89,15 @@ public record Semantics(int number) {
    * pela espera por evento e pela borda.
    */
   public boolean runsSignalEvents() {
+    return number >= FOURTH_NUMBER;
+  }
+
+  /**
+   * A mensagem do BPMN é enviada pelo fim, pelo evento intermediário e pela
+   * tarefa de envio, e recebida pela espera por evento, pela tarefa de
+   * recebimento e pela borda.
+   */
+  public boolean runsMessageEvents() {
     return number >= FOURTH_NUMBER;
   }
 }

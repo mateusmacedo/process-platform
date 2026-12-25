@@ -90,8 +90,8 @@ public final class Interpreter {
           failed.code(), failed.values());
       case RunEvent.DeadlineReached deadline -> RunSignals.deadline(target,
           deadline.exception());
-      case RunEvent.MessageReceived message -> RunSignals
-          .messageReceived(target);
+      case RunEvent.MessageReceived message -> RunMessageEvents
+          .received(target, message);
       case RunEvent.Reopen reopen -> RunActions.reopen(target);
       case RunEvent.Skip skip -> RunActions.skip(target, skip.exits(),
           skip.note());

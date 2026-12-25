@@ -98,11 +98,23 @@ public sealed interface RunEvent {
     }
   }
 
-  /** Chegou a mensagem que a espera por evento aguardava. */
-  record MessageReceived(String step, String token) implements RunEvent {
+  /**
+   * Chegou a uma ativação a mensagem que ela esperava, com o nome e os valores
+   * da carga. {@code message} falta ({@code null}) na resolução direta da
+   * espera por evento que não refere mensagem (ADR 0043), e a ativação que
+   * espera uma mensagem declarada só aceita a que traz o nome dela.
+   */
+  record MessageReceived(String step, String token, String message,
+      Map<String, Object> values) implements RunEvent {
 
     public MessageReceived {
       Objects.requireNonNull(step, "step");
+      values = copy(values);
+    }
+
+    /** A resolução direta da espera, sem nome nem carga. */
+    public MessageReceived(String step, String token) {
+      this(step, token, null, Map.of());
     }
   }
 

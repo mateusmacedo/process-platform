@@ -268,6 +268,29 @@ class InterpreterSignalEventsTest {
   }
 
   @Test
+  void theNextStepsReadTheDataOfTheCapturedSignal() {
+    Node echo = throwing("x", NodeKind.END, "parada").with(
+        NodeField.EVENT_INPUTS, List.of(new EventInput("def-x", List.of(
+            new DataMapping("m", "motivo", "etapas.aviso.motivo")))));
+    Graph byWait = graph(
+        List.of(node("s", NodeKind.START),
+            capturing(waiting("w", "parada"), "aviso"), echo),
+        List.of(link("s", "w"), link("w", Ports.RECEIVED, "x")))
+        .withDeclarations(SignalGraphs.declarations());
+    Graph byBoundary = graph(
+        List.of(node("s", NodeKind.START), stoppable(), end("e"),
+            capturing(catching("b", "t", "parada"), "aviso"), echo),
+        List.of(link("s", "t"), link("t", "e"), link("b", "x")))
+        .withDeclarations(SignalGraphs.declarations());
+
+    for (Graph drawn : List.of(byWait, byBoundary)) {
+      RunDriver run = RunDriver.started(drawn).receive(notice());
+
+      assertEquals(NOTICE, run.effect(RunEffect.SignalThrown.class).values());
+    }
+  }
+
+  @Test
   void theSignalFromOutsideNobodyListensToChangesNothing() {
     RunDriver run = RunDriver.started(awaiting(waiting("w", "parada")));
     RunState before = run.state();

@@ -31,6 +31,8 @@ public record RunRefusal(String code, String message) {
       "Esta etapa não tem prazo que vença.");
   public static final RunRefusal NO_MESSAGE = new RunRefusal(WRONG_ACTION,
       "Esta etapa não espera uma mensagem.");
+  public static final RunRefusal MESSAGE_NOT_AWAITED = new RunRefusal(
+      "message-not-awaited", "Esta etapa não espera esta mensagem.");
   public static final RunRefusal ONE_EXIT_ONLY = new RunRefusal("exit-count",
       "Escolha um único caminho.");
   public static final RunRefusal SOME_EXIT_NEEDED = new RunRefusal(
@@ -46,8 +48,8 @@ public record RunRefusal(String code, String message) {
   public static final RunRefusal THROWN_ONLY = new RunRefusal("thrown-only",
       "Esta exceção só é acionada quando o erro dela é lançado.");
   public static final RunRefusal RESUME_KIND = new RunRefusal("resume-kind",
-      "Só tarefa humana, aprovação, espera por evento e temporizador aceitam "
-          + "receber uma execução migrada.");
+      "Só tarefa humana, aprovação, espera por evento, recebimento de "
+          + "mensagem e temporizador aceitam receber uma execução migrada.");
   public static final RunRefusal RESUME_INSIDE_BLOCK = new RunRefusal(
       "resume-inside-block",
       "A etapa está dentro de um bloco (subprocesso, para cada ou laço).");
