@@ -29,5 +29,6 @@ Alternativas descartadas:
 
 - **Ganhos**: do trace de um pedido chega-se ao dos consumidores dele pela consulta `{ link:traceID = "<id>" }`, escrita no [guia](../guides/observabilidade-local.md); o clique direto só existe na volta.
 - **Custos**: os consumidores passam a carregar a extensão do OpenTelemetry e o Vert.x, com pacote e partida a frio maiores.
-- **Limites**: a nova tentativa de webhook agendada pela varredura fica sem link. As funções por minuto (a varredura da outbox, `sweep`, em todos os serviços que a têm, e o `reconciler` e o `schedule-sweep` do `board`) e o leitor de stream do `task`, que só registra log, abrem um span por execução, `process <função>`, com o nome numa lista fechada e sem link, porque nenhum fato causa a execução; o leitor de stream do `run` fica sem span.
+- **Limites**: a nova tentativa de webhook agendada pela varredura fica ligada ao trace da varredura, e não ao do fato.
+- **Função que não trata mensagem**: cada execução abre um `process <função>`, com o nome numa lista fechada e sem link, porque nenhum fato a causa. São a varredura da outbox (`sweep`), em todos os serviços que a têm; o `reconciler` e o `schedule-sweep` do `board`; a varredura das entregas do `integration`; e os leitores de stream que só registram log.
 - **Gatilho de revisão**: o primeiro deploy numa conta real, em que a função congela depois da resposta e o envio em lote perde spans.

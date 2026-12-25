@@ -20,7 +20,8 @@ A `opentelemetry-api` 1.62.0, fixada pelo Quarkus 3.40, tem a falha GHSA-ccrj-gw
 - **Desligado por padrão**: o endereço vem de `observability/otlp/endpoint` no SSM, opcional. Sem ele, o BFF não monta nada e o SDK do Quarkus nasce desligado.
 - **Amostragem**: no BFF, só o pedido atendido começa um trace; a chamada fora dele sai não amostrada, e o serviço chamado segue a decisão.
 - **Sem span**: `/health`, `/auth/callback` (a query leva o código do OAuth), o canal de tempo real e a chamada ao provedor de identidade feita pelo BFF.
-- **Log**: a linha leva o id do trace e o do span junto do `requestId` (`traceId` e `spanId` no Go; `mdc.traceId` e `mdc.spanId` no Quarkus).
+- **Log**: a linha leva o id do trace e o do span junto do `requestId` (`traceId` e `spanId` no Go; `mdc.traceId` e `mdc.spanId` no Quarkus). Nas APIs Java, a linha do pedido recusado leva também o código do erro, em `mdc.code`.
+- **SDK da AWS em Java**: cada chamada vira um span, como `DynamoDb.Query`, pela instrumentação que as extensões `quarkus-amazon-services` já trazem. Quem a liga é cada aplicação, por serviço da AWS, com `quarkus.<serviço>.telemetry.enabled`, lida no build; hoje, o `run`, o `integration` e as outras aplicações dos dois. O `run-worker` deixa o SQS de fora, porque recebe e apaga mensagens fora do span da entrega. O Go não tem essa instrumentação.
 - **Privacidade**: a lista de atributos permitidos fica no Collector. No serviço, token, cookie, cabeçalho próprio e corpo não entram no span; o caminho, a query, o IP de quem chama e o `User-Agent` saem crus do processo e são limpos antes do armazenamento. Outro destino só pode receber os traces com a mesma lista.
 
 ## Consequências
