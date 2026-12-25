@@ -39,12 +39,13 @@ class OpenApiContractTest {
   private static final String FREE_FORM_VERSION = """
       {"number":1,"hash":"h-1","sourceRevision":"r-1","author":"p-ana",\
       "at":"2026-12-22T00:00:00Z","active":true,"semantics":3,\
-      "processName":"Admissão","document":{"any":{"shape":[1,"a",null]}}}""";
+      "processName":"Admissão","document":{"any":{"shape":[1,"a",null]}},\
+      "operations":[]}""";
 
   private static final String SIMULATION_WITH_EFFECT = """
       {"status":"running","finished":false,"outcome":null,"applied":0,\
       "trail":[%s],"open":[],"states":{},"takenExits":[],"data":{},\
-      "progress":{},"issues":[]}""";
+      "progress":{},"issues":[],"correlations":[]}""";
 
   private static ObjectNode versionedFile() throws IOException {
     return (ObjectNode) OpenApiContract.versionedFile();

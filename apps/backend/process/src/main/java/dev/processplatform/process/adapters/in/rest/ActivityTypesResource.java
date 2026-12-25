@@ -33,7 +33,8 @@ public class ActivityTypesResource {
   }
 
   @APIResponse(responseCode = "200",
-      description = "As atividades do catálogo, todas as versões",
+      description = "As atividades do catálogo, todas as versões, e as "
+          + "interfaces embutidas com as operações",
       content = @Content(
           schema = @Schema(implementation = ActivityTypesResponse.class)))
   @GET

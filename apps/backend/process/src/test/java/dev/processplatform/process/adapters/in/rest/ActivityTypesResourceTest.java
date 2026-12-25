@@ -2,6 +2,7 @@ package dev.processplatform.process.adapters.in.rest;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 
 import java.util.List;
@@ -41,6 +42,24 @@ class ActivityTypesResourceTest extends ResourceTestBase {
             equalTo("message"))
         .body("items.find { it.name == 'email.send' }.output.properties"
             + ".messageId.type", equalTo("string"));
+  }
+
+  @Test
+  void answersTheEmbeddedInterfacesWithEachActivityAsAnOperation() {
+    String request = "interfaces[0].operations.find "
+        + "{ it.id == 'http.request.v1' }";
+
+    given().get(ACTIVITY_TYPES).then().statusCode(200)
+        .body("interfaces.id",
+            equalTo(List.of("catalog.activities.v1", "platform.messages.v1")))
+        .body("interfaces[0].name", equalTo("Atividades do catálogo"))
+        .body("interfaces[0].operations.id",
+            equalTo(List.of("email.send.v1", "http.request.v1")))
+        .body(request + ".name", equalTo("Requisição HTTP"))
+        .body(request + ".input.required", equalTo(List.of("method", "path")))
+        .body(request + ".output.properties.status.type", equalTo("number"))
+        .body(request + ".errors", hasItem("http_client_error"))
+        .body("interfaces[1].operations", hasSize(0));
   }
 
   @Test
