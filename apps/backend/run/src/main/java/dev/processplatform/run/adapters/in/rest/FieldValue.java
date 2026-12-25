@@ -4,9 +4,9 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.databind.JsonNode;
 
 /**
- * Um valor da resolução de um incidente como chegou no JSON, que o
- * {@link ResolutionBody} confere: texto, número, booleano, nulo, lista de
- * textos e números ou, no grupo, lista de linhas.
+ * Um valor da resolução de um incidente ou da carga de uma mensagem como
+ * chegou no JSON, que o {@link FieldValues} confere: texto, número, booleano,
+ * nulo, lista de textos e números ou, no grupo, lista de linhas.
  *
  * <p>
  * WHY: tipo próprio para o contrato declarar o valor pelo esquema

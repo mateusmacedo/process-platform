@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
@@ -18,6 +19,7 @@ import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.SignalListener;
 import dev.processplatform.run.core.domain.model.SignalSubscription;
 import dev.processplatform.run.core.domain.model.StepStates;
+import dev.processplatform.run.core.domain.model.TaskForm;
 import dev.processplatform.run.core.domain.model.TaskId;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -33,8 +35,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * workflow e nas execuções gravadas antes deles. {@code parentRunId} e
  * {@code parentActivationId}, a execução mãe e a ativação que iniciou a
  * filha (ADR 0043), são {@code null} na execução que não é filha.
- * {@code signalSubscriptions} são os sinais que a execução escuta, vazia sem
- * escuta e nas execuções gravadas antes dela.
+ * {@code signalSubscriptions} são os sinais que a execução escuta, e
+ * {@code messageSubscriptions}, as mensagens que ela espera; as duas são vazias
+ * sem escuta e nas execuções gravadas antes delas.
  */
 public record RunResponse(String runId, String cardId, String boardId,
     String processId, int processVersion,
@@ -47,6 +50,7 @@ public record RunResponse(String runId, String cardId, String boardId,
         "closed"}) String lifecycle,
     List<RunActivation> activations,
     List<RunSignalSubscription> signalSubscriptions,
+    List<RunMessageSubscription> messageSubscriptions,
     @Schema(nullable = true) RunStepStates stepStates,
     @Schema(nullable = true) Map<String, RunStepData> data,
     @Schema(nullable = true) RunPending pending,
@@ -87,12 +91,14 @@ public record RunResponse(String runId, String cardId, String boardId,
 
   /**
    * A etapa em curso, pelo id da ativação: a tarefa de uma pessoa, a espera
-   * de um marco, o temporizador, que espera o relógio sem tarefa, ou a espera
-   * por evento, que espera um sinal sem tarefa (ADR 0043); na tarefa de um
-   * item de um "para cada", o item ({@code index}, a partir de zero, e
-   * {@code value}); no temporizador, e na espera por sinal com prazo, o
-   * instante em que vence ({@code dueAt}); na espera por sinal, o evento
-   * aguardado ({@code eventName}), que falta quando o desenho não o define;
+   * de um marco, o temporizador, que espera o relógio sem tarefa, a espera
+   * por evento, que espera um sinal sem tarefa (ADR 0043), ou a etapa que
+   * espera uma mensagem declarada ({@code message}, ADR 0057), com o nome dela
+   * em {@code messageSubscriptions}; na tarefa de um item de um "para cada", o
+   * item ({@code index}, a partir de zero, e {@code value}); no temporizador, e
+   * na espera por sinal ou por mensagem com prazo, o instante em que vence
+   * ({@code dueAt}); na espera por sinal, o evento aguardado
+   * ({@code eventName}), que falta quando o desenho não o define;
    * na etapa parada num incidente ({@code incident}), o id dele
    * ({@code incidentId}); na etapa que espera a execução filha
    * ({@code child}), o id dela ({@code childRunId}); na tarefa que desfaz
@@ -104,8 +110,8 @@ public record RunResponse(String runId, String cardId, String boardId,
   public record RunActivation(String activationId,
       @Schema(nullable = true) String taskId, String step, String stepName,
       @Schema(enumeration = {
-          "person", "milestone", "time", "signal", "incident", "child",
-          "activity"}) String waiting,
+          "person", "milestone", "time", "signal", "message", "incident",
+          "child", "activity"}) String waiting,
       @Schema(nullable = true) String milestone,
       @Schema(nullable = true) RunItem item,
       @Schema(nullable = true, format = "date-time") String dueAt,
@@ -135,6 +141,16 @@ public record RunResponse(String runId, String cardId, String boardId,
       @Schema(nullable = true,
           description = "O nome do sinal; nulo na captura de qualquer"
               + " sinal") String signalName,
+      @Schema(nullable = true) RunStepException exception) {
+  }
+
+  /**
+   * Uma mensagem que uma ativação espera: a própria etapa ou, com
+   * {@code exception}, a borda presa a ela. É a esta ativação que o
+   * {@code POST .../messages} endereça a mensagem.
+   */
+  public record RunMessageSubscription(String activationId, String step,
+      String stepName, String messageName,
       @Schema(nullable = true) RunStepException exception) {
   }
 
@@ -178,6 +194,7 @@ public record RunResponse(String runId, String cardId, String boardId,
         run.trigger().value(), run.startedBy().value(),
         run.startedAt().toString(), run.lifecycle().value(),
         activationsOf(run), signalSubscriptionsOf(run),
+        messageSubscriptionsOf(run),
         run.steps().map(RunResponse::stepStatesOf).orElse(null),
         run.steps().map(RunResponse::dataOf).orElse(null),
         run.pending().map(RunResponse::pendingOf).orElse(null),
@@ -218,12 +235,25 @@ public record RunResponse(String runId, String cardId, String boardId,
       SignalSubscription subscription = listener.subscription();
       subscriptions.add(new RunSignalSubscription(subscription.token(),
           subscription.step(), listener.stepName(), subscription.signal(),
-          listener.exception()
-              .map(exception -> new RunStepException(exception.id(),
-                  exception.name(), exception.interrupting()))
-              .orElse(null)));
+          exceptionOf(listener.exception())));
     }
     return subscriptions;
+  }
+
+  private static List<RunMessageSubscription> messageSubscriptionsOf(
+      ProcessRun run) {
+    return run.messages().current().stream()
+        .map(listener -> new RunMessageSubscription(
+            listener.subscription().token(), listener.subscription().step(),
+            listener.stepName(), listener.subscription().message(),
+            exceptionOf(listener.exception())))
+        .toList();
+  }
+
+  private static RunStepException exceptionOf(
+      Optional<TaskForm.ExceptionOption> boundary) {
+    return boundary.map(exception -> new RunStepException(exception.id(),
+        exception.name(), exception.interrupting())).orElse(null);
   }
 
   private static RunStepStates stepStatesOf(StepStates steps) {

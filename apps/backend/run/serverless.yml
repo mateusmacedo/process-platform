@@ -120,6 +120,9 @@ functions:
           path: /v1/workspaces/{workspaceId}/runs/{runId}/signals
           method: post
       - httpApi:
+          path: /v1/workspaces/{workspaceId}/runs/{runId}/messages
+          method: post
+      - httpApi:
           path: /v1/workspaces/{workspaceId}/runs/{runId}/incidents/{incidentId}/resolutions
           method: post
       - httpApi:
