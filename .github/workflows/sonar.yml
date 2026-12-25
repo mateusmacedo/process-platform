@@ -55,6 +55,9 @@ jobs:
       - name: Definir SHAs base e head
         if: github.event_name == 'pull_request'
         uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+      # WHY: cada lista é atribuída antes de ser escrita, para a falha do Nx
+      # derrubar o passo; dentro de um `echo "$(...)"` ela sumia, a lista do
+      # Java saía vazia e a análise seguia sem os testes e sem a cobertura dele.
       - name: Projetos a testar
         id: projects
         env:
@@ -63,11 +66,14 @@ jobs:
           set -euo pipefail
           scope=()
           if [ "${PULL_REQUEST}" = 'true' ]; then scope=(--affected); fi
-          list() { pnpm exec nx show projects "${scope[@]}" --withTarget test "$@" --json | jq -r 'join(",")'; }
+          list() { bash tools/ci/list-projects.sh "${scope[@]}" --withTarget test "$@" | jq -r 'join(",")'; }
+          java="$(list -p 'tag:stack:java')"
+          go="$(list -p 'tag:stack:go')"
+          ts="$(list -p '*' '!tag:stack:java' '!tag:stack:go' '!tag:scope:infra')"
           {
-            echo "java=$(list -p 'tag:stack:java')"
-            echo "go=$(list -p 'tag:stack:go')"
-            echo "ts=$(list -p '*' '!tag:stack:java' '!tag:stack:go' '!tag:scope:infra')"
+            echo "java=${java}"
+            echo "go=${go}"
+            echo "ts=${ts}"
           } | tee -a "$GITHUB_OUTPUT"
       # WHY: a análise do Java exige o bytecode de todos os módulos, inclusive
       # dos que o PR não toca.
