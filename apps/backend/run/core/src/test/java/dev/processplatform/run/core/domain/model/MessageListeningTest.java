@@ -1,6 +1,9 @@
 package dev.processplatform.run.core.domain.model;
 
 import static dev.processplatform.run.core.RunSamples.NOW;
+import static dev.processplatform.run.core.domain.model.CorrelationSamples.ORDER;
+import static dev.processplatform.run.core.domain.model.CorrelationSamples.filled;
+import static dev.processplatform.run.core.domain.model.CorrelationSamples.open;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -10,6 +13,9 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
+
+import dev.processplatform.process.graph.domain.model.RunKeyCriterion;
+import dev.processplatform.process.graph.domain.model.RunKeyOwner;
 
 /** Quem espera mensagens na execução e o que a gravação cria e apaga. */
 class MessageListeningTest {
@@ -57,6 +63,30 @@ class MessageListeningTest {
 
     assertEquals(Set.of(PAYMENT), next.released());
     assertEquals(Set.of(OTHER.subscription()), next.added());
+  }
+
+  private static MessageListener awaitingOrder(RunKeyCriterion criterion,
+      RunKeyOwner owner) {
+    return new MessageListener(new MessageSubscription("n-wait", "token-1",
+        "pagamento", List.of(new AwaitedKey(criterion, owner))), "Esperar",
+        Optional.empty());
+  }
+
+  @Test
+  void theWaitWhoseKeyGotAValueIsWrittenAgainAndNotReleased() {
+    MessageListener free = awaitingOrder(open(ORDER), null);
+    MessageListener owned = awaitingOrder(filled(ORDER, 7.0),
+        RunKeyOwner.RUN);
+
+    MessageListening next = MessageListening.of(List.of(free))
+        .requested(TOKEN, "pagamento", NOW).to(List.of(owned));
+
+    assertTrue(next.changed());
+    assertEquals(Set.of(owned.subscription()), next.added());
+    assertEquals(Set.of(), next.released());
+    assertEquals(List.of(filled(ORDER, 7.0)),
+        owned.subscription().criteria());
+    assertEquals(Optional.of(NOW), next.current().get(0).requestedAt());
   }
 
   @Test

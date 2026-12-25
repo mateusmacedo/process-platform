@@ -249,12 +249,18 @@ public final class RunMigrationAnalyzer {
     return remapped;
   }
 
+  /**
+   * NOTE: as chaves de correlação seguem inteiras, com o id de cada uma; o
+   * interpretador trata como sem valor a que tem outras propriedades na versão
+   * de destino.
+   */
   private static ResumeEntry entryFor(Input input, Activation activation,
       RunStep destination, Remapped remapped) {
     return new ResumeEntry(destination.id(), activation.id().value(),
         nextToken(activation), remapped.takenExits(), remapped.data(),
         remapped.passes(), assigneeFor(input, activation), dueFor(activation),
-        destination.eventName(), remapped.uncheckedFields());
+        destination.eventName(), remapped.uncheckedFields(),
+        input.run().correlationKeys());
   }
 
   private void remapData(Input input, StepStates states,

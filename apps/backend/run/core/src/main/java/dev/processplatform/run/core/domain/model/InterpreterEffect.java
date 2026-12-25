@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import dev.processplatform.process.graph.domain.model.RunKeyValue;
+
 /**
  * O que o workflow manda projetar depois de um passo do interpretador, já na
  * língua da execução: a etapa aberta para uma pessoa, o temporizador que
@@ -507,14 +509,34 @@ public sealed interface InterpreterEffect {
     }
   }
 
-  /** A etapa enviou a mensagem, para fora desta execução. */
+  /** O valor de cada chave de correlação da execução depois do passo. */
+  record CorrelationKeys(List<RunKeyValue> keys) implements MessageEffect {
+
+    public CorrelationKeys {
+      keys = List.copyOf(keys);
+    }
+  }
+
+  /**
+   * A etapa enviou a mensagem, para fora desta execução; {@code retention} é o
+   * prazo declarado em que ela fica guardada sem ninguém a esperar.
+   */
   record MessageSent(String step, String stepName, String messageName,
-      Map<String, Object> values) implements MessageEffect {
+      Map<String, Object> values, Optional<String> retention)
+      implements
+        MessageEffect {
 
     public MessageSent {
       requireStep(step, stepName);
       requireMessageName(messageName);
       values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
+      Objects.requireNonNull(retention, "retention");
+    }
+
+    /** O envio da mensagem que não é guardada. */
+    public MessageSent(String step, String stepName, String messageName,
+        Map<String, Object> values) {
+      this(step, stepName, messageName, values, Optional.empty());
     }
   }
 

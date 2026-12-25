@@ -41,7 +41,7 @@ public record MessageListener(MessageSubscription subscription,
   }
 
   boolean sameWaitAs(MessageListener other) {
-    return subscription.equals(other.subscription)
+    return subscription.isSameWaitAs(other.subscription)
         && stepName.equals(other.stepName)
         && exception.equals(other.exception);
   }

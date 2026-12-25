@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -264,15 +265,24 @@ public sealed interface RunFact {
   /**
    * A etapa enviou a mensagem. Vai ao barramento, para o worker entregá-la à
    * espera de outra execução e o serviço de integrações levá-la aos webhooks,
-   * com os valores da carga.
+   * com os valores da carga. {@code retention} é o prazo declarado (ISO 8601)
+   * em que ela fica guardada sem ninguém a esperar.
    */
   record MessageSent(Occurrence occurrence, String step, String stepName,
-      String messageName, Map<String, Object> values)
+      String messageName, Map<String, Object> values,
+      Optional<String> retention)
       implements
         AboutMessage {
 
     public MessageSent {
       values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
+      Objects.requireNonNull(retention, "retention");
+    }
+
+    /** O envio da mensagem que não é guardada. */
+    public MessageSent(Occurrence occurrence, String step, String stepName,
+        String messageName, Map<String, Object> values) {
+      this(occurrence, step, stepName, messageName, values, Optional.empty());
     }
 
     @Override
