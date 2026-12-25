@@ -39,6 +39,11 @@ import io.smallrye.mutiny.Uni;
  * receber; a borda que não interrompe recebe todas as que servem.
  *
  * <p>
+ * NOTE: a guardada vai a uma espera só, a primeira que abre e serve, também
+ * quando a chave vem dos dados do processo; a entrega a várias
+ * ({@link PublishMessage}) vale para as que já esperavam quando ela chegou.
+ *
+ * <p>
  * NOTE: rodar de novo não repete nada: o destino gravado e a execução
  * reconhecem a que já foi entregue, e só quem apaga a guardada a emite.
  */
@@ -179,19 +184,26 @@ public final class DeliverRetainedMessages {
           wait.activation());
       RetainedMessage message = fit.message();
       return destinations
-          .settle(command.workspace(), message.messageId(), mine)
-          .flatMap(target -> target.equals(mine)
+          .settle(command.workspace(), message.messageId(), List.of(mine))
+          .flatMap(destination -> destination.includes(mine)
               ? delivery.deliver(command.run(), message.to(wait.activation()))
-                  .flatMap(verdict -> settled(wait, fit, verdict))
+                  .flatMap(verdict -> settled(wait, fit, mine, verdict))
               : Uni.createFrom().item(true));
     }
 
-    private Uni<Boolean> settled(Wait wait, Fit fit, MessageVerdict verdict) {
+    /**
+     * NOTE: quem recebeu fica gravado antes de a guardada sair, para a rodada
+     * que falha no meio disso ainda a emitir quando voltar.
+     */
+    private Uni<Boolean> settled(Wait wait, Fit fit, MessageTarget mine,
+        MessageVerdict verdict) {
+      String messageId = fit.message().messageId();
       return switch (verdict) {
-        case MessageVerdict.Accepted accepted -> received(wait, fit);
+        case MessageVerdict.Accepted accepted -> destinations
+            .answered(command.workspace(), messageId, List.of(mine), List.of())
+            .flatMap(done -> received(wait, fit));
         case Rejected(var reason) -> destinations
-            .release(command.workspace(), fit.message().messageId(),
-                new MessageTarget(command.run(), wait.activation()))
+            .answered(command.workspace(), messageId, List.of(), List.of(mine))
             .replaceWith(reason.byCorrelation());
       };
     }

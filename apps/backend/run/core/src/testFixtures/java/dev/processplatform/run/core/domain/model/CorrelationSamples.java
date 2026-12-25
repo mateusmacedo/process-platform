@@ -49,6 +49,13 @@ public final class CorrelationSamples {
         Map.of(propertyOf(key), value), List.of());
   }
 
+  /** A chave calculada pelos dados do processo: só serve o mesmo valor. */
+  public static RunKeyCriterion fromContext(RunCorrelationKey key,
+      Object value) {
+    return new RunKeyCriterion(key, Binding.CONTEXT,
+        Map.of(propertyOf(key), value), List.of());
+  }
+
   /** A chave que não pôde ser calculada: nenhum valor serve. */
   public static RunKeyCriterion withoutValue(RunCorrelationKey key) {
     return new RunKeyCriterion(key, Binding.WITHOUT_VALUE, Map.of(),
