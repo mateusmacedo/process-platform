@@ -32,6 +32,7 @@ dependencies {
   implementation project(':process-document')
   implementation project(':rest-errors')
   implementation project(':tracing')
+  implementation project(':outbox')
   implementation 'io.quarkus:quarkus-oidc'
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-dynamodb'
   implementation 'io.quarkiverse.amazonservices:quarkus-amazon-s3'

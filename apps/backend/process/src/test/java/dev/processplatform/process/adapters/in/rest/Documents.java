@@ -29,4 +29,22 @@ public final class Documents {
 
   private Documents() {
   }
+
+  /**
+   * O documento válido com a loja, que é o processo, o fornecedor, que é a
+   * empresa e o papel dados, e o pedido que sai de {@code sourceElement}.
+   */
+  public static String collaborating(String companyId, String roleId,
+      String sourceElement) {
+    return VALID.replace("\"lanes\":[],", """
+        "lanes":[],"declarations":{"collaboration":{"id":"col",
+         "participants":[
+          {"id":"p-loja","name":"Loja","processRef":{"self":true}},
+          {"id":"p-fornecedor","name":"Fornecedor",
+           "partnerEntityRefs":["%s"],"partnerRoleRefs":["%s"]}],
+         "messageFlows":[{"id":"mf-pedido","name":"Pedido",
+          "sourceRef":{"participantRef":"p-loja","elementRef":"%s"},
+          "targetRef":{"participantRef":"p-fornecedor"}}]}},
+        """.formatted(companyId, roleId, sourceElement));
+  }
 }

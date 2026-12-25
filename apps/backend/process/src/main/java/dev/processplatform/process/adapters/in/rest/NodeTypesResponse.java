@@ -25,14 +25,21 @@ import dev.processplatform.process.graph.domain.model.Requirement;
  * {@code null} quando não há limite; {@code requirement} diz se o campo é
  * obrigatório, esperado (aviso), condicional ou opcional;
  * {@code eventDefinitionTypes} são os tipos de definição de evento que a
- * posição aceita, vazio nos tipos que não lançam nem capturam definição.
+ * posição aceita, vazio nos tipos que não lançam nem capturam definição;
+ * {@code messageFlowSide} é o lado de um fluxo de mensagem em que o tipo pode
+ * ficar, pela Table 7.4 do BPMN: {@code none}, {@code source}, {@code target}
+ * ou {@code both}.
  */
 @JsonInclude(JsonInclude.Include.ALWAYS)
 public record NodeTypesResponse(List<Item> items) {
 
   public record Item(String kind, @Schema(nullable = true) Integer inputLimit,
       String outputMode, List<Port> ports, List<Field> fields,
-      List<String> eventDefinitionTypes) {
+      List<String> eventDefinitionTypes,
+      @Schema(enumeration = {
+          "none", "source", "target", "both"},
+          description = "De que lado de um fluxo de mensagem o tipo pode"
+              + " ficar") String messageFlowSide) {
   }
 
   public record Port(String id, String direction) {
@@ -52,7 +59,8 @@ public record NodeTypesResponse(List<Item> items) {
         type.output().value(), portsOf(type),
         type.fields().stream().map(NodeTypesResponse::field).toList(),
         type.eventDefinitionTypes().stream()
-            .map(EventDefinition.Type::value).toList());
+            .map(EventDefinition.Type::value).toList(),
+        type.messageFlowSide().value());
   }
 
   private static Integer limitOf(InputLimit input) {

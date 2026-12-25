@@ -52,7 +52,8 @@ final class OpenApiContract {
       "RevisionResponse", Set.of("hash"),
       "LaneEntry", Set.of("previousName"),
       "Field2", Set.of("key", "options", "itemType", "visibleWhen"),
-      "Detail", Set.of("fields"));
+      "Detail", Set.of("fields"),
+      "PartnerResponse", Set.of("usedBy"));
 
   private final ObjectNode document;
   private final SchemaRegistry registry = SchemaRegistry

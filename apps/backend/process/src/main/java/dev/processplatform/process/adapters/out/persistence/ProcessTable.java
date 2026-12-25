@@ -32,7 +32,8 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
  * dela dividem a partição {@code WS#<ws>#CONNECTION#<id>}, e o {@code gsi1}
  * também lista as conexões do workspace por nome (ADR 0044). O parceiro fica
  * na partição {@code WS#<ws>#PARTNER#<id>}, a reserva do nome dele é por tipo,
- * e o {@code gsi1} lista os parceiros do workspace por tipo e nome.
+ * e o {@code gsi1} lista os parceiros do workspace por tipo e nome. O índice de
+ * uso do parceiro divide a partição com ele, como o da conexão (ADR 0059).
  */
 final class ProcessTable {
 
@@ -108,6 +109,11 @@ final class ProcessTable {
   static String usage(ProcessId process, int number) {
     return USAGE_PREFIX + process.value() + "#"
         + String.format(NUMBER_FORMAT, number);
+  }
+
+  /** O começo da ordenação dos itens de uso, que a consulta filtra. */
+  static String usages() {
+    return USAGE_PREFIX;
   }
 
   static Map<String, AttributeValue> connectionKey(WorkspaceId workspace,

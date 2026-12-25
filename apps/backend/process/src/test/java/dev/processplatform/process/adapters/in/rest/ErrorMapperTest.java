@@ -59,6 +59,9 @@ class ErrorMapperTest {
             (Function<String, ProcessError>) ProcessError::connectionInUse,
             409, "connection_in_use"),
         Arguments.of(
+            (Function<String, ProcessError>) ProcessError::partnerInUse,
+            409, "partner_in_use"),
+        Arguments.of(
             (Function<String, ProcessError>) ProcessError::invalidDestination,
             422, "invalid_destination"));
   }
