@@ -10,6 +10,7 @@ import {
   PURCHASE_PROCESS,
   purchaseProcess,
 } from './support/process-documents';
+import { textOf } from './support/process-element-shapes';
 import { completePurchaseRequest } from './support/purchase-flow';
 import {
   contentOverflow,
@@ -85,7 +86,7 @@ test.describe('processos: diagrama da execução em janela baixa', () => {
       expect(await contentOverflow(page)).toBeGreaterThan(0);
       await expect.poll(() => everyBlockIsInside(page)).toBe(true);
       for (const block of await runBlocks(page).all()) {
-        await expectBlockToOpenItsPanel({ page, block });
+        await expectBlockToOpenItsPanel({ page, block: textOf(block) });
       }
     });
   }

@@ -7,10 +7,12 @@ test.use({ viewport: { width: 1600, height: 1000 } });
 
 const EXCLUSIVE_GATEWAY_SYMBOL =
   '.process-symbol--gateway.process-symbol--marker-exclusive';
-const TIMER_EVENT_SYMBOL =
-  '.process-symbol--intermediate-event.process-symbol--marker-timer';
-const SERVICE_TASK_SYMBOL =
-  '.process-symbol--task.process-symbol--marker-service';
+/** No canvas, o símbolo do evento é a forma dele. */
+const TIMER_EVENT_SHAPE =
+  '.process-shape .process-symbol--intermediate-event.process-symbol--marker-timer';
+/** No canvas, a forma da atividade é o próprio bloco, com a engrenagem no canto. */
+const SERVICE_TASK_SHAPE =
+  '.process-activity--task .process-activity__type .process-marker--service';
 
 /** A biblioteca de blocos, à esquerda do canvas. */
 function library(page: Page): Locator {
@@ -91,7 +93,7 @@ test.describe('editor de processos: catálogo de blocos', () => {
 
     await expect(nodes(page)).toHaveCount(4);
     const inserted = nodes(page).filter({ hasText: 'Temporizador' });
-    await expect(inserted.locator(TIMER_EVENT_SYMBOL)).toBeVisible();
+    await expect(inserted.locator(TIMER_EVENT_SHAPE)).toBeVisible();
   });
 
   test('busca no seletor aberto numa conexão e insere o bloco escolhido', async ({
@@ -115,6 +117,6 @@ test.describe('editor de processos: catálogo de blocos', () => {
     await expect(nodes(page)).toHaveCount(4);
     await expect(canvas(page).locator('.react-flow__edge')).toHaveCount(3);
     const inserted = nodes(page).filter({ hasText: 'Tarefa automatizada' });
-    await expect(inserted.locator(SERVICE_TASK_SYMBOL)).toBeVisible();
+    await expect(inserted.locator(SERVICE_TASK_SHAPE)).toBeVisible();
   });
 });

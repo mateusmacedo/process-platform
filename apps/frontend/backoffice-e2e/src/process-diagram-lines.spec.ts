@@ -18,8 +18,10 @@ import {
   edge,
   openEditor,
   port,
+  properties,
   toolbar,
 } from './support/process-editor-screen';
+import { circleOf, diamondOf, nodeIn } from './support/process-element-shapes';
 import {
   CALLED_ID,
   CHECK_ID,
@@ -108,36 +110,37 @@ test.describe('processos: linhas do editor', () => {
     await openEditorWithProblems({ page, processes });
 
     expect(await strayLines(canvas(page))).toEqual([]);
-    await expect(blockOf(canvas(page), NON_INTERRUPTING_ID)).toHaveCSS(
+    await expect(circleOf(nodeIn(canvas(page), NON_INTERRUPTING_ID))).toHaveCSS(
       'border-top-style',
       'dashed',
     );
   });
 
-  test('a tarefa, os subprocessos, a decisão e as reuniões têm uma linha fina, igual nos quatro lados', async ({
+  test('a tarefa, o subprocesso, a decisão e as reuniões têm uma linha fina, igual nos quatro lados', async ({
     page,
     processes,
   }) => {
     await openLinesEditor({ page, processes });
 
-    const ids = [CHECK_ID, EMBEDDED_ID, CALLED_ID, SPLIT_ID, ...JOIN_IDS];
-    for (const id of ids) {
+    for (const id of [CHECK_ID, EMBEDDED_ID]) {
       await expectThinEvenBorder(blockOf(canvas(page), id));
+    }
+    for (const id of [SPLIT_ID, ...JOIN_IDS]) {
+      await expectThinEvenBorder(diamondOf(nodeIn(canvas(page), id)));
     }
   });
 
-  test('a linha grossa só aparece no símbolo da atividade de chamada', async ({
+  test('a linha grossa só aparece na atividade de chamada', async ({
     page,
     processes,
   }) => {
     await openLinesEditor({ page, processes });
 
-    const symbolOf = (id: string) =>
-      blockOf(canvas(page), id).locator('.process-symbol');
+    const activity = (id: string) => blockOf(canvas(page), id);
 
-    await expect(symbolOf(CALLED_ID)).toHaveCSS('border-top-width', '3px');
-    await expect(symbolOf(EMBEDDED_ID)).toHaveCSS('border-top-width', '1px');
-    await expect(symbolOf(CHECK_ID)).toHaveCSS('border-top-width', '1px');
+    await expect(activity(CALLED_ID)).toHaveCSS('border-top-width', '3px');
+    await expect(activity(EMBEDDED_ID)).toHaveCSS('border-top-width', '1px');
+    await expect(activity(CHECK_ID)).toHaveCSS('border-top-width', '1px');
   });
 
   test('a ligação com problema é contínua, mais grossa, com seta cheia e a etiqueta do problema', async ({
@@ -260,7 +263,7 @@ test.describe('processos: linhas do diagrama da execução', () => {
     await expectSolidFlow(lineOf(diagram, REFUSED_FLOW_ID));
     expect(await strayLines(diagram)).toEqual([]);
     await expectThinEvenBorder(blockOf(diagram, CHECK_ID));
-    await expectThinEvenBorder(blockOf(diagram, WAITING_JOIN_ID));
+    await expectThinEvenBorder(diamondOf(nodeIn(diagram, WAITING_JOIN_ID)));
     await expectOpenRectangle(noteOf(diagram));
   });
 
@@ -274,9 +277,12 @@ test.describe('processos: linhas do diagrama da execução', () => {
     await openSimulation(page);
 
     const diagram = runDiagram(page);
-    for (const id of [WAITING_JOIN_ID, RAISED_ID]) {
-      await expect(blockOf(diagram, id)).toHaveCSS('outline-style', 'solid');
-      await expect(blockOf(diagram, id)).toHaveCSS('outline-offset', '3px');
+    for (const shape of [
+      diamondOf(nodeIn(diagram, WAITING_JOIN_ID)),
+      circleOf(nodeIn(diagram, RAISED_ID)),
+    ]) {
+      await expect(shape).toHaveCSS('outline-style', 'solid');
+      await expect(shape).toHaveCSS('outline-offset', '3px');
     }
     for (const mark of ['Em espera', 'Exceção acionada']) {
       const badge = diagram.getByText(mark, { exact: true });
@@ -289,6 +295,24 @@ test.describe('processos: linhas do diagrama da execução', () => {
 
 test.describe('processos: legendas das linhas', () => {
   for (const theme of [LIGHT, DARK]) {
+    test(`no tema ${theme.label.toLowerCase()}, o erro e o aviso se leem na lista de problemas do painel`, async ({
+      page,
+      processes,
+    }) => {
+      await openEditorWithProblems({ page, processes });
+      await chooseTheme(page, theme);
+
+      for (const name of [
+        'Erro: Cotar não tem desenho.',
+        'Aviso: A tarefa não tem papel responsável.',
+      ]) {
+        const problem = properties(page).getByRole('button', { name });
+        await expect
+          .poll(() => contrastOf(problem))
+          .toBeGreaterThanOrEqual(MIN_TEXT_CONTRAST);
+      }
+    });
+
     test(`no tema ${theme.label.toLowerCase()}, a etiqueta do problema se lê no canvas e na legenda do editor`, async ({
       page,
       processes,
