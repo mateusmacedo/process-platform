@@ -8,6 +8,7 @@ import dev.processplatform.process.graph.domain.model.ActivityProblem;
 import dev.processplatform.process.graph.domain.model.ActivityRules;
 import dev.processplatform.process.graph.domain.model.ConnectionUse;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.MessageTasks;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
@@ -47,6 +48,16 @@ final class ActivityIssues {
    */
   static boolean runsActivity(Node node) {
     return ActivityBlocks.runsActivity(node, Semantics.CURRENT);
+  }
+
+  /**
+   * O bloco age sem pessoa: executa a atividade ou é o envio de uma mensagem
+   * declarada, que a plataforma publica. Os campos a preencher, o destinatário
+   * e o canal desenhados ficam só como descrição.
+   */
+  static boolean worksByItself(Node node) {
+    return runsActivity(node)
+        || MessageTasks.publishes(node, Semantics.CURRENT);
   }
 
   private static List<ValidationIssue> connectionIssues(Node block,

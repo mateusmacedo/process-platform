@@ -37,6 +37,7 @@ public final class Simulation {
   /** O código do problema do erro que nenhuma borda captura. */
   private static final String UNHANDLED_ERROR = "error-unresolved";
   private static final String UNHANDLED_ESCALATION = "escalation-unresolved";
+  private static final String PAYLOAD_NOT_CAPTURED = "payload-not-captured";
 
   private final Interpreter interpreter;
   private final ExpressionEngine expressions;
@@ -163,6 +164,11 @@ public final class Simulation {
         issues.add(nodeIssue(UNHANDLED_ESCALATION, unresolved.step(),
             unresolved.name(), "nenhuma borda captura a escalação "
                 + unresolved.escalationName() + "."));
+      } else if (effect instanceof RunEffect.MessageMismatched mismatched) {
+        issues.add(nodeIssue(PAYLOAD_NOT_CAPTURED, mismatched.step(),
+            mismatched.name(), "a mensagem " + mismatched.messageName()
+                + " chegou com valores que não são do tipo dos campos: "
+                + String.join(", ", mismatched.fields()) + "."));
       }
     }
     return issues;

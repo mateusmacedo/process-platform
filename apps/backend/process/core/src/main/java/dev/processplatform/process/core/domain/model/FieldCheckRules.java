@@ -85,7 +85,8 @@ final class FieldCheckRules {
   }
 
   private static List<StepField> fieldsOf(Node node) {
-    if (!node.type().hasStepFields() || ActivityIssues.runsActivity(node)) {
+    if (!node.type().hasStepFields()
+        || ActivityIssues.worksByItself(node)) {
       return List.of();
     }
     return node.data().fields();
