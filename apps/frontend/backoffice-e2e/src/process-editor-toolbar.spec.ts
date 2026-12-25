@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { dragBetween } from './flow-drag';
 import {
+  canvas,
   edge,
   issueStatus,
   nodes,
@@ -13,11 +14,65 @@ import {
   toolbar,
 } from './support/process-editor-screen';
 import { circleOf, partStyleOf } from './support/process-element-shapes';
+import { processWithEvents } from './support/process-events';
 import { singleStepSimulation } from './support/process-service/simulation-answers';
 import { missingConnections } from './support/process-service/validation-answers';
 import { test } from './support/session-test';
 
 test.use({ viewport: { width: 1600, height: 1000 } });
+
+/** Dois blocos à direita e abaixo do fluxo, no canto em que o minimapa fica depois de enquadrar o desenho inteiro. */
+const BLOCKS_AT_THE_CORNER = [
+  {
+    id: 'avisar',
+    type: 'throw-event',
+    position: { x: 320, y: 120 },
+    data: { label: 'Avisar pagamento' },
+  },
+  {
+    id: 'esperar',
+    type: 'wait-event',
+    position: { x: 320, y: 280 },
+    data: { label: 'Esperar pagamento' },
+  },
+];
+
+/** Os painéis do React Flow que ficam por cima dos cantos de baixo do canvas. */
+const PANELS_OVER_THE_CANVAS = [
+  '.react-flow__minimap',
+  '.react-flow__controls',
+] as const;
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+function overlap(a: Box, b: Box): boolean {
+  const apartInX = a.x + a.width <= b.x || b.x + b.width <= a.x;
+  const apartInY = a.y + a.height <= b.y || b.y + b.height <= a.y;
+  return !apartInX && !apartInY;
+}
+
+/** O nome dos blocos que ficam sob o minimapa ou sob os controles de zoom. */
+async function blocksUnderThePanels(page: Page): Promise<string[]> {
+  const covered: string[] = [];
+  for (const selector of PANELS_OVER_THE_CANVAS) {
+    const panel = await canvas(page).locator(selector).boundingBox();
+    if (panel === null) {
+      throw new Error(`O painel ${selector} não está no canvas.`);
+    }
+    for (const node of await nodes(page).all()) {
+      const box = await node.boundingBox();
+      if (box !== null && overlap(box, panel)) {
+        covered.push((await node.getAttribute('aria-label')) ?? '');
+      }
+    }
+  }
+  return covered;
+}
 
 /** NOTE: o canvas do editor continua com os blocos depois de fechar a simulação, por botão ou clicando fora. */
 async function expectCanvasKeepsItsBlocks(page: Page) {
@@ -109,6 +164,24 @@ test.describe('editor de processos: reconexão, barra e foco', () => {
       tops.push(box?.y ?? 0);
     }
     expect(tops[1] - tops[0]).toBeCloseTo(tops[2] - tops[1], 0);
+  });
+
+  test('enquadra o desenho inteiro sem deixar bloco sob o minimapa nem sob os controles', async ({
+    page,
+    processes,
+  }) => {
+    processes.seed(processWithEvents({}, BLOCKS_AT_THE_CORNER));
+    await openEditor(page);
+    await expect(nodes(page).filter({ hasText: 'Fim' }).first()).toBeVisible();
+
+    await expect.poll(() => blocksUnderThePanels(page)).toEqual([]);
+    await selectNode(page, 'Esperar pagamento');
+    await expect(
+      properties(page).getByLabel('Título', { exact: true }),
+    ).toHaveValue('Esperar pagamento');
+
+    await toolbar(page).getByRole('button', { name: 'Ajustar à tela' }).click();
+    await expect.poll(() => blocksUnderThePanels(page)).toEqual([]);
   });
 
   test('habilita a barra conforme histórico e seleção e mostra o foco', async ({
