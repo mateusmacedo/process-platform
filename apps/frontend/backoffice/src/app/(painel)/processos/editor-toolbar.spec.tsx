@@ -14,6 +14,7 @@ function renderToolbar(props: Partial<EditorToolbarProps> = {}) {
     onDistribute: vi.fn(),
     onAutoLayout: vi.fn(),
     onSimulate: vi.fn(),
+    onPrint: vi.fn(),
   };
   render(
     <EditorToolbar
@@ -78,6 +79,20 @@ describe('EditorToolbar', () => {
     renderToolbar({ onSimulate: undefined });
 
     expect(button('Simular').disabled).toBe(true);
+  });
+
+  it('abre a impressão, inclusive com o nível vazio, que ela mesma avisa', () => {
+    const handlers = renderToolbar({ isEmpty: true });
+
+    fireEvent.click(button('Imprimir'));
+
+    expect(handlers.onPrint).toHaveBeenCalledTimes(1);
+  });
+
+  it('deixa a impressão desligada quando ninguém a abre', () => {
+    renderToolbar({ onPrint: undefined });
+
+    expect(button('Imprimir').disabled).toBe(true);
   });
 
   it('desliga o que não se aplica ao estado atual', () => {

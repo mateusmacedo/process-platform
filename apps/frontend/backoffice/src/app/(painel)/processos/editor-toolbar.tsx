@@ -5,6 +5,7 @@ import {
   cilClone,
   cilFullscreen,
   cilMediaPlay,
+  cilPrint,
   cilTrash,
   cilWarning,
   cilXCircle,
@@ -28,6 +29,8 @@ export interface EditorToolbarProps extends ArrangeGroupProps {
   readonly onClear: () => void;
   /** Abre a simulação; o processo com erro não simula, e sem ele (editor sem o serviço) a simulação fica desligada. */
   readonly onSimulate?: () => void;
+  /** Abre a impressão, inclusive com o nível vazio, que ela mesma avisa; sem ele, a impressão fica desligada. */
+  readonly onPrint?: () => void;
 }
 
 interface ToolbarAction {
@@ -149,6 +152,7 @@ function canvasActions({
   onFitView,
   onClear,
   onSimulate,
+  onPrint,
 }: Readonly<EditorToolbarProps>): ToolbarAction[] {
   return [
     {
@@ -162,6 +166,12 @@ function canvasActions({
       icon: cilFullscreen,
       onClick: onFitView,
       disabled: isEmpty,
+    },
+    {
+      label: 'Imprimir',
+      icon: cilPrint,
+      onClick: () => onPrint?.(),
+      disabled: onPrint === undefined,
     },
     {
       label: 'Limpar',

@@ -75,6 +75,7 @@ interface ViewerParams {
   readonly states?: Readonly<Record<string, StepState>>;
   readonly taken?: readonly string[];
   readonly progress?: Readonly<Record<string, StepProgress>>;
+  readonly printable?: boolean;
 }
 
 function viewer(params: ViewerParams = {}) {
@@ -89,6 +90,7 @@ function viewer(params: ViewerParams = {}) {
           ? undefined
           : new Map(Object.entries(params.progress))
       }
+      printable={params.printable}
     />
   );
 }
@@ -470,6 +472,32 @@ describe('ProcessRunViewer', () => {
     expect(
       screen.queryByRole('navigation', { name: 'Níveis do processo' }),
     ).toBeNull();
+  });
+
+  it('imprime o desenho com as marcas de por onde a execução passou', async () => {
+    render(viewer({ states: { review: 'active' }, printable: true }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Imprimir' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Imprimir o diagrama' });
+    expect(await within(dialog).findByText(/^A impressão tem/)).toBeTruthy();
+    const [sheet] = within(dialog).getAllByRole('region', {
+      name: /^Folha 1 de .*, Processo principal$/,
+    });
+    expect(await within(sheet).findByText('Etapa atual')).toBeTruthy();
+    expect(within(dialog).getByLabelText('Cobrança')).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Fechar' }));
+    expect(
+      screen.queryByRole('dialog', { name: 'Imprimir o diagrama' }),
+    ).toBeNull();
+  });
+
+  it('só oferece a impressão a quem a pede, porque a simulação já abre numa janela', async () => {
+    render(viewer());
+
+    expect(await findBlock('Fim')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Imprimir' })).toBeNull();
   });
 
   it('mostra o estado de erro, sem quebrar, quando o desenho está ilegível', () => {

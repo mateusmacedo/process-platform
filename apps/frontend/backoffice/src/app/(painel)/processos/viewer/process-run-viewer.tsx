@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 
 import type { StepStates } from '@/shared/process/step-marks';
 import { parseDocument } from '../model/draft';
+import { RunPrint } from '../print/run-print';
 import { RunLevels } from './run-levels';
 import type { StepDetails } from './step-details';
 
@@ -16,6 +17,8 @@ export interface ProcessRunViewerProps extends StepStates {
   readonly documentText: string;
   /** O que a execução guardou de cada etapa, para o painel do bloco selecionado; sem isso, o painel só situa o bloco. */
   readonly details?: ReadonlyMap<string, StepDetails>;
+  /** Oferece a impressão do diagrama. Por padrão, não: quem já o mostra dentro de uma janela abriria outra por cima. */
+  readonly printable?: boolean;
 }
 
 /**
@@ -32,6 +35,7 @@ export function ProcessRunViewer({
   takenExits,
   progress,
   details = NO_DETAILS,
+  printable = false,
 }: Readonly<ProcessRunViewerProps>) {
   const reading = useMemo(() => parseDocument(documentText), [documentText]);
   if (reading === null) {
@@ -45,13 +49,23 @@ export function ProcessRunViewer({
     );
   }
   return (
-    <RunLevels
-      key={documentText}
-      document={reading.document}
-      states={states}
-      takenExits={takenExits}
-      progress={progress}
-      details={details}
-    />
+    <>
+      {printable ? (
+        <RunPrint
+          document={reading.document}
+          states={states}
+          takenExits={takenExits}
+          progress={progress}
+        />
+      ) : null}
+      <RunLevels
+        key={documentText}
+        document={reading.document}
+        states={states}
+        takenExits={takenExits}
+        progress={progress}
+        details={details}
+      />
+    </>
   );
 }

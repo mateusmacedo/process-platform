@@ -1,0 +1,143 @@
+// Impressão do diagrama do processo: a folha, o símbolo da ligação que passa para outra folha e o que o navegador manda
+// para o papel.
+
+// O nível em tamanho natural, só para medir, e as folhas à espera da impressão. WHY: fora da tela, e não com
+// `display: none`, porque o que não ocupa lugar não tem medida; e fixos, para não criar rolagem na página.
+.process-print,
+.process-print-ruler {
+  position: fixed;
+  top: 0;
+  left: -100000px;
+}
+
+// WHY: o React Flow pede um tamanho ao elemento de fora; a medida dos blocos não depende dele.
+.process-print-ruler {
+  width: 1000px;
+  height: 800px;
+}
+
+.process-print-page {
+  position: relative;
+  overflow: hidden;
+  background: var(--cui-body-bg);
+  color: var(--cui-body-color);
+  print-color-adjust: exact;
+}
+
+.process-print-page__header {
+  display: flex;
+  gap: 1em;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  white-space: nowrap;
+
+  > strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.process-print-page__drawing {
+  position: relative;
+}
+
+.process-print-page__flow {
+  width: 100%;
+  height: 100%;
+}
+
+.process-print-page__symbol {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+}
+
+// O que só serve na tela. WHY: o ponto de ligação some sem perder o lugar, porque é dele que a linha sai; e a regra vale
+// também para a medida, senão o bloco da folha teria outra altura.
+.process-print-ruler,
+.process-print-page {
+  .react-flow__handle {
+    visibility: hidden;
+  }
+
+  .process-block__open {
+    display: none;
+  }
+}
+
+// O Off-Page Connector. WHY: as medidas são em `em`, no tamanho de texto da folha, para o símbolo encolher junto na
+// prévia; o fundo cobre a linha que chega à borda.
+.process-off-page {
+  position: relative;
+  display: inline-flex;
+  gap: 0.25em;
+  align-items: center;
+  justify-content: center;
+  width: 6.6667em;
+  height: 2em;
+  border-radius: 1em;
+  background: var(--cui-body-bg);
+  line-height: 1;
+  white-space: nowrap;
+
+  > span:last-child {
+    font-size: 0.7em;
+  }
+}
+
+.process-off-page--stacked {
+  flex-direction: column;
+  gap: 0.125em;
+  width: 3em;
+  height: 3em;
+}
+
+.process-off-page__mark {
+  display: inline-flex;
+  gap: 0.125em;
+  align-items: center;
+}
+
+.process-off-page__symbol {
+  width: 1.75em;
+  height: 1.75em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
+
+.process-off-page__arrow--filled {
+  fill: currentcolor;
+}
+
+// A folha à mostra na janela de impressão.
+.process-print-preview {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  overflow: auto;
+  border: 1px solid var(--cui-border-color);
+}
+
+// No papel, uma folha por página e sem o fundo do painel. Quem tira do papel o resto da tela é o `isolate-sheets.ts`, com
+// as classes de impressão do tema. WHY: o fundo sai só com as folhas montadas, para não mudar a impressão das outras
+// telas.
+@media print {
+  body:has(> .process-print) {
+    background: none;
+  }
+
+  .process-print {
+    position: static;
+  }
+
+  .process-print > .process-print-page {
+    break-inside: avoid;
+
+    &:not(:last-child) {
+      break-after: page;
+    }
+  }
+}
