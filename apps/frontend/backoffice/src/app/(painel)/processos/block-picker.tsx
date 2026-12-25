@@ -11,6 +11,7 @@ import { useId, useState } from 'react';
 import { useBlockCatalog } from './block-catalog-context';
 import { BlockCatalogEntry } from './block-catalog-entry';
 import { BlockCatalogSearch } from './block-catalog-search';
+import { DefaultFlowLegend } from './edges/sequence-flow-marks';
 import { searchBlockSpecs } from './model/block-search';
 import { BLOCK_CATEGORIES, BLOCK_SPECS } from './model/block-specs';
 import type { BlockKind, BlockSpec } from './model/blocks';
@@ -90,6 +91,20 @@ function PickerGroups({ specs, onPick }: Readonly<PickerGroupsProps>) {
   });
 }
 
+/** O que o sinal do começo de uma conexão do canvas quer dizer. */
+function FlowLegend() {
+  return (
+    <ul
+      aria-label="Legenda das conexões"
+      className="list-unstyled small text-body-secondary mb-0"
+    >
+      <li className="d-flex flex-wrap align-items-center gap-2">
+        <DefaultFlowLegend />
+      </li>
+    </ul>
+  );
+}
+
 interface PickerSearch {
   readonly request: PickerRequest | null;
   readonly query: string;
@@ -102,7 +117,7 @@ interface PickerCatalogProps {
 }
 
 /**
- * A busca e os grupos dos tipos que cabem no pedido.
+ * A busca, os grupos dos tipos que cabem no pedido e a legenda das conexões.
  *
  * NOTE: o texto digitado vale só para o pedido em que foi digitado, e o diálogo aberto de novo começa sem busca.
  */
@@ -126,6 +141,7 @@ function PickerCatalog({
         onChange={(text) => setSearch({ request, query: text })}
       />
       <PickerGroups specs={matches} onPick={onPick} />
+      <FlowLegend />
     </>
   );
 }

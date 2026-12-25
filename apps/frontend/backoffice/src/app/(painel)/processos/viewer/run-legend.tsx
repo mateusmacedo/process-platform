@@ -1,3 +1,4 @@
+import { DefaultFlowLegend } from '../edges/sequence-flow-marks';
 import { RunMarkBadge } from './run-mark-badge';
 import { type RunMark, TAKEN_TEXT } from './run-marks';
 
@@ -13,7 +14,10 @@ const MARK_MEANINGS: readonly MarkMeaning[] = [
   { mark: 'raised', meaning: 'o desvio por exceção aconteceu' },
 ];
 
-/** Legenda do diagrama da execução: o que cada selo, o traço reforçado e o destaque do bloco selecionado querem dizer. */
+/**
+ * Legenda do diagrama da execução: o que cada selo, o traço reforçado, a barra do caminho padrão e o destaque do bloco
+ * selecionado querem dizer.
+ */
 export function RunLegend() {
   return (
     <ul aria-label="Legenda do diagrama" className="process-run-legend">
@@ -27,6 +31,9 @@ export function RunLegend() {
         <span className="process-run-legend__taken" aria-hidden="true" />
         <strong>{TAKEN_TEXT}</strong>
         <span>conexão por onde a execução já passou</span>
+      </li>
+      <li className="process-run-legend__item">
+        <DefaultFlowLegend />
       </li>
       <li className="process-run-legend__item">
         <strong>Sem selo</strong>

@@ -188,6 +188,18 @@ describe('BlockPicker', () => {
     ).toBeTruthy();
   });
 
+  it('explica a barra do caminho padrão na legenda das conexões', async () => {
+    render(picker({ request: EDGE_REQUEST }));
+    const dialog = await findPicker();
+
+    const legend = within(dialog).getByRole('list', {
+      name: 'Legenda das conexões',
+    });
+
+    expect(within(legend).getByText('Caminho padrão')).toBeTruthy();
+    expect(legend.querySelector('.process-flow-mark--default')).toBeTruthy();
+  });
+
   it('soma a busca ao que cabe no pedido', async () => {
     render(picker({ request: EDGE_REQUEST }));
     const dialog = await findPicker();

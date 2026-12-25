@@ -1,4 +1,8 @@
 import { MarkerType } from '@xyflow/react';
+import { createEditorDocument } from './editor-document';
+import type { GraphEdge } from './model/blocks';
+import { DOCUMENT_VERSION } from './model/document';
+import { parseDocument, serializeDocument } from './model/draft';
 import { BLOCK_SIZE } from './model/geometry';
 import { block, decisionBranches, link } from './model/test-graph';
 import {
@@ -48,6 +52,87 @@ describe('toProcessGraph', () => {
       sourceHandle: null,
       targetHandle: null,
     });
+  });
+
+  it('mantém o nome dado à ligação', () => {
+    const named = toProcessGraph({
+      nodes: [
+        block({ id: 'task', type: 'task' }),
+        block({ id: 'end', type: 'end' }),
+      ],
+      edges: [
+        {
+          ...link({ source: 'task', target: 'end' }),
+          data: { label: 'Pedido conferido' },
+        },
+      ],
+    });
+
+    expect(named.edges[0]?.data).toEqual({ label: 'Pedido conferido' });
+  });
+
+  it('não inventa dados na ligação sem nome, como a dos documentos antigos', () => {
+    expect(graph.edges[0]).not.toHaveProperty('data');
+  });
+});
+
+describe('ida e volta da ligação no documento do editor', () => {
+  const simple = {
+    ...link({ source: 'start', target: 'high' }),
+    data: { label: 'Pedido recebido' },
+  };
+  const conditional = {
+    ...link({ source: 'high', target: 'quote', sourceHandle: 'yes' }),
+    data: { label: 'Acima do limite' },
+  };
+  const byDefault = {
+    ...link({ source: 'high', target: 'pay', sourceHandle: 'no' }),
+    data: { label: 'Dentro do limite' },
+  };
+  const unnamed = link({ source: 'quote', target: 'pay' });
+  const savedText = JSON.stringify({
+    version: DOCUMENT_VERSION,
+    lanes: [],
+    graph: {
+      nodes: [
+        block({ id: 'start', type: 'start' }),
+        block({
+          id: 'high',
+          type: 'decision',
+          data: {
+            automatic: true,
+            defaultBranchId: 'no',
+            branches: [
+              { id: 'yes', label: 'Sim', condition: 'entrada.valor > 1000.0' },
+              { id: 'no', label: 'Não' },
+            ],
+          },
+        }),
+        block({ id: 'quote', type: 'task' }),
+        block({ id: 'pay', type: 'task' }),
+      ],
+      edges: [simple, conditional, byDefault, unnamed],
+    },
+  });
+
+  function openInEditor(text: string) {
+    const reading = parseDocument(text);
+    if (reading === null) {
+      throw new Error('O rascunho do teste não foi lido.');
+    }
+    return createEditorDocument(reading.document);
+  }
+
+  it.each<[string, GraphEdge]>([
+    ['simples', simple],
+    ['do ramo com condição', conditional],
+    ['do ramo padrão', byDefault],
+    ['sem nome, dos rascunhos antigos', unnamed],
+  ])('devolve igual a ligação %s', (_kind, edge) => {
+    const savedAgain = serializeDocument(openInEditor(savedText));
+    const { edges } = openInEditor(savedAgain).graph;
+
+    expect(edges.find((candidate) => candidate.id === edge.id)).toEqual(edge);
   });
 });
 
@@ -262,6 +347,53 @@ describe('nomes para o leitor de tela', () => {
     expect(branchEdge?.ariaLabel).toBe(
       'Conexão de decision para task, Sim. Problemas: Primeiro problema. Segundo problema.',
     );
+  });
+
+  it('diz o caminho padrão no nome da conexão do ramo padrão, antes do problema', () => {
+    const withDefault: ProcessGraph = {
+      ...graph,
+      nodes: graph.nodes.map((node) =>
+        node.id === 'decision'
+          ? { ...node, data: { ...node.data, defaultBranchId: 'yes' } }
+          : node,
+      ),
+    };
+
+    const [defaultEdge, plainEdge] = displayEdges({
+      graph: withDefault,
+      issuesById: issuesByElement([
+        {
+          key: 'x',
+          severity: 'error',
+          message: 'O ramo não leva a lugar nenhum.',
+          edgeId: 'decision-yes-task',
+        },
+      ]),
+    });
+
+    expect(defaultEdge?.ariaLabel).toBe(
+      'Conexão de decision para task, Sim, caminho padrão. Problema: O ramo não leva a lugar nenhum.',
+    );
+    expect(plainEdge?.ariaLabel).toBe('Conexão de task para end');
+  });
+
+  it('diz o nome dado à conexão', () => {
+    const named = toProcessGraph({
+      nodes: [
+        block({ id: 'task', type: 'task' }),
+        block({ id: 'end', type: 'end' }),
+      ],
+      edges: [
+        {
+          ...link({ source: 'task', target: 'end' }),
+          data: { label: 'Pedido conferido' },
+        },
+      ],
+    });
+
+    const [edge] = displayEdges({ graph: named, issuesById: new Map() });
+
+    expect(edge?.ariaLabel).toBe('Conexão de task para end, Pedido conferido');
   });
 
   it('nomeia a conexão que sai da Aprovação pelo parecer', () => {
