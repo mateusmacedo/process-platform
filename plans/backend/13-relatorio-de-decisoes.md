@@ -1551,6 +1551,19 @@ A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões:
 - **O que esta sessão NÃO fez**: não mexeu nas seis issues nem no PR. O que fazer com as issues já criadas (mantê-las e fechá-las pelo PR, ou retirá-las) é decisão dele, ainda não dada; a pergunta fica na nota de continuidade e é a primeira coisa da retomada, antes de qualquer envio ao PR.
 - **Fonte**: três mensagens da sessão jarvis (15:15, 15:16 e 15:17); `gh pr view 243` e `gh issue view` das seis issues; `gh api repos/mateusmacedo/process-platform/milestones/23`.
 
+#### Friday (25/12 15:26): meta fixada de novo na retomada, com a exceção para issue nova
+
+- **Definição** (15:26): "seguir ate finalizar a entrega todas issues na main adotando os caminhos recomendados registrando tudo como manda a regra do projeto; não deve interromper mais a entrega; e não deve criar mais issue salvo necessidade extrema caso comprometa a vida do projeto".
+- **O que muda**: a pausa das 15:07 acabou. A proibição de issue nova (09:14) continua e ganha uma exceção só: a necessidade extrema, que compromete a vida do projeto.
+- **Gravado em**: `.agents/rules/scope-confirmation.md`, seção "Nenhuma issue nova durante a entrega", e na nota de continuidade. Repassado à jarvis.
+
+#### Friday (25/12 15:27): as seis issues criadas em 25/12 ficam e fecham pelo PR #243
+
+- **Pergunta** (feita antes de qualquer envio, como a entrada de 15:20 pedia): o que fazer com as issues #238, #239, #241, #242, #244 e #245.
+- **Opções**: (a) manter as seis e fechá-las pelo #243, com seis `Closes`: a milestone vai de 72 para 66 abertas, e as seis contam para as cinco por PR, embora criadas por esta sessão; (b) fechar só a #238 no PR e as outras cinco à mão, como não planejadas: o PR fica abaixo das cinco, e o histórico diz "não planejado" para trabalho feito; (c) segurar o #243 até somar cinco issues que já existiam antes: o que está pronto fica parado, e o PR, com 70 commits, se aproxima do limite de 100.
+- **Definição** (15:27): a (a), a recomendada.
+- **Fato que pesou**: a checagem `PR rules` exige um `Closes` da mesma issue do título (`closesProblems`, em `tools/ai/github/tracking.mjs`); sem as seis, o PR só poderia apontar para uma issue de parte (#161, #171 ou #174), que fecharia sem estar pronta.
+
 ### Escolhidas pela sessão friday
 
 #### Friday (24/12 14:57): divisão do trabalho entre as duas sessões
@@ -2899,3 +2912,10 @@ Origem: arquivo final e resumo do agente `conferencia-18-lote-4`, terminado às 
 - **Requisitos marcados** com a prova das fatias, pelas tabelas dos retornos: 16.2, 29 requisitos em `13-requisitos/colaboracao.md` (24 de ausente e 5 de parcial para atendido); 19.3, 18 de parcial para atendido em `artefatos-e-notacao.md` (os outros 19 da tabela de prova já estavam atendidos) e o 12:12-009 em `fluxos-de-sequencia.md`.
 - **Pedido do desenho da parte 20** gravado (`13-levantamento/pedidos/friday-parte-20-desenho.txt`), com a conferência fechada (19 atendidos, 35 parciais, 28 ausentes) e os pontos P20-A a P20-O; o agente abre quando houver vaga.
 - **Fonte**: `/tmp/claude-1000/s/330572922916/scratchpad/e2e/rodada-5.txt` e `rodada-6.txt`; `apps/frontend/backoffice-e2e/test-output/playwright/output/` (o contexto do erro).
+
+#### Friday (25/12 15:28): retomada em sessão nova, vagas de agente e conferências antes do envio do #243
+
+- **Estado conferido** (15:23 a 15:25): árvore limpa, ponta em `f103d916`, igual na cópia remota; o Floci parado; o PR #243 em rascunho, em `3bf51336`; as seis issues abertas; `origin/main` em `aa2a0f06`, a base desta branch.
+- **Vagas de agente** (pedido da jarvis às 15:25): **opções**: (a) a divisão de antes, duas desta sessão e uma dela; (b) duas dela e uma desta sessão. **Escolhida**: (b). **Por quê**: o pacote do #243 está escrito, e desta sessão só o desenho da parte 20 precisa de agente antes do merge; a jarvis tem três frentes paradas. Se a esteira pedir correção por agente, a vaga é pedida por mensagem.
+- **O que rodar antes do envio**: **opções**: (a) repetir tudo, inclusive a compilação Java; (b) rodar o que vale para a branch inteira e não repetir o que não mudou. **Escolhida**: (b). **Por quê**: desde `63627aa6`, onde o Java e o Go foram compilados e testados, só mudaram o painel, o e2e e os documentos (`git diff --name-only 63627aa6..HEAD`). Rodaram e passaram: `pnpm format:check`, `pnpm nx sync:check`, `pnpm nx affected -t lint` e `-t typecheck` contra `origin/main`, `gofmt -l`, `bash tools/lint-actions.sh` e as três checagens de texto.
+- **Fonte**: `git status`, `git rev-parse`, `gh pr view 243`, `gh issue view` das seis issues; a saída das conferências; mensagem da jarvis das 15:25.
