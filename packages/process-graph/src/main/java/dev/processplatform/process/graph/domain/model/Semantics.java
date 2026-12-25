@@ -104,8 +104,8 @@ public record Semantics(int number) {
 
   /**
    * A mensagem casa também pelas chaves de correlação declaradas no processo,
-   * que a primeira enviada ou recebida preenche. Sem chave declarada, casa só
-   * pelo nome.
+   * que a primeira enviada ou recebida preenche ou que os dados do processo
+   * dizem, na chave com assinatura. Sem chave declarada, casa só pelo nome.
    */
   public boolean correlatesMessages() {
     return number >= FOURTH_NUMBER;

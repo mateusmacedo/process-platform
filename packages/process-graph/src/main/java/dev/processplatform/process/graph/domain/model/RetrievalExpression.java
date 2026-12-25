@@ -19,14 +19,12 @@ public record RetrievalExpression(String id, String messageRef,
     Map<String, Object> extensionElements) implements BaseElement {
 
   /** O URI da CEL no dialeto da plataforma (ADR 0019). */
-  public static final String CEL = "urn:process-platform:expression:cel";
-
-  private static final String CEL_SHORT_NAME = "cel";
+  public static final String CEL = ExpressionLanguage.CEL;
 
   public RetrievalExpression {
     Objects.requireNonNull(messageRef, "messageRef");
     Objects.requireNonNull(messagePath, "messagePath");
-    language = CEL_SHORT_NAME.equals(language) ? CEL : language;
+    language = ExpressionLanguage.normalized(language);
     documentation = List.copyOf(documentation);
     extensionElements = Extensions.copy(extensionElements);
   }
@@ -39,6 +37,6 @@ public record RetrievalExpression(String id, String messageRef,
 
   /** A expressão está na linguagem que a plataforma calcula. */
   public boolean isCel() {
-    return language == null || CEL.equals(language);
+    return ExpressionLanguage.isCel(language);
   }
 }

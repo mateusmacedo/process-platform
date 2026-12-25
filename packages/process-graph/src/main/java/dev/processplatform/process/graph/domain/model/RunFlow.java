@@ -293,8 +293,13 @@ final class RunFlow {
     arrive(target);
   }
 
-  /** O estado depois do passo; sem fichas, a execução termina. */
+  /**
+   * O estado depois do passo; sem fichas, a execução termina. As chaves de
+   * correlação que vêm dos dados do processo são recalculadas antes de se dizer
+   * o que cada espera exige.
+   */
   RunState close() {
+    RunContextKeys.refresh(this);
     announceSubscriptions();
     announceMessageWaits();
     if (!tokens.isEmpty()) {
@@ -345,6 +350,7 @@ final class RunFlow {
         opened.add(after);
       }
     }
+    opened.addAll(RunCorrelations.withLostKeys(awaited, current));
     RunCorrelations.announceOpened(this, opened);
   }
 }

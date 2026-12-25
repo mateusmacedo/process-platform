@@ -9,13 +9,13 @@ import java.util.Set;
 
 /**
  * As chaves de correlação na execução: a primeira mensagem enviada ou recebida
- * que leva uma chave a preenche, e as seguintes precisam ter o mesmo valor
- * (ADR 0057).
+ * que leva uma chave a preenche, e as seguintes precisam ter o mesmo valor. A
+ * chave com assinatura não aprende com a mensagem: o valor dela vem dos dados
+ * do processo ({@link RunContextKeys}, ADR 0057).
  *
  * <p>
  * NOTE: todo valor entra no estado por {@link RunFlow#keepKey}, com o dono, e
- * todo critério de uma espera sai de {@link #criteriaOf}. Outra origem para o
- * valor, como os dados da execução, usa os dois.
+ * todo critério de uma espera sai de {@link #criteriaOf}.
  */
 final class RunCorrelations {
 
@@ -28,8 +28,12 @@ final class RunCorrelations {
   private RunCorrelations() {
   }
 
-  /** O que vale num lugar do desenho: os termos das mensagens e o dono. */
-  private record Reach(List<RunMessageTerms> terms, RunKeyOwner owner) {
+  /**
+   * O que vale num lugar do desenho: os termos das mensagens, as chaves que o
+   * processo calcula pelos dados dele e o dono dos valores.
+   */
+  private record Reach(List<RunMessageTerms> terms,
+      List<RunKeySubscription> subscriptions, RunKeyOwner owner) {
 
     RunMessageTerms of(String message) {
       for (RunMessageTerms declared : terms) {
@@ -38,6 +42,11 @@ final class RunCorrelations {
         }
       }
       return new RunMessageTerms(message, null, List.of());
+    }
+
+    boolean computes(RunCorrelationKey key) {
+      return subscriptions.stream()
+          .anyMatch(subscription -> subscription.key().equals(key.id()));
     }
   }
 
@@ -52,12 +61,14 @@ final class RunCorrelations {
       RunPlace owner = RunPlace.locate(plan, current);
       RunLevel inner = owner == null ? null : owner.step().inner();
       if (inner != null && inner.messageTerms() != null) {
-        return new Reach(inner.messageTerms(), RunKeyOwner.calledAt(current));
+        return new Reach(inner.messageTerms(), inner.keySubscriptions(),
+            RunKeyOwner.calledAt(current));
       }
       current = RunRefs.scopeOf(current);
     }
     List<RunMessageTerms> terms = plan.messageTerms();
-    return new Reach(terms == null ? List.of() : terms, RunKeyOwner.RUN);
+    return new Reach(terms == null ? List.of() : terms,
+        plan.keySubscriptions(), RunKeyOwner.RUN);
   }
 
   /** O prazo da mensagem enviada no escopo, ou {@code null} sem um. */
@@ -81,7 +92,9 @@ final class RunCorrelations {
           known = value;
         }
       }
-      criteria.add(RunKeyCriterion.of(key, known));
+      criteria.add(reach.computes(key)
+          ? RunKeyCriterion.ofContext(key, known)
+          : RunKeyCriterion.of(key, known));
     }
     return criteria;
   }
@@ -114,9 +127,17 @@ final class RunCorrelations {
    * Na que a execução envia, a chave que não pôde ser calculada fica sem valor
    * e a que diverge guarda o que tinha, e as duas viram problema da etapa: a
    * mensagem já saiu.
+   *
+   * <p>
+   * NOTE: a chave que vem dos dados do processo é recalculada antes, porque os
+   * dados podem ter mudado neste mesmo passo, e a mensagem só é conferida com
+   * ela. Depois de receber, a diferença não é um problema: a própria mensagem
+   * pode ter mudado os dados.
    */
   static void learn(RunFlow flow, RunPlace place, String message,
       Map<String, Object> payload, RunEffect.KeyOrigin origin) {
+    RunContextKeys.refresh(flow);
+    boolean sent = origin == RunEffect.KeyOrigin.SENT;
     Reach reach = reachOf(flow.plan(), place.scope());
     Set<String> failed = new LinkedHashSet<>();
     List<String> diverged = new ArrayList<>();
@@ -125,20 +146,21 @@ final class RunCorrelations {
       RunCorrelationKey key = criterion.key();
       RunKeyExtraction extracted = RunKeyExtraction.of(key, payload,
           flow.expressions());
-      boolean filled = criterion.binding() == RunKeyCriterion.Binding.FILLED;
+      boolean learns = !criterion.hasValue() && !reach.computes(key);
       failed.addAll(extracted.failed());
       if (!extracted.complete()) {
-        if (!filled) {
+        if (learns) {
           flow.keepKey(RunKeyValue.withoutValue(reach.owner(), key.id(),
               extracted.failed()));
         }
-      } else if (!filled) {
+      } else if (learns) {
         flow.keepKey(RunKeyValue.filled(reach.owner(), key.id(),
             extracted.values()));
         flow.addEffect(new RunEffect.CorrelationUpdated(place.ref(),
             place.step().name(), message, reach.owner(), key.id(), key.name(),
             origin));
-      } else if (!extracted.values().equals(criterion.values())) {
+      } else if (sent && criterion.hasValue()
+          && !extracted.values().equals(criterion.values())) {
         diverged.add(key.name());
       }
     }
@@ -171,9 +193,40 @@ final class RunCorrelations {
   }
 
   /**
-   * A espera que abre com uma chave sem valor não recebe a mensagem publicada
-   * pelo nome: o problema fica na etapa, uma vez por mensagem, para uma pessoa
-   * poder entregá-la à ativação.
+   * As esperas que seguem abertas, mas perderam o valor de uma chave calculada
+   * pelos dados do processo, porque eles mudaram.
+   */
+  static List<RunMessageWait> withLostKeys(List<RunMessageWait> before,
+      List<RunMessageWait> current) {
+    List<RunMessageWait> lost = new ArrayList<>();
+    for (RunMessageWait wait : current) {
+      boolean lostOne = before.stream().filter(wait::isSameWaitAs)
+          .anyMatch(earlier -> lostKeyOf(earlier, wait));
+      if (lostOne) {
+        lost.add(wait);
+      }
+    }
+    return lost;
+  }
+
+  private static boolean lostKeyOf(RunMessageWait before,
+      RunMessageWait after) {
+    Set<String> computed = new LinkedHashSet<>();
+    for (RunKeyCriterion criterion : before.keys()) {
+      if (criterion.binding() == RunKeyCriterion.Binding.CONTEXT) {
+        computed.add(criterion.key().id());
+      }
+    }
+    return after.keys().stream().anyMatch(
+        criterion -> criterion
+            .binding() == RunKeyCriterion.Binding.WITHOUT_VALUE
+            && computed.contains(criterion.key().id()));
+  }
+
+  /**
+   * A espera que abre com uma chave sem valor, ou que a perde, não recebe a
+   * mensagem publicada pelo nome: o problema fica na etapa, uma vez por
+   * mensagem, para uma pessoa poder entregá-la à ativação.
    */
   static void announceOpened(RunFlow flow, List<RunMessageWait> opened) {
     Map<List<String>, Set<String>> found = new LinkedHashMap<>();

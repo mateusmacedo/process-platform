@@ -12,8 +12,9 @@ import java.util.Objects;
  *
  * <p>
  * NOTE: a chave que ninguém preencheu não tem registro nenhum e aceita qualquer
- * valor. A que não pôde ser calculada tem registro sem valor, com os nomes das
- * propriedades em {@code failed}, e não aceita nenhum.
+ * valor. A que não pôde ser calculada, da mensagem ou dos dados do processo,
+ * tem registro sem valor, com os nomes das propriedades em {@code failed}, e
+ * não aceita nenhum.
  */
 public record RunKeyValue(RunKeyOwner owner, String key,
     Map<String, Object> values, List<String> failed) {

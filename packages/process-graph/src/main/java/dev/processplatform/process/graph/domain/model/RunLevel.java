@@ -20,11 +20,13 @@ import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
  * a chamou, e {@code caughtByCaller} diz quais falhas de atividade a cadeia de
  * chamada captura, para também subirem. {@code messageTerms} são o prazo e as
  * chaves de correlação das mensagens do processo, e é {@code null} no canvas
- * que usa as definições do nível de fora.
+ * que usa as definições do nível de fora. {@code keySubscriptions} são as
+ * chaves que o processo calcula pelos dados dele, e fica vazio nesse canvas.
  */
 public record RunLevel(String startId, List<RunStep> steps,
     Semantics semantics, boolean called, CaughtByCaller caughtByCaller,
-    List<RunMessageTerms> messageTerms) {
+    List<RunMessageTerms> messageTerms,
+    List<RunKeySubscription> keySubscriptions) {
 
   public RunLevel {
     steps = List.copyOf(steps);
@@ -33,6 +35,15 @@ public record RunLevel(String startId, List<RunStep> steps,
         ? CaughtByCaller.NONE
         : caughtByCaller;
     messageTerms = messageTerms == null ? null : List.copyOf(messageTerms);
+    keySubscriptions = List.copyOf(keySubscriptions);
+  }
+
+  /** O nível sem chave calculada pelos dados do processo. */
+  public RunLevel(String startId, List<RunStep> steps, Semantics semantics,
+      boolean called, CaughtByCaller caughtByCaller,
+      List<RunMessageTerms> messageTerms) {
+    this(startId, steps, semantics, called, caughtByCaller, messageTerms,
+        List.of());
   }
 
   /** O nível sem os termos das mensagens. */
@@ -66,13 +77,19 @@ public record RunLevel(String startId, List<RunStep> steps,
    */
   public RunLevel asCalled(CaughtByCaller caught) {
     return new RunLevel(startId, steps, semantics, true, caught,
-        messageTerms);
+        messageTerms, keySubscriptions);
   }
 
   /** O mesmo nível, com as definições de mensagem do próprio processo. */
   RunLevel withMessageTerms(List<RunMessageTerms> terms) {
     return new RunLevel(startId, steps, semantics, called, caughtByCaller,
-        terms);
+        terms, keySubscriptions);
+  }
+
+  /** O mesmo nível, com as chaves que o próprio processo calcula. */
+  RunLevel withKeySubscriptions(List<RunKeySubscription> subscriptions) {
+    return new RunLevel(startId, steps, semantics, called, caughtByCaller,
+        messageTerms, subscriptions);
   }
 
   /**

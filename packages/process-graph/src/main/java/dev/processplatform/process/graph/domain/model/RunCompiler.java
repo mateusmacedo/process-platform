@@ -53,10 +53,16 @@ final class RunCompiler {
         : withOwnMessages(level, graph);
   }
 
-  /** O nível de um processo inteiro, com as mensagens que ele declara. */
+  /**
+   * O nível de um processo inteiro, com as mensagens que ele declara e as
+   * chaves de correlação que ele calcula pelos próprios dados.
+   */
   private static RunLevel withOwnMessages(RunLevel level, Graph process) {
-    return level.withMessageTerms(RunCorrelationCompiler
-        .termsOf(process.declarations(), level.semantics()));
+    return level
+        .withMessageTerms(RunCorrelationCompiler
+            .termsOf(process.declarations(), level.semantics()))
+        .withKeySubscriptions(RunCorrelationCompiler
+            .subscriptionsOf(process.declarations(), level.semantics()));
   }
 
   /** O nível pronto, ou {@code null} sem Início, sem por onde começar. */

@@ -7,8 +7,8 @@ import java.util.Objects;
 /**
  * A linguagem das expressões do processo (CEL, no dialeto do ADR 0019): a
  * condição de um ramo, o valor inicial de um campo, a regra que mostra um
- * campo, as entradas e saídas de um subprocesso e a extração do valor de uma
- * chave de correlação da carga de uma mensagem.
+ * campo, as entradas e saídas de um subprocesso e o valor de uma chave de
+ * correlação, extraído da carga de uma mensagem ou lido dos dados do processo.
  *
  * <p>
  * NOTE: os valores que uma expressão enxerga são {@link Double} (qualquer
