@@ -1,0 +1,42 @@
+# Regra de alerta de uma fila de falha. A partida do Grafana grava uma cópia por
+# fila da variável `failure_queues`, com QUEUE_KEY e QUEUE_NAME trocados.
+#
+# WHY: uma regra por fila, e não uma para todas: a fila sem movimento não tem
+# medida, e na condição que junta várias consultas a falta de dado de uma
+# esconderia a mensagem da outra. A cópia fica para a partida porque dez regras
+# por extenso não cabem na definição da tarefa, limitada a 64 KiB.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: fila-QUEUE_KEY
+    folder: Alertas
+    interval: 1m
+    rules:
+      - uid: fila-QUEUE_KEY
+        title: 'Mensagem na fila de falha QUEUE_KEY'
+        condition: B
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: 'A fila QUEUE_NAME tem mensagem. Siga o runbook reprocessar-dlq-e-falhas-de-lote.'
+        data:
+          - refId: A
+            datasourceUid: cloudwatch
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              region: default
+              namespace: AWS/SQS
+              metricName: ApproximateNumberOfMessagesVisible
+              dimensions: { QueueName: ['QUEUE_NAME'] }
+              statistic: Maximum
+              period: '60'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: classic_conditions
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+                  query: { params: [A] }
+                  reducer: { type: last }

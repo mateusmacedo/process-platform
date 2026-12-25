@@ -41,7 +41,7 @@ until grep -q 'smoke-observabilidade' "${work_dir}/collector.log" && grep -q 'le
 done
 
 failures=0
-for expected in 'GET /v1/workspaces/{workspaceId}/boards' 'java.lang.IllegalStateException' 'http.response.status_code' 'ler {id}/{id}'; do
+for expected in 'GET /v1/workspaces/{workspaceId}/boards' 'java.lang.IllegalStateException' 'http.response.status_code' 'ler {id}/{id}' 'DynamoDb.Query'; do
   grep -qF -- "${expected}" "${work_dir}/collector.log" || {
     echo "erro: '${expected}' devia ter passado" >&2
     failures=1

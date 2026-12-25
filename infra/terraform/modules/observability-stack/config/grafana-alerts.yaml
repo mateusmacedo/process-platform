@@ -1,0 +1,70 @@
+# Regras de alerta do Grafana local (ADR 0051); as das filas de falha estão em
+# grafana-queue-alert.yaml. Não há destino externo: o alerta aparece no painel
+# Mensagens e em Alerting, no Grafana.
+#
+# NOTE: sem dado, a regra fica normal: a pilha pode estar no ar sem os serviços.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: base
+    folder: Alertas
+    interval: 1m
+    rules:
+      - uid: outbox-parada
+        title: Outbox parada
+        condition: B
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: mensagens
+        panelId: 2
+        annotations:
+          summary: 'O {{ $labels.service_name }} tem evento que não sai da outbox, ou a varredura dele parou, há mais de 5 minutos.'
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                max by (service_name) (max_over_time({service_name=~".+-consumer"} |= `"Name":"OutboxPending"`
+                | json pendentes="OutboxPending" | unwrap pendentes | __error__=`` [2m]))
+                or sum by (service_name) (count_over_time({service_name=~".+-consumer"} |= `Outbox sweep stopped` [2m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: incidente-aberto
+        title: Incidente aberto
+        condition: B
+        noDataState: OK
+        execErrState: Error
+        dashboardUid: execucao
+        panelId: 12
+        annotations:
+          summary: 'Uma execução parou num incidente nos últimos 15 minutos (origem {{ $labels.origem }}). As abertas estão na tela de intervenções do painel.'
+        data:
+          - refId: A
+            queryType: instant
+            datasourceUid: loki
+            relativeTimeRange: { from: 900, to: 0 }
+            model:
+              refId: A
+              queryType: instant
+              expr: >-
+                sum by (origem) (count_over_time({service_name="run-worker", level="WARN"} |= `"incidentId"`
+                |= `num incidente` | regexp `origem=(?P<origem>\w+)` [15m]))
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }

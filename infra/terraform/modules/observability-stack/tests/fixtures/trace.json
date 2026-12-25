@@ -162,6 +162,28 @@
                   "value": { "stringValue": "MARCA-SQL" }
                 }
               ]
+            },
+            {
+              "traceId": "__TRACE_ID__",
+              "spanId": "ffffffffffffffff",
+              "name": "DynamoDb.Query",
+              "kind": 3,
+              "startTimeUnixNano": "__START_NANOS__",
+              "endTimeUnixNano": "__END_NANOS__",
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": { "stringValue": "POST" }
+                },
+                {
+                  "key": "rpc.method",
+                  "value": { "stringValue": "Query" }
+                },
+                {
+                  "key": "aws.table.name",
+                  "value": { "stringValue": "MARCA-TABELA" }
+                }
+              ]
             }
           ]
         }

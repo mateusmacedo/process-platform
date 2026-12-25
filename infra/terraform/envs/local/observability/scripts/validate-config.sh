@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Valida a configuração do Collector, a do Loki e a do Prometheus com as imagens
-# fixadas e passa o trace e o log de teste pelo Collector, sempre em containers descartáveis e sem
-# rede. Não precisa do Floci.
+# Valida a configuração do Collector, a do Tempo, a do Loki e a do Prometheus com
+# as imagens fixadas, passa o trace e o log de teste pelo Collector e exercita a
+# guarda de disco, sempre em containers descartáveis e sem rede. Não precisa do
+# Floci.
 set -euo pipefail
 
 env_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,8 +21,10 @@ pinned_image() {
 }
 
 image="$(pinned_image collector_image)"
+tempo_image="$(pinned_image tempo_image)"
 loki_image="$(pinned_image loki_image)"
 prometheus_image="$(pinned_image prometheus_image)"
+grafana_image="$(pinned_image grafana_image)"
 
 work_dir="$(mktemp -d)"
 trap 'trash "${work_dir}" 2>/dev/null || true' EXIT
@@ -47,8 +50,13 @@ docker run --rm --network none \
 echo "ok     configuração do Collector válida"
 
 docker run --rm --network none \
+  -v "${module_dir}/config/tempo.yaml:/etc/tempo.yaml:ro" \
+  "${tempo_image}" -config.file=/etc/tempo.yaml -config.expand-env=true -config.verify=true
+echo "ok     configuração do Tempo válida"
+
+docker run --rm --network none \
   -v "${module_dir}/config/loki.yaml:/etc/loki.yaml:ro" \
-  "${loki_image}" -config.file=/etc/loki.yaml -verify-config
+  "${loki_image}" -config.file=/etc/loki.yaml -config.expand-env=true -verify-config
 echo "ok     configuração do Loki válida"
 
 docker run --rm --network none --entrypoint /bin/promtool \
@@ -56,6 +64,7 @@ docker run --rm --network none --entrypoint /bin/promtool \
   "${prometheus_image}" check config /etc/prometheus.yaml
 echo "ok     configuração do Prometheus válida"
 
+bash "${module_dir}/scripts/test-disk-guard.sh" "${grafana_image}"
 bash "${module_dir}/scripts/test-redaction.sh" "${image}"
 bash "${module_dir}/scripts/test-log-redaction.sh" "${image}"
 bash "${module_dir}/scripts/test-span-metrics.sh" "${image}" "${prometheus_image}"

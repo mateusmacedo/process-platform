@@ -267,7 +267,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (medida, motivo) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`(Signal|Message|Escalation)Discarded` | json motivo=\"reason\" [$__auto]))",
+          "expr": "sum by (medida, motivo) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`(Signal|Message|Escalation|MilestoneAnswer|CapacityExpiry)Discarded` | json motivo=\"reason\" [$__auto]))",
           "datasource": {
             "type": "loki",
             "uid": "loki"
@@ -429,6 +429,161 @@
           },
           "queryType": "range",
           "legendFormat": "{{mensagem}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Incidentes por origem",
+      "description": "Uma etapa ou um marco que parou e espera uma pessoa; a linha do log traz a execução e o incidente.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (origem) (count_over_time({service_name=\"run-worker\", level=\"WARN\"} |= `\"incidentId\"` |= `num incidente` | regexp `origem=(?P<origem>\\w+)` [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "legendFormat": "{{origem}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Execuções encerradas por causa",
+      "description": "Uma por execução encerrada.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (causa) (count_over_time({service_name=~\"run.*\"} |= `\"Name\":\"RunTransitions\"` | json causa=\"cause\" [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "legendFormat": "{{causa}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Transições até encerrar",
+      "description": "p95 das revisões gravadas de cada execução, do início ao fim. Um salto indica um laço no processo.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 51,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.95, {service_name=~\"run.*\"} |= `\"Name\":\"RunTransitions\"` | json causa=\"cause\", revisoes=\"RunTransitions\" | unwrap revisoes | __error__=`` [$__auto]) by (causa)",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "legendFormat": "{{causa}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Recusas da API de execuções",
+      "description": "Pedido que o run respondeu com erro, por código.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 51,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (codigo) (count_over_time({service_name=\"run\"} |= `\"Name\":\"RequestRefusals\"` | json codigo=\"code\" [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "legendFormat": "{{codigo}}"
         }
       ],
       "fieldConfig": {

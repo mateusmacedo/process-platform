@@ -1,0 +1,195 @@
+{
+  "uid": "tempo-real",
+  "title": "Tempo real e BFF",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "templating": {
+    "list": []
+  },
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Conexões abertas",
+      "description": "O maior número de canais de tempo real abertos num processo do BFF.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(max_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"RealtimeOpenConnections\"` | json abertas=\"RealtimeOpenConnections\" | unwrap abertas | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "abertas"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Conexões encerradas por motivo",
+      "description": "max_age é o fim normal; owner_unavailable é um serviço que não respondeu.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (motivo) (count_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"RealtimeConnectionDuration\"` | json motivo=\"reason\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{motivo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Duração das conexões",
+      "description": "p95 da conexão encerrada, por motivo.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.95, {service_name=\"backoffice-bff\"} |= `\"Name\":\"RealtimeConnectionDuration\"` | json motivo=\"reason\", duracao=\"RealtimeConnectionDuration\" | unwrap duracao | __error__=`` [$__auto]) by (motivo)",
+          "queryType": "range",
+          "legendFormat": "{{motivo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Consultas aos serviços e eventos enviados",
+      "description": "Somadas no fim de cada conexão: muita consulta para pouco evento é o custo do canal parado.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(sum_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"RealtimeOwnerQueries\"` | json total=\"RealtimeOwnerQueries\" | unwrap total | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "consultas"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(sum_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"RealtimeEventsSent\"` | json total=\"RealtimeEventsSent\" | unwrap total | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "eventos"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Recusas do BFF",
+      "description": "Pedido do painel respondido com erro, por código, em todas as rotas.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (codigo) (count_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"RequestRefusals\"` | json codigo=\"code\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{codigo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "uid": "quadro",
+  "title": "Quadro",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "templating": {
+    "list": []
+  },
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Tempo para mover um cartão",
+      "description": "p95 da resposta da API ao pedido de movimento, por status HTTP.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.95, {service_name=\"board\"} |= `\"Name\":\"CardMoveLatency\"` | json status=\"status\", duracao=\"CardMoveLatency\" | unwrap duracao | __error__=`` [$__auto]) by (status)",
+          "queryType": "range",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Movimentos de cartão",
+      "description": "Um por pedido de movimento, por status HTTP: 409 e 412 são a recusa de uma regra ou de uma revisão velha.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (count_over_time({service_name=\"board\"} |= `\"Name\":\"CardMoveLatency\"` | json status=\"status\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Do marco ao cartão atualizado",
+      "description": "p95 do fato da execução até o consumidor atualizar o cartão, por tipo de mensagem.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.95, {service_name=\"board-consumer\"} |= `\"Name\":\"MilestoneToCardDelay\"` | json tipo=\"messageType\", demora=\"MilestoneToCardDelay\" | unwrap demora | __error__=`` [$__auto]) by (tipo)",
+          "queryType": "range",
+          "legendFormat": "{{tipo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Recusas nas rotas do quadro",
+      "description": "Pedido do painel que o BFF respondeu com erro, por código, nas rotas de quadros, cartões e automações.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (codigo) (count_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"RequestRefusals\"` | json codigo=\"code\", rota=\"route\" | rota=~`.*/(boards|automation-templates|cards)(/.*)?` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{codigo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

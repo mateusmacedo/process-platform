@@ -27,6 +27,12 @@ variable "trace_sampling_percentage" {
   default     = 100
 }
 
+variable "data_retention_days" {
+  description = "Retenção dos traces, dos logs e das medidas, em dias (1 a 30)."
+  type        = number
+  default     = 7
+}
+
 variable "collector_image" {
   description = "Imagem oficial do Collector (contrib), fixada por <imagem>:<tag>@sha256:<digest>; a tarefa usa o espelho dela no ECR do Floci, com a mesma tag."
   type        = string

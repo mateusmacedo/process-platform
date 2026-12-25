@@ -1,0 +1,120 @@
+{
+  "uid": "tarefas",
+  "title": "Tarefas",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "templating": {
+    "list": []
+  },
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Espera por uma pessoa",
+      "description": "p95 da abertura da tarefa até a decisão, por tipo de etapa.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.95, {service_name=~\"task.*\"} |= `\"Name\":\"HumanWaitTime\"` | json etapa=\"stepKind\", espera=\"HumanWaitTime\" | unwrap espera | __error__=`` [$__auto]) by (etapa)",
+          "queryType": "range",
+          "legendFormat": "{{etapa}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Tarefas decididas",
+      "description": "Uma por decisão gravada, por tipo de etapa.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (etapa) (count_over_time({service_name=~\"task.*\"} |= `\"Name\":\"HumanWaitTime\"` | json etapa=\"stepKind\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{etapa}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Recusas nas rotas de tarefa",
+      "description": "Pedido do painel que o BFF respondeu com erro, por código, na caixa de entrada e nas tarefas.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (codigo) (count_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"RequestRefusals\"` | json codigo=\"code\", rota=\"route\" | rota=~`.*/tasks(/.*)?` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{codigo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

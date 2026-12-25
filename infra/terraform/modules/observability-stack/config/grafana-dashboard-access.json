@@ -1,0 +1,121 @@
+{
+  "uid": "autorizacao",
+  "title": "Autorização",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "templating": {
+    "list": []
+  },
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Pedidos sem sessão ou sem permissão",
+      "description": "Os que o BFF respondeu com unauthenticated ou forbidden, por rota.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (codigo, rota) (count_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"RequestRefusals\"` | json codigo=\"code\", rota=\"route\" | codigo=~`unauthenticated|forbidden` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{codigo}} {{rota}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Recusas da API de autorização",
+      "description": "Pedido que o access respondeu com erro, por código, lido da linha do pedido: ele não escreve a medida.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (codigo) (count_over_time({service_name=\"access\"} |= `request_completed` | json codigo=\"mdc.code\" | codigo!=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{codigo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Mudanças no diretório",
+      "description": "Grupo, cargo ou unidade criado, alterado ou removido e atributo de membro alterado.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mudanca) (count_over_time({service_name=\"access\"} |= `directory_` | regexp `(?P<mudanca>directory_\\w+)` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{mudanca}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}
