@@ -1265,3 +1265,70 @@ Origem: retorno do agente `tela-de-tarefas-2` (`plans/backend/13-levantamento/re
 - **Agentes**: `fatia-6-1` e `fatia-19-2` (modelo opus, esforço xhigh, sem validação e sem Serena), com a terceira vaga da máquina cedida pela jarvis às 21:20. Pedidos em `plans/backend/13-levantamento/pedidos/friday-231-fatia-6-1.txt` e `friday-232-fatia-19-2.txt`; retornos em `tmp/friday-13/pacote-231/`.
 - **Listas exclusivas**, sem arquivo em comum entre os dois e sem arquivo da lista da jarvis (20:26). A 6.1: `processos/process-graph.ts` e o spec, `processos/edges/`, `viewer/run-edge.tsx`, `viewer/run-legend.tsx`, a legenda de `block-picker.tsx`, `scss/_process-notation.scss`, `GraphDocumentTest.java` (só o teste; a jarvis altera o código de `packages/process-document`, e não esse arquivo) e o e2e novo `process-sequence-flows.spec.ts`. A 19.2: `processos/print/` (novo), o botão em `editor-toolbar.tsx`, a entrada em `viewer/process-run-viewer.tsx`, `scss/_process-print.scss` (novo), a linha de `scss/styles.scss` e o e2e novo `process-print.spec.ts`. Os arquivos de apoio do e2e que já existem ficam fora das duas listas: cada agente cria um arquivo novo, se precisar.
 - **Impressão sem biblioteca nova**: o pedido da 19.2 manda usar o navegador (`window.print`, `@media print` e `@page`), como a D25 do desenho; biblioteca nova não entra por recomendação.
+
+#### Friday (24/12 21:27): a D25 da parte 19 segue pela recomendada, com a pergunta feita ao mantenedor
+
+- **Questão**: a fatia 19.2 constrói a impressão do diagrama em folhas, e a decisão D25 do desenho da parte 19 ("Off-Page Connector: só o evento Link ou também a impressão") está marcada como do mantenedor, por ser uma tela que ninguém pediu fora da especificação.
+- **Opções** (as do desenho): A, o painel ganha a impressão em páginas, com o par de símbolos em cada ligação cortada; ganha o elemento funcionando para o que o texto diz que ele serve; perde uma tela a mais. B, só o evento Link da parte 4; perde porque o requisito 01:01-680 ficaria conceitual, o que a definição de 24/12 não aceita.
+- **Escolhida**: A, a recomendada, que "vale enquanto ele não responder", como o próprio desenho diz; a fatia já está com o agente. A pergunta foi feita a ele às 21:27, na mensagem de situação, sem parar o trabalho.
+- **Se ele escolher B**: o agente `fatia-19-2` é parado, os arquivos da lista dele são descartados, a #232 é fechada como não planejada e o PR sai só com a 6.1.
+
+#### Friday (24/12 21:42): decisões do agente da fatia 6.1 (#231) e o que a sessão aplicou
+
+Origem: retorno do agente `fatia-6-1` (`plans/backend/13-levantamento/retornos/friday-231-fatia-6-1.md`), FINAL às 21:39, lido inteiro.
+
+- **Entregue**: `toProcessGraph` copia o `data` da ligação, e com isso o nome volta no editor, no diagrama da execução e na simulação; `displayEdges` diz "caminho padrão" no nome falado; a barra do caminho padrão sai de um campo `mark` calculado do desenho e é desenhada por um componente novo (`edges/sequence-flow-marks.tsx`), usado pelas duas linhas; a legenda entra no seletor de bloco e na legenda do diagrama da execução; em Java, o teste da ida e volta com o nome e as pontas de cada ligação e os casos da ligação sem origem e sem destino. Nenhum teste existente mudou, e nenhum sinal novo de observabilidade, como o desenho diz.
+- **Decisões do agente**:
+  1. **Como a conversão enxerga o nome**. Opções: A, uma interface local que estende `GraphEdge`; B, declarar `data` em `GraphEdge`, em `model/blocks.ts`, da outra sessão; C, conversão de tipo no ponto de uso. Escolhida: A, o padrão de `EdgeWithData` (`model/draft.ts:29`).
+  2. **Onde o sinal é calculado**. Opções: A, campo `mark` em `EdgeDisplay`, derivado do desenho; B, gravar no `data` da ligação; C, a linha ler o bloco de origem. Escolhida: A; nada derivado é gravado.
+  3. **Como desenhar o sinal**. Opções: A, um marcador SVG por ligação, com id de `useId`; B, um marcador único por canvas, que pede edição de arquivos fora da lista; C, um traço solto. Escolhida: A.
+  4. **Ordem no grupo da ligação**: o marcador depois do traço, porque o `clickEdge` do e2e usa o primeiro `path`; um teste fixa a ordem.
+  5. **O losango vazio**: criado e testado já, sem uso na tela até a fatia 6.5, porque a condição hoje só mora no ramo de um desvio, e a ligação que sai de desvio não leva losango.
+  6. **Decisão não automática com caminho padrão**: a barra aparece sempre que há ramo padrão.
+  7. **Abertura paralela com `defaultBranchId` sobrando**: ignorado; o bloco não tem caminho padrão.
+  8. **"caminho padrão" no nome falado**: depois do rótulo e antes do problema e de "caminho percorrido".
+  9. **Forma da legenda no seletor de bloco**: lista com nome acessível, e não seção com título, que quebraria testes que contam regiões.
+  10. **Cor do sinal**: variável de CSS por estado da ligação.
+  11. **Como testar as duas linhas**: montando o editor e o diagrama inteiros, como os specs vizinhos.
+  12. **Casos do sinal**: em `sequence-flow-marks.spec.tsx`, e não em `process-graph.spec.ts`, que já passa de 500 linhas.
+  13. **Recusa da ligação sem ponta, em Java**: casos novos no teste parametrizado que já existe.
+  14. **Arquivo de apoio do e2e**: não criado; o desenho só serve a este spec.
+- **Conferido pela sessão**: `spotlessApply` e `testClasses` do `process-document`, pela trava (ok). O resto da validação espera o agente da fatia 19.2, para o `tsc` não ler arquivo pela metade.
+- **Critério da issue #231 corrigido**. O texto que a sessão escreveu pedia os 34 requisitos em "atendido"; o desenho (seção 6.1) deixa parte de dois para depois: o 03:03-020 fecha na 6.4, e a barra em atividade, do 03:03-099, entra na 6.5. Opções: marcar os 34; ou 32 atendidos e os dois parciais, com a parte desta fatia provada. Escolhida: a segunda, que é o que o desenho diz; o corpo da issue foi corrigido.
+- **Frases fora da lista do agente, aplicadas**: a linha "Conexões" na tabela do catálogo do README do painel, a frase da barra no ADR 0016 e a do `clickEdge` no `AGENTS.md` do e2e.
+- **Anexo do desenho da parte 6**. O retorno pede atualizar as citações que apontam para `BaseEdge` em `process-edge.tsx` e `run-edge.tsx`. Opções: atualizar; ou deixar o desenho como retrato da base em que foi conferido (`9bfae854c`), como nas fatias 9.1 e 9.2, e levar a prova nova para a lista de requisitos. Escolhida: deixar.
+- **Não conferido, do retorno**: a inclinação da barra contra a Figura 8.34 da especificação; a ordem de carga do CSS do React Flow e do global; a aparência nos dois temas. Ficam para a conferência no navegador, no fim da entrega.
+
+#### Friday (24/12 21:53): decisões do agente da fatia 19.2 (#232), a validação e a rodada de correções
+
+Origem: retorno do agente `fatia-19-2` (`plans/backend/13-levantamento/retornos/friday-232-fatia-19-2.md`), FINAL às 21:49, lido inteiro.
+
+- **Entregue**: as funções puras das folhas (`print-paper.ts`, `axis-cuts.ts`, `print-pages.ts`, `line-area.ts`) e dos cortes (`page-breaks.ts`, `symbol-places.ts`, `print-plan.ts`); a medida do nível fora da tela; a janela de impressão com papel, orientação, escala e níveis, a prévia de uma folha por vez, o número de folhas, o aviso do nível sem elementos e o estado de erro; o Off-Page Connector com a letra do par e a folha de destino; o botão "Imprimir" na barra do editor e a entrada no diagrama da execução; a folha de estilo de impressão; e o e2e. Sem biblioteca nova: a impressão sai por `window.print`.
+- **Decisões do agente**:
+  1. **Como o botão do editor abre a janela**. Opções: A, `onPrint` opcional na barra, como o `onSimulate`, e quem chama abre a janela, o que pede mudança em `editor-top.tsx`; B, a barra lê o grafo e abre sozinha, mas só alcança o nível aberto. Escolhida: A.
+  2. **Como cada folha é desenhada**. Opções: A, uma cópia parada do React Flow por folha; B, clonar o DOM do canvas, que repete ids; C, desenho próprio em SVG, que duplica a notação. Escolhida: A.
+  3. **Aparência do editor no papel**. Opções: A, os blocos e as ligações do diagrama da execução, sem marcas; B, os do editor, escondendo o que é da tela. Escolhida: A; o problema de validação não sai no papel, e o nome da ligação e a barra da fatia 6.1 saem sozinhos.
+  4. **Onde cortar**. Opções: A, o corte recua para não partir bloco nem texto, desde que a folha fique ao menos meio cheia; B, corte fixo no tamanho da folha. Escolhida: A.
+  5. **De onde vem o traço da ligação**: do SVG desenhado, e não recalculado.
+  6. **Símbolo do par**: o do evento Link, cheio onde a ligação sai e vazado onde recomeça, com a letra e "folha N"; letra única na impressão inteira.
+  7. **Prévia**: uma folha por vez, com "Folha anterior" e "Próxima folha".
+  8. **Regra `@page`**: um `<style>` montado só enquanto há impressão, com o papel escolhido; margem de 10 mm.
+  9. **Opções oferecidas**: papel A4, A3 e Carta; retrato e paisagem; 100%, 75%, 50% e 25%; teto de 60 folhas e prazo de 15 s para a medida. **Precisa do mantenedor**, se quiser outros valores.
+  10. **Desenho congelado**: a janela imprime o desenho e as marcas de quando abriu.
+  11. **Blocos arrastados no diagrama da execução não mudam a impressão**: sai o desenho publicado. **Precisa do mantenedor.**
+  12. **Simulação sem a impressão**: duas janelas do CoreUI abertas fecham juntas no Escape, e a prisão de foco da primeira puxa o foco de volta. **Precisa do mantenedor.**
+  13. **Raias no papel**: terminam junto do último bloco, com o nome centralizado na parte que aparece em cada folha.
+  14. **O que não sai no papel**: os pontos de ligação e o botão "Abrir" do subprocesso; a folha é sempre clara.
+- **Validação da sessão, com os dois agentes prontos** (21:50): `tsc` do painel e do e2e sem erro; nos testes do painel, os mesmos 20 erros de tipo que já existem na `main`; `spotlessApply` e `testClasses` do `process-document` (ok). O `pnpm format` acusou, na fatia 19.2: um erro (`lint/a11y/noSvgWithoutTitle` em `print/off-page-connector.tsx:36`) e quatro avisos (`lint/complexity/noImportantStyles` em `scss/_process-print.scss`); o painel não tinha nenhum `!important`.
+- **Rodada única de correções, devolvida ao agente às 21:52**, com quatro itens: o erro do Biome; os quatro `!important`, a tirar; a ligação do botão em `processos/editor-top.tsx`, com o teste do editor que faltava; e a simulação.
+- **Arquivos liberados na rodada**. `processos/editor-top.tsx` não está na lista da jarvis (20:26) nem no pacote F4 a F6 dela. `processos/simulation-run.tsx` está na branch dela. Opções para a simulação: A, a linha `printable={false}` em `simulation-run.tsx`, cruzando com ela; B, inverter o padrão: `printable` nasce desligado, e a tela da execução (`processos/execucao/run-situation.tsx`, que ela não altera) o liga. Escolhida: B, sem tocar em arquivo dela.
+- **Fatia 6.1 gravada** (21:53), pela trava: `e9a34cba` `feat(backoffice)`, `9cd75619` `test(process-document)` e `15c9345b` `test(backoffice-e2e)`.
+
+#### Friday (24/12 21:56): rodada de correções da fatia 19.2, validação do pacote e documentos
+
+- **Volta da rodada** (retorno do agente, seção 9, 21:54): o `<svg>` do símbolo ganhou o próprio `aria-hidden`; os quatro `!important` saíram; `processos/editor-top.tsx` abre a janela de impressão pelo botão da barra, com teste novo (`editor-top.spec.tsx`); e `printable` passou a nascer desligado, ligado só pela tela da execução (`execucao/run-situation.tsx`), com um caso a mais em `execucao/run-diagram.spec.tsx` e outro no e2e (a simulação não oferece a impressão). Nenhum desses arquivos está na lista da jarvis.
+- **Decisão do agente na rodada (D15): como tirar o resto da tela do papel sem `!important`**. Opções: A, seletor mais específico, que não vence o `display` em linha da janela do CoreUI nem o `d-flex` do tema; B, guardar e devolver o estilo em linha do `body`, que resolve o `overflow`, mas não o `display`, e pode devolver um valor velho se a janela desmontar no meio; C, as classes do tema (`d-print-none` em cada vizinho das folhas e `overflow-visible` no `body`), postas e tiradas pelo código enquanto a impressão está aberta. Escolhida: C, que é o que o cabeçalho, o menu e o rodapé do painel já usam.
+- **Validação do pacote na máquina, toda verde** (21:54 a 21:55): `pnpm format` sem apontamento; `tsc` do painel e do e2e sem erro; nos testes do painel, só os 20 erros de tipo que já existem na `main`; as três checagens de texto; `biome lint`; `pnpm nx sync:check`; `affected -t lint` e `affected -t typecheck`; `spotlessApply` e `testClasses` do `process-document`. Os testes rodam na esteira.
+- **Documentos feitos pela sessão**: no README do painel, as linhas "Conexões" e "Impressão" da tabela do editor e a pasta `print/` na árvore; no `AGENTS.md` do e2e, o `clickEdge` e o apoio da impressão; no ADR 0016, a barra do caminho padrão e a impressão em folhas; no ADR 0017, a impressão no diagrama da execução, sem a simulação; na lista da parte 6, as provas dos 34 requisitos da fatia 6.1 (30 ausentes, 59 parciais e 67 atendidos); na lista da parte 19, o 01:01-680 atendido (146, 67 e 50); e, no plano, a linha de cada fatia nos passos 13.20 e 13.33.
+- **ADRs da parte 19 nesta fatia**. O desenho (seção 4.9) pede um ADR novo para os artefatos e as categorias, e a revisão dos ADRs 0016 e 0017 na fatia que muda o que dizem. Opções: criar o ADR novo já; ou só as revisões, porque a 19.2 não cria artefato nem categoria. Escolhida: só as revisões; o ADR novo nasce na fatia que criar a Association ou o Group.
+- **Pontos da 19.2 que esperam o mantenedor**, pela recomendada: a própria impressão (D25, perguntada às 21:27), os papéis e as escalas oferecidos, o teto de 60 folhas e o prazo de 15 s da medida, a impressão do desenho publicado mesmo com blocos arrastados na tela da execução, e a simulação sem a impressão.
