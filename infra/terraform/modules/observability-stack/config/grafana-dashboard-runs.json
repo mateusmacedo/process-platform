@@ -30,7 +30,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (medida) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`(Error|Escalation|Signal)(Thrown|Caught|Propagated|Unresolved|Unhandled|Discarded)` [$__auto]))",
+          "expr": "sum by (medida) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`(Error|Escalation|Signal|Message)(Thrown|Sent|Caught|Propagated|Unresolved|Unhandled|Discarded)` [$__auto]))",
           "datasource": {
             "type": "loki",
             "uid": "loki"
@@ -267,13 +267,91 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (medida, motivo) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`(Signal|Escalation)Discarded` | json motivo=\"reason\" [$__auto]))",
+          "expr": "sum by (medida, motivo) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`(Signal|Message|Escalation)Discarded` | json motivo=\"reason\" [$__auto]))",
           "datasource": {
             "type": "loki",
             "uid": "loki"
           },
           "queryType": "range",
           "legendFormat": "{{medida}} {{motivo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Mensagens por resultado",
+      "description": "Uma contagem por mensagem consumida: delivered e mismatched têm uma espera que recebeu; ambiguous e not_waiting, nenhuma.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (resultado) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`MessageDeliveries` | json resultado=\"result\" [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "legendFormat": "{{resultado}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Mensagens",
+      "description": "A mensagem que uma execução enviou e a que uma borda recebeu.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (medida) (count_over_time({service_name=\"run-worker\"} |= `CloudWatchMetrics` | regexp `\"Name\":\"(?P<medida>\\w+)\"` | medida=~`Message(Sent|Caught)` [$__auto]))",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "queryType": "range",
+          "legendFormat": "{{medida}}"
         }
       ],
       "fieldConfig": {
