@@ -34,6 +34,11 @@ const PROCESS_CALLS: readonly CallRow[] = [
   ['POST', '/connections'],
   ['PATCH', '/connections/connection-1'],
   ['DELETE', '/connections/connection-1'],
+  ['GET', '/partners?type=role'],
+  ['POST', '/partners'],
+  ['GET', '/partners/partner-1'],
+  ['PATCH', '/partners/partner-1'],
+  ['DELETE', '/partners/partner-1'],
 ];
 
 const BOARD_CALLS: readonly CallRow[] = [

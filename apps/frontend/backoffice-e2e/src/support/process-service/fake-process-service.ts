@@ -9,6 +9,7 @@ import { isProcessCall } from '../panel-api-routes';
 import { ANALYSIS_HANDLERS } from './analysis-handlers';
 import { CONNECTION_HANDLERS } from './connection-handlers';
 import { DRAFT_HANDLERS } from './draft-handlers';
+import { PARTNER_HANDLERS } from './partner-handlers';
 import { PROCESS_HANDLERS } from './process-handlers';
 import type { ProcessHandlers } from './request';
 import { VERSION_HANDLERS } from './version-handlers';
@@ -33,6 +34,7 @@ const HANDLERS: ProcessHandlers = {
   ...VERSION_HANDLERS,
   ...ANALYSIS_HANDLERS,
   ...CONNECTION_HANDLERS,
+  ...PARTNER_HANDLERS,
 };
 
 let sharedContract: OpenApiContract | null = null;
