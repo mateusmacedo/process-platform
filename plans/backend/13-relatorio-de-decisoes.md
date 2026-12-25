@@ -2216,6 +2216,12 @@ Decididas na junção, pela meta de seguir adotando os caminhos recomendados sem
 - **E22, concluir a atividade espera o caminho da borda que não interrompe?** Opções: não; sim. Escolhida: não, a recomendada. Por quê: é o que o interpretador já fazia, e um caminho que volta ao fluxo principal nunca terminaria. Pode ser revista sem mudar documento gravado.
 - **Quem escreve a E15.** Opções: reabrir o agente do núcleo; levar ao agente do ciclo (#191), que mexe nos mesmos arquivos em seguida. Escolhida: a segunda, pela rule de encerrar o agente que entregou.
 
+#### ADR 0060, eventos de borda (25/12 19:43)
+
+- **Onde escrever a decisão.** Opções: adendo no ADR 0057; ADR novo. Escolhida: ADR novo, o 0060, como o desenho pede (seção 4.9 da parte 2). Por quê: o tempo, a interrupção e a semântica 5 são uma decisão própria, e o 0057 trata das definições.
+- **Quando escrever.** Opções: no fim, com a execução e o ciclo prontos; agora, e ajustar. Escolhida: agora, com o que está decidido e testado no núcleo. O ciclo (`timeCycle`) e o histórico longo entram no mesmo ADR com a #191, e o texto é conferido contra a execução antes do PR.
+- **O que muda nos outros ADRs.** O 0039 ganha o vencimento da borda entre os acontecimentos; o 0044, o adendo da atividade interrompida; o 0057, a exceção da semântica 5 sobre o que a pessoa registra (E15). Os 0029, 0041, 0043 e 0049 ficam com o agente da execução.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.

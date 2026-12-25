@@ -91,7 +91,7 @@ A leitura da versão publicada diz em `operations` a operação de cada bloco: o
 
 ## Eventos de borda
 
-O evento de borda é o nó `exception` preso a uma atividade em `parentId`; toda atividade o aceita. Ele captura as definições de `eventDefinitions` e `eventDefinitionRefs` (erro, escalação, sinal, mensagem ou tempo) e interrompe a atividade, a não ser que `interrupting` seja `false` (lib [`process-graph`](../../../packages/process-graph/README.md)). O formato antigo, com `exceptionTrigger` e `timeout`, continua lido.
+O evento de borda é o nó `exception` preso a uma atividade em `parentId`; toda atividade o aceita. Ele captura as definições de `eventDefinitions` e `eventDefinitionRefs` (erro, escalação, sinal, mensagem ou tempo) e interrompe a atividade, a não ser que `interrupting` seja `false` (lib [`process-graph`](../../../packages/process-graph/README.md)). O formato antigo, com `exceptionTrigger` e `timeout`, continua lido. A decisão está no [ADR 0060](../../../docs/adr/0060-eventos-de-borda.md).
 
 A validação e a publicação recusam:
 

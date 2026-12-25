@@ -40,3 +40,7 @@ Alternativas que ficaram de fora: SQS entre o workflow e um worker Go em Lambda,
 Cada versão de atividade é também uma operação da interface embutida `catalog.activities.v1` ([ADR 0057](./0057-eventos-mensagens-sinais-erros-e-escalacoes.md)): a entrada é a mensagem de entrada, a saída é a de saída, os `failureCodes` são os erros, e a conexão é o endereço do serviço. A `GET /activity-types` as devolve em `interfaces`.
 
 O bloco pode escolher uma operação declarada no processo. Ela é o contrato, e a atividade com a conexão é quem a chama. A publicação recusa o campo de mesmo nome com outro tipo e avisa sobre o campo e o erro do contrato que a atividade não tem. No envio de mensagem com operação declarada, a atividade não precisa ser da categoria `message`.
+
+## Adendo de 25/12/2026: atividade interrompida por uma borda
+
+A borda que interrompe pede o cancelamento da atividade em curso e segue sem esperar a resposta. A chamada pode já ter saído: a execução registra a atividade cancelada com o efeito possível, e a chave de efeito continua sendo o que evita repetir a chamada ([ADR 0060](./0060-eventos-de-borda.md)).

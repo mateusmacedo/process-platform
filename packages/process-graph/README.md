@@ -101,7 +101,7 @@ A Interface do BPMN 2.0 é um conjunto de operações de um serviço, e a Operat
 
 ## Eventos de borda (semântica 5)
 
-O Boundary Event do BPMN 2.0 fica preso a uma atividade e captura o que acontece enquanto ela está em curso. A partir da semântica 5 (`Semantics.CURRENT`), a borda de tempo dispara sozinha e a borda que interrompe tira a atividade inteira; a versão publicada antes guarda a semântica dela.
+O Boundary Event do BPMN 2.0 fica preso a uma atividade e captura o que acontece enquanto ela está em curso. A partir da semântica 5 (`Semantics.CURRENT`), a borda de tempo dispara sozinha e a borda que interrompe tira a atividade inteira; a versão publicada antes guarda a semântica dela ([ADR 0060](../../docs/adr/0060-eventos-de-borda.md)).
 
 - **Catálogo de nós, versão 10**: toda atividade aceita borda (`acceptsExceptions` sai da categoria do tipo), e a borda aceita também a definição de tempo.
 - **Declaração**: `EventDefinition.TimerDefinition`, com `timeDate` ou `timeDuration`, literal em ISO 8601 (`IsoTime`) ou expressão que resulta em ISO 8601. `timeCycle` é lido e gravado, e a publicação ainda o recusa. O formato antigo (`exceptionTrigger: "timeout"` com quantidade e unidade) é convertido ao compilar.
