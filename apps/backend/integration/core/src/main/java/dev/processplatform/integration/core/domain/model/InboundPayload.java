@@ -2,6 +2,7 @@ package dev.processplatform.integration.core.domain.model;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +44,13 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields,
       "description");
   private static final Set<String> SIGNAL_FIELDS = Set.of(RUN_ID_FIELD,
       EVENT_NAME_FIELD);
+  /**
+   * WHY: a chave de um objeto da carga é sempre texto, mas o tipo dela não diz
+   * isso. A ordem é a do texto, a mesma da ordem natural de um texto, para o
+   * resumo de uma carga já recebida não mudar.
+   */
+  private static final Comparator<Object> BY_NAME = Comparator
+      .comparing(Object::toString);
 
   public InboundPayload {
     fields = Collections.unmodifiableMap(new TreeMap<>(fields));
@@ -221,19 +229,32 @@ public record InboundPayload(InboundKind kind, Map<String, String> fields,
    * diferentes nunca darem o mesmo resumo.
    */
   private static void describe(Object value, List<String> parts) {
-    if (value instanceof Map<?, ?> map) {
-      parts.add("map:" + map.size());
-      new TreeMap<>(map).forEach((name, member) -> {
-        parts.add(String.valueOf(name));
-        describe(member, parts);
-      });
-    } else if (value instanceof List<?> list) {
-      parts.add("list:" + list.size());
-      list.forEach(member -> describe(member, parts));
-    } else {
-      String type = value == null ? "null" : value.getClass().getSimpleName();
-      parts.add(type);
-      parts.add(String.valueOf(value));
+    switch (value) {
+      case null -> {
+        parts.add("null");
+        parts.add("null");
+      }
+      case Map<?, ?> map -> {
+        parts.add("map:" + map.size());
+        sortedByName(map).forEach((name, member) -> {
+          parts.add(String.valueOf(name));
+          describe(member, parts);
+        });
+      }
+      case List<?> list -> {
+        parts.add("list:" + list.size());
+        list.forEach(member -> describe(member, parts));
+      }
+      default -> {
+        parts.add(value.getClass().getSimpleName());
+        parts.add(String.valueOf(value));
+      }
     }
+  }
+
+  private static Map<Object, Object> sortedByName(Map<?, ?> map) {
+    Map<Object, Object> sorted = new TreeMap<>(BY_NAME);
+    sorted.putAll(map);
+    return sorted;
   }
 }

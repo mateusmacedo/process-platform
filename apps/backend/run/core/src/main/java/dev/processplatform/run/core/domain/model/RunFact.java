@@ -40,6 +40,10 @@ public sealed interface RunFact {
   sealed interface AboutMigration extends RunFact {
   }
 
+  /** O fato de um evento do processo: um erro, uma escalação ou um sinal. */
+  sealed interface AboutProcessEvent extends RunFact {
+  }
+
   /**
    * A etapa parou e espera uma pessoa resolver (ADR 0043): a tarefa vencida
    * com a política de abrir incidente ({@code task-expired}), a espera por
@@ -134,7 +138,7 @@ public sealed interface RunFact {
   record ErrorThrown(Occurrence occurrence, String step, String stepName,
       Optional<String> errorCode, String errorName, String origin)
       implements
-        RunFact {
+        AboutProcessEvent {
 
     @Override
     public String type() {
@@ -146,7 +150,7 @@ public sealed interface RunFact {
   record ErrorCaught(Occurrence occurrence, String step, String stepName,
       String exception, String exceptionName, Optional<String> errorCode)
       implements
-        RunFact {
+        AboutProcessEvent {
 
     @Override
     public String type() {
@@ -156,7 +160,7 @@ public sealed interface RunFact {
 
   /** O erro sem captura na filha, que a termina e sobe para quem a chamou. */
   record ErrorPropagated(Occurrence occurrence, Optional<String> errorCode,
-      String errorName) implements RunFact {
+      String errorName) implements AboutProcessEvent {
 
     @Override
     public String type() {
@@ -171,7 +175,7 @@ public sealed interface RunFact {
   record EscalationThrown(Occurrence occurrence, String step, String stepName,
       Optional<String> escalationCode, String escalationName, String origin)
       implements
-        RunFact {
+        AboutProcessEvent {
 
     @Override
     public String type() {
@@ -185,7 +189,7 @@ public sealed interface RunFact {
    */
   record EscalationCaught(Occurrence occurrence, String step, String stepName,
       String exception, String exceptionName, Optional<String> escalationCode,
-      boolean interrupting) implements RunFact {
+      boolean interrupting) implements AboutProcessEvent {
 
     @Override
     public String type() {
@@ -196,7 +200,7 @@ public sealed interface RunFact {
   /** A escalação que ninguém capturou; o caminho que a lançou segue. */
   record EscalationUnresolved(Occurrence occurrence, String step,
       String stepName, Optional<String> escalationCode, String escalationName,
-      String origin) implements RunFact {
+      String origin) implements AboutProcessEvent {
 
     @Override
     public String type() {
@@ -208,7 +212,7 @@ public sealed interface RunFact {
   record EscalationPropagated(Occurrence occurrence,
       Optional<String> escalationCode, String escalationName)
       implements
-        RunFact {
+        AboutProcessEvent {
 
     @Override
     public String type() {
@@ -221,7 +225,9 @@ public sealed interface RunFact {
    * outras execuções que o escutam, com os valores da carga.
    */
   record SignalThrown(Occurrence occurrence, String step, String stepName,
-      String signalName, Map<String, Object> values) implements RunFact {
+      String signalName, Map<String, Object> values)
+      implements
+        AboutProcessEvent {
 
     public SignalThrown {
       values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
@@ -239,7 +245,7 @@ public sealed interface RunFact {
    */
   record SignalCaught(Occurrence occurrence, String step, String stepName,
       String exception, String exceptionName, String signalName,
-      boolean interrupting) implements RunFact {
+      boolean interrupting) implements AboutProcessEvent {
 
     @Override
     public String type() {

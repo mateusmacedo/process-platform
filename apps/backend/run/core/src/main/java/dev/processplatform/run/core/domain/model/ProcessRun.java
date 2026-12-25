@@ -1027,14 +1027,15 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
 
   private RunFact errorFact(InterpreterEffect effect, Authorship by) {
     return switch (effect) {
-      case ErrorThrown thrown -> new RunFact.ErrorThrown(occurrence(by),
-          thrown.step(), thrown.stepName(), thrown.errorCode(),
-          thrown.errorName(), thrown.origin().value());
-      case ErrorCaught caught -> new RunFact.ErrorCaught(occurrence(by),
-          caught.step(), caught.stepName(), caught.exception(),
-          caught.exceptionName(), caught.errorCode());
-      case ErrorPropagated propagated -> new RunFact.ErrorPropagated(
-          occurrence(by), propagated.errorCode(), propagated.errorName());
+      case ErrorThrown(var step, var stepName, var errorCode, var errorName, var origin) ->
+        new RunFact.ErrorThrown(occurrence(by), step, stepName,
+            errorCode, errorName, origin.value());
+      case ErrorCaught(var step, var stepName, var exception, var exceptionName, var errorCode) ->
+        new RunFact.ErrorCaught(
+            occurrence(by), step, stepName, exception, exceptionName,
+            errorCode);
+      case ErrorPropagated(var errorCode, var errorName) ->
+        new RunFact.ErrorPropagated(occurrence(by), errorCode, errorName);
       default -> throw new IllegalArgumentException(
           "o efeito não é de erro: " + effect);
     };
@@ -1050,21 +1051,20 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
 
   private RunFact escalationFact(InterpreterEffect effect, Authorship by) {
     return switch (effect) {
-      case EscalationThrown thrown -> new RunFact.EscalationThrown(
-          occurrence(by), thrown.step(), thrown.stepName(),
-          thrown.escalationCode(), thrown.escalationName(),
-          thrown.origin().value());
-      case EscalationCaught caught -> new RunFact.EscalationCaught(
-          occurrence(by), caught.step(), caught.stepName(), caught.exception(),
-          caught.exceptionName(), caught.escalationCode(),
-          caught.interrupting());
-      case EscalationUnresolved unresolved -> new RunFact.EscalationUnresolved(
-          occurrence(by), unresolved.step(), unresolved.stepName(),
-          unresolved.escalationCode(), unresolved.escalationName(),
-          unresolved.origin().value());
-      case EscalationPropagated propagated -> new RunFact.EscalationPropagated(
-          occurrence(by), propagated.escalationCode(),
-          propagated.escalationName());
+      case EscalationThrown(var step, var stepName, var escalationCode, var escalationName, var origin) ->
+        new RunFact.EscalationThrown(
+            occurrence(by), step, stepName, escalationCode, escalationName,
+            origin.value());
+      case EscalationCaught(var step, var stepName, var exception, var exceptionName, var escalationCode, var interrupting) ->
+        new RunFact.EscalationCaught(occurrence(by), step, stepName, exception,
+            exceptionName, escalationCode, interrupting);
+      case EscalationUnresolved(var step, var stepName, var escalationCode, var escalationName, var origin) ->
+        new RunFact.EscalationUnresolved(
+            occurrence(by), step, stepName, escalationCode, escalationName,
+            origin.value());
+      case EscalationPropagated(var escalationCode, var escalationName) ->
+        new RunFact.EscalationPropagated(occurrence(by), escalationCode,
+            escalationName);
       default -> throw new IllegalArgumentException(
           "o efeito não é de escalação: " + effect);
     };
@@ -1364,12 +1364,12 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
 
   private RunFact signalFact(InterpreterEffect effect, Authorship by) {
     return switch (effect) {
-      case SignalThrown thrown -> new RunFact.SignalThrown(occurrence(by),
-          thrown.step(), thrown.stepName(), thrown.signalName(),
-          thrown.values());
-      case SignalCaught caught -> new RunFact.SignalCaught(occurrence(by),
-          caught.step(), caught.stepName(), caught.exception(),
-          caught.exceptionName(), caught.signalName(), caught.interrupting());
+      case SignalThrown(var step, var stepName, var signalName, var values) ->
+        new RunFact.SignalThrown(occurrence(by), step, stepName, signalName,
+            values);
+      case SignalCaught(var step, var stepName, var exception, var exceptionName, var signalName, var interrupting) ->
+        new RunFact.SignalCaught(occurrence(by), step, stepName, exception,
+            exceptionName, signalName, interrupting);
       default -> throw new IllegalStateException(
           "o efeito não é de sinal: " + effect);
     };

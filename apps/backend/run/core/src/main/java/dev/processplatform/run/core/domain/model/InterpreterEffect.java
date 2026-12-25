@@ -25,6 +25,9 @@ import java.util.Optional;
  */
 public sealed interface InterpreterEffect {
 
+  /** O valor gravado de quem veio da filha, no erro e na escalação. */
+  String CHILD_RUN = "child";
+
   /**
    * NOTE: {@code assignee} é o responsável já resolvido, e falta quando a
    * tarefa é de qualquer membro com a permissão; {@code dueAt} é o instante
@@ -216,7 +219,7 @@ public sealed interface InterpreterEffect {
     public ChildStarted {
       requireActivation(activation);
       requireStep(step, stepName);
-      Objects.requireNonNull(child, "child");
+      requireChild(child);
       Objects.requireNonNull(process, "process");
     }
   }
@@ -230,7 +233,7 @@ public sealed interface InterpreterEffect {
 
     public ChildClosed {
       requireActivation(activation);
-      Objects.requireNonNull(child, "child");
+      requireChild(child);
       Objects.requireNonNull(cause, "cause");
     }
   }
@@ -306,7 +309,7 @@ public sealed interface InterpreterEffect {
   enum ErrorOrigin {
     EVENT("event"),
     ACTIVITY("activity"),
-    CHILD("child");
+    CHILD(CHILD_RUN);
 
     private final String value;
 
@@ -330,7 +333,7 @@ public sealed interface InterpreterEffect {
       requireStep(step, stepName);
       errorCode = Texts.optional(errorCode);
       Texts.require(errorName, "o nome do erro");
-      Objects.requireNonNull(origin, "origin");
+      requireOrigin(origin);
     }
   }
 
@@ -364,7 +367,7 @@ public sealed interface InterpreterEffect {
   /** Quem lançou a escalação: o evento do processo ou a filha. */
   enum EscalationOrigin {
     EVENT("event"),
-    CHILD("child");
+    CHILD(CHILD_RUN);
 
     private final String value;
 
@@ -385,8 +388,8 @@ public sealed interface InterpreterEffect {
     public EscalationThrown {
       requireStep(step, stepName);
       escalationCode = Texts.optional(escalationCode);
-      Texts.require(escalationName, "o nome da escalação");
-      Objects.requireNonNull(origin, "origin");
+      requireEscalationName(escalationName);
+      requireOrigin(origin);
     }
   }
 
@@ -413,8 +416,8 @@ public sealed interface InterpreterEffect {
     public EscalationUnresolved {
       requireStep(step, stepName);
       escalationCode = Texts.optional(escalationCode);
-      Texts.require(escalationName, "o nome da escalação");
-      Objects.requireNonNull(origin, "origin");
+      requireEscalationName(escalationName);
+      requireOrigin(origin);
     }
   }
 
@@ -427,7 +430,7 @@ public sealed interface InterpreterEffect {
 
     public EscalationPropagated {
       escalationCode = Texts.optional(escalationCode);
-      Texts.require(escalationName, "o nome da escalação");
+      requireEscalationName(escalationName);
     }
   }
 
@@ -486,6 +489,18 @@ public sealed interface InterpreterEffect {
 
   private static void requireIncident(IncidentId incident) {
     Objects.requireNonNull(incident, "incident");
+  }
+
+  private static void requireChild(RunId child) {
+    Objects.requireNonNull(child, "child");
+  }
+
+  private static void requireOrigin(Object origin) {
+    Objects.requireNonNull(origin, "origin");
+  }
+
+  private static void requireEscalationName(String escalationName) {
+    Texts.require(escalationName, "o nome da escalação");
   }
 
   /** Toda etapa projetada tem o endereço no desenho e o nome na tela. */

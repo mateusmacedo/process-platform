@@ -15,6 +15,7 @@ import dev.processplatform.run.core.domain.model.SignalBroadcast;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import dev.processplatform.run.core.domain.port.out.SignalDelivery;
 import io.smallrye.mutiny.Uni;
+import io.smallrye.mutiny.groups.UniAwait;
 
 class BroadcastSignalTest {
 
@@ -105,8 +106,9 @@ class BroadcastSignalTest {
         (run, broadcast) -> Uni.createFrom()
             .failure(new IllegalStateException("motor fora")));
 
-    assertThrows(IllegalStateException.class,
-        () -> useCase.execute(command(Optional.empty())).await()
-            .indefinitely());
+    UniAwait<BroadcastSignal.Reach> broadcast = useCase
+        .execute(command(Optional.empty())).await();
+
+    assertThrows(IllegalStateException.class, broadcast::indefinitely);
   }
 }

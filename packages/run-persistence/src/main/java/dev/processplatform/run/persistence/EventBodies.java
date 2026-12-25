@@ -11,6 +11,7 @@ import dev.processplatform.run.core.domain.model.Outcome;
 import dev.processplatform.run.core.domain.model.RunFact;
 import dev.processplatform.run.core.domain.model.RunFact.AboutIncident;
 import dev.processplatform.run.core.domain.model.RunFact.AboutMigration;
+import dev.processplatform.run.core.domain.model.RunFact.AboutProcessEvent;
 import dev.processplatform.run.core.domain.model.RunFact.ActivityCompleted;
 import dev.processplatform.run.core.domain.model.RunFact.ActivityStarted;
 import dev.processplatform.run.core.domain.model.RunFact.ActivityWithdrawn;
@@ -94,6 +95,9 @@ final class EventBodies {
   private static final String ESCALATION_NAME = "escalationName";
   private static final String ORIGIN = "origin";
   private static final String SIGNAL_NAME = "signalName";
+  private static final String EXCEPTION = "exception";
+  private static final String EXCEPTION_NAME = "exceptionName";
+  private static final String INTERRUPTING = "interrupting";
 
   private EventBodies() {
   }
@@ -180,6 +184,13 @@ final class EventBodies {
       case ActivityWithdrawn withdrawn -> run(withdrawn)
           .put(ACTIVATION, withdrawn.activationId())
           .put(REASON, withdrawn.reason());
+      case AboutProcessEvent about -> processEvent(about);
+    };
+    return JsonText.write(body);
+  }
+
+  private static ObjectNode processEvent(AboutProcessEvent fact) {
+    return switch (fact) {
       case ErrorThrown thrown -> thrownError(thrown);
       case ErrorCaught caught -> caughtError(caught);
       case ErrorPropagated propagated -> errorIdentity(run(propagated),
@@ -193,7 +204,6 @@ final class EventBodies {
           run(propagated), propagated.escalationCode())
           .put(ESCALATION_NAME, propagated.escalationName());
     };
-    return JsonText.write(body);
   }
 
   private static ObjectNode thrownError(ErrorThrown thrown) {
@@ -205,8 +215,8 @@ final class EventBodies {
 
   private static ObjectNode caughtError(ErrorCaught caught) {
     ObjectNode body = run(caught).put(STEP, caught.step())
-        .put(STEP_NAME, caught.stepName()).put("exception", caught.exception())
-        .put("exceptionName", caught.exceptionName());
+        .put(STEP_NAME, caught.stepName()).put(EXCEPTION, caught.exception())
+        .put(EXCEPTION_NAME, caught.exceptionName());
     return errorIdentity(body, caught.errorCode());
   }
 
@@ -226,10 +236,10 @@ final class EventBodies {
 
   private static ObjectNode caughtSignal(SignalCaught caught) {
     return run(caught).put(STEP, caught.step())
-        .put(STEP_NAME, caught.stepName()).put("exception", caught.exception())
-        .put("exceptionName", caught.exceptionName())
+        .put(STEP_NAME, caught.stepName()).put(EXCEPTION, caught.exception())
+        .put(EXCEPTION_NAME, caught.exceptionName())
         .put(SIGNAL_NAME, caught.signalName())
-        .put("interrupting", caught.interrupting());
+        .put(INTERRUPTING, caught.interrupting());
   }
 
   private static ObjectNode thrownEscalation(EscalationThrown thrown) {
@@ -242,9 +252,9 @@ final class EventBodies {
 
   private static ObjectNode caughtEscalation(EscalationCaught caught) {
     ObjectNode body = run(caught).put(STEP, caught.step())
-        .put(STEP_NAME, caught.stepName()).put("exception", caught.exception())
-        .put("exceptionName", caught.exceptionName())
-        .put("interrupting", caught.interrupting());
+        .put(STEP_NAME, caught.stepName()).put(EXCEPTION, caught.exception())
+        .put(EXCEPTION_NAME, caught.exceptionName())
+        .put(INTERRUPTING, caught.interrupting());
     return escalationIdentity(body, caught.escalationCode());
   }
 
@@ -466,7 +476,7 @@ final class EventBodies {
     for (TaskForm.ExceptionOption exception : exceptions) {
       target.addObject().put("id", exception.id())
           .put("name", exception.name())
-          .put("interrupting", exception.interrupting());
+          .put(INTERRUPTING, exception.interrupting());
     }
   }
 
