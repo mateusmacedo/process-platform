@@ -58,8 +58,8 @@ export function blockAreas(nodes: readonly ProcessNode[]): BlockArea[] {
 /** WHY: a ligação de um ponto que o bloco não tem mais fica sem traço no canvas, e por isso não entra em folha nenhuma. */
 function edgeLines(host: Element): EdgeLine[] {
   const lines: EdgeLine[] = [];
-  for (const edge of host.querySelectorAll('.react-flow__edge')) {
-    const id = edge.getAttribute('data-id');
+  for (const edge of host.querySelectorAll<SVGElement>('.react-flow__edge')) {
+    const { id } = edge.dataset;
     const path = edge
       .querySelector('.react-flow__edge-path')
       ?.getAttribute('d');

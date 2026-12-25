@@ -1,4 +1,4 @@
-import type { ProcessNode } from '../process-graph';
+import type { ProcessEdge, ProcessNode } from '../process-graph';
 import type { LevelMeasure } from './measure-level';
 import { type PageBreak, pageBreaks } from './page-breaks';
 import type { PrintLevel } from './print-levels';
@@ -50,6 +50,15 @@ export function printPlan({ levels, format }: PrintPlanParams): PrintPlan {
   return { sheets: planned, format };
 }
 
+/** As ligações que passam pela folha. */
+export function sheetEdges({
+  source,
+  edgeIds,
+}: Pick<PlannedSheet, 'source' | 'edgeIds'>): ProcessEdge[] {
+  const passing = new Set(edgeIds);
+  return source.measure.edges.filter((edge) => passing.has(edge.id));
+}
+
 /**
  * Os blocos que a cópia da folha precisa ter: os que aparecem nela, as pontas das ligações que passam por ela e as
  * etapas donas das exceções.
@@ -62,13 +71,11 @@ export function sheetNodes({
   blockIds,
   edgeIds,
 }: PlannedSheet): ProcessNode[] {
-  const { nodes, edges } = source.measure;
+  const { nodes } = source.measure;
   const drawn = new Set(blockIds);
-  for (const edge of edges) {
-    if (edgeIds.includes(edge.id)) {
-      drawn.add(edge.source);
-      drawn.add(edge.target);
-    }
+  for (const edge of sheetEdges({ source, edgeIds })) {
+    drawn.add(edge.source);
+    drawn.add(edge.target);
   }
   for (const node of nodes) {
     if (drawn.has(node.id) && node.parentId !== undefined) {

@@ -12,7 +12,8 @@ export interface RunPrintProps extends StepStates {
 }
 
 /**
- * A entrada da impressão no diagrama da execução: sai o desenho da versão, com as marcas de por onde a execução passou.
+ * A entrada da impressão no diagrama da execução, entre os controles dele: sai o desenho da versão, com as marcas de por
+ * onde a execução passou.
  *
  * NOTE: os blocos arrastados na tela não mudam a impressão, porque a arrumação do diagrama vale só para a tela.
  */
@@ -24,7 +25,7 @@ export function RunPrint({
 }: Readonly<RunPrintProps>) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="d-flex justify-content-end mb-2">
+    <>
       <CButton
         color="secondary"
         variant="outline"
@@ -42,6 +43,6 @@ export function RunPrint({
           onClose={() => setOpen(false)}
         />
       ) : null}
-    </div>
+    </>
   );
 }

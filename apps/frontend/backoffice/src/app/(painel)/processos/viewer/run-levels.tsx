@@ -1,11 +1,17 @@
 import { CButton } from '@coreui/react';
 
 import { useSignalRegistration } from '@/shared/process/signal-registration';
+import { RunPrint } from '../print/run-print';
 import { SubprocessBreadcrumb } from '../subprocess-breadcrumb';
 import { RunCanvas } from './run-canvas';
 import { RunLegend } from './run-legend';
 import { RunStepPanel } from './run-step-panel';
 import { type RunLevelsInput, useRunLevels } from './use-run-levels';
+
+export interface RunLevelsProps extends RunLevelsInput {
+  /** Oferece a impressão, ao lado dos outros controles do diagrama. */
+  readonly printable: boolean;
+}
 
 /**
  * O desenho já lido: a legenda, a trilha dos subprocessos abertos, o nível atual com as marcas da execução e o painel
@@ -18,7 +24,8 @@ export function RunLevels({
   takenExits,
   progress,
   details,
-}: Readonly<RunLevelsInput>) {
+  printable,
+}: Readonly<RunLevelsProps>) {
   const onRegisterSignal = useSignalRegistration();
   const {
     crumbs,
@@ -67,6 +74,14 @@ export function RunLevels({
         >
           Voltar ao desenho
         </CButton>
+        {printable ? (
+          <RunPrint
+            document={document}
+            states={states}
+            takenExits={takenExits}
+            progress={progress}
+          />
+        ) : null}
         <span className="small text-body-secondary">
           Arrastar os blocos e as bordas das raias só arruma esta tela; o
           desenho publicado não muda.

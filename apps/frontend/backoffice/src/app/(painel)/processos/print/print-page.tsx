@@ -12,7 +12,7 @@ import {
   scaleOf,
   sheetSize,
 } from './print-paper';
-import { type PlannedSheet, sheetNodes } from './print-plan';
+import { type PlannedSheet, sheetEdges, sheetNodes } from './print-plan';
 import { placeSymbols } from './symbol-places';
 
 /** Tamanho do texto da folha no papel, em pixels; o cabeçalho e os símbolos se medem por ele. */
@@ -21,7 +21,7 @@ const TEXT_SIZE = 12;
 /** Largura visível de raia em que o nome dela ainda se lê. */
 const MIN_TITLE_WIDTH = 96;
 
-const LATERAL_SIDES: readonly SheetSide[] = ['left', 'right'];
+const LATERAL_SIDES: ReadonlySet<SheetSide> = new Set(['left', 'right']);
 
 interface SheetLanesProps {
   readonly lanes: readonly LaneArea[];
@@ -126,7 +126,7 @@ export function PrintPage({
   const scale = scaleOf(format);
   const drawn = scale * zoom;
   const nodes = sheetNodes(sheet);
-  const edges = measure.edges.filter((edge) => sheet.edgeIds.includes(edge.id));
+  const edges = sheetEdges(sheet);
   const symbols = placeSymbols({ breaks: sheet.breaks, area, scale });
   const place = [area.left, area.top, area.right, area.bottom, drawn];
   return (
@@ -186,7 +186,7 @@ export function PrintPage({
               description={
                 level.displays.get(symbol.edgeId)?.description ?? 'conexão'
               }
-              stacked={LATERAL_SIDES.includes(symbol.side)}
+              stacked={LATERAL_SIDES.has(symbol.side)}
             />
           </span>
         ))}

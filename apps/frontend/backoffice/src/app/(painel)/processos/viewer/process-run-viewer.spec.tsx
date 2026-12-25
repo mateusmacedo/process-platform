@@ -477,7 +477,10 @@ describe('ProcessRunViewer', () => {
   it('imprime o desenho com as marcas de por onde a execução passou', async () => {
     render(viewer({ states: { review: 'active' }, printable: true }));
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Imprimir' }));
+    const print = await screen.findByRole('button', { name: 'Imprimir' });
+    const organize = screen.getByRole('button', { name: 'Organizar' });
+    expect(print.parentElement).toBe(organize.parentElement);
+    fireEvent.click(print);
 
     const dialog = screen.getByRole('dialog', { name: 'Imprimir o diagrama' });
     expect(await within(dialog).findByText(/^A impressão tem/)).toBeTruthy();
