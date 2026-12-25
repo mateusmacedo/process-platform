@@ -43,6 +43,7 @@ final class MessageDeclarationWriter {
     written.put("id", message.id());
     written.put("name", message.name());
     DocumentWriter.putOrRemove(written, "itemRef", message.itemRef());
+    DocumentWriter.putOrRemove(written, "retention", message.retention());
     DeclarationWriter.baseElement(written, message);
     return written;
   }
