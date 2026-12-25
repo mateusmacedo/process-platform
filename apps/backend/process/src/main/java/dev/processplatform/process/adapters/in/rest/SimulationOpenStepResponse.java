@@ -59,17 +59,21 @@ public record SimulationOpenStepResponse(String token, String step,
   }
 
   /**
-   * O relógio armado de uma borda, com a expressão já calculada: a data ou a
-   * duração, em ISO 8601.
+   * O relógio armado de uma borda, com a expressão já calculada: a data, a
+   * duração ou a repetição, em ISO 8601. Na repetição, {@code occurrence} é o
+   * número da ocorrência que ele espera.
    */
   public record BoundaryTimer(String id, String name, boolean interrupting,
       @Schema(nullable = true) String timeDate,
-      @Schema(nullable = true) String timeDuration) {
+      @Schema(nullable = true) String timeDuration,
+      @Schema(nullable = true) String timeCycle,
+      @Schema(nullable = true) Integer occurrence) {
 
     static BoundaryTimer of(RunOpenStep.BoundaryTimer armed) {
       return new BoundaryTimer(armed.exception(), armed.name(),
           armed.interrupting(), armed.timer().timeDate(),
-          armed.timer().timeDuration());
+          armed.timer().timeDuration(), armed.timer().timeCycle(),
+          armed.timer().occurrence());
     }
   }
 

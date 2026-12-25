@@ -354,6 +354,39 @@ class SimulationResponseTest {
     assertEquals("token-2",
         trail.get(3).get("cancelledActivities").get(0).asText());
     assertEquals(3, trail.get(3).get("cancelledItems").asInt());
+    assertTrue(trail.get(3).get("occurrence").isNull());
+  }
+
+  @Test
+  void writesTheNumberOfTheOccurrenceOfACycle() {
+    List<RunEffect> effects = List.of(
+        new RunEffect.BoundaryTriggered("a", "token-1", "Cobrar", "b",
+            "Aviso", EventDefinition.Type.TIMER, false, List.of(), 0, 1),
+        new RunEffect.BoundaryTimerArmed("a", "token-1", "b", "Aviso",
+            new RunTimer(null, null, "R3/PT1H", 2, null)));
+
+    JsonNode trail = json.valueToTree(effects.stream()
+        .map(SimulationEffectResponse::of)
+        .toArray(SimulationEffectResponse[]::new));
+
+    assertEquals(1, trail.get(0).get("occurrence").asInt());
+    assertEquals(2, trail.get(1).get("occurrence").asInt());
+    assertEquals("R3/PT1H", trail.get(1).get("timeCycle").asText());
+    assertTrue(trail.get(1).get("timeDuration").isNull());
+  }
+
+  @Test
+  void saysWhenAPersonRaisedTheBoundary() {
+    JsonNode raised = json.valueToTree(SimulationEffectResponse
+        .of(new RunEffect.ExceptionRaised("a", "Pedido", "x", "Erro", true,
+            "fora do ar", RunEffect.ResolvedBy.PERSON)));
+    JsonNode expired = json.valueToTree(SimulationEffectResponse
+        .of(new RunEffect.ExceptionRaised("a", "Pedido", "x", "Erro", true,
+            null)));
+
+    assertEquals("person", raised.get("origin").asText());
+    assertEquals("fora do ar", raised.get("note").asText());
+    assertTrue(expired.get("origin").isNull());
   }
 
   @Test
@@ -362,16 +395,23 @@ class SimulationResponseTest {
         List.of(), RunToken.State.PENDING, RunStep.Waiting.PERSON,
         RunStep.Resolution.COMPLETE, List.of(), false, List.of(), List.of(),
         Map.of(), null, null, RunOpenStep.Times.NONE, null, null,
-        List.of(new RunOpenStep.BoundaryTimer("b", "Prazo", false,
-            new RunTimer(null, "PT1H"))));
+        List.of(
+            new RunOpenStep.BoundaryTimer("b", "Prazo", false,
+                new RunTimer(null, "PT1H")),
+            new RunOpenStep.BoundaryTimer("c", "Aviso", false,
+                RunTimer.every("R/P1D"))));
 
-    JsonNode clock = json.valueToTree(SimulationOpenStepResponse.of(open))
-        .get("boundaryTimers").get(0);
+    JsonNode clocks = json.valueToTree(SimulationOpenStepResponse.of(open))
+        .get("boundaryTimers");
+    JsonNode clock = clocks.get(0);
 
     assertEquals("b", clock.get("id").asText());
     assertEquals("Prazo", clock.get("name").asText());
     assertFalse(clock.get("interrupting").asBoolean());
     assertEquals("PT1H", clock.get("timeDuration").asText());
     assertTrue(clock.get("timeDate").isNull());
+    assertTrue(clock.get("occurrence").isNull());
+    assertEquals("R/P1D", clocks.get(1).get("timeCycle").asText());
+    assertEquals(1, clocks.get(1).get("occurrence").asInt());
   }
 }
