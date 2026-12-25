@@ -14,6 +14,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import software.amazon.awssdk.services.dynamodb.DynamoDbAsyncClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
+import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 
@@ -64,6 +65,21 @@ public class DynamoMessageDestinations implements MessageDestinations {
         .onFailure(ConditionalCheckFailedException.class)
         .recoverWithUni(() -> of(workspace, messageId)
             .map(settled -> settled.orElse(chosen)));
+  }
+
+  @Override
+  public Uni<Void> release(WorkspaceId workspace, String messageId,
+      MessageTarget refused) {
+    DeleteItemRequest request = DeleteItemRequest.builder().tableName(table)
+        .key(keyOf(workspace, messageId))
+        .conditionExpression("runId = :run AND activationId = :activation")
+        .expressionAttributeValues(
+            Map.of(":run", RunTable.text(refused.run().value()),
+                ":activation", RunTable.text(refused.activation().value())))
+        .build();
+    return Uni.createFrom().completionStage(() -> dynamo.deleteItem(request))
+        .replaceWithVoid().onFailure(ConditionalCheckFailedException.class)
+        .recoverWithNull();
   }
 
   private Map<String, AttributeValue> itemOf(WorkspaceId workspace,

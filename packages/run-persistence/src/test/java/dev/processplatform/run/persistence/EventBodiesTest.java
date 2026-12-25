@@ -505,6 +505,10 @@ class EventBodiesTest {
         + "'messageName':'pagamento','values':{'valor':10}}",
         new RunFact.MessageSent(BY_SYSTEM, "x", "Avisar", "pagamento",
             Map.of("valor", 10)));
+    assertBody("{'runId':'r-1','step':'x','stepName':'Avisar',"
+        + "'messageName':'pagamento','retention':'PT24H','values':{}}",
+        new RunFact.MessageSent(BY_SYSTEM, "x", "Avisar", "pagamento",
+            Map.of(), Optional.of("PT24H")));
     assertBody("{'runId':'r-1','activationId':'token-2',"
         + "'messageName':'pagamento','messageId':'k-message',"
         + "'values':{'valor':10}}",

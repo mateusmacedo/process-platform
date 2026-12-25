@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
 import dev.processplatform.process.graph.domain.model.RunStepData;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
@@ -29,7 +31,8 @@ final class MigrationVerdicts {
   record ResumeEntryEntry(String step, String activationId, int nextToken,
       List<String> takenExits, Map<String, RunParts.StepDataEntry> data,
       Map<String, Integer> passes, String assigneeKind, String assigneeId,
-      String dueAt, String eventName) {
+      String dueAt, String eventName,
+      @JsonInclude(JsonInclude.Include.NON_EMPTY) List<CorrelationEntries.KeyValueEntry> keys) {
   }
 
   record VerdictEntry(String kind, ResumeEntryEntry resume,
@@ -85,7 +88,7 @@ final class MigrationVerdicts {
         assignee == null ? null : assignee.kind().name(),
         assignee == null ? null : assignee.id(),
         entry.dueAt() == null ? null : entry.dueAt().toString(),
-        entry.eventName());
+        entry.eventName(), CorrelationEntries.entriesOf(entry.keys()));
   }
 
   private static ResumeEntry resumeOf(ResumeEntryEntry entry) {
@@ -107,6 +110,7 @@ final class MigrationVerdicts {
         entry.nextToken(), entry.takenExits(), data, entry.passes(),
         assignee.orElse(null),
         entry.dueAt() == null ? null : Instant.parse(entry.dueAt()),
-        entry.eventName(), uncheckedFields);
+        entry.eventName(), uncheckedFields,
+        CorrelationEntries.keyValuesOf(entry.keys()));
   }
 }

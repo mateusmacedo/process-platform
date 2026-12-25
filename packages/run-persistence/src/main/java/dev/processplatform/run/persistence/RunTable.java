@@ -36,7 +36,9 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
  * {@code MIGRATIONS#OPEN}, o {@code gsi4} lista os registros de migração não
  * terminados de todos os workspaces, para o reconciliador; essa partição é
  * única, sem o prefixo do workspace, porque a varredura é global (decisão
- * registrada no relatório da entrega 11).
+ * registrada no relatório da entrega 11). Pelo mesmo motivo, a partição
+ * {@code MESSAGES#RETAINED} dele lista, pelo vencimento, as mensagens guardadas
+ * sem quem as espere ({@link DynamoRetainedMessages}, ADR 0057).
  */
 final class RunTable {
 
@@ -78,6 +80,11 @@ final class RunTable {
   static String messageSubscribers(WorkspaceId workspace,
       String messageName) {
     return "WS#" + workspace.value() + "#SUB#message#" + messageName;
+  }
+
+  /** A partição das mensagens desse nome guardadas sem quem as espere. */
+  static String retained(WorkspaceId workspace, String messageName) {
+    return "WS#" + workspace.value() + "#RETAINED#" + messageName;
   }
 
   /** A partição da espera escolhida para a mensagem. */

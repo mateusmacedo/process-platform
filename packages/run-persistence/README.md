@@ -25,7 +25,7 @@ Os adaptadores são beans de CDI (`META-INF/beans.xml`), e a raiz de composiçã
 - Na mesma `TransactWriteItems` vão o recibo da chave do contexto, por autor, chave e execução, e um evento de outbox por fato, com `eventId` determinístico (UUID por nome do serviço, workspace, execução, revisão gravada e posição do fato) e a condição de não existir.
 - O item da outbox, os atributos do recibo e as ações da transação com condição vêm da lib [`outbox`](../outbox/README.md), a mesma forma nas tabelas do `board`, do `run` e do `task`. A mensagem que espera publicação (o tipo com esquema em `packages/contracts`) leva as chaves do índice `gsi3`, que o publicador tira ao marcar o envio; os fatos internos ficam só na outbox. Os comandos internos da API para o worker (a lista `InternalCommands` do `run-core`) também ficam pendentes, porque vão pelo barramento sem esquema (ADR 0040).
 - A condição do recibo que falha é a repetição: com o mesmo hash do pedido, a gravação devolve a execução como a primeira a gravou, sem efeito novo; com outro hash, `idempotency_key_reused`. Por isso, a mesma mensagem que leva a duas mudanças diferentes na mesma execução, com o mesmo autor, usa chaves diferentes.
-- As inscrições de sinal e as esperas de mensagem da execução vão na mesma transação, só a diferença desde a leitura (`SignalSubscriptionItems` e `MessageSubscriptionItems`).
+- As inscrições de sinal e as esperas de mensagem da execução vão na mesma transação, só a diferença desde a leitura (`SignalSubscriptionItems` e `MessageSubscriptionItems`). A espera leva o que exige das chaves de correlação, com o dono de cada valor, e é regravada quando ele muda; a forma gravada das chaves está em `CorrelationEntries`.
 - O corpo da outbox segue o esquema do tipo em `packages/contracts` (com o `runId`, o formulário achatado no `task.dispatched.v1`, com a `key` e a `visibleWhen` dos campos só quando o formulário tem regra de exibição, os subcampos do grupo em `fields`, o que o campo de arquivo aceita em `file`, e sem os opcionais vazios); os fatos que ficam na execução levam os próprios campos.
 - Depois dos eventos da outbox vem, por fato, o registro da linha do tempo, na partição da execução (`TIMELINE#<revisão>#<posição>`), com o mesmo `eventId`, o tipo, o autor, o instante, a correlação, a causa e o corpo; ele não expira. Com dois itens por fato, cabem cerca de 49 fatos numa gravação (a `TransactWriteItems` aceita 100 ações).
 
@@ -34,7 +34,8 @@ Os adaptadores são beans de CDI (`META-INF/beans.xml`), e a raiz de composiçã
 - `DynamoRuns.find` lê a execução com leitura forte; `list` lê uma página pelo `gsi1` (as execuções do workspace, com o ciclo de vida no começo da chave de ordenação) ou pelo `gsi2` (as do cartão), com o cursor opaco que só vale para a mesma lista (`RunListing`). A lista é eventual.
 - `DynamoRunTimeline` (a porta `RunTimeline`) lê a linha do tempo da partição da execução, do registro mais recente ao mais antigo, com leitura forte e cursor opaco.
 - `DynamoSignalSubscribers` e `DynamoMessageWaits` leem, até a última página, quem escuta um sinal e quem espera uma mensagem.
-- `DynamoMessageDestinations` guarda a espera escolhida para cada mensagem entregue pelo nome: só a primeira gravação vale, e o item vence pelo TTL em 30 dias.
+- `DynamoMessageDestinations` guarda a espera escolhida para cada mensagem entregue pelo nome: só a primeira gravação vale, a espera que recusa a mensagem libera a escolha, e o item vence pelo TTL em 30 dias.
+- `DynamoRetainedMessages` guarda a mensagem que ninguém esperou, um item por mensagem. A lista das vencidas sai do `gsi4`, na partição global `MESSAGES#RETAINED`, até 200 por leitura; quem apaga cada uma é quem a registra, e o TTL só age 7 dias depois do vencimento.
 
 ## Comandos
 
