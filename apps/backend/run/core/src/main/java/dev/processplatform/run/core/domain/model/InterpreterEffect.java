@@ -15,8 +15,8 @@ import java.util.Optional;
  * sinal, a decisão tomada, a etapa que saiu sem decisão, o marco alcançado,
  * o marco resolvido, o incidente aberto, resolvido ou retirado, a execução
  * filha iniciada e fechada, a atividade iniciada e concluída pelo worker, a
- * compensação aberta e concluída, os sinais escutados, lançados e capturados
- * e o fim.
+ * compensação aberta e concluída, os sinais escutados, lançados e capturados,
+ * as mensagens esperadas, enviadas e recebidas e o fim.
  *
  * <p>
  * NOTE: {@code step} é o endereço da etapa no desenho e {@code stepName} o
@@ -471,6 +471,86 @@ public sealed interface InterpreterEffect {
     }
   }
 
+  /** O que o passo fez com as mensagens do processo. */
+  sealed interface MessageEffect extends InterpreterEffect {
+  }
+
+  /**
+   * A etapa passou a esperar uma mensagem declarada, sem tarefa: a espera por
+   * evento, que pode ter mais de uma definição e prazo, ou a tarefa de
+   * recebimento.
+   */
+  record MessageWaitStarted(ActivationId activation, String step,
+      String stepName, List<String> messageNames, Optional<Instant> dueAt)
+      implements
+        MessageEffect {
+
+    public MessageWaitStarted {
+      requireActivation(activation);
+      requireStep(step, stepName);
+      messageNames = List.copyOf(messageNames);
+      if (messageNames.isEmpty()) {
+        throw new IllegalArgumentException(
+            "a espera de mensagem precisa de ao menos uma mensagem");
+      }
+      requireDueAt(dueAt);
+    }
+  }
+
+  /** Quem espera mensagens na execução depois do passo, todos. */
+  record MessageListeners(List<MessageListener> listeners)
+      implements
+        MessageEffect {
+
+    public MessageListeners {
+      listeners = List.copyOf(listeners);
+    }
+  }
+
+  /** A etapa enviou a mensagem, para fora desta execução. */
+  record MessageSent(String step, String stepName, String messageName,
+      Map<String, Object> values) implements MessageEffect {
+
+    public MessageSent {
+      requireStep(step, stepName);
+      requireMessageName(messageName);
+      values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
+    }
+  }
+
+  /**
+   * A borda da etapa recebeu a mensagem; {@code interrupting} diz se a
+   * atividade saiu.
+   */
+  record MessageCaught(String step, String stepName, String exception,
+      String exceptionName, String messageName, boolean interrupting)
+      implements
+        MessageEffect {
+
+    public MessageCaught {
+      requireStep(step, stepName);
+      requireStep(exception, exceptionName);
+      requireMessageName(messageName);
+    }
+  }
+
+  /**
+   * A borda que interrompe cancelou, ao receber a mensagem, a atividade que o
+   * worker executava: o efeito dela fora da plataforma pode ter ocorrido.
+   */
+  record ActivityCancelled(ActivationId activation, String step,
+      String stepName, String activityTitle, String messageName)
+      implements
+        MessageEffect {
+
+    public ActivityCancelled {
+      requireActivation(activation);
+      requireStep(step, stepName);
+      Texts.require(activityTitle, "o título da atividade");
+      requireMessageName(messageName);
+    }
+  }
+
   /** Não sobrou ficha: a execução chegou ao fim com o desfecho. */
   record Finished(Outcome outcome) implements InterpreterEffect {
 
@@ -501,6 +581,10 @@ public sealed interface InterpreterEffect {
 
   private static void requireEscalationName(String escalationName) {
     Texts.require(escalationName, "o nome da escalação");
+  }
+
+  private static void requireMessageName(String messageName) {
+    Texts.require(messageName, "o nome da mensagem");
   }
 
   /** Toda etapa projetada tem o endereço no desenho e o nome na tela. */

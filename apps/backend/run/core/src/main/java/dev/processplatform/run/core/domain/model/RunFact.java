@@ -16,8 +16,9 @@ import java.util.Optional;
  * {@code packages/contracts} ({@code task.dispatched.v1},
  * {@code card.milestone-requested.v1}, {@code run.paused.v1},
  * {@code run.resumed.v1}, {@code run.closed.v1},
- * {@code run.decision-rejected.v1} e {@code task.withdrawn.v1}) e os cinco
- * comandos internos que vão ao
+ * {@code run.decision-rejected.v1}, {@code task.withdrawn.v1},
+ * {@code run.signal-thrown.v1}, {@code run.message-sent.v1} e
+ * {@code run.message-requested.v1}) e os cinco comandos internos que vão ao
  * worker pela fila de entrada ({@code run.cancel-requested.v1},
  * {@code run.pause-requested.v1}, {@code run.resume-requested.v1}, ADR
  * 0040, e {@code run.signal-requested.v1} e
@@ -40,8 +41,15 @@ public sealed interface RunFact {
   sealed interface AboutMigration extends RunFact {
   }
 
-  /** O fato de um evento do processo: um erro, uma escalação ou um sinal. */
+  /**
+   * O fato de um evento do processo: um erro, uma escalação, um sinal ou uma
+   * mensagem.
+   */
   sealed interface AboutProcessEvent extends RunFact {
+  }
+
+  /** O fato de uma mensagem do processo, do envio ao recebimento. */
+  sealed interface AboutMessage extends AboutProcessEvent {
   }
 
   /**
@@ -254,6 +262,122 @@ public sealed interface RunFact {
   }
 
   /**
+   * A etapa enviou a mensagem. Vai ao barramento, para o worker entregá-la à
+   * espera de outra execução e o serviço de integrações levá-la aos webhooks,
+   * com os valores da carga.
+   */
+  record MessageSent(Occurrence occurrence, String step, String stepName,
+      String messageName, Map<String, Object> values)
+      implements
+        AboutMessage {
+
+    public MessageSent {
+      values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
+    }
+
+    @Override
+    public String type() {
+      return "run.message-sent.v1";
+    }
+  }
+
+  /**
+   * A borda da etapa recebeu a mensagem; {@code interrupting} diz se a
+   * atividade saiu.
+   */
+  record MessageCaught(Occurrence occurrence, String step, String stepName,
+      String exception, String exceptionName, String messageName,
+      boolean interrupting) implements AboutMessage {
+
+    @Override
+    public String type() {
+      return "run.message-caught.v1";
+    }
+  }
+
+  /**
+   * A etapa passou a esperar a mensagem, sem tarefa: com o nome de cada uma
+   * que serve e o instante em que vence, quando tem prazo.
+   */
+  record MessageWaitStarted(Occurrence occurrence, String activationId,
+      String step, String stepName, List<String> messageNames,
+      Optional<Instant> dueAt) implements AboutMessage {
+
+    public MessageWaitStarted {
+      messageNames = List.copyOf(messageNames);
+    }
+
+    @Override
+    public String type() {
+      return "run.message-wait-started.v1";
+    }
+  }
+
+  /**
+   * A espera de mensagem saiu sem a mensagem nem o vencimento: interrompida
+   * ({@code interrupted}) ou com o caminho terminado ({@code path_ended}).
+   */
+  record MessageWaitWithdrawn(Occurrence occurrence, String activationId,
+      String reason) implements AboutMessage {
+
+    @Override
+    public String type() {
+      return "run.message-wait-withdrawn.v1";
+    }
+  }
+
+  /**
+   * A pessoa registrou uma mensagem para a espera de uma ativação
+   * ({@code messageId} é a {@code Idempotency-Key} do pedido); é também o
+   * comando que a leva ao worker, com os valores da carga.
+   */
+  record MessageRequested(Occurrence occurrence, String activationId,
+      String messageName, String messageId, Map<String, Object> values)
+      implements
+        AboutMessage {
+
+    public MessageRequested {
+      values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
+    }
+
+    @Override
+    public String type() {
+      return "run.message-requested.v1";
+    }
+  }
+
+  /**
+   * O motor recusou a mensagem: a execução já tinha sido encerrada
+   * ({@code run_closed}) ou a ativação já não a esperava
+   * ({@code activation_not_waiting}).
+   */
+  record MessageRejected(Occurrence occurrence, String activationId,
+      String messageName, String messageId, String reason)
+      implements
+        AboutMessage {
+
+    @Override
+    public String type() {
+      return "run.message-rejected.v1";
+    }
+  }
+
+  /**
+   * A mensagem que a borda recebeu cancelou a atividade em curso: o efeito
+   * dela fora da plataforma pode ter ocorrido.
+   */
+  record ActivityCancelled(Occurrence occurrence, String activationId,
+      String step, String stepName, String activityTitle, String messageName)
+      implements
+        AboutMessage {
+
+    @Override
+    public String type() {
+      return "run.activity-cancelled.v1";
+    }
+  }
+
+  /**
    * A etapa de subprocesso iniciou a execução filha da versão chamada
    * (ADR 0043).
    */
@@ -331,8 +455,9 @@ public sealed interface RunFact {
   /**
    * A etapa que esperava a atividade saiu por outro caminho, sem o fim dela:
    * interrompida ({@code interrupted}) ou com o caminho terminado
-   * ({@code path_ended}); a atividade não é cancelada, e o fim dela não muda
-   * a execução. Fica na linha do tempo da execução.
+   * ({@code path_ended}); o fim dela não muda a execução. Só a borda de
+   * mensagem cancela a atividade ({@link ActivityCancelled}). Fica na linha do
+   * tempo da execução.
    */
   record ActivityWithdrawn(Occurrence occurrence, String activationId,
       String reason) implements RunFact {

@@ -40,14 +40,17 @@ import io.smallrye.mutiny.Uni;
 public interface Runs {
 
   /**
-   * Os fatos da mudança ou, sem eles, a escuta de sinais que mudou.
+   * Os fatos da mudança ou, sem eles, a escuta de sinais ou a espera de
+   * mensagens que mudou.
    *
    * <p>
-   * WHY: escutar um sinal não é um fato da execução, mas a inscrição precisa
-   * estar gravada quando ele for lançado.
+   * WHY: escutar um sinal ou esperar uma mensagem numa borda não é um fato da
+   * execução, mas a inscrição precisa estar gravada quando eles chegarem.
    */
   static boolean hasSomethingToSave(Change<ProcessRun> change) {
-    return !change.isEmpty() || change.state().listening().changed();
+    ProcessRun run = change.state();
+    return !change.isEmpty() || run.listening().changed()
+        || run.messages().changed();
   }
 
   Uni<ProcessRun> find(WorkspaceId workspace, RunId id);

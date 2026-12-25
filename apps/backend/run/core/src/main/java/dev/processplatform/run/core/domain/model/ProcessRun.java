@@ -3,6 +3,7 @@ package dev.processplatform.run.core.domain.model;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -11,6 +12,7 @@ import dev.processplatform.run.core.domain.model.DecisionVerdict.Rejected;
 import dev.processplatform.run.core.domain.model.EngineState.Closed;
 import dev.processplatform.run.core.domain.model.EngineState.Paused;
 import dev.processplatform.run.core.domain.model.EngineState.Running;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.ActivityCancelled;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ActivityCompleted;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ActivityStarted;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ChildClosed;
@@ -29,6 +31,11 @@ import dev.processplatform.run.core.domain.model.InterpreterEffect.Finished;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.IncidentOpened;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.IncidentResolved;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.IncidentWithdrawn;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.MessageCaught;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.MessageEffect;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.MessageListeners;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.MessageSent;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.MessageWaitStarted;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MilestoneReached;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MilestoneSettled;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.SignalCaught;
@@ -41,6 +48,8 @@ import dev.processplatform.run.core.domain.model.InterpreterEffect.TimerStarted;
 import dev.processplatform.run.core.domain.model.Intervention.Kind;
 import dev.processplatform.run.core.domain.model.RunFact.CancellationRequested;
 import dev.processplatform.run.core.domain.model.RunFact.DecisionRejected;
+import dev.processplatform.run.core.domain.model.RunFact.MessageRejected;
+import dev.processplatform.run.core.domain.model.RunFact.MessageRequested;
 import dev.processplatform.run.core.domain.model.RunFact.MigrationAborted;
 import dev.processplatform.run.core.domain.model.RunFact.MigrationRequested;
 import dev.processplatform.run.core.domain.model.RunFact.MilestoneRequested;
@@ -95,7 +104,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Optional<Intervention> pending, Optional<Closing> closing,
     Revision revision, Optional<ParentRun> parent, CausalChain chain,
     Optional<RunId> migratedFrom, Optional<RunId> migratedTo,
-    SignalListening listening) {
+    SignalListening listening, MessageListening messages) {
 
   private static final String VERSION_MISSING = "A versão publicada do"
       + " processo não foi encontrada.";
@@ -109,6 +118,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   private static final String ANOTHER_MIGRATION = "another_migration_open";
   private static final String NOT_PAUSED = "A execução não está pausada.";
   private static final String NOT_WAITING = "A etapa não espera esse sinal.";
+  private static final String MESSAGE_NOT_AWAITED = "A etapa não espera essa"
+      + " mensagem.";
   private static final String PAUSED = "A execução está pausada.";
   private static final String NO_INCIDENT = "O incidente não foi encontrado.";
   private static final String NOT_OPEN = "O incidente já foi resolvido.";
@@ -161,6 +172,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     Objects.requireNonNull(migratedFrom, "migratedFrom");
     Objects.requireNonNull(migratedTo, "migratedTo");
     Objects.requireNonNull(listening, "listening");
+    Objects.requireNonNull(messages, "messages");
     if (closing.isPresent() != (lifecycle == Lifecycle.CLOSED)) {
       throw new IllegalArgumentException(
           "só a execução encerrada tem encerramento: " + id.value());
@@ -169,6 +181,23 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       throw new IllegalArgumentException(
           "o pedido pendente não cabe no ciclo de vida: " + id.value());
     }
+  }
+
+  /** A execução sem espera de mensagem, na forma de antes das mensagens. */
+  public ProcessRun(RunId id, WorkspaceId workspace, CardId card,
+      BoardId board, ProcessRef process, Optional<String> processName,
+      BindingRef binding, List<String> milestones, Trigger trigger,
+      Optional<PersonId> cardAssignee, Actor startedBy, Instant startedAt,
+      Lifecycle lifecycle, List<Activation> activations,
+      List<Incident> incidents, Optional<StepStates> steps,
+      Optional<Intervention> pending, Optional<Closing> closing,
+      Revision revision, Optional<ParentRun> parent, CausalChain chain,
+      Optional<RunId> migratedFrom, Optional<RunId> migratedTo,
+      SignalListening listening) {
+    this(id, workspace, card, board, process, processName, binding,
+        milestones, trigger, cardAssignee, startedBy, startedAt, lifecycle,
+        activations, incidents, steps, pending, closing, revision, parent,
+        chain, migratedFrom, migratedTo, listening, MessageListening.none());
   }
 
   /** A execução sem escuta de sinal, na forma de antes dos sinais. */
@@ -342,6 +371,7 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case SignalListeners listeners -> listen(listeners);
       case SignalThrown thrown -> recordSignal(thrown, by);
       case SignalCaught caught -> recordSignal(caught, by);
+      case MessageEffect about -> exchangeMessage(about, by);
       case Finished(Outcome outcome) -> close(Closing.Cause.COMPLETED,
           Optional.of(outcome), Optional.empty(), by);
     };
@@ -470,6 +500,49 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       SignalVerdict.Rejected rejected, Authorship by) {
     return Change.of(this, new SignalRejected(occurrence(by),
         signal.activation().value(), signal.eventName(), signal.id().value(),
+        rejected.reason().value()));
+  }
+
+  /**
+   * Registra a mensagem que uma pessoa manda à espera de uma ativação, que
+   * segue ao worker com os valores; a pausada também a aceita, como o sinal.
+   * Recusa com {@code run_closed} a execução encerrada ou em cancelamento e
+   * com {@code activation_not_waiting} a ativação que não existe ou que não
+   * espera aquela mensagem, nem por uma borda.
+   */
+  public Change<ProcessRun> requestMessage(ActivationId activationId,
+      String messageName, Map<String, Object> values, Authorship by) {
+    Texts.require(messageName, "o nome da mensagem");
+    requireNotClosing();
+    requireNoMigration();
+    if (messages.find(activationId, messageName).isEmpty()) {
+      throw RunError.activationNotWaiting(MESSAGE_NOT_AWAITED);
+    }
+    MessageRequested requested = new MessageRequested(occurrence(by),
+        activationId.value(), messageName, by.cause().value(), values);
+    return Change.of(withMessages(
+        messages.requested(activationId, messageName, by.at())), requested);
+  }
+
+  /**
+   * O recibo da mensagem que esta execução registrou para a ativação, com o
+   * instante da última registrada para ela, como o do sinal.
+   */
+  public MessageReceipt messageReceipt(ActivationId activationId,
+      String messageName) {
+    Instant receivedAt = messages.find(activationId, messageName)
+        .flatMap(MessageListener::requestedAt)
+        .orElseThrow(() -> new IllegalStateException(
+            "a ativação não tem mensagem registrada: "
+                + activationId.value()));
+    return new MessageReceipt(activationId, messageName, receivedAt);
+  }
+
+  /** Registra que o motor recusou a mensagem, com o motivo. */
+  public Change<ProcessRun> rejectMessage(AddressedMessage message,
+      MessageVerdict.Rejected rejected, Authorship by) {
+    return Change.of(this, new MessageRejected(occurrence(by),
+        message.activationId(), message.messageName(), message.messageId(),
         rejected.reason().value()));
   }
 
@@ -788,6 +861,24 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     return Change.of(withActivations(adding(waiting)), fact);
   }
 
+  /**
+   * A etapa espera a mensagem, sem tarefa: a ativação guarda o vencimento, e o
+   * fato, o nome de cada mensagem que serve. Quem espera o quê, com as bordas,
+   * fica em {@link MessageListening}.
+   */
+  private Change<ProcessRun> awaitMessage(MessageWaitStarted started,
+      Authorship by) {
+    if (activation(started.activation()).isPresent()) {
+      return Change.none(this);
+    }
+    Activation waiting = Activation.ofMessage(started.activation(),
+        started.step(), started.stepName(), started.dueAt());
+    RunFact.MessageWaitStarted fact = new RunFact.MessageWaitStarted(
+        occurrence(by), started.activation().value(), started.step(),
+        started.stepName(), started.messageNames(), started.dueAt());
+    return Change.of(withActivations(adding(waiting)), fact);
+  }
+
   private Change<ProcessRun> takeDecision(DecisionTaken taken,
       Authorship by) {
     if (isClosed()) {
@@ -837,8 +928,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
   /**
    * Tira a etapa que saiu sem a decisão: a da pessoa avisa o {@code task},
    * que supera a tarefa ({@code task.withdrawn.v1}); o temporizador, a
-   * espera por sinal e a atividade do worker, que não têm tarefa, só ficam
-   * na linha do tempo.
+   * espera por sinal, a de mensagem e a atividade do worker, que não têm
+   * tarefa, só ficam na linha do tempo.
    */
   private Change<ProcessRun> withdrawStep(StepWithdrawn withdrawn,
       Authorship by) {
@@ -859,6 +950,8 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       case TIME -> new RunFact.TimerWithdrawn(occurrence(by), activationId,
           reason);
       case SIGNAL -> new RunFact.SignalWaitWithdrawn(occurrence(by),
+          activationId, reason);
+      case MESSAGE -> new RunFact.MessageWaitWithdrawn(occurrence(by),
           activationId, reason);
       case CHILD -> new RunFact.ChildWithdrawn(occurrence(by), activationId,
           waiting.childRun().map(RunId::value).orElseThrow(), reason);
@@ -1302,14 +1395,15 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt, next,
         activations, incidents, steps, request, closing, revision, parent,
-        chain, migratedFrom, migratedTo, listening);
+        chain, migratedFrom, migratedTo, listening, messages);
   }
 
   private ProcessRun withSteps(StepStates next) {
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, activations, incidents, Optional.of(next), pending, closing,
-        revision, parent, chain, migratedFrom, migratedTo, listening);
+        revision, parent, chain, migratedFrom, migratedTo, listening,
+        messages);
   }
 
   private ProcessRun closedAs(Closing closed, Optional<RunId> migratedInto) {
@@ -1318,14 +1412,14 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
         Lifecycle.CLOSED, List.of(), closedIncidents(),
         steps.map(StepStates::settled), Optional.empty(), Optional.of(closed),
         revision, parent, chain, migratedFrom, migratedInto,
-        listening.to(List.of()));
+        listening.to(List.of()), messages.to(List.of()));
   }
 
   private ProcessRun withActivations(List<Activation> next) {
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, next, incidents, steps, pending, closing, revision,
-        parent, chain, migratedFrom, migratedTo, listening);
+        parent, chain, migratedFrom, migratedTo, listening, messages);
   }
 
   private ProcessRun withIncidents(List<Activation> nextActivations,
@@ -1333,14 +1427,22 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, nextActivations, nextIncidents, steps, pending, closing,
-        revision, parent, chain, migratedFrom, migratedTo, listening);
+        revision, parent, chain, migratedFrom, migratedTo, listening,
+        messages);
   }
 
   private ProcessRun withListening(SignalListening next) {
     return new ProcessRun(id, workspace, card, board, process, processName,
         binding, milestones, trigger, cardAssignee, startedBy, startedAt,
         lifecycle, activations, incidents, steps, pending, closing, revision,
-        parent, chain, migratedFrom, migratedTo, next);
+        parent, chain, migratedFrom, migratedTo, next, messages);
+  }
+
+  private ProcessRun withMessages(MessageListening next) {
+    return new ProcessRun(id, workspace, card, board, process, processName,
+        binding, milestones, trigger, cardAssignee, startedBy, startedAt,
+        lifecycle, activations, incidents, steps, pending, closing, revision,
+        parent, chain, migratedFrom, migratedTo, listening, next);
   }
 
   /**
@@ -1352,6 +1454,31 @@ public record ProcessRun(RunId id, WorkspaceId workspace, CardId card,
       return Change.none(this);
     }
     return Change.none(withListening(listening.to(effect.listeners())));
+  }
+
+  /**
+   * O que o passo fez com as mensagens: a espera que abriu, quem espera agora,
+   * sem fato, como a escuta de sinais, e o que entra na linha do tempo.
+   */
+  private Change<ProcessRun> exchangeMessage(MessageEffect effect,
+      Authorship by) {
+    if (isClosed()) {
+      return Change.none(this);
+    }
+    return switch (effect) {
+      case MessageWaitStarted started -> awaitMessage(started, by);
+      case MessageListeners(var listeners) -> Change
+          .none(withMessages(messages.to(listeners)));
+      case MessageSent(var step, var stepName, var messageName, var values) ->
+        Change.of(this, new RunFact.MessageSent(occurrence(by), step,
+            stepName, messageName, values));
+      case MessageCaught(var step, var stepName, var exception, var exceptionName, var messageName, var interrupting) ->
+        Change.of(this, new RunFact.MessageCaught(occurrence(by), step,
+            stepName, exception, exceptionName, messageName, interrupting));
+      case ActivityCancelled(var activation, var step, var stepName, var activityTitle, var messageName) ->
+        Change.of(this, new RunFact.ActivityCancelled(occurrence(by),
+            activation.value(), step, stepName, activityTitle, messageName));
+    };
   }
 
   private Change<ProcessRun> recordSignal(InterpreterEffect effect,

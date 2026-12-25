@@ -12,6 +12,7 @@ import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.domain.model.CardId;
 import dev.processplatform.run.core.domain.model.Change;
 import dev.processplatform.run.core.domain.model.CommandContext;
+import dev.processplatform.run.core.domain.model.MessageListening;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunFact;
 import dev.processplatform.run.core.domain.model.RunId;
@@ -242,7 +243,8 @@ public class InMemoryRuns implements Runs {
         run.lifecycle(), run.activations(), run.incidents(), run.steps(),
         run.pending(), run.closing(), run.revision().next(), run.parent(),
         run.chain(), run.migratedFrom(), run.migratedTo(),
-        SignalListening.of(run.listening().current()));
+        SignalListening.of(run.listening().current()),
+        MessageListening.of(run.messages().current()));
   }
 
   private Map<RunId, ProcessRun> of(WorkspaceId workspace) {
