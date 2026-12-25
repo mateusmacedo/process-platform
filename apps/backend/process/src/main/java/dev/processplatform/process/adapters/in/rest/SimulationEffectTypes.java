@@ -36,6 +36,9 @@ final class SimulationEffectTypes {
   static final String MESSAGE_MISMATCHED = "message-mismatched";
   static final String MESSAGE_WAIT_OPENED = "message-wait-opened";
   static final String MESSAGE_WAIT_CLOSED = "message-wait-closed";
+  static final String CORRELATION_UPDATED = "correlation-updated";
+  static final String CORRELATION_MISMATCHED = "correlation-mismatched";
+  static final String CORRELATION_NOT_EVALUATED = "correlation-not-evaluated";
 
   private SimulationEffectTypes() {
   }

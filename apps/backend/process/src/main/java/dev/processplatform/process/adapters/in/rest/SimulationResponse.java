@@ -7,6 +7,7 @@ import java.util.Map;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 import dev.processplatform.process.core.domain.model.SimulationResult;
+import dev.processplatform.process.graph.domain.model.RunKeyValue;
 import dev.processplatform.process.graph.domain.model.RunProgress;
 import dev.processplatform.process.graph.domain.model.RunStep;
 import dev.processplatform.process.graph.domain.model.RunStepData;
@@ -16,7 +17,8 @@ import dev.processplatform.process.graph.domain.model.RunStepStates;
  * Onde a simulação parou: a trilha, as etapas abertas que pedem ação, o
  * estado de cada etapa e as saídas percorridas para o diagrama, os dados
  * produzidos, o andamento de cada Laço em curso ({@code progress}, pelo
- * endereço: as passagens contadas e o máximo), o desfecho e os problemas.
+ * endereço: as passagens contadas e o máximo), o desfecho, os problemas e o
+ * valor das chaves de correlação.
  *
  * <p>
  * NOTE: o que pode faltar sai como {@code null}, e não ausente. A resposta
@@ -28,7 +30,8 @@ public record SimulationResponse(String status, boolean finished,
     List<SimulationEffectResponse> trail,
     List<SimulationOpenStepResponse> open, Map<String, String> states,
     List<String> takenExits, Map<String, StepData> data,
-    Map<String, Progress> progress, List<Issue> issues) {
+    Map<String, Progress> progress, List<Issue> issues,
+    List<CorrelationValue> correlations) {
 
   /** O desfecho da execução ou de um caminho. */
   public record Outcome(String kind, String label) {
@@ -69,6 +72,22 @@ public record SimulationResponse(String status, boolean finished,
     }
   }
 
+  /**
+   * O valor de uma chave de correlação, pelo id de cada propriedade.
+   * {@code step} é o subprocesso da versão chamada dona da chave, ou nulo na
+   * própria execução; {@code failed}, os nomes das propriedades que não puderam
+   * ser calculadas.
+   */
+  public record CorrelationValue(String key,
+      @Schema(nullable = true) String step, Map<String, Object> values,
+      List<String> failed) {
+
+    static CorrelationValue of(RunKeyValue value) {
+      return new CorrelationValue(value.key(), value.owner().ref(),
+          SimulationValues.values(value.values()), value.failed());
+    }
+  }
+
   static SimulationResponse of(SimulationResult result) {
     return new SimulationResponse(SimulationValues.name(result.status()),
         result.finished(), Outcome.of(result.outcome()), result.applied(),
@@ -76,7 +95,8 @@ public record SimulationResponse(String status, boolean finished,
         result.open().stream().map(SimulationOpenStepResponse::of).toList(),
         statesOf(result.states()), result.takenExits(),
         dataOf(result.data()), progressOf(result.progress()),
-        result.issues().stream().map(Issue::of).toList());
+        result.issues().stream().map(Issue::of).toList(),
+        result.correlations().stream().map(CorrelationValue::of).toList());
   }
 
   private static Map<String, String> statesOf(

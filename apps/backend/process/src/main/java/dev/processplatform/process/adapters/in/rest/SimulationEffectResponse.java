@@ -64,7 +64,10 @@ import dev.processplatform.process.graph.domain.model.RunStep;
     SimulationEffectResponse.MessageCaught.class,
     SimulationEffectResponse.MessageMismatched.class,
     SimulationEffectResponse.MessageWaitOpened.class,
-    SimulationEffectResponse.MessageWaitClosed.class})
+    SimulationEffectResponse.MessageWaitClosed.class,
+    SimulationEffectResponse.CorrelationUpdated.class,
+    SimulationEffectResponse.CorrelationMismatched.class,
+    SimulationEffectResponse.CorrelationNotEvaluated.class})
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
     @JsonSubTypes.Type(value = SimulationEffectResponse.ProcessStarted.class,
@@ -132,7 +135,16 @@ import dev.processplatform.process.graph.domain.model.RunStep;
     @JsonSubTypes.Type(value = SimulationEffectResponse.MessageWaitOpened.class,
         name = SimulationEffectTypes.MESSAGE_WAIT_OPENED),
     @JsonSubTypes.Type(value = SimulationEffectResponse.MessageWaitClosed.class,
-        name = SimulationEffectTypes.MESSAGE_WAIT_CLOSED)})
+        name = SimulationEffectTypes.MESSAGE_WAIT_CLOSED),
+    @JsonSubTypes.Type(
+        value = SimulationEffectResponse.CorrelationUpdated.class,
+        name = SimulationEffectTypes.CORRELATION_UPDATED),
+    @JsonSubTypes.Type(
+        value = SimulationEffectResponse.CorrelationMismatched.class,
+        name = SimulationEffectTypes.CORRELATION_MISMATCHED),
+    @JsonSubTypes.Type(
+        value = SimulationEffectResponse.CorrelationNotEvaluated.class,
+        name = SimulationEffectTypes.CORRELATION_NOT_EVALUATED)})
 public sealed interface SimulationEffectResponse {
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
@@ -388,6 +400,35 @@ public sealed interface SimulationEffectResponse {
         SimulationEffectResponse {
   }
 
+  /**
+   * A mensagem preencheu a chave de correlação; {@code origin} diz se ela foi
+   * enviada ({@code sent}) ou recebida ({@code received}) na etapa.
+   */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.CORRELATION_UPDATED))
+  record CorrelationUpdated(String step, String name, String messageName,
+      String key, String keyName, String origin)
+      implements
+        SimulationEffectResponse {
+  }
+
+  /** Os nomes das chaves em que a mensagem enviada leva outro valor. */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.CORRELATION_MISMATCHED))
+  record CorrelationMismatched(String step, String name, String messageName,
+      List<String> keys) implements SimulationEffectResponse {
+  }
+
+  /** Os nomes das propriedades de correlação que ficaram sem valor. */
+  @Schema(requiredProperties = "type",
+      properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
+          constValue = SimulationEffectTypes.CORRELATION_NOT_EVALUATED))
+  record CorrelationNotEvaluated(String step, String name, String messageName,
+      List<String> properties) implements SimulationEffectResponse {
+  }
+
   /** Uma saída seguida, com a condição que a escolheu, quando houve. */
   record ExitTaken(String id, String name,
       @Schema(nullable = true) String condition) {
@@ -475,6 +516,24 @@ public sealed interface SimulationEffectResponse {
       case RunEffect.SubscriptionClosed(String step, String token, String signalName) ->
         new SubscriptionClosed(step, token, signalName);
       case RunEffect.MessageEffect message -> ofMessage(message);
+      case RunEffect.CorrelationEffect correlation ->
+        ofCorrelation(correlation);
+    };
+  }
+
+  private static SimulationEffectResponse ofCorrelation(
+      RunEffect.CorrelationEffect effect) {
+    return switch (effect) {
+      case RunEffect.CorrelationUpdated updated -> new CorrelationUpdated(
+          updated.step(), updated.name(), updated.messageName(),
+          updated.key(), updated.keyName(),
+          SimulationValues.name(updated.origin()));
+      case RunEffect.CorrelationMismatched mismatched ->
+        new CorrelationMismatched(mismatched.step(), mismatched.name(),
+            mismatched.messageName(), mismatched.keys());
+      case RunEffect.CorrelationNotEvaluated missing ->
+        new CorrelationNotEvaluated(missing.step(), missing.name(),
+            missing.messageName(), missing.properties());
     };
   }
 
