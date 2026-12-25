@@ -31,6 +31,8 @@ import dev.processplatform.integration.core.domain.port.out.WebhookSecrets;
 import dev.processplatform.integration.core.domain.port.out.WebhookSubscriptions;
 import dev.processplatform.integration.persistence.TableName;
 import dev.processplatform.integration.persistence.WebhookSecretPrefix;
+import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.rest.errors.RefusalCounter;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 
@@ -62,6 +64,15 @@ public class UseCases {
   @Produces
   Clock clock() {
     return Clock.systemUTC();
+  }
+
+  /** A medida dos pedidos que a API responde com erro, por código. */
+  @Produces
+  @ApplicationScoped
+  RefusalCounter refusals() {
+    MetricLines metrics = MetricLines.ofThisApplication();
+    return refusal -> metrics.count(MetricLines.REQUEST_REFUSALS, 1,
+        refusal.properties());
   }
 
   @Produces
