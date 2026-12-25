@@ -23,14 +23,17 @@ import java.util.Set;
  * ciclo deste Laço, e é vazio nas demais etapas. {@code child} é a versão
  * publicada que o subprocesso executa como execução filha (ADR 0043), sem
  * canvas interno, e falta ({@code null}) nas demais etapas e no subprocesso
- * que roda embutido.
+ * que roda embutido. {@code messages} são as mensagens que a etapa envia, e
+ * {@code signalCatches} e {@code messageCatches}, os sinais e as mensagens que
+ * ela mesma espera.
  */
 public record RunStep(Node node, String key, String role, List<Exit> exits,
     List<Boundary> boundaries, List<StepField> fields,
     List<Mapping> dataInputs, List<Mapping> dataOutputs, RunLevel inner,
     List<String> innerLoops, CalledProcess child, List<Thrown> thrown,
     List<ThrownEscalation> escalations, List<ThrownSignal> signals,
-    List<Catch> signalCatches) {
+    List<Catch> signalCatches, List<SentMessage> messages,
+    List<Catch> messageCatches) {
 
   /** Como uma etapa que pede ação é resolvida. */
   public enum Resolution {
@@ -51,13 +54,15 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
 
   private static final Set<NodeKind> COMPLETE_KINDS = Set.of(NodeKind.TASK,
       NodeKind.HUMAN_TASK, NodeKind.AUTOMATED_TASK, NodeKind.SEND_MESSAGE,
-      NodeKind.TIMER, NodeKind.FOR_EACH);
+      NodeKind.RECEIVE_TASK, NodeKind.TIMER, NodeKind.FOR_EACH);
   private static final Set<NodeKind> CHOOSE_KINDS = Set.of(NodeKind.DECISION,
       NodeKind.INCLUSIVE_SPLIT, NodeKind.WAIT_EVENT, NodeKind.APPROVAL);
   private static final Set<NodeKind> ACTIVITY_KINDS = Set
       .of(NodeKind.AUTOMATED_TASK, NodeKind.SEND_MESSAGE, NodeKind.FOR_EACH);
   private static final Set<NodeKind> ATTENDED_KINDS = Set
       .of(NodeKind.HUMAN_TASK, NodeKind.APPROVAL);
+  private static final Set<NodeKind> MESSAGE_KINDS = Set
+      .of(NodeKind.WAIT_EVENT, NodeKind.RECEIVE_TASK);
   private static final Set<NodeKind> COMPENSATED_KINDS = Set.of(
       NodeKind.HUMAN_TASK, NodeKind.APPROVAL, NodeKind.AUTOMATED_TASK,
       NodeKind.SEND_MESSAGE);
@@ -76,6 +81,20 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     escalations = List.copyOf(escalations);
     signals = List.copyOf(signals);
     signalCatches = List.copyOf(signalCatches);
+    messages = List.copyOf(messages);
+    messageCatches = List.copyOf(messageCatches);
+  }
+
+  /** A etapa que não envia nem espera mensagem. */
+  public RunStep(Node node, String key, String role, List<Exit> exits,
+      List<Boundary> boundaries, List<StepField> fields,
+      List<Mapping> dataInputs, List<Mapping> dataOutputs, RunLevel inner,
+      List<String> innerLoops, CalledProcess child, List<Thrown> thrown,
+      List<ThrownEscalation> escalations, List<ThrownSignal> signals,
+      List<Catch> signalCatches) {
+    this(node, key, role, exits, boundaries, fields, dataInputs, dataOutputs,
+        inner, innerLoops, child, thrown, escalations, signals, signalCatches,
+        List.of(), List.of());
   }
 
   /** A etapa que não lança nem escuta sinal. */
@@ -100,7 +119,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
   RunStep withInnerLoops(List<String> loops) {
     return new RunStep(node, key, role, exits, boundaries, fields, dataInputs,
         dataOutputs, inner, loops, child, thrown, escalations, signals,
-        signalCatches);
+        signalCatches, messages, messageCatches);
   }
 
   public String id() {
@@ -123,9 +142,13 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
 
   /**
    * A ação que resolve a etapa; {@code null} na etapa que o interpretador
-   * atravessa sozinho ou em que a ficha só espera.
+   * atravessa sozinho, como a tarefa de envio de uma mensagem declarada, ou em
+   * que a ficha só espera.
    */
   public Resolution resolution() {
+    if (kind() == NodeKind.SEND_MESSAGE && !messages.isEmpty()) {
+      return null;
+    }
     if (COMPLETE_KINDS.contains(kind())) {
       return Resolution.COMPLETE;
     }
@@ -149,13 +172,20 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
     if (ACTIVITY_KINDS.contains(kind())) {
       return Waiting.ACTIVITY;
     }
-    if (kind() == NodeKind.WAIT_EVENT) {
+    if (MESSAGE_KINDS.contains(kind())) {
       return Waiting.MESSAGE;
     }
     if (runsAsChild()) {
       return Waiting.CHILD;
     }
     return kind() == NodeKind.TIMER ? Waiting.TIME : Waiting.PERSON;
+  }
+
+  /** O que a própria etapa parada captura, os sinais e as mensagens. */
+  List<Catch> captures() {
+    List<Catch> captures = new ArrayList<>(signalCatches);
+    captures.addAll(messageCatches);
+    return captures;
   }
 
   /** O subprocesso executa a versão chamada como execução filha. */
@@ -489,14 +519,16 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
    * Um evento de exceção preso à etapa: um desvio que só vale enquanto ela
    * está ativa. {@code trigger} é {@code error} ou {@code timeout}, e
    * {@code timeout} só existe no gatilho por tempo, quando é válido;
-   * {@code catches} são os erros, {@code escalationCatches} as escalações e
-   * {@code signalCatches} os sinais que ela captura, nas semânticas que os
-   * lançam.
+   * {@code catches} são os erros, {@code escalationCatches} as escalações,
+   * {@code signalCatches} os sinais e {@code messageCatches} as mensagens que
+   * ela captura, nas semânticas que os lançam.
    */
   public record Boundary(String id, String name, String trigger,
       boolean interrupting, Duration timeout, String target,
       List<Catch> catches, List<Catch> escalationCatches,
-      List<Catch> signalCatches) implements Way {
+      List<Catch> signalCatches, List<Catch> messageCatches)
+      implements
+        Way {
 
     public static final String TIMEOUT_TRIGGER = "timeout";
 
@@ -507,6 +539,16 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
       catches = List.copyOf(catches);
       escalationCatches = List.copyOf(escalationCatches);
       signalCatches = List.copyOf(signalCatches);
+      messageCatches = List.copyOf(messageCatches);
+    }
+
+    /** A exceção que não captura mensagem. */
+    public Boundary(String id, String name, String trigger,
+        boolean interrupting, Duration timeout, String target,
+        List<Catch> catches, List<Catch> escalationCatches,
+        List<Catch> signalCatches) {
+      this(id, name, trigger, interrupting, timeout, target, catches,
+          escalationCatches, signalCatches, List.of());
     }
 
     /** A exceção que não captura sinal. */
@@ -535,22 +577,33 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
       return TIMEOUT_TRIGGER.equals(trigger);
     }
 
+    /** Tudo o que a borda captura: erros, escalações, sinais e mensagens. */
+    List<Catch> captures() {
+      List<Catch> captures = new ArrayList<>(catches);
+      captures.addAll(escalationCatches);
+      captures.addAll(signalCatches);
+      captures.addAll(messageCatches);
+      return captures;
+    }
+
     /**
-     * A borda com definição de erro, de escalação ou de sinal, que só o
-     * lançamento aciona: ninguém a aciona à mão.
+     * A borda com definição de erro, de escalação, de sinal ou de mensagem, que
+     * só o gatilho aciona: ninguém a aciona à mão.
      */
     public boolean thrownOnly() {
       return !escalationCatches.isEmpty() || !signalCatches.isEmpty()
-          || catches.stream()
+          || !messageCatches.isEmpty() || catches.stream()
               .anyMatch(caught -> caught.definitionId() != null);
     }
   }
 
   /**
-   * Um erro, uma escalação ou um sinal que a borda ou a espera captura;
-   * {@code code} é o código ou, no sinal, o nome. Sem {@code code}, qualquer
-   * um; sem {@code definitionId}, é a exceção de erro sem definição, que também pode
-   * ser acionada à mão; sem {@code key}, a carga não é guardada.
+   * Um erro, uma escalação, um sinal ou uma mensagem que a borda ou a espera
+   * captura; {@code code} é o código ou, no sinal e na mensagem, o nome. Sem
+   * {@code code}, qualquer um; sem {@code definitionId}, é a exceção de erro
+   * sem definição, que também pode ser acionada à mão, ou a tarefa de
+   * recebimento, que refere a mensagem direto; sem {@code key}, a carga não é
+   * guardada.
    */
   public record Catch(String definitionId, String code, String key,
       List<ActivityField> payload) {
@@ -604,6 +657,20 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
 
     public ThrownSignal {
       Objects.requireNonNull(definitionId, DEFINITION_ID);
+      Objects.requireNonNull(name, "name");
+      payload = List.copyOf(payload);
+      mappings = List.copyOf(mappings);
+    }
+  }
+
+  /**
+   * Uma mensagem que o fim, o evento intermediário ou a tarefa de envio envia:
+   * o nome da Message, os campos da estrutura dela e a expressão de cada um.
+   */
+  public record SentMessage(String name, List<ActivityField> payload,
+      List<Mapping> mappings) {
+
+    public SentMessage {
       Objects.requireNonNull(name, "name");
       payload = List.copyOf(payload);
       mappings = List.copyOf(mappings);

@@ -101,7 +101,11 @@ final class RunCompiler {
         subprocess ? mappingsOf(node.data().dataOutputs()) : List.of(),
         embedded ? innerOf(level, node) : null, List.of(), child,
         thrownOf(level, node), escalationsOf(level, node),
-        signalsOf(level, node), awaitedSignalsOf(level, node));
+        signalsOf(level, node), awaitedSignalsOf(level, node),
+        RunMessageCompiler.sentBy(node, level.graph().declarations(),
+            level.semantics()),
+        RunMessageCompiler.awaitedBy(node, level.graph().declarations(),
+            level.semantics()));
   }
 
   /**
@@ -191,6 +195,8 @@ final class RunCompiler {
         && DEFAULT_TRIGGER.equals(trigger);
     boolean escalating = level.semantics().runsEscalationEvents()
         && DEFAULT_TRIGGER.equals(trigger);
+    boolean receiving = level.semantics().runsMessageEvents()
+        && DEFAULT_TRIGGER.equals(trigger);
     return new RunStep.Boundary(exception.id(), exception.name(), trigger,
         interrupting, timed ? timeout : null,
         targetOf(graph, exception.id(), Ports.SINGLE_OUTPUT),
@@ -200,6 +206,9 @@ final class RunCompiler {
             : List.of(),
         signalling
             ? signalCatchesOf(graph.declarations(), exception)
+            : List.of(),
+        receiving
+            ? RunMessageCompiler.catchesOf(exception, graph.declarations())
             : List.of());
   }
 
@@ -331,7 +340,7 @@ final class RunCompiler {
   }
 
   /** A chave em que a saída da definição guarda a carga, quando serve. */
-  private static String capturedKey(Node exception, String definitionId) {
+  static String capturedKey(Node exception, String definitionId) {
     for (EventOutput output : exception.data().eventOutputs()) {
       String key = Names.trim(output.key());
       if (output.definitionId().equals(definitionId)
@@ -368,25 +377,32 @@ final class RunCompiler {
     return thrown;
   }
 
-  /** As expressões dos campos da carga da definição, sem campo desconhecido. */
-  private static List<RunStep.Mapping> payloadMappings(Node node,
-      String definitionId, List<ActivityField> payload) {
+  /** As expressões dos campos da carga da definição. */
+  static List<RunStep.Mapping> payloadMappings(Node node, String definitionId,
+      List<ActivityField> payload) {
+    List<DataMapping> written = new ArrayList<>();
+    for (EventInput input : node.data().eventInputs()) {
+      if (input.definitionId().equals(definitionId)) {
+        written.addAll(input.mappings());
+      }
+    }
+    return payloadMappings(written, payload);
+  }
+
+  /** As expressões dos campos da carga, sem campo desconhecido nem repetido. */
+  static List<RunStep.Mapping> payloadMappings(List<DataMapping> written,
+      List<ActivityField> payload) {
     Set<String> names = new HashSet<>();
     for (ActivityField field : payload) {
       names.add(field.name());
     }
     List<RunStep.Mapping> kept = new ArrayList<>();
     Set<String> mapped = new HashSet<>();
-    for (EventInput input : node.data().eventInputs()) {
-      if (!input.definitionId().equals(definitionId)) {
-        continue;
-      }
-      for (DataMapping mapping : input.mappings()) {
-        String expression = Names.trim(mapping.expression());
-        if (names.contains(mapping.key()) && !expression.isEmpty()
-            && mapped.add(mapping.key())) {
-          kept.add(new RunStep.Mapping(mapping.key(), expression));
-        }
+    for (DataMapping mapping : written) {
+      String expression = Names.trim(mapping.expression());
+      if (names.contains(mapping.key()) && !expression.isEmpty()
+          && mapped.add(mapping.key())) {
+        kept.add(new RunStep.Mapping(mapping.key(), expression));
       }
     }
     return kept;

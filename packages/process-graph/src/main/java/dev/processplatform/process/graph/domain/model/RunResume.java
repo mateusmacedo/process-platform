@@ -65,6 +65,9 @@ final class RunResume {
       case WAIT_EVENT -> plan.semantics().eventWaitsForSignal()
           ? null
           : RunRefusal.RESUME_SEMANTICS;
+      case RECEIVE_TASK -> plan.semantics().runsMessageEvents()
+          ? null
+          : RunRefusal.RESUME_SEMANTICS;
       default -> RunRefusal.RESUME_KIND;
     };
   }

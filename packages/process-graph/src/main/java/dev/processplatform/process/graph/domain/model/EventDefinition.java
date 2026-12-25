@@ -12,7 +12,7 @@ import java.util.Optional;
  *
  * <p>
  * NOTE: cada tipo do BPMN é um subtipo selado; por enquanto, o de erro, o de
- * escalação e o de sinal.
+ * escalação, o de sinal e o de mensagem.
  */
 public sealed interface EventDefinition extends BaseElement {
 
@@ -22,7 +22,8 @@ public sealed interface EventDefinition extends BaseElement {
   enum Type {
     ERROR("error"),
     ESCALATION("escalation"),
-    SIGNAL("signal");
+    SIGNAL("signal"),
+    MESSAGE("message");
 
     private final String value;
 
@@ -113,6 +114,30 @@ public sealed interface EventDefinition extends BaseElement {
     @Override
     public Type type() {
       return Type.SIGNAL;
+    }
+  }
+
+  /**
+   * O {@code MessageEventDefinition}: sem {@code messageRef}, só o rascunho o
+   * aceita, porque o processo executável precisa dizer qual é a mensagem.
+   */
+  record MessageDefinition(String id, String messageRef,
+      List<Documentation> documentation,
+      Map<String, Object> extensionElements) implements EventDefinition {
+
+    public MessageDefinition {
+      Objects.requireNonNull(id, "id");
+      documentation = List.copyOf(documentation);
+      extensionElements = Extensions.copy(extensionElements);
+    }
+
+    public static MessageDefinition of(String id, String messageRef) {
+      return new MessageDefinition(id, messageRef, List.of(), Map.of());
+    }
+
+    @Override
+    public Type type() {
+      return Type.MESSAGE;
     }
   }
 }

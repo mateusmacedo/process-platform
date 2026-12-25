@@ -226,11 +226,15 @@ class FieldValuesTest {
     assertEquals(FieldType.DATA_MAPPINGS,
         NodeField.fromJsonName("inputMappings").get().type());
     assertEquals("Entrada da atividade", NodeField.INPUT_MAPPINGS.label());
+    assertEquals("message-reference",
+        NodeField.fromJsonName("messageRef").get().type().value());
+    assertEquals(NodeField.OUTPUT_KEY,
+        NodeField.fromJsonName("outputKey").get());
   }
 
   @Test
   void everyNodeKindHasItsWrittenNameAndLabel() {
-    assertEquals(21, NodeKind.values().length);
+    assertEquals(22, NodeKind.values().length);
     assertEquals("Para cada", NodeKind.FOR_EACH.label());
     assertEquals(NodeKind.HUMAN_TASK, NodeKind.fromValue("human-task").get());
     assertEquals("Tarefa humana", NodeKind.HUMAN_TASK.label());

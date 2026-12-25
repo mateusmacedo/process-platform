@@ -33,6 +33,7 @@ final class RunFlow {
   private final List<RunEffect> effects = new ArrayList<>();
   private final Deque<Pending> pending = new ArrayDeque<>();
   private final List<RunSubscription> subscribed;
+  private final List<RunMessageWait> awaited;
   private int nextToken;
   private RunStep.Outcome outcome = RunStep.Outcome.DEAD_END;
   private RunState.Milestone milestone;
@@ -49,6 +50,7 @@ final class RunFlow {
     this.nextToken = state.nextToken();
     this.milestone = state.milestone();
     this.subscribed = subscriptions();
+    this.awaited = messageWaits();
   }
 
   /** O que está a caminho, na ordem em que o passo o faz. */
@@ -152,6 +154,10 @@ final class RunFlow {
   /** Os sinais que as fichas escutam neste ponto do passo. */
   List<RunSubscription> subscriptions() {
     return RunSubscriptions.of(plan, tokens, collections);
+  }
+
+  private List<RunMessageWait> messageWaits() {
+    return RunMessageWaits.of(plan, tokens, collections);
   }
 
   boolean holds(RunToken token) {
@@ -276,6 +282,7 @@ final class RunFlow {
   /** O estado depois do passo; sem fichas, a execução termina. */
   RunState close() {
     announceSubscriptions();
+    announceMessageWaits();
     if (!tokens.isEmpty()) {
       return new RunState(RunState.Status.RUNNING, tokens, nextToken,
           List.copyOf(takenExits), data, null, milestone, passes,
@@ -300,6 +307,23 @@ final class RunFlow {
       if (!subscribed.contains(after)) {
         addEffect(new RunEffect.SubscriptionOpened(after.step(),
             after.token(), after.signal()));
+      }
+    }
+  }
+
+  /** Os efeitos das esperas de mensagem que o passo fechou e abriu. */
+  private void announceMessageWaits() {
+    List<RunMessageWait> current = messageWaits();
+    for (RunMessageWait before : awaited) {
+      if (!current.contains(before)) {
+        addEffect(new RunEffect.MessageWaitClosed(before.step(),
+            before.token(), before.exception(), before.message()));
+      }
+    }
+    for (RunMessageWait after : current) {
+      if (!awaited.contains(after)) {
+        addEffect(new RunEffect.MessageWaitOpened(after.step(), after.token(),
+            after.exception(), after.message()));
       }
     }
   }

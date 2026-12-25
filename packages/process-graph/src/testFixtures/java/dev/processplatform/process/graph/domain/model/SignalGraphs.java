@@ -118,7 +118,8 @@ public final class SignalGraphs {
     }
   }
 
-  private static Edge leaving(Node source, String target) {
+  /** A ligação que sai do nó, pela porta do recebido na espera por evento. */
+  static Edge leaving(Node source, String target) {
     return source.kind() == NodeKind.WAIT_EVENT
         ? link(source.id(), Ports.RECEIVED, target)
         : link(source.id(), target);

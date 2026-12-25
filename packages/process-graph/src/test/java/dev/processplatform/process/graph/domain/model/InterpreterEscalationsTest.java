@@ -83,6 +83,9 @@ class InterpreterEscalationsTest {
     assertEquals(true, run.effect(RunEffect.EscalationCaught.class)
         .interrupting());
     assertEquals("sem prazo", run.values("b").get("aviso.motivo"));
+    assertEquals(Map.of("motivo", "sem prazo"),
+        RunExpressions.scopeOf(run.plan(), null, run.state().data()).steps()
+            .get("aviso"));
   }
 
   @Test

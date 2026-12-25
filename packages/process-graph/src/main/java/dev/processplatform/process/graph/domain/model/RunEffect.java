@@ -198,6 +198,69 @@ public sealed interface RunEffect {
         RunEffect {
   }
 
+  /** O que um passo faz com as mensagens do BPMN, do envio ao recebimento. */
+  sealed interface MessageEffect extends RunEffect {
+  }
+
+  /**
+   * O fim, o evento intermediário ou a tarefa de envio enviou uma mensagem.
+   * Quem executa a versão a publica para fora desta execução: a mensagem é uma
+   * comunicação entre participantes, e o interpretador não a entrega às esperas
+   * da própria execução.
+   */
+  record MessageSent(String step, String name, String messageName,
+      Map<String, Object> values) implements MessageEffect {
+
+    public MessageSent {
+      values = ordered(values);
+    }
+  }
+
+  /**
+   * A borda {@code exception} da atividade recebeu a mensagem na ativação
+   * {@code token}. {@code cancelledActivities} são as fichas das atividades do
+   * catálogo em curso que a borda que interrompe tirou: o efeito delas fora da
+   * plataforma pode já ter ocorrido.
+   */
+  record MessageCaught(String step, String token, String name,
+      String exception, String exceptionName, String messageName,
+      boolean interrupting, List<String> cancelledActivities)
+      implements
+        MessageEffect {
+
+    public MessageCaught {
+      cancelledActivities = List.copyOf(cancelledActivities);
+    }
+  }
+
+  /**
+   * A carga recebida não bate com a estrutura da mensagem: os {@code fields}
+   * ficaram de fora, e a etapa seguiu com os que servem.
+   */
+  record MessageMismatched(String step, String name, String messageName,
+      List<String> fields) implements MessageEffect {
+
+    public MessageMismatched {
+      fields = List.copyOf(fields);
+    }
+  }
+
+  /**
+   * A ativação passou a esperar a mensagem; {@code exception} é a borda que a
+   * espera, ou {@code null} quando é a própria etapa.
+   */
+  record MessageWaitOpened(String step, String token, String exception,
+      String messageName) implements MessageEffect {
+  }
+
+  /**
+   * A ativação deixou de esperar a mensagem, porque a recebeu ou porque a etapa
+   * saiu por outro caminho.
+   */
+  record MessageWaitClosed(String step, String token, String exception,
+      String messageName) implements MessageEffect {
+  }
+
   /** A execução entrou no canvas do subprocesso, com as entradas. */
   record SubprocessEntered(String step, String name,
       Map<String, Object> inputs) implements RunEffect {

@@ -22,12 +22,16 @@ public final class ActivityRules {
   private ActivityRules() {
   }
 
-  /** Os problemas dos blocos de atividade do nível, na ordem do desenho. */
+  /**
+   * Os problemas dos blocos de atividade do nível, na ordem do desenho. O envio
+   * que refere uma mensagem declarada não executa atividade e fica de fora.
+   */
   public static List<ActivityProblem> of(Graph level,
       ActivityTypes activities) {
     List<ActivityProblem> problems = new ArrayList<>();
     for (Node node : level.nodes()) {
-      if (ActivityBlocks.isActivityBlock(node)) {
+      if (ActivityBlocks.isActivityBlock(node)
+          && !MessageTasks.sendsMessage(node)) {
         problems.addAll(blockProblems(node, activities));
       }
     }

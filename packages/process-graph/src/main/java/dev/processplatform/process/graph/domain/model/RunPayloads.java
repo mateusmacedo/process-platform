@@ -8,9 +8,10 @@ import java.util.Map;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine.Scope;
 
 /**
- * A carga de um erro ou de uma escalação: calculada no lançamento, pelas
- * expressões do evento, e guardada na captura, no endereço da borda. O valor
- * que não é do tipo do campo fica de fora e vira problema da etapa.
+ * A carga de um erro, de uma escalação, de um sinal ou de uma mensagem:
+ * calculada no lançamento, pelas expressões do evento, e guardada na captura,
+ * no endereço de quem a capturou. O valor que não é do tipo do campo fica de
+ * fora.
  */
 final class RunPayloads {
 
@@ -18,6 +19,7 @@ final class RunPayloads {
   static final String PAYLOAD_NOT_CAPTURED = "payload-not-captured";
 
   private static final String PATH_SEPARATOR = ".";
+  private static final String WRONG_TYPE = ": o valor não é do tipo do campo.";
 
   private RunPayloads() {
   }
@@ -42,7 +44,7 @@ final class RunPayloads {
       }
       Object value = fitted(payload, mapping.key(), result.value());
       if (value == null) {
-        problems.add(mapping.key() + ": o valor não é do tipo do campo.");
+        problems.add(mapping.key() + WRONG_TYPE);
       } else {
         values.put(mapping.key(), value);
       }
@@ -65,31 +67,46 @@ final class RunPayloads {
   /** Guarda a carga no endereço de quem a capturou, a borda ou a espera. */
   static void keep(RunFlow flow, RunPlace at, String ref, RunStep.Catch caught,
       Map<String, Object> thrown, String problemTitle) {
-    if (caught.key() == null) {
-      return;
+    List<String> problems = new ArrayList<>();
+    for (String field : store(flow, ref, caught, thrown, null)) {
+      problems.add(field + WRONG_TYPE);
     }
-    String prefix = caught.key() + PATH_SEPARATOR;
+    RunRules.notice(flow, at, PAYLOAD_NOT_CAPTURED, problemTitle, problems);
+  }
+
+  /**
+   * Guarda no endereço os campos da carga que servem, pela chave da captura, e
+   * a saída por onde a etapa segue, que pode faltar. Sem chave, a carga não
+   * entra na execução, e sem chave nem saída não há o que guardar.
+   *
+   * @return os nomes dos campos cujo valor não é do tipo deles
+   */
+  static List<String> store(RunFlow flow, String ref, RunStep.Catch caught,
+      Map<String, Object> thrown, String exit) {
+    if (caught.key() == null && exit == null) {
+      return List.of();
+    }
     Map<String, Object> values = new LinkedHashMap<>();
+    List<String> mismatched = new ArrayList<>();
     RunStepData before = flow.data().get(ref);
     if (before != null) {
-      before.values().forEach((name, value) -> {
-        if (!name.startsWith(prefix)) {
-          values.put(name, value);
-        }
-      });
+      values.putAll(before.values());
     }
-    List<String> problems = new ArrayList<>();
-    for (ActivityField field : caught.payload()) {
-      Object raw = thrown.get(field.name());
-      Object value = PayloadValues.fit(field, raw);
-      if (value != null) {
-        values.put(prefix + field.name(), value);
-      } else if (raw != null) {
-        problems.add(field.name() + ": o valor não é do tipo do campo.");
+    if (caught.key() != null) {
+      String prefix = caught.key() + PATH_SEPARATOR;
+      values.keySet().removeIf(name -> name.startsWith(prefix));
+      for (ActivityField field : caught.payload()) {
+        Object raw = thrown.get(field.name());
+        Object value = PayloadValues.fit(field, raw);
+        if (value != null) {
+          values.put(prefix + field.name(), value);
+        } else if (raw != null) {
+          mismatched.add(field.name());
+        }
       }
     }
-    flow.keep(ref, new RunStepData(values, null, null, Map.of()));
-    RunRules.notice(flow, at, PAYLOAD_NOT_CAPTURED, problemTitle, problems);
+    flow.keep(ref, new RunStepData(values, exit, null, Map.of()));
+    return mismatched;
   }
 
   private static Object fitted(List<ActivityField> payload, String name,
