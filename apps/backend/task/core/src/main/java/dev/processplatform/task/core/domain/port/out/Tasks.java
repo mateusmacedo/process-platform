@@ -52,7 +52,7 @@ import io.smallrye.mutiny.Uni;
  * lida antes de abrir: a pausa ou o encerramento gravados nesse meio fazem a
  * criação falhar com {@code conflict}, e a abertura lê de novo.
  */
-public interface Tasks {
+public interface Tasks extends WriteDisputes {
 
   Uni<HumanTask> find(WorkspaceId workspace, TaskId id);
 

@@ -20,6 +20,7 @@ import dev.processplatform.task.core.domain.model.TaskAssignee;
 import dev.processplatform.task.core.domain.model.TaskFact;
 import dev.processplatform.task.core.domain.model.TaskId;
 import dev.processplatform.task.core.domain.model.WorkspaceId;
+import dev.processplatform.task.core.domain.model.WriteDispute;
 import dev.processplatform.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
 
@@ -40,6 +41,7 @@ public class InMemoryTasks implements Tasks {
   private final Map<WorkspaceId, Map<TaskId, HumanTask>> stored = new LinkedHashMap<>();
   private final List<TaskFact> facts = new ArrayList<>();
   private final List<CommandContext> contexts = new ArrayList<>();
+  private final List<WriteDispute> disputes = new ArrayList<>();
   private final Map<WorkspaceId, Map<RunId, RunStatus>> statuses = new LinkedHashMap<>();
   private Runnable interference = () -> {
   };
@@ -70,6 +72,7 @@ public class InMemoryTasks implements Tasks {
     stored.clear();
     facts.clear();
     contexts.clear();
+    disputes.clear();
     statuses.clear();
     writes = 0;
     statusWrites = 0;
@@ -88,6 +91,16 @@ public class InMemoryTasks implements Tasks {
 
   public List<CommandContext> contexts() {
     return List.copyOf(contexts);
+  }
+
+  /** As disputas de gravação que os comandos contaram, na ordem. */
+  public List<WriteDispute> disputes() {
+    return List.copyOf(disputes);
+  }
+
+  @Override
+  public void disputeEnded(WriteDispute dispute) {
+    disputes.add(dispute);
   }
 
   public int writes() {

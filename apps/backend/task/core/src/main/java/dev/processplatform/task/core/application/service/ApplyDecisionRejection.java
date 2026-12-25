@@ -10,6 +10,7 @@ import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.RejectionReason;
 import dev.processplatform.task.core.domain.model.TaskId;
 import dev.processplatform.task.core.domain.model.WorkspaceId;
+import dev.processplatform.task.core.domain.model.WriteSubject;
 import dev.processplatform.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Uni;
 
@@ -52,7 +53,9 @@ public final class ApplyDecisionRejection {
   public Uni<HumanTask> execute(Command command) {
     Objects.requireNonNull(command, "command");
     CommandContext context = command.context();
-    return TaskWrites.retrying(() -> TaskLookup
+    WriteSubject write = WriteSubject.ofTask(command.workspace(),
+        command.task(), context);
+    return TaskWrites.retrying(tasks, write, () -> TaskLookup
         .require(tasks, command.workspace(), command.task()).flatMap(task -> {
           Authorship by = new Authorship(command.workspace(), context.actor(),
               context.key(), clock.instant());

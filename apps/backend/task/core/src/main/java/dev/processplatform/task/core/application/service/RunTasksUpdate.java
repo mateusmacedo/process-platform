@@ -14,6 +14,7 @@ import dev.processplatform.task.core.domain.model.HumanTask;
 import dev.processplatform.task.core.domain.model.RunId;
 import dev.processplatform.task.core.domain.model.RunStatus;
 import dev.processplatform.task.core.domain.model.WorkspaceId;
+import dev.processplatform.task.core.domain.model.WriteSubject;
 import dev.processplatform.task.core.domain.port.out.Tasks;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
@@ -57,8 +58,10 @@ final class RunTasksUpdate {
   private Uni<RunStatus> recorded(WorkspaceId workspace, RunId run,
       CommandContext context,
       Function<RunStatus, Optional<RunStatus>> control) {
-    return TaskWrites.retrying(() -> tasks.runStatus(workspace, run)
-        .flatMap(current -> saved(workspace, current, control, context)));
+    return TaskWrites.retrying(tasks,
+        WriteSubject.ofRun(workspace, run, context),
+        () -> tasks.runStatus(workspace, run).flatMap(
+            current -> saved(workspace, current, control, context)));
   }
 
   private Uni<RunStatus> saved(WorkspaceId workspace, RunStatus current,
@@ -74,12 +77,14 @@ final class RunTasksUpdate {
   private Uni<HumanTask> updated(WorkspaceId workspace, HumanTask task,
       CommandContext context,
       BiFunction<HumanTask, Authorship, Change<HumanTask>> change) {
-    return TaskWrites.retrying(() -> TaskLookup
-        .require(tasks, workspace, task.id()).flatMap(current -> {
-          Authorship by = new Authorship(workspace, context.actor(),
-              context.key(), clock.instant());
-          return TaskWrites.save(tasks, workspace, change.apply(current, by),
-              context);
-        }));
+    return TaskWrites.retrying(tasks,
+        WriteSubject.ofTask(workspace, task.id(), context), () -> TaskLookup
+            .require(tasks, workspace, task.id()).flatMap(current -> {
+              Authorship by = new Authorship(workspace, context.actor(),
+                  context.key(), clock.instant());
+              return TaskWrites.save(tasks, workspace,
+                  change.apply(current, by),
+                  context);
+            }));
   }
 }

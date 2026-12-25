@@ -75,12 +75,13 @@ public final class AssignTask {
       CommandContext context = command.request()
           .by(Actor.of(granted.person()));
       return membersOrRefused(target.workspace(), command.candidates())
-          .chain(() -> TaskWrites.retrying(() -> TaskLookup
-              .require(tasks, target.workspace(), target.task())
-              .flatMap(task -> TaskWrites.save(tasks, target.workspace(),
-                  task.reassign(command.candidates(),
-                      authorship(target, context)),
-                  context))));
+          .chain(() -> TaskWrites.retrying(tasks, target.subject(context),
+              () -> TaskLookup
+                  .require(tasks, target.workspace(), target.task())
+                  .flatMap(task -> TaskWrites.save(tasks, target.workspace(),
+                      task.reassign(command.candidates(),
+                          authorship(target, context)),
+                      context))));
     });
   }
 
