@@ -351,7 +351,7 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   private final Logger log = Workflow.getLogger(InterpreterWorkflow.class);
   private final RunInterpreter interpreter = new RunInterpreter();
-  private final Incidents openIncidents = new Incidents();
+  private final Incidents openIncidents = new Incidents(log);
 
   private final Deque<Pending> queue = new ArrayDeque<>();
   private final List<MilestoneAnswer> answers = new ArrayList<>();
@@ -507,6 +507,7 @@ public class InterpreterWorkflow implements RunWorkflow {
     this.input = input;
     this.operation = input.correlationId();
     events.identify(input);
+    openIncidents.identify(input);
     this.calls = new RunActivityCalls(input);
     try {
       if (!started()) {
@@ -717,14 +718,17 @@ public class InterpreterWorkflow implements RunWorkflow {
 
   @Override
   public void capacityWaitExpired(CapacityExpiryInput expiry) {
-    if (expiries.add(expiry.eventId())) {
-      queue.addLast(new CapacityExpired(expiry));
+    if (!expiries.add(expiry.eventId())) {
+      events.discard(expiry, WorkflowMeasures.REPEATED);
+      return;
     }
+    queue.addLast(new CapacityExpired(expiry));
   }
 
   @Override
   public void milestoneAnswered(MilestoneAnswer answer) {
     if (!answered.add(answer.eventId())) {
+      events.discard(answer, WorkflowMeasures.REPEATED);
       return;
     }
     if (parking) {
@@ -1020,7 +1024,7 @@ public class InterpreterWorkflow implements RunWorkflow {
    */
   private void openTaskIncident(RunOpenStep step) {
     dispatched.remove(step.token());
-    String id = openIncidents.openOnStep(Incident.Cause.TASK_EXPIRED, step);
+    String id = openIncidents.openOnExpiredTask(step);
     List<EffectView> views = new ArrayList<>();
     views.add(expired(step));
     views.add(EffectViews.taskIncident(step, id));
@@ -1173,9 +1177,10 @@ public class InterpreterWorkflow implements RunWorkflow {
     Incident.Detail detail = ActivityFailures.registeredAsFailure();
     String origin = Incident.Cause.ACTIVITY_FAILED.value();
     String code = detail.code().orElse(null);
-    log.warn("Efeito incerto registrado como falha; a etapa para num incidente"
-        + " run={} ativação={} origem={} código={} operação={}", input.runId(),
-        step.token(), origin, code, operation);
+    Incidents.about(next, step.token(),
+        () -> log.warn("Efeito incerto registrado como falha; a etapa para num"
+            + " incidente run={} ativação={} origem={} código={} operação={}",
+            input.runId(), step.token(), origin, code, operation));
     project(List.of(
         new EffectView.IncidentResolved(step.token(), id, resolution.kind()),
         EffectViews.activityIncident(step, next, Incident.Cause.ACTIVITY_FAILED,
@@ -1392,8 +1397,9 @@ public class InterpreterWorkflow implements RunWorkflow {
   private void signalChildren(Consumer<RunWorkflow> signal) {
     for (OpenChild child : List.copyOf(children.values())) {
       if (!ExchangedEvents.delivered(() -> signal.accept(child.stub()))) {
-        log.info("Filha já encerrada; o sinal fica sem destino run={}"
-            + " filha={}", input.runId(), child.childRunId());
+        ExchangedEvents.aboutChild(child.childRunId(),
+            () -> log.info("Filha já encerrada; o sinal fica sem destino"
+                + " run={} filha={}", input.runId(), child.childRunId()));
       }
     }
   }
@@ -2001,10 +2007,11 @@ public class InterpreterWorkflow implements RunWorkflow {
         String id = openIncidents.openOnStep(Incident.Cause.UNHANDLED_ERROR,
             failed);
         String origin = Incident.Cause.UNHANDLED_ERROR.value();
-        log.warn("Erro sem captura; a etapa para num incidente run={}"
-            + " ativação={} origem={} código={} erro={} operação={}",
-            input.runId(), failed.token(), origin, error.errorCode(),
-            error.errorName(), operation);
+        Incidents.about(id, failed.token(),
+            () -> log.warn("Erro sem captura; a etapa para num incidente"
+                + " run={} ativação={} origem={} código={} erro={}"
+                + " operação={}", input.runId(), failed.token(), origin,
+                error.errorCode(), error.errorName(), operation));
         return List.of(EffectViews.unhandledErrorIncident(failed, id, error));
       }
     }
@@ -2179,11 +2186,11 @@ public class InterpreterWorkflow implements RunWorkflow {
     }
     String id = openIncidents.openOnStep(Incident.Cause.ACTIVITY_FAILED,
         step);
-    if (log.isWarnEnabled()) {
-      log.warn("Atividade não saiu do workflow; a etapa para num incidente"
-          + " run={} ativação={} código={} motivo={}", input.runId(),
-          step.token(), detail.code().orElse(null), detail.message());
-    }
+    String code = detail.code().orElse(null);
+    Incidents.about(id, step.token(),
+        () -> log.warn("Atividade não saiu do workflow; a etapa para num"
+            + " incidente run={} ativação={} código={} motivo={}",
+            input.runId(), step.token(), code, detail.message()));
     return List.of(EffectViews.activityIncident(step, id,
         Incident.Cause.ACTIVITY_FAILED, detail, false));
   }
@@ -2239,11 +2246,6 @@ public class InterpreterWorkflow implements RunWorkflow {
       return;
     }
     dispatched.remove(activation);
-    if (log.isWarnEnabled()) {
-      log.warn("Atividade parou num incidente run={} ativação={} origem={}"
-          + " código={} motivo={}", input.runId(), activation, cause.value(),
-          detail.code().orElse(null), detail.message());
-    }
     openActivityIncident(sent.step(), cause, detail, ended);
   }
 
@@ -2294,6 +2296,12 @@ public class InterpreterWorkflow implements RunWorkflow {
     boolean acceptsFailure = cause == Incident.Cause.UNCERTAIN_EFFECT
         && errorsOn();
     String id = openIncidents.openOnStep(cause, step, acceptsFailure);
+    String origin = cause.value();
+    String code = detail.code().orElse(null);
+    Incidents.about(id, step.token(),
+        () -> log.warn("Atividade parou num incidente run={} ativação={}"
+            + " origem={} código={} motivo={}", input.runId(), step.token(),
+            origin, code, detail.message()));
     project(List.of(EffectViews.activityIncident(step, id, cause, detail,
         acceptsFailure)), projectionCause);
     reportPauseAtSafePoint();
@@ -2342,8 +2350,8 @@ public class InterpreterWorkflow implements RunWorkflow {
     pausedChildren.remove(child.childRunId());
     String closing = closingOf(view, fault);
     String cause = input.runId() + CHILD_CLOSED + child.activation();
-    EffectView closed = new EffectView.ChildClosed(child.activation(),
-        child.childRunId(), closing);
+    EffectView.ChildClosed closed = new EffectView.ChildClosed(
+        child.activation(), child.childRunId(), closing);
     if (RunView.COMPLETED.equals(closing)) {
       RunOpenStep step = child.step();
       InterpreterResult.Accepted accepted = (InterpreterResult.Accepted) interpreter
@@ -2355,7 +2363,7 @@ public class InterpreterWorkflow implements RunWorkflow {
       start.addAll(closedSteps(accepted, null));
       projectEffects(start, cause, accepted.effects());
     } else {
-      openChildIncident(child, closed, cause);
+      openChildIncident(child.step(), closed, cause);
     }
     reportPauseAtSafePoint();
   }
@@ -2369,12 +2377,11 @@ public class InterpreterWorkflow implements RunWorkflow {
   }
 
   /** O incidente da filha que falhou ou foi cancelada (ADR 0043). */
-  private void openChildIncident(OpenChild child, EffectView closed,
-      String cause) {
-    String id = openIncidents.openOnStep(Incident.Cause.CHILD_FAILED,
-        child.step());
-    project(List.of(closed, EffectViews.childIncident(child.step(), id)),
-        cause);
+  private void openChildIncident(RunOpenStep step,
+      EffectView.ChildClosed closed, String cause) {
+    String id = openIncidents.openOnFailedChild(step, closed.childRunId(),
+        closed.cause());
+    project(List.of(closed, EffectViews.childIncident(step, id)), cause);
   }
 
   /**

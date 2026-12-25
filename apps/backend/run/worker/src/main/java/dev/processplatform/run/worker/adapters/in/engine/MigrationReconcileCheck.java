@@ -30,6 +30,11 @@ public class MigrationReconcileCheck implements MigrationReconcileActivities {
 
   @Override
   public MigrationRound reconcileOpen() {
+    return ScheduledRound.traced(MigrationReconcileWorkflow.SCHEDULE_ID,
+        this::reconciled);
+  }
+
+  private MigrationRound reconciled() {
     ReconcileMigrations.Report report = reconcile.execute()
         .await().atMost(CALL_TIMEOUT);
     if (report.failed() > 0) {

@@ -180,7 +180,8 @@ class InterpreterWorkflowActivitiesTest {
           ended.steps().data().get("registrar").values());
       assertEquals(Map.of("status", "201"), after.form().initialValues());
       assertEquals(RunView.COMPLETED, done.status());
-      assertEquals(List.of(new ConnectionRequest("w-1", "c-erp")),
+      assertEquals(List.of(new ConnectionRequest("w-1", "c-erp", RUN,
+          WorkflowRig.CORRELATION)),
           rig.activities().connectionReads());
       rig.recordHistory(RUN, "activities");
     }

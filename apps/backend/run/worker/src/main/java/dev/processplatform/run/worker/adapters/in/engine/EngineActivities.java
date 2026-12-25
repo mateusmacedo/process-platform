@@ -18,6 +18,7 @@ import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.ChildStart;
 import dev.processplatform.run.core.domain.model.ParentRun;
 import dev.processplatform.run.core.domain.model.ProcessRef;
+import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
 import dev.processplatform.run.worker.adapters.out.rest.ConnectionDocument;
@@ -77,7 +78,7 @@ public class EngineActivities implements RunActivities {
    */
   @Override
   public VersionDocuments loadVersions(VersionRequest request) {
-    VersionDocument main = read(request.workspaceId(), request.processId(),
+    VersionDocument main = read(request, request.processId(),
         request.version());
     if (main == null) {
       return VersionDocuments.missing();
@@ -92,8 +93,8 @@ public class EngineActivities implements RunActivities {
         if (!seen.add(call)) {
           continue;
         }
-        VersionDocument found = read(request.workspaceId(),
-            call.definitionId(), call.version());
+        VersionDocument found = read(request, call.definitionId(),
+            call.version());
         if (found != null) {
           String document = found.document().toString();
           called.add(new VersionDocuments.CalledVersion(call.definitionId(),
@@ -108,7 +109,7 @@ public class EngineActivities implements RunActivities {
 
   @Override
   public void project(Projection projection) {
-    projectRunEffects
+    ProcessRun projected = projectRunEffects
         .execute(new ProjectRunEffects.Command(
             new WorkspaceId(projection.workspaceId()),
             new RunId(projection.runId()),
@@ -117,17 +118,19 @@ public class EngineActivities implements RunActivities {
             ActivityContexts.of(projection.cause(),
                 projection.correlationId(), projection)))
         .await().atMost(CALL_TIMEOUT);
+    RunSpan.ofFinished(projection.effects(), projected);
   }
 
   @Override
   public void applyResult(EngineResult result) {
-    applyEngineResult
+    ProcessRun applied = applyEngineResult
         .execute(new ApplyEngineResult.Command(
             new WorkspaceId(result.workspaceId()), new RunId(result.runId()),
             EffectTranslation.stateOf(result),
             ActivityContexts.of(result.key(), result.correlationId(),
                 result)))
         .await().atMost(CALL_TIMEOUT);
+    RunSpan.ofClosed(applied);
   }
 
   @Override
@@ -171,14 +174,18 @@ public class EngineActivities implements RunActivities {
 
   @Override
   public ConnectionDocument loadConnection(ConnectionRequest request) {
-    return process.connection(request.workspaceId(), request.connectionId())
+    return process
+        .connection(request.workspaceId(), request.connectionId(),
+            request.correlationId())
         .await().atMost(CALL_TIMEOUT);
   }
 
-  private VersionDocument read(String workspaceId, String processId,
+  private VersionDocument read(VersionRequest request, String processId,
       int version) {
-    return process.document(workspaceId, processId, version).await()
-        .atMost(CALL_TIMEOUT);
+    return process
+        .document(request.workspaceId(), processId, version,
+            request.correlationId())
+        .await().atMost(CALL_TIMEOUT);
   }
 
   /**

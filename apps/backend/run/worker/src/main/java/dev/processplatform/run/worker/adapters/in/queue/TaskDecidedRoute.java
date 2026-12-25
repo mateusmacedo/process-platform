@@ -3,6 +3,7 @@ package dev.processplatform.run.worker.adapters.in.queue;
 import dev.processplatform.run.core.application.service.DeliverDecision;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.Decision;
+import dev.processplatform.run.core.domain.model.DecisionVerdict;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.TaskId;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
@@ -30,7 +31,7 @@ public class TaskDecidedRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     Decision decision = new Decision(new TaskId(body.text("taskId")),
         new ActivationId(body.text("activationId")), body.text("step"),
@@ -42,7 +43,12 @@ public class TaskDecidedRoute implements InboxRoute {
         .execute(new DeliverDecision.Command(
             new WorkspaceId(message.workspaceId()),
             new RunId(body.text("runId")), decision, message.context()))
-        .replaceWithVoid();
+        .map(verdict -> switch (verdict) {
+          case DecisionVerdict.Accepted accepted ->
+            HandledMessage.delivered(true);
+          case DecisionVerdict.Rejected rejected ->
+            HandledMessage.refused(rejected.reason().value());
+        });
   }
 
   private static Decision.Action actionOf(String value) {

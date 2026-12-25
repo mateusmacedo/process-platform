@@ -15,12 +15,15 @@ import io.temporal.api.enums.v1.IndexedValueType;
 import io.temporal.client.WorkflowClient;
 import io.temporal.client.WorkflowOptions;
 import io.temporal.client.WorkflowStub;
+import io.temporal.testing.TestEnvironmentOptions;
 import io.temporal.testing.TestWorkflowEnvironment;
 import io.temporal.worker.Worker;
+import io.temporal.worker.WorkerFactoryOptions;
 
 /**
  * O workflow interpretador no servidor em memória do Temporal, com as
- * atividades falsas, para os testes do workflow e do adaptador do motor.
+ * atividades falsas e as chaves de correlação nas linhas, como na aplicação,
+ * para os testes do workflow e do adaptador do motor.
  */
 public final class WorkflowRig implements AutoCloseable {
 
@@ -44,7 +47,10 @@ public final class WorkflowRig implements AutoCloseable {
 
   private WorkflowRig(VersionDocuments documents, boolean pauseGates,
       Object activityWorker) {
-    environment = TestWorkflowEnvironment.newInstance();
+    environment = TestWorkflowEnvironment.newInstance(TestEnvironmentOptions
+        .newBuilder().setWorkerFactoryOptions(WorkerFactoryOptions.newBuilder()
+            .setWorkerInterceptors(new CorrelatedLines()).build())
+        .build());
     environment.registerSearchAttribute("workspaceId",
         IndexedValueType.INDEXED_VALUE_TYPE_KEYWORD);
     activities = new FakeActivities(documents,

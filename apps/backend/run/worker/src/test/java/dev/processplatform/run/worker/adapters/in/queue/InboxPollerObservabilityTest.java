@@ -6,6 +6,7 @@ import static dev.processplatform.run.worker.adapters.in.queue.InboxSamples.enve
 import static dev.processplatform.run.worker.adapters.in.queue.InboxSamples.event;
 import static dev.processplatform.run.worker.adapters.in.queue.InboxSamples.message;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -25,6 +26,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import dev.processplatform.outbox.LogContext;
 import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.run.worker.CapturedLog;
 import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.mutiny.Uni;
@@ -40,6 +42,7 @@ class InboxPollerObservabilityTest {
   private final List<String> lines = new CopyOnWriteArrayList<>();
   private final CompletableFuture<Map<String, String>> seen = new CompletableFuture<>();
   private InboxPoller poller;
+  private String left = "delivered=true";
 
   /** A rota que guarda as chaves de correlação do MDC na entrega. */
   private final InboxRoute route = new InboxRoute() {
@@ -50,12 +53,12 @@ class InboxPollerObservabilityTest {
     }
 
     @Override
-    public Uni<Void> deliver(InboxMessage message) {
+    public Uni<String> deliver(InboxMessage message) {
       seen.complete(Map.of(
           LogContext.WORKSPACE_ID, valueOf(LogContext.WORKSPACE_ID),
           LogContext.RUN_ID, valueOf(LogContext.RUN_ID),
           LogContext.OPERATION_ID, valueOf(LogContext.OPERATION_ID)));
-      return Uni.createFrom().voidItem();
+      return Uni.createFrom().item(left);
     }
   };
 
@@ -92,6 +95,38 @@ class InboxPollerObservabilityTest {
     assertEquals(2000, age.path("MessageAge").asLong());
     assertEquals(START, age.path("messageType").asText());
     assertEquals("run", age.path("Service").asText());
+  }
+
+  @Test
+  void leavesOneLinePerMessageWithWhatItLeftAndItsKeys() throws Exception {
+    sqs.willReceive(message("r-1", event(START, "evt-1")));
+
+    try (CapturedLog log = CapturedLog.of(InboxPoller.class)) {
+      start();
+      sqs.awaitReceives(2);
+
+      String line = "Inbox message handled";
+      assertEquals(1, log.messagesStartingWith(line).size());
+      assertTrue(log.messagesStartingWith(line).getFirst()
+          .endsWith(" eventId=evt-1 type=" + START + " delivered=true"));
+      log.assertCorrelated(line, "ws-1", "corr-1");
+      assertEquals("run-1",
+          log.lineStartingWith(line).getMdc(LogContext.RUN_ID));
+    }
+  }
+
+  @Test
+  void writesNoSecondLineForTheRouteThatHasItsOwn() throws Exception {
+    left = InboxRoute.OWN_LINE;
+    sqs.willReceive(message("r-1", event(START, "evt-1")));
+
+    try (CapturedLog log = CapturedLog.of(InboxPoller.class)) {
+      start();
+      sqs.awaitReceives(2);
+
+      assertEquals(List.of(),
+          log.messagesStartingWith("Inbox message handled"));
+    }
   }
 
   @Test

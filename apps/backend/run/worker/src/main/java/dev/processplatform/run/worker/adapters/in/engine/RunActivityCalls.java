@@ -72,7 +72,8 @@ final class RunActivityCalls {
   /** O documento da versão e o das versões que os subprocessos chamam. */
   VersionDocuments loadVersions() {
     return activities.loadVersions(new VersionRequest(input.workspaceId(),
-        input.processId(), input.processVersion()));
+        input.processId(), input.processVersion(), input.runId(),
+        input.correlationId()));
   }
 
   /**
@@ -179,7 +180,8 @@ final class RunActivityCalls {
   /** A conexão do bloco, lida no {@code process}; {@code null} sem ela. */
   ConnectionDocument loadConnection(Node node) {
     return activities.loadConnection(new ConnectionRequest(
-        input.workspaceId(), node.data().text(NodeField.CONNECTION_ID)));
+        input.workspaceId(), node.data().text(NodeField.CONNECTION_ID),
+        input.runId(), input.correlationId()));
   }
 
   /**

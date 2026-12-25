@@ -10,12 +10,17 @@ import io.smallrye.mutiny.Uni;
  * <p>
  * NOTE: o item emitido apaga a mensagem; a falha a deixa na fila para a
  * reentrega, então o caso de uso precisa ser idempotente pela chave do
- * contexto.
+ * contexto. O item é o que a mensagem deixou, em {@code chave=valor}
+ * ({@link HandledMessage}), e o {@link InboxPoller} o escreve na linha dela; a
+ * rota que já escreve a própria linha emite {@link #OWN_LINE}.
  */
 public interface InboxRoute {
+
+  /** A rota já registrou a mensagem; o poller não escreve outra linha. */
+  String OWN_LINE = "";
 
   /** O tipo da mensagem, com a versão ({@code run.start-requested.v1}). */
   String type();
 
-  Uni<Void> deliver(InboxMessage message);
+  Uni<String> deliver(InboxMessage message);
 }

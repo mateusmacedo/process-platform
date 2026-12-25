@@ -38,7 +38,7 @@ public class RunSwappedRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     WorkspaceId workspace = new WorkspaceId(message.workspaceId());
     MigrationPlanId plan = new MigrationPlanId(body.text("migrationId"));
@@ -50,12 +50,12 @@ public class RunSwappedRoute implements InboxRoute {
         .flatMap(answered -> conductor.advanceUntilWait(
             new MigrationConductor.Step(workspace, plan, run, correlation),
             MigrateRunRoute.MAX_STEPS_PER_DELIVERY)
+            .map(HandledMessage::ofMigration)
             .onFailure()
             .invoke(failure -> LogContext.during(message.logFields(),
                 () -> LOG.warnf(failure,
                     "Migração segue pelo reconciliador plan=%s run=%s",
                     plan.value(), run.value())))
-            .onFailure().recoverWithNull())
-        .replaceWithVoid();
+            .onFailure().recoverWithItem(OWN_LINE));
   }
 }

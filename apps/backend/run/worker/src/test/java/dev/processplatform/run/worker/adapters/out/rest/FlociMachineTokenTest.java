@@ -53,9 +53,9 @@ class FlociMachineTokenTest {
   @Test
   void readsThePublishedVersionsWithTheMachineCredential() {
     PublishedVersion active = process.find(new WorkspaceId(workspace()),
-        new ProcessRef(processId(), 1)).await().atMost(WAIT);
+        new ProcessRef(processId(), 1), "corr-1").await().atMost(WAIT);
     PublishedVersion deactivated = process.find(new WorkspaceId(workspace()),
-        new ProcessRef(processId(), 2)).await().atMost(WAIT);
+        new ProcessRef(processId(), 2), "corr-1").await().atMost(WAIT);
 
     assertTrue(active.active());
     assertEquals("Prova do run", active.processName());

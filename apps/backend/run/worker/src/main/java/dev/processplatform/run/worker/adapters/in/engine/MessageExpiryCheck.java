@@ -47,6 +47,11 @@ public class MessageExpiryCheck implements MessageExpiryActivities {
 
   @Override
   public MessageExpiryRound expireRetained() {
+    return ScheduledRound.traced(MessageExpiryWorkflow.SCHEDULE_ID,
+        this::expired);
+  }
+
+  private MessageExpiryRound expired() {
     List<RetainedMessage> expired = expireRetained.execute()
         .invoke(this::register).collect().asList().await()
         .atMost(CALL_TIMEOUT);

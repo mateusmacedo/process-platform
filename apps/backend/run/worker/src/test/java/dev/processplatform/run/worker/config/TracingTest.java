@@ -100,8 +100,8 @@ class TracingTest {
     Span message = consumption();
 
     try (Scope ignored = message.makeCurrent()) {
-      process.document("w-1", "p-first", 1).await().atMost(WAIT);
-      process.document("w-1", "p-second", 1).await().atMost(WAIT);
+      process.document("w-1", "p-first", 1, "corr-1").await().atMost(WAIT);
+      process.document("w-1", "p-second", 1, null).await().atMost(WAIT);
     } finally {
       message.end();
     }
@@ -114,6 +114,17 @@ class TracingTest {
           version + " " + parents);
     }
     assertEquals(1, received.get("/oauth/oauth2/token").size());
+  }
+
+  @Test
+  void sendsTheCorrelationOfTheOperationInTheRequestIdHeader() {
+    process.document("w-1", "p-known", 1, "corr-1").await().atMost(WAIT);
+    process.document("w-1", "p-unknown", 1, null).await().atMost(WAIT);
+
+    String path = FakePlatform.REQUEST_ID_OF
+        + "/process/v1/workspaces/w-1/processes/%s/versions/1";
+    assertEquals(List.of("corr-1"), received.get(path.formatted("p-known")));
+    assertEquals(List.of("null"), received.get(path.formatted("p-unknown")));
   }
 
   @Test
@@ -154,7 +165,7 @@ class TracingTest {
     Instant started = Instant.now();
 
     try (Scope ignored = message.makeCurrent()) {
-      process.document("w-1", "p-held", 1).await().atMost(WAIT);
+      process.document("w-1", "p-held", 1, "corr-1").await().atMost(WAIT);
     } finally {
       message.end();
     }

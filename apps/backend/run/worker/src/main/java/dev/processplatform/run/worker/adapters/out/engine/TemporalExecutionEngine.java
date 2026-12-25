@@ -110,30 +110,31 @@ public class TemporalExecutionEngine
   }
 
   @Override
-  public Uni<Boolean> cancel(ProcessRun run) {
-    return blocking(() -> cancelled(stubOf(run), run));
+  public Uni<Boolean> cancel(ProcessRun run, CommandContext cause) {
+    return blocking(() -> cancelled(stubOf(run), run, cause));
   }
 
   @Override
-  public Uni<Void> terminate(ProcessRun run, String reason) {
+  public Uni<Void> terminate(ProcessRun run, String reason,
+      CommandContext cause) {
     return blocking(() -> {
-      terminated(stubOf(run), reason);
+      terminated(run, reason, cause);
       return null;
     });
   }
 
   @Override
-  public Uni<Void> pause(ProcessRun run) {
+  public Uni<Void> pause(ProcessRun run, CommandContext cause) {
     return blocking(() -> {
-      onOpenWorkflow(run, stub -> stub.signal("pause"));
+      onOpenWorkflow(run, cause, stub -> stub.signal("pause"));
       return null;
     });
   }
 
   @Override
-  public Uni<Void> resume(ProcessRun run) {
+  public Uni<Void> resume(ProcessRun run, CommandContext cause) {
     return blocking(() -> {
-      onOpenWorkflow(run, stub -> stub.signal("resume"));
+      onOpenWorkflow(run, cause, stub -> stub.signal("resume"));
       return null;
     });
   }
@@ -146,12 +147,12 @@ public class TemporalExecutionEngine
 
   @Override
   public Uni<Void> confirmMilestone(ProcessRun run, MilestoneResult result,
-      IdempotencyKey delivery) {
-    MilestoneAnswer answer = new MilestoneAnswer(delivery.value(),
+      CommandContext cause) {
+    MilestoneAnswer answer = new MilestoneAnswer(cause.key().value(),
         result.milestone(), result.result().value(), result.columnId(),
         result.reason().orElse(null));
     return blocking(() -> {
-      onOpenWorkflow(run,
+      onOpenWorkflow(run, cause,
           stub -> stub.signal("milestoneAnswered", answer));
       return null;
     });
@@ -171,11 +172,12 @@ public class TemporalExecutionEngine
 
   @Override
   public Uni<Void> expireCapacityWait(ProcessRun run, CapacityExpiry expiry,
-      IdempotencyKey delivery) {
-    CapacityExpiryInput input = new CapacityExpiryInput(delivery.value(),
+      CommandContext cause) {
+    CapacityExpiryInput input = new CapacityExpiryInput(cause.key().value(),
         expiry.milestone(), expiry.columnId());
     return blocking(() -> {
-      onOpenWorkflow(run, stub -> stub.signal("capacityWaitExpired", input));
+      onOpenWorkflow(run, cause,
+          stub -> stub.signal("capacityWaitExpired", input));
       return null;
     });
   }
@@ -375,12 +377,13 @@ public class TemporalExecutionEngine
    * O cancelamento de um workflow encerrado não muda nada; o "não encontrado"
    * de um workflow que nunca começou diz que o motor não conhece a execução.
    */
-  private boolean cancelled(WorkflowStub stub, ProcessRun run) {
+  private boolean cancelled(WorkflowStub stub, ProcessRun run,
+      CommandContext cause) {
     try {
       stub.cancel();
       return true;
     } catch (WorkflowNotFoundException notOpen) {
-      return existed(stub, run);
+      return existed(stub, run, cause);
     }
   }
 
@@ -389,27 +392,38 @@ public class TemporalExecutionEngine
    * fazer; a repetição do encerramento, depois de uma falha no meio da
    * migração, precisa seguir sem erro.
    */
-  private void terminated(WorkflowStub stub, String reason) {
+  private void terminated(ProcessRun run, String reason,
+      CommandContext cause) {
     try {
-      stub.terminate(reason);
+      stubOf(run).terminate(reason);
     } catch (WorkflowNotFoundException notOpen) {
-      LOG.infof("Workflow já encerrado ou desconhecido; o encerramento não "
-          + "muda nada");
+      tell("Workflow já encerrado ou desconhecido; o encerramento não muda"
+          + " nada", run, cause);
     }
   }
 
-  private boolean existed(WorkflowStub stub, ProcessRun run) {
+  private boolean existed(WorkflowStub stub, ProcessRun run,
+      CommandContext cause) {
     try {
       stub.describe();
-      LOG.infof("Workflow encerrado; o cancelamento não muda nada run=%s",
-          run.id().value());
+      tell("Workflow encerrado; o cancelamento não muda nada", run, cause);
       return true;
     } catch (WorkflowNotFoundException neverStarted) {
-      LOG.infof(
-          "Workflow nunca iniciado; o cancelamento fecha a projeção run=%s",
-          run.id().value());
+      tell("Workflow nunca iniciado; o cancelamento fecha a projeção", run,
+          cause);
       return false;
     }
+  }
+
+  /**
+   * Registra o pedido que o motor não precisou cumprir, com as chaves da
+   * execução e da operação. WHY: a chamada ao Temporal roda no pool de workers,
+   * onde as chaves da mensagem não chegam.
+   */
+  private static void tell(String outcome, ProcessRun run,
+      CommandContext cause) {
+    LogContext.during(logFieldsOf(run, cause),
+        () -> LOG.infof("%s run=%s", outcome, run.id().value()));
   }
 
   /**
@@ -472,13 +486,12 @@ public class TemporalExecutionEngine
   }
 
   /** O sinal a um workflow já encerrado não muda nada. */
-  private void onOpenWorkflow(ProcessRun run,
+  private void onOpenWorkflow(ProcessRun run, CommandContext cause,
       Consumer<WorkflowStub> action) {
     try {
       action.accept(stubOf(run));
     } catch (WorkflowNotFoundException closed) {
-      LOG.infof("Workflow encerrado; o pedido não muda nada run=%s",
-          run.id().value());
+      tell("Workflow encerrado; o pedido não muda nada", run, cause);
     }
   }
 

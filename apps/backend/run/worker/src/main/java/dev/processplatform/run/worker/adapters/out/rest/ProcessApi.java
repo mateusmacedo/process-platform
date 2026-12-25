@@ -21,6 +21,12 @@ import jakarta.ws.rs.WebApplicationException;
  * NOTE: a versão e a conexão que não existem no workspace (404) voltam
  * vazias; outra falha do {@code process} chega como falha do {@code Uni}, e
  * quem chamou tenta de novo (a fila ou a atividade).
+ *
+ * <p>
+ * NOTE: a {@code correlationId} de cada leitura vai no cabeçalho em que os
+ * serviços esperam o id do pedido, e a busca por ele acha também a linha do
+ * {@code process}. Falta ({@code null}) na atividade agendada por um workflow
+ * anterior a ela, e então o {@code process} gera um id.
  */
 @ApplicationScoped
 public class ProcessApi implements ProcessVersions {
@@ -37,8 +43,9 @@ public class ProcessApi implements ProcessVersions {
 
   @Override
   public Uni<PublishedVersion> find(WorkspaceId workspace,
-      ProcessRef version) {
-    return document(workspace.value(), version.processId(), version.version())
+      ProcessRef version, String correlationId) {
+    return document(workspace.value(), version.processId(), version.version(),
+        correlationId)
         .map(found -> found == null
             ? null
             : new PublishedVersion(version, found.processName(),
@@ -47,19 +54,19 @@ public class ProcessApi implements ProcessVersions {
 
   /** O documento da versão, ou {@code null} quando ela não existe. */
   public Uni<VersionDocument> document(String workspaceId, String processId,
-      int version) {
+      int version, String correlationId) {
     return CallerTrace.keeping(vertx,
-        () -> client.version(workspaceId, processId, version)).onFailure(
-            ProcessApi::isNotFound)
+        () -> client.version(workspaceId, processId, version, correlationId))
+        .onFailure(ProcessApi::isNotFound)
         .recoverWithNull();
   }
 
   /** A conexão do espaço, ou {@code null} quando ela não existe. */
   public Uni<ConnectionDocument> connection(String workspaceId,
-      String connectionId) {
+      String connectionId, String correlationId) {
     return CallerTrace.keeping(vertx,
-        () -> client.connection(workspaceId, connectionId)).onFailure(
-            ProcessApi::isNotFound)
+        () -> client.connection(workspaceId, connectionId, correlationId))
+        .onFailure(ProcessApi::isNotFound)
         .recoverWithNull();
   }
 

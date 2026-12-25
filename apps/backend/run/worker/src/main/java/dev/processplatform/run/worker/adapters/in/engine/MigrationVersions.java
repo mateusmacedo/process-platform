@@ -24,10 +24,12 @@ public class MigrationVersions {
     this.activities = activities;
   }
 
-  public Uni<RunLevel> levelOf(WorkspaceId workspace, ProcessRef version) {
+  public Uni<RunLevel> levelOf(WorkspaceId workspace, ProcessRef version,
+      String correlationId) {
     return Uni.createFrom()
         .item(() -> activities.loadVersions(new VersionRequest(
-            workspace.value(), version.processId(), version.version())))
+            workspace.value(), version.processId(), version.version(), null,
+            correlationId)))
         .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
         .map(documents -> RunDocuments.planOfRun(documents, () -> false));
   }

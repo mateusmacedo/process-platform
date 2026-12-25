@@ -34,7 +34,7 @@ public class ExternalSignalRequestedRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     if (!message.workspaceId().equals(body.text("workspaceId"))) {
       throw new MalformedMessage("workspace do corpo diferente do envelope");
@@ -46,17 +46,22 @@ public class ExternalSignalRequestedRoute implements InboxRoute {
             new WorkspaceId(message.workspaceId()), new RunId(runId),
             integrationId, body.text("senderKey"), body.text("eventName"),
             message.context()))
-        .invoke(verdict -> LogContext.during(message.logFields(),
-            () -> logRefusal(verdict, message, runId, integrationId)))
-        .replaceWithVoid();
+        .map(verdict -> switch (verdict) {
+          case ExternalSignalVerdict.Refused(var reason) -> {
+            LogContext.during(message.logFields(),
+                () -> logRefusal(reason, message, runId, integrationId));
+            yield OWN_LINE;
+          }
+          case ExternalSignalVerdict.Delivered(var delivery) ->
+            HandledMessage.ofSignal(delivery) + " integrationId="
+                + integrationId;
+        });
   }
 
-  private static void logRefusal(ExternalSignalVerdict verdict,
+  private static void logRefusal(ExternalSignalVerdict.Refused.Reason reason,
       InboxMessage message, String runId, String integrationId) {
-    if (verdict instanceof ExternalSignalVerdict.Refused(var reason)) {
-      LOG.warnf("Sinal externo recusado sem repetir: motivo=%s execução=%s"
-          + " integração=%s eventId=%s", reason.value(), runId,
-          integrationId, message.eventId());
-    }
+    LOG.warnf("Sinal externo recusado sem repetir: motivo=%s execução=%s"
+        + " integração=%s eventId=%s", reason.value(), runId, integrationId,
+        message.eventId());
   }
 }

@@ -35,6 +35,7 @@ import dev.processplatform.run.core.domain.model.BindingRef;
 import dev.processplatform.run.core.domain.model.BoardId;
 import dev.processplatform.run.core.domain.model.CardId;
 import dev.processplatform.run.core.domain.model.CommandContext;
+import dev.processplatform.run.core.domain.model.DecisionVerdict;
 import dev.processplatform.run.core.domain.model.IdempotencyKey;
 import dev.processplatform.run.core.domain.model.InterpreterEffect;
 import dev.processplatform.run.core.domain.model.Lifecycle;
@@ -42,7 +43,9 @@ import dev.processplatform.run.core.domain.model.PersonId;
 import dev.processplatform.run.core.domain.model.ProcessRef;
 import dev.processplatform.run.core.domain.model.ProcessRun;
 import dev.processplatform.run.core.domain.model.PublishedVersion;
+import dev.processplatform.run.core.domain.model.ResolutionVerdict;
 import dev.processplatform.run.core.domain.model.RunId;
+import dev.processplatform.run.core.domain.model.SignalVerdict;
 import dev.processplatform.run.core.domain.model.StartRequest;
 import dev.processplatform.run.core.domain.model.TaskForm;
 import dev.processplatform.run.core.domain.model.Trigger;
@@ -123,9 +126,10 @@ class InboxRoutesForRunTest {
     InboxMessage start = message(route.type(), "evt-1", "p-ana",
         startBody("r-1", 2));
 
-    route.deliver(start).await().atMost(WAIT);
+    String left = route.deliver(start).await().atMost(WAIT);
     route.deliver(start).await().atMost(WAIT);
 
+    assertEquals("lifecycle=active", left);
     ProcessRun run = runs.get(WORKSPACE, new RunId("r-1"));
     assertEquals(Lifecycle.ACTIVE, run.lifecycle());
     assertEquals(List.of("Em análise"), run.milestones());
@@ -154,9 +158,10 @@ class InboxRoutesForRunTest {
         new PublishedVersion(PROCESS, "Compras", false));
     StartRequestedRoute route = startRoute();
 
-    route.deliver(message(route.type(), "evt-1", "p-ana",
+    String left = route.deliver(message(route.type(), "evt-1", "p-ana",
         startBody("r-1", 2))).await().atMost(WAIT);
 
+    assertEquals("lifecycle=closed", left);
     ProcessRun run = runs.get(WORKSPACE, new RunId("r-1"));
     assertEquals(Lifecycle.CLOSED, run.lifecycle());
     assertEquals(Optional.of("A versão publicada do processo está desativada."),
@@ -193,10 +198,49 @@ class InboxRoutesForRunTest {
         .put("s", "a");
     body.putArray("uncheckedFields").add("s");
 
-    route.deliver(message(route.type(), "evt-d", "p-bruno", body)).await()
+    String left = route
+        .deliver(message(route.type(), "evt-d", "p-bruno", body)).await()
         .atMost(WAIT);
 
+    assertEquals("delivered=true", left);
     assertEquals(List.of("deliver r-1 r-1.token-2 evt-d [s]"), engine.calls());
+  }
+
+  @Test
+  void saysWhyTheEngineRefusedWithoutThePhraseOfWhoDecided() {
+    runs.put(WORKSPACE, waitingRun());
+    InMemoryRunTimeline timeline = new InMemoryRunTimeline();
+    engine.answer(new DecisionVerdict.Rejected(
+        DecisionVerdict.Rejected.Reason.INVALID_DECISION,
+        Optional.of("Preencha a nota.")));
+    engine.answerSignals(new SignalVerdict.Rejected(
+        SignalVerdict.Rejected.Reason.ACTIVATION_NOT_WAITING));
+    engine.answerResolutions(new ResolutionVerdict.Rejected(
+        ResolutionVerdict.Rejected.Reason.INVALID_RESOLUTION,
+        Optional.of("Preencha a nota.")));
+    ObjectNode onStep = JSON.createObjectNode().put("runId", "r-1")
+        .put("activationId", "token-2");
+
+    assertEquals("delivered=false reason=invalid_decision", left(
+        new TaskDecidedRoute(
+            new DeliverDecision(runs, timeline, engine, CLOCK)),
+        onStep.deepCopy().put("taskId", "r-1.token-2").put("step", "t")
+            .put("action", "complete")));
+    assertEquals("delivered=false reason=activation_not_waiting", left(
+        new SignalRequestedRoute(
+            new DeliverSignal(runs, timeline, engine, CLOCK)),
+        onStep.deepCopy().put("eventName", "pago").put("signalId", "k-1")));
+    assertEquals("delivered=false reason=invalid_resolution", left(
+        new IncidentResolutionRequestedRoute(
+            new DeliverResolution(runs, timeline, engine, CLOCK)),
+        onStep.deepCopy().put("incidentId", "incident-1")
+            .put("kind", "retry")));
+  }
+
+  private static String left(InboxRoute route, ObjectNode body) {
+    String eventId = "evt-" + route.type();
+    return route.deliver(message(route.type(), eventId, "p-ana", body))
+        .await().atMost(WAIT);
   }
 
   @Test
@@ -255,9 +299,11 @@ class InboxRoutesForRunTest {
         .put("reason", "column_removed");
     ObjectNode unknown = body.deepCopy().put("result", "maybe");
 
-    route.deliver(message(route.type(), "evt-m", "system", body)).await()
+    String left = route
+        .deliver(message(route.type(), "evt-m", "system", body)).await()
         .atMost(WAIT);
 
+    assertEquals("delivered=true milestone=Em análise", left);
     assertEquals(List.of("milestone r-1 Em análise refused evt-m"),
         engine.calls());
     assertThrows(MalformedMessage.class, () -> route
@@ -277,13 +323,17 @@ class InboxRoutesForRunTest {
         byAna).state());
     ObjectNode body = JSON.createObjectNode().put("runId", "r-1");
 
-    cancel.deliver(message(cancel.type(), "evt-c", "p-1", body)).await()
+    String cancelled = cancel
+        .deliver(message(cancel.type(), "evt-c", "p-1", body)).await()
         .atMost(WAIT);
-    pause.deliver(message(pause.type(), "evt-p", "p-1", body)).await()
+    String notAwaited = pause
+        .deliver(message(pause.type(), "evt-p", "p-1", body)).await()
         .atMost(WAIT);
     resume.deliver(message(resume.type(), "evt-r", "p-1", body)).await()
         .atMost(WAIT);
 
+    assertEquals("delivered=true", cancelled);
+    assertEquals("delivered=false", notAwaited);
     assertEquals(List.of("run.cancel-requested.v1", "run.pause-requested.v1",
         "run.resume-requested.v1"),
         List.of(cancel.type(), pause.type(), resume.type()));
@@ -337,9 +387,11 @@ class InboxRoutesForRunTest {
     ObjectNode body = JSON.createObjectNode().put("runId", "r-1")
         .put("milestone", "Em análise").put("columnId", "col-1");
 
-    route.deliver(message(route.type(), "evt-e", "system", body)).await()
+    String left = route
+        .deliver(message(route.type(), "evt-e", "system", body)).await()
         .atMost(WAIT);
 
+    assertEquals("delivered=true milestone=Em análise", left);
     assertEquals("card.capacity-wait-expired.v1", route.type());
     assertEquals(List.of("capacity-expired r-1 Em análise evt-e"),
         engine.calls());

@@ -2,11 +2,14 @@ package dev.processplatform.run.worker.adapters.in.engine;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Map;
 import java.util.stream.Stream;
 
 import org.jboss.logging.Logger;
 
+import dev.processplatform.outbox.LogContext;
 import dev.processplatform.run.core.application.service.ReconcileRun;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
@@ -40,6 +43,11 @@ public class ClosedRunsCheck implements ReconcilerActivities {
 
   @Override
   public ReconcileReport reconcileClosed(ReconcileWindow window) {
+    return ScheduledRound.traced(ReconcilerWorkflow.SCHEDULE_ID,
+        () -> reconciled(window));
+  }
+
+  private ReconcileReport reconciled(ReconcileWindow window) {
     int checked = 0;
     int corrected = 0;
     try (Stream<ClosedRun> closed = closedRuns.between(
@@ -53,16 +61,21 @@ public class ClosedRunsCheck implements ReconcilerActivities {
         }
       }
     }
-    LOG.infof("Reconciliação conferiu %d execução(ões) encerrada(s) no motor"
-        + " e corrigiu %d projeção(ões) janela=%s..%s rodada=%s", checked,
-        corrected, window.since(), window.until(), window.correlationId());
-    return new ReconcileReport(checked, corrected);
+    ReconcileReport report = new ReconcileReport(checked, corrected);
+    LogContext.adding(Map.of(LogContext.OPERATION_ID, window.correlationId()),
+        () -> LOG.infof("Reconciliação conferiu %d execução(ões) encerrada(s)"
+            + " no motor e corrigiu %d projeção(ões) janela=%s..%s rodada=%s",
+            report.checked(), report.corrected(), window.since(),
+            window.until(), window.correlationId()));
+    return report;
   }
 
   private boolean corrected(ClosedRun run, ReconcileWindow window) {
     if (run.workspaceId() == null) {
-      LOG.warnf("Execução encerrada no motor sem workspace; a projeção não é"
-          + " tocada run=%s status=%s", run.runId(), run.status());
+      LogContext.adding(keysOf(run, window),
+          () -> LOG.warnf("Execução encerrada no motor sem workspace; a"
+              + " projeção não é tocada run=%s status=%s", run.runId(),
+              run.status()));
       return false;
     }
     boolean fixed = reconcileRun
@@ -70,10 +83,21 @@ public class ClosedRunsCheck implements ReconcilerActivities {
             new RunId(run.runId()), window.correlationId()))
         .await().atMost(CALL_TIMEOUT);
     if (fixed) {
-      LOG.warnf("Projeção aberta de execução encerrada no motor corrigida"
-          + " run=%s workspace=%s status=%s", run.runId(), run.workspaceId(),
-          run.status());
+      LogContext.adding(keysOf(run, window),
+          () -> LOG.warnf("Projeção aberta de execução encerrada no motor"
+              + " corrigida run=%s workspace=%s status=%s", run.runId(),
+              run.workspaceId(), run.status()));
     }
     return fixed;
+  }
+
+  /** A execução da linha e a rodada, que é a operação da correção. */
+  private static Map<String, String> keysOf(ClosedRun run,
+      ReconcileWindow window) {
+    Map<String, String> keys = new HashMap<>();
+    keys.put(LogContext.WORKSPACE_ID, run.workspaceId());
+    keys.put(LogContext.RUN_ID, run.runId());
+    keys.put(LogContext.OPERATION_ID, window.correlationId());
+    return keys;
   }
 }

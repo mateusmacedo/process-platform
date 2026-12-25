@@ -18,8 +18,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.jboss.logmanager.ExtLogRecord;
+import org.jboss.logmanager.Level;
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.outbox.LogContext;
+import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.process.graph.domain.model.Assignee;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
@@ -28,6 +32,7 @@ import dev.processplatform.process.graph.domain.model.NodeKind;
 import dev.processplatform.process.graph.domain.model.Ports;
 import dev.processplatform.process.graph.domain.model.RunGraphs;
 import dev.processplatform.process.graph.domain.model.StepField;
+import dev.processplatform.run.worker.CapturedLog;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.AssigneeView;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.IncidentOpened;
 import dev.processplatform.run.worker.adapters.in.engine.EffectView.IncidentResolved;
@@ -490,6 +495,98 @@ class InterpreterWorkflowIncidentsTest {
           ResolutionInput.SKIP), skipped.effects().get(0));
       assertEquals("ma", assertInstanceOf(StepOpened.class,
           skipped.effects().get(1)).step());
+    }
+  }
+
+  @Test
+  void theExpiredTaskLeavesAWarningThatLeadsToTheIncident() {
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        WorkflowRig rig = WorkflowRig.of(humanFlow("open-incident"))) {
+      rig.start("r-1", List.of());
+      StepOpened h = assertInstanceOf(StepOpened.class,
+          rig.activities().nextProjection().effects().get(0));
+
+      rig.environment().sleep(PAST_THE_DUE_IN);
+      rig.activities().nextProjection();
+
+      String start = "Tarefa vencida; a etapa para num incidente";
+      assertEquals(
+          List.of(start + " run=r-1 ativação=" + h.activation()
+              + " origem=task-expired operação=" + WorkflowRig.CORRELATION),
+          log.messagesStartingWith(start));
+      assertLeadsToTheIncident(log.lineStartingWith(start), h.activation());
+    }
+  }
+
+  private static void assertLeadsToTheIncident(ExtLogRecord line,
+      String activation) {
+    assertEquals(Level.WARN, line.getLevel());
+    assertEquals("incident-1", line.getMdc(LogContext.INCIDENT_ID));
+    assertEquals(activation, line.getMdc(LogContext.ACTIVATION_ID));
+    assertEquals("r-1", line.getMdc(LogContext.RUN_ID));
+    assertEquals(WorkflowRig.CORRELATION,
+        line.getMdc(LogContext.OPERATION_ID));
+  }
+
+  @Test
+  void theExpiredCapacityWaitLeavesAWarningAndItsRepetitionALineAndAMeasure() {
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        CapturedMeasures measures = new CapturedMeasures();
+        WorkflowRig rig = WorkflowRig.of(milestoneFlow())) {
+      RunWorkflow workflow = rig.start("r-1", List.of(MILESTONE));
+      MilestoneReached reached = assertInstanceOf(MilestoneReached.class,
+          rig.activities().nextProjection().effects().get(0));
+
+      workflow.capacityWaitExpired(new CapacityExpiryInput("evt-expired",
+          MILESTONE, "col-1"));
+      workflow.capacityWaitExpired(new CapacityExpiryInput("evt-expired",
+          MILESTONE, "col-1"));
+      rig.activities().nextProjection();
+      workflow.resolveIncident(resolution("evt-skip", "incident-1",
+          reached.activation(), ResolutionInput.SKIP));
+
+      String start = "Vaga vencida; o marco para num incidente";
+      assertEquals(List.of(start + " run=r-1 ativação=" + reached.activation()
+          + " origem=capacity-expired marco=" + MILESTONE + " operação="
+          + WorkflowRig.CORRELATION), log.messagesStartingWith(start));
+      assertLeadsToTheIncident(log.lineStartingWith(start),
+          reached.activation());
+      assertEquals(
+          List.of("Vencimento de vaga descartado; nada muda run=r-1 marco="
+              + MILESTONE + " evento=evt-expired motivo=repeated operação="
+              + WorkflowRig.CORRELATION),
+          log.messagesStartingWith("Vencimento de vaga descartado"));
+      assertEquals(List.of(WorkflowMeasures.REPEATED),
+          measures.reasonsOf(MetricLines.CAPACITY_EXPIRY_DISCARDED));
+    }
+  }
+
+  @Test
+  void theRepeatedAnswerOfAMilestoneLeavesALineAndAMeasure() {
+    try (CapturedLog log = CapturedLog.of(InterpreterWorkflow.class);
+        CapturedMeasures measures = new CapturedMeasures();
+        WorkflowRig rig = WorkflowRig.of(milestoneFlow())) {
+      RunWorkflow workflow = rig.start("r-1", List.of(MILESTONE));
+      rig.activities().nextProjection();
+      MilestoneAnswer applied = new MilestoneAnswer("evt-applied", MILESTONE,
+          "applied", "col-1", null);
+
+      workflow.milestoneAnswered(applied);
+      workflow.milestoneAnswered(applied);
+      StepOpened opened = openedAt("ma", rig.activities().nextProjection());
+      workflow.decide(InterpreterWorkflowTest.complete("e-1",
+          opened.activation(), "ma"));
+
+      assertEquals(
+          List.of("Resposta de marco descartada; nada muda run=r-1 marco="
+              + MILESTONE + " evento=evt-applied motivo=repeated operação="
+              + WorkflowRig.CORRELATION),
+          log.messagesStartingWith("Resposta de marco"));
+      assertEquals(List.of(WorkflowMeasures.REPEATED),
+          measures.reasonsOf(MetricLines.MILESTONE_ANSWER_DISCARDED));
+      assertEquals(MILESTONE,
+          measures.linesOf(MetricLines.MILESTONE_ANSWER_DISCARDED).getFirst()
+              .path("milestone").asText());
     }
   }
 

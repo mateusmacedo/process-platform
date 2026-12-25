@@ -26,10 +26,12 @@ public class RunAnalysisRequestedRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     return analyze.execute(new WorkspaceId(message.workspaceId()),
-        new MigrationAnalysisId(body.text("analysisId")))
-        .replaceWithVoid();
+        new MigrationAnalysisId(body.text("analysisId")),
+        message.context().correlationId())
+        .map(analysis -> "analysisId=" + analysis.id().value() + " status="
+            + analysis.status() + " runs=" + analysis.entries().size());
   }
 }

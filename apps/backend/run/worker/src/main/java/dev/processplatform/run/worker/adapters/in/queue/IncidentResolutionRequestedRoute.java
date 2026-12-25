@@ -6,6 +6,7 @@ import dev.processplatform.run.core.domain.model.IncidentId;
 import dev.processplatform.run.core.domain.model.Resolution;
 import dev.processplatform.run.core.domain.model.ResolutionKind;
 import dev.processplatform.run.core.domain.model.ResolutionRequest;
+import dev.processplatform.run.core.domain.model.ResolutionVerdict;
 import dev.processplatform.run.core.domain.model.RunId;
 import dev.processplatform.run.core.domain.model.TaskAssignee;
 import dev.processplatform.run.core.domain.model.WorkspaceId;
@@ -37,7 +38,7 @@ public class IncidentResolutionRequestedRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     ResolutionKind kind = ResolutionKind.fromValue(body.text("kind"))
         .orElseThrow(() -> new MalformedMessage(
@@ -52,7 +53,12 @@ public class IncidentResolutionRequestedRoute implements InboxRoute {
         .execute(new DeliverResolution.Command(
             new WorkspaceId(message.workspaceId()),
             new RunId(body.text("runId")), resolution, message.context()))
-        .replaceWithVoid();
+        .map(verdict -> switch (verdict) {
+          case ResolutionVerdict.Accepted accepted ->
+            HandledMessage.delivered(true);
+          case ResolutionVerdict.Rejected rejected ->
+            HandledMessage.refused(rejected.reason().value());
+        });
   }
 
   /** O responsável da reatribuição; sem ele, a de qualquer membro. */

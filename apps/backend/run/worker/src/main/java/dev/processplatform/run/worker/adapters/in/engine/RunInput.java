@@ -30,7 +30,9 @@ import dev.processplatform.process.graph.domain.model.ResumeEntry;
 public record RunInput(String workspaceId, String runId, String processId,
     int processVersion, List<String> milestones, String cause,
     String correlationId, String cardAssignee, Integer depth,
-    String startedBy, ResumeEntry resume, CaughtByCaller caught) {
+    String startedBy, ResumeEntry resume, CaughtByCaller caught)
+    implements
+      CorrelatedInput {
 
   public RunInput {
     milestones = List.copyOf(milestones);

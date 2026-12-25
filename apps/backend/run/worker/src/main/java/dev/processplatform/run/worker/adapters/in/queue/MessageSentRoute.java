@@ -39,7 +39,7 @@ public class MessageSentRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     String sender = body.text("runId");
     String messageName = body.text("messageName");
@@ -52,6 +52,6 @@ public class MessageSentRoute implements InboxRoute {
         .invoke(outcome -> report.register(message,
             new MessageReport.Entry(MessageReport.Origin.RUN, sender,
                 message.eventId(), messageName, outcome)))
-        .replaceWithVoid();
+        .replaceWith(OWN_LINE);
   }
 }

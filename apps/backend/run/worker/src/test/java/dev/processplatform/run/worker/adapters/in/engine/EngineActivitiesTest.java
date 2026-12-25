@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -169,10 +171,12 @@ class EngineActivitiesTest {
     publish("p-sub", 1, inner);
 
     VersionDocuments documents = activities
-        .loadVersions(new VersionRequest("w-1", "p-buy", 2));
+        .loadVersions(new VersionRequest("w-1", "p-buy", 2, "r-1",
+            "corr-1"));
 
     assertEquals(List.of("w-1/p-buy/2", "w-1/p-sub/1", "w-1/p-gone/1",
         "w-1/p-deep/1"), process.reads());
+    assertEquals(Collections.nCopies(4, "corr-1"), process.requestIds());
     assertEquals(1, documents.called().size());
     assertEquals("p-sub", documents.called().get(0).processId());
     assertEquals(GraphDocument.newDocument(inner).toString(),
@@ -186,7 +190,8 @@ class EngineActivitiesTest {
         GraphDocument.newDocument(around(task("t"))), 2));
 
     VersionDocuments documents = activities
-        .loadVersions(new VersionRequest("w-1", "p-buy", 2));
+        .loadVersions(new VersionRequest("w-1", "p-buy", 2, "r-1",
+            "corr-1"));
 
     assertEquals(2, documents.semantics());
   }
@@ -199,9 +204,11 @@ class EngineActivitiesTest {
     process.connect("w-1", erp);
 
     assertEquals(erp,
-        activities.loadConnection(new ConnectionRequest("w-1", "c-erp")));
+        activities.loadConnection(new ConnectionRequest("w-1", "c-erp",
+            "r-1", "corr-1")));
     assertNull(activities.loadConnection(new ConnectionRequest("w-1",
-        "c-gone")));
+        "c-gone", null, null)));
+    assertEquals(Arrays.asList("corr-1", null), process.requestIds());
   }
 
   @Test
@@ -209,9 +216,11 @@ class EngineActivitiesTest {
     process.publish("w-1", "p-bad", FakeProcess.version(1, true,
         new ObjectMapper().createObjectNode().put("version", 1)));
 
-    assertNull(activities.loadVersions(new VersionRequest("w-1", "p-x", 1))
+    assertNull(activities.loadVersions(new VersionRequest("w-1", "p-x", 1,
+        "r-1", "corr-1"))
         .main());
-    assertTrue(activities.loadVersions(new VersionRequest("w-1", "p-bad", 1))
+    assertTrue(activities.loadVersions(new VersionRequest("w-1", "p-bad", 1,
+        "r-1", "corr-1"))
         .called().isEmpty());
   }
 

@@ -13,8 +13,9 @@ import jakarta.enterprise.inject.Produces;
 
 public class TraceSampling {
 
-  // WHY: só o consumo de uma mensagem começa um trace. As agendas do Temporal
-  // rodam a cada poucos segundos e virariam ruído; o resto segue o pai.
+  // WHY: só o consumo de uma mensagem e a rodada de uma agenda, que abrem um
+  // span CONSUMER, começam um trace; o resto segue o pai. Sem isso, a leitura
+  // contínua da fila e as chamadas do próprio Temporal virariam ruído.
   @Produces
   @ApplicationScoped
   Sampler rootsOnConsumption() {

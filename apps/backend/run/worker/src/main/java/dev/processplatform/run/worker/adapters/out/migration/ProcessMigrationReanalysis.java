@@ -58,16 +58,19 @@ public class ProcessMigrationReanalysis implements MigrationReanalysis {
 
   @Override
   public Uni<RunMigrationVerdict> reanalyze(WorkspaceId workspace,
-      MigrationPlan plan, ProcessRun run, RunMigrationAnalyzer.Phase phase) {
-    return levels.levelOf(workspace, run.process()).flatMap(from -> levels
-        .levelOf(workspace, plan.to()).flatMap(to -> versions
-            .find(workspace, plan.to()).flatMap(published -> assigneeOf(
-                workspace, run.id(), null, 0).map(
-                    assignee -> analyzer.analyze(
-                        new RunMigrationAnalyzer.Input(run, from, to,
-                            published != null && published.active(), plan,
-                            assignee),
-                        phase)))));
+      MigrationPlan plan, ProcessRun run, RunMigrationAnalyzer.Phase phase,
+      String correlationId) {
+    return levels.levelOf(workspace, run.process(), correlationId)
+        .flatMap(from -> levels
+            .levelOf(workspace, plan.to(), correlationId).flatMap(to -> versions
+                .find(workspace, plan.to(), correlationId)
+                .flatMap(published -> assigneeOf(
+                    workspace, run.id(), null, 0).map(
+                        assignee -> analyzer.analyze(
+                            new RunMigrationAnalyzer.Input(run, from, to,
+                                published != null && published.active(), plan,
+                                assignee),
+                            phase)))));
   }
 
   private Uni<Optional<StepAssignee>> assigneeOf(WorkspaceId workspace,

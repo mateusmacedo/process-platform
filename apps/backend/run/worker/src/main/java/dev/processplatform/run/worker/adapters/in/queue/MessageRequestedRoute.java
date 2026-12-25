@@ -43,7 +43,7 @@ public class MessageRequestedRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     MessageTarget target = new MessageTarget(new RunId(body.text("runId")),
         new ActivationId(body.text("activationId")));
@@ -56,7 +56,7 @@ public class MessageRequestedRoute implements InboxRoute {
             message.context()))
         .invoke(verdict -> report.register(message,
             entryOf(message, addressed, target, MessageResult.of(verdict))))
-        .replaceWithVoid();
+        .replaceWith(OWN_LINE);
   }
 
   /**

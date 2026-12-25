@@ -87,6 +87,11 @@ class TemporalExecutionEngineTest {
         "localhost:7233", "test", WorkflowRig.QUEUE, Duration.ofSeconds(5)));
   }
 
+  private static CommandContext cause(String eventId) {
+    return new CommandContext(Actor.system(), new IdempotencyKey(eventId),
+        "hash", WorkflowRig.CORRELATION);
+  }
+
   private static ProcessRun run(String id, List<String> milestones) {
     return run(id, milestones, Optional.empty());
   }
@@ -192,6 +197,41 @@ class TemporalExecutionEngineTest {
   }
 
   @Test
+  void keepsTheKeysOfTheCauseInTheRequestsThatChangeNothing() {
+    try (WorkflowRig rig = WorkflowRig.of(around(task("t")));
+        CapturedLog log = CapturedLog.of(TemporalExecutionEngine.class)) {
+      TemporalExecutionEngine engine = engineOn(rig);
+      ProcessRun run = run("r-1", List.of());
+      engine.start(run, CAUSE).await().atMost(WAIT);
+      rig.activities().nextProjection();
+
+      engine.terminate(run, "migrated", CAUSE).await().atMost(WAIT);
+      engine.terminate(run, "migrated", CAUSE).await().atMost(WAIT);
+      engine.cancel(run, CAUSE).await().atMost(WAIT);
+      engine.cancel(run("r-never", List.of()), CAUSE).await().atMost(WAIT);
+      engine.pause(run, CAUSE).await().atMost(WAIT);
+
+      assertToldOnceWithTheKeys(log, "r-1",
+          "Workflow já encerrado ou desconhecido; o encerramento");
+      assertToldOnceWithTheKeys(log, "r-1",
+          "Workflow encerrado; o cancelamento");
+      assertToldOnceWithTheKeys(log, "r-never", "Workflow nunca iniciado");
+      assertToldOnceWithTheKeys(log, "r-1", "Workflow encerrado; o pedido");
+    }
+  }
+
+  private static void assertToldOnceWithTheKeys(CapturedLog log, String run,
+      String start) {
+    assertEquals(1, log.messagesStartingWith(start).size());
+    assertTrue(
+        log.messagesStartingWith(start).getFirst().endsWith("run=" + run));
+    log.assertCorrelated(start, WorkflowRig.WORKSPACE,
+        WorkflowRig.CORRELATION);
+    assertEquals(run,
+        log.lineStartingWith(start).getMdc(LogContext.RUN_ID));
+  }
+
+  @Test
   void deliversTheDecisionAndTranslatesTheRefusalOfTheValidator() {
     Graph twoSteps = graph(
         List.of(node("s", NodeKind.START), task("t"), task("u"), end("e")),
@@ -204,11 +244,11 @@ class TemporalExecutionEngineTest {
 
       DecisionVerdict gone = deliver(engine, run, complete("token-99", "t"),
           "e-0");
-      engine.pause(run).await().atMost(WAIT);
+      engine.pause(run, CAUSE).await().atMost(WAIT);
       rig.activities().nextResult();
       DecisionVerdict paused = deliver(engine, run,
           complete(opened.activation(), "t"), "e-1");
-      engine.resume(run).await().atMost(WAIT);
+      engine.resume(run, CAUSE).await().atMost(WAIT);
       rig.activities().nextResult();
       Decision invalid = new Decision(new TaskId("r-1.x"),
           new ActivationId(opened.activation()), "t", Decision.Action.CHOOSE,
@@ -328,17 +368,17 @@ class TemporalExecutionEngineTest {
       MilestoneResult applied = new MilestoneResult(MILESTONE,
           MilestoneResult.Result.APPLIED, "col-1", Optional.empty());
 
-      engine.confirmMilestone(run, applied, new IdempotencyKey("e-applied"))
+      engine.confirmMilestone(run, applied, cause("e-applied"))
           .await().atMost(WAIT);
       Projection settled = rig.activities().nextProjection();
-      engine.cancel(run).await().atMost(WAIT);
+      engine.cancel(run, CAUSE).await().atMost(WAIT);
       rig.activities().nextResult();
       WorkflowStub cancelled = rig.stub("r-1");
       assertThrows(WorkflowFailedException.class,
           () -> cancelled.getResult(Object.class));
-      engine.confirmMilestone(run, applied, new IdempotencyKey("e-late"))
+      engine.confirmMilestone(run, applied, cause("e-late"))
           .await().atMost(WAIT);
-      boolean known = engine.cancel(run).await().atMost(WAIT);
+      boolean known = engine.cancel(run, CAUSE).await().atMost(WAIT);
 
       assertTrue(known);
       assertEquals("e-applied", settled.cause());
@@ -355,8 +395,8 @@ class TemporalExecutionEngineTest {
     try (WorkflowRig rig = WorkflowRig.of(around(task("t")))) {
       TemporalExecutionEngine engine = engineOn(rig);
 
-      boolean known = engine.cancel(run("r-never", List.of())).await()
-          .atMost(WAIT);
+      boolean known = engine.cancel(run("r-never", List.of()), CAUSE)
+          .await().atMost(WAIT);
 
       assertFalse(known);
     }
@@ -375,9 +415,10 @@ class TemporalExecutionEngineTest {
       EngineResult closed = missing.activities().nextResult();
       missing.stub("r-1").getResult(Object.class);
 
-      engine.pause(run).await().atMost(WAIT);
+      engine.pause(run, CAUSE).await().atMost(WAIT);
       rig.activities().nextResult();
-      engine.pause(run("r-never", List.of())).await().atMost(WAIT);
+      engine.pause(run("r-never", List.of()), CAUSE).await()
+          .atMost(WAIT);
 
       assertInstanceOf(EngineState.Paused.class,
           engine.describe(run).await().atMost(WAIT));
@@ -417,7 +458,7 @@ class TemporalExecutionEngineTest {
       rig.activities().nextProjection();
 
       engine.expireCapacityWait(run, new CapacityExpiry(MILESTONE, "col-1"),
-          new IdempotencyKey("e-expired")).await().atMost(WAIT);
+          cause("e-expired")).await().atMost(WAIT);
       EffectView.IncidentOpened incident = assertInstanceOf(
           EffectView.IncidentOpened.class,
           rig.activities().nextProjection().effects().get(0));
@@ -462,7 +503,7 @@ class TemporalExecutionEngineTest {
                   Map.of(), Optional.empty(), Optional.empty())),
           "e-2");
       engine.expireCapacityWait(run, new CapacityExpiry(MILESTONE, "col-1"),
-          new IdempotencyKey("e-3")).await().atMost(WAIT);
+          cause("e-3")).await().atMost(WAIT);
 
       assertEquals(new ResolutionVerdict.Rejected(
           ResolutionVerdict.Rejected.Reason.RUN_CLOSED, Optional.empty()),

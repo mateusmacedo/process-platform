@@ -341,7 +341,7 @@ class FlociRecoveryTest {
 
     drain(before);
     InboxMessage decided = completion(run.value(), first);
-    CompletableFuture<Void> waiting = decisions.deliver(decided)
+    CompletableFuture<String> waiting = decisions.deliver(decided)
         .subscribeAsCompletionStage();
     polled(waiting::isDone, Boolean::booleanValue, SETTLE);
     restartWorker();
@@ -365,7 +365,7 @@ class FlociRecoveryTest {
    * espera passar do prazo da entrega, a mensagem volta pela fila, e a
    * reentrega é feita aqui, como a fila faria.
    */
-  private void deliveredOrRedelivered(CompletableFuture<Void> waiting,
+  private void deliveredOrRedelivered(CompletableFuture<String> waiting,
       InboxMessage decided) throws InterruptedException {
     try {
       waiting.get(WAIT.toSeconds(), TimeUnit.SECONDS);

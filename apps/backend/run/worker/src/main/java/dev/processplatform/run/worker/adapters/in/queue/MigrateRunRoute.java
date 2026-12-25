@@ -29,13 +29,13 @@ public class MigrateRunRoute implements InboxRoute {
   }
 
   @Override
-  public Uni<Void> deliver(InboxMessage message) {
+  public Uni<String> deliver(InboxMessage message) {
     MessageBody body = new MessageBody(message.body());
     return conductor.advanceUntilWait(new MigrationConductor.Step(
         new WorkspaceId(message.workspaceId()),
         new MigrationPlanId(body.text("planId")),
         new RunId(body.text("runId")),
         message.context().correlationId()), MAX_STEPS_PER_DELIVERY)
-        .replaceWithVoid();
+        .map(HandledMessage::ofMigration);
   }
 }

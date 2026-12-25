@@ -11,7 +11,9 @@ import dev.processplatform.process.graph.domain.model.RunKeyCriterion;
  * mensagem que chegou antes delas (ADR 0057).
  */
 public record RetainedLookup(String workspaceId, String runId,
-    String correlationId, List<RetainedWait> waits) {
+    String correlationId, List<RetainedWait> waits)
+    implements
+      CorrelatedInput {
 
   public RetainedLookup {
     waits = List.copyOf(waits);
