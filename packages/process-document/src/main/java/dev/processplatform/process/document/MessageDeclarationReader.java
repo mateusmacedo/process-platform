@@ -18,11 +18,12 @@ final class MessageDeclarationReader {
   private static final String ID = "id";
   private static final String NAME = "name";
   private static final String ITEM_REF = "itemRef";
+  private static final String RETENTION = "retention";
   private static final String MESSAGE_REF = "messageRef";
   private static final String DOCUMENTATION = "documentation";
   private static final String EXTENSIONS = "extensionElements";
   private static final Set<String> MESSAGE_MEMBERS = Set.of(ID, NAME, ITEM_REF,
-      DOCUMENTATION, EXTENSIONS);
+      RETENTION, DOCUMENTATION, EXTENSIONS);
   private static final Set<String> DEFINITION_MEMBERS = Set.of(ID, "type",
       MESSAGE_REF, DOCUMENTATION, EXTENSIONS);
 
@@ -47,6 +48,7 @@ final class MessageDeclarationReader {
     return new MessageDeclaration(path.member(ID).text(message.get(ID)),
         path.member(NAME).text(message.get(NAME)),
         path.member(ITEM_REF).optionalText(message.get(ITEM_REF)),
+        path.member(RETENTION).optionalText(message.get(RETENTION)),
         DeclarationReader.documentation(message.get(DOCUMENTATION),
             path.member(DOCUMENTATION)),
         DeclarationReader.extensions(message.get(EXTENSIONS),
