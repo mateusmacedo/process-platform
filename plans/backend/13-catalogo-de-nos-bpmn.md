@@ -24,6 +24,34 @@ Valem até a entrega 13 terminar. Não são regra do projeto e não passam para 
 - Não se cria issue, "salvo necessidade extrema caso comprometa a vida do projeto". O que for descoberto é feito na hora, no PR do trabalho aberto, com registro no relatório.
 - Cada PR fecha pelo menos cinco issues, porque a esteira é cara.
 
+## Escopo reduzido (mantenedor, 25/12/2026)
+
+Esta seção vale no lugar do "100%" definido em 24/12 e de tudo que dependa dele neste plano: o objetivo, a tabela das partes, as decisões pendentes e os critérios de aceite. O texto de 24/12 fica como registro.
+
+- **Critério**: uso prático. **Público**: processos internos de empresas.
+- **O que fica e o que sai**, com o motivo de cada corte: [proposta de escopo](./13-levantamento/proposta-de-escopo.md), com a lista confirmada item a item.
+- **A entrega 13 termina na primeira etapa** (328 pontos): eventos, inícios e fins, prazo com lembrete, gateway de eventos, chamada com dados, trabalho de pessoas, importação de contratos e o objeto de dados no desenho.
+- **O resto fica na milestone 32, "BPMN: próximas etapas"**: a segunda etapa (importar e exportar BPMN, tabela de decisão, tempo por etapa, subprocesso de evento e acabamento do desenho), que é a entrega seguinte, e o que saiu, que só volta quando um cliente pedir.
+
+| Partes           | O que a entrega 13 leva                                                | Milestone "BPMN: próximas etapas" |
+| ---------------- | ---------------------------------------------------------------------- | --------------------------------- |
+| 1                | #179 a #185 e #186, que vira a importação de contratos (32)            | #187                              |
+| 2                | #189 a #193                                                            | #194 a #197                       |
+| 3                | #198 (8), #199, #200 e #201 (13)                                       | #202 a #207                       |
+| 4                | #208 a #211 e #215 (2)                                                 | #212 a #214                       |
+| 5                | #216, #217, #218, #220 e #221                                          | #219, #222 e #223                 |
+| 6, 8, 9 e 10     | #161 (3), #163 (28), #164 (21) e #165 (33)                             | -                                 |
+| 7 e 12           | #162, só o gateway de eventos (13), e #167, só os dados na chamada (5) | -                                 |
+| 11, 13 e 16 a 20 | -                                                                      | #166, #168, #171 a #175           |
+| 14 e 15          | #169 (13) e #170 (5)                                                   | -                                 |
+
+Critérios de aceite da entrega com o escopo reduzido:
+
+- [ ] Todas as issues da milestone 23 estão na `main`, cada uma com a tela junto do backend.
+- [ ] Cada requisito do que ficou está em "atendido", com a citação do código, e o que tem execução tem o caso da suíte de conformidade; o que saiu está marcado na lista com o destino dele.
+- [ ] Versões de processo já publicadas continuam rodando como estão.
+- [ ] Um processo por elemento foi montado, publicado e executado pelo painel no Floci, e os sinais novos foram vistos na pilha de observabilidade.
+
 ## Estado atual (com evidência)
 
 O levantamento de 24/12/2026 tem três bases, todas com citação conferida por script (arquivo, linha e trecho):
@@ -55,11 +83,11 @@ Cada parte é uma sub-issue da [#151](https://github.com/mateusmacedo/process-pl
 
 | #   | Parte                                                                                                          | Issue                                                               | Requisitos | A implementar | Pontos a decidir | Estimativa | Depende de                     | Estado       |
 | --- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------- | ------------- | ---------------- | ---------- | ------------------------------ | ------------ |
-| 1   | [Mensagens, sinais, erros e escalações: definições e correlação](./13-requisitos/mensagens-sinais-erros.md)    | [#156](https://github.com/mateusmacedo/process-platform/issues/156) | 199        | 199           | 6                | 128        | -                              | em andamento |
-| 2   | [Eventos de borda de todos os tipos](./13-requisitos/eventos-de-borda.md)                                      | [#157](https://github.com/mateusmacedo/process-platform/issues/157) | 129        | 113           | 9                | 84         | 1                              | desenhada    |
+| 1   | [Mensagens, sinais, erros e escalações: definições e correlação](./13-requisitos/mensagens-sinais-erros.md)    | [#156](https://github.com/mateusmacedo/process-platform/issues/156) | 199        | 141           | 6                | 128        | -                              | em andamento |
+| 2   | [Eventos de borda de todos os tipos](./13-requisitos/eventos-de-borda.md)                                      | [#157](https://github.com/mateusmacedo/process-platform/issues/157) | 129        | 63            | 9                | 84         | 1                              | desenhada    |
 | 3   | [Eventos de início e instanciação do processo](./13-requisitos/inicio-por-evento.md)                           | [#158](https://github.com/mateusmacedo/process-platform/issues/158) | 105        | 90            | 2                | 136        | 1                              | desenhada    |
-| 4   | [Eventos intermediários de captura e de lançamento](./13-requisitos/eventos-intermediarios.md)                 | [#159](https://github.com/mateusmacedo/process-platform/issues/159) | 150        | 130           | 7                | 50         | 1                              | desenhada    |
-| 5   | [Eventos de fim e término da instância](./13-requisitos/eventos-de-fim.md)                                     | [#160](https://github.com/mateusmacedo/process-platform/issues/160) | 81         | 66            | 2                | 43         | 1, 2                           | desenhada    |
+| 4   | [Eventos intermediários de captura e de lançamento](./13-requisitos/eventos-intermediarios.md)                 | [#159](https://github.com/mateusmacedo/process-platform/issues/159) | 150        | 99            | 7                | 50         | 1                              | desenhada    |
+| 5   | [Eventos de fim e término da instância](./13-requisitos/eventos-de-fim.md)                                     | [#160](https://github.com/mateusmacedo/process-platform/issues/160) | 81         | 40            | 2                | 43         | 1, 2                           | desenhada    |
 | 6   | [Fluxos de sequência: condicional, padrão e regras de conexão](./13-requisitos/fluxos-de-sequencia.md)         | [#161](https://github.com/mateusmacedo/process-platform/issues/161) | 156        | 88            | 7                | 69         | 1                              | desenhada    |
 | 7   | [Gateways: exclusivo, inclusivo, paralelo, baseado em eventos e complexo](./13-requisitos/gateways.md)         | [#162](https://github.com/mateusmacedo/process-platform/issues/162) | 188        | 133           | 19               | 21         | 4, 6                           | não iniciada |
 | 8   | [Tarefas: serviço, envio, recebimento, usuário, manual, script e regra de negócio](./13-requisitos/tarefas.md) | [#163](https://github.com/mateusmacedo/process-platform/issues/163) | 103        | 77            | 9                | 87         | 1                              | desenhada    |
