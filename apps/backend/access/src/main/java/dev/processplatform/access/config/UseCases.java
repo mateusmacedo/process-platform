@@ -40,6 +40,8 @@ import dev.processplatform.access.core.domain.port.out.Memberships;
 import dev.processplatform.access.core.domain.port.out.People;
 import dev.processplatform.access.core.domain.port.out.Roles;
 import dev.processplatform.access.core.domain.port.out.Workspaces;
+import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.rest.errors.RefusalCounter;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
@@ -50,6 +52,15 @@ import jakarta.inject.Singleton;
  */
 @ApplicationScoped
 public class UseCases {
+
+  /** A medida dos pedidos que a API responde com erro, por código. */
+  @Produces
+  @ApplicationScoped
+  RefusalCounter refusals() {
+    MetricLines metrics = MetricLines.ofThisApplication();
+    return refusal -> metrics.count(MetricLines.REQUEST_REFUSALS, 1,
+        refusal.properties());
+  }
 
   @Produces
   @ApplicationScoped

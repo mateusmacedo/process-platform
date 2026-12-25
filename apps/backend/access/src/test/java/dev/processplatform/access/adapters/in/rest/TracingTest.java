@@ -6,8 +6,10 @@ import static dev.processplatform.tracing.fixtures.Traces.traceparent;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.lessThan;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.processplatform.tracing.fixtures.FakeAccess;
+import dev.processplatform.tracing.fixtures.MeasureLines;
 import dev.processplatform.tracing.fixtures.RecordedSpans;
 import dev.processplatform.tracing.fixtures.RequestLines;
 import dev.processplatform.tracing.fixtures.Traces;
@@ -97,6 +99,25 @@ class TracingTest {
         .header("X-Request-Id", "req-trace").when().delete(PATH);
 
     assertEquals("req-trace", lines.lineOf(traceId).requestId());
+  }
+
+  @Test
+  void writesTheCodeOfTheRefusalInTheRequestLineAndInTheMeasure() {
+    String refused = newTraceId();
+
+    try (MeasureLines measures = MeasureLines.capture()) {
+      given().header("traceparent", traceparent(refused, "01")).when()
+          .delete(GROUP).then().statusCode(403);
+
+      assertEquals("forbidden", lines.lineOf(refused).code());
+      assertEquals(1, measures.of("RequestRefusals").size());
+      String measure = measures.of("RequestRefusals").getFirst();
+      assertTrue(measure.contains("\"code\":\"forbidden\""), measure);
+      assertTrue(measure.contains("\"status\":\"403\""), measure);
+      assertTrue(
+          measure.contains("\"route\":\"/workspaces/{id}/groups/{groupId}\""),
+          measure);
+    }
   }
 
   @Test

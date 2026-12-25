@@ -141,7 +141,7 @@ Toda linha de log de um pedido leva `mdc.requestId`, `mdc.operationId` (o mesmo 
 | `directory_group_changed`             | `groupId`, `kind`, `change` (`created`, `updated`, `deleted` ou `member_removed`) e `members`, quantas pessoas ficaram (na exclusão, quantas havia) | Agrupamento criado, alterado ou excluído, ou membro removido do workspace |
 | `directory_member_attributes_changed` | `attributes`, só com as chaves que entraram, saíram ou mudaram de valor                                                                             | Atributos de um membro trocados                                           |
 
-A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span.
+A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span. As chamadas ao DynamoDB e ao Cognito entram no mesmo trace. O pedido recusado leva o código em `mdc.code` da `request_completed` e conta na medida `RequestRefusals`, com `code`, `status` e `route`.
 
 ## Trocar de provedor de identidade
 
