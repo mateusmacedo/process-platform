@@ -190,6 +190,47 @@
         },
         "overrides": []
       }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Erros vistos só pelo navegador",
+      "description": "O que o painel relatou ao BFF, por tipo: a tela que quebrou (screen_error), o script que falhou (script_error) e o pedido que ficou sem resposta (request_failed). A série \"sem linha de log\" conta o que passou do teto por pessoa. Cada erro é a linha client_event no dashboard Logs.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (tipo) (sum_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientEvents\"` | json tipo=\"Kind\", total=\"ClientEvents\" | unwrap total | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{tipo}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(sum_over_time({service_name=\"backoffice-bff\"} |= `\"Name\":\"ClientEvents\"` | json total=\"ClientEventsUnwritten\" | unwrap total | __error__=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "sem linha de log"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
     }
   ]
 }
