@@ -178,6 +178,7 @@ describe('rascunho com definições', () => {
         messages: [],
         correlationProperties: [],
         correlationKeys: [],
+        correlationSubscriptions: [],
         eventDefinitions: [],
       },
     });

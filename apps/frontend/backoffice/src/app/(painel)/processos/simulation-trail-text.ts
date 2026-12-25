@@ -8,6 +8,7 @@ import type {
 import type { ErrorOrigin } from '@/shared/api/process-simulation-error-contract';
 import type { UnknownRecord } from '@/shared/process/stored-values';
 
+import type { Declarations } from './model/declarations';
 import { eventLineOf } from './simulation-event-text';
 
 /** Uma linha da trilha: o que aconteceu e os detalhes dela (valores, condição, observação). */
@@ -112,7 +113,12 @@ interface Line {
   readonly details?: readonly string[];
 }
 
-function lineOf(effect: SimulationEffect): Line {
+interface LineParams {
+  readonly effect: SimulationEffect;
+  readonly declarations: Declarations;
+}
+
+function lineOf({ effect, declarations }: LineParams): Line {
   switch (effect.type) {
     case 'process-started':
       return { text: 'Processo iniciado.' };
@@ -199,18 +205,25 @@ function lineOf(effect: SimulationEffect): Line {
         details: valueDetails(effect.values),
       };
     default: {
-      const { text, values = {} } = eventLineOf(effect);
+      const { text, values = {} } = eventLineOf({ effect, declarations });
       return { text, details: valueDetails(values) };
     }
   }
 }
 
+export interface TrailLinesParams {
+  readonly trail: readonly SimulationEffect[];
+  /** As definições do processo simulado, de onde saem os nomes que a trilha não traz. */
+  readonly declarations: Declarations;
+}
+
 /** A trilha da simulação em linhas de texto PT-BR, na ordem em que as coisas aconteceram. */
-export function trailLines(
-  trail: readonly SimulationEffect[],
-): readonly TrailLine[] {
+export function trailLines({
+  trail,
+  declarations,
+}: TrailLinesParams): readonly TrailLine[] {
   return trail.map((effect, position) => {
-    const { text, details = [] } = lineOf(effect);
+    const { text, details = [] } = lineOf({ effect, declarations });
     return { key: `${position}:${effect.type}`, text, details };
   });
 }

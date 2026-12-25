@@ -11,8 +11,21 @@ interface KeyFactsProps {
   readonly withoutValueNote: string;
 }
 
+/** Por que a chave calculada pelos dados ainda não tem valor: não é falha, e ela se preenche quando o dado existir. */
+function MissingData({ view, withoutValueNote }: Readonly<KeyFactsProps>) {
+  return (
+    <p className="text-body-secondary mb-0">
+      {`Ainda sem valor: o processo não tem um dado que sirva para ${view.missing.join(', ')}. A chave se preenche sozinha quando ele existir. ${withoutValueNote}`}
+    </p>
+  );
+}
+
 /** O valor de cada propriedade da chave ou por que ela ainda não tem um. */
-function KeyFacts({ view, withoutValueNote }: Readonly<KeyFactsProps>) {
+function KeyFacts(props: Readonly<KeyFactsProps>) {
+  const { view, withoutValueNote } = props;
+  if (view.calculated && view.situation === 'without-value') {
+    return <MissingData {...props} />;
+  }
   if (view.situation === 'free') {
     return (
       <p className="text-body-secondary mb-0">
@@ -77,6 +90,11 @@ export function CorrelationKeys({
                 {`, do processo chamado em ${view.calledBy.name}`}
               </span>
             )}
+            {view.calculated ? (
+              <span className="d-block text-body-secondary">
+                Calculada pelos dados do processo: muda quando eles mudam.
+              </span>
+            ) : null}
             <KeyFacts view={view} withoutValueNote={withoutValueNote} />
           </li>
         ))}

@@ -4,12 +4,15 @@ import type { DataEntry } from '@/shared/process/step-marks';
 import { isRecord, type UnknownRecord } from '@/shared/process/stored-values';
 
 import { correlationName, typeStructureRef } from './correlation';
+import { bindingRows } from './correlation-subscription-edits';
 import {
+  type CorrelationKey,
   type CorrelationProperty,
   type Declarations,
   EMPTY_DECLARATIONS,
   propertiesOf,
 } from './declarations';
+import { calculatedKeyIds } from './message-criterion';
 
 const NO_VALUE_TEXT = '—';
 
@@ -19,12 +22,14 @@ export interface CallingStep {
   readonly name: string;
 }
 
-/** O que o serviço diz de uma chave; a que ninguém preencheu ainda não aparece. */
+/** O que o serviço diz de uma chave; a que nenhuma mensagem preencheu ainda não aparece. */
 export interface KeyReading {
   /** O id da chave nas definições. */
   readonly key: string;
   /** O nome que a trilha da simulação deu à chave de um processo chamado, que não está nas definições deste. */
   readonly name?: string;
+  /** A trilha da simulação disse que os dados do processo chamado dão o valor da chave. */
+  readonly calculated?: boolean;
   /** Sem ela, a chave é do próprio processo. */
   readonly calledBy?: CallingStep;
   /** O valor de cada propriedade, pelo id dela. */
@@ -33,7 +38,10 @@ export interface KeyReading {
   readonly missing: readonly string[];
 }
 
-/** `free` é a chave que nenhuma mensagem preencheu ainda; `without-value`, a que não pôde ser calculada. */
+/**
+ * `free` é a chave que nenhuma mensagem preencheu ainda; `without-value`, a que não pôde ser calculada ou, na que sai dos
+ * dados do processo, a que ainda não tem o dado.
+ */
 export type KeySituation = 'filled' | 'free' | 'without-value';
 
 export interface KeyView {
@@ -41,7 +49,10 @@ export interface KeyView {
   readonly name: string;
   readonly calledBy?: CallingStep;
   readonly situation: KeySituation;
+  /** O valor sai dos dados do processo, pela assinatura da chave, e não de uma mensagem. */
+  readonly calculated: boolean;
   readonly entries: readonly DataEntry[];
+  /** O que falta para a chave ter valor: a propriedade e, na chave calculada, de onde ela sai. */
   readonly missing: readonly string[];
 }
 
@@ -85,6 +96,49 @@ function valueText({ value, property, declarations }: ValueTextParams): string {
   return texts.join(', ');
 }
 
+interface SourcesParams {
+  readonly declarations: Declarations;
+  readonly key: string;
+}
+
+/** De onde sai cada propriedade da chave calculada, pelo nome dela; vazio na chave que uma mensagem preenche. */
+function keySources({
+  declarations,
+  key,
+}: SourcesParams): ReadonlyMap<string, string> {
+  const sources = new Map<string, string>();
+  const subscription = declarations.correlationSubscriptions.find(
+    (candidate) => candidate.correlationKeyRef === key,
+  );
+  if (subscription === undefined || !calculatedKeyIds(declarations).has(key)) {
+    return sources;
+  }
+  for (const { name, binding } of bindingRows({ subscription, declarations })) {
+    const origin = binding === undefined ? '' : ` (${binding.dataPath.trim()})`;
+    sources.set(name, `${name}${origin}`);
+  }
+  return sources;
+}
+
+interface UnreadViewParams {
+  readonly key: CorrelationKey;
+  readonly declarations: Declarations;
+}
+
+/** A chave que o serviço ainda não trouxe: livre ou, quando sai dos dados do processo, à espera deles. */
+function unreadView({ key, declarations }: UnreadViewParams): KeyView {
+  const sources = keySources({ declarations, key: key.id });
+  const calculated = sources.size > 0;
+  return {
+    id: key.id,
+    name: correlationName(key),
+    situation: calculated ? 'without-value' : 'free',
+    calculated,
+    entries: [],
+    missing: [...sources.values()],
+  };
+}
+
 interface ReadingViewParams {
   readonly reading: KeyReading;
   readonly declarations: Declarations;
@@ -93,6 +147,7 @@ interface ReadingViewParams {
 function readingView({ reading, declarations }: ReadingViewParams): KeyView {
   const { key, calledBy, values, missing } = reading;
   const declared = declarations.correlationKeys.find(({ id }) => id === key);
+  const sources = keySources({ declarations, key });
   const entries: DataEntry[] = [];
   for (const [propertyId, value] of Object.entries(values)) {
     const property = declarations.correlationProperties.find(
@@ -111,8 +166,9 @@ function readingView({ reading, declarations }: ReadingViewParams): KeyView {
         : correlationName(declared),
     calledBy,
     situation: missing.length === 0 ? 'filled' : 'without-value',
+    calculated: reading.calculated === true || sources.size > 0,
     entries,
-    missing,
+    missing: missing.map((name) => sources.get(name) ?? name),
   };
 }
 
@@ -143,13 +199,7 @@ export function keyViews(params: KeyViewsParams): readonly KeyView[] {
     const reading = own.get(key.id);
     views.push(
       reading === undefined
-        ? {
-            id: key.id,
-            name: correlationName(key),
-            situation: 'free',
-            entries: [],
-            missing: [],
-          }
+        ? unreadView({ key, declarations })
         : readingView({ reading, declarations }),
     );
   }

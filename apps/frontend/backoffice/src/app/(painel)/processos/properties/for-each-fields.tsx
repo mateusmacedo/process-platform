@@ -10,8 +10,8 @@ import {
 } from '../model/fields';
 import type { ProcessIssue } from '../model/issues';
 import { type ListSource, listSources } from '../model/list-sources';
+import type { DataPick } from '../model/pinned-keys';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
-import type { DataPick } from './condition-builder';
 import type { Update } from './field-controls';
 
 /** Problemas da fonte que a validação do `process` aponta no bloco (`<código>:<bloco>`). */

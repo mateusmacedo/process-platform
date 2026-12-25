@@ -4,7 +4,11 @@ import { useState } from 'react';
 import { DeclarationsProvider } from '../declarations-context';
 import type { BlockData } from '../model/blocks';
 import type { Declarations } from '../model/declarations';
-import { EVENT_DECLARATIONS } from '../model/declarations-test-kit';
+import {
+  CORRELATION_DECLARATIONS,
+  EVENT_DECLARATIONS,
+  SUBSCRIBED_DECLARATIONS,
+} from '../model/declarations-test-kit';
 import type { ProcessIssue } from '../model/issues';
 import { block } from '../model/test-graph';
 import { type ProcessNode, toProcessGraph } from '../process-graph';
@@ -27,14 +31,20 @@ interface OpenParams {
   readonly type: 'send-message' | 'receive-task';
   readonly data?: Partial<BlockData>;
   readonly issues?: readonly ProcessIssue[];
+  readonly declarations?: Declarations;
 }
 
-interface HarnessProps extends Pick<OpenParams, 'issues'> {
+interface HarnessProps extends Pick<OpenParams, 'issues' | 'declarations'> {
   readonly initial: ProcessNode;
   readonly commands: PanelCommandsMock;
 }
 
-function Harness({ initial, issues = [], commands }: Readonly<HarnessProps>) {
+function Harness({
+  initial,
+  issues = [],
+  declarations = DECLARATIONS,
+  commands,
+}: Readonly<HarnessProps>) {
   const [node, setNode] = useState(initial);
   commands.updateBlock.mockImplementation(({ patch }) =>
     setNode((current) => ({
@@ -43,20 +53,30 @@ function Harness({ initial, issues = [], commands }: Readonly<HarnessProps>) {
     })),
   );
   return (
-    <DeclarationsProvider value={DECLARATIONS}>
+    <DeclarationsProvider value={declarations}>
       <MessageFields node={node} issues={issues} commands={commands} />
     </DeclarationsProvider>
   );
 }
 
-function open({ type, data, issues }: OpenParams): PanelCommandsMock {
+function open({
+  type,
+  data,
+  issues,
+  declarations,
+}: OpenParams): PanelCommandsMock {
   const commands = panelCommandsMock();
   const graph = toProcessGraph({
     nodes: [block({ id: 'n', type, data: { label: 'Pedido', ...data } })],
     edges: [],
   });
   render(
-    <Harness initial={graph.nodes[0]} issues={issues} commands={commands} />,
+    <Harness
+      initial={graph.nodes[0]}
+      issues={issues}
+      declarations={declarations}
+      commands={commands}
+    />,
   );
   return commands;
 }
@@ -254,5 +274,31 @@ describe('MessageFields: recebimento', () => {
       code: '',
     });
     expect(screen.queryByRole('button', { name: 'Criar e usar' })).toBeNull();
+  });
+});
+
+describe('MessageFields: critério da espera', () => {
+  const data = { messageRef: 'm-pedido' };
+
+  it('na tarefa de recebimento, diz que a espera é por predicado quando os dados calculam a chave', () => {
+    open({ type: 'receive-task', data, declarations: SUBSCRIBED_DECLARATIONS });
+
+    expect(screen.getByText(/^Esta espera é por predicado/)).toBeDefined();
+  });
+
+  it('diz que ela é por chave quando nenhuma chave da mensagem tem assinatura', () => {
+    open({
+      type: 'receive-task',
+      data,
+      declarations: CORRELATION_DECLARATIONS,
+    });
+
+    expect(screen.getByText(/^Esta espera é por chave/)).toBeDefined();
+  });
+
+  it('não diz nada no envio', () => {
+    open({ type: 'send-message', data, declarations: SUBSCRIBED_DECLARATIONS });
+
+    expect(screen.queryByText(/^Esta espera/)).toBeNull();
   });
 });

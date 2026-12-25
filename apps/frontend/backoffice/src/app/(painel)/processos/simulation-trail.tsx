@@ -1,14 +1,19 @@
 import { useId } from 'react';
 import type { SimulationEffect } from '@/shared/api/process-simulation-contract';
 import { MultilineText } from '@/shared/process/multiline-text';
+import type { Declarations } from './model/declarations';
 import { trailLines } from './simulation-trail-text';
 
 export interface SimulationTrailProps {
   readonly trail: readonly SimulationEffect[];
+  readonly declarations: Declarations;
 }
 
 /** O que a simulação fez até aqui, em ordem: decisões com a condição que as escolheu, tarefas, marcos e o fim. */
-export function SimulationTrail({ trail }: Readonly<SimulationTrailProps>) {
+export function SimulationTrail({
+  trail,
+  declarations,
+}: Readonly<SimulationTrailProps>) {
   const titleId = useId();
   return (
     <div className="d-grid gap-1">
@@ -16,7 +21,7 @@ export function SimulationTrail({ trail }: Readonly<SimulationTrailProps>) {
         Trilha
       </h3>
       <ol aria-labelledby={titleId} className="small ps-3 mb-0 d-grid gap-1">
-        {trailLines(trail).map((line) => (
+        {trailLines({ trail, declarations }).map((line) => (
           <li key={line.key}>
             {line.text}
             {line.details.length > 0 ? (

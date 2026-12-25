@@ -10,7 +10,10 @@ import type { RunData } from '@/shared/api/run-contract';
 
 import { payloadOfText } from '../document-payload';
 import type { Declarations } from '../model/declarations';
-import { CORRELATION_DECLARATIONS } from '../model/declarations-test-kit';
+import {
+  CORRELATION_DECLARATIONS,
+  SUBSCRIBED_DECLARATIONS,
+} from '../model/declarations-test-kit';
 import { DOCUMENT_VERSION } from '../model/document';
 import { serializeDocument } from '../model/draft';
 import { block } from '../model/test-graph';
@@ -141,5 +144,46 @@ describe('RunDiagram: chaves de correlação da execução', () => {
     for (const rejection of rejections) {
       expect(rejection.textContent).not.toContain(String(VALUE));
     }
+  });
+});
+
+describe('RunDiagram: chave calculada pelos dados do processo', () => {
+  const calculatedKey = () =>
+    within(
+      within(screen.getByRole('region', SECTION)).getByRole('listitem', {
+        name: 'Chave Pedido',
+      }),
+    );
+
+  it('mostra desde o início por que a chave ainda não tem valor e de onde ele sai', async () => {
+    await openRun({
+      declarations: SUBSCRIBED_DECLARATIONS,
+      run: {
+        correlationKeys: [
+          { key: 'k-pedido', values: {}, missing: ['Valor do pedido'] },
+        ],
+      },
+    });
+
+    expect(calculatedKey().getByText(/^Calculada pelos dados/)).toBeTruthy();
+    expect(
+      calculatedKey().getByText(
+        /^Ainda sem valor: o processo não tem um dado que sirva para Valor do pedido \(etapas\.pedido\.valor\)\. A chave se preenche sozinha quando ele existir\./,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('mostra o valor quando o dado existe e continua dizendo que ele muda com os dados', async () => {
+    await openRun({
+      declarations: SUBSCRIBED_DECLARATIONS,
+      run: {
+        correlationKeys: [
+          { key: 'k-pedido', values: { 'p-valor': VALUE }, missing: [] },
+        ],
+      },
+    });
+
+    expect(calculatedKey().getByText(String(VALUE))).toBeTruthy();
+    expect(calculatedKey().getByText(/muda quando eles mudam\.$/)).toBeTruthy();
   });
 });

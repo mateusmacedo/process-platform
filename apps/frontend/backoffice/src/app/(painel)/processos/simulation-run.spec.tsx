@@ -1,6 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { SimulationResult } from '@/shared/api/process-simulation-contract';
-import { CORRELATION_DECLARATIONS } from './model/declarations-test-kit';
+import type { Declarations } from './model/declarations';
+import {
+  CORRELATION_DECLARATIONS,
+  SUBSCRIBED_DECLARATIONS,
+} from './model/declarations-test-kit';
 import { DOCUMENT_VERSION, type ProcessDocument } from './model/document';
 import { serializeDocument } from './model/draft';
 import { block, link } from './model/test-graph';
@@ -278,14 +282,56 @@ describe('SimulationRun: mensagens esperadas', () => {
       (screen.getByLabelText('Nome da mensagem') as HTMLInputElement).value,
     ).toBe('pedido');
   });
-});
 
-describe('SimulationRun: chaves de correlação', () => {
-  function renderKeys(result: SimulationResult) {
+  it('entrega a todas as esperas a mensagem que casa pelos dados do processo', () => {
+    const name = 'pedido.recebido';
+    const onDeliver = vi.fn();
+    const other = openStep({ token: 't-ok', step: 'ok', name: 'Conferir' });
     render(
       <SimulationRun
         documentText={serializeDocument(document)}
-        declarations={CORRELATION_DECLARATIONS}
+        declarations={SUBSCRIBED_DECLARATIONS}
+        result={{
+          ...REVIEW_OPENED,
+          open: [...REVIEW_OPENED.open, other],
+          trail: [
+            ...REVIEW_OPENED.trail,
+            wait('message-wait-opened', name),
+            { ...wait('message-wait-opened', name), step: 'ok', token: 't-ok' },
+          ],
+          correlations: [
+            { key: 'k-pedido', step: null, values: {}, failed: [] },
+          ],
+        }}
+        busy={false}
+        onAct={vi.fn()}
+        onDeliver={onDeliver}
+      />,
+    );
+    const review = within(screen.getByRole('region', { name: 'Revisar' }));
+
+    expect(
+      review.getByText(/chega a todas estas esperas: Revisar; Conferir\./),
+    ).toBeTruthy();
+    fireEvent.click(review.getByRole('button', { name: 'Informar mensagem' }));
+
+    const [answers] = onDeliver.mock.calls[0];
+    expect(answers).toMatchObject([
+      { step: 'review', token: 't-review', message: name },
+      { step: 'ok', token: 't-ok', message: name },
+    ]);
+  });
+});
+
+describe('SimulationRun: chaves de correlação', () => {
+  function renderKeys(
+    result: SimulationResult,
+    declarations: Declarations = CORRELATION_DECLARATIONS,
+  ) {
+    render(
+      <SimulationRun
+        documentText={serializeDocument(document)}
+        declarations={declarations}
         result={result}
         busy={false}
         onAct={vi.fn()}
@@ -331,6 +377,39 @@ describe('SimulationRun: chaves de correlação', () => {
     expect(
       screen.getByText(
         'Revisar: a mensagem pedido.recebido recebida preencheu a chave de correlação Pedido.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('diz que os dados mudaram a chave, e de onde sai a que ainda não tem valor', () => {
+    const keys = renderKeys(
+      {
+        ...REVIEW_OPENED,
+        trail: [
+          ...REVIEW_OPENED.trail,
+          {
+            type: 'correlation-updated',
+            key: 'k-pedido',
+            keyName: 'Pedido',
+            origin: 'context',
+          },
+        ],
+        correlations: [
+          { ...correlation, values: {}, failed: ['Valor do pedido'] },
+        ],
+      },
+      SUBSCRIBED_DECLARATIONS,
+    );
+
+    expect(
+      screen.getByText(
+        'Os dados do processo mudaram a chave de correlação Pedido (Valor do pedido).',
+      ),
+    ).toBeTruthy();
+    expect(within(keys).getByText(/^Calculada pelos dados/)).toBeTruthy();
+    expect(
+      within(keys).getByText(
+        /não tem um dado que sirva para Valor do pedido \(etapas\.pedido\.valor\)/,
       ),
     ).toBeTruthy();
   });

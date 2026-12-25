@@ -1,10 +1,16 @@
 import type { SimulationEffect } from '@/shared/api/process-simulation-contract';
+import { EMPTY_DECLARATIONS } from './model/declarations';
+import { SUBSCRIBED_DECLARATIONS } from './model/declarations-test-kit';
 import { trailLines } from './simulation-trail-text';
 
 const COMPLETED = { kind: 'completed', label: 'Concluído' };
 
+function linesOf(trail: readonly SimulationEffect[]) {
+  return trailLines({ trail, declarations: EMPTY_DECLARATIONS });
+}
+
 function lineOf(effect: SimulationEffect) {
-  const [line] = trailLines([effect]);
+  const [line] = linesOf([effect]);
   return line;
 }
 
@@ -214,7 +220,7 @@ describe('trailLines', () => {
   });
 
   it('mostra o marco, o caminho encerrado, o fim do processo e o problema da etapa', () => {
-    const lines = trailLines([
+    const lines = linesOf([
       {
         type: 'milestone-reached',
         step: 'a',
@@ -244,6 +250,26 @@ describe('trailLines', () => {
       '2:process-finished',
       '3:node-problem',
     ]);
+  });
+
+  it('mostra a chave que os dados do processo mudaram, com as propriedades dela', () => {
+    const [line] = trailLines({
+      trail: [
+        {
+          type: 'correlation-updated',
+          key: 'k-pedido',
+          keyName: 'Pedido',
+          origin: 'context',
+        },
+      ],
+      declarations: SUBSCRIBED_DECLARATIONS,
+    });
+
+    expect(line).toEqual({
+      key: '0:correlation-updated',
+      text: 'Os dados do processo mudaram a chave de correlação Pedido (Valor do pedido).',
+      details: [],
+    });
   });
 });
 

@@ -1,6 +1,9 @@
 import { keyViews } from './correlation-view';
 import { type Declarations, EMPTY_DECLARATIONS } from './declarations';
-import { CORRELATION_DECLARATIONS } from './declarations-test-kit';
+import {
+  CORRELATION_DECLARATIONS,
+  SUBSCRIBED_DECLARATIONS,
+} from './declarations-test-kit';
 
 const retrievalExpressions = [
   { messageRef: 'm-pedido', messagePath: 'mensagem.valor' },
@@ -89,6 +92,40 @@ describe('keyViews', () => {
     ]);
   });
 
+  it('diz de onde sai a chave calculada que ainda não tem valor, com leitura ou sem ela', () => {
+    const waiting = {
+      name: 'Pedido',
+      situation: 'without-value',
+      calculated: true,
+      missing: ['Valor do pedido (etapas.pedido.valor)'],
+    };
+    const learned = { name: 'Motivo', situation: 'free', calculated: false };
+    const missing = ['Valor do pedido'];
+
+    expect(
+      keyViews({ declarations: SUBSCRIBED_DECLARATIONS, readings: [] }),
+    ).toMatchObject([waiting, learned]);
+    expect(
+      keyViews({
+        declarations: SUBSCRIBED_DECLARATIONS,
+        readings: [{ key: 'k-pedido', values: {}, missing }],
+      }),
+    ).toMatchObject([waiting, learned]);
+  });
+
+  it('diz que o valor da chave com assinatura sai dos dados do processo', () => {
+    const [view] = keyViews({
+      declarations: SUBSCRIBED_DECLARATIONS,
+      readings: [{ key: 'k-pedido', values: { 'p-valor': 7 }, missing: [] }],
+    });
+
+    expect(view).toMatchObject({
+      situation: 'filled',
+      calculated: true,
+      entries: [{ label: 'Valor do pedido', value: '7' }],
+    });
+  });
+
   it('põe no fim as chaves do processo chamado, com o nome que a trilha deu ou o id', () => {
     const calledBy = { stepRef: 'sub', name: 'Cobrança' };
     const views = keyViews({
@@ -98,6 +135,7 @@ describe('keyViews', () => {
           key: 'k-pedido',
           name: 'Cobrança do pedido',
           calledBy,
+          calculated: true,
           values: { x: { y: 1 } },
           missing: [],
         },
@@ -111,6 +149,7 @@ describe('keyViews', () => {
         id: 'sub:k-pedido',
         name: 'Cobrança do pedido',
         calledBy,
+        calculated: true,
         entries: [{ label: 'x', value: 'y: 1' }],
       },
       { id: 'k-outra', name: 'k-outra' },

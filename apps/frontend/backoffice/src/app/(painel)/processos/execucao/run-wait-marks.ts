@@ -10,10 +10,13 @@ import {
   type IncidentWait,
   incidentWaitOf,
 } from '@/shared/process/incident-wait';
-import type { MessageWait } from '@/shared/process/message-wait';
 import { type SignalWait, signalWaitOf } from '@/shared/process/signal-wait';
 
-import type { StepChild, StepCompensation } from '../viewer/step-details';
+import type {
+  StepChild,
+  StepCompensation,
+  StepMessageWait,
+} from '../viewer/step-details';
 import { runStatusText } from './run-texts';
 
 /** O que cada etapa em curso espera, pelo endereço da etapa, como o painel do bloco no diagrama o mostra. */
@@ -25,7 +28,7 @@ export interface WaitMarks {
   /** Os sinais que cada etapa escuta, pela espera dela ou por uma borda. */
   readonly signalSubscriptions: Map<string, RunSignalSubscription[]>;
   /** As mensagens que cada etapa espera, por ela mesma ou por uma borda. */
-  readonly messageWaits: Map<string, MessageWait[]>;
+  readonly messageWaits: Map<string, StepMessageWait[]>;
   /** As esperas por intervenção em curso. */
   readonly incidentWaits: Map<string, IncidentWait[]>;
   /** As filhas esperadas. */
@@ -157,7 +160,7 @@ export function addSignalSubscription(
 }
 
 /** Leva a mensagem esperada para a etapa que a espera. */
-export function addMessageWait(marks: WaitMarks, wait: MessageWait) {
+export function addMessageWait(marks: WaitMarks, wait: StepMessageWait) {
   const waits = marks.messageWaits.get(wait.step) ?? [];
   waits.push(wait);
   marks.messageWaits.set(wait.step, waits);

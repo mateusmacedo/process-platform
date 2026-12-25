@@ -8,13 +8,18 @@ import { type FormRules, useFormRules } from '@/shared/process/use-form-rules';
 import type { FieldChange } from '@/shared/process/use-task-decision';
 import { EMPTY_DECLARATIONS } from './model/declarations';
 import { groupsProblem, noteOf, withoutHidden } from './simulation-answers';
-import type { AwaitedMessage } from './simulation-event-answers';
+import type { AwaitedMessage } from './simulation-delivery';
 import { FieldInput } from './simulation-field-input';
 import { StepAnswers, type StepAnswersProps } from './simulation-step-answers';
 
 export interface SimulationStepProps
   extends Pick<StepAnswersProps, 'open' | 'busy' | 'onAct' | 'expiresByExit'>,
-    Partial<Pick<StepAnswersProps, 'declarations' | 'listened' | 'awaited'>> {}
+    Partial<
+      Pick<
+        StepAnswersProps,
+        'declarations' | 'listened' | 'awaited' | 'delivery'
+      >
+    > {}
 
 const NOTHING_LISTENED: readonly (string | null)[] = [];
 const NOTHING_AWAITED: readonly AwaitedMessage[] = [];
@@ -121,6 +126,7 @@ export function SimulationStep({
   declarations = EMPTY_DECLARATIONS,
   listened = NOTHING_LISTENED,
   awaited = NOTHING_AWAITED,
+  delivery,
 }: Readonly<SimulationStepProps>) {
   const id = useId();
   const [values, setValues] = useState<FieldValues>(open.initialValues);
@@ -203,6 +209,7 @@ export function SimulationStep({
           declarations={declarations}
           listened={listened}
           awaited={awaited}
+          delivery={delivery}
           values={withoutHidden({
             values,
             fields: open.fields,

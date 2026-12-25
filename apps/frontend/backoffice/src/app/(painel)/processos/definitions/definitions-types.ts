@@ -2,11 +2,14 @@ import type { DeclarationChange } from '../declaration-commands';
 import type { Graph } from '../model/blocks';
 import type { Declarations, DocumentationEntry } from '../model/declarations';
 import type { ProcessIssue } from '../model/issues';
+import type { DataPick } from '../model/pinned-keys';
 
 /** O que o diálogo pede ao editor; o estado do `useProcessEditor` já tem esse formato. */
 export interface DefinitionsEditor {
   readonly changeDeclarations: (change: DeclarationChange) => void;
   readonly createId: () => string;
+  /** Grava no desenho as chaves do dado copiado, para a expressão resistir à troca de nome do bloco e do campo. */
+  readonly pinDataKeys: (pick: DataPick) => void;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly undo: () => void;

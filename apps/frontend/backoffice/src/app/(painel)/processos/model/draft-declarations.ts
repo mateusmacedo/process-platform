@@ -3,6 +3,10 @@ import { isRecord, type UnknownRecord } from '@/shared/process/stored-values';
 import type { DataMapping, EventInput, EventOutput } from './blocks';
 import {
   type BaseElement,
+  type CorrelationKey,
+  type CorrelationProperty,
+  type CorrelationPropertyBinding,
+  type CorrelationSubscription,
   type Declarations,
   type DocumentationEntry,
   type ErrorDeclaration,
@@ -12,10 +16,17 @@ import {
   type ItemDefinition,
   type ItemKind,
   type ItemStructure,
+  type MessageDeclaration,
+  type RetrievalExpression,
   type SchemaProperty,
   type SignalDeclaration,
   TYPE_LANGUAGE,
 } from './declarations';
+import {
+  type CodeMember,
+  EVENT_DEFINITION_TYPES,
+  type StructureMember,
+} from './event-types';
 
 /** Contador do que o rascunho tinha fora da regra e saiu na leitura. */
 export interface Tally {
@@ -224,11 +235,13 @@ function readItem(value: unknown, tally: Tally): ItemDefinition | null {
 interface DeclarationParams {
   readonly value: unknown;
   readonly tally: Tally;
-  /** O nome do membro do código, ausente no sinal. */
-  readonly codeMember?: 'errorCode' | 'escalationCode';
+  /** O nome do membro do código, ausente no sinal e na mensagem. */
+  readonly codeMember?: CodeMember;
+  readonly structureMember?: StructureMember;
 }
 
-function readDeclared({ value, tally, codeMember }: DeclarationParams) {
+function readDeclared(params: DeclarationParams) {
+  const { value, tally, codeMember, structureMember = 'structureRef' } = params;
   if (!isRecord(value) || !isText(value.name)) {
     return null;
   }
@@ -245,9 +258,9 @@ function readDeclared({ value, tally, codeMember }: DeclarationParams) {
     ...base,
     name: value.name,
     ...(codeMember === undefined ? {} : { [codeMember]: code }),
-    structureRef: optional({
+    [structureMember]: optional({
       record,
-      member: 'structureRef',
+      member: structureMember,
       isValid: isText,
       tally,
     }),
@@ -269,8 +282,125 @@ function readSignal(value: unknown, tally: Tally): SignalDeclaration | null {
   return readDeclared({ value, tally });
 }
 
+function readMessage(value: unknown, tally: Tally): MessageDeclaration | null {
+  const message = readDeclared({ value, tally, structureMember: 'itemRef' });
+  if (message === null || !isRecord(value)) {
+    return null;
+  }
+  const retention = optional({
+    record: value,
+    member: 'retention',
+    isValid: isText,
+    tally,
+  });
+  return compact({ ...message, retention });
+}
+
+/** WHY: o id da expressão é opcional, e a leitura comum o exige; sem ele, vale um provisório, que não é gravado. */
+function readExpressionBase(value: UnknownRecord, tally: Tally) {
+  const hasId = isText(value.id) && value.id !== '';
+  const base = readBase(hasId ? value : { ...value, id: 'expressao' }, tally);
+  return { ...base, id: hasId ? base?.id : undefined };
+}
+
+function readRetrievalExpression(
+  value: unknown,
+  tally: Tally,
+): RetrievalExpression | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const { messageRef, messagePath } = value;
+  if (!isText(messageRef) || !isText(messagePath)) {
+    return null;
+  }
+  const record = value;
+  return compact({
+    ...readExpressionBase(value, tally),
+    messageRef,
+    messagePath,
+    language: optional({ record, member: 'language', isValid: isText, tally }),
+  });
+}
+
+function readCorrelationProperty(
+  value: unknown,
+  tally: Tally,
+): CorrelationProperty | null {
+  const base = isRecord(value) ? readBase(value, tally) : null;
+  if (!isRecord(value) || base === null) {
+    return null;
+  }
+  const record = value;
+  return compact({
+    ...base,
+    name: optional({ record, member: 'name', isValid: isText, tally }),
+    type: optional({ record, member: 'type', isValid: isText, tally }),
+    retrievalExpressions: readList({
+      value: value.retrievalExpressions,
+      read: readRetrievalExpression,
+      tally,
+    }),
+  });
+}
+
+function readCorrelationKey(
+  value: unknown,
+  tally: Tally,
+): CorrelationKey | null {
+  const base = isRecord(value) ? readBase(value, tally) : null;
+  if (!isRecord(value) || base === null) {
+    return null;
+  }
+  return compact({
+    ...base,
+    name: optional({ record: value, member: 'name', isValid: isText, tally }),
+    correlationPropertyRefs: readList({
+      value: value.correlationPropertyRefs,
+      read: (ref) => (isText(ref) && ref !== '' ? ref : null),
+      tally,
+    }),
+  });
+}
+
+function readPropertyBinding(
+  value: unknown,
+  tally: Tally,
+): CorrelationPropertyBinding | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const { correlationPropertyRef, dataPath } = value;
+  if (!isText(correlationPropertyRef) || !isText(dataPath)) {
+    return null;
+  }
+  const record = value;
+  return compact({
+    ...readExpressionBase(value, tally),
+    correlationPropertyRef,
+    dataPath,
+    language: optional({ record, member: 'language', isValid: isText, tally }),
+  });
+}
+
+function readCorrelationSubscription(
+  value: unknown,
+  tally: Tally,
+): CorrelationSubscription | null {
+  const base = isRecord(value) ? readBase(value, tally) : null;
+  if (!isRecord(value) || base === null || !isText(value.correlationKeyRef)) {
+    return null;
+  }
+  const { bindings } = value;
+  return {
+    ...base,
+    correlationKeyRef: value.correlationKeyRef,
+    bindings: readList({ value: bindings, read: readPropertyBinding, tally }),
+  };
+}
+
 function isDefinitionType(value: unknown): value is EventDefinitionType {
-  return value === 'error' || value === 'escalation' || value === 'signal';
+  return EVENT_DEFINITION_TYPES.some((type) => type === value);
 }
 
 /** Uma definição de evento; o tipo que o motor não executa não se lê. */
@@ -388,6 +518,22 @@ export function readDeclarations(
       tally,
     }),
     signals: readList({ value: value.signals, read: readSignal, tally }),
+    messages: readList({ value: value.messages, read: readMessage, tally }),
+    correlationProperties: readList({
+      value: value.correlationProperties,
+      read: readCorrelationProperty,
+      tally,
+    }),
+    correlationKeys: readList({
+      value: value.correlationKeys,
+      read: readCorrelationKey,
+      tally,
+    }),
+    correlationSubscriptions: readList({
+      value: value.correlationSubscriptions,
+      read: readCorrelationSubscription,
+      tally,
+    }),
     eventDefinitions: readList({
       value: value.eventDefinitions,
       read: readDefinition,

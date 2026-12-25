@@ -8,7 +8,7 @@ import type {
 import { CorrelationKeys } from './correlation-keys';
 import type { KeyReading } from './model/correlation-view';
 import { type Declarations, EMPTY_DECLARATIONS } from './model/declarations';
-import type { AwaitedMessage } from './simulation-event-answers';
+import { type AwaitedMessage, messageRecipients } from './simulation-delivery';
 import { SimulationStep } from './simulation-step';
 import { simulationStepDetails } from './simulation-step-details';
 import { SimulationTrail } from './simulation-trail';
@@ -90,13 +90,23 @@ function correlationReadings({
   steps,
 }: CorrelationReadingParams): readonly KeyReading[] {
   const names = new Map<string, string>();
+  const calculated = new Set<string>();
   for (const effect of result.trail) {
     if (effect.type === 'correlation-updated') {
       names.set(effect.key, effect.keyName);
+      if (effect.origin === 'context') {
+        calculated.add(effect.key);
+      }
     }
   }
   return result.correlations.map(({ key, step, values, failed }) => {
-    const reading = { key, name: names.get(key), values, missing: failed };
+    const reading = {
+      key,
+      name: names.get(key),
+      calculated: calculated.has(key),
+      values,
+      missing: failed,
+    };
     if (step === null) {
       return reading;
     }
@@ -113,6 +123,8 @@ export interface SimulationRunProps {
   readonly result: SimulationResult;
   readonly busy: boolean;
   readonly onAct: (answer: SimulationAnswer) => void;
+  /** Leva várias respostas juntas, para a mensagem que chega a mais de uma etapa; sem ela, vai só à etapa informada. */
+  readonly onDeliver?: (answers: readonly SimulationAnswer[]) => void;
 }
 
 /**
@@ -127,6 +139,7 @@ export function SimulationRun({
   result,
   busy,
   onAct,
+  onDeliver,
 }: Readonly<SimulationRunProps>) {
   const steps = useMemo(() => documentSteps(documentText), [documentText]);
   const details = useMemo(
@@ -139,6 +152,11 @@ export function SimulationRun({
     [result.trail],
   );
   const awaited = useMemo(() => awaitedMessages(result.trail), [result.trail]);
+  const delivery = onDeliver && {
+    recipientsOf: (messageName: string) =>
+      messageRecipients({ messageName, result, awaited, declarations }),
+    deliver: onDeliver,
+  };
   const problems = result.issues.filter((issue) => issue.answer === null);
   return (
     <div className="process-simulation">
@@ -173,6 +191,7 @@ export function SimulationRun({
                 declarations={declarations}
                 listened={listening.get(step.token)}
                 awaited={awaited.get(step.token)}
+                delivery={delivery}
               />
             ))}
           </ul>
@@ -194,7 +213,7 @@ export function SimulationRun({
           readings={correlationReadings({ result, steps })}
           withoutValueNote="Na execução, só a mensagem endereçada à etapa chega."
         />
-        <SimulationTrail trail={result.trail} />
+        <SimulationTrail trail={result.trail} declarations={declarations} />
       </div>
     </div>
   );

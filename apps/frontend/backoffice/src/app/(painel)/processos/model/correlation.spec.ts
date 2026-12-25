@@ -1,10 +1,15 @@
 import {
   correlationName,
   fieldExpression,
+  isCelLanguage,
+  keyProperties,
+  keyUsage,
   messageUsage,
+  propertyName,
   propertyUsage,
   readField,
   structureUsage,
+  subscriptionName,
   withRenamedStructure,
 } from './correlation';
 import {
@@ -18,7 +23,10 @@ import {
   EMPTY_DECLARATIONS,
   isEmptyDeclarations,
 } from './declarations';
-import { CORRELATION_DECLARATIONS } from './declarations-test-kit';
+import {
+  CORRELATION_DECLARATIONS,
+  SUBSCRIBED_DECLARATIONS,
+} from './declarations-test-kit';
 import { DOCUMENT_VERSION, type ProcessDocument } from './document';
 import { parseDocument, serializeDocument } from './draft';
 
@@ -56,6 +64,49 @@ describe('nomes e expressões da correlação', () => {
 
   it('escreve a leitura de um campo', () => {
     expect(fieldExpression('valor')).toBe('mensagem.valor');
+  });
+
+  it.each([
+    [undefined, true],
+    ['cel', true],
+    ['urn:process-platform:expression:cel', true],
+    ['urn:outra:linguagem', false],
+  ])('sabe se a plataforma calcula a linguagem %s (%s)', (language, known) => {
+    expect(isCelLanguage(language)).toBe(known);
+  });
+
+  it.each([
+    ['k-pedido', 'Pedido'],
+    ['k-sumiu', 'k-sumiu'],
+  ])('chama a assinatura da chave %s de "%s"', (correlationKeyRef, name) => {
+    const subscription = { id: 'a-1', correlationKeyRef, bindings: [] };
+
+    expect(
+      subscriptionName({ subscription, declarations: SUBSCRIBED_DECLARATIONS }),
+    ).toBe(name);
+  });
+
+  it('chama a propriedade pelo nome, e a que não existe mais pelo id', () => {
+    const [{ id }] = STRUCTURED.correlationProperties;
+
+    expect(propertyName({ declarations: STRUCTURED, id })).toBe(
+      'Pedido inteiro',
+    );
+    expect(propertyName({ declarations: STRUCTURED, id: 'p-sumiu' })).toBe(
+      'p-sumiu',
+    );
+  });
+
+  it('dá as propriedades da chave uma vez cada, e nenhuma da que não existe', () => {
+    const declarations: Declarations = {
+      ...EMPTY_DECLARATIONS,
+      correlationKeys: [
+        { id: 'k-1', correlationPropertyRefs: ['p-b', 'p-a', 'p-b'] },
+      ],
+    };
+
+    expect(keyProperties({ declarations, id: 'k-1' })).toEqual(['p-b', 'p-a']);
+    expect(keyProperties({ declarations, id: 'k-sumiu' })).toEqual([]);
   });
 });
 
@@ -95,6 +146,28 @@ describe('usos na correlação', () => {
     ).toEqual(['chave de correlação "Pedido"']);
   });
 
+  it('junta os ids das assinaturas', () => {
+    const ids = declarationIds({
+      graph: NO_GRAPH,
+      declarations: SUBSCRIBED_DECLARATIONS,
+    });
+
+    expect(ids.has('a-pedido')).toBe(true);
+  });
+
+  it('diz a assinatura que usa a chave e a propriedade', () => {
+    const declarations = SUBSCRIBED_DECLARATIONS;
+
+    expect(keyUsage({ declarations, id: 'k-pedido' })).toEqual([
+      'assinatura da chave "Pedido"',
+    ]);
+    expect(keyUsage({ declarations, id: 'k-motivo' })).toEqual([]);
+    expect(propertyUsage({ declarations, id: 'p-valor' })).toEqual([
+      'chave de correlação "Pedido"',
+      'assinatura da chave "Pedido"',
+    ]);
+  });
+
   it('leva o id novo da estrutura ao tipo das propriedades', () => {
     const renamed = renameItem({
       declarations: STRUCTURED,
@@ -128,13 +201,22 @@ describe('correlação no rascunho', () => {
     declarations,
   });
 
-  it('grava e lê de volta as propriedades e as chaves', () => {
-    const text = serializeDocument(document(CORRELATION_DECLARATIONS));
+  it('grava e lê de volta as propriedades, as chaves e as assinaturas', () => {
+    const text = serializeDocument(document(SUBSCRIBED_DECLARATIONS));
 
     expect(parseDocument(text)).toEqual({
-      document: document(CORRELATION_DECLARATIONS),
+      document: document(SUBSCRIBED_DECLARATIONS),
       adjusted: 0,
     });
+  });
+
+  it('grava as assinaturas logo depois das chaves', () => {
+    const text = serializeDocument(document(SUBSCRIBED_DECLARATIONS));
+    const members = Object.keys(JSON.parse(text).declarations);
+
+    expect(members.indexOf('correlationSubscriptions')).toBe(
+      members.indexOf('correlationKeys') + 1,
+    );
   });
 
   it('deixa a correlação vazia fora do texto, que continua o de antes', () => {
@@ -144,6 +226,14 @@ describe('correlação no rascunho', () => {
     );
 
     expect(text).not.toContain('correlation');
+  });
+
+  it('com só uma assinatura, as definições não são vazias', () => {
+    const { correlationSubscriptions } = SUBSCRIBED_DECLARATIONS;
+
+    expect(
+      isEmptyDeclarations({ ...EMPTY_DECLARATIONS, correlationSubscriptions }),
+    ).toBe(false);
   });
 
   it('com só uma chave, as definições não são vazias', () => {

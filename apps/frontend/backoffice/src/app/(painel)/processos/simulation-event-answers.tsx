@@ -2,11 +2,15 @@ import type {
   OpenStep,
   SimulationAnswer,
 } from '@/shared/api/process-simulation-contract';
-import type { MessageWaitEffect } from '@/shared/api/process-simulation-event-contract';
 
 import { declaredKeys } from './event-payload';
 import type { Declarations } from './model/declarations';
-import { EventAnswerForm } from './simulation-event-form';
+import {
+  type AwaitedMessage,
+  type MessageDelivery,
+  recipientText,
+} from './simulation-delivery';
+import { EventAnswerForm, type SentEvent } from './simulation-event-form';
 
 export interface EventAnswerProps {
   readonly open: OpenStep;
@@ -121,25 +125,51 @@ export function SignalArrival({
   );
 }
 
-/** Uma mensagem que a etapa aberta espera, por ela mesma ou por uma borda. */
-export type AwaitedMessage = Pick<
-  MessageWaitEffect,
-  'exception' | 'messageName'
->;
-
 export interface MessageArrivalProps extends EventAnswerProps {
   readonly awaited: readonly AwaitedMessage[];
+  /** Sem ela, a mensagem vai só à etapa em que foi informada. */
+  readonly delivery?: MessageDelivery;
 }
 
-/** Uma mensagem declarada que chega a uma etapa que a espera, com os dados dela. */
+/**
+ * Uma mensagem declarada que chega a uma etapa que a espera, com os dados dela. A que casa por uma chave calculada pelos
+ * dados do processo chega junto às outras etapas que a esperam, e a tela diz quais são.
+ */
 export function MessageArrival({
   open,
   busy,
   declarations,
   awaited,
+  delivery,
   onAct,
 }: Readonly<MessageArrivalProps>) {
   const options = [...new Set(awaited.map((wait) => wait.messageName))];
+
+  function reachNote(messageName: string): string | null {
+    const recipients = delivery?.recipientsOf(messageName) ?? [];
+    return recipients.length > 1
+      ? `Pelos dados do processo, a mensagem chega a todas estas esperas: ${recipients.map(recipientText).join('; ')}.`
+      : null;
+  }
+
+  function send({ key, values }: SentEvent) {
+    const answerTo = ({ step, token }: OpenStep): SimulationAnswer => ({
+      type: 'message-received',
+      step,
+      token,
+      message: key,
+      ...(values && { values }),
+    });
+    const others = (delivery?.recipientsOf(key) ?? []).filter(
+      ({ token }) => token !== open.token,
+    );
+    if (delivery === undefined || others.length === 0) {
+      onAct(answerTo(open));
+      return;
+    }
+    delivery.deliver([open, ...others].map(answerTo));
+  }
+
   return (
     <EventAnswerForm
       summary="Mensagem recebida"
@@ -151,15 +181,8 @@ export function MessageArrival({
       initialKey={options.length === 1 ? options[0] : ''}
       declarations={declarations}
       busy={busy}
-      onSend={({ key, values }) =>
-        onAct({
-          type: 'message-received',
-          step: open.step,
-          token: open.token,
-          message: key,
-          ...(values && { values }),
-        })
-      }
+      noteFor={reachNote}
+      onSend={send}
     />
   );
 }

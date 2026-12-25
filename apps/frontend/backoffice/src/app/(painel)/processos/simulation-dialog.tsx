@@ -118,6 +118,7 @@ export function SimulationDialog({
             result={result}
             busy={busy}
             onAct={simulation.act}
+            onDeliver={simulation.deliver}
           />
         ) : null}
       </CModalBody>

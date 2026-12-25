@@ -5,7 +5,10 @@ import {
 } from '@/shared/process/stored-values';
 import { listOf } from './access-contract';
 
-/** O valor de uma chave de correlação na execução; a chave que nenhuma mensagem preencheu ainda não vem. */
+/**
+ * O valor de uma chave de correlação na execução. A que nenhuma mensagem preencheu ainda não vem; a que sai dos dados do
+ * processo vem desde o início, sem valor até o dado existir.
+ */
 export interface RunCorrelationKey {
   /** O id da chave nas definições da versão. */
   readonly key: string;

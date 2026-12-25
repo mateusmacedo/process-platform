@@ -5,7 +5,10 @@ import {
   type Declarations,
   EMPTY_DECLARATIONS,
 } from '../model/declarations';
-import { CORRELATION_DECLARATIONS } from '../model/declarations-test-kit';
+import {
+  CORRELATION_DECLARATIONS,
+  SUBSCRIBED_DECLARATIONS,
+} from '../model/declarations-test-kit';
 import type { ProcessIssue } from '../model/issues';
 import {
   type DefinitionsHarnessParams,
@@ -357,6 +360,23 @@ describe('CorrelationTab: chaves', () => {
     expect(seen.current.correlationKeys[0].correlationPropertyRefs).toEqual([
       'p-valor',
     ]);
+  });
+});
+
+describe('CorrelationTab: chave com assinatura', () => {
+  it('recusa remover a chave que uma assinatura calcula', () => {
+    const seen = openTab({ initial: SUBSCRIBED_DECLARATIONS });
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Remover a chave de correlação Pedido',
+      }),
+    );
+
+    expect(screen.getByRole('alert').textContent).toContain(
+      'assinatura da chave "Pedido"',
+    );
+    expect(seen.current).toBe(SUBSCRIBED_DECLARATIONS);
   });
 });
 

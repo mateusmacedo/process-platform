@@ -8,6 +8,7 @@ import { updateBlockData } from './model/editing';
 import { chooseDeclaration } from './model/event-data';
 import { EVENT_TYPE_SPECS } from './model/event-types';
 import { messageChange } from './model/message-tasks';
+import { type DataPick, withPinnedKeys } from './model/pinned-keys';
 import type { ProcessPath } from './model/subprocess';
 import type { DocumentChange } from './use-document-history';
 
@@ -104,5 +105,17 @@ export function createDeclarationCommands({
     });
   }
 
-  return { changeDeclarations, createDeclarationFor };
+  /** NOTE: as definições leem os dados do processo principal, seja qual for o canvas aberto. */
+  function pinDataKeys(pick: DataPick) {
+    changeDocument({
+      update: (document) =>
+        updateLevel({
+          document,
+          path: [],
+          update: (graph) => withPinnedKeys({ graph, pick }),
+        }),
+    });
+  }
+
+  return { changeDeclarations, createDeclarationFor, pinDataKeys };
 }

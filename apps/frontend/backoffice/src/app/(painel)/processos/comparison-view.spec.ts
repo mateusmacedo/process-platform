@@ -9,17 +9,22 @@ import { payloadOfText } from './document-payload';
 import type { Graph, GraphNode } from './model/blocks';
 import type { Collaboration } from './model/collaboration';
 import { SHOP_COLLABORATION } from './model/collaboration-test-kit';
-import { EMPTY_DECLARATIONS } from './model/declarations';
+import { type Declarations, EMPTY_DECLARATIONS } from './model/declarations';
+import { SUBSCRIBED_DECLARATIONS } from './model/declarations-test-kit';
 import { DOCUMENT_VERSION } from './model/document';
 import { serializeDocument } from './model/draft';
 import type { LabeledEdge } from './model/editing';
 import { block, link } from './model/test-graph';
 
-function payloadOf(graph: Graph<GraphNode, LabeledEdge>) {
+function payloadOf(
+  graph: Graph<GraphNode, LabeledEdge>,
+  declarations?: Declarations,
+) {
   const text = serializeDocument({
     version: DOCUMENT_VERSION,
     lanes: [],
     graph,
+    declarations,
   });
   return payloadOfText(text);
 }
@@ -217,6 +222,75 @@ describe('comparação das definições', () => {
       { declarationId: 'i-1', name: 'i-1', kindLabel: '', change: 'removed' },
     ]);
     expect(isUnchanged(view)).toBe(false);
+  });
+
+  it('mostra a mensagem que mudou com o nome do tipo que o serviço dá', () => {
+    const message = {
+      declarationId: 'm-1',
+      name: 'pedido.recebido',
+      kindLabel: 'Mensagem',
+    };
+    const declarations = { added: [], removed: [], changed: [message] };
+    const comparison = toComparison({
+      ...response,
+      declarations,
+    }) as RevisionComparison;
+
+    const view = comparisonView({ comparison, from: null, to: null });
+
+    expect(view.declarations).toEqual([{ ...message, change: 'changed' }]);
+  });
+
+  it('dá à assinatura de correlação, que o serviço chama pelo id, o nome da chave dela no lado que a tem', () => {
+    const removed = {
+      declarationId: 'a-pedido',
+      name: 'a-pedido',
+      kindLabel: 'Assinatura de correlação',
+    };
+    const unknown = { ...removed, declarationId: 'a-2', name: 'a-2' };
+    const comparison = toComparison({
+      ...response,
+      declarations: { added: [], removed: [removed], changed: [unknown] },
+    }) as RevisionComparison;
+    const graph = { nodes: [], edges: [] };
+
+    const view = comparisonView({
+      comparison,
+      from: payloadOf(graph, SUBSCRIBED_DECLARATIONS),
+      to: payloadOf(graph, {
+        ...SUBSCRIBED_DECLARATIONS,
+        correlationSubscriptions: [],
+      }),
+    });
+
+    expect(view.declarations).toEqual([
+      { ...removed, name: 'Pedido', change: 'removed' },
+      { ...unknown, change: 'changed' },
+    ]);
+  });
+
+  it('mostra a propriedade e a chave de correlação que mudaram', () => {
+    const property = {
+      declarationId: 'p-1',
+      name: 'Número do pedido',
+      kindLabel: 'Propriedade de correlação',
+    };
+    const key = {
+      declarationId: 'k-1',
+      name: 'Pedido',
+      kindLabel: 'Chave de correlação',
+    };
+    const comparison = toComparison({
+      ...response,
+      declarations: { added: [property], removed: [key], changed: [] },
+    }) as RevisionComparison;
+
+    const view = comparisonView({ comparison, from: null, to: null });
+
+    expect(view.declarations).toEqual([
+      { ...property, change: 'added' },
+      { ...key, change: 'removed' },
+    ]);
   });
 });
 

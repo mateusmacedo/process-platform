@@ -18,6 +18,7 @@ const SIDE_BY_KIND: Readonly<Record<BlockKind, MessageFlowSide>> = {
   approval: 'both',
   'automated-task': 'both',
   'send-message': 'both',
+  'receive-task': 'both',
   subprocess: 'both',
   decision: 'none',
   merge: 'none',

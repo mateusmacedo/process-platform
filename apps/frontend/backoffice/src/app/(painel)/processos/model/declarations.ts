@@ -1,6 +1,6 @@
 /**
  * As definições do processo, o que o `Definitions` do BPMN guarda além do desenho: estruturas de dados, erros,
- * escalações, sinais e definições de evento reutilizáveis, no formato do membro `declarations` do documento.
+ * escalações, sinais, mensagens e definições de evento reutilizáveis, no formato do membro `declarations` do documento.
  */
 
 import { type Collaboration, isEmptyCollaboration } from './collaboration';
@@ -48,24 +48,75 @@ export interface ItemDefinition extends BaseElement {
   readonly structure?: ItemStructure;
 }
 
-/** O que um evento lança ou captura: erro, escalação ou sinal, com a carga opcional. */
+/** O que um evento lança ou captura: erro, escalação, sinal ou mensagem, com a carga opcional. */
 export interface EventDeclaration extends BaseElement {
   readonly name: string;
+}
+
+interface StructuredDeclaration extends EventDeclaration {
   /** A estrutura da carga que o evento leva. */
   readonly structureRef?: string;
 }
 
-export interface ErrorDeclaration extends EventDeclaration {
+export interface ErrorDeclaration extends StructuredDeclaration {
   /** Obrigatório para o erro que um evento lança. */
   readonly errorCode?: string;
 }
 
-export interface EscalationDeclaration extends EventDeclaration {
+export interface EscalationDeclaration extends StructuredDeclaration {
   /** Obrigatório para a escalação que um evento lança. */
   readonly escalationCode?: string;
 }
 
-export type SignalDeclaration = EventDeclaration;
+export type SignalDeclaration = StructuredDeclaration;
+
+/** A mensagem que um evento ou uma tarefa envia ou espera, casada pelo nome. */
+export interface MessageDeclaration extends EventDeclaration {
+  /** A estrutura da carga: na Message do BPMN, o atributo se chama `itemRef`. */
+  readonly itemRef?: string;
+  /** Por quanto tempo a mensagem que ninguém espera fica guardada, em ISO 8601 (`PT24H`); sem ele, não fica. */
+  readonly retention?: string;
+}
+
+/** A expressão que tira de uma mensagem o valor de uma propriedade de correlação. */
+export interface RetrievalExpression extends Omit<BaseElement, 'id'> {
+  readonly id?: string;
+  readonly messageRef: string;
+  /** Lê só a mensagem: `mensagem.<campo>`. */
+  readonly messagePath: string;
+  /** Sem ela, a expressão está em CEL. */
+  readonly language?: string;
+}
+
+/** Um dado de negócio que as mensagens levam, tirado de cada uma por uma expressão. */
+export interface CorrelationProperty extends BaseElement {
+  readonly name?: string;
+  /** `text`, `number`, `date`, `boolean` ou o id de uma estrutura; sem ele, serve qualquer valor simples. */
+  readonly type?: string;
+  readonly retrievalExpressions: readonly RetrievalExpression[];
+}
+
+/** As propriedades que, juntas, dizem de qual execução é a mensagem. */
+export interface CorrelationKey extends BaseElement {
+  readonly name?: string;
+  readonly correlationPropertyRefs: readonly string[];
+}
+
+/** De qual dado do processo sai o valor de uma propriedade da chave. */
+export interface CorrelationPropertyBinding extends Omit<BaseElement, 'id'> {
+  readonly id?: string;
+  readonly correlationPropertyRef: string;
+  /** Lê só os dados do processo principal: `etapas.<bloco>.<dado>`. */
+  readonly dataPath: string;
+  /** Sem ela, a expressão está em CEL. */
+  readonly language?: string;
+}
+
+/** A chave que o processo calcula pelos próprios dados, com um vínculo para cada propriedade dela. */
+export interface CorrelationSubscription extends BaseElement {
+  readonly correlationKeyRef: string;
+  readonly bindings: readonly CorrelationPropertyBinding[];
+}
 
 export interface ErrorEventDefinition extends BaseElement {
   readonly type: 'error';
@@ -85,10 +136,17 @@ export interface SignalEventDefinition extends BaseElement {
   readonly signalRef?: string;
 }
 
+export interface MessageEventDefinition extends BaseElement {
+  readonly type: 'message';
+  /** Pode faltar só no rascunho: a publicação exige a mensagem no envio e na espera. */
+  readonly messageRef?: string;
+}
+
 export type EventDefinition =
   | ErrorEventDefinition
   | EscalationEventDefinition
-  | SignalEventDefinition;
+  | SignalEventDefinition
+  | MessageEventDefinition;
 
 export type EventDefinitionType = EventDefinition['type'];
 
@@ -106,6 +164,10 @@ export interface Declarations {
   readonly errors: readonly ErrorDeclaration[];
   readonly escalations: readonly EscalationDeclaration[];
   readonly signals: readonly SignalDeclaration[];
+  readonly messages: readonly MessageDeclaration[];
+  readonly correlationProperties: readonly CorrelationProperty[];
+  readonly correlationKeys: readonly CorrelationKey[];
+  readonly correlationSubscriptions: readonly CorrelationSubscription[];
   /** As definições de evento reutilizáveis, que os eventos referem por id. */
   readonly eventDefinitions: readonly EventDefinition[];
   /** Com quem o processo conversa; ausente no que não declara participante. */
@@ -117,6 +179,10 @@ export const EMPTY_DECLARATIONS: Declarations = {
   errors: [],
   escalations: [],
   signals: [],
+  messages: [],
+  correlationProperties: [],
+  correlationKeys: [],
+  correlationSubscriptions: [],
   eventDefinitions: [],
 };
 
@@ -126,6 +192,10 @@ export function isEmptyDeclarations(declarations: Declarations): boolean {
     declarations.errors.length === 0 &&
     declarations.escalations.length === 0 &&
     declarations.signals.length === 0 &&
+    declarations.messages.length === 0 &&
+    declarations.correlationProperties.length === 0 &&
+    declarations.correlationKeys.length === 0 &&
+    declarations.correlationSubscriptions.length === 0 &&
     declarations.eventDefinitions.length === 0 &&
     isEmptyCollaboration(declarations.collaboration)
   );

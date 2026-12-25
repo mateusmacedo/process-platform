@@ -34,6 +34,12 @@ export interface StepCompensation {
   readonly name: string;
 }
 
+/** Uma mensagem que a etapa espera e, quando os dados do processo a fazem casar, a quem mais ela chega. */
+export interface StepMessageWait extends MessageWait {
+  /** As outras esperas da execução que a mesma mensagem alcança; sem a lista, ela chega a uma espera só. */
+  readonly alsoReaches?: readonly string[];
+}
+
 /** O que a execução tem a dizer sobre uma etapa do roteiro. */
 export interface StepDetails {
   readonly stepRef: string;
@@ -53,7 +59,7 @@ export interface StepDetails {
   /** Os sinais que a etapa escuta, pela espera dela e pelas bordas, na ordem do serviço; sem eles, nenhum. */
   readonly signalSubscriptions?: readonly RunSignalSubscription[];
   /** As mensagens que a etapa espera, por ela mesma e pelas bordas, na ordem do serviço; sem elas, nenhuma. */
-  readonly messageWaits?: readonly MessageWait[];
+  readonly messageWaits?: readonly StepMessageWait[];
   /** As esperas por intervenção em curso na etapa, com o incidente quando a tela já o leu; sem elas, nenhuma. */
   readonly incidentWaits?: readonly IncidentWait[];
   /** As filhas que a etapa de subprocesso espera, uma por ativação; sem elas, nenhuma. */

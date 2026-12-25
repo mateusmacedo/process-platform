@@ -90,6 +90,29 @@ describe('leitura das chaves de correlação da trilha', () => {
     ]);
   });
 
+  it('lê a chave que os dados mudaram, sem etapa e sem mensagem', () => {
+    const calculated = { type, key: 'k-1', origin: 'context' };
+    const nothing = { step: null, name: null, messageName: null };
+
+    expect(
+      toTrail([
+        { ...calculated, ...nothing, keyName: 'Pedido' },
+        calculated,
+        { ...calculated, ...ON_STEP, messageName: null, keyName: 'Pedido' },
+      ]),
+    ).toEqual([
+      { ...calculated, keyName: 'Pedido' },
+      { ...calculated, keyName: 'k-1' },
+      { ...calculated, keyName: 'Pedido', calledBy: ON_STEP },
+    ]);
+  });
+
+  it('recusa a chave que os dados mudaram sem o id dela', () => {
+    expect(
+      toTrail([{ type, origin: 'context', keyName: 'Pedido' }]),
+    ).toBeNull();
+  });
+
   it.each(['step', 'messageName', 'key', 'origin'])(
     'recusa a resposta com a chave preenchida sem %s',
     (member) => {

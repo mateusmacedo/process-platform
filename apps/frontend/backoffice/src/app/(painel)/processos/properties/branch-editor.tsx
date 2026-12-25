@@ -6,8 +6,9 @@ import { kindOf } from '../model/block-specs';
 import type { Branch } from '../model/blocks';
 import type { OfferedStep } from '../model/data-catalog';
 import type { ProcessIssue } from '../model/issues';
+import type { DataPick } from '../model/pinned-keys';
 import type { ProcessNode } from '../process-graph';
-import { ConditionBuilder, type DataPick } from './condition-builder';
+import { ConditionBuilder } from './condition-builder';
 import { ExpressionInput, itemIssue } from './expression-input';
 import type { PanelCommands } from './panel-commands';
 

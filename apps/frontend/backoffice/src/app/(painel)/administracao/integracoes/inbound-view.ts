@@ -39,7 +39,7 @@ export const INBOUND_KIND_WARNINGS: Readonly<Record<InboundKind, string>> = {
   PUBLISH_SIGNAL:
     'O sinal é entregue a todas as execuções do espaço de trabalho que escutam o nome naquele momento, inclusive de outros processos. Sem nenhuma escuta, nada acontece.',
   PUBLISH_MESSAGE:
-    'A mensagem é entregue a uma única execução do espaço de trabalho que espera esse nome: a que tem os mesmos valores nas chaves de correlação ou, sem chave preenchida, a única que a espera. Sem nenhuma, ela fica guardada pelo prazo que o processo que a espera declara, de até 30 dias. Com mais de uma possível, ou sem o valor de uma chave, ninguém a recebe, sem erro para quem enviou.',
+    'A mensagem é entregue a quem espera esse nome no espaço de trabalho: a todas as esperas em que casa uma chave de correlação calculada pelos dados do processo e, entre as demais, a uma única execução, a que tem os mesmos valores nas chaves ou, sem chave preenchida, a única que a espera. Sem nenhuma, ela fica guardada pelo prazo que o processo que a espera declara, de até 30 dias. Entre as demais, com mais de uma possível, ou sem o valor de uma chave, nenhuma a recebe, sem erro para quem enviou.',
 };
 
 /** O aviso que vale para todos os tipos. */

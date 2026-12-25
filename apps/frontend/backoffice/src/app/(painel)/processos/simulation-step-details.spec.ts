@@ -325,6 +325,12 @@ describe('simulationStepDetails: mensagens', () => {
             origin: 'sent',
           },
           {
+            type: 'correlation-updated',
+            key: 'k-2',
+            keyName: 'Cliente',
+            origin: 'context',
+          },
+          {
             ...onStep,
             type: 'message-caught',
             exception: 'x',

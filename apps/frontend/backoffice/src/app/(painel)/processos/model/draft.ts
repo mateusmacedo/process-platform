@@ -94,6 +94,9 @@ function savedDeclarations(declarations: Declarations | undefined) {
   }
   const { itemDefinitions, errors, escalations, signals, eventDefinitions } =
     declarations;
+  const { messages } = declarations;
+  const { correlationProperties, correlationKeys } = declarations;
+  const { correlationSubscriptions } = declarations;
   return {
     declarations: {
       typeLanguage: TYPE_LANGUAGE,
@@ -101,6 +104,12 @@ function savedDeclarations(declarations: Declarations | undefined) {
       errors,
       ...(escalations.length === 0 ? {} : { escalations }),
       ...(signals.length === 0 ? {} : { signals }),
+      ...(messages.length === 0 ? {} : { messages }),
+      ...(correlationProperties.length === 0 ? {} : { correlationProperties }),
+      ...(correlationKeys.length === 0 ? {} : { correlationKeys }),
+      ...(correlationSubscriptions.length === 0
+        ? {}
+        : { correlationSubscriptions }),
       eventDefinitions,
       ...savedCollaboration(declarations.collaboration),
     },

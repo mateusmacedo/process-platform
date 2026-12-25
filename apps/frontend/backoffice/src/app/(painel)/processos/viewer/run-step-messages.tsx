@@ -7,14 +7,25 @@ import {
   messageWaitKey,
 } from '@/shared/process/message-wait';
 
+import type { StepMessageWait } from './step-details';
+
+/** A quem mais chega a mensagem que casa pelos dados do processo. */
+function reachText(alsoReaches: readonly string[]): string {
+  const reach =
+    alsoReaches.length === 0
+      ? 'Pelos dados do processo, a mensagem chega a todas as esperas que casarem; nesta execução, só a esta.'
+      : `Pelos dados do processo, a mesma mensagem chega também a: ${alsoReaches.join('; ')}.`;
+  return `${reach} Registrada nesta tela, ela vai só a esta espera.`;
+}
+
 export interface RunStepMessagesProps {
   /** As mensagens que a etapa espera, por ela mesma e pelas bordas. */
-  readonly waits: readonly MessageWait[];
+  readonly waits: readonly StepMessageWait[];
   /** Abre o registro da mensagem; sem ele (sem permissão ou execução em cancelamento), o painel só informa a espera. */
   readonly onRegister?: (wait: MessageWait) => void;
 }
 
-/** Cada mensagem que a etapa espera, com quem a espera, o prazo e, para quem pode, o botão de registrá-la. */
+/** Cada mensagem que a etapa espera, com quem a espera, o prazo, a quem mais ela chega e, para quem pode, o registro. */
 export function RunStepMessages({
   waits,
   onRegister,
@@ -32,6 +43,11 @@ export function RunStepMessages({
         {waits.map((wait) => (
           <li key={messageWaitKey(wait)}>
             <MessageWaitFacts wait={wait} className="mb-1" />
+            {wait.alsoReaches === undefined ? null : (
+              <p className="text-body-secondary mb-1">
+                {reachText(wait.alsoReaches)}
+              </p>
+            )}
             {onRegister ? (
               <CButton
                 size="sm"
