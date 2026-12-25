@@ -28,9 +28,6 @@ permissions:
 env:
   NODE_OPTIONS: --max-old-space-size=3072
   NX_DAEMON: 'false'
-  # WHY: a cobertura sai da execução dos testes; um acerto do cache remoto
-  # devolveria o resultado sem os relatórios.
-  NX_NO_CLOUD: 'true'
 
 jobs:
   analysis:

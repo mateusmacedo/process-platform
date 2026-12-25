@@ -43,7 +43,7 @@ pnpm e2e:full       # e2e em Chromium, Firefox e WebKit
 - **Nx e Vitest**: sem limite, o Vitest usa todos os núcleos. Com 3 tarefas do Nx em paralelo isso satura a máquina. Por isso o Vitest fica em 2 workers.
 - **Playwright**: o preset usa 1 worker no CI e todos os núcleos localmente. O valor atual (2 no runner de 4 vCPU, metade dos núcleos local) deixa espaço para o servidor do Next, que roda junto.
 - **Heap do Node**: o runner tem 4 vCPU e 16 GB, e o `tsc` e o Next estouram o heap padrão do Node quando o monorepo cresce. A variável fica só nos workflows, **nunca no repositório**, para não limitar o uso local.
-- **Gradle**: a máquina de desenvolvimento divide a RAM com o Floci, o Next.js e o build nativo. Dois workers e 1,5 GiB de heap bastam para os projetos Java. Cada `gradlew` e cada servidor de linguagem Java do editor sobem o **próprio daemon**; com o padrão de 3 h de ociosidade eles se acumulam e esgotam a memória, por isso o limite de 15 minutos. No CI, o `@nx/gradle` roda o lote inteiro num daemon só e sem cache (o Nx Cloud está desativado), e o PR que afeta todos os projetos Java estourou 1,5 GiB (PR #94); a action `setup` sobe o heap só no runner, de 16 GB, pelo `gradle.properties` do `GRADLE_USER_HOME`, que vence o do projeto.
+- **Gradle**: a máquina de desenvolvimento divide a RAM com o Floci, o Next.js e o build nativo. Dois workers e 1,5 GiB de heap bastam para os projetos Java. Cada `gradlew` e cada servidor de linguagem Java do editor sobem o **próprio daemon**; com o padrão de 3 h de ociosidade eles se acumulam e esgotam a memória, por isso o limite de 15 minutos. No CI, o `@nx/gradle` roda o lote inteiro num daemon só e sem cache (o workspace não tem cache remoto), e o PR que afeta todos os projetos Java estourou 1,5 GiB (PR #94); a action `setup` sobe o heap só no runner, de 16 GB, pelo `gradle.properties` do `GRADLE_USER_HOME`, que vence o do projeto.
 - **Build nativo**: sem teto, o `native-image` se dimensiona pela RAM da máquina e disputa memória com o Floci e o editor. O `-Xmx2g` limita o heap e o `--memory=3g` limita o container inteiro, que também cobre o que não é heap.
 
 ## Variáveis de controle
@@ -144,9 +144,9 @@ Se a lista vem vazia, o job termina sem instalar o Chromium (custa cerca de 1 mi
 
 ## Cache e custo
 
-- O cache de tarefas é o **remoto do Nx Cloud**. O CI não guarda `.nx/cache` entre execuções: transportar o diretório local custa cota e o Nx recusa artefatos gerados em outra máquina.
+- O cache de tarefas é o **local** (`.nx/cache`); o workspace não usa o Nx Cloud. O CI não guarda `.nx/cache` entre execuções: transportar o diretório local custa cota e o Nx recusa artefatos gerados em outra máquina. Cada execução roda inteiras as tarefas dos projetos afetados.
 - O `nx affected` compara com o último CI verde (SHAs do `nx-set-shas`), então um PR pequeno roda pouco.
-- Os jobs têm `timeout-minutes` (10 no Format, 30 no Checks e 20 no E2E, no PR; 10, 45 e 40 nos jobs de validação do release, mais 30 no job `release`) e o workflow cancela execuções antigas da mesma branch (`concurrency` com `cancel-in-progress`; o release não cancela).
+- Os jobs têm `timeout-minutes` (10 no Format, 45 no Checks e 20 no E2E, no PR; 10, 45 e 40 nos jobs de validação do release, mais 30 no job `release`) e o workflow cancela execuções antigas da mesma branch (`concurrency` com `cancel-in-progress`; o release não cancela).
 
 ## Medidas da operação no Floci
 

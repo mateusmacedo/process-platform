@@ -5,14 +5,15 @@ packages:
   - 'tools/*'
 
 # WHY: o pnpm 11 bloqueia scripts de ciclo de vida de dependências por padrão.
-# Só entra como `true` o que precisa rodar de fato: o postinstall do nx
-# atualiza o cliente do Nx Cloud e o do lefthook instala os hooks do git.
+# Só entra como `true` o que precisa rodar de fato: o postinstall do lefthook
+# instala os hooks do git. O do nx só atualizava o cliente do Nx Cloud, que o
+# workspace não usa.
 allowBuilds:
   sharp: false
   unrs-resolver: false
   '@parcel/watcher': false
   '@swc/core': false
-  nx: true
+  nx: false
   lefthook: true
   # WHY: o postinstall do serverless só pré-baixa o binário; o run.js baixa na
   # primeira execução. Assim os jobs que não usam o serverless não o baixam.

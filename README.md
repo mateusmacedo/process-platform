@@ -38,7 +38,7 @@ Hoje existem o Floci, o plugin Nx de Serverless, cujos templates já separam o n
 
 | Camada              | Tecnologia                                                                                                                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Orquestração        | Nx 24.1.1, conectado ao Nx Cloud (cache remoto e self-healing do CI)                                                                                                                                               |
+| Orquestração        | Nx 24.1.1, com o cache de tarefas local (`.nx/cache`)                                                                                                                                                              |
 | Pacotes             | pnpm 11.21.0 com workspaces e catálogo de versões (`catalog:`)                                                                                                                                                     |
 | Linguagem e runtime | TypeScript 6.0 (setup TS solution) e Node 24                                                                                                                                                                       |
 | Web                 | Next.js 16.4.6, React 19, CoreUI Free 5.x, Sass                                                                                                                                                                    |
@@ -201,7 +201,7 @@ A política é **rápida por padrão, completa só no release**.
 O `.github/workflows/ci.yml` roda em pull requests, inclusive em rascunho, e em push na `main`, cancela execuções antigas da mesma branch e tem três jobs:
 
 1. **Format**: `biome ci` (no PR só nos arquivos alterados em relação à `origin/main`; no push para a `main`, no repositório inteiro) e `gofmt -l` nos `*.go`, que falha se listar algum arquivo.
-2. **Checks**: `nx sync:check` e `nx affected -t lint typecheck test build fmt validate spotlessCheck`, com as SHAs de base e head do `nx-set-shas`, e o self-healing do Nx Cloud (`nx fix-ci`).
+2. **Checks**: `nx sync:check` e `nx affected -t lint typecheck test build fmt validate spotlessCheck`, com as SHAs de base e head do `nx-set-shas`.
 3. **E2E**: só roda se algum projeto de e2e foi afetado, e então executa `nx affected -t e2e` no Chromium.
 
 O `.github/workflows/release.yml` é o nível completo e o único que versiona e publica. Dispara **só manualmente** (`workflow_dispatch`, com a opção `dry-run`), valida **todos** os projetos (coverage nos testes e e2e em Chromium, Firefox e WebKit) e, se tudo passar, roda o `nx release`: versão pelos Conventional Commits, changelog por projeto, tag `{projeto}@{versão}`, GitHub Release por projeto e, quando houver libs npm (GitHub Packages) ou imagens (GHCR), a publicação. Hoje só os serviços serverless entram no release e nenhum grupo publica em registry. O release de verdade só roda a partir da `main`; o `dry-run` vale em qualquer branch e não altera nada. Detalhes no [guia de release](./docs/guides/release.md) e no [ADR 0010](./docs/adr/0010-versionamento-e-publicacao-no-github.md).
@@ -217,9 +217,9 @@ bash tools/lint-actions.sh          # actionlint, pinning e renovate.json
 bash tools/lint-actions.sh --help   # modos disponíveis
 ```
 
-## Nx Cloud
+## Cache do Nx
 
-O workspace está conectado ao Nx Cloud (`nxCloudId` no `nx.json`): o cache das tarefas é compartilhado entre máquinas e CI, e o self-healing do CI sugere correções para falhas. O cache local fica em `.nx/cache`; `pnpm nx reset` o limpa.
+O cache das tarefas é local, em `.nx/cache`; `pnpm nx reset` o limpa. O workspace não usa o Nx Cloud (`neverConnectToCloud` no `nx.json`): não há cache remoto, e a esteira roda as tarefas dos projetos afetados a cada execução.
 
 ## Documentação
 

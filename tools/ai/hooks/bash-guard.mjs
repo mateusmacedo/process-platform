@@ -16,8 +16,8 @@ export const REASONS = {
     '(labels de tipo e de área, issue type, milestone, Project e relações): ' +
     '`node tools/ai/github/issue-create.mjs --help` e `node tools/ai/github/pr-create.mjs --help`.',
   skipNxCache:
-    'Rode sem `--skip-nx-cache`: o cache do Nx (o Nx Cloud) é compartilhado entre o checkout ' +
-    'principal e as worktrees, e o resultado já validado não precisa rodar de novo (rule agent-orchestration).',
+    'Rode sem `--skip-nx-cache`: com o cache do Nx, o resultado já validado não precisa rodar de novo ' +
+    '(rule agent-orchestration).',
   gradleDaemon:
     'Rode o Gradle com `--no-daemon` (ou pare o daemon com `./gradlew --stop` no mesmo comando): ' +
     'o daemon ocioso segura mais de 1 GB de memória (rule agent-orchestration).',

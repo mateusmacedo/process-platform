@@ -27,7 +27,7 @@ No Claude Code, o hook `PreToolUse` do projeto (`.claude/settings.json`, script 
 | Comando negado                                                                    | Rule                  | No lugar                                                      |
 | --------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------- |
 | `gh issue create`, `gh pr create` e criação de issue ou PR por `gh api`           | `github-tracking`     | Os scripts `issue-create.mjs` e `pr-create.mjs`               |
-| Qualquer comando com `--skip-nx-cache`                                            | `agent-orchestration` | O cache do Nx (o Nx Cloud, compartilhado com as worktrees)    |
+| Qualquer comando com `--skip-nx-cache`                                            | `agent-orchestration` | O cache do Nx (o resultado já validado não roda de novo)      |
 | `./gradlew` ou `gradle` com tarefa de teste, build, check, Spotless ou lock       | `agent-orchestration` | `--no-daemon`, ou `./gradlew --stop` no mesmo comando         |
 | Laço `until` ou `while` que espera com `pgrep -f`                                 | `agent-orchestration` | A notificação da tarefa ou uma linha no log, com tempo limite |
 | `next dev`, `nx serve`, `quarkusDev`, `docker run` sem `--rm` e os demais da rule | `floci-only`          | O caminho do Floci: `nx dev`, `nx deploy` ou `nx docker:run`  |

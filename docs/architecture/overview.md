@@ -23,7 +23,6 @@ flowchart LR
   floci["Floci<br/>ambiente AWS local"]
   aws["AWS<br/>ambientes dev, homolog e prod"]
   github["GitHub<br/>repositório e CI"]
-  nxcloud["Nx Cloud<br/>cache remoto e self-healing"]
   sls["Serverless Framework v4<br/>deploy de funções e eventos"]
 
   operador -->|usa| sistema
@@ -31,7 +30,6 @@ flowchart LR
   sistema -->|roda localmente em| floci
   sistema -.->|roadmap: deploy em| aws
   dev -->|abre PR em| github
-  github -->|executa CI com| nxcloud
   dev -->|faz deploy com| sls
   sls -->|publica no| floci
   sls -.->|roadmap: publica na| aws
@@ -42,7 +40,7 @@ flowchart LR
 
 - O **Operador** é o único usuário final previsto: quem administra o sistema pelo painel.
 - O **Floci** é o único ambiente AWS virtualizado ([ADR 0002](../adr/0002-floci-ambiente-aws-local.md)). A **AWS real** ainda não é alvo de deploy: é roadmap.
-- O **GitHub** hospeda o código e roda o CI; o **Nx Cloud** dá o cache remoto e a correção automática de falhas do CI.
+- O **GitHub** hospeda o código e roda o CI.
 
 ## Nível 2: containers
 
@@ -253,7 +251,6 @@ flowchart LR
   pr["PR para a main"] --> format["Format<br/>Biome nos arquivos alterados"]
   pr --> checks["Checks<br/>sync, lint, typecheck, test, build dos afetados"]
   pr --> e2e["E2E<br/>Chromium, só se afetado"]
-  checks --> fix["Self-healing<br/>Nx Cloud"]
   rel["Disparo manual (dry-run opcional)"] --> full["Release<br/>tudo, com coverage e todos os browsers"]
   full --> pub["nx release<br/>versão, changelog, tag e GitHub Release dos serviços"]
 ```
