@@ -10,6 +10,7 @@ import {
   PURCHASE_PROCESS,
   purchaseProcess,
 } from './support/process-documents';
+import { FULLY_VISIBLE } from './support/process-editor-screen';
 import { textOf } from './support/process-element-shapes';
 import { completePurchaseRequest } from './support/purchase-flow';
 import {
@@ -39,9 +40,6 @@ const SAMPLES: readonly SampleProcess[] = [
 
 /** A altura mínima do diagrama, 24rem, sem as bordas do canvas e com folga de arredondamento. */
 const DIAGRAM_MIN_HEIGHT = 380;
-
-/** O diagrama inteiro à vista, com folga para a fração de pixel em que a rolagem para. */
-const FULLY_VISIBLE = 0.99;
 
 /**
  * Folga entre o fim do diagrama e o rodapé: a linha do tempo e os dados do processo, recolhidos, e o espaçamento do
