@@ -144,7 +144,7 @@ Os fatos `card.created.v1` e `card.moved.v1` têm o esquema em [`packages/contra
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Opcional: endereço do Collector (OTLP sobre HTTP); vazio desliga o trace        |
 | `CAPACITY_WAIT_TIMEOUT`       | Prazo da espera por vaga, em ISO-8601 (padrão `PT24H`), sem SSM                 |
 
-A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, o repassa ao `access`, ao `process` e ao `task`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span.
+A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, o repassa ao `access`, ao `process` e ao `task`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span. As chamadas ao DynamoDB e ao S3 entram no mesmo trace.
 
 O `serverless.yml` lê os valores do SSM; no Floci, os endereços do `access` e do `process` são montados com o id da API de cada um e o nome que o DNS do Floci resolve, e por isso os dois são implantados antes do `board`. A role da função tem `GetItem`, `PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem` (a conferência dos bloqueadores no movimento) e `Query` na tabela e nos índices e só `PutObject`, `GetObject` e `DeleteObject` nos objetos do bucket dos anexos, com o ARN do SSM (`board/attachments-bucket/arn`), sem listar o bucket. O stage `local` liga o `BOARD_S3_PATH_STYLE`.
 
@@ -157,7 +157,7 @@ São três projetos Gradle nesta pasta, que viram projetos do Nx, com os pacotes
 - `board-consumer` (`consumer/`): a aplicação Quarkus que consome o stream da tabela, só com `quarkus-amazon-lambda` ([ADR 0008](../../../docs/adr/0008-adapters-de-runtime.md)), executa as automações do quadro (o caso de uso `RunAutomations` do núcleo, pelo stream e pela `board-inbox`), e aplica a admissão e o reconciliador das esperas por vaga; detalhes no [README dele](./consumer/README.md).
 - `board-persistence` (`packages/board-persistence`): a lib dos adaptadores do DynamoDB que as duas aplicações usam (`DynamoBoards`, `DynamoColumns`, `DynamoCardTypes`, `DynamoBindings`, com o item `BindingItem`, `DynamoCards`, com a reserva da execução em `RunJson`, com as leituras em `CardReads`, as gravações do pai e da relação em `CardLinkWrites`, as da árvore em `CardTreeWrites` e as ações da transação em `CardActions`, `DynamoComments`, `DynamoAttachments`, `DynamoCardActivities`, a leitura do histórico, `DynamoReceipts` e os itens da tabela, com o registro do histórico em `ActivityItem`, o índice dos filhos em `ChildItem`, o JSON dos campos em `FieldsJson`, o das etiquetas do quadro em `LabelsJson` e o do checklist em `ChecklistJson`), com o `CommandRecords`, o ponto único que junta recibo, outbox e histórico à transação de cada comando; a raiz de composição de cada aplicação produz o `TableName`, com o nome da tabela da própria configuração ([README da lib](../../../packages/board-persistence/README.md)).
 
-Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`.
+Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`. O pedido recusado leva o código em `mdc.code` da `request_completed` e conta na medida `RequestRefusals`, com `code`, `status` e `route`.
 
 ## Dados
 
