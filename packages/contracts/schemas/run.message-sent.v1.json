@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:process-platform:contracts:run.message-sent.v1",
   "title": "run.message-sent.v1",
-  "description": "Evento do run: uma etapa de uma execução enviou uma mensagem do processo. O run-worker a entrega, pelo nome e pelas chaves de correlação, à única espera que serve em outra execução do mesmo workspace, e o integration a leva aos webhooks que assinam message.sent.",
+  "description": "Evento do run: uma etapa de uma execução enviou uma mensagem do processo. O run-worker a entrega, pelo nome e pelas chaves de correlação, às outras execuções do mesmo workspace: a todas as esperas em que casa uma chave calculada pelos dados do processo e, pela chave comum, à única que serve; e o integration a leva aos webhooks que assinam message.sent.",
   "type": "object",
   "required": [
     "eventId",
