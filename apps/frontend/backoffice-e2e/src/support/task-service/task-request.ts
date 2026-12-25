@@ -1,5 +1,4 @@
-import type { JsonObject } from '../execution/records';
-import type { CandidateRecord } from '../execution/task-candidates';
+import type { CandidateRecord, JsonObject } from '../execution/records';
 import { ServiceRefusal } from '../service-refusal';
 
 const BAD_REQUEST = 400;

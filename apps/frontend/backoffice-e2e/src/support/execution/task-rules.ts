@@ -1,10 +1,6 @@
 import { ServiceRefusal } from '../service-refusal';
-import type { TaskRecord } from './records';
-import {
-  type CandidateRecord,
-  candidatesOf,
-  type TaskInWorld,
-} from './task-candidates';
+import type { CandidateRecord, TaskRecord } from './records';
+import type { TaskInWorld } from './task-candidates';
 import type { ExecutionWorld } from './world';
 
 const FORBIDDEN = 403;
@@ -68,7 +64,7 @@ function admits({ world, candidate, caller }: Admission): boolean {
 
 /** Responde pela tarefa quem é um dos candidatos dela agora. */
 export function isEligible({ world, task, caller }: TaskAccess): boolean {
-  return candidatesOf({ world, task }).some((candidate) =>
+  return task.candidates.some((candidate) =>
     admits({ world, candidate, caller }),
   );
 }

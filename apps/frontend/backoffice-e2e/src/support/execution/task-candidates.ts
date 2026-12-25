@@ -1,11 +1,7 @@
-import type { GroupReference } from '../board-service/world';
-import type { AssigneeRecord, TaskRecord } from './records';
+import type { CandidateRecord, TaskRecord } from './records';
 import type { ExecutionWorld } from './world';
 
 const ANYONE_KEY = 'ANYONE';
-
-/** Um candidato da tarefa: uma pessoa, um papel, qualquer membro ou um agrupamento do diretório do workspace. */
-export type CandidateRecord = AssigneeRecord | GroupReference;
 
 /** Uma troca de candidatos: a lista nova, por quem e quando. */
 export interface CandidatesChange {
@@ -17,10 +13,7 @@ export interface CandidatesChange {
 /** As trocas de cada tarefa, pelo id dela, da mais antiga à mais nova. */
 type ChangesByTask = Map<string, readonly CandidatesChange[]>;
 
-/**
- * NOTE: a lista de candidatos é só do `task`; o `run` simulado não a conhece, e o registro da tarefa só guarda o
- * responsável com que ele a despachou.
- */
+/** NOTE: o registro da tarefa leva os candidatos de agora; a história das trocas, que só o histórico da tarefa lê, fica aqui. */
 const CHANGES = new WeakMap<ExecutionWorld, ChangesByTask>();
 
 function changesIn(world: ExecutionWorld): ChangesByTask {
@@ -46,11 +39,6 @@ export function candidateChangesOf({
   return changesIn(world).get(task.taskId) ?? [];
 }
 
-/** Quem pode assumir a tarefa agora: a última lista dada ou, sem nenhuma, o responsável com que o `run` a despachou. */
-export function candidatesOf(on: TaskInWorld): readonly CandidateRecord[] {
-  return candidateChangesOf(on).at(-1)?.candidates ?? [on.task.assignee];
-}
-
 /** A chave do candidato nos fatos do `task`, como `GROUP#<id>`; qualquer membro não tem id. */
 export function candidateKeyOf({ kind, id }: CandidateRecord): string {
   return id === null ? ANYONE_KEY : `${kind.toUpperCase()}#${id}`;
@@ -66,21 +54,20 @@ export interface CandidatesGiven extends TaskInWorld {
   readonly candidates: readonly CandidateRecord[];
 }
 
-export function hasCandidates({
-  world,
-  task,
-  candidates,
-}: CandidatesGiven): boolean {
-  const current = keysOf(candidatesOf({ world, task }));
+export function hasCandidates({ task, candidates }: CandidatesGiven): boolean {
+  const current = keysOf(task.candidates);
   return current.join() === keysOf(candidates).join();
 }
 
-/** Dá à tarefa a lista inteira de candidatos, sem repetição e na ordem da chave, como o `task` a guarda. */
+/**
+ * A tarefa com a lista inteira de candidatos, sem repetição e na ordem da chave, como o `task` a guarda; a troca entra na
+ * história. Quem chama grava a tarefa.
+ */
 export function giveCandidates({
   world,
   task,
   candidates,
-}: CandidatesGiven): void {
+}: CandidatesGiven): TaskRecord {
   const byKey = new Map<string, CandidateRecord>();
   for (const candidate of candidates) {
     byKey.set(candidateKeyOf(candidate), candidate);
@@ -99,4 +86,5 @@ export function giveCandidates({
   };
   const changes = candidateChangesOf({ world, task });
   changesIn(world).set(task.taskId, [...changes, change]);
+  return { ...task, candidates: ordered };
 }

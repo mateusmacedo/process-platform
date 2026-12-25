@@ -3,9 +3,6 @@ import type { TaskInWorld } from '../execution/task-candidates';
 import { requireNotFinal } from '../execution/task-rules';
 import type { ExecutionWorld } from '../execution/world';
 
-/** A prioridade da tarefa que ninguém priorizou. */
-const DEFAULT_PRIORITY = 5;
-
 /** Uma mudança de prioridade: para qual, por quem e quando. */
 export interface PriorityChange {
   readonly priority: number;
@@ -16,7 +13,7 @@ export interface PriorityChange {
 /** As mudanças de cada tarefa, pelo id dela, da mais antiga à mais nova. */
 type ChangesByTask = Map<string, readonly PriorityChange[]>;
 
-/** NOTE: a prioridade é só do `task`; o `run` e o `board` simulados não a leem, e o registro da tarefa não a leva. */
+/** NOTE: o registro da tarefa leva a prioridade de agora; a história das mudanças, que só o histórico da tarefa lê, fica aqui. */
 const CHANGES = new WeakMap<ExecutionWorld, ChangesByTask>();
 
 function changesIn(world: ExecutionWorld): ChangesByTask {
@@ -37,10 +34,6 @@ export function priorityChangesOf({
   return changesIn(world).get(task.taskId) ?? [];
 }
 
-export function priorityOf(on: TaskInWorld): number {
-  return priorityChangesOf(on).at(-1)?.priority ?? DEFAULT_PRIORITY;
-}
-
 export interface PrioritizeParams {
   readonly world: ExecutionWorld;
   readonly taskId: string;
@@ -58,7 +51,7 @@ export function prioritizeTask({
 }: PrioritizeParams): TaskRecord {
   const task = world.task(taskId);
   requireNotFinal(task);
-  if (priorityOf({ world, task }) === priority) {
+  if (task.priority === priority) {
     return task;
   }
   const change: PriorityChange = {
@@ -68,5 +61,5 @@ export function prioritizeTask({
   };
   const changes = priorityChangesOf({ world, task });
   changesIn(world).set(taskId, [...changes, change]);
-  return task;
+  return world.saveTask({ ...task, priority });
 }

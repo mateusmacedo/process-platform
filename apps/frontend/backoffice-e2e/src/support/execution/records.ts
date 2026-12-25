@@ -330,6 +330,15 @@ export type AssigneeRecord =
   | { readonly kind: 'person' | 'role'; readonly id: string }
   | { readonly kind: 'anyone'; readonly id: null };
 
+/** Um agrupamento do diretório do workspace que responde por uma tarefa: o tipo (grupo, cargo ou unidade) e o id. */
+export interface GroupCandidateRecord {
+  readonly kind: 'group' | 'position' | 'unit';
+  readonly id: string;
+}
+
+/** Um candidato da tarefa: uma pessoa, um papel, qualquer membro ou um agrupamento do diretório do workspace. */
+export type CandidateRecord = AssigneeRecord | GroupCandidateRecord;
+
 /** Quem assumiu a tarefa e quando. */
 export interface ClaimRecord {
   readonly personId: string;
@@ -351,7 +360,12 @@ export interface TaskRecord extends StepFormRecord {
   readonly decision: DecisionRecord | null;
   readonly openedAt: string;
   readonly rejection: string | null;
+  /** O responsável com que o `run` despachou a tarefa; é a ele que a etapa volta quando o `run` a reabre. */
   readonly assignee: AssigneeRecord;
+  /** Quem pode assumir a tarefa agora, na ordem da chave; nasce só com o responsável do despacho. */
+  readonly candidates: readonly CandidateRecord[];
+  /** A prioridade, de 0, a mais alta, a 10; nasce 5. */
+  readonly priority: number;
   readonly claim: ClaimRecord | null;
   /** O instante em que a tarefa vence; `null` sem prazo. */
   readonly dueAt: string | null;
