@@ -27,6 +27,11 @@ final class CapturedMeasures implements AutoCloseable {
         .filter(line -> line.has(metric)).toList();
   }
 
+  /** O texto de cada linha de medida, na ordem. */
+  List<String> lines() {
+    return log.messages();
+  }
+
   private static JsonNode parsed(String line) {
     try {
       return JSON.readTree(line);

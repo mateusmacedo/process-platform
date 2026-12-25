@@ -1,5 +1,6 @@
 package dev.processplatform.run.worker.adapters.in.queue;
 
+import java.util.List;
 import java.util.Optional;
 
 import dev.processplatform.outbox.MetricLines;
@@ -66,8 +67,9 @@ public class MessageRequestedRoute implements InboxRoute {
   private static MessageReport.Entry entryOf(InboxMessage message,
       AddressedMessage addressed, MessageTarget target,
       MessageResult result) {
-    Outcome outcome = new Outcome(result, result.received() ? 1 : 0,
-        Optional.of(target), Optional.empty(), Optional.empty());
+    int received = result.received() ? 1 : 0;
+    Outcome outcome = new Outcome(result, received, received,
+        List.of(target), Optional.empty(), Optional.empty());
     return new MessageReport.Entry(MessageReport.Origin.SCREEN, "-",
         addressed.messageId(), addressed.messageName(), outcome);
   }

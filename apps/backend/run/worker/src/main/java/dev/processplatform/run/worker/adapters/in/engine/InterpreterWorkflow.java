@@ -641,27 +641,29 @@ public class InterpreterWorkflow implements RunWorkflow {
     if (events.messages().knows(message)) {
       return events.messages().repeated(message);
     }
-    MessageVerdict.Accepted verdict = events.messages().accept(message, plan,
+    MessageVerdict.Accepted verdict = events.messages().accept(message,
         rehearsed(message));
     queue.addLast(new Addressed(message));
     return verdict;
   }
 
-  /** O passo que a mensagem dá no estado de agora, sem aplicá-lo. */
+  /**
+   * O passo que a mensagem dá depois das outras que esperam na fila, sem
+   * aplicá-lo.
+   */
   private InterpreterResult.Accepted rehearsed(AddressedMessage message) {
     if (cancelling || state != null && !isRunning()) {
       throw refusal(message, MessageVerdict.Rejected.Reason.RUN_CLOSED,
           ALREADY_CLOSED);
     }
-    Optional<RunEvent> arrival = state == null
+    Optional<InterpreterResult> step = state == null
         ? Optional.empty()
-        : events.messages().eventOf(message, plan, state);
-    if (arrival.isEmpty()) {
+        : events.messages().rehearse(message, plan, state, interpreter);
+    if (step.isEmpty()) {
       throw refusal(message,
           MessageVerdict.Rejected.Reason.ACTIVATION_NOT_WAITING, NOT_AWAITED);
     }
-    return switch (interpreter.apply(plan, events.messages().ahead(state),
-        arrival.get())) {
+    return switch (step.get()) {
       case InterpreterResult.Accepted accepted -> accepted;
       case InterpreterResult.Refused(var refused) -> throw refusal(message,
           MessageExchange.reasonOf(refused), refused.message());

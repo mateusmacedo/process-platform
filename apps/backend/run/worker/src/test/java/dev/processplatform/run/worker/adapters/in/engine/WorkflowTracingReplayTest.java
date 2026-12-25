@@ -70,7 +70,8 @@ class WorkflowTracingReplayTest {
       "milestone-parking", "loops", "for-each", "real-timers", "signals",
       "pause-gates", "incidents", "child-runs", "compensation",
       "activities", "errors", "escalations", "signal-broadcast", "messages",
-      "correlation", "decision-left-queued", "decision-rejections");
+      "correlation", "correlation-context", "decision-left-queued",
+      "decision-rejections");
 
   private static final String EVENT = "pago";
 

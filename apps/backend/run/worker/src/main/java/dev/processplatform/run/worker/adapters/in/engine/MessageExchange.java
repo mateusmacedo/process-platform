@@ -2,11 +2,9 @@ package dev.processplatform.run.worker.adapters.in.engine;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.BooleanSupplier;
 
 import org.slf4j.Logger;
@@ -45,8 +43,7 @@ final class MessageExchange {
   private final Logger log;
   private final WorkflowMeasures measures;
   private final Map<String, MessageVerdict.Accepted> received = new HashMap<>();
-  private final Set<String> taken = new HashSet<>();
-  private final LearnedKeys learned = new LearnedKeys();
+  private final QueuedMessages queued = new QueuedMessages();
   private List<RunMessageWait> awaited = List.of();
   private List<RunMessageWait> unsearched = List.of();
   private List<RunKeyValue> projectedKeys = List.of();
@@ -73,24 +70,15 @@ final class MessageExchange {
   }
 
   /**
-   * O acontecimento da mensagem na ativação que ela endereça; vazio quando a
-   * ativação não a espera, ou quando outra mensagem a caminho vai tirá-la da
+   * O passo que a mensagem dá depois das que estão na fila, sem aplicá-lo;
+   * vazio quando a ativação não a espera, ou quando uma delas vai tirá-la da
    * espera.
    */
-  Optional<RunEvent> eventOf(AddressedMessage message, RunLevel plan,
-      RunState state) {
-    if (taken.contains(message.activationId())) {
-      return Optional.empty();
-    }
-    return arrivalOf(message, plan, state);
-  }
-
-  /**
-   * O estado contra o qual a mensagem que chega é conferida: o de agora com as
-   * chaves de correlação que as mensagens da fila vão preencher.
-   */
-  RunState ahead(RunState state) {
-    return learned.ahead(state);
+  Optional<InterpreterResult> rehearse(AddressedMessage message,
+      RunLevel plan, RunState state, RunInterpreter interpreter) {
+    RunState ahead = queued.ahead(plan, state, interpreter);
+    return arrivalOf(message, plan, ahead)
+        .map(arrival -> interpreter.apply(plan, ahead, arrival));
   }
 
   /** O motivo, para quem entregou, da recusa que o interpretador deu. */
@@ -122,27 +110,20 @@ final class MessageExchange {
 
   /**
    * Aceita a mensagem, com o passo que ela dá, e guarda a resposta para a
-   * repetição.
-   *
-   * <p>
-   * NOTE: a espera que o passo fecha não aceita outra mensagem enquanto esta
-   * está na fila; a borda que não interrompe segue esperando.
+   * repetição; ela conta para as seguintes enquanto está na fila.
    */
-  MessageVerdict.Accepted accept(AddressedMessage message, RunLevel plan,
+  MessageVerdict.Accepted accept(AddressedMessage message,
       InterpreterResult.Accepted step) {
     MessageVerdict.Accepted verdict = new MessageVerdict.Accepted(
         mismatchedIn(step));
     received.put(message.deliveryKey(), verdict);
-    learned.queue(message, step.state().keys());
-    if (waitOf(message, plan, step.state()).isEmpty()) {
-      taken.add(message.activationId());
-    }
+    queued.queue(message);
     return verdict;
   }
 
   /** A mensagem aceita saiu da fila para ser aplicada. */
   void leftQueue(AddressedMessage message) {
-    learned.leave(message);
+    queued.leave(message);
   }
 
   private static List<String> mismatchedIn(InterpreterResult.Accepted step) {

@@ -7,7 +7,9 @@ import org.jboss.logging.Logger;
 
 import dev.processplatform.outbox.LogContext;
 import dev.processplatform.outbox.MetricLines;
+import dev.processplatform.process.graph.domain.model.CorrelationResult;
 import dev.processplatform.process.graph.domain.model.MessageCorrelation.Choice;
+import dev.processplatform.process.graph.domain.model.MessageCorrelation.Recipients;
 import dev.processplatform.run.core.application.service.PublishMessage.Outcome;
 import dev.processplatform.run.core.domain.model.MessageTarget;
 
@@ -23,6 +25,13 @@ import dev.processplatform.run.core.domain.model.MessageTarget;
  * daqui só conta a mensagem.
  *
  * <p>
+ * NOTE: a mensagem que várias esperas receberam escreve uma linha só, com a
+ * contagem e as primeiras delas em {@code destinos}; a que os dados do processo
+ * destinaram diz por quais chaves, em {@code predicados}. Se ela também servia
+ * a mais de uma espera pela mesma chave, a linha é o aviso, com o motivo e as
+ * candidatas que ficaram sem ela.
+ *
+ * <p>
  * NOTE: a linha e a medida levam nomes, ids e contagens; os valores da carga e
  * os das chaves de correlação nunca.
  */
@@ -30,7 +39,7 @@ final class MessageReport {
 
   private static final Logger LOG = Logger.getLogger(MessageReport.class);
 
-  /** Quantas execuções candidatas a linha cita; a contagem é de todas. */
+  /** Quantas execuções a linha cita em cada lista; a contagem é de todas. */
   private static final int LISTED_RUNS = 5;
 
   /** Quem mandou a mensagem, para a linha dizer de onde ela veio. */
@@ -62,7 +71,6 @@ final class MessageReport {
 
   void register(InboxMessage message, Entry entry) {
     Outcome outcome = entry.outcome();
-    int received = outcome.result().received() ? 1 : 0;
     String run = outcome.target().map(target -> target.run().value())
         .orElse(null);
     String activation = outcome.target()
@@ -73,10 +81,10 @@ final class MessageReport {
             + " receberam=%d execução=%s ativação=%s origem=%s remetente=%s"
             + " eventId=%s%s",
             message.type(), entry.messageName(), entry.messageId(),
-            outcome.result().value(), outcome.waits(), received, run,
+            outcome.result().value(), outcome.waits(), outcome.received(), run,
             activation, entry.origin().value, entry.sender(),
-            message.eventId(), expiryOf(outcome) + explanationOf(outcome)));
-    metrics.count(MetricLines.MESSAGE_DELIVERIES, received,
+            message.eventId(), detailsOf(outcome)));
+    metrics.count(MetricLines.MESSAGE_DELIVERIES, outcome.received(),
         Map.of("workspaceId", message.workspaceId(), "messageType",
             message.type(), "messageName", entry.messageName(), "result",
             outcome.result().value()));
@@ -84,8 +92,33 @@ final class MessageReport {
 
   private static Logger.Level levelOf(Outcome outcome) {
     boolean undecided = outcome.result().needsAttention()
-        && outcome.target().isEmpty();
-    return undecided ? Logger.Level.WARN : Logger.Level.INFO;
+        && outcome.targets().isEmpty();
+    boolean ambiguous = outcome.choice().map(Choice::result)
+        .filter(CorrelationResult.AMBIGUOUS::equals).isPresent();
+    return undecided || ambiguous ? Logger.Level.WARN : Logger.Level.INFO;
+  }
+
+  private static String detailsOf(Outcome outcome) {
+    return expiryOf(outcome) + targetsOf(outcome) + predicatesOf(outcome)
+        + explanationOf(outcome);
+  }
+
+  /** As esperas da mensagem que foi a mais de uma. */
+  private static String targetsOf(Outcome outcome) {
+    if (outcome.targets().size() < 2) {
+      return "";
+    }
+    return " destinos=" + outcome.targets().stream().limit(LISTED_RUNS)
+        .map(target -> target.run().value() + "/"
+            + target.activation().value())
+        .toList();
+  }
+
+  /** As chaves calculadas pelos dados do processo que casaram. */
+  private static String predicatesOf(Outcome outcome) {
+    return outcome.recipients().map(Recipients::predicateKeys)
+        .filter(keys -> !keys.isEmpty()).map(keys -> " predicados=" + keys)
+        .orElse("");
   }
 
   /** Até quando a mensagem sem espera fica guardada. */
@@ -93,7 +126,7 @@ final class MessageReport {
     return outcome.retainedUntil().map(until -> " vence=" + until).orElse("");
   }
 
-  /** Por que nenhuma das esperas que havia recebeu a mensagem. */
+  /** Por que as esperas com o mesmo valor das chaves ficaram sem ela. */
   private static String explanationOf(Outcome outcome) {
     return outcome.choice()
         .filter(choice -> !choice.result().delivers()
