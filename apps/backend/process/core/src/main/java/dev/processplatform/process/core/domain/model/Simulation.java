@@ -88,7 +88,7 @@ public final class Simulation {
     return new SimulationResult(statusOf(state), state.outcome(),
         replay.trail(), RunOpenSteps.of(plan, state, expressions),
         RunStepStates.of(plan, state), state.takenExits(), state.data(),
-        RunProgress.of(plan, state), replay.applied(), issues);
+        RunProgress.of(plan, state), replay.applied(), issues, state.keys());
   }
 
   private Replay replay(RunLevel plan, InterpreterResult.Accepted started,

@@ -28,6 +28,7 @@ import dev.processplatform.process.graph.domain.model.EventInput;
 import dev.processplatform.process.graph.domain.model.EventOutput;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
+import dev.processplatform.process.graph.domain.model.MessageDeclaration;
 import dev.processplatform.process.graph.domain.model.MessageGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -240,5 +241,33 @@ class MessageRulesTest {
         "{\"id\":\"d\",\"messageRef\":\"pedido\",\"type\":\"message\"}",
         CanonicalDeclarations.eventDefinition(
             EventDefinition.MessageDefinition.of("d", "pedido")));
+  }
+
+  private static MessageDeclaration kept(String id, String retention) {
+    return new MessageDeclaration(id, "pedido." + id, null, retention,
+        List.of(), Map.of());
+  }
+
+  @Test
+  void requiresARetentionThePlatformCanKeep() {
+    List<ValidationIssue> issues = DeclarationRules
+        .of(graph(List.of(), List.of()).withDeclarations(declaring(List.of(),
+            kept("a", "PT24H"), kept("b", "P31D"), kept("c", " "),
+            kept("d", null))));
+
+    assertEquals(List.of("message-retention:b", "message-retention:c"),
+        keys(issues));
+    assertEquals("A mensagem \"pedido.b\" precisa de um prazo de retenção de "
+        + "1 minuto a 30 dias.", issues.getFirst().message());
+  }
+
+  @Test
+  void theCanonicalFormHasTheRetentionOnlyOfTheMessageThatHasOne() {
+    assertEquals("{\"errors\":[],\"eventDefinitions\":[],"
+        + "\"itemDefinitions\":[],\"messages\":[{\"id\":\"a\","
+        + "\"name\":\"pedido.a\",\"retention\":\"PT24H\"},{\"id\":\"b\","
+        + "\"name\":\"pedido.b\"}]}",
+        CanonicalDeclarations.text(declaring(List.of(), kept("a", "PT24H"),
+            kept("b", null))));
   }
 }
