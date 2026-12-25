@@ -25,7 +25,8 @@ import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
  * ({@code dev.cel:cel}), no dialeto do ADR 0019: os grupos {@code etapas} e
  * {@code entrada}, cada inteiro escrito e cada tamanho tratados como decimal,
  * a data como texto e a lista de um campo de lista como lista (ADR 0041). A
- * regra que mostra um campo lê só o grupo {@code formulario}.
+ * regra que mostra um campo lê só o grupo {@code formulario}, e a extração do
+ * valor de uma chave de correlação, só a {@code mensagem}.
  *
  * <p>
  * WHY: a versão é a 0.13.1 porque a 0.14 e a 0.15 falham na carga com
@@ -43,27 +44,33 @@ public class CelExpressionEngine implements ExpressionEngine {
 
   private static final CelType DATA_GROUP = MapType.create(SimpleType.STRING,
       SimpleType.DYN);
+  private static final List<String> DATA_ROOTS = List.of(STEPS_ROOT,
+      INPUT_ROOT);
+  private static final List<String> MESSAGE_ROOTS = List.of(MESSAGE_ROOT);
   private static final Dialect UNLIMITED = Dialect.of(
-      CelOptions.current().build(), 0, false);
+      CelOptions.current().build(), 0, DATA_ROOTS);
+  private static final Dialect UNLIMITED_MESSAGE = Dialect.of(
+      CelOptions.current().build(), 0, MESSAGE_ROOTS);
 
   /**
    * WHY: a regra que mostra um campo tem o próprio dialeto, igual em toda
    * instância: o teto não depende de quem cria o motor, e os grupos das
-   * etapas e do formulário nunca se misturam numa expressão.
+   * etapas, do formulário e da mensagem nunca se misturam numa expressão.
    *
    * <p>
    * NOTE: a biblioteca para uma volta depois do teto, para a contagem saber
    * que ele passou ({@link LoopCount}).
    */
-  private static final Dialect FORM_RULE = Dialect.of(
+  private static final Dialect FORM_RULE = Dialect.ofFormRule(
       CelOptions.current()
           .comprehensionMaxIterations(MAX_FORM_RULE_ITERATIONS + 1).build(),
-      MAX_FORM_RULE_LENGTH, true);
+      MAX_FORM_RULE_LENGTH);
 
   /** Tamanho máximo da expressão no limite opt-in; sem limite, zero. */
   public static final int MAX_EXPRESSION_LENGTH = 500;
 
   private final Dialect data;
+  private final Dialect message;
 
   /**
    * O que uma expressão pode ler e até onde ela vai: {@code maxLength} zero
@@ -73,10 +80,17 @@ public class CelExpressionEngine implements ExpressionEngine {
   private record Dialect(CelCompiler compiler, CelRuntime runtime,
       int maxLength, boolean formRule) {
 
-    static Dialect of(CelOptions options, int maxLength, boolean formRule) {
-      List<String> roots = formRule
-          ? List.of(FORM_ROOT)
-          : List.of(STEPS_ROOT, INPUT_ROOT);
+    static Dialect of(CelOptions options, int maxLength,
+        List<String> roots) {
+      return of(options, maxLength, roots, false);
+    }
+
+    static Dialect ofFormRule(CelOptions options, int maxLength) {
+      return of(options, maxLength, List.of(FORM_ROOT), true);
+    }
+
+    private static Dialect of(CelOptions options, int maxLength,
+        List<String> roots, boolean formRule) {
       CelCompilerBuilder compiler = CelCompilerFactory
           .standardCelCompilerBuilder().setOptions(options)
           .setStandardMacros(CelStandardMacro.STANDARD_MACROS);
@@ -125,7 +139,7 @@ public class CelExpressionEngine implements ExpressionEngine {
    * já usam. O limite é opt-in pelo construtor com {@code maxIterations}.
    */
   public CelExpressionEngine() {
-    this(UNLIMITED);
+    this(UNLIMITED, UNLIMITED_MESSAGE);
   }
 
   /**
@@ -143,18 +157,24 @@ public class CelExpressionEngine implements ExpressionEngine {
    * ({@link ExpressionEngine#MAX_FORM_RULE_ITERATIONS}).
    */
   public CelExpressionEngine(int maxIterations) {
-    this(Dialect.of(
-        CelOptions.current().comprehensionMaxIterations(maxIterations).build(),
-        MAX_EXPRESSION_LENGTH, false));
+    this(limited(maxIterations, DATA_ROOTS),
+        limited(maxIterations, MESSAGE_ROOTS));
   }
 
-  private CelExpressionEngine(Dialect data) {
+  private CelExpressionEngine(Dialect data, Dialect message) {
     this.data = data;
+    this.message = message;
+  }
+
+  private static Dialect limited(int maxIterations, List<String> roots) {
+    return Dialect.of(
+        CelOptions.current().comprehensionMaxIterations(maxIterations).build(),
+        MAX_EXPRESSION_LENGTH, roots);
   }
 
   @Override
   public Evaluation evaluate(String expression, Scope scope) {
-    Dialect dialect = scope.readsForm() ? FORM_RULE : data;
+    Dialect dialect = dialectOf(scope);
     if (dialect.refusesLengthOf(expression)) {
       return new NotEvaluated(FailureMessages.tooLong(dialect.maxLength()));
     }
@@ -171,6 +191,13 @@ public class CelExpressionEngine implements ExpressionEngine {
     return run(dialect, parsed, scope);
   }
 
+  private Dialect dialectOf(Scope scope) {
+    if (scope.readsForm()) {
+      return FORM_RULE;
+    }
+    return scope.readsMessage() ? message : data;
+  }
+
   @Override
   public Check check(String expression) {
     return check(data, expression);
@@ -179,6 +206,11 @@ public class CelExpressionEngine implements ExpressionEngine {
   @Override
   public Check checkFormRule(String rule) {
     return check(FORM_RULE, rule);
+  }
+
+  @Override
+  public Check checkMessagePath(String messagePath) {
+    return check(message, messagePath);
   }
 
   private static Check check(Dialect dialect, String expression) {
@@ -210,6 +242,9 @@ public class CelExpressionEngine implements ExpressionEngine {
   private static Map<String, Object> variables(Scope scope) {
     if (scope.readsForm()) {
       return Map.of(FORM_ROOT, scope.form());
+    }
+    if (scope.readsMessage()) {
+      return Map.of(MESSAGE_ROOT, scope.message());
     }
     return Map.of(STEPS_ROOT, scope.steps(), INPUT_ROOT, scope.input());
   }
