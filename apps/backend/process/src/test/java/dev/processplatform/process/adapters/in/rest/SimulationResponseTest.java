@@ -260,6 +260,21 @@ class SimulationResponseTest {
   }
 
   @Test
+  void writesTheKeyThatTheDataOfTheProcessChangedWithoutAStep() {
+    RunEffect ofTheRun = new RunEffect.CorrelationUpdated(null, null, null,
+        RunKeyOwner.RUN, "key-pedido", "Pedido", RunEffect.KeyOrigin.CONTEXT);
+
+    JsonNode written = json
+        .valueToTree(SimulationEffectResponse.of(ofTheRun));
+
+    assertEquals("correlation-updated", written.get("type").asText());
+    assertEquals("context", written.get("origin").asText());
+    assertEquals("Pedido", written.get("keyName").asText());
+    assertTrue(written.get("step").isNull());
+    assertTrue(written.get("messageName").isNull());
+  }
+
+  @Test
   void writesTheValueOfAKeyWithTheStepOfTheCalledVersion() {
     RunKeyValue filled = new RunKeyValue(RunKeyOwner.RUN, "key-pedido",
         Map.of("prop-numero", 7.0), List.of());
