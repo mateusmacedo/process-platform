@@ -67,22 +67,23 @@ public class FakeExecutionEngine implements ExecutionEngine {
   }
 
   @Override
-  public Uni<Boolean> cancel(ProcessRun run) {
+  public Uni<Boolean> cancel(ProcessRun run, CommandContext cause) {
     return called("cancel " + run.id().value()).replaceWith(knowsTheRun);
   }
 
   @Override
-  public Uni<Void> terminate(ProcessRun run, String reason) {
+  public Uni<Void> terminate(ProcessRun run, String reason,
+      CommandContext cause) {
     return called("terminate " + run.id().value());
   }
 
   @Override
-  public Uni<Void> pause(ProcessRun run) {
+  public Uni<Void> pause(ProcessRun run, CommandContext cause) {
     return called("pause " + run.id().value());
   }
 
   @Override
-  public Uni<Void> resume(ProcessRun run) {
+  public Uni<Void> resume(ProcessRun run, CommandContext cause) {
     return called("resume " + run.id().value());
   }
 
@@ -101,9 +102,9 @@ public class FakeExecutionEngine implements ExecutionEngine {
 
   @Override
   public Uni<Void> confirmMilestone(ProcessRun run, MilestoneResult result,
-      IdempotencyKey delivery) {
+      CommandContext cause) {
     return called("milestone " + run.id().value() + " " + result.milestone()
-        + " " + result.result().value() + " " + delivery.value());
+        + " " + result.result().value() + " " + cause.key().value());
   }
 
   @Override
@@ -126,9 +127,9 @@ public class FakeExecutionEngine implements ExecutionEngine {
 
   @Override
   public Uni<Void> expireCapacityWait(ProcessRun run, CapacityExpiry expiry,
-      IdempotencyKey delivery) {
+      CommandContext cause) {
     return called("capacity-expired " + run.id().value() + " "
-        + expiry.milestone() + " " + delivery.value());
+        + expiry.milestone() + " " + cause.key().value());
   }
 
   @Override

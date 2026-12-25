@@ -59,7 +59,7 @@ public final class AnalyzeMigrationPlan {
   }
 
   public Uni<MigrationAnalysis> execute(WorkspaceId workspace,
-      MigrationAnalysisId id) {
+      MigrationAnalysisId id, String correlationId) {
     return analyses.find(workspace, id).flatMap(found -> {
       if (found.isEmpty()) {
         return Uni.createFrom().failure(RunError.notFound(
@@ -70,19 +70,20 @@ public final class AnalyzeMigrationPlan {
         return Uni.createFrom().item(analysis);
       }
       return plans.find(workspace, analysis.plan()).flatMap(plan -> plan
-          .map(current -> analyse(workspace, analysis, current))
+          .map(current -> analyse(workspace, analysis, current, correlationId))
           .orElseGet(() -> save(workspace,
               analysis.fail(PLAN_MISSING_NOTE, clock.instant()))));
     });
   }
 
   private Uni<MigrationAnalysis> analyse(WorkspaceId workspace,
-      MigrationAnalysis analysis, MigrationPlan plan) {
+      MigrationAnalysis analysis, MigrationPlan plan, String correlationId) {
     return candidates(workspace, plan, Lifecycle.ACTIVE, null,
         new ArrayList<>())
         .flatMap(found -> candidates(workspace, plan, Lifecycle.PAUSED, null,
             found))
-        .flatMap(found -> verdicts(workspace, plan, found, 0, new ArrayList<>())
+        .flatMap(found -> verdicts(workspace, plan, found, 0,
+            new ArrayList<>(), correlationId)
             .map(entries -> {
               boolean truncated = found.size() > MAX_RUNS;
               return new Outcome(entries, truncated);
@@ -119,18 +120,19 @@ public final class AnalyzeMigrationPlan {
 
   private Uni<List<MigrationAnalysis.Entry>> verdicts(WorkspaceId workspace,
       MigrationPlan plan, List<ProcessRun> found, int index,
-      List<MigrationAnalysis.Entry> done) {
+      List<MigrationAnalysis.Entry> done, String correlationId) {
     int limit = Math.min(found.size(), MAX_RUNS);
     if (index == limit) {
       return Uni.createFrom().item(done);
     }
     ProcessRun run = found.get(index);
     return reanalysis.reanalyze(workspace, plan, run,
-        RunMigrationAnalyzer.Phase.PREVIEW)
+        RunMigrationAnalyzer.Phase.PREVIEW, correlationId)
         .flatMap(verdict -> {
           done.add(new MigrationAnalysis.Entry(run.id(), run.revision(),
               verdict, Optional.ofNullable(run.card()), stepOf(run)));
-          return verdicts(workspace, plan, found, index + 1, done);
+          return verdicts(workspace, plan, found, index + 1, done,
+              correlationId);
         });
   }
 

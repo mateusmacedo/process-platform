@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Clock;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -50,6 +51,7 @@ class AnalyzeMigrationPlanTest {
   private Clock clock;
   private FakeGrants grants;
   private int reanalysed;
+  private final List<String> operations = new ArrayList<>();
   private MigrationReanalysis reanalysis;
   private MigrationAnalysisId analysisId;
 
@@ -62,8 +64,9 @@ class AnalyzeMigrationPlanTest {
     analyses = new InMemoryMigrationAnalyses();
     requests = new InMemoryMigrationRequests(analyses,
         new InMemoryMigrationBatches(), new InMemoryMigrationRecords());
-    reanalysis = (workspace, plan, run, phase) -> {
+    reanalysis = (workspace, plan, run, phase, correlation) -> {
       reanalysed++;
+      operations.add(correlation);
       return Uni.createFrom().item(migratable());
     };
     plans.save(WORKSPACE, new MigrationPlan(PLAN, WORKSPACE, RunSamples.PROCESS,
@@ -86,12 +89,13 @@ class AnalyzeMigrationPlanTest {
         done.entries().stream().map(MigrationAnalysis.Entry::run).toList());
     assertEquals(Optional.empty(), done.note());
     assertEquals(Optional.of(RunSamples.CARD), done.entries().get(0).card());
+    assertEquals(List.of("corr-1", "corr-1"), operations);
   }
 
   @Test
   void aBrokenReadEndsTheAnalysisAsFailedWithAFixedNote() {
     runs.put(WORKSPACE, runOf(new RunId("r-1"), RunSamples.PROCESS));
-    reanalysis = (workspace, plan, run, phase) -> Uni.createFrom()
+    reanalysis = (workspace, plan, run, phase, correlation) -> Uni.createFrom()
         .failure(new IllegalStateException("detalhe interno"));
 
     MigrationAnalysis failed = analyse();
@@ -129,7 +133,7 @@ class AnalyzeMigrationPlanTest {
 
   private MigrationAnalysis analyse() {
     return new AnalyzeMigrationPlan(analyses, plans, runs, reanalysis, clock)
-        .execute(WORKSPACE, analysisId).await().indefinitely();
+        .execute(WORKSPACE, analysisId, "corr-1").await().indefinitely();
   }
 
   private static RunMigrationVerdict migratable() {

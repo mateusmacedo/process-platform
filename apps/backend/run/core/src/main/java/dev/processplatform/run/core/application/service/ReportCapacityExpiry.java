@@ -51,8 +51,7 @@ public final class ReportCapacityExpiry {
             return Uni.createFrom().item(false);
           }
           return engine
-              .expireCapacityWait(run, command.expiry(),
-                  command.context().key())
+              .expireCapacityWait(run, command.expiry(), command.context())
               .replaceWith(true);
         });
   }

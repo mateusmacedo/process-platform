@@ -51,7 +51,7 @@ public final class ConfirmMilestone {
             return Uni.createFrom().item(false);
           }
           return engine
-              .confirmMilestone(run, command.result(), command.context().key())
+              .confirmMilestone(run, command.result(), command.context())
               .replaceWith(true);
         });
   }

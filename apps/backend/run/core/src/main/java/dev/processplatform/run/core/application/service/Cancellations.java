@@ -33,7 +33,7 @@ final class Cancellations {
 
   static Uni<Void> forward(Runs runs, ExecutionEngine engine, Clock clock,
       ProcessRun run, CommandContext context) {
-    return engine.cancel(run).flatMap(known -> {
+    return engine.cancel(run, context).flatMap(known -> {
       if (Boolean.FALSE.equals(known)) {
         return closedWithoutEngine(runs, clock, run, context);
       }

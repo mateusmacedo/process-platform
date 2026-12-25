@@ -1,6 +1,8 @@
 package dev.processplatform.run.core.application.service;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import dev.processplatform.run.core.domain.model.ProcessRef;
@@ -13,6 +15,7 @@ import io.smallrye.mutiny.Uni;
 public class InMemoryProcessVersions implements ProcessVersions {
 
   private final Map<WorkspaceId, Map<ProcessRef, PublishedVersion>> published = new HashMap<>();
+  private final List<String> operations = new ArrayList<>();
 
   public void publish(WorkspaceId workspace, PublishedVersion version) {
     published.computeIfAbsent(workspace, key -> new HashMap<>())
@@ -21,8 +24,15 @@ public class InMemoryProcessVersions implements ProcessVersions {
 
   @Override
   public Uni<PublishedVersion> find(WorkspaceId workspace,
-      ProcessRef version) {
-    return Uni.createFrom().item(() -> published
-        .getOrDefault(workspace, Map.of()).get(version));
+      ProcessRef version, String correlationId) {
+    return Uni.createFrom().item(() -> {
+      operations.add(correlationId);
+      return published.getOrDefault(workspace, Map.of()).get(version);
+    });
+  }
+
+  /** A correlação de cada leitura, na ordem. */
+  public List<String> operations() {
+    return List.copyOf(operations);
   }
 }

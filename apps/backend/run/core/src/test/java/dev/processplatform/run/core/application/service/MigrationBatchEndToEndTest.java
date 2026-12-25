@@ -161,7 +161,8 @@ class MigrationBatchEndToEndTest {
         analyses, requests, clock).execute(WORKSPACE, PLAN, ANALYSIS_COMMAND)
         .await().indefinitely();
     new AnalyzeMigrationPlan(analyses, plans, runs, reanalysis(), clock)
-        .execute(WORKSPACE, started.id()).await().indefinitely();
+        .execute(WORKSPACE, started.id(), ANALYSIS_COMMAND.correlationId())
+        .await().indefinitely();
     return started.id();
   }
 
@@ -274,17 +275,18 @@ class MigrationBatchEndToEndTest {
   }
 
   private static MigrationTargets targets() {
-    return (workspace, plan) -> Uni.createFrom().item(new MigrationTarget(
-        new ProcessRef("p-buy", 3),
-        Optional.of(new PublishedVersion(
+    return (workspace, plan, correlation) -> Uni.createFrom()
+        .item(new MigrationTarget(
             new ProcessRef("p-buy", 3),
-            "Compra", true)),
-        List.of("ativo")));
+            Optional.of(new PublishedVersion(
+                new ProcessRef("p-buy", 3),
+                "Compra", true)),
+            List.of("ativo")));
   }
 
   /** Migrável na prévia e em todas as execuções, exceto a que muda na pausa. */
   private static MigrationReanalysis reanalysis() {
-    return (workspace, plan, run, phase) -> Uni.createFrom().item(
+    return (workspace, plan, run, phase, correlation) -> Uni.createFrom().item(
         phase == RunMigrationAnalyzer.Phase.AFTER_PAUSE
             && run.id().equals(FAILING)
                 ? new RunMigrationVerdict.NotMigratable(
