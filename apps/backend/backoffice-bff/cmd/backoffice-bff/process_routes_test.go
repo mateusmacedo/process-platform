@@ -104,6 +104,20 @@ func TestProcessRoutesLevamOsDoisLadosDaComparacao(t *testing.T) {
 	}
 }
 
+func TestProcessRoutesLevamOFiltroDosParceirosPorTipo(t *testing.T) {
+	service := &stubRelay{reply: relay.Reply{Status: http.StatusOK}}
+	request := signedIn(httptest.NewRequest(http.MethodGet, "/panel-api/v1/workspaces/ws-1/partners?type=role", nil))
+
+	response := processThrough(service, &stubProvider{}, request)
+
+	if response.StatusCode != http.StatusOK || len(service.calls) != 1 {
+		t.Fatalf("esperava a chamada repassada, recebido %d e %d chamadas", response.StatusCode, len(service.calls))
+	}
+	if call := service.calls[0]; call.Path != "/v1/workspaces/ws-1/partners" || call.Query != "type=role" {
+		t.Fatalf("chamada inesperada: %+v", call)
+	}
+}
+
 func TestProcessRoutesRecusamComNotFoundOQueNaoEstaNaLista(t *testing.T) {
 	cases := []struct{ method, path string }{
 		{http.MethodGet, "/panel-api/process-definitions"},
@@ -133,6 +147,11 @@ func TestProcessRoutesRecusamComNotFoundOQueNaoEstaNaLista(t *testing.T) {
 		{http.MethodPut, "/panel-api/v1/workspaces/ws-1/connections/c-1"},
 		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/connections/c-1"},
 		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/connections/c-1/secret"},
+		{http.MethodPut, "/panel-api/v1/workspaces/ws-1/partners"},
+		{http.MethodDelete, "/panel-api/v1/workspaces/ws-1/partners"},
+		{http.MethodPut, "/panel-api/v1/workspaces/ws-1/partners/pa-1"},
+		{http.MethodPost, "/panel-api/v1/workspaces/ws-1/partners/pa-1"},
+		{http.MethodGet, "/panel-api/v1/workspaces/ws-1/partners/pa-1/usages"},
 		{http.MethodGet, "/panel-api/health"},
 		{http.MethodGet, "/panel-api/q/openapi"},
 		{http.MethodGet, "/panel-api/v2/workspaces/ws-1/processes"},
@@ -291,6 +310,14 @@ func TestProcessRoutesRepassamOErroDoProcessComoVeio(t *testing.T) {
 			`{"error":{"code":"precondition_required","message":"Informe a revisão","requestId":"r-13"}}`},
 		{"conexão de outro workspace", http.MethodGet, "/panel-api/v1/workspaces/ws-1/connections/c-9", http.StatusNotFound,
 			`{"error":{"code":"connection_not_found","message":"Conexão não encontrada","requestId":"r-14"}}`},
+		{"nome de parceiro em uso", http.MethodPost, "/panel-api/v1/workspaces/ws-1/partners", http.StatusConflict,
+			`{"error":{"code":"conflict","message":"Outro parceiro do mesmo tipo já tem esse nome","requestId":"r-15"}}`},
+		{"parceiro com revisão velha", http.MethodPatch, "/panel-api/v1/workspaces/ws-1/partners/pa-1", http.StatusPreconditionFailed,
+			`{"error":{"code":"precondition_failed","message":"O parceiro mudou","requestId":"r-16"}}`},
+		{"remoção de parceiro sem If-Match", http.MethodDelete, "/panel-api/v1/workspaces/ws-1/partners/pa-1", http.StatusPreconditionRequired,
+			`{"error":{"code":"precondition_required","message":"Informe a revisão","requestId":"r-17"}}`},
+		{"parceiro de outro workspace", http.MethodGet, "/panel-api/v1/workspaces/ws-1/partners/pa-9", http.StatusNotFound,
+			`{"error":{"code":"not_found","message":"Parceiro não encontrado","requestId":"r-18"}}`},
 	}
 	for _, test := range cases {
 		t.Run(test.label, func(t *testing.T) {
