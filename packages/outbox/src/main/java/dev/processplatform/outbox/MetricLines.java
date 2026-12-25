@@ -67,6 +67,10 @@ public final class MetricLines {
   public static final String SIGNAL_THROWN = "SignalThrown";
   /** Sinal que uma borda capturou. */
   public static final String SIGNAL_CAUGHT = "SignalCaught";
+
+  /** Gravação que se repetiu porque outro pedido a disputou. */
+  public static final String WRITE_DISPUTES = "WriteDisputes";
+
   static final String SERVICE = "Service";
   static final String APPLICATION_PROPERTY = "Application";
   private static final String APPLICATION_NAME = "quarkus.application.name";
