@@ -1,0 +1,48 @@
+Pedido ao agente "altura-do-diagrama" (issue #234, defeito), em 24/12/2026, 23:03.
+
+OBJETIVO
+Corrigir o defeito da issue #234: na tela da execução (`/processos/execucao`), a partir de 992 px de largura o canvas do diagrama ocupa "a altura que sobra" da página, sem mínimo (`apps/frontend/backoffice/src/scss/_process-viewer.scss`, bloco `@media (min-width: 992px)`, `min-height: 0`). Numa janela de 1280 x 720 sobra pouco mais de 100 px: o desenho não cabe nem no menor zoom, e blocos ficam fora da área visível, sem como clicar neles. O canvas passa a ter uma altura mínima utilizável; quando a página não comporta, quem rola é a página.
+
+ONDE VOCÊ TRABALHA
+Na worktree em que a sessão está: a raiz dela é o diretório atual, e todos os caminhos deste pedido partem dela. Outra sessão (jarvis) trabalha em outra worktree: não leia nem toque em nada fora desta.
+
+LEIA ANTES
+1. A issue: `tmp/friday-13/issues/altura-do-diagrama.md` (contexto, escopo e critérios de aceite).
+2. A análise da causa, feita na rodada da esteira do PR #233: `plans/backend/13-levantamento/retornos/friday-232-fatia-19-2.md`, seção "10. Rodada da esteira" (a conta da altura do canvas na janela do teste, as opções e os e2e no mesmo caso).
+3. Convenções: o `AGENTS.md` da raiz, de `apps/frontend`, do `backoffice` e do `backoffice-e2e`; as rules `typescript`, `testing-conventions` e `file-size-limits` (em `.agents/rules/`).
+4. O código: `apps/frontend/backoffice/src/scss/_process-viewer.scss` inteiro; a cadeia de elementos e de estilos que dá a altura ao canvas, da casca do painel até ele (`src/layout/default-layout.tsx`, a página `processos/execucao/page.tsx`, `runs-view.tsx`, `run-diagram.tsx`, `run-situation.tsx` com a classe `process-run`, `processos/viewer/process-run-viewer.tsx` e `viewer/run-levels.tsx`, e as regras de `src/scss/_custom.scss` e `_process-run.scss` que tocam essa cadeia); como o editor resolve a mesma coisa (`.process-editor` em `_custom.scss`); e a simulação, que usa o mesmo componente dentro de uma janela (`processos/simulation-dialog.tsx` e `simulation-run.tsx`, só leitura).
+
+SUA PARTE
+1. Confirme pela leitura por que o canvas fica sem altura na janela baixa (quem limita a altura da coluna e quem permite, ou não, a rolagem da página).
+2. Corrija no estilo: o canvas do diagrama da execução ganha uma altura mínima que deixa o desenho utilizável (o mínimo que a tela estreita já usa, `28rem`, é a referência; escolha o valor com a conta e registre a decisão). Em janela alta, a tela continua como hoje: o diagrama ocupa a altura que sobra. Em janela baixa, a página rola. A simulação (mesmo componente, dentro de uma janela) continua abrindo, mostrando o diagrama e fechando como hoje: confira pela leitura o que a mudança faz nela e, se ela precisar de regra própria, escreva-a só no estilo.
+3. E2E novo, `apps/frontend/backoffice-e2e/src/process-run-diagram-height.spec.ts`: numa janela de 1280 x 720, o diagrama da execução do processo de exemplo mostra, depois de "Organizar", cada bloco dentro da área visível do canvas e clicável; e, numa janela alta (1600 x 1000), o canvas continua indo até o fim da página, sem rolagem nova. Use os apoios que já existem (`support/session-test.ts`, os de execução e a geometria de `support/flow-geometry.ts`), sem editá-los; se precisar de apoio novo, crie um arquivo NOVO em `support/` com o nome `run-diagram-height.ts`.
+4. Confira os e2e que já usam a janela padrão no diagrama da execução (`process-runs.spec.ts`, `process-subprocess.spec.ts` e `process-run-access.spec.ts`): com o canvas mais alto, alguma asserção deles (posição, rolagem, o que está visível) muda? Diga no retorno, teste a teste; NÃO os edite.
+5. Atualize o comentário `WHY:` da regra, que hoje explica o aperto da barra por causa da altura.
+
+SUA LISTA EXCLUSIVA DE ARQUIVOS
+- `apps/frontend/backoffice/src/scss/_process-viewer.scss`
+- `apps/frontend/backoffice/src/scss/_custom.scss` e `_process-run.scss`, só nas regras da cadeia de altura da tela da execução, e só se a causa estiver nelas
+- `apps/frontend/backoffice/src/app/(painel)/processos/execucao/page.tsx`, `runs-view.tsx`, `run-diagram.tsx` e `run-situation.tsx`, só se a correção pedir uma classe ou um elemento na cadeia (com o teste de unidade ao lado ajustado, se houver)
+- `apps/frontend/backoffice-e2e/src/process-run-diagram-height.spec.ts` (novo) e `apps/frontend/backoffice-e2e/src/support/run-diagram-height.ts` (novo, se precisar)
+NÃO edite: `processos/viewer/run-levels.tsx` e os demais arquivos de `processos/viewer/`; `processos/simulation-*.tsx`; em `processos/execucao/`, os arquivos `run-step-states.ts`, `run-wait-marks.ts`, `run-event-records.ts` e os specs `run-signal.spec.tsx`, `run-step-states.spec.ts` e `run-event-records.spec.ts` (a outra sessão os altera); `src/layout/**`; os e2e e os apoios do e2e que já existem; README, AGENTS, `docs/` e `plans/` (escreva no retorno as frases a acrescentar, com o lugar). Se a correção só for possível mexendo num desses, NÃO edite: descreva no retorno, com arquivo, trecho e motivo.
+
+LIMITES (valem do início ao fim)
+- Edite SÓ os arquivos da sua lista.
+- NÃO rode validação: nada de gradle, gradlew, nx, pnpm, tsc, vitest, biome, go, playwright nem docker. O ambiente local (Floci) está parado e não pode ser religado. Quem valida é a sessão que orquestra, pela trava da máquina, e o e2e roda na esteira. Escreva o código e os testes até o fim, com cuidado redobrado na leitura (assinaturas, imports, tipos, nomes), porque você não vai compilar. Diga no retorno o que não foi testado.
+- Memória da máquina: NÃO use o Serena (nenhuma ferramenta `mcp__serena__*`, em especial `activate_project`). Use Read, Grep, Glob, Edit e Write. Não grave nada grande em `/tmp`.
+- Não faça commit, add, stash, checkout nem push. `git diff`, `git status` e `git log` podem, só nesta worktree.
+- Não crie issue, PR nem comentário no GitHub. Não abra subagentes nem tarefas em segundo plano; termine no seu turno, com o retorno gravado.
+- zsh: padrão com `*` ou `?` como argumento vai entre aspas simples, e o caminho com `(painel)` vai entre aspas.
+
+DEFINIÇÕES DO MANTENEDOR, inegociáveis
+- Nada deduzido, suposto ou pressuposto: confira no código antes de usar. O que não der para conferir (a tela não pode ser aberta) vai dito como "não conferido" no retorno, com a conta que sustenta a escolha.
+- Convenções do repositório à risca, e o código vizinho do mesmo tipo como modelo. Nenhuma biblioteca nova.
+- Sem `!important` (o painel não tem nenhum fora do CoreUI). Comentário só do porquê, acima da regra ou da declaração, com `WHY:` ou `NOTE:`. Código em inglês; descrição de teste e comentário em português do Brasil, com acentuação correta. Nenhuma menção a ferramenta de geração.
+- Sonar sem achado: sem `some` para conferir se um valor está numa lista (use `includes`), lista usada só para conferir existência vira `Set`, `dataset` no lugar de `getAttribute('data-...')`, sem literal repetido três vezes ou mais sem constante, sem ternário aninhado.
+- Não altere teste existente só para passar; não apague teste que falha.
+
+DECISÕES
+Toda escolha sua (o valor da altura mínima, onde a regra mora, o que fazer com a simulação) entra no retorno com: questão, opções (o que cada uma ganha e perde), escolhida, por quê e fonte (arquivo e linha).
+
+RETORNO
+Grave em `tmp/friday-13/pacote-234/retorno-altura.md` (crie a pasta): a causa confirmada, com a cadeia de elementos e regras; o que mudou; a conta da altura do canvas antes e depois nas janelas de 1280 x 720 e de 1600 x 1000; decisões; o efeito em cada e2e que usa o diagrama da execução na janela padrão; o efeito na simulação; arquivos alterados e criados; o que não foi testado e o que não foi conferido; mudanças necessárias fora da lista; e os comandos de validação. No topo, "Situação: PARCIAL" enquanto escreve e "Situação: FINAL" no fim. Na mensagem final, só um resumo de até 25 linhas, com o caminho do retorno.
