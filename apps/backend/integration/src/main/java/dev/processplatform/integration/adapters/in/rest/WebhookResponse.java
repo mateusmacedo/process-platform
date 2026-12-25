@@ -8,6 +8,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import dev.processplatform.integration.core.domain.model.WebhookEvent;
 import dev.processplatform.integration.core.domain.model.WebhookSecret;
 import dev.processplatform.integration.core.domain.model.WebhookSubscription;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * A inscrição na API. O {@code secret} só existe na resposta da criação, e só
@@ -16,7 +18,9 @@ import dev.processplatform.integration.core.domain.model.WebhookSubscription;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record WebhookResponse(String id, String name, String url,
-    List<String> events, boolean enabled, boolean removalPending,
+    @Schema(type = SchemaType.ARRAY,
+        implementation = WebhookEventName.class) List<String> events,
+    boolean enabled, boolean removalPending,
     long revision, Instant createdAt, Instant updatedAt, String secret) {
 
   static WebhookResponse of(WebhookSubscription subscription) {
