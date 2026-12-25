@@ -18,11 +18,11 @@ export interface SimulationStepProps
 const NOTHING_LISTENED: readonly (string | null)[] = [];
 
 /** As respostas que levam a carga do próprio evento, e não os campos da etapa. */
-const EVENT_ANSWERS: readonly SimulationAnswer['type'][] = [
+const EVENT_ANSWERS: ReadonlySet<SimulationAnswer['type']> = new Set([
   'activity-failed',
   'child-escalated',
   'signal-received',
-];
+]);
 
 interface StepFieldsProps {
   readonly fields: readonly StepField[];
@@ -146,7 +146,7 @@ export function SimulationStep({
 
   function act(answer: SimulationAnswer) {
     const refused =
-      !EVENT_ANSWERS.includes(answer.type) &&
+      !EVENT_ANSWERS.has(answer.type) &&
       'values' in answer &&
       problem !== undefined;
     setChecked(refused);

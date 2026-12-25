@@ -19,7 +19,7 @@ const TYPE_LABEL: Readonly<Record<PropertyType, string>> = {
 const TYPES = Object.keys(TYPE_LABEL) as readonly PropertyType[];
 
 /** O nome de campo que o `process` aceita. */
-const PROPERTY_NAME = /^[A-Za-z0-9_]{1,40}$/;
+const PROPERTY_NAME = /^\w{1,40}$/;
 
 /** O tamanho máximo do título que o `process` aceita. */
 const TITLE_LIMIT = 80;
