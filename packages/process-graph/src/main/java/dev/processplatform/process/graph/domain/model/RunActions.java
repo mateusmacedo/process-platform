@@ -145,7 +145,7 @@ final class RunActions {
         target.expressions());
     String reopened = target.token().id();
     flow.removeTokens(item -> item.id().equals(reopened));
-    flow.open(target.place());
+    flow.clocks().reopen(reopened, flow.open(target.place()));
     return RunSettle.conclude(flow);
   }
 
@@ -210,10 +210,14 @@ final class RunActions {
    * se interrompe, a ficha (e as de dentro do subprocesso) sai; se não, ela
    * fica e um caminho a mais se abre. A etapa que espera a execução filha
    * não aciona exceção: ela segue pelo fim da filha ou pela resolução do
-   * incidente (ADR 0043).
+   * incidente (ADR 0043). Na semântica em que a borda vale para a atividade
+   * inteira, quem a aciona é {@link RunBoundaries}.
    */
   static InterpreterResult raise(RunTarget target, String boundaryId,
       String note) {
+    if (target.plan().semantics().boundaryEndsWholeActivity()) {
+      return RunBoundaries.raise(target, boundaryId, note);
+    }
     RunToken.State state = target.token().state();
     boolean idle = state == RunToken.State.WAITING
         || state == RunToken.State.FAILED;

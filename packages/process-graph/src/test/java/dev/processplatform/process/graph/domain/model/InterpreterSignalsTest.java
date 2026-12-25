@@ -1,5 +1,6 @@
 package dev.processplatform.process.graph.domain.model;
 
+import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.startedWithoutClocks;
 import static dev.processplatform.process.graph.domain.model.RunDriver.choose;
 import static dev.processplatform.process.graph.domain.model.RunDriver.complete;
 import static dev.processplatform.process.graph.domain.model.RunDriver.raise;
@@ -132,10 +133,19 @@ class InterpreterSignalsTest {
 
     assertEquals(RunRefusal.NO_DEADLINE, RunDriver.started(drawing)
         .refuse(new RunEvent.DeadlineReached("h", null, null)));
-    RunDriver run = RunDriver.started(withException(drawing,
+    RunDriver run = startedWithoutClocks(withException(drawing,
         timeout("fast", "h", hours(1))));
     run.apply(new RunEvent.DeadlineReached("h", null, null));
     assertEquals(List.of("handle-fast"), run.refs());
+  }
+
+  @Test
+  void theDeadlineOfTheStepIsNotTheOneOfItsBoundariesThatHaveAClock() {
+    RunDriver run = RunDriver
+        .started(guarded(timeout("fast", "h", hours(1))));
+
+    assertEquals(RunRefusal.NO_DEADLINE,
+        run.refuse(new RunEvent.DeadlineReached("h", null, null)));
   }
 
   @Test
@@ -189,7 +199,7 @@ class InterpreterSignalsTest {
 
   @Test
   void aDeadlineRaisesTheTimeoutExceptionThatExpiresFirst() {
-    RunDriver run = RunDriver.started(guarded(
+    RunDriver run = startedWithoutClocks(guarded(
         exception("error", "h"),
         timeout("slow", "h", hours(2)),
         timeout("fast", "h", new Duration(30, "minutes")),

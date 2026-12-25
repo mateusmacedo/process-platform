@@ -53,6 +53,11 @@ public record RunRefusal(String code, String message) {
       "unknown-event", "Esta exceção não vence por tempo.");
   public static final RunRefusal THROWN_ONLY = new RunRefusal("thrown-only",
       "Esta exceção só é acionada quando o erro dela é lançado.");
+  public static final RunRefusal CLOCK_ONLY = new RunRefusal("by-clock-only",
+      "Este evento de borda dispara sozinho, quando o tempo dele vence.");
+  public static final RunRefusal TIMER_NOT_ARMED = new RunRefusal(
+      "timer-not-armed",
+      "O relógio deste evento de borda não está armado nesta ativação.");
   public static final RunRefusal RESUME_KIND = new RunRefusal("resume-kind",
       "Só tarefa humana, aprovação, espera por evento, recebimento de "
           + "mensagem e temporizador aceitam receber uma execução migrada.");

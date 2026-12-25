@@ -26,7 +26,7 @@ A partir da semântica 3, a tarefa automatizada e o envio de mensagem executam u
 
 ## Erros (semântica 4)
 
-A partir da semântica 4 (`Semantics.CURRENT`), o Error do BPMN 2.0 é declarado, lançado e capturado; a versão publicada antes guarda a semântica dela, e o Fim e a borda se comportam como antes ([ADR 0043](../../docs/adr/0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)).
+A partir da semântica 4, o Error do BPMN 2.0 é declarado, lançado e capturado; a versão publicada antes guarda a semântica dela, e o Fim e a borda se comportam como antes ([ADR 0043](../../docs/adr/0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)).
 
 - **Declarações** (`Declarations`, no `Graph`): `ItemDeclaration` (a estrutura da carga, com os campos de `ActivityField`), `ErrorDeclaration` (nome, `errorCode` e `structureRef`) e `EventDefinition` (a definição contida no nó ou referida por id).
 - **Nós**: o Fim lança as definições de erro dele, na ordem; a borda com gatilho `error` que interrompe captura os erros das definições dela ou, sem definição, qualquer um. Os dados lançados são uma expressão por campo (`eventInputs`), e a carga capturada fica na chave de `eventOutputs`, lida em `etapas.<chave>.<campo>`.
@@ -99,6 +99,20 @@ A Interface do BPMN 2.0 é um conjunto de operações de um serviço, e a Operat
 - **Quem escolhe**: `operationRef`, na tarefa automatizada, na de envio, na "Receber mensagem" e na definição de evento de mensagem. `OperationRefs.inForce` diz a que vale, com ou sem escolha: a da atividade, a da mensagem na plataforma ou a escolhida.
 - **O que ela muda**: a operação declarada é o contrato, e a atividade com a conexão é quem a chama. A tarefa de envio com `messageRef` e sem operação declarada é publicada pela plataforma (`MessageTasks.sentByPlatform`); com a operação declarada, ela executa a atividade e não emite `MessageSent`, mas a mensagem continua valendo para a correlação (`MessageTasks.sentBy`). O evento que envia e o que espera usam sempre a plataforma.
 
+## Eventos de borda (semântica 5)
+
+O Boundary Event do BPMN 2.0 fica preso a uma atividade e captura o que acontece enquanto ela está em curso. A partir da semântica 5 (`Semantics.CURRENT`), a borda de tempo dispara sozinha e a borda que interrompe tira a atividade inteira; a versão publicada antes guarda a semântica dela.
+
+- **Catálogo de nós, versão 10**: toda atividade aceita borda (`acceptsExceptions` sai da categoria do tipo), e a borda aceita também a definição de tempo.
+- **Declaração**: `EventDefinition.TimerDefinition`, com `timeDate` ou `timeDuration`, literal em ISO 8601 (`IsoTime`) ou expressão que resulta em ISO 8601. `timeCycle` é lido e gravado, e a publicação ainda o recusa. O formato antigo (`exceptionTrigger: "timeout"` com quantidade e unidade) é convertido ao compilar.
+- **Relógio**: a expressão é calculada uma vez, quando a atividade começa, com os dados do que veio antes dela. O interpretador não lê a hora: `BoundaryTimerArmed` entrega o `RunTimer`, e quem executa calcula o vencimento com `dueAt`. A expressão que falha não arma o relógio, a atividade segue e sai um `NodeProblem` (`timer-not-evaluated`).
+- **Um relógio por ativação**: o "para cada" tem um só, na ficha do item aberto mais antigo. A ficha que troca, pelo item seguinte ou pela etapa reaberta, leva o relógio com `BoundaryTimerCarried`, sem recomeçar.
+- **O que está armado**: `RunState.boundaryTimers`, que `RunOpenStep.boundaryTimers` mostra por etapa. O relógio que saiu dali está desarmado; não há efeito de desarme.
+- **Vencimento**: `RunEvent.DeadlineReached` com a borda. Aceito, sai `BoundaryTriggered`, com as fichas das atividades em curso que a borda tirou (`cancelledActivities`) e quantos itens ficaram sem terminar (`cancelledItems`). Sem relógio armado, a recusa é `timer-not-armed`.
+- **Interromper ou não**: a borda que interrompe tira a ficha, o que está dentro dela, todos os itens do "para cada" e a etapa que espera a execução filha. A que não interrompe abre um caminho a mais, e o relógio dela dispara uma vez por ativação.
+- **Pessoa**: a borda de tempo não se aciona à mão (`by-clock-only`), e a de erro, escalação, sinal ou mensagem segue recusada com `thrown-only`.
+- **Migração**: `ResumeEntry.boundaryDues` leva o vencimento de cada borda da etapa de destino, e o relógio arma nele em vez de recomeçar.
+
 ## Colaboração
 
 - **Catálogo de nós, versão 7**: cada tipo diz de que lado de um fluxo de mensagem pode ficar (`messageFlowSide`), pela Table 7.4 do BPMN ([ADR 0059](../../docs/adr/0059-colaboracao-participantes-fluxos-de-mensagem-e-parceiros.md)).
@@ -114,7 +128,7 @@ dependencies {
 }
 ```
 
-Os test fixtures têm os montadores de grafo (`TestGraphs`, `RunGraphs`), o condutor de execução (`RunDriver`), o falso da linguagem de expressão (`ScriptedExpressions`), os erros declarados com o Fim que os lança e a borda que os captura (`ErrorGraphs`), as mensagens declaradas com quem as envia e recebe (`MessageGraphs`), as chaves de correlação e as assinaturas delas (`CorrelationGraphs` e `SubscriptionGraphs`), as interfaces com os blocos que chamam as operações delas (`OperationGraphs`) e as duas atividades iniciais do catálogo com os blocos que as executam (`TestActivities`), que os testes do `process-core` e do `run` reaproveitam.
+Os test fixtures têm os montadores de grafo (`TestGraphs`, `RunGraphs`), o condutor de execução (`RunDriver`), o falso da linguagem de expressão (`ScriptedExpressions`), os erros declarados com o Fim que os lança e a borda que os captura (`ErrorGraphs`), as mensagens declaradas com quem as envia e recebe (`MessageGraphs`), as chaves de correlação e as assinaturas delas (`CorrelationGraphs` e `SubscriptionGraphs`), as interfaces com os blocos que chamam as operações delas (`OperationGraphs`), as bordas de tempo e o vencimento delas (`BoundaryGraphs`) e as duas atividades iniciais do catálogo com os blocos que as executam (`TestActivities`), que os testes do `process-core` e do `run` reaproveitam.
 
 ## Conformidade BPMN 2.0
 

@@ -30,7 +30,8 @@ public final class RunOpenSteps {
     for (RunToken token : state.tokens()) {
       List<RunPlace> trail = trailOf(plan, token.ref());
       if (!trail.isEmpty()) {
-        open.add(describe(token, trail, state, expressions));
+        open.add(describe(token, trail, state, expressions,
+            plan.semantics().boundaryTimersFire()));
       }
     }
     return open;
@@ -54,7 +55,7 @@ public final class RunOpenSteps {
   }
 
   private static RunOpenStep describe(RunToken token, List<RunPlace> trail,
-      RunState state, ExpressionEngine expressions) {
+      RunState state, ExpressionEngine expressions, boolean clocked) {
     RunPlace place = trail.get(trail.size() - 1);
     RunStep step = place.step();
     List<String> within = new ArrayList<>();
@@ -75,24 +76,42 @@ public final class RunOpenSteps {
     return new RunOpenStep(token.id(), place.ref(), step.kind(), step.name(),
         within, token.state(), pending ? step.waiting() : null, resolution,
         choicesOf(step, resolution), step.allowsManyChoices(),
-        raisable(step, token), step.formFields(), initial, step.role(),
-        step.assignee(),
+        raisable(step, token, clocked), step.formFields(), initial,
+        step.role(), step.assignee(),
         new RunOpenStep.Times(step.dueIn(), step.deadline(), step.duration(),
             step.until()),
-        itemOf(state, place.ref(), token.id()), step.eventName());
+        itemOf(state, place.ref(), token.id()), step.eventName(),
+        clocksOf(state, step, token));
   }
 
   /**
    * As exceções que uma pessoa pode acionar: a borda com definição de erro só
-   * se aciona com o erro lançado, e a ficha falha não aciona nenhuma.
+   * se aciona com o erro lançado, a de tempo é do relógio na semântica em que
+   * ele dispara, e a ficha falha não aciona nenhuma.
    */
-  private static List<RunStep.Boundary> raisable(RunStep step,
-      RunToken token) {
+  private static List<RunStep.Boundary> raisable(RunStep step, RunToken token,
+      boolean clocked) {
     if (token.state() == RunToken.State.FAILED) {
       return List.of();
     }
     return step.boundaries().stream()
-        .filter(boundary -> !boundary.thrownOnly()).toList();
+        .filter(boundary -> !boundary.thrownOnly()
+            && !(clocked && boundary.hasClock()))
+        .toList();
+  }
+
+  /** As bordas da etapa com o relógio armado nesta ativação. */
+  private static List<RunOpenStep.BoundaryTimer> clocksOf(RunState state,
+      RunStep step, RunToken token) {
+    List<RunOpenStep.BoundaryTimer> clocks = new ArrayList<>();
+    for (RunBoundaryTimer armed : state.boundaryTimers()) {
+      RunStep.Boundary boundary = step.boundary(armed.exception());
+      if (boundary != null && armed.isOf(token, boundary.id())) {
+        clocks.add(new RunOpenStep.BoundaryTimer(boundary.id(),
+            boundary.name(), boundary.interrupting(), armed.timer()));
+      }
+    }
+    return clocks;
   }
 
   /** O item do "para cada" que a ficha conclui, ou {@code null}. */

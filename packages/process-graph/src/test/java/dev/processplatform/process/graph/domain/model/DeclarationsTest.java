@@ -88,7 +88,10 @@ class DeclarationsTest {
         EventDefinition.Type.fromValue("error"));
     assertEquals(Optional.of(EventDefinition.Type.SIGNAL),
         EventDefinition.Type.fromValue("signal"));
-    assertEquals(Optional.empty(), EventDefinition.Type.fromValue("timer"));
+    assertEquals(Optional.of(EventDefinition.Type.TIMER),
+        EventDefinition.Type.fromValue("timer"));
+    assertEquals(Optional.empty(),
+        EventDefinition.Type.fromValue("conditional"));
   }
 
   @Test
@@ -103,6 +106,19 @@ class DeclarationsTest {
     assertEquals(Optional.empty(), declarations.signalOf(any));
     assertEquals(Optional.empty(), declarations.errorOf(named));
     assertFalse(declarations.isEmpty());
+  }
+
+  @Test
+  void theTimeOfADefinitionRefersToNoDeclaration() {
+    Declarations declarations = MessageGraphs.declarations();
+    EventDefinition time = EventDefinition.TimerDefinition.after("d", "PT1H");
+
+    assertEquals(EventDefinition.Type.TIMER, time.type());
+    assertEquals(Optional.empty(), declarations.errorOf(time));
+    assertEquals(Optional.empty(), declarations.escalationOf(time));
+    assertEquals(Optional.empty(), declarations.signalOf(time));
+    assertEquals(Optional.empty(), declarations.messageOf(time));
+    assertEquals(Optional.empty(), declarations.structureOf(time));
   }
 
   @Test

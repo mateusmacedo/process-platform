@@ -111,7 +111,26 @@ class NodeTypesTest {
     assertEquals(Requirement.CONDITIONAL,
         requirementOf(NodeKind.SEND_MESSAGE, NodeField.MESSAGE_REF));
     assertFalse(receive.hasDataKey());
-    assertFalse(receive.acceptsExceptions());
+  }
+
+  @Test
+  void everyActivityAndOnlyAnActivityAcceptsBoundaryEvents() {
+    for (NodeType type : NodeTypes.all()) {
+      assertEquals(type.category() == NodeCategory.ACTIVITIES,
+          type.acceptsExceptions(), type.kind().value());
+    }
+  }
+
+  @Test
+  void onlyTheBoundaryEventAcceptsTheTimerDefinition() {
+    assertEquals(List.of(NodeKind.EXCEPTION), NodeTypes.all().stream()
+        .filter(type -> type.eventDefinitionTypes()
+            .contains(EventDefinition.Type.TIMER))
+        .map(NodeType::kind).toList());
+    assertEquals(List.of(EventDefinition.Type.ERROR,
+        EventDefinition.Type.ESCALATION, EventDefinition.Type.SIGNAL,
+        EventDefinition.Type.MESSAGE, EventDefinition.Type.TIMER),
+        NodeTypes.of(NodeKind.EXCEPTION).eventDefinitionTypes());
   }
 
   @Test
@@ -172,14 +191,12 @@ class NodeTypesTest {
   }
 
   @Test
-  void tellsWhichKindsHaveKeysStepFieldsBranchesAndExceptions() {
+  void tellsWhichKindsHaveKeysStepFieldsAndBranches() {
     assertTrue(NodeTypes.of(NodeKind.WAIT_EVENT).hasDataKey());
     assertFalse(NodeTypes.of(NodeKind.TIMER).hasDataKey());
     assertTrue(NodeTypes.of(NodeKind.SEND_MESSAGE).hasStepFields());
     assertFalse(NodeTypes.of(NodeKind.SUBPROCESS).hasStepFields());
     assertTrue(NodeTypes.of(NodeKind.INCLUSIVE_SPLIT).hasBranches());
-    assertTrue(NodeTypes.of(NodeKind.SUBPROCESS).acceptsExceptions());
-    assertFalse(NodeTypes.of(NodeKind.TASK).acceptsExceptions());
     assertTrue(NodeTypes.of(NodeKind.INCLUSIVE_JOIN).gathers());
     assertFalse(NodeTypes.of(NodeKind.END).gathers());
   }
@@ -208,7 +225,7 @@ class NodeTypesTest {
     assertEquals(3, NodeTypes.of(NodeKind.APPROVAL).outputPorts().size());
     assertEquals(List.of(Ports.NEXT, Ports.EXHAUSTED), NodeTypes
         .of(NodeKind.LOOP).outputPorts().stream().map(PortSpec::id).toList());
-    assertEquals(8, NodeTypes.VERSION);
+    assertEquals(10, NodeTypes.VERSION);
   }
 
   @Test

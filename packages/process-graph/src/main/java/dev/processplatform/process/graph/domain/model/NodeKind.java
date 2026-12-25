@@ -25,7 +25,7 @@ public enum NodeKind {
   PARALLEL_JOIN("parallel-join", "Sincronização paralela"),
   LOOP("loop", "Laço"),
   FOR_EACH("for-each", "Para cada"),
-  EXCEPTION("exception", "Evento de exceção"),
+  EXCEPTION("exception", "Evento de borda"),
   SUBPROCESS("subprocess", "Subprocesso"),
   END("end", "Fim"),
   ANNOTATION("annotation", "Anotação");

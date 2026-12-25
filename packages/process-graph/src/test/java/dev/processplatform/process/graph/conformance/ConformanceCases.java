@@ -26,6 +26,8 @@ final class ConformanceCases {
         SubprocessCases.all(),
         MultiInstanceCases.all(),
         EventCases.all(),
+        BoundaryCases.all(),
+        BoundaryTriggerCases.all(),
         ErrorCases.all(),
         EscalationCases.all(),
         SignalCases.all(),

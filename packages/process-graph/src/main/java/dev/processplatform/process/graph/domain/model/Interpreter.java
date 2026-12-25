@@ -54,6 +54,7 @@ public final class Interpreter {
         entry.nextToken(), entry.takenExits(), entry.data(), null, null,
         entry.passes(), Map.of(), entry.keys());
     RunFlow flow = RunFlow.open(plan, state, expressions);
+    flow.clocks().resume(entry.boundaryDues());
     flow.reopen(place, entry.activationId());
     return RunSettle.conclude(flow);
   }
