@@ -1,6 +1,7 @@
 import { autoLayout } from './auto-layout';
-import type { Graph, GraphNode } from './blocks';
+import type { Graph, GraphNode, LinkData } from './blocks';
 import { LANE_WIDTH, type Lane, laneAtBlock } from './document';
+import type { LabeledEdge } from './editing';
 import { BLOCK_SIZE } from './geometry';
 import { block, decisionBranches, link } from './test-graph';
 
@@ -234,5 +235,29 @@ describe('autoLayout', () => {
     const arranged = autoLayout({ graph: inSales, lanes });
 
     expect(arranged.lanes[0]?.width).toBe(560);
+  });
+});
+
+describe('autoLayout com conexões presas na borda', () => {
+  it('move os blocos e mantém onde cada ponta foi presa', () => {
+    const data: LinkData = {
+      label: 'Segue',
+      anchors: {
+        source: { side: 'right', at: 0.5 },
+        target: { side: 'left', at: 0.25 },
+      },
+    };
+    const anchored: Graph<GraphNode, LabeledEdge> = {
+      nodes: [
+        at(block({ id: 'start', type: 'start' }), 0, 0),
+        at(block({ id: 'task', type: 'task' }), 700, 0),
+      ],
+      edges: [{ ...link({ source: 'start', target: 'task' }), data }],
+    };
+
+    const arranged = autoLayout({ graph: anchored, lanes: [] }).graph;
+
+    expect(nodeOf(arranged, 'task').position).not.toEqual({ x: 700, y: 0 });
+    expect(arranged.edges[0]?.data).toEqual(data);
   });
 });

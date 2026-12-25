@@ -80,10 +80,10 @@ export function deleteSelection<N extends GraphNode, E extends GraphEdge>(
 export interface ReconnectEdgeParams<N extends GraphNode, E extends GraphEdge> {
   readonly graph: Graph<N, E>;
   readonly edgeId: string;
-  readonly connection: ConnectionRequest;
+  readonly connection: ConnectionRequest & Pick<LabeledEdge, 'data'>;
 }
 
-/** Move as pontas da conexão se as regras deixarem; senão devolve o próprio grafo. */
+/** Move as pontas da conexão, e troca os dados se vierem, se as regras deixarem; senão devolve o próprio grafo. */
 export function reconnectEdge<N extends GraphNode, E extends GraphEdge>(
   params: ReconnectEdgeParams<N, E>,
 ): Graph<N, E> {
@@ -105,8 +105,7 @@ export function reconnectEdge<N extends GraphNode, E extends GraphEdge>(
     }
     edges.push({
       ...edge,
-      source: connection.source,
-      target: connection.target,
+      ...connection,
       sourceHandle: connection.sourceHandle ?? null,
       targetHandle: connection.targetHandle ?? null,
     });

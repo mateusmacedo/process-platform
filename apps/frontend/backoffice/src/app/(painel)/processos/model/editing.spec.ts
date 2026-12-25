@@ -2,6 +2,7 @@ import type { Graph, GraphEdge, LinkData } from './blocks';
 import {
   addBranch,
   deleteSelection,
+  type LabeledEdge,
   reconnectEdge,
   removeBranch,
   renameBranch,
@@ -129,6 +130,37 @@ describe('reconnectEdge', () => {
       sourceHandle: null,
       targetHandle: null,
     });
+  });
+
+  it('troca os dados da conexão só quando eles vêm com a ligação', () => {
+    const labeled: Graph<(typeof graph.nodes)[number], LabeledEdge> = {
+      nodes: graph.nodes,
+      edges: [
+        {
+          ...link({ source: 'task', target: 'end' }),
+          data: { label: 'concluído' },
+        },
+      ],
+    };
+    const connection = { source: 'task', target: 'end' };
+    const data = {
+      label: 'concluído',
+      anchors: { target: { side: 'left', at: 0.25 } },
+    } as const;
+
+    const kept = reconnectEdge({
+      graph: labeled,
+      edgeId: 'task-out-end',
+      connection,
+    });
+    const anchored = reconnectEdge({
+      graph: labeled,
+      edgeId: 'task-out-end',
+      connection: { ...connection, data },
+    });
+
+    expect(kept.edges[0]?.data).toEqual({ label: 'concluído' });
+    expect(anchored.edges[0]?.data).toEqual(data);
   });
 
   it('devolve o mesmo grafo para conexão que não existe', () => {

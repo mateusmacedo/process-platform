@@ -15,6 +15,7 @@ import { CanvasActionsProvider } from './canvas-actions';
 import { ProcessConnectionLine } from './connection-line';
 import { EdgeDisplayProvider } from './edges/edge-display-context';
 import { edgeTypes } from './edges/process-edge';
+import { ReconnectingEdgeProvider } from './edges/reconnecting-edge-context';
 import { IssuesProvider } from './issues-context';
 import { LanesLayer } from './lanes-layer';
 import { isBlockKind } from './model/block-specs';
@@ -31,6 +32,7 @@ import {
   issuesByElement,
   taskAtPoint,
 } from './process-graph';
+import { useAnchoredConnections } from './use-anchored-connections';
 import type { ProcessEditorState } from './use-process-editor';
 
 const SNAP_GRID: [number, number] = [GRID_STEP, GRID_STEP];
@@ -58,7 +60,8 @@ export interface ProcessCanvasProps {
 
 /**
  * O canvas do React Flow ligado ao estado do editor: drop dos blocos da biblioteca, ligação solta numa área vazia
- * (abre a biblioteca filtrada) e as raias ao fundo, só no processo principal.
+ * (abre a biblioteca filtrada), as pontas presas onde a pessoa as solta na borda e as raias ao fundo, só no processo
+ * principal.
  *
  * WHY: a assinatura posicional de `handleConnectEnd` é a que o React Flow chama no `onConnectEnd`.
  *
@@ -69,6 +72,7 @@ export function ProcessCanvas({
   onRequestPick,
 }: Readonly<ProcessCanvasProps>) {
   const { screenToFlowPosition } = useReactFlow();
+  const connections = useAnchoredConnections(editor);
   const { graph, issues } = editor;
   const issuesById = useMemo(() => issuesByElement(issues), [issues]);
   const displays = useMemo(() => edgeDisplays(graph), [graph]);
@@ -133,44 +137,46 @@ export function ProcessCanvas({
       <IssuesProvider value={issuesById}>
         <EdgeDisplayProvider value={displays}>
           <ExceptionLinksProvider value={links}>
-            <ReactFlow
-              aria-label="Canvas do processo"
-              nodes={nodes}
-              edges={edges}
-              nodeTypes={nodeTypes}
-              edgeTypes={edgeTypes}
-              onNodesChange={editor.onNodesChange}
-              onEdgesChange={editor.onEdgesChange}
-              onNodeDragStart={editor.onDragStart}
-              onNodeDragStop={editor.onDragStop}
-              onSelectionDragStart={editor.onDragStart}
-              onSelectionDragStop={editor.onDragStop}
-              onConnect={editor.onConnect}
-              onConnectEnd={handleConnectEnd}
-              isValidConnection={editor.isValidConnection}
-              onReconnectStart={editor.onReconnectStart}
-              onReconnect={editor.onReconnect}
-              onReconnectEnd={editor.onReconnectEnd}
-              connectionLineComponent={ProcessConnectionLine}
-              deleteKeyCode={null}
-              snapToGrid
-              snapGrid={SNAP_GRID}
-              fitView
-              fitViewOptions={{ maxZoom: 1.2 }}
-              ariaLabelConfig={ariaLabels}
-              onDragOver={handleDragOver}
-              onDrop={handleDrop}
-            >
-              {editor.path.length === 0 ? (
-                <LanesLayer
-                  lanes={editor.lanes}
-                  onResizeLane={editor.resizeLane}
-                />
-              ) : null}
-              <Background gap={SNAP_GRID[0]} />
-              <Controls showFitView={false} showInteractive={false} />
-              <MiniMap pannable zoomable />
-            </ReactFlow>
+            <ReconnectingEdgeProvider value={connections.reconnecting}>
+              <ReactFlow
+                aria-label="Canvas do processo"
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={nodeTypes}
+                edgeTypes={edgeTypes}
+                onNodesChange={editor.onNodesChange}
+                onEdgesChange={editor.onEdgesChange}
+                onNodeDragStart={editor.onDragStart}
+                onNodeDragStop={editor.onDragStop}
+                onSelectionDragStart={editor.onDragStart}
+                onSelectionDragStop={editor.onDragStop}
+                onConnect={connections.onConnect}
+                onConnectEnd={handleConnectEnd}
+                isValidConnection={editor.isValidConnection}
+                onReconnectStart={connections.onReconnectStart}
+                onReconnect={connections.onReconnect}
+                onReconnectEnd={connections.onReconnectEnd}
+                connectionLineComponent={ProcessConnectionLine}
+                deleteKeyCode={null}
+                snapToGrid
+                snapGrid={SNAP_GRID}
+                fitView
+                fitViewOptions={{ maxZoom: 1.2 }}
+                ariaLabelConfig={ariaLabels}
+                onDragOver={handleDragOver}
+                onDrop={handleDrop}
+              >
+                {editor.path.length === 0 ? (
+                  <LanesLayer
+                    lanes={editor.lanes}
+                    onResizeLane={editor.resizeLane}
+                  />
+                ) : null}
+                <Background gap={SNAP_GRID[0]} />
+                <Controls showFitView={false} showInteractive={false} />
+                <MiniMap pannable zoomable />
+              </ReactFlow>
+            </ReconnectingEdgeProvider>
           </ExceptionLinksProvider>
         </EdgeDisplayProvider>
       </IssuesProvider>

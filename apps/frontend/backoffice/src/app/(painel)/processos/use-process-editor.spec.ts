@@ -194,6 +194,35 @@ describe('useProcessEditor', () => {
     expect(result.current.isValidConnection(busy)).toBe(false);
   });
 
+  it('prende a ponta de uma conexão: um passo por lado escolhido e um só para a digitação da posição', () => {
+    const { result } = setup();
+    const end = { edgeId: 'task-1-end', end: 'source' } as const;
+    const anchorOf = () => result.current.graph.edges[1]?.data?.anchors?.source;
+
+    act(() =>
+      result.current.updateEdgeAnchor({
+        ...end,
+        anchor: { side: 'right', at: 0.5 },
+        discrete: true,
+      }),
+    );
+    for (const at of [0.02, 0.25]) {
+      act(() =>
+        result.current.updateEdgeAnchor({
+          ...end,
+          anchor: { side: 'right', at },
+        }),
+      );
+    }
+    expect(anchorOf()).toEqual({ side: 'right', at: 0.25 });
+
+    act(() => result.current.undo());
+    expect(anchorOf()).toEqual({ side: 'right', at: 0.5 });
+
+    act(() => result.current.undo());
+    expect(anchorOf()).toBeUndefined();
+  });
+
   it('não grava seleção nem medida como passo', () => {
     const { result } = setup();
     selectNode({ result, id: 'task-1' });

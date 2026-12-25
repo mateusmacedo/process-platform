@@ -1,3 +1,4 @@
+import { updateEdgeAnchor } from './model/anchored-edges';
 import { createBlock } from './model/block-factory';
 import type { BlockKind, Point } from './model/blocks';
 import {
@@ -19,6 +20,7 @@ import {
   updateEdgeLabel,
 } from './model/editing';
 import type { ProcessEdge, ProcessGraph, ProcessNode } from './process-graph';
+import type { UpdateEdgeAnchorChange } from './properties/edge-anchor-fields';
 import type {
   RemoveBranchChange,
   RenameBranchChange,
@@ -113,6 +115,19 @@ export function createEditCommands({
     });
   }
 
+  function updateConnectionAnchor({
+    edgeId,
+    end,
+    anchor,
+    discrete,
+  }: Readonly<UpdateEdgeAnchorChange>) {
+    change({
+      update: (current) =>
+        updateEdgeAnchor({ graph: current, edgeId, end, anchor }),
+      key: discrete ? undefined : `edge:${edgeId}:anchor:${end}`,
+    });
+  }
+
   function deleteSelected() {
     change({ update: deleteSelection });
   }
@@ -148,6 +163,7 @@ export function createEditCommands({
     addBlock,
     updateBlock,
     updateEdgeLabel: updateConnectionLabel,
+    updateEdgeAnchor: updateConnectionAnchor,
     deleteSelected,
     duplicateSelected,
     clear,

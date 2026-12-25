@@ -1,3 +1,4 @@
+import { splitLinkData } from './anchored-edges';
 import { kindOf, PAIRED_SPLIT } from './block-specs';
 import {
   type BlockKind,
@@ -62,7 +63,8 @@ export interface InsertOnEdgeParams<N extends GraphNode> {
 
 /**
  * Divide a conexão e põe o bloco no meio, num passo só. O trecho que sai da origem mantém o id, o ramo e o rótulo da
- * conexão original; o bloco sai pela primeira saída dele até o destino antigo.
+ * conexão original; o bloco sai pela primeira saída dele até o destino antigo. Cada trecho fica com a ponta que a pessoa
+ * prendeu na borda do bloco dele.
  */
 export function insertOnEdge<N extends GraphNode>(
   params: InsertOnEdgeParams<N>,
@@ -83,11 +85,13 @@ export function insertOnEdge<N extends GraphNode>(
     }),
     selected: true,
   };
+  const data = splitLinkData(edge.data);
   const incoming: LabeledEdge = {
     ...edge,
     target: placed.id,
     targetHandle: INPUT_HANDLE,
     selected: false,
+    data: data.incoming,
   };
   const outgoing: LabeledEdge = {
     id: createId(),
@@ -95,6 +99,7 @@ export function insertOnEdge<N extends GraphNode>(
     sourceHandle: firstOutput,
     target: edge.target,
     targetHandle: edge.targetHandle ?? INPUT_HANDLE,
+    data: data.outgoing,
   };
   const edges: LabeledEdge[] = [];
   for (const candidate of unselected(graph.edges)) {

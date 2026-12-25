@@ -1,6 +1,7 @@
 import type { StepField } from '@/shared/process/fields';
 
 import type { EventCapability, EventDefinition } from './declarations';
+import type { EdgeAnchors } from './edge-anchors';
 
 export type BlockKind =
   | 'start'
@@ -225,6 +226,8 @@ export type BlockData = {
 /** Dados próprios da conexão; o rótulo de um ramo vem do ramo, não daqui. */
 export type LinkData = {
   readonly label?: string;
+  /** Onde a pessoa prendeu cada ponta na borda do bloco; sem elas, valem os pontos de ligação. */
+  readonly anchors?: EdgeAnchors;
 };
 
 export interface Point {

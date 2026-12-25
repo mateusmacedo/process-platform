@@ -66,6 +66,33 @@ describe('insertOnEdge', () => {
     expect(step?.selected).toBe(true);
   });
 
+  it('deixa cada trecho com a ponta que estava presa no bloco dele', () => {
+    const source = { side: 'right', at: 0.5 } as const;
+    const target = { side: 'left', at: 0.25 } as const;
+    const anchored: Graph<GraphNode, LabeledEdge> = {
+      nodes: graph.nodes,
+      edges: [
+        {
+          ...link({ source: 'decision', target: 'end', sourceHandle: 'yes' }),
+          data: { label: 'aprovado', anchors: { source, target } },
+        },
+      ],
+    };
+
+    const result = insertOnEdge({
+      graph: anchored,
+      edgeId: 'decision-yes-end',
+      block: block({ id: 'step', type: 'task' }),
+      createId: sequentialIds(),
+    });
+
+    expect(result.edges[0]?.data).toEqual({
+      label: 'aprovado',
+      anchors: { source },
+    });
+    expect(result.edges[1]?.data).toEqual({ anchors: { target } });
+  });
+
   it('não insere bloco sem entrada ou sem saída', () => {
     const result = insertOnEdge({
       graph,

@@ -1,16 +1,14 @@
 import { cilPlus } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
-import {
-  EdgeLabelRenderer,
-  type EdgeProps,
-  getSmoothStepPath,
-} from '@xyflow/react';
+import { EdgeLabelRenderer, type EdgeProps } from '@xyflow/react';
 
 import { useCanvasActions } from '../canvas-actions';
 import type { ProcessEdge } from '../process-graph';
 import { useEdgeDisplay } from './edge-display-context';
 import { EdgeProblemTag } from './edge-problem';
 import { SequenceFlowLine } from './sequence-flow-marks';
+import { useEdgeLine } from './use-edge-line';
+import { useReconnectGrips } from './use-reconnect-grips';
 
 interface EdgeLabelClassNameParams {
   readonly selected: boolean | undefined;
@@ -29,9 +27,10 @@ function edgeLabelClassName(params: EdgeLabelClassNameParams): string {
 }
 
 /**
- * Conexão em degraus, sempre em linha contínua, com seta e, no caminho padrão, a barra no começo. O rótulo mostra o nome
- * (ramo, desfecho ou o digitado) e o significado da transição; o "+" no meio divide a conexão e insere um bloco nela. A
- * que quebra uma regra leva ao lado a etiqueta com o problema (`label`).
+ * Conexão em degraus, sempre em linha contínua, com seta e, no caminho padrão, a barra no começo. Cada ponta toca o bloco
+ * no lugar em que foi presa ou, sem lugar escolhido, no ponto de ligação. O rótulo mostra o nome (ramo, desfecho ou o
+ * digitado) e o significado da transição; o "+" no meio divide a conexão e insere um bloco nela. A que quebra uma regra
+ * leva ao lado a etiqueta com o problema (`label`).
  *
  * WHY: a etiqueta não vai ao leitor de tela porque o nome da conexão já traz o mesmo texto.
  */
@@ -39,18 +38,21 @@ export function ProcessEdgeView(props: EdgeProps<ProcessEdge>) {
   const { id, label: problem, markerEnd, style, selected } = props;
   const { requestInsertOnEdge } = useCanvasActions();
   const display = useEdgeDisplay(id);
-  const [path, labelX, labelY] = getSmoothStepPath(props);
+  const line = useEdgeLine(props);
+  const lineRef = useReconnectGrips(line);
   const showMeaning = display.meaning !== 'next';
 
   return (
     <>
-      <SequenceFlowLine
-        id={id}
-        path={path}
-        markerEnd={markerEnd}
-        style={style}
-        mark={display.mark}
-      />
+      <g ref={lineRef}>
+        <SequenceFlowLine
+          id={id}
+          path={line.path}
+          markerEnd={markerEnd}
+          style={style}
+          mark={display.mark}
+        />
+      </g>
       <EdgeLabelRenderer>
         <div
           className={edgeLabelClassName({
@@ -58,7 +60,7 @@ export function ProcessEdgeView(props: EdgeProps<ProcessEdge>) {
             hasProblem: Boolean(problem),
           })}
           style={{
-            transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+            transform: `translate(-50%, -50%) translate(${line.label.x}px, ${line.label.y}px)`,
           }}
         >
           {showMeaning ? (
