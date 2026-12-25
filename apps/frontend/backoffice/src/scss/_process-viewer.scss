@@ -10,14 +10,14 @@
   border-radius: var(--cui-border-radius);
 }
 
-// A partir de `lg` o diagrama vai até o rodapé, como o editor: o canvas ocupa a altura que sobra.
+// A partir de `lg` o diagrama vai até o rodapé, como o editor: o canvas ocupa a altura que sobra, e nunca menos que o
+// mínimo de `.process-run-viewer__body`.
 @media (min-width: 992px) {
   .process-run,
   .process-run-viewer {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
-    min-height: 0;
   }
 
   .process-run-viewer__canvas {
@@ -25,11 +25,20 @@
     height: auto;
     min-height: 0;
   }
+
+  // WHY: a página que ocupa a janela (`page-fill`) encolhe sem olhar o conteúdo, e o diagrama na altura mínima vazaria
+  // do cartão; aqui ela não fica menor que o conteúdo, e em janela baixa quem rola é a área de conteúdo.
+  .body > .container-fluid:has(.process-run),
+  .page-fill:has(.process-run),
+  .process-page__body:has(.process-run) {
+    min-height: auto;
+  }
 }
 
 // Barra do diagrama: organizar, voltar ao desenho, imprimir e o aviso de que a arrumação é só desta tela. WHY: cada linha
-// a mais nesta barra sai da altura do canvas, e numa janela baixa os blocos da ponta ficam fora dele; por isso o aviso
-// ocupa o que sobra ao lado dos botões e quebra em duas linhas apertadas, que cabem na altura de um botão.
+// a mais nesta barra sai da altura do canvas ou, quando ele já está no mínimo, empurra o diagrama para baixo na página;
+// por isso o aviso ocupa o que sobra ao lado dos botões e quebra em duas linhas apertadas, que cabem na altura de um
+// botão.
 .process-run-viewer__tools {
   display: flex;
   flex-wrap: wrap;
@@ -67,10 +76,19 @@
 }
 
 @media (min-width: 992px) {
+  // WHY: sem mínimo, numa janela baixa o desenho não cabe nem no menor zoom, e blocos ficam fora da área visível. São
+  // 24rem, e não os 28rem da tela estreita, porque numa janela de 1600 x 1000 sobra menos que 28rem quando a execução
+  // já tem dados, e a página passaria a rolar.
   .process-run-viewer__body {
     flex: 1 1 auto;
     flex-direction: row;
-    min-height: 0;
+    min-height: 24rem;
+  }
+
+  // WHY: na página, o painel do bloco rola por dentro; com a base zero, o conteúdo dele não aumenta a página. Na
+  // simulação, dentro de uma janela, a base continua sendo o conteúdo, e o painel estica o diagrama.
+  .process-run .process-run-viewer__body {
+    flex-basis: 0;
   }
 
   .process-run-viewer__body > .process-run-viewer__canvas {
