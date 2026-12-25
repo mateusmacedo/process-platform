@@ -107,6 +107,7 @@ module "observability" {
 
   grafana_root_url          = var.grafana_root_url
   trace_sampling_percentage = var.trace_sampling_percentage
+  data_retention_days       = var.data_retention_days
   aws_endpoint_url          = var.collector_aws_endpoint_url
 }
 

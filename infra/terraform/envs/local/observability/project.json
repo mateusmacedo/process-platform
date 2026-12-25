@@ -20,7 +20,7 @@
     ],
     "terraformModuleTests": [
       "{workspaceRoot}/infra/terraform/modules/observability-stack/*.tf",
-      "{workspaceRoot}/infra/terraform/modules/observability-stack/config/*.yaml",
+      "{workspaceRoot}/infra/terraform/modules/observability-stack/config/*",
       "{workspaceRoot}/infra/terraform/modules/observability-stack/.terraform.lock.hcl",
       "{workspaceRoot}/infra/terraform/modules/observability-stack/tests/*.tftest.hcl",
       "{workspaceRoot}/infra/terraform/modules/service-route/*.tf",

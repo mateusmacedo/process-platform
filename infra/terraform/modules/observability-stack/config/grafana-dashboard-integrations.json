@@ -1,0 +1,231 @@
+{
+  "uid": "integracoes",
+  "title": "Integrações",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "templating": {
+    "list": []
+  },
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Tentativas de entrega de webhook",
+      "description": "Uma por tentativa, com o resultado; interrompida é a que falhou antes do fim e volta pela fila.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (resultado) (count_over_time({service_name=\"integration-consumer\"} |= `Delivery attempt finished` | regexp `outcome=(?P<resultado>\\w+)` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{resultado}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(count_over_time({service_name=\"integration-consumer\"} |= `Delivery attempt failed` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "interrompida"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Entrada externa",
+      "description": "Um por evento recebido de fora, por status HTTP da resposta.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status) (count_over_time({service_name=\"integration\"} |= `request_completed` |= `/inbound-integrations/{integrationId}/events` | regexp `status=(?P<status>\\d+)` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Recusas do serviço de integrações",
+      "description": "Pedido respondido com erro, por código, da administração e da entrada externa.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (codigo) (count_over_time({service_name=\"integration\"} |= `\"Name\":\"RequestRefusals\"` | json codigo=\"code\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{codigo}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Chamadas dos conectores",
+      "description": "Uma por chamada do activity-worker a um destino, por tipo de conector.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (conector) (count_over_time({service_name=\"activity-worker\"} |= `\"Name\":\"ConnectorFailures\"` | json conector=\"Connector\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{conector}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Falhas dos conectores",
+      "description": "not_sent não saiu; refused, o destino recusou; unanswered, ficou sem resposta e o efeito é incerto.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (conector, desfecho) (count_over_time({service_name=\"activity-worker\"} |= `\"Name\":\"ConnectorFailures\"` | json conector=\"Connector\", desfecho=\"outcome\" | desfecho!=`` [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{conector}} {{desfecho}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Duração das chamadas dos conectores",
+      "description": "p95 da chamada ao destino, por tipo de conector.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "quantile_over_time(0.95, {service_name=\"activity-worker\"} |= `\"Name\":\"ConnectorCallDuration\"` | json conector=\"Connector\", duracao=\"ConnectorCallDuration\" | unwrap duracao | __error__=`` [$__auto]) by (conector)",
+          "queryType": "range",
+          "legendFormat": "{{conector}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "points",
+            "showPoints": "always"
+          }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

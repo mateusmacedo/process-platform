@@ -1,5 +1,6 @@
-# Loki em processo único, com os blocos no disco do container: os dados somem com
-# a tarefa (ADR 0051).
+# Loki em processo único. Tudo o que ele grava fica em /loki, o volume que
+# sobrevive à tarefa (ADR 0051). A retenção vem da task definition, com expansão de
+# variável ligada na partida.
 auth_enabled: false
 
 server:
@@ -35,16 +36,20 @@ compactor:
 
 # WHY: o Loki recusa a linha mais velha que metade de max_chunk_age em relação à
 # mais nova do mesmo serviço, e na partida o Collector lê o passado de várias
-# funções juntas. 48 h cobrem as 24 h de retenção; a consulta então precisa ir
-# sempre à memória, onde a linha antiga pode estar.
+# funções juntas. Por isso max_chunk_age vale o dobro da retenção; a consulta
+# então precisa ir sempre à memória, onde a linha antiga pode estar.
 #
 # WHY: o Loki para de gravar quando o disco da máquina inteira, e não o que ele
 # ocupa, passa do limite, que é 90% por padrão. O ext4 reserva 5% ao root, e o
 # limite fica abaixo de 95% para o Loki parar antes de o disco acabar.
+#
+# WHY: o WAL sobrevive à tarefa e é relido inteiro na partida; o teto padrão da
+# releitura é 4 GB, acima da memória do container.
 ingester:
-  max_chunk_age: 48h
+  max_chunk_age: ${MAX_CHUNK_AGE:-336h}
   wal:
     disk_full_threshold: 0.93
+    replay_memory_ceiling: 128MB
 
 querier:
   query_ingesters_within: 0
@@ -52,7 +57,7 @@ querier:
 # NOTE: só serviço e nível viram rótulo; os demais atributos ficam como metadado.
 # A linha antiga é aceita, porque o Collector lê os grupos desde o início.
 limits_config:
-  retention_period: 24h
+  retention_period: ${DATA_RETENTION:-168h}
   allow_structured_metadata: true
   reject_old_samples: false
   otlp_config:

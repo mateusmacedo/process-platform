@@ -34,6 +34,8 @@ processors:
   # em vez de deixar o dado passar.
   # NOTE: dois grupos porque o contexto é inferido por grupo: junto com o de
   # evento, o span sem evento escaparia da limpeza.
+  # NOTE: o span do SDK da AWS leva atributos HTTP, mas o nome dele é o da
+  # operação (`DynamoDb.Query`), sem dado; o rpc.method diz qual é, e o nome fica.
   # NOTE: os atributos de link passam: o OTTL não os alcança, e a
   # instrumentação não pode criar link com atributo (ADR 0051).
   transform/scrub:
@@ -43,7 +45,7 @@ processors:
           - set(span.status.message, "")
           - set(span.trace_state, "")
           - set(span.name, Concat([span.attributes["http.request.method"], span.attributes["http.route"]], " ")) where span.attributes["http.request.method"] != nil and span.attributes["http.route"] != nil
-          - set(span.name, span.attributes["http.request.method"]) where span.attributes["http.request.method"] != nil and span.attributes["http.route"] == nil
+          - set(span.name, span.attributes["http.request.method"]) where span.attributes["http.request.method"] != nil and span.attributes["http.route"] == nil and span.attributes["rpc.method"] == nil
           - set(span.name, Concat([span.attributes["http.method"], span.attributes["http.route"]], " ")) where span.attributes["http.method"] != nil and span.attributes["http.route"] != nil
           - set(span.name, span.attributes["http.method"]) where span.attributes["http.method"] != nil and span.attributes["http.route"] == nil
           - replace_pattern(span.name, "[?].*$", "")

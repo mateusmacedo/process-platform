@@ -279,6 +279,153 @@ run "grafana_provisions_the_run_dashboard" {
     ])
     error_message = "O painel da execução precisa mostrar as mensagens guardadas que venceram."
   }
+
+  assert {
+    condition = alltrue([
+      for measure in ["RunTransitions", "RequestRefusals", "MilestoneAnswer|CapacityExpiry", "num incidente"] :
+      strcontains({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["RUNS_DASHBOARD"], measure)
+    ])
+    error_message = "O painel da execução precisa mostrar encerramentos, recusas, descartes de marco e de vaga e incidentes."
+  }
+}
+
+run "grafana_provisions_a_dashboard_per_domain" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for name, uid in { BOARD = "quadro", TASKS = "tarefas", INTEGRATIONS = "integracoes", ACCESS = "autorizacao", REALTIME = "tempo-real", MESSAGES = "mensagens" } :
+      jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["${name}_DASHBOARD"]).uid == uid
+      && strcontains(jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].command[0], format("\"$%s_DASHBOARD\" > /tmp/provisioning/dashboards-json/%s.json", name, lower(name)))
+    ])
+    error_message = "Cada domínio tem um painel, gravado antes de o Grafana partir."
+  }
+
+  assert {
+    condition = alltrue([
+      for name, measures in {
+        BOARD        = ["CardMoveLatency", "MilestoneToCardDelay", "RequestRefusals"]
+        TASKS        = ["HumanWaitTime", "RequestRefusals"]
+        INTEGRATIONS = ["Delivery attempt finished", "RequestRefusals", "ConnectorCallDuration", "ConnectorFailures"]
+        ACCESS       = ["RequestRefusals", "mdc.code", "directory_"]
+        REALTIME     = ["RealtimeOpenConnections", "RealtimeConnectionDuration", "RealtimeOwnerQueries", "RealtimeEventsSent", "RequestRefusals"]
+        MESSAGES     = ["MessageAge", "OutboxPending"]
+      } :
+      alltrue([for measure in measures : strcontains({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["${name}_DASHBOARD"], measure)])
+    ])
+    error_message = "Falta uma medida no painel do domínio dela."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for name in ["BOARD", "TASKS", "INTEGRATIONS", "ACCESS", "REALTIME", "MESSAGES"] : [
+        for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["${name}_DASHBOARD"]).panels :
+        panel.type == "alertlist" || try(panel.datasource.uid, "") == "loki"
+      ]
+    ]))
+    error_message = "As medidas de negócio só existem como linha de log: o painel lê o Loki."
+  }
+}
+
+run "grafana_alerts_on_failure_queues_outbox_and_incidents" {
+  command = plan
+
+  assert {
+    condition     = toset([for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules : rule.uid]) == toset(["outbox-parada", "incidente-aberto"])
+    error_message = "A outbox parada e o incidente aberto têm alerta."
+  }
+
+  assert {
+    condition = alltrue([
+      for rule in concat(
+        jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules,
+        jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["QUEUE_ALERT"]).groups[0].rules,
+      ) : rule.noDataState == "OK" && rule.execErrState == "Error"
+    ])
+    error_message = "A falta de dado não é alerta, porque os serviços podem não estar no ar; a consulta que falha é."
+  }
+
+  assert {
+    condition = alltrue([
+      for rule in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["ALERT_RULES"]).groups[0].rules :
+      anytrue([
+        for name in ["RUNS", "MESSAGES"] :
+        jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["${name}_DASHBOARD"]).uid == rule.dashboardUid
+        && contains([for panel in jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["${name}_DASHBOARD"]).panels : panel.id], rule.panelId)
+      ])
+    ])
+    error_message = "O alerta leva a um gráfico que existe."
+  }
+
+  assert {
+    condition     = one(jsondecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["QUEUE_ALERT"]).groups[0].rules).data[0].model.dimensions.QueueName == ["QUEUE_NAME"]
+    error_message = "A regra da fila de falha é um modelo, preenchido na partida."
+  }
+
+  assert {
+    condition = alltrue([
+      for entry in [
+        "board-inbox=process-platform-local-board-inbox-dlq",
+        "task-inbox=process-platform-local-task-inbox-dlq",
+        "run-inbox=process-platform-local-run-inbox-dlq",
+        "integration-inbox=process-platform-local-integration-inbox-dlq",
+        "integration-deliveries=process-platform-local-integration-deliveries-dlq",
+        "access-batches=access-consumer-local-failed-batches",
+        "board-batches=board-consumer-local-failed-batches",
+        "integration-batches=integration-consumer-local-failed-batches",
+        "run-batches=run-consumer-local-failed-batches",
+        "task-batches=task-consumer-local-failed-batches",
+      ] : contains(split(" ", { for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["FAILURE_QUEUES"]), entry)
+    ])
+    error_message = "Toda fila de falha do runbook tem alerta."
+  }
+
+  assert {
+    condition     = strcontains(jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].command[0], "> \"/tmp/provisioning/alerting/$${entry%%=*}.yaml\"; done && exec /run.sh")
+    error_message = "O container precisa gravar uma regra por fila antes de partir o Grafana."
+  }
+}
+
+run "grafana_reads_the_queue_depth_with_the_task_role" {
+  command = plan
+
+  assert {
+    condition     = one([for source in yamldecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["DATASOURCES"]).datasources : source.jsonData.authType if source.uid == "cloudwatch"]) == "default"
+    error_message = "Sem o endereço do emulador, o Grafana usa a role da tarefa."
+  }
+
+  assert {
+    condition     = one([for source in yamldecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["DATASOURCES"]).datasources : length(source.secureJsonData) if source.uid == "cloudwatch"]) == 0
+    error_message = "Sem o endereço do emulador, o Grafana não recebe credencial fixa."
+  }
+
+  assert {
+    condition     = one(data.aws_iam_policy_document.grafana_metrics.statement).actions == toset(["cloudwatch:GetMetricData"])
+    error_message = "A role do Grafana só lê medida."
+  }
+}
+
+run "grafana_reads_the_queue_depth_from_the_emulator" {
+  command = plan
+
+  variables {
+    aws_endpoint_url = "http://floci:4566"
+  }
+
+  assert {
+    condition     = one([for source in yamldecode({ for variable in jsondecode(aws_ecs_task_definition.this["grafana"].container_definitions)[0].environment : variable.name => variable.value }["DATASOURCES"]).datasources : source.jsonData.endpoint if source.uid == "cloudwatch"]) == "http://floci:4566"
+    error_message = "O endereço do emulador não chegou ao datasource do CloudWatch."
+  }
+}
+
+run "rejects_a_failure_queue_name_longer_than_the_rule_uid" {
+  command = plan
+
+  variables {
+    failure_queues = { "nome-curto-que-passa-do-limite-do-uid" = "fila" }
+  }
+
+  expect_failures = [var.failure_queues]
 }
 
 run "rejects_a_prefix_that_reaches_the_stack_itself" {
@@ -300,12 +447,206 @@ run "loki_keeps_writing_while_the_disk_has_room" {
   }
 }
 
+run "data_is_kept_for_seven_days_by_default" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for name in ["tempo", "loki"] :
+      { for variable in jsondecode(aws_ecs_task_definition.this[name].container_definitions)[1].environment : variable.name => variable.value }["DATA_RETENTION"] == "168h"
+      && contains(jsondecode(aws_ecs_task_definition.this[name].container_definitions)[1].command, "-config.expand-env=true")
+    ])
+    error_message = "O Tempo e o Loki guardam 7 dias e leem o prazo do ambiente."
+  }
+
+  assert {
+    condition     = yamldecode({ for variable in jsondecode(aws_ecs_task_definition.this["tempo"].container_definitions)[0].environment : variable.name => variable.value }["TEMPO_CONFIG"]).overrides.defaults.compaction.block_retention == "$${DATA_RETENTION:-168h}"
+    error_message = "O Tempo precisa apagar o bloco pelo prazo da variável."
+  }
+
+  assert {
+    condition     = yamldecode({ for variable in jsondecode(aws_ecs_task_definition.this["loki"].container_definitions)[0].environment : variable.name => variable.value }["LOKI_CONFIG"]).limits_config.retention_period == "$${DATA_RETENTION:-168h}"
+    error_message = "O Loki precisa apagar a linha pelo prazo da variável."
+  }
+
+  assert {
+    condition     = strcontains(jsondecode(aws_ecs_task_definition.this["prometheus"].container_definitions)[0].command[0], "--storage.tsdb.retention.time=7d --storage.tsdb.retention.size=1GB")
+    error_message = "O Prometheus guarda 7 dias, com teto em disco."
+  }
+}
+
+run "the_loki_accepts_lines_as_old_as_the_retention" {
+  command = plan
+
+  variables {
+    data_retention_days = 3
+  }
+
+  assert {
+    condition     = { for variable in jsondecode(aws_ecs_task_definition.this["loki"].container_definitions)[1].environment : variable.name => variable.value } == { DATA_RETENTION = "72h", MAX_CHUNK_AGE = "144h" }
+    error_message = "O Loki aceita a linha de até metade de max_chunk_age: ele vale o dobro da retenção."
+  }
+
+  assert {
+    condition     = yamldecode({ for variable in jsondecode(aws_ecs_task_definition.this["loki"].container_definitions)[0].environment : variable.name => variable.value }["LOKI_CONFIG"]).ingester.max_chunk_age == "$${MAX_CHUNK_AGE:-336h}"
+    error_message = "O max_chunk_age precisa acompanhar a retenção."
+  }
+
+  assert {
+    condition     = strcontains(jsondecode(aws_ecs_task_definition.this["prometheus"].container_definitions)[0].command[0], "--storage.tsdb.retention.time=3d")
+    error_message = "A retenção do Prometheus acompanha a variável."
+  }
+}
+
+run "each_store_keeps_its_data_in_its_own_efs_access_point" {
+  command = plan
+
+  override_resource {
+    target          = aws_efs_file_system.data
+    values          = { id = "fs-observability" }
+    override_during = plan
+  }
+
+  override_resource {
+    target          = aws_efs_access_point.data["tempo"]
+    values          = { id = "fsap-tempo" }
+    override_during = plan
+  }
+
+  override_resource {
+    target          = aws_efs_access_point.data["loki"]
+    values          = { id = "fsap-loki" }
+    override_during = plan
+  }
+
+  override_resource {
+    target          = aws_efs_access_point.data["prometheus"]
+    values          = { id = "fsap-prometheus" }
+    override_during = plan
+  }
+
+  assert {
+    condition     = toset(keys(aws_efs_access_point.data)) == toset(["tempo", "loki", "prometheus"])
+    error_message = "Só o Tempo, o Loki e o Prometheus guardam dado."
+  }
+
+  assert {
+    condition = alltrue([
+      for name, owner in { tempo = 10001, loki = 10001, prometheus = 65534 } :
+      aws_efs_access_point.data[name].posix_user[0].uid == owner
+      && aws_efs_access_point.data[name].posix_user[0].gid == owner
+      && aws_efs_access_point.data[name].root_directory[0].creation_info[0].owner_uid == owner
+      && aws_efs_access_point.data[name].root_directory[0].creation_info[0].owner_gid == owner
+    ])
+    error_message = "O dono do diretório é o usuário da imagem; com outro, o componente não grava."
+  }
+
+  assert {
+    condition = alltrue([
+      for name in ["tempo", "loki", "prometheus"] :
+      one([for volume in aws_ecs_task_definition.this[name].volume : volume.efs_volume_configuration[0].authorization_config[0].access_point_id if volume.name == "data"]) == "fsap-${name}"
+      && one([for volume in aws_ecs_task_definition.this[name].volume : volume.efs_volume_configuration[0].file_system_id if volume.name == "data"]) == "fs-observability"
+      && one([for volume in aws_ecs_task_definition.this[name].volume : volume.efs_volume_configuration[0].transit_encryption if volume.name == "data"]) == "ENABLED"
+    ])
+    error_message = "Cada tarefa monta o access point dela, com o trânsito cifrado que o ECS exige."
+  }
+
+  assert {
+    condition = alltrue([
+      for name in ["otel-collector", "grafana"] :
+      length([for volume in aws_ecs_task_definition.this[name].volume : volume.name if volume.name == "data"]) == 0
+    ])
+    error_message = "O Collector e o Grafana não guardam dado."
+  }
+
+  assert {
+    condition = alltrue([
+      for name, path in { tempo = "/var/tempo", loki = "/loki", prometheus = "/prometheus" } :
+      contains(
+        [
+          for mount in one([for container in jsondecode(aws_ecs_task_definition.this[name].container_definitions) : container if container.name == name]).mountPoints :
+          "${mount.sourceVolume}:${mount.containerPath}"
+        ],
+        "data:${path}",
+      )
+    ])
+    error_message = "O volume é montado no diretório em que o componente grava."
+  }
+
+  assert {
+    condition = alltrue([
+      for name in ["tempo", "loki", "prometheus"] :
+      one([for container in jsondecode(aws_ecs_task_definition.this[name].container_definitions) : container if container.name == name]).stopTimeout == 30
+    ])
+    error_message = "O componente precisa de tempo para gravar o que está na memória antes de parar."
+  }
+
+  assert {
+    condition = (
+      yamldecode({ for variable in jsondecode(aws_ecs_task_definition.this["loki"].container_definitions)[0].environment : variable.name => variable.value }["LOKI_CONFIG"]).common.path_prefix == "/loki"
+      && startswith(yamldecode({ for variable in jsondecode(aws_ecs_task_definition.this["tempo"].container_definitions)[0].environment : variable.name => variable.value }["TEMPO_CONFIG"]).storage.trace.local.path, "/var/tempo/")
+      && startswith(yamldecode({ for variable in jsondecode(aws_ecs_task_definition.this["tempo"].container_definitions)[0].environment : variable.name => variable.value }["TEMPO_CONFIG"]).storage.trace.wal.path, "/var/tempo/")
+      && strcontains(jsondecode(aws_ecs_task_definition.this["prometheus"].container_definitions)[0].command[0], "--storage.tsdb.path=/prometheus ")
+    )
+    error_message = "A configuração precisa gravar dentro do volume."
+  }
+
+  assert {
+    condition     = tonumber(trimsuffix(yamldecode({ for variable in jsondecode(aws_ecs_task_definition.this["loki"].container_definitions)[0].environment : variable.name => variable.value }["LOKI_CONFIG"]).ingester.wal.replay_memory_ceiling, "MB")) < var.loki_memory
+    error_message = "O Loki relê o WAL na partida, e a releitura precisa caber na memória do container."
+  }
+
+  assert {
+    condition     = aws_efs_file_system.data.encrypted
+    error_message = "O sistema de arquivos é cifrado."
+  }
+}
+
+run "nothing_is_written_when_the_machine_disk_is_full" {
+  command = plan
+
+  assert {
+    condition     = jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[0].dependsOn == [{ containerName = "disk-guard", condition = "HEALTHY" }]
+    error_message = "O Collector só parte com espaço em disco."
+  }
+
+  assert {
+    condition     = jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[1].name == "disk-guard" && jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[1].essential
+    error_message = "O vigia é essencial: a saída dele para o Collector, por onde entram os dados dos serviços."
+  }
+
+  assert {
+    condition     = strcontains(jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[1].command[0], "df -P /") && endswith(trimspace(jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[1].command[0]), "exit 1")
+    error_message = "O vigia mede o disco e sai com falha no limite."
+  }
+
+  assert {
+    condition     = format("0.%s", { for variable in jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[1].environment : variable.name => variable.value }["DISK_LIMIT_PERCENT"]) == format("%.2f", yamldecode({ for variable in jsondecode(aws_ecs_task_definition.this["loki"].container_definitions)[0].environment : variable.name => variable.value }["LOKI_CONFIG"]).ingester.wal.disk_full_threshold)
+    error_message = "O vigia e o Loki param no mesmo limite."
+  }
+
+  assert {
+    condition     = jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[1].healthCheck.command[1] == format("test -f %s", { for variable in jsondecode(aws_ecs_task_definition.this["otel-collector"].container_definitions)[1].environment : variable.name => variable.value }["DISK_READY_FILE"])
+    error_message = "A saúde do vigia é o arquivo que ele cria quando há espaço."
+  }
+}
+
+run "rejects_a_fractional_retention" {
+  command = plan
+
+  variables {
+    data_retention_days = 1.5
+  }
+
+  expect_failures = [var.data_retention_days]
+}
+
 run "prometheus_receives_otlp_and_keeps_exemplars" {
   command = plan
 
   assert {
     condition = alltrue([
-      for flag in ["--web.enable-otlp-receiver", "--enable-feature=exemplar-storage,created-timestamp-zero-ingestion", "--storage.tsdb.retention.time=24h"] :
+      for flag in ["--web.enable-otlp-receiver", "--enable-feature=exemplar-storage,created-timestamp-zero-ingestion"] :
       strcontains(jsondecode(aws_ecs_task_definition.this["prometheus"].container_definitions)[0].command[0], flag)
     ])
     error_message = "Falta uma opção de partida do Prometheus."

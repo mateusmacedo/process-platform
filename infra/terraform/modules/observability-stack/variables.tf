@@ -146,8 +146,32 @@ variable "log_group_prefixes" {
   }
 }
 
+# NOTE: as filas de falha do runbook reprocessar-dlq-e-falhas-de-lote: a DLQ de
+# cada fila de entrada e a de lotes do stream de cada consumidor.
+variable "failure_queues" {
+  description = "Filas de falha que têm alerta, um nome curto por fila. Cada entrada vira uma regra do Grafana."
+  type        = map(string)
+  default = {
+    "board-inbox"            = "process-platform-local-board-inbox-dlq"
+    "task-inbox"             = "process-platform-local-task-inbox-dlq"
+    "run-inbox"              = "process-platform-local-run-inbox-dlq"
+    "integration-inbox"      = "process-platform-local-integration-inbox-dlq"
+    "integration-deliveries" = "process-platform-local-integration-deliveries-dlq"
+    "access-batches"         = "access-consumer-local-failed-batches"
+    "board-batches"          = "board-consumer-local-failed-batches"
+    "integration-batches"    = "integration-consumer-local-failed-batches"
+    "run-batches"            = "run-consumer-local-failed-batches"
+    "task-batches"           = "task-consumer-local-failed-batches"
+  }
+
+  validation {
+    condition     = alltrue([for name in keys(var.failure_queues) : can(regex("^[a-z0-9-]{1,35}$", name))])
+    error_message = "O nome curto tem até 35 minúsculas, dígitos e hífens: ele entra no uid da regra, que o Grafana limita a 40."
+  }
+}
+
 variable "aws_endpoint_url" {
-  description = "Endereço da API da AWS para o Collector, com credenciais fictícias; só para o emulador local. Nulo usa a AWS."
+  description = "Endereço da API da AWS para o Collector e o Grafana, com credenciais fictícias; só para o emulador local. Nulo usa a AWS."
   type        = string
   default     = null
 }
@@ -163,8 +187,19 @@ variable "grafana_memory" {
   }
 }
 
+variable "data_retention_days" {
+  description = "Retenção dos traces, dos logs e das medidas no Tempo, no Loki e no Prometheus, em dias."
+  type        = number
+  default     = 7
+
+  validation {
+    condition     = var.data_retention_days >= 1 && var.data_retention_days <= 30 && floor(var.data_retention_days) == var.data_retention_days
+    error_message = "A retenção é um número inteiro de 1 a 30 dias."
+  }
+}
+
 variable "log_retention_days" {
-  description = "Retenção dos log groups, em dias."
+  description = "Retenção dos log groups dos componentes da pilha, em dias."
   type        = number
   default     = 7
 }

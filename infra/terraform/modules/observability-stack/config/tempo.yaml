@@ -1,5 +1,8 @@
-# Tempo em processo único, com os blocos no disco do container: os dados somem
-# com a tarefa (ADR 0051).
+# Tempo em processo único. Tudo o que ele grava fica em /var/tempo, o volume que
+# sobrevive à tarefa (ADR 0051).
+#
+# NOTE: a retenção vem da task definition, com expansão de variável ligada na
+# partida; o padrão do Tempo seria de 14 dias.
 stream_over_http_enabled: true
 
 server:
@@ -20,6 +23,11 @@ storage:
       path: /var/tempo/wal
     local:
       path: /var/tempo/blocks
+
+overrides:
+  defaults:
+    compaction:
+      block_retention: ${DATA_RETENTION:-168h}
 
 usage_report:
   reporting_enabled: false

@@ -56,12 +56,36 @@ locals {
 
   log_group_arn_prefix = "arn:${data.aws_partition.current.partition}:logs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:log-group:"
 
+  # WHY: os dados dos serviços só entram na pilha pelo Collector. Um vigia ao lado
+  # dele sai quando o disco da máquina chega ao limite e, por ser essencial, para a
+  # tarefa: o Tempo, o Loki e o Prometheus deixam de recebê-los e seguem no ar para
+  # a consulta e apagando pelo prazo. O ECS recria a tarefa, e o Collector só parte
+  # com o vigia saudável, ou seja, com espaço.
+  # NOTE: o limite é o mesmo do `disk_full_threshold` do Loki. O que o Prometheus
+  # coleta sozinho continua, sob o teto em bytes dele.
+  disk_guard_container = {
+    name       = "disk-guard"
+    image      = var.images.grafana
+    essential  = true
+    memory     = 64
+    entryPoint = ["/bin/sh", "-c"]
+    command    = [file("${path.module}/config/disk-guard.sh")]
+    environment = [
+      { name = "DISK_LIMIT_PERCENT", value = "93" },
+      { name = "DISK_CHECK_SECONDS", value = "15" },
+      { name = "DISK_READY_FILE", value = "/tmp/disk-has-room" },
+    ]
+    healthCheck      = { command = ["CMD-SHELL", "test -f /tmp/disk-has-room"], interval = 5, timeout = 2, retries = 3 }
+    logConfiguration = local.log_configuration["otel-collector"]
+  }
+
   collector_containers = [{
     name         = "otel-collector"
     image        = var.images.collector
     essential    = true
     memory       = var.collector_memory.container
     command      = ["--config=env:OTEL_CONFIG", "--config=env:LOG_SOURCES_CONFIG"]
+    dependsOn    = [{ containerName = "disk-guard", condition = "HEALTHY" }]
     portMappings = local.port_mappings["otel-collector"]
     environment = concat([
       { name = "OTEL_CONFIG", value = file("${path.module}/config/collector.yaml") },
@@ -74,7 +98,25 @@ locals {
       { name = "MEMORY_SPIKE_LIMIT_MIB", value = tostring(var.collector_memory.spike) },
     ], local.collector_endpoint_environment)
     logConfiguration = local.log_configuration["otel-collector"]
-  }]
+  }, local.disk_guard_container]
+
+  data_retention = "${var.data_retention_days * 24}h"
+
+  # NOTE: o caminho é o diretório de dados que cada imagem oficial traz, e o dono é
+  # o usuário com que ela roda.
+  data_stores = {
+    tempo      = { path = "/var/tempo", owner = 10001 }
+    loki       = { path = "/loki", owner = 10001 }
+    prometheus = { path = "/prometheus", owner = 65534 }
+  }
+
+  data_mounts = {
+    for name, store in local.data_stores : name => { sourceVolume = "data", containerPath = store.path, readOnly = false }
+  }
+
+  # WHY: no Floci o padrão são 5 s, pouco para o componente gravar no volume o que
+  # está na memória.
+  data_store_stop_timeout = 30
 
   # WHY: a imagem do Tempo não tem shell; um container com a imagem do Grafana,
   # que a pilha já usa, grava a configuração num volume efêmero. O ponto de
@@ -97,10 +139,12 @@ locals {
       image        = var.images.tempo
       essential    = true
       memory       = var.tempo_memory
-      command      = ["-config.file=/config/tempo.yaml"]
+      command      = ["-config.file=/config/tempo.yaml", "-config.expand-env=true"]
+      environment  = [{ name = "DATA_RETENTION", value = local.data_retention }]
       dependsOn    = [{ containerName = "config", condition = "SUCCESS" }]
+      stopTimeout  = local.data_store_stop_timeout
       portMappings = local.port_mappings["tempo"]
-      mountPoints  = [{ sourceVolume = "config", containerPath = "/config", readOnly = true }]
+      mountPoints  = [{ sourceVolume = "config", containerPath = "/config", readOnly = true }, local.data_mounts["tempo"]]
 
       logConfiguration = local.log_configuration["tempo"]
     },
@@ -121,14 +165,19 @@ locals {
       logConfiguration = local.log_configuration["loki"]
     },
     {
-      name         = "loki"
-      image        = var.images.loki
-      essential    = true
-      memory       = var.loki_memory
-      command      = ["-config.file=/config/loki.yaml"]
+      name      = "loki"
+      image     = var.images.loki
+      essential = true
+      memory    = var.loki_memory
+      command   = ["-config.file=/config/loki.yaml", "-config.expand-env=true"]
+      environment = [
+        { name = "DATA_RETENTION", value = local.data_retention },
+        { name = "MAX_CHUNK_AGE", value = "${var.data_retention_days * 48}h" },
+      ]
       dependsOn    = [{ containerName = "config", condition = "SUCCESS" }]
+      stopTimeout  = local.data_store_stop_timeout
       portMappings = local.port_mappings["loki"]
-      mountPoints  = [{ sourceVolume = "config", containerPath = "/config", readOnly = true }]
+      mountPoints  = [{ sourceVolume = "config", containerPath = "/config", readOnly = true }, local.data_mounts["loki"]]
 
       logConfiguration = local.log_configuration["loki"]
     },
@@ -142,14 +191,15 @@ locals {
   })
 
   # NOTE: a imagem tem shell, e o próprio container grava a configuração antes de
-  # partir o processo. Os dados ficam fora de `/prometheus`, que a imagem declara
-  # como volume e sobreviveria ao container. A amostra zero no começo de cada
-  # série faz o `rate()` contar o primeiro pedido.
+  # partir o processo. A amostra zero no começo de cada série faz o `rate()` contar
+  # o primeiro pedido. O teto em bytes apaga os blocos mais velhos antes do prazo,
+  # para as medidas não encherem o disco da máquina.
   prometheus_start = join(" ", [
     "printf '%s' \"$PROMETHEUS_CONFIG\" > /tmp/prometheus.yml && exec /bin/prometheus",
     "--config.file=/tmp/prometheus.yml",
-    "--storage.tsdb.path=/tmp/tsdb",
-    "--storage.tsdb.retention.time=24h",
+    "--storage.tsdb.path=${local.data_stores.prometheus.path}",
+    "--storage.tsdb.retention.time=${var.data_retention_days}d",
+    "--storage.tsdb.retention.size=1GB",
     "--web.enable-otlp-receiver",
     "--enable-feature=exemplar-storage,created-timestamp-zero-ingestion",
   ])
@@ -162,12 +212,21 @@ locals {
     entryPoint       = ["/bin/sh", "-c"]
     command          = [local.prometheus_start]
     environment      = [{ name = "PROMETHEUS_CONFIG", value = local.prometheus_config }]
+    stopTimeout      = local.data_store_stop_timeout
     portMappings     = local.port_mappings["prometheus"]
+    mountPoints      = [local.data_mounts["prometheus"]]
     logConfiguration = local.log_configuration["prometheus"]
   }]
 
   # NOTE: no provisionamento, o Grafana lê `$$` como `$` literal.
   grafana_dollar = "$$"
+
+  # WORKAROUND(floci-2.7.0): a profundidade das filas de falha vem do CloudWatch do
+  # Floci, por endereço e credenciais fictícias; com `aws_endpoint_url` nulo, o
+  # Grafana usa a AWS e a role da tarefa.
+  uses_emulator          = var.aws_endpoint_url != null
+  cloudwatch_connection  = local.uses_emulator ? tomap({ authType = "keys", endpoint = var.aws_endpoint_url }) : tomap({ authType = "default" })
+  cloudwatch_credentials = local.uses_emulator ? tomap({ accessKey = "test", secretKey = "test" }) : tomap({})
 
   grafana_datasources = yamlencode({
     apiVersion = 1
@@ -210,17 +269,44 @@ locals {
         timeInterval                = "15s"
         exemplarTraceIdDestinations = [{ name = "trace_id", datasourceUid = "tempo" }]
       }
+      }, {
+      name           = "CloudWatch"
+      uid            = "cloudwatch"
+      type           = "cloudwatch"
+      jsonData       = merge({ defaultRegion = data.aws_region.current.region }, local.cloudwatch_connection)
+      secureJsonData = local.cloudwatch_credentials
     }]
   })
 
-  grafana_environment = {
+  # WHY: um painel por arquivo `grafana-dashboard-<nome>.json`, que chega ao
+  # container em `<NOME>_DASHBOARD`. O JSON vai sem espaços, porque a definição da
+  # tarefa inteira tem de caber em 64 KiB.
+  grafana_dashboards = ["logs", "services", "service", "stack", "runs", "board", "tasks", "integrations", "access", "realtime", "messages"]
+
+  grafana_dashboard_variables = {
+    for name in local.grafana_dashboards :
+    "${upper(name)}_DASHBOARD" => jsonencode(jsondecode(file("${path.module}/config/grafana-dashboard-${name}.json")))
+  }
+
+  grafana_dashboard_commands = [
+    for name in local.grafana_dashboards :
+    format("printf '%%s' \"$%s_DASHBOARD\" > /tmp/provisioning/dashboards-json/%s.json", upper(name), name)
+  ]
+
+  # NOTE: uma cópia da regra por fila, na partida; o par `<nome curto>=<fila>` chega
+  # em FAILURE_QUEUES.
+  grafana_queue_alerts_command = join(" ", [
+    "for entry in $FAILURE_QUEUES; do",
+    "printf '%s' \"$QUEUE_ALERT\" | sed \"s/QUEUE_KEY/$${entry%%=*}/g; s/QUEUE_NAME/$${entry#*=}/g\"",
+    "> \"/tmp/provisioning/alerting/$${entry%%=*}.yaml\"; done",
+  ])
+
+  grafana_environment = merge(local.grafana_dashboard_variables, {
+    ALERT_RULES                           = jsonencode(yamldecode(file("${path.module}/config/grafana-alerts.yaml")))
+    QUEUE_ALERT                           = jsonencode(yamldecode(file("${path.module}/config/grafana-queue-alert.yaml")))
+    FAILURE_QUEUES                        = join(" ", [for name, queue in var.failure_queues : "${name}=${queue}"])
     DATASOURCES                           = local.grafana_datasources
     DASHBOARD_PROVIDERS                   = file("${path.module}/config/grafana-dashboards.yaml")
-    LOGS_DASHBOARD                        = file("${path.module}/config/grafana-dashboard-logs.json")
-    SERVICES_DASHBOARD                    = file("${path.module}/config/grafana-dashboard-services.json")
-    SERVICE_DASHBOARD                     = file("${path.module}/config/grafana-dashboard-service.json")
-    STACK_DASHBOARD                       = file("${path.module}/config/grafana-dashboard-stack.json")
-    RUNS_DASHBOARD                        = file("${path.module}/config/grafana-dashboard-runs.json")
     GF_PATHS_PROVISIONING                 = "/tmp/provisioning"
     GF_SERVER_ROOT_URL                    = var.grafana_root_url
     GF_SERVER_SERVE_FROM_SUB_PATH         = "true"
@@ -232,19 +318,18 @@ locals {
     GF_SECURITY_COOKIE_SECURE             = "true"
     GF_SECURITY_DISABLE_GRAVATAR          = "true"
     GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES = "false"
-  }
+  })
 
-  grafana_start = join(" && ", [
-    "mkdir -p /tmp/provisioning/datasources /tmp/provisioning/dashboards /tmp/provisioning/dashboards-json",
-    "printf '%s' \"$DATASOURCES\" > /tmp/provisioning/datasources/datasources.yaml",
-    "printf '%s' \"$DASHBOARD_PROVIDERS\" > /tmp/provisioning/dashboards/providers.yaml",
-    "printf '%s' \"$LOGS_DASHBOARD\" > /tmp/provisioning/dashboards-json/logs.json",
-    "printf '%s' \"$SERVICES_DASHBOARD\" > /tmp/provisioning/dashboards-json/services.json",
-    "printf '%s' \"$SERVICE_DASHBOARD\" > /tmp/provisioning/dashboards-json/service.json",
-    "printf '%s' \"$STACK_DASHBOARD\" > /tmp/provisioning/dashboards-json/stack.json",
-    "printf '%s' \"$RUNS_DASHBOARD\" > /tmp/provisioning/dashboards-json/runs.json",
-    "exec /run.sh",
-  ])
+  grafana_start = join(" && ", concat(
+    [
+      "mkdir -p /tmp/provisioning/datasources /tmp/provisioning/dashboards /tmp/provisioning/dashboards-json /tmp/provisioning/alerting",
+      "printf '%s' \"$DATASOURCES\" > /tmp/provisioning/datasources/datasources.yaml",
+      "printf '%s' \"$DASHBOARD_PROVIDERS\" > /tmp/provisioning/dashboards/providers.yaml",
+      "printf '%s' \"$ALERT_RULES\" > /tmp/provisioning/alerting/rules.yaml",
+    ],
+    local.grafana_dashboard_commands,
+    [local.grafana_queue_alerts_command, "exec /run.sh"],
+  ))
 
   grafana_containers = [{
     name         = local.grafana_target
@@ -269,7 +354,7 @@ locals {
   tasks = {
     "otel-collector" = {
       containers  = local.collector_containers
-      memory      = max(local.fargate_min_memory, var.collector_memory.container)
+      memory      = max(local.fargate_min_memory, var.collector_memory.container + local.disk_guard_container.memory)
       launch_type = "FARGATE"
       volumes     = []
     }
@@ -400,8 +485,9 @@ resource "aws_iam_role_policy" "execution" {
   policy = data.aws_iam_policy_document.execution[each.key].json
 }
 
-# NOTE: só o Collector chama a API da AWS, para ler os grupos de log dos
-# serviços; os demais componentes têm a role da tarefa sem política.
+# NOTE: só dois componentes chamam a API da AWS: o Collector, para ler os grupos de
+# log dos serviços, e o Grafana, para ler a profundidade das filas de falha. Os
+# demais têm a role da tarefa sem política.
 resource "aws_iam_role" "task" {
   for_each = local.components
 
@@ -431,6 +517,21 @@ resource "aws_iam_role_policy" "collector_logs" {
   policy = data.aws_iam_policy_document.collector_logs.json
 }
 
+# NOTE: o `cloudwatch:GetMetricData` não aceita restrição por recurso.
+data "aws_iam_policy_document" "grafana_metrics" {
+  statement {
+    sid       = "ReadQueueMetrics"
+    actions   = ["cloudwatch:GetMetricData"]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "grafana_metrics" {
+  name   = "read-queue-metrics"
+  role   = aws_iam_role.task["grafana"].id
+  policy = data.aws_iam_policy_document.grafana_metrics.json
+}
+
 resource "aws_cloudwatch_log_group" "this" {
   for_each = local.components
 
@@ -438,6 +539,41 @@ resource "aws_cloudwatch_log_group" "this" {
   retention_in_days = var.log_retention_days
 
   tags = var.tags
+}
+
+# WHY: a retenção só vale se o dado sobreviver à tarefa, e o EFS é o volume que o
+# Floci mantém de uma tarefa para a outra; ele o sustenta com um volume Docker.
+# NOTE: sem `prevent_destroy`, porque o dado é da pilha e morre com ela, e sem mount
+# target, que o Floci dispensa: numa conta real, a tarefa precisaria de um por
+# subnet, e o Prometheus não aceita EFS.
+resource "aws_efs_file_system" "data" {
+  creation_token = "process-platform-observability"
+  encrypted      = true
+
+  tags = merge(var.tags, { Name = "process-platform-observability" })
+}
+
+resource "aws_efs_access_point" "data" {
+  for_each = local.data_stores
+
+  file_system_id = aws_efs_file_system.data.id
+
+  posix_user {
+    uid = each.value.owner
+    gid = each.value.owner
+  }
+
+  root_directory {
+    path = "/${each.key}"
+
+    creation_info {
+      owner_uid   = each.value.owner
+      owner_gid   = each.value.owner
+      permissions = "0700"
+    }
+  }
+
+  tags = merge(var.tags, { Name = "process-platform-observability-${each.key}" })
 }
 
 # NOTE: nenhum `user` na definição: as três imagens oficiais já partem sem root
@@ -460,6 +596,23 @@ resource "aws_ecs_task_definition" "this" {
 
     content {
       name = volume.value
+    }
+  }
+
+  dynamic "volume" {
+    for_each = contains(keys(local.data_stores), each.key) ? [aws_efs_access_point.data[each.key].id] : []
+
+    content {
+      name = "data"
+
+      efs_volume_configuration {
+        file_system_id     = aws_efs_file_system.data.id
+        transit_encryption = "ENABLED"
+
+        authorization_config {
+          access_point_id = volume.value
+        }
+      }
     }
   }
 
