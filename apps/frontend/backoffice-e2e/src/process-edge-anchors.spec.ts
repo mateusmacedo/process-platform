@@ -8,6 +8,7 @@ import {
   clickEdge,
   endOfEdge,
   type FlowEnd,
+  isInsideCanvas,
 } from './support/flow-geometry';
 import {
   connect,
@@ -40,6 +41,7 @@ const CHECK_ID = 'check';
 const CHECK = 'Conferir pedido';
 const SPLIT = 'Valor alto?';
 const PAY = 'Pagar';
+const END = 'Fim';
 const ENTRY_FLOW = `Conexão de ${START} para ${CHECK}`;
 const SPLIT_FLOW = `Conexão de ${CHECK} para ${SPLIT}`;
 const NO_FLOW = `Conexão de ${SPLIT} para ${PAY}, Não`;
@@ -112,10 +114,27 @@ async function openPurchase({ page, processes }: OpenParams) {
     processWithDraft({ id: PROCESS_ID, name: PROCESS_NAME, draft: PURCHASE }),
   );
   await openEditor(page, { address: EDITOR_ADDRESS, block: SPLIT });
+  await frameDrawing(page);
 }
 
 function nodeOf(page: Page, text: string): Locator {
   return nodes(page).filter({ hasText: text });
+}
+
+/**
+ * Enquadra o desenho inteiro e espera ele caber no canvas.
+ *
+ * WHY: o editor abre aproximado no primeiro bloco, com os da direita fora da área visível, e o mouse não alcança o que
+ * está lá: o React Flow desfaz a rolagem que o Playwright usa para mostrar a alça, e o botão aperta fora dela.
+ */
+async function frameDrawing(page: Page) {
+  await expect(nodeOf(page, SPLIT)).toBeVisible();
+  await toolbar(page).getByRole('button', { name: 'Ajustar à tela' }).click();
+  for (const text of [START, PAY, END]) {
+    await expect
+      .poll(() => isInsideCanvas(page, nodeOf(page, text)))
+      .toBe(true);
+  }
 }
 
 interface DropParams {
@@ -287,6 +306,25 @@ test.describe('processos: conexão em qualquer ponto da borda', () => {
     await expectTouch(onSplit.entry);
   });
 
+  test('leva a ponta de chegada para outro lado de um bloco comum, sem trocar a conexão', async ({
+    page,
+    processes,
+  }) => {
+    await openPurchase({ page, processes });
+    const flow = edge(page, `${NO_FLOW}, caminho padrão`);
+    const pay = nodeOf(page, PAY);
+
+    await dropOnBorder({
+      page,
+      from: gripOf(flow, 'target'),
+      node: pay,
+      place: LEFT_MIDDLE,
+    });
+
+    await expect(flow).toHaveCount(1);
+    await expectTouch({ flow, end: 'target', node: pay, place: LEFT_MIDDLE });
+  });
+
   test('escolhe o lado e a posição pelo teclado, nas propriedades da conexão', async ({
     page,
     processes,
@@ -326,6 +364,7 @@ test.describe('processos: conexão em qualquer ponto da borda', () => {
 
     await saveDraft(page);
     await page.reload();
+    await frameDrawing(page);
     await clickEdge({ page, edge: flow });
     await expect(sideField).toHaveValue('right');
     await expect(positionField).toHaveValue('25');

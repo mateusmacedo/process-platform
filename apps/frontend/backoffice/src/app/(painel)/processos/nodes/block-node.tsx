@@ -6,7 +6,7 @@ import {
   Position,
   useUpdateNodeInternals,
 } from '@xyflow/react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { useCanvasActions } from '../canvas-actions';
 import { useElementIssues } from '../issues-context';
@@ -63,6 +63,9 @@ export interface BlockPortsProps {
  * única que ganha a saída "Prazo expirado" passa a mostrar as saídas com nome. Durante o arraste de uma conexão, a borda
  * inteira aceita a ponta.
  *
+ * WHY: na montagem quem mede é o próprio React Flow, todos os blocos juntos; avisar aqui, bloco a bloco, o faria
+ * enquadrar o canvas só com o primeiro medido.
+ *
  * NOTE: as faixas da borda vêm depois dos pontos porque repetem o id deles, e o React Flow usa o primeiro que acha.
  */
 export function BlockPorts({ id, node }: Readonly<BlockPortsProps>) {
@@ -74,8 +77,13 @@ export function BlockPorts({ id, node }: Readonly<BlockPortsProps>) {
   const isSingle =
     spec.output === 'single' && single !== undefined && ports.length === 1;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: criar ou remover uma saída muda os pontos, e o React Flow só os remede quando avisado.
+  const measuredPorts = useRef(portIds);
+
   useEffect(() => {
+    if (measuredPorts.current === portIds) {
+      return;
+    }
+    measuredPorts.current = portIds;
     updateNodeInternals(id);
   }, [id, portIds, updateNodeInternals]);
 
