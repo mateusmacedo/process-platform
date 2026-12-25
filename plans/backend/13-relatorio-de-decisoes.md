@@ -1529,6 +1529,13 @@ A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões:
 - **Gravado em**: `.agents/rules/local-ci-first.md`, seção "Código primeiro, verificação uma vez no fim" (rule `instruction-scope`), e na nota de continuidade. Repassado à jarvis.
 - **Em aberto, para o mantenedor**: depois dessas seis, as issues abertas desta sessão são só as das partes inteiras (#161, #163, #164, #165 e #169 a #175), e as fatias delas não têm issue nem podem ganhar (definição de 09:14). Como contar as cinco nesse caso é pergunta feita a ele; até a resposta, nada depende dela, porque o #243 vem antes.
 
+#### Friday (25/12 09:51): Nx Cloud removido do projeto inteiro
+
+- **O que esta sessão achou e disse a ele** (09:38): a saída do `nx`, na máquina e no job `Checks` da última rodada do PR #243, traz "This Nx Cloud organization has been disabled due to exceeding the FREE plan" e "Nx Cloud wasn't able to store artifacts to the remote cache". O guia `docs/guides/desempenho-e-recursos.md` dizia que o cache de tarefas da esteira era o remoto do Nx Cloud: a esteira estava sem cache nenhum.
+- **Definição** (09:40): "remover nx cloud do projeto como um TODO".
+- **O que muda**: sai tudo o que é do Nx Cloud, na branch do PR #243: a chave `nxCloudId` do `nx.json` (entra `neverConnectToCloud`, que faz falhar qualquer tentativa de conectar de novo) e as entradas `ultracache` dos alvos do Gradle; o passo "Self-Healing CI" (`nx fix-ci`) do `ci.yml`; a variável `NX_NO_CLOUD` do `sonar.yml`; as skills e o agente gerados para o Nx Cloud (`monitor-ci`, `nx-cloud-api`, `nx-cloud-cache-investigator`, `nx-cloud-ci-failure-review` e `ci-monitor-subagent`); e o que o README, o ADR 0001, a visão de arquitetura e os guias diziam dele. A lista completa do que saiu e do que ficou está na entrada das escolhas desta sessão, da mesma hora.
+- **O que fica como está, por decisão dele se quiser mudar**: a esteira segue sem cache de tarefas entre execuções (o Nx recusa artefatos gerados em outra máquina, como o `action.yml` já dizia); o que limita o custo é o `nx affected` e os caches do pnpm e do Gradle.
+
 ### Escolhidas pela sessão friday
 
 #### Friday (24/12 14:57): divisão do trabalho entre as duas sessões
@@ -2689,3 +2696,36 @@ Origem: arquivo final e resumo do agente `conferencia-18-lote-4`, terminado às 
 - **A combinar com a jarvis**: a ordem de envio como campo opcional da mensagem da F4 da parte 1 (D32) e a ordem da parte 7, com o gateway por eventos primeiro (D45).
 - **Entrega** (D46 do desenho, escrita já com as definições de 25/12): oito pacotes, todos com fatias da #173, sem issue nova; a #173 só fecha no último.
 - **Fonte**: `tmp/friday-13/18-coreografia.md` (2.507 linhas), `decisoes-18.md` e `desenho-18-FINAL.txt`. O material vai ao repositório em seguida, em `plans/backend/13-partes/18-coreografia.md`.
+
+#### Friday (25/12 09:59): o que saiu e o que ficou na remoção do Nx Cloud, e o efeito na esteira
+
+- **Questão**: até onde vai "remover nx cloud do projeto como um todo" (definição das 09:40).
+- **Opções**: (a) só desligar: tirar o `nxCloudId` e o passo `nx fix-ci`; (b) tirar tudo o que só existe por causa do Nx Cloud: configuração, esteira, skills e agente gerados para ele, e o que a documentação diz dele.
+- **Escolhida**: (b). **Por quê**: é o que "como um todo" pede; o que ficasse seria configuração morta e texto falso.
+- **Saiu**:
+  - `nx.json`: `nxCloudId` (no lugar, `neverConnectToCloud: true`, que o esquema do Nx 24.1.1 descreve como "all attempts to connect your workspace to Nx Cloud to fail") e as nove entradas `ultracache` dos alvos do Gradle, que só o Nx Cloud lia; a entrada do `build` do plugin serverless para `tag:stack:java`, que só tinha o `ultracache`, saiu inteira;
+  - `.github/workflows/ci.yml`: o passo "Self-Healing CI" (`nx fix-ci`); `.github/workflows/sonar.yml`: a variável `NX_NO_CLOUD` e o comentário dela; `.github/actions/setup/action.yml`: o comentário passa a dizer que não há cache remoto; `.gitignore`: `.nx/self-healing`;
+  - gerados pelo `nx configure-ai-agents`, para a lixeira (17 arquivos): as skills `monitor-ci` (em `.agents/skills` e em `.github/skills`), `nx-cloud-api`, `nx-cloud-cache-investigator` e `nx-cloud-ci-failure-review`, o prompt `monitor-ci`, e o agente `ci-monitor-subagent` (`.github/agents`, `.codex/agents` e o bloco dele no `.codex/config.toml`); o `.agents/README.md` diz que elas saíram;
+  - documentação: `README.md` (a linha da orquestração, a descrição do `Checks` e a seção "Nx Cloud", que virou "Cache do Nx"), ADR 0001, `docs/onboarding/setup-local.md`, `docs/architecture/overview.md` (os dois diagramas e a frase), `docs/guides/desempenho-e-recursos.md`, `docs/guides/nx-tarefas.md` (o cache remoto, a linha e o parágrafo do Ultracache, o `nx fix-ci`), `docs/guides/github.md` e a mensagem do `tools/ai/hooks/bash-guard.mjs` sobre `--skip-nx-cache`.
+- **Ficou, com o motivo**:
+  - `pnpm-workspace.yaml`: o comentário ainda diz que o `postinstall` do `nx` atualiza o cliente do Nx Cloud, e o `nx` segue liberado em `allowBuilds`. Conferido no `node_modules/nx/dist/bin/post-install.js`: sem o Nx Cloud, o script só confere a plataforma. O arquivo entra junto, no mesmo commit, porque a mudança do `nx.json` já torna todos os projetos afetados (medição abaixo): comentário acertado e `nx: false`;
+  - `nx-import/references/JEST.md` (skill gerada, texto genérico do Nx) e os planos em `plans/`, que são registro;
+  - a esteira continua sem cache de tarefas entre execuções, como já estava de fato.
+- **Efeito na esteira, medido**: com `--base=origin/main`, o PR afetava 23 dos 46 projetos antes da mudança no `nx.json` e afeta os 46 depois. O `Checks` do PR vai rodar tudo, sem cache. Nas últimas 60 execuções o `Checks` mais longo levou 26,3 minutos, com teto de 30; a análise do Sonar na `main`, que já roda tudo, leva de 28 a 31, com teto de 45.
+  - **Opções**: manter o teto de 30 minutos do `Checks` e arriscar o estouro numa rodada que não se repete barato; ou subir o teto para 45, o mesmo do `release.yml`.
+  - **Escolhida**: 45 minutos no job `checks` do `ci.yml`, com o guia `desempenho-e-recursos.md` acertado. **Por quê**: o teto existe para matar execução travada, e não para reprovar a que roda tudo; uma rodada perdida por dois minutos custa outra inteira.
+- **Validação na máquina**: `nx.json` lido como JSON; `biome format` nos arquivos; `check-instructions` (19 skills), `check-floci-only`, `check-legacy-name` e `bash tools/lint-actions.sh` passando; `nx show projects --affected` rodando sem aviso do Nx Cloud.
+- **Fonte**: `node_modules/nx/schemas/nx-schema.json` (`neverConnectToCloud`); `gh run list` e `gh run view` das últimas 60 execuções do `ci.yml` e 40 do `sonar.yml`; a saída do `nx show projects --affected` antes e depois.
+
+#### Friday (25/12 10:05): análise do Sonar da `main` vermelha por teste intermitente do diálogo de impressão: causa provada e corrigida
+
+- **O que foi achado** (ao levantar a duração das esteiras): a execução da análise na `main` do commit `aa2a0f067` (25/12, 00:04, o merge do PR #240) falhou no passo "Testes TypeScript com cobertura": três testes de `processos/print/print-dialog.spec.tsx`, da fatia 19.2 desta sessão, estouraram a espera de 1 s (`Unable to find role="alert"` e `A impressão tem 2 folhas.`), com 5.676 passando. As execuções anteriores e as seguintes do mesmo spec passaram: falha intermitente.
+- **Causa, lida no código e provada por experimento**: o jsdom 31.0.1 toca o `requestAnimationFrame` e o acerto de foco num `setInterval` global (`lib/jsdom/browser/Window.js:630`), criado quando o laço está parado. O teste "mostra o erro quando as folhas não ficam prontas para o papel" liga o relógio falso do Vitest (que troca todos os temporizadores, `setInterval` inclusive) DEPOIS de desenhar a janela. Se o laço do jsdom está parado nesse instante, ele renasce com o `setInterval` falso e morre quando o relógio real volta: os três testes seguintes esperam um quadro que não vem. Se ainda há um quadro pendente na troca, o laço real segue vivo e tudo passa: daí a intermitência.
+  - **Experimento A** (cópia temporária do spec, com 400 ms de espera antes da troca, para o laço parar): os mesmos três testes falham, com 1.031, 1.025 e 1.023 ms, como na esteira (1.038, 1.029 e 1.042).
+  - **Experimento B** (a mesma espera, com o relógio falso só no `setTimeout`): os 14 passam.
+  - Doze repetições do spec original, com cobertura e preso a um processador, não reproduziram: a falha depende do instante da troca.
+- **Opções**: (a) aumentar a espera dos testes: não resolve, porque o quadro nunca vem (e a rule `testing-conventions` proíbe); (b) ligar o relógio falso antes de desenhar: obriga o teste a tocar à mão todo temporizador do React Flow; (c) trocar no relógio falso só o `setTimeout` e o `clearTimeout`, que é o que conta o prazo da janela.
+- **Escolhida**: (c), na função `fakeDeadlineClock` do spec, usada nos dois testes de prazo. Nenhuma asserção e nenhuma espera mudaram. A armadilha foi para a rule `testing-conventions`, seção "Determinismo".
+- **Validação na máquina**: `biome check` e o spec corrigido, 14 de 14.
+- **O que fica**: outros 14 specs do painel usam o relógio falso inteiro (19 chamadas ao todo). Nenhum falhou; não foram auditados. A análise da `main` volta a rodar no próximo merge; não reexecutei a que falhou, para não gastar uma esteira com o código antigo.
+- **Fonte**: registro do job `Análise` da execução 51714056268; `node_modules/.pnpm/jsdom@31.0.1/node_modules/jsdom/lib/jsdom/browser/Window.js:628` a `:646`; o `useFakeTimers` do Vitest 5.0.5; as saídas dos dois experimentos.
