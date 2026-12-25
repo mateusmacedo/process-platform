@@ -168,9 +168,9 @@ class InterpreterContextCorrelationTest {
   void anOpenWaitThatLosesTheValueSaysSoOnce() {
     ScriptedExpressions untilTheOther = new ScriptedExpressions().computing(
         "numero",
-        scope -> scope.steps().containsKey("u")
-            ? ScriptedExpressions.read("etapas.u.nada", scope)
-            : ScriptedExpressions.read(NUMBER_PATH, scope));
+        scope -> ScriptedExpressions.read(
+            scope.steps().containsKey("u") ? "etapas.u.nada" : NUMBER_PATH,
+            scope));
     RunDriver run = RunDriver.started(
         SignalGraphs
             .parallel(List.of(asking(), asking("u"), task("v"), task("w")),

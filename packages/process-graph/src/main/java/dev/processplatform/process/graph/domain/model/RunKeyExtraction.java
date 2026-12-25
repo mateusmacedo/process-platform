@@ -65,7 +65,7 @@ record RunKeyExtraction(Map<String, Object> values, List<String> failed) {
     return failed.isEmpty();
   }
 
-  /** A carga como a expressão a lê: sem nulo e com todo número decimal. */
+  /** A carga como a expressão a lê: sem nulo e com cada número decimal. */
   private static Map<String, Object> readable(Map<String, Object> payload) {
     Map<String, Object> read = new LinkedHashMap<>();
     payload.forEach((name, value) -> {
