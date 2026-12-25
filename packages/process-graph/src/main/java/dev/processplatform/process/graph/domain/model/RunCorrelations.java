@@ -1,11 +1,13 @@
 package dev.processplatform.process.graph.domain.model;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * As chaves de correlação na execução: a primeira mensagem enviada ou recebida
@@ -14,8 +16,8 @@ import java.util.Set;
  * do processo ({@link RunContextKeys}, ADR 0057).
  *
  * <p>
- * NOTE: todo valor entra no estado por {@link RunFlow#keepKey}, com o dono, e
- * todo critério de uma espera sai de {@link #criteriaOf}.
+ * NOTE: cada valor entra no estado por {@link RunFlow#keepKey}, com o dono, e
+ * cada critério de uma espera sai de {@link #criteriaOf}.
  */
 final class RunCorrelations {
 
@@ -211,16 +213,18 @@ final class RunCorrelations {
 
   private static boolean lostKeyOf(RunMessageWait before,
       RunMessageWait after) {
-    Set<String> computed = new LinkedHashSet<>();
-    for (RunKeyCriterion criterion : before.keys()) {
-      if (criterion.binding() == RunKeyCriterion.Binding.CONTEXT) {
-        computed.add(criterion.key().id());
-      }
-    }
-    return after.keys().stream().anyMatch(
-        criterion -> criterion
-            .binding() == RunKeyCriterion.Binding.WITHOUT_VALUE
-            && computed.contains(criterion.key().id()));
+    Set<String> computed = keysBoundBy(before,
+        RunKeyCriterion.Binding.CONTEXT);
+    Set<String> withoutValue = keysBoundBy(after,
+        RunKeyCriterion.Binding.WITHOUT_VALUE);
+    return !Collections.disjoint(computed, withoutValue);
+  }
+
+  private static Set<String> keysBoundBy(RunMessageWait wait,
+      RunKeyCriterion.Binding binding) {
+    return wait.keys().stream()
+        .filter(criterion -> criterion.binding() == binding)
+        .map(criterion -> criterion.key().id()).collect(Collectors.toSet());
   }
 
   /**
