@@ -2128,6 +2128,22 @@ Origem: [retorno-184-painel.md](./13-levantamento/retornos/retorno-184-painel.md
 - **O que se perde**: até o pacote seguinte, a `main` tem a API da Interface e da Operation sem a tela. A #185 continua aberta, e o pacote seguinte começa por ela.
 - **Correção do teste**: o commit `e824157e` da branch da friday entra por cópia, com a mesma mensagem.
 
+#### PR #247 aberto em rascunho, e o que mudou no caminho (25/12 17:28 a 17:40)
+
+- **Junção e envio**: a branch foi recomposta sobre a `main` (`98a03b9a`) em 84 commits, com a mesma árvore da junção testada. Formatação, tipos, lint, checagens de texto e as 84 mensagens passaram na máquina antes do envio.
+- **Instruções do e2e acima do limite**: com o texto das duas frentes, o `AGENTS.md` do `backoffice-e2e` passou de 40 mil caracteres. Opções: encurtar o texto; mover a parte da execução simulada para uma rule do projeto, que carrega só quando se lê aquela pasta. Escolhida: a rule `simulated-run`, como manda o `.agents/README.md` (mover, não copiar).
+- **Lista de requisitos de mensagens, sinais e erros**: fechada para a F5 e a F6 com a citação do código e do teste (25 ausentes, 59 parciais, 115 atendidos). O que ficou aberto diz em que fatia ou parte fecha, e o cabeçalho liga cada uma à issue e à milestone. Vai no primeiro envio de correção do PR, porque a esteira repete a cada envio.
+- **Worktree do pacote seguinte**: opções: abrir o agente da tela da #185 na mesma worktree do PR, o que impediria corrigir o PR enquanto ele escreve; ou uma worktree nova. Escolhida: `.claude/worktrees/GH-185`, na branch `feat/GH-185-service-interfaces-and-contracts`, que nasce da ponta do PR.
+- **Falha de orquestração minha**: abri o agente sem isolamento. A trava recusou a escrita dele na `GH-185`; antes de ver a recusa, ele já tinha gravado a divisão do arquivo por script, e depois entrou na pasta com o `EnterWorktree`, o que moveu a sessão inteira junto. Encerrei o agente, conferi e gravei o que ele fez (`934fe8ce`), voltei a sessão para a `GH-182` e abri outro com `isolation: "worktree"`, que troca só a pasta dele. O pedido passou a proibir a escrita por script diante de uma recusa.
+
+#### Correções da primeira esteira do PR #247 (25/12 17:36 a 17:50)
+
+- **Cancelamento de workflow encerrado sem registro (`run-worker`)**: o teste `keepsTheKeysOfTheCauseInTheRequestsThatChangeNothing` falhava sempre (150 em 150 na máquina), e não por acaso. O servidor do Temporal que o repositório usa (1.32.4, `service/history/api/requestcancelworkflow/api.go`) responde sucesso ao cancelamento de um workflow já encerrado, e o servidor de teste também; a linha "Workflow encerrado; o cancelamento não muda nada" dependia de um "não encontrado" que nunca vem. Opções: tirar a linha do teste, e o cancelamento sem efeito seguiria calado; ou ler o estado do workflow antes do pedido, com uma chamada a mais ao motor por cancelamento. Escolhida: ler o estado antes. O pedido de cancelamento continua sendo feito sempre, para um estado que o código não conheça não impedir um cancelamento.
+- **E2E, 5 de 520 testes**: a cópia do `node-types.json` não tinha o `operationRef`; a amostra das formas não tinha o "Receber mensagem"; o seletor do marcador era o do símbolo da biblioteca, e não o da forma da atividade no canvas; e a conferência de "bloco inteiro à vista" exigia 100%, quando o navegador mediu 0,99999964. Escolhida para a última: a folga de 1% que a spec da altura do diagrama já usava, agora numa constante só (`FULLY_VISIBLE`).
+- **Painel, 1 teste**: a spec das formas contava vinte tipos no fluxo, e com o "Receber mensagem" são vinte e um; o marcador dele entrou na mesma spec.
+- **O que não foi conferido na máquina**: os três testes que abrem página. Fora do CI, o painel do E2E vem do Floci, e subir o `next start` no host é proibido (rule `floci-only`). Opções: subir o ambiente local só para isso, com 4,5 GB de memória e outros agentes trabalhando; ou conferir pela leitura do componente e deixar a esteira provar. Escolhida: a segunda.
+- **Agente da tela da #185**: um agente isolado só escreve na worktree dele, e ela some quando o turno acaba sem mudança. O agente foi aberto de novo para trabalhar nela do começo ao fim; o resultado vem para a branch da #185 por quem orquestra.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
