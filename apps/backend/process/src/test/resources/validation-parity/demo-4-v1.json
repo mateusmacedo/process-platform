@@ -229,7 +229,7 @@
     {
       "key": "activity-missing:send",
       "nodeId": "send",
-      "message": "Enviar o relatório à diretoria: escolha a atividade que o bloco executa.",
+      "message": "Enviar o relatório à diretoria: escolha a mensagem que o bloco envia ou a atividade que ele executa.",
       "severity": "error"
     },
     {

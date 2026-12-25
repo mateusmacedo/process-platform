@@ -369,7 +369,7 @@
     {
       "key": "activity-missing:sm",
       "nodeId": "sm",
-      "message": "sm: escolha a atividade que o bloco executa.",
+      "message": "sm: escolha a mensagem que o bloco envia ou a atividade que ele executa.",
       "severity": "error"
     },
     {

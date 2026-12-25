@@ -90,7 +90,10 @@ public final class ActivityRules {
     if (written == null) {
       problems.add(ActivityProblem.ofNode(
           ActivityProblem.Code.ACTIVITY_MISSING, node,
-          "escolha a atividade que o bloco executa"));
+          node.kind() == NodeKind.SEND_MESSAGE
+              ? "escolha a mensagem que o bloco envia ou a atividade que ele "
+                  + "executa"
+              : "escolha a atividade que o bloco executa"));
       return Optional.empty();
     }
     Optional<ActivityType> activity = ActivityRef.parse(written)
