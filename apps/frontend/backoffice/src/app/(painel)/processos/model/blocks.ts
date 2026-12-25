@@ -175,6 +175,11 @@ export type BlockData = {
    * recebimento espera.
    */
   readonly messageRef?: string;
+  /**
+   * A operação de serviço que o bloco chama ou que troca a mensagem dele: a declarada numa interface do processo, a de
+   * uma atividade do catálogo ou a da plataforma. Sem ela, vale a que `operationInForce` diz.
+   */
+  readonly operationRef?: string;
   /** A chave com que as etapas seguintes leem os dados recebidos pela tarefa; sem ela, eles não saem da tarefa. */
   readonly outputKey?: string;
   /** A expressão de cada campo da entrada da atividade; a `key` é o nome do campo no esquema da entrada. */

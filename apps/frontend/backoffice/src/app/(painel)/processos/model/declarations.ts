@@ -4,6 +4,7 @@
  */
 
 import { type Collaboration, isEmptyCollaboration } from './collaboration';
+import type { InterfaceDeclaration } from './interfaces';
 
 export const TYPE_LANGUAGE = 'https://json-schema.org/draft/2020-12/schema';
 
@@ -140,6 +141,8 @@ export interface MessageEventDefinition extends BaseElement {
   readonly type: 'message';
   /** Pode faltar só no rascunho: a publicação exige a mensagem no envio e na espera. */
   readonly messageRef?: string;
+  /** A operação de serviço que troca a mensagem; sem ela, vale a da plataforma. */
+  readonly operationRef?: string;
 }
 
 export type EventDefinition =
@@ -172,6 +175,10 @@ export interface Declarations {
   readonly eventDefinitions: readonly EventDefinition[];
   /** Com quem o processo conversa; ausente no que não declara participante. */
   readonly collaboration?: Collaboration;
+  /** Os serviços que os blocos chamam ou que o processo atende, com as operações de cada um. */
+  readonly interfaces: readonly InterfaceDeclaration[];
+  /** As interfaces que o próprio processo oferece, pelo id. */
+  readonly supportedInterfaceRefs: readonly string[];
 }
 
 export const EMPTY_DECLARATIONS: Declarations = {
@@ -184,6 +191,8 @@ export const EMPTY_DECLARATIONS: Declarations = {
   correlationKeys: [],
   correlationSubscriptions: [],
   eventDefinitions: [],
+  interfaces: [],
+  supportedInterfaceRefs: [],
 };
 
 export function isEmptyDeclarations(declarations: Declarations): boolean {
@@ -197,6 +206,8 @@ export function isEmptyDeclarations(declarations: Declarations): boolean {
     declarations.correlationKeys.length === 0 &&
     declarations.correlationSubscriptions.length === 0 &&
     declarations.eventDefinitions.length === 0 &&
+    declarations.interfaces.length === 0 &&
+    declarations.supportedInterfaceRefs.length === 0 &&
     isEmptyCollaboration(declarations.collaboration)
   );
 }

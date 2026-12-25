@@ -91,6 +91,7 @@ export function sanitizeBlockData({
     activityType: take(readText(raw.activityType)),
     connectionId: take(readText(raw.connectionId)),
     messageRef: take(readText(raw.messageRef)),
+    operationRef: take(readText(raw.operationRef)),
     outputKey: take(readText(raw.outputKey)),
     inputMappings: take(readMappings(raw.inputMappings)),
     eventName: take(readText(raw.eventName)),

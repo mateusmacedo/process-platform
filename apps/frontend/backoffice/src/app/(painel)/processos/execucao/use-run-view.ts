@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { PanelApi } from '@/shared/api/panel-api';
 import { usePanelApi } from '@/shared/api/panel-api-context';
+import type { OperationInUse } from '@/shared/api/process-contract';
 import { processErrorMessage } from '@/shared/api/process-errors';
 import type { RealtimeStatus } from '@/shared/api/realtime-channel';
 import type { RunData, TimelineEntry } from '@/shared/api/run-contract';
@@ -15,6 +16,8 @@ export interface RunView {
   readonly run: RunData;
   /** O desenho da versão em que a execução roda, no texto em que o editor o publica. */
   readonly documentText: string;
+  /** As operações de serviço que valem nos blocos dessa versão. */
+  readonly operations: readonly OperationInUse[];
   /** Do fato mais recente ao mais antigo. */
   readonly timeline: readonly TimelineEntry[];
   /** O cursor da página seguinte, mais antiga; `null` quando a linha do tempo já veio inteira. */
@@ -92,6 +95,7 @@ async function readView(params: ReadParams): Promise<RunViewReading> {
     view: {
       run,
       documentText,
+      operations: version.value.operations,
       timeline: timeline.value.items,
       timelineCursor: timeline.value.nextCursor,
       timelinePages: timeline.value.pages,

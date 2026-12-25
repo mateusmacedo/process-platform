@@ -37,6 +37,11 @@ export function activityId(activity: ActivityVersion): string {
   return `${activity.name}.v${activity.version}`;
 }
 
+/** A atividade como as listas de escolha a mostram. */
+export function activityLabel(activity: ActivityType): string {
+  return `${activity.title} (versão ${activity.version})`;
+}
+
 export interface FindActivityParams {
   readonly activities: readonly ActivityType[];
   /** O `activityType` gravado no bloco. */
@@ -53,12 +58,19 @@ export function findActivity(
 export interface AcceptsActivityParams {
   readonly kind: BlockKind;
   readonly activity: ActivityType;
+  /** O bloco chama a operação de uma interface do processo. */
+  readonly callsOperation?: boolean;
 }
 
-/** O envio de mensagem só aceita atividade de mensagem; a tarefa automatizada aceita qualquer uma. */
+/**
+ * A tarefa automatizada aceita qualquer atividade. O envio de mensagem só aceita a de mensagem, a não ser que chame uma
+ * operação declarada: aí é a operação que diz a mensagem, e serve qualquer atividade que chame o serviço.
+ */
 export function acceptsActivity(params: AcceptsActivityParams): boolean {
-  const { kind, activity } = params;
-  return kind !== 'send-message' || activity.category === 'message';
+  const { kind, activity, callsOperation = false } = params;
+  return (
+    kind !== 'send-message' || callsOperation || activity.category === 'message'
+  );
 }
 
 function newestByName(
@@ -74,9 +86,9 @@ function newestByName(
   return newest;
 }
 
-export interface OfferedActivitiesParams {
+export interface OfferedActivitiesParams
+  extends Omit<AcceptsActivityParams, 'activity'> {
   readonly activities: readonly ActivityType[];
-  readonly kind: BlockKind;
   /** O `activityType` que o bloco já usa, que continua na lista mesmo quando não é a versão mais nova. */
   readonly current: string | undefined;
 }
@@ -88,13 +100,13 @@ export interface OfferedActivitiesParams {
 export function offeredActivities(
   params: OfferedActivitiesParams,
 ): readonly ActivityType[] {
-  const { activities, kind, current } = params;
+  const { activities, current, ...accepts } = params;
   const newest = newestByName(activities);
   const offered: ActivityType[] = [];
   for (const activity of activities) {
     const isNewest = newest.get(activity.name) === activity;
     const isCurrent = activityId(activity) === current;
-    if ((isNewest || isCurrent) && acceptsActivity({ kind, activity })) {
+    if ((isNewest || isCurrent) && acceptsActivity({ ...accepts, activity })) {
       offered.push(activity);
     }
   }

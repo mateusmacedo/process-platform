@@ -6,17 +6,17 @@ import type { ActivityType } from '@/shared/api/activity-type-contract';
 import {
   type ActivityChoices,
   activityId,
+  activityLabel,
   type ChoiceReading,
-  findActivity,
-  keepsConnection,
   offeredActivities,
 } from '../activity-choices';
 import { useActivityChoicesContext } from '../activity-choices-context';
 import { type ActivityProblems, activityProblems } from '../activity-problems';
-import { activityChange } from '../model/activity-inputs';
+import { activitySwitch } from '../activity-switch';
 import { kindOf } from '../model/block-specs';
 import { FIELD_LABEL } from '../model/conversion';
 import type { ProcessIssue } from '../model/issues';
+import { hasOperationOf } from '../model/operation-in-force';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
 import { ConnectionSelect, NOT_CHOSEN } from './activity-connection-select';
 import { ActivityInputsEditor } from './activity-inputs-editor';
@@ -62,10 +62,6 @@ function ReadingNotice<T>({
   return <>{children(reading.value)}</>;
 }
 
-function activityLabel(activity: ActivityType): string {
-  return `${activity.title} (versão ${activity.version})`;
-}
-
 interface ActivitySelectProps {
   readonly node: ProcessNode;
   readonly activities: readonly ActivityType[];
@@ -74,7 +70,10 @@ interface ActivitySelectProps {
   readonly commands: ActivityCommands;
 }
 
-/** A atividade do catálogo que o bloco executa; o envio de mensagem só vê as de mensagem. */
+/**
+ * A atividade do catálogo que o bloco executa; o envio de mensagem só vê as de mensagem, a não ser que chame a operação de
+ * um serviço.
+ */
 function ActivitySelect({
   node,
   activities,
@@ -88,6 +87,7 @@ function ActivitySelect({
   const offered = offeredActivities({
     activities,
     kind: kindOf(node),
+    callsOperation: hasOperationOf({ node, origin: 'declared' }),
     current,
   });
   const unlisted =
@@ -97,26 +97,10 @@ function ActivitySelect({
   const problem = problems.activityProblem;
 
   function choose(value: string) {
-    const next = findActivity({ activities, id: value });
-    if (next === undefined) {
-      return;
+    const patch = activitySwitch({ data: node.data, id: value, choices });
+    if (patch !== undefined) {
+      commands.updateBlock({ nodeId: node.id, patch });
     }
-    const inputKeys = new Set(next.input.map((property) => property.name));
-    const keepConnection = keepsConnection({
-      choices,
-      connectionId: node.data.connectionId,
-      previous: problems.activity,
-      next,
-    });
-    commands.updateBlock({
-      nodeId: node.id,
-      patch: activityChange({
-        data: node.data,
-        activityType: value,
-        keepConnection,
-        inputKeys,
-      }),
-    });
   }
 
   return (

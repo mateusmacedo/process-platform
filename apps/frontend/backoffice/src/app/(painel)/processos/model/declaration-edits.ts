@@ -26,6 +26,7 @@ import {
   EVENT_TYPE_SPECS,
   structureRefOf,
 } from './event-types';
+import { interfaceIds, operationsUsing } from './interfaces';
 
 interface NumberedParams {
   readonly base: string;
@@ -42,14 +43,14 @@ export function numberedName({ base, taken }: NumberedParams): string {
   }
 }
 
-interface NamedNode {
+export interface NamedNode {
   readonly node: GraphNode;
   /** O nome do bloco, precedido pelos nomes dos subprocessos até ele. */
   readonly name: string;
 }
 
 /** Todos os nós, inclusive os de dentro dos subprocessos. */
-function namedNodes(graph: Graph, prefix = ''): NamedNode[] {
+export function namedNodes(graph: Graph, prefix = ''): NamedNode[] {
   const nodes: NamedNode[] = [];
   for (const node of graph.nodes) {
     const name = `${prefix}${blockName(node)}`;
@@ -91,6 +92,9 @@ export function declarationIds({ graph, declarations }: UsageParams) {
   for (const id of collaborationIds(declarations.collaboration)) {
     ids.add(id);
   }
+  for (const id of interfaceIds(declarations)) {
+    ids.add(id);
+  }
   return ids;
 }
 
@@ -130,6 +134,7 @@ export function declarationUsage(params: DeclarationUsageParams): string[] {
   if (type === 'message') {
     usage.push(...messageUsage({ declarations, id }));
   }
+  usage.push(...operationsUsing({ declarations, type, id }));
   return usage;
 }
 

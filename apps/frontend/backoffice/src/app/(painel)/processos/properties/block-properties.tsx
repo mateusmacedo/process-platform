@@ -1,8 +1,6 @@
 import { CFormInput, CFormTextarea } from '@coreui/react';
 import { useId } from 'react';
 
-import { isDataKey } from '@/shared/process/data-keys';
-
 import { activityResultOf } from '../activity-choices';
 import { useActivityChoicesContext } from '../activity-choices-context';
 import { useDeclarations } from '../declarations-context';
@@ -19,7 +17,7 @@ import { declaredInputs } from '../model/declared-inputs';
 import type { Lane } from '../model/document';
 import type { ProcessIssue } from '../model/issues';
 import { nodeNotation } from '../model/node-notation';
-import type { DataPick } from '../model/pinned-keys';
+import { type DataPick, keysToPin } from '../model/pinned-keys';
 import type { ProcessGraph, ProcessNode } from '../process-graph';
 import { AvailableData } from './available-data';
 import { BlockActions } from './block-actions';
@@ -76,27 +74,13 @@ export function BlockProperties({
   const inputs = owner === undefined ? [] : [...declaredInputs(owner)];
 
   function pinKeys(pick: DataPick) {
-    const picked = graph.nodes.find(
-      (candidate) => candidate.id === pick.nodeId,
-    );
-    if (picked === undefined) {
-      return;
+    const { nodeId, fieldId } = pick;
+    const { stepKey, fieldKey } = keysToPin({ graph, pick });
+    if (stepKey !== undefined) {
+      commands.updateBlock({ nodeId, patch: { key: stepKey } });
     }
-    if (hasDataKey(kindOf(picked)) && !isDataKey(picked.data.key?.trim())) {
-      commands.updateBlock({
-        nodeId: picked.id,
-        patch: { key: pick.stepKey },
-      });
-    }
-    const field = picked.data.fields?.find(
-      (candidate) => candidate.id === pick.fieldId,
-    );
-    if (field !== undefined && !isDataKey(field.key?.trim())) {
-      commands.updateStepField({
-        nodeId: picked.id,
-        fieldId: field.id,
-        patch: { key: pick.dataKey },
-      });
+    if (fieldKey !== undefined && fieldId !== undefined) {
+      commands.updateStepField({ nodeId, fieldId, patch: { key: fieldKey } });
     }
   }
 

@@ -79,7 +79,8 @@ interface ChangeParams extends DefinedParams {
   readonly change: (carrier: EventCarrier) => EventCarrier;
 }
 
-function changedPatch({
+/** O pedaço a gravar depois de mudar as definições, com a carga e a captura já acertadas. */
+export function changedPatch({
   data,
   declarations,
   change,

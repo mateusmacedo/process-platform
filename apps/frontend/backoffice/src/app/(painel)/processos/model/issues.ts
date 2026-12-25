@@ -14,12 +14,20 @@ export interface ProcessIssue {
   readonly itemId?: string;
 }
 
+/** NOTE: a lista das interfaces que o processo oferece não tem id, e o problema dela chega sem dono. */
+const OFFERED_INTERFACES_ISSUE = 'repeated-supported-interface';
+
+/** O problema é da lista das interfaces que o processo oferece, e não de uma delas. */
+export function isOfferedInterfacesIssue({ key }: ProcessIssue): boolean {
+  return key === OFFERED_INTERFACES_ISSUE;
+}
+
 /** O problema é de uma definição do processo, e não de um bloco ou conexão. */
 export function isDeclarationIssue(issue: ProcessIssue): boolean {
   return (
     issue.nodeId === undefined &&
     issue.edgeId === undefined &&
-    issue.itemId !== undefined
+    (issue.itemId !== undefined || isOfferedInterfacesIssue(issue))
   );
 }
 

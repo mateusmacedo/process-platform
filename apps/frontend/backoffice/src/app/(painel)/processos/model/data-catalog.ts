@@ -19,6 +19,7 @@ import {
   propertiesOf,
 } from './declarations';
 import { messageStructure, structureOf } from './event-types';
+import { sentByPlatform } from './message-tasks';
 import { nextBlocks, previousBlocks, walk } from './validation-graph';
 
 /** Tipo de um dado oferecido: o do campo ou, no que o motor e as expressões produzem, texto ou o que a expressão der. */
@@ -177,8 +178,8 @@ function offeredData({
   if (FIELDS_BY_KIND[kind].includes('fields')) {
     data.push(...fieldData(node));
   }
-  const { activityType, messageRef } = node.data;
-  const runsActivity = usesActivity(kind) && messageRef === undefined;
+  const { activityType } = node.data;
+  const runsActivity = usesActivity(kind) && !sentByPlatform(node);
   if (runsActivity && activityType !== undefined) {
     data.push(...activityResult(activityType));
   }

@@ -3,6 +3,7 @@ import { type ApiFailure, failed, succeeded } from './api-result';
 import type { ProcessApi } from './process-api';
 import type {
   NodeType,
+  OperationInUse,
   ProcessDocumentPayload,
   ProcessDraft,
   ProcessSummary,
@@ -23,6 +24,8 @@ export const FAKE_DOCUMENT: ProcessDocumentPayload = { version: 2, graph: {} };
 export interface FakeVersionSeed {
   readonly document?: ProcessDocumentPayload;
   readonly active?: boolean;
+  /** As operações que valem nos blocos dela; por padrão, nenhuma. */
+  readonly operations?: readonly OperationInUse[];
 }
 
 export interface FakeProcessSeed {
@@ -38,6 +41,7 @@ export interface FakeProcessSeed {
 interface StoredVersion {
   summary: VersionSummary;
   readonly document: ProcessDocumentPayload;
+  readonly operations: readonly OperationInUse[];
 }
 
 interface StoredProcess {
@@ -170,6 +174,7 @@ function seeded(seed: FakeProcessSeed, index: number): StoredProcess {
       active: version.active ?? true,
     },
     document: version.document ?? document,
+    operations: version.operations ?? [],
   }));
   const draftNumber = Math.max(1, versions.length);
   return {
@@ -441,7 +446,11 @@ export function fakeProcessApi(
       if (refused || found === undefined) {
         return refused ?? refusal(404, 'not_found');
       }
-      return succeeded({ version: found.summary, document: found.document });
+      return succeeded({
+        version: found.summary,
+        document: found.document,
+        operations: found.operations,
+      });
     },
     publishVersion: async ({ processId, revisionId }) => {
       const stored = find(processId);
@@ -471,7 +480,11 @@ export function fakeProcessApi(
         at: FAKE_PROCESS_TIME,
         active: true,
       };
-      stored.versions.push({ summary, document: stored.draft.document });
+      stored.versions.push({
+        summary,
+        document: stored.draft.document,
+        operations: [],
+      });
       return succeeded({ kind: 'published', version: summary });
     },
     deactivateVersion: async ({ processId, version }) => {

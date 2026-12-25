@@ -28,11 +28,24 @@ export function readDefinition(
   if (base === null) {
     return null;
   }
+  const record = value;
   const member = `${value.type}Ref` as const;
+  const operation =
+    value.type === 'message'
+      ? {
+          operationRef: optional({
+            record,
+            member: 'operationRef',
+            isValid: isText,
+            tally,
+          }),
+        }
+      : {};
   return compact({
     ...base,
     type: value.type,
-    [member]: optional({ record: value, member, isValid: isText, tally }),
+    [member]: optional({ record, member, isValid: isText, tally }),
+    ...operation,
   }) as EventDefinition;
 }
 

@@ -28,6 +28,9 @@ export interface DefinitionsTabProps {
 /** O tamanho que o nome de uma propriedade e de uma chave de correlação aceita na tela. */
 export const CORRELATION_NAME_LIMIT = 120;
 
+/** O tamanho que o nome de uma interface de serviço e de uma operação aceita na tela. */
+export const SERVICE_NAME_LIMIT = 120;
+
 /** O motivo da recusa de remover o que ainda está em uso, com os três primeiros lugares. */
 export function inUseMessage(usage: readonly string[]): string {
   const shown = usage.slice(0, 3).join(', ');

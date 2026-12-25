@@ -1,5 +1,6 @@
 import { CButton } from '@coreui/react';
 
+import type { OperationInUse } from '@/shared/api/process-contract';
 import type { MessageWait } from '@/shared/process/message-wait';
 import { useSignalRegistration } from '@/shared/process/signal-registration';
 import { DeclarationsProvider } from '../declarations-context';
@@ -11,9 +12,12 @@ import { useMessageRegistration } from './message-registration';
 import { RunCanvas } from './run-canvas';
 import { RunLegend } from './run-legend';
 import { RunStepPanel } from './run-step-panel';
+import { stepOperations } from './step-operations';
 import { type RunLevelsInput, useRunLevels } from './use-run-levels';
 
 export interface RunLevelsProps extends RunLevelsInput {
+  /** As operações de serviço que valem nos blocos da versão. */
+  readonly operations: readonly OperationInUse[];
   /** Oferece a impressão, ao lado dos outros controles do diagrama. */
   readonly printable: boolean;
 }
@@ -29,6 +33,7 @@ export function RunLevels({
   takenExits,
   progress,
   details,
+  operations,
   printable,
 }: Readonly<RunLevelsProps>) {
   const onRegisterSignal = useSignalRegistration();
@@ -55,8 +60,16 @@ export function RunLevels({
     openLevel,
   } = useRunLevels({ document, states, takenExits, progress, details });
 
+  const { declarations = EMPTY_DECLARATIONS } = document;
+  const selected = level.nodes.find((node) => node.id === selectedId);
+  const inForce = stepOperations({
+    operations,
+    declarations,
+    path,
+    step: selected && { nodeId: selected.id, data: selected.data },
+  });
+
   function openMessage(wait: MessageWait) {
-    const { declarations = EMPTY_DECLARATIONS } = document;
     const key = wait.messageName;
     const properties = payloadProperties({
       declarations,
@@ -129,6 +142,7 @@ export function RunLevels({
         <RunStepPanel
           block={block}
           details={selectedRef ? details.get(selectedRef) : undefined}
+          operations={inForce}
           touched={touched}
           onSelectBlock={selectBlock}
           onOpenStep={openStep}

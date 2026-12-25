@@ -7,10 +7,13 @@ import {
 } from './activity-choices';
 import { inputExpression } from './model/activity-inputs';
 import type { BlockData, BlockKind } from './model/blocks';
+import { hasOperationOf } from './model/operation-in-force';
 
 export const MISSING_ACTIVITY = 'Escolha a atividade que o bloco executa.';
 export const MISSING_SEND =
   'Escolha a mensagem que o bloco envia ou a atividade que ele executa.';
+export const MISSING_OPERATION_ACTIVITY =
+  'Escolha a atividade que chama a operação do serviço.';
 export const UNKNOWN_ACTIVITY =
   'Esta atividade não está no catálogo. Escolha outra.';
 export const MESSAGE_ONLY =
@@ -41,8 +44,19 @@ export interface ActivityProblems {
   readonly missingInputs: ReadonlySet<string>;
 }
 
-interface ActivityReadingParams {
+interface MissingActivityParams {
   readonly kind: BlockKind;
+  readonly callsOperation: boolean;
+}
+
+function missingActivity(params: MissingActivityParams): string {
+  if (params.callsOperation) {
+    return MISSING_OPERATION_ACTIVITY;
+  }
+  return params.kind === 'send-message' ? MISSING_SEND : MISSING_ACTIVITY;
+}
+
+interface ActivityReadingParams extends MissingActivityParams {
   readonly id: string | undefined;
   readonly choices: ActivityChoices;
 }
@@ -53,10 +67,9 @@ interface ActivityReading {
 }
 
 function readActivity(params: ActivityReadingParams): ActivityReading {
-  const { kind, id, choices } = params;
+  const { kind, callsOperation, id, choices } = params;
   if (id === undefined || id.trim() === '') {
-    const problem = kind === 'send-message' ? MISSING_SEND : MISSING_ACTIVITY;
-    return { activity: undefined, problem };
+    return { activity: undefined, problem: missingActivity(params) };
   }
   if (choices.activities.kind !== 'ready') {
     return { activity: undefined, problem: null };
@@ -65,8 +78,8 @@ function readActivity(params: ActivityReadingParams): ActivityReading {
   if (activity === undefined) {
     return { activity: undefined, problem: UNKNOWN_ACTIVITY };
   }
-  const problem = acceptsActivity({ kind, activity }) ? null : MESSAGE_ONLY;
-  return { activity, problem };
+  const accepted = acceptsActivity({ kind, activity, callsOperation });
+  return { activity, problem: accepted ? null : MESSAGE_ONLY };
 }
 
 interface ConnectionProblemParams {
@@ -115,7 +128,16 @@ export function activityProblems(
   params: ActivityProblemsParams,
 ): ActivityProblems {
   const { kind, data, choices } = params;
-  const reading = readActivity({ kind, id: data.activityType, choices });
+  const callsOperation = hasOperationOf({
+    node: { type: kind, data },
+    origin: 'declared',
+  });
+  const reading = readActivity({
+    kind,
+    callsOperation,
+    id: data.activityType,
+    choices,
+  });
   const { activity } = reading;
   if (activity === undefined) {
     return {

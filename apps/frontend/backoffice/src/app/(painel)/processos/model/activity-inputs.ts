@@ -6,6 +6,7 @@ import type {
   GraphNode,
 } from './blocks';
 import { updateBlockData } from './editing';
+import { chosenOperation, operationOrigin } from './operation-refs';
 
 export interface InputExpressionParams {
   readonly data: BlockData;
@@ -98,8 +99,8 @@ export interface ActivityChangeParams {
 }
 
 /**
- * O que muda no bloco ao trocar de atividade: a conexão fica só se servir à nova, e as expressões ficam só nos campos
- * que a nova também tem.
+ * O que muda no bloco ao trocar de atividade: a conexão fica só se servir à nova, as expressões ficam só nos campos que
+ * a nova também tem, e a operação escolhida no catálogo passa a ser a da nova.
  */
 export function activityChange(
   params: ActivityChangeParams,
@@ -108,7 +109,11 @@ export function activityChange(
   const kept = (data.inputMappings ?? []).filter((mapping) =>
     inputKeys.has(mapping.key),
   );
+  const chosen = chosenOperation(data);
+  const followsActivity =
+    chosen !== undefined && operationOrigin(chosen) === 'catalog';
   return {
+    ...(followsActivity ? { operationRef: activityType } : {}),
     activityType,
     connectionId: keepConnection ? data.connectionId : undefined,
     inputMappings: kept.length > 0 ? kept : undefined,

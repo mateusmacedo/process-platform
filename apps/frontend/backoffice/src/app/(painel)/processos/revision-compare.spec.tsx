@@ -138,6 +138,44 @@ describe('RevisionCompare', () => {
     expect(within(definitions).getByText('· Erro')).toBeTruthy();
   });
 
+  it('mostra a interface que mudou e a lista das que o processo oferece', async () => {
+    const api = setup();
+    api.respondComparison(({ from, to }) => ({
+      from,
+      to,
+      nodes: { added: [], removed: [], changed: [] },
+      edges: { added: [], removed: [], changed: [] },
+      declarations: {
+        added: [
+          {
+            declarationId: 'i-estoque',
+            name: 'Estoque',
+            kindLabel: 'Interface',
+          },
+        ],
+        removed: [],
+        changed: [
+          {
+            declarationId: 'supportedInterfaceRefs',
+            name: 'Interfaces oferecidas',
+            kindLabel: 'Processo',
+          },
+        ],
+      },
+    }));
+    renderCompare(api);
+    openCompare();
+
+    fireEvent.click(compareButton());
+
+    const definitions = await screen.findByRole('region', {
+      name: 'Definições (2)',
+    });
+    const [added, changed] = within(definitions).getAllByRole('listitem');
+    expect(added?.textContent).toContain('Estoque · Interface');
+    expect(changed?.textContent).toContain('Interfaces oferecidas · Processo');
+  });
+
   it('mostra a conexão que mudou com os nomes das pontas', async () => {
     const api = setup();
     api.respondComparison(({ from, to }) => ({

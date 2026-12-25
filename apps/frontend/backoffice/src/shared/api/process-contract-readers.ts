@@ -20,6 +20,7 @@ import {
   type NodeField,
   type NodePort,
   type NodeType,
+  type OperationInUse,
   type ProcessDraft,
   type ProcessSummary,
   type ProcessVersionRead,
@@ -341,12 +342,43 @@ export function toVersions(value: unknown): readonly VersionSummary[] | null {
   return isRecord(value) ? listOf(value.items, toVersionSummary) : null;
 }
 
+function toOperationInUse(value: unknown): OperationInUse | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const { nodeId, interfaceRef, operationRef } = value;
+  const path = listOf(value.path, (id) => (isFilledText(id) ? id : null));
+  if (
+    path === null ||
+    !isFilledText(nodeId) ||
+    !isFilledText(interfaceRef) ||
+    !isFilledText(operationRef)
+  ) {
+    return null;
+  }
+  return {
+    path,
+    nodeId,
+    definitionId: textOrNull(value.definitionId),
+    interfaceRef,
+    operationRef,
+    chosen: value.chosen === true,
+  };
+}
+
+/** NOTE: as operações só informam; sem elas, ou fora do formato, a versão continua legível. */
 export function toVersionRead(value: unknown): ProcessVersionRead | null {
   if (!isRecord(value) || !isRecord(value.document)) {
     return null;
   }
   const version = toVersionSummary(value);
-  return version === null ? null : { version, document: value.document };
+  return version === null
+    ? null
+    : {
+        version,
+        document: value.document,
+        operations: listOf(value.operations, toOperationInUse) ?? [],
+      };
 }
 
 export function toProcessPage(value: unknown): Page<ProcessSummary> | null {

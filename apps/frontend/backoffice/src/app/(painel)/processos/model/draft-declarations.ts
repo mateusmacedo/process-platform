@@ -9,6 +9,7 @@ import {
 import { readError } from './draft-errors';
 import { readEscalation } from './draft-escalations';
 import { readDefinition } from './draft-event-definitions';
+import { readInterface, readRef } from './draft-interfaces';
 import { readItem } from './draft-items';
 import { readList, type Tally } from './draft-members';
 import { readMessage } from './draft-messages';
@@ -58,6 +59,16 @@ export function readDeclarations(
     eventDefinitions: readList({
       value: value.eventDefinitions,
       read: readDefinition,
+      tally,
+    }),
+    interfaces: readList({
+      value: value.interfaces,
+      read: readInterface,
+      tally,
+    }),
+    supportedInterfaceRefs: readList({
+      value: value.supportedInterfaceRefs,
+      read: readRef,
       tally,
     }),
   };

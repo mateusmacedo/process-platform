@@ -3,30 +3,42 @@ import { kindOf } from './block-specs';
 import type { BlockData, GraphNode } from './blocks';
 import { type Declarations, propertiesOf } from './declarations';
 import { messageStructure } from './event-types';
+import { hasOperationOf } from './operation-in-force';
+import { operationAfterMessage } from './operation-refs';
 
-/** O bloco de envio leva uma mensagem declarada, e a plataforma a publica no lugar da atividade. */
-export function sendsMessage(node: Pick<GraphNode, 'type' | 'data'>): boolean {
+type MessageNode = Pick<GraphNode, 'type' | 'data'>;
+
+/** O bloco de envio leva uma mensagem declarada. */
+export function sendsMessage(node: MessageNode): boolean {
   return kindOf(node) === 'send-message' && node.data.messageRef !== undefined;
 }
 
-export interface MessageChangeParams {
+/**
+ * A própria plataforma publica a mensagem do envio. Com a operação de um serviço, quem a leva é a atividade do bloco, e
+ * a atividade, a conexão e a entrada dela voltam a valer.
+ */
+export function sentByPlatform(node: MessageNode): boolean {
+  return (
+    sendsMessage(node) &&
+    !hasOperationOf({ node, origin: 'declared' }) &&
+    !hasOperationOf({ node, origin: 'catalog' })
+  );
+}
+
+export interface PublishedDataParams {
   readonly data: BlockData;
-  /** Sem mensagem, o envio volta a executar uma atividade, e o recebimento fica sem a escolha. */
-  readonly messageRef: string | undefined;
+  readonly messageRef: string;
   readonly declarations: Declarations;
 }
 
 /**
- * O que muda na tarefa ao trocar de mensagem: a atividade e a conexão saem, e as expressões ficam só nos campos que a
- * mensagem nova também tem.
+ * O que muda no envio quando a plataforma passa a publicar a mensagem: a atividade e a conexão saem, e as expressões
+ * ficam só nos campos que a mensagem também tem.
  */
-export function messageChange(params: MessageChangeParams): Partial<BlockData> {
+export function publishedData(
+  params: PublishedDataParams,
+): Pick<BlockData, 'activityType' | 'connectionId' | 'inputMappings'> {
   const { data, messageRef, declarations } = params;
-  if (messageRef === undefined) {
-    const activityInputs =
-      data.activityType === undefined ? undefined : data.inputMappings;
-    return { messageRef, inputMappings: activityInputs };
-  }
   const item = messageStructure({ messageRef, declarations });
   const names = new Set(
     (item === undefined ? [] : propertiesOf(item)).map(
@@ -37,10 +49,40 @@ export function messageChange(params: MessageChangeParams): Partial<BlockData> {
     names.has(mapping.key),
   );
   return {
-    messageRef,
     activityType: undefined,
     connectionId: undefined,
     inputMappings: kept.length === 0 ? undefined : kept,
+  };
+}
+
+export interface MessageChangeParams {
+  readonly node: MessageNode;
+  /** Sem mensagem, o envio volta a executar uma atividade, e o recebimento fica sem a escolha. */
+  readonly messageRef: string | undefined;
+  readonly declarations: Declarations;
+}
+
+/**
+ * O que muda na tarefa ao trocar de mensagem. Com uma operação declarada, só a mensagem: a atividade que chama o serviço
+ * continua valendo. Sem ela, a plataforma publica a mensagem nova, e a operação do catálogo sai com a atividade.
+ */
+export function messageChange(params: MessageChangeParams): Partial<BlockData> {
+  const { node, messageRef, declarations } = params;
+  const { data } = node;
+  if (hasOperationOf({ node, origin: 'declared' })) {
+    return { messageRef };
+  }
+  const operationRef = operationAfterMessage({ ...data, messageRef });
+  if (messageRef === undefined) {
+    const activityInputs =
+      data.activityType === undefined ? undefined : data.inputMappings;
+    return { messageRef, operationRef, inputMappings: activityInputs };
+  }
+  const leavesCatalog = hasOperationOf({ node, origin: 'catalog' });
+  return {
+    messageRef,
+    operationRef: leavesCatalog ? undefined : operationRef,
+    ...publishedData({ data, messageRef, declarations }),
   };
 }
 

@@ -91,7 +91,7 @@ export function createDeclarationCommands({
             const { data } = node;
             const patch =
               definitionId === undefined
-                ? messageChange({ data, messageRef: id, declarations })
+                ? messageChange({ node, messageRef: id, declarations })
                 : chooseDeclaration({
                     data,
                     declarations,
