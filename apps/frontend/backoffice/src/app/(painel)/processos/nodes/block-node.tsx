@@ -21,6 +21,7 @@ import {
 } from '../model/ports';
 import type { ProcessNode } from '../process-graph';
 import { BlockBody } from './block-body';
+import { BorderZones } from './border-zones';
 import { blockClassName, IssueMarker } from './issue-marker';
 import { nodeDetail } from './node-details';
 
@@ -59,7 +60,10 @@ export interface BlockPortsProps {
 
 /**
  * Pontos de entrada e saída do bloco conforme o tipo; o React Flow é avisado quando as saídas mudam. O tipo de saída
- * única que ganha a saída "Prazo expirado" passa a mostrar as saídas com nome.
+ * única que ganha a saída "Prazo expirado" passa a mostrar as saídas com nome. Durante o arraste de uma conexão, a borda
+ * inteira aceita a ponta.
+ *
+ * NOTE: as faixas da borda vêm depois dos pontos porque repetem o id deles, e o React Flow usa o primeiro que acha.
  */
 export function BlockPorts({ id, node }: Readonly<BlockPortsProps>) {
   const spec = specOf(kindOf(node));
@@ -96,6 +100,7 @@ export function BlockPorts({ id, node }: Readonly<BlockPortsProps>) {
       {!isSingle && ports.length > 0 ? (
         <NamedOutputs node={node} ports={ports} />
       ) : null}
+      <BorderZones id={id} node={node} />
     </>
   );
 }

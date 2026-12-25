@@ -1,7 +1,15 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 
 import { memoryDraftStore } from '../memory-draft-store-test-kit';
-import type { Graph } from '../model/blocks';
+import type { Graph, GraphNode, LinkData } from '../model/blocks';
+import type { LabeledEdge } from '../model/editing';
 import { block, link } from '../model/test-graph';
 import { ProcessEditor } from '../process-editor';
 import { mockReactFlow } from '../react-flow-test-setup';
@@ -197,5 +205,72 @@ describe('ProcessEdgeView: conexão com problema', () => {
         name: 'Inserir bloco na conexão de Valor alto? para Cotar',
       }),
     ).toBeTruthy();
+  });
+});
+
+describe('ProcessEdgeView: pontas presas na borda', () => {
+  const FLOW = 'Conexão de Início para Fim';
+
+  /** Início em (0, 0) e Fim em (400, 100). NOTE: no jsdom todo bloco mede 1 por 1. */
+  function flow(data?: LinkData): Graph<GraphNode, LabeledEdge> {
+    const edge = link({ source: 'start', target: 'end' });
+    return {
+      nodes: [
+        block({ id: 'start', type: 'start', data: { label: 'Início' } }),
+        {
+          ...block({ id: 'end', type: 'end', data: { label: 'Fim' } }),
+          position: { x: 400, y: 100 },
+        },
+      ],
+      edges: [data === undefined ? edge : { ...edge, data }],
+    };
+  }
+
+  async function drawFlow(data?: LinkData) {
+    render(<ProcessEditor initial={flow(data)} store={memoryDraftStore()} />);
+    const edge = await findEdge(FLOW);
+    const line = edge.querySelector('.react-flow__edge-path');
+    return { edge, path: line?.getAttribute('d') ?? '' };
+  }
+
+  function gripPlace(edge: HTMLElement, end: 'source' | 'target') {
+    const grip = edge.querySelector(`.react-flow__edgeupdater-${end}`);
+    return [grip?.getAttribute('cx'), grip?.getAttribute('cy')];
+  }
+
+  it('desenha a linha de um lado ao outro, no lugar em que cada ponta foi presa', async () => {
+    const { path } = await drawFlow({
+      anchors: {
+        source: { side: 'right', at: 0.5 },
+        target: { side: 'left', at: 0.5 },
+      },
+    });
+
+    expect(path).toMatch(/^M1 0\.5/);
+    expect(path).toMatch(/L400 100\.5$/);
+  });
+
+  it('prende uma ponta só e deixa a outra no ponto de ligação', async () => {
+    const plain = await drawFlow();
+    cleanup();
+    const anchored = await drawFlow({
+      anchors: { source: { side: 'left', at: 0.5 } },
+    });
+
+    expect(anchored.path).toMatch(/^M0 0\.5/);
+    expect(plain.path).not.toMatch(/^M0 0\.5/);
+    expect(anchored.path.split('L').at(-1)).toBe(plain.path.split('L').at(-1));
+  });
+
+  it('põe a alça de cada ponta onde a linha toca o bloco', async () => {
+    const { edge } = await drawFlow({
+      anchors: {
+        source: { side: 'right', at: 0.5 },
+        target: { side: 'left', at: 0.5 },
+      },
+    });
+
+    expect(gripPlace(edge, 'source')).toEqual(['11', '0.5']);
+    expect(gripPlace(edge, 'target')).toEqual(['390', '100.5']);
   });
 });

@@ -1,6 +1,6 @@
-import type { Graph, GraphNode } from './blocks';
+import type { Graph, GraphNode, LinkData } from './blocks';
 import { copySelection, duplicateSelection, pasteClip } from './clipboard';
-import { DUPLICATE_OFFSET } from './editing';
+import { DUPLICATE_OFFSET, type LabeledEdge } from './editing';
 import { block, decisionBranches, link, sequentialIds } from './test-graph';
 
 const graph: Graph = {
@@ -241,5 +241,62 @@ describe('regra de exibição ao colar', () => {
     });
 
     expect(result.nodes.at(-1)?.data.fields).toEqual(fields);
+  });
+});
+
+describe('conexões presas na borda ao duplicar', () => {
+  const data: LinkData = {
+    label: 'Segue',
+    anchors: {
+      source: { side: 'right', at: 0.5 },
+      target: { side: 'left', at: 0.25 },
+    },
+  };
+
+  it('leva para a cópia onde cada ponta foi presa', () => {
+    const source: Graph<GraphNode, LabeledEdge> = {
+      nodes: [
+        { ...block({ id: 'a', type: 'task' }), selected: true },
+        { ...block({ id: 'b', type: 'task' }), selected: true },
+      ],
+      edges: [{ ...link({ source: 'a', target: 'b' }), data }],
+    };
+
+    const result = duplicateSelection({
+      graph: source,
+      createId: sequentialIds(),
+    });
+
+    expect(result.edges).toHaveLength(2);
+    expect(result.edges.at(-1)).toMatchObject({ id: 'copy-3', data });
+    expect(result.edges[0]?.data).toEqual(data);
+  });
+
+  it('leva também as de dentro do subprocesso copiado', () => {
+    const inner: Graph<GraphNode, LabeledEdge> = {
+      nodes: [
+        block({ id: 'in-start', type: 'start' }),
+        block({ id: 'in-end', type: 'end' }),
+      ],
+      edges: [{ ...link({ source: 'in-start', target: 'in-end' }), data }],
+    };
+    const source: Graph = {
+      nodes: [
+        {
+          ...block({ id: 'sub', type: 'subprocess', data: { process: inner } }),
+          selected: true,
+        },
+      ],
+      edges: [],
+    };
+
+    const result = duplicateSelection({
+      graph: source,
+      createId: sequentialIds(),
+    });
+
+    expect(result.nodes.at(-1)?.data.process?.edges[0]).toMatchObject({
+      data,
+    });
   });
 });

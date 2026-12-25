@@ -11,6 +11,7 @@ import type {
   RenameLaneChange,
   ResizeLaneChange,
 } from '../structure-commands';
+import type { AnchorCommands } from './edge-anchor-fields';
 
 export interface UpdateBlockChange {
   readonly nodeId: string;
@@ -121,7 +122,8 @@ export interface StepFieldCommands {
 
 /** O que o painel de propriedades pede ao editor; o estado do `useProcessEditor` já tem esse formato. */
 export interface PanelCommands
-  extends Pick<StepFieldCommands, 'updateStepField'> {
+  extends Pick<StepFieldCommands, 'updateStepField'>,
+    AnchorCommands {
   readonly updateBlock: (change: UpdateBlockChange) => void;
   readonly addBranch: (nodeId: string) => void;
   readonly renameBranch: (change: RenameBranchChange) => void;

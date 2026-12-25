@@ -1,23 +1,20 @@
 import { cilCheckAlt } from '@coreui/icons';
 import CIcon from '@coreui/icons-react';
-import {
-  EdgeLabelRenderer,
-  type EdgeProps,
-  getSmoothStepPath,
-} from '@xyflow/react';
+import { EdgeLabelRenderer, type EdgeProps } from '@xyflow/react';
 
 import { useEdgeDisplay } from '../edges/edge-display-context';
 import { SequenceFlowLine } from '../edges/sequence-flow-marks';
+import { useEdgeLine } from '../edges/use-edge-line';
 import type { ProcessEdge } from '../process-graph';
 import { RUN_EDGE_TYPE } from './run-graph';
 import { TAKEN_TEXT } from './run-marks';
 import { useEdgeTaken } from './run-marks-context';
 
 /**
- * Conexão do diagrama da execução: em degraus, sempre em linha contínua, com seta e com a barra do caminho padrão, como
- * no editor, mas sem o botão de inserir bloco. O rótulo mostra o significado da transição, o nome, a marca de caminho
- * percorrido, quando a execução já passou por ela, e a etiqueta "Sai" ou "Chega" (`label`), quando ela toca o bloco
- * selecionado.
+ * Conexão do diagrama da execução: em degraus, sempre em linha contínua, com seta, com a barra do caminho padrão e com
+ * cada ponta no lugar em que foi presa, como no editor, mas sem o botão de inserir bloco. O rótulo mostra o significado
+ * da transição, o nome, a marca de caminho percorrido, quando a execução já passou por ela, e a etiqueta "Sai" ou
+ * "Chega" (`label`), quando ela toca o bloco selecionado.
  *
  * WHY: a etiqueta não vai ao leitor de tela porque o nome da conexão já diz o sentido por extenso.
  */
@@ -25,7 +22,7 @@ export function RunEdgeView(props: EdgeProps<ProcessEdge>) {
   const { id, label: focusTag, markerEnd, style } = props;
   const display = useEdgeDisplay(id);
   const taken = useEdgeTaken(id);
-  const [path, labelX, labelY] = getSmoothStepPath(props);
+  const line = useEdgeLine(props);
   const showMeaning = display.meaning !== 'next';
   const hasLabel =
     showMeaning || display.text !== '' || taken || Boolean(focusTag);
@@ -34,7 +31,7 @@ export function RunEdgeView(props: EdgeProps<ProcessEdge>) {
     <>
       <SequenceFlowLine
         id={id}
-        path={path}
+        path={line.path}
         markerEnd={markerEnd}
         style={style}
         mark={display.mark}
@@ -44,7 +41,7 @@ export function RunEdgeView(props: EdgeProps<ProcessEdge>) {
           <div
             className="process-edge-label process-run-edge-label"
             style={{
-              transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`,
+              transform: `translate(-50%, -50%) translate(${line.label.x}px, ${line.label.y}px)`,
             }}
           >
             {taken ? (

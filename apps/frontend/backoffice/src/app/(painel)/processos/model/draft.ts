@@ -13,6 +13,7 @@ import {
 import { DOCUMENT_VERSION, type Lane, type ProcessDocument } from './document';
 import { readDeclarations } from './draft-declarations';
 import { sanitizeBlockData } from './draft-fields';
+import { readAnchors } from './edge-anchors';
 
 /** Nó como fica salvo: sem o que é só da tela (seleção, medidas, arraste). */
 interface SavedNode {
@@ -53,6 +54,17 @@ function savedNode(node: GraphNode): SavedNode {
     : { ...saved, parentId: node.parentId };
 }
 
+/** Os dados da conexão sempre na mesma ordem, para dois desenhos iguais darem o mesmo texto; `undefined` sem nenhum. */
+function savedLinkData({ label, anchors }: LinkData): LinkData | undefined {
+  if (label === undefined && anchors === undefined) {
+    return undefined;
+  }
+  return {
+    ...(label === undefined ? {} : { label }),
+    ...(anchors === undefined ? {} : { anchors }),
+  };
+}
+
 function savedEdge(edge: EdgeWithData): SavedEdge {
   const saved: SavedEdge = {
     id: edge.id,
@@ -61,7 +73,8 @@ function savedEdge(edge: EdgeWithData): SavedEdge {
     sourceHandle: edge.sourceHandle ?? null,
     targetHandle: edge.targetHandle ?? null,
   };
-  return edge.data === undefined ? saved : { ...saved, data: edge.data };
+  const data = savedLinkData(edge.data ?? {});
+  return data === undefined ? saved : { ...saved, data };
 }
 
 function savedGraph(graph: Graph<GraphNode, EdgeWithData>): Graph {
@@ -166,7 +179,20 @@ function readNode({ value, adjustments }: ReadParams): GraphNode | null {
   return isText(value.parentId) ? { ...node, parentId: value.parentId } : node;
 }
 
-function readEdge(value: unknown): EdgeWithData | null {
+function readLinkData({
+  value,
+  adjustments,
+}: ReadParams): LinkData | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const { anchors, adjusted } = readAnchors(value.anchors);
+  adjustments.count += adjusted;
+  const label = isText(value.label) ? value.label : undefined;
+  return savedLinkData({ label, anchors });
+}
+
+function readEdge({ value, adjustments }: ReadParams): EdgeWithData | null {
   if (!isRecord(value)) {
     return null;
   }
@@ -181,8 +207,8 @@ function readEdge(value: unknown): EdgeWithData | null {
     sourceHandle: isText(value.sourceHandle) ? value.sourceHandle : null,
     targetHandle: isText(value.targetHandle) ? value.targetHandle : null,
   };
-  const label = isRecord(value.data) ? value.data.label : undefined;
-  return isText(label) ? { ...edge, data: { label } } : edge;
+  const data = readLinkData({ value: value.data, adjustments });
+  return data === undefined ? edge : { ...edge, data };
 }
 
 function readGraph({ value, adjustments }: ReadParams): Graph | null {
@@ -203,7 +229,7 @@ function readGraph({ value, adjustments }: ReadParams): Graph | null {
   }
   const edges: EdgeWithData[] = [];
   for (const item of value.edges) {
-    const edge = readEdge(item);
+    const edge = readEdge({ value: item, adjustments });
     if (edge === null) {
       return null;
     }

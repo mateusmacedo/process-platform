@@ -190,3 +190,37 @@ describe('RunEdgeView: conexões do bloco selecionado', () => {
     expect(within(diagram()).queryByText('Sai')).toBeNull();
   });
 });
+
+describe('RunEdgeView: pontas presas na borda', () => {
+  /** Início em (0, 0) e Fim em (400, 100). NOTE: no jsdom todo bloco mede 1 por 1. */
+  function anchoredVersion(): string {
+    const end = block({ id: 'end', type: 'end', data: { label: 'Fim' } });
+    const anchors = {
+      source: { side: 'right', at: 0.5 },
+      target: { side: 'left', at: 0.5 },
+    };
+    return JSON.stringify({
+      version: DOCUMENT_VERSION,
+      lanes: [],
+      graph: {
+        nodes: [
+          block({ id: 'start', type: 'start', data: { label: 'Início' } }),
+          { ...end, position: { x: 400, y: 100 } },
+        ],
+        edges: [
+          { ...link({ source: 'start', target: 'end' }), data: { anchors } },
+        ],
+      },
+    });
+  }
+
+  it('desenha a linha da versão no mesmo lugar do editor', async () => {
+    render(viewer({ documentText: anchoredVersion() }));
+
+    const edge = await findEdge('Conexão de Início para Fim');
+    const line = edge.querySelector('.react-flow__edge-path');
+
+    expect(line?.getAttribute('d')).toMatch(/^M1 0\.5/);
+    expect(line?.getAttribute('d')).toMatch(/L400 100\.5$/);
+  });
+});

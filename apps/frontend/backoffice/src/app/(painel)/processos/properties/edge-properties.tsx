@@ -8,6 +8,7 @@ import { sourceHandleOf } from '../model/connections';
 import type { ProcessIssue } from '../model/issues';
 import { findOutputPort, TRANSITION_TEXT } from '../model/ports';
 import type { ProcessEdge, ProcessGraph } from '../process-graph';
+import { EdgeAnchorFields } from './edge-anchor-fields';
 import { IssueList } from './issue-list';
 import type { PanelCommands } from './panel-commands';
 import { SelectionActions } from './selection-actions';
@@ -20,8 +21,8 @@ export interface EdgePropertiesProps {
 }
 
 /**
- * Propriedades da conexão selecionada: origem, destino, significado da transição e rótulo. Quando a saída tem nome
- * (ramo, desfecho da espera, exceção), o rótulo vem dela.
+ * Propriedades da conexão selecionada: origem, destino, significado da transição, rótulo e onde cada ponta toca o bloco.
+ * Quando a saída tem nome (ramo, desfecho da espera, exceção), o rótulo vem dela.
  */
 export function EdgeProperties({
   edge,
@@ -71,6 +72,12 @@ export function EdgeProperties({
           }
         />
       )}
+      <EdgeAnchorFields
+        anchors={edge.data?.anchors}
+        onChange={(change) =>
+          commands.updateEdgeAnchor({ edgeId: edge.id, ...change })
+        }
+      />
       <CButton
         color="secondary"
         variant="outline"
