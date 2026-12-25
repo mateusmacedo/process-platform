@@ -19,12 +19,14 @@ import java.util.Objects;
  * {@code passes} guarda, pelo endereço do Laço, as passagens contadas desde
  * a última vez que o contador dele voltou a zero; o Laço zerado fica fora
  * (ADR 0041). {@code collections} guarda, pelo endereço do "para cada", os
- * itens dele enquanto há item por terminar.
+ * itens dele enquanto há item por terminar. {@code keys} são os valores das
+ * chaves de correlação, cada um com o dono (ADR 0057).
  */
 public record RunState(Status status, List<RunToken> tokens, int nextToken,
     List<String> takenExits, Map<String, RunStepData> data,
     RunStep.Outcome outcome, Milestone milestone,
-    Map<String, Integer> passes, Map<String, RunCollection> collections) {
+    Map<String, Integer> passes, Map<String, RunCollection> collections,
+    List<RunKeyValue> keys) {
 
   public enum Status {
     RUNNING,
@@ -53,6 +55,16 @@ public record RunState(Status status, List<RunToken> tokens, int nextToken,
     passes = Collections.unmodifiableMap(new LinkedHashMap<>(passes));
     collections = Collections
         .unmodifiableMap(new LinkedHashMap<>(collections));
+    keys = List.copyOf(keys);
+  }
+
+  /** O estado sem nenhuma chave de correlação. */
+  public RunState(Status status, List<RunToken> tokens, int nextToken,
+      List<String> takenExits, Map<String, RunStepData> data,
+      RunStep.Outcome outcome, Milestone milestone,
+      Map<String, Integer> passes, Map<String, RunCollection> collections) {
+    this(status, tokens, nextToken, takenExits, data, outcome, milestone,
+        passes, collections, List.of());
   }
 
   /** O estado sem nenhum "para cada" em curso. */

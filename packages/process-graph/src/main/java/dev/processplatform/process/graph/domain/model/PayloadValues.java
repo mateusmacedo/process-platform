@@ -1,5 +1,7 @@
 package dev.processplatform.process.graph.domain.model;
 
+import java.util.List;
+
 /** O valor de um campo da carga de um erro, no tipo que a estrutura pede. */
 final class PayloadValues {
 
@@ -11,7 +13,13 @@ final class PayloadValues {
    * {@code null} quando falta ou não serve.
    */
   static Object fit(ActivityField field, Object value) {
-    return switch (field.type()) {
+    return fit(field.type(), field.options(), value);
+  }
+
+  /** {@code options} são os valores aceitos, só na lista fechada. */
+  static Object fit(ActivityField.Type type, List<String> options,
+      Object value) {
+    return switch (type) {
       case TEXT -> value instanceof String text ? text : null;
       case NUMBER -> value instanceof Number number
           && Double.isFinite(number.doubleValue())
@@ -21,7 +29,7 @@ final class PayloadValues {
       case DATE -> value instanceof String date
           && RunFieldValues.isRealDate(date) ? date : null;
       case CHOICE -> value instanceof String option
-          && field.options().contains(option) ? option : null;
+          && options.contains(option) ? option : null;
     };
   }
 }

@@ -30,6 +30,7 @@ final class RunFlow {
   private final Map<String, RunStepData> data;
   private final Map<String, Integer> passes;
   private final Map<String, RunCollection> collections;
+  private final List<RunKeyValue> keys;
   private final List<RunEffect> effects = new ArrayList<>();
   private final Deque<Pending> pending = new ArrayDeque<>();
   private final List<RunSubscription> subscribed;
@@ -47,6 +48,7 @@ final class RunFlow {
     this.data = new LinkedHashMap<>(state.data());
     this.passes = new LinkedHashMap<>(state.passes());
     this.collections = new LinkedHashMap<>(state.collections());
+    this.keys = new ArrayList<>(state.keys());
     this.nextToken = state.nextToken();
     this.milestone = state.milestone();
     this.subscribed = subscriptions();
@@ -99,12 +101,24 @@ final class RunFlow {
 
   /**
    * Apaga o que uma passagem anterior deixou dentro do subprocesso: os
-   * dados, as passagens contadas nos Laços e os itens dos "para cada".
+   * dados, as passagens contadas nos Laços, os itens dos "para cada" e as
+   * chaves de correlação da execução filha simulada ali.
    */
   void forgetWithin(String scope) {
     data.keySet().removeIf(ref -> RunRefs.isWithin(ref, scope));
     passes.keySet().removeIf(ref -> RunRefs.isWithin(ref, scope));
     collections.keySet().removeIf(ref -> RunRefs.isWithin(ref, scope));
+    keys.removeIf(value -> value.owner().within(scope));
+  }
+
+  List<RunKeyValue> keys() {
+    return List.copyOf(keys);
+  }
+
+  /** Guarda o valor da chave, no lugar do que o mesmo dono tinha dela. */
+  void keepKey(RunKeyValue value) {
+    keys.removeIf(kept -> kept.isOf(value.owner(), value.key()));
+    keys.add(value);
   }
 
   RunCollection collection(String forEachRef) {
@@ -157,7 +171,7 @@ final class RunFlow {
   }
 
   private List<RunMessageWait> messageWaits() {
-    return RunMessageWaits.of(plan, tokens, collections);
+    return RunMessageWaits.of(plan, tokens, collections, keys);
   }
 
   boolean holds(RunToken token) {
@@ -286,12 +300,12 @@ final class RunFlow {
     if (!tokens.isEmpty()) {
       return new RunState(RunState.Status.RUNNING, tokens, nextToken,
           List.copyOf(takenExits), data, null, milestone, passes,
-          collections);
+          collections, keys);
     }
     addEffect(new RunEffect.ProcessFinished(outcome));
     return new RunState(RunState.Status.COMPLETED, List.of(), nextToken,
         List.copyOf(takenExits), data, outcome, milestone, passes,
-        collections);
+        collections, keys);
   }
 
   /** Os efeitos das inscrições que o passo fechou e abriu. */
@@ -311,20 +325,26 @@ final class RunFlow {
     }
   }
 
-  /** Os efeitos das esperas de mensagem que o passo fechou e abriu. */
+  /**
+   * Os efeitos das esperas de mensagem que o passo fechou e abriu. A chave que
+   * mudou de valor não fecha nem abre a espera.
+   */
   private void announceMessageWaits() {
     List<RunMessageWait> current = messageWaits();
+    List<RunMessageWait> opened = new ArrayList<>();
     for (RunMessageWait before : awaited) {
-      if (!current.contains(before)) {
+      if (current.stream().noneMatch(before::isSameWaitAs)) {
         addEffect(new RunEffect.MessageWaitClosed(before.step(),
             before.token(), before.exception(), before.message()));
       }
     }
     for (RunMessageWait after : current) {
-      if (!awaited.contains(after)) {
+      if (awaited.stream().noneMatch(after::isSameWaitAs)) {
         addEffect(new RunEffect.MessageWaitOpened(after.step(), after.token(),
             after.exception(), after.message()));
+        opened.add(after);
       }
     }
+    RunCorrelations.announceOpened(this, opened);
   }
 }

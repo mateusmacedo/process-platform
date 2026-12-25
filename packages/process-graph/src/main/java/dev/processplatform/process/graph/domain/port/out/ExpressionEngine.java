@@ -7,7 +7,8 @@ import java.util.Objects;
 /**
  * A linguagem das expressões do processo (CEL, no dialeto do ADR 0019): a
  * condição de um ramo, o valor inicial de um campo, a regra que mostra um
- * campo e as entradas e saídas de um subprocesso.
+ * campo, as entradas e saídas de um subprocesso e a extração do valor de uma
+ * chave de correlação da carga de uma mensagem.
  *
  * <p>
  * NOTE: os valores que uma expressão enxerga são {@link Double} (qualquer
@@ -32,6 +33,12 @@ public interface ExpressionEngine {
    * formulário; não existe nas outras expressões.
    */
   String FORM_ROOT = "formulario";
+
+  /**
+   * Nome, na expressão que extrai o valor de uma chave de correlação, da carga
+   * da mensagem; não existe nas outras expressões.
+   */
+  String MESSAGE_ROOT = "mensagem";
 
   /**
    * O teto da regra que mostra um campo, em caracteres e em iterações.
@@ -62,16 +69,31 @@ public interface ExpressionEngine {
   }
 
   /**
+   * Confere a expressão que extrai o valor de uma chave de correlação, que só
+   * lê a carga da mensagem ({@link #MESSAGE_ROOT}).
+   *
+   * <p>
+   * NOTE: a linguagem que confere só a escrita confere esta como as outras
+   * expressões.
+   */
+  default Check checkMessagePath(String messagePath) {
+    return check(messagePath);
+  }
+
+  /**
    * Os dados que uma expressão enxerga: as etapas do mesmo nível, pela chave
    * da etapa, e as entradas do subprocesso; ou, na regra que mostra um campo,
-   * só as respostas do mesmo formulário, pela chave do campo.
+   * só as respostas do mesmo formulário, pela chave do campo; ou, na extração
+   * do valor de uma chave de correlação, só a carga da mensagem.
    *
    * <p>
    * NOTE: {@code form} é {@code null} fora da regra que mostra um campo, e
-   * vazio no formulário que ainda não tem resposta.
+   * vazio no formulário que ainda não tem resposta; {@code message} é
+   * {@code null} fora da extração, e vazio na mensagem que não leva dados.
    */
   record Scope(Map<String, Map<String, Object>> steps,
-      Map<String, Object> input, Map<String, Object> form) {
+      Map<String, Object> input, Map<String, Object> form,
+      Map<String, Object> message) {
 
     public static final Scope EMPTY = new Scope(Map.of(), Map.of());
 
@@ -79,6 +101,13 @@ public interface ExpressionEngine {
       steps = Map.copyOf(Objects.requireNonNull(steps, "steps"));
       input = Map.copyOf(Objects.requireNonNull(input, "input"));
       form = form == null ? null : Map.copyOf(form);
+      message = message == null ? null : Map.copyOf(message);
+    }
+
+    /** O escopo sem mensagem. */
+    public Scope(Map<String, Map<String, Object>> steps,
+        Map<String, Object> input, Map<String, Object> form) {
+      this(steps, input, form, null);
     }
 
     /** O escopo das etapas e das entradas, sem formulário. */
@@ -93,8 +122,18 @@ public interface ExpressionEngine {
           Objects.requireNonNull(answers, "answers"));
     }
 
+    /** O escopo da extração: só a carga da mensagem, sem valor nulo. */
+    public static Scope ofMessage(Map<String, Object> payload) {
+      return new Scope(Map.of(), Map.of(), null,
+          Objects.requireNonNull(payload, "payload"));
+    }
+
     public boolean readsForm() {
       return form != null;
+    }
+
+    public boolean readsMessage() {
+      return message != null;
     }
   }
 

@@ -55,4 +55,10 @@ class SemanticsTest {
   void refusesASemanticsBeforeTheFirst() {
     assertThrows(IllegalArgumentException.class, () -> new Semantics(0));
   }
+
+  @Test
+  void theMessagesCorrelateFromTheFourthSemanticsOn() {
+    assertFalse(new Semantics(3).correlatesMessages());
+    assertTrue(Semantics.CURRENT.correlatesMessages());
+  }
 }

@@ -18,10 +18,13 @@ import dev.processplatform.process.graph.domain.port.out.ActivityTypes;
  * fora (ADR 0043). {@code called} marca o nível raiz de uma execução filha, em
  * que o erro sem captura do evento de Fim ou de uma filha dela sobe para quem
  * a chamou, e {@code caughtByCaller} diz quais falhas de atividade a cadeia de
- * chamada captura, para também subirem.
+ * chamada captura, para também subirem. {@code messageTerms} são o prazo e as
+ * chaves de correlação das mensagens do processo, e é {@code null} no canvas
+ * que usa as definições do nível de fora.
  */
 public record RunLevel(String startId, List<RunStep> steps,
-    Semantics semantics, boolean called, CaughtByCaller caughtByCaller) {
+    Semantics semantics, boolean called, CaughtByCaller caughtByCaller,
+    List<RunMessageTerms> messageTerms) {
 
   public RunLevel {
     steps = List.copyOf(steps);
@@ -29,6 +32,13 @@ public record RunLevel(String startId, List<RunStep> steps,
     caughtByCaller = caughtByCaller == null
         ? CaughtByCaller.NONE
         : caughtByCaller;
+    messageTerms = messageTerms == null ? null : List.copyOf(messageTerms);
+  }
+
+  /** O nível sem os termos das mensagens. */
+  public RunLevel(String startId, List<RunStep> steps, Semantics semantics,
+      boolean called, CaughtByCaller caughtByCaller) {
+    this(startId, steps, semantics, called, caughtByCaller, null);
   }
 
   /** O nível sem o resumo do que captura quem o chamou. */
@@ -55,7 +65,23 @@ public record RunLevel(String startId, List<RunStep> steps,
    * chamou.
    */
   public RunLevel asCalled(CaughtByCaller caught) {
-    return new RunLevel(startId, steps, semantics, true, caught);
+    return new RunLevel(startId, steps, semantics, true, caught,
+        messageTerms);
+  }
+
+  /** O mesmo nível, com as definições de mensagem do próprio processo. */
+  RunLevel withMessageTerms(List<RunMessageTerms> terms) {
+    return new RunLevel(startId, steps, semantics, called, caughtByCaller,
+        terms);
+  }
+
+  /**
+   * O prazo em que a mensagem que chega antes da espera fica guardada, na
+   * declaração deste processo; vazio sem um ou sem a mensagem.
+   */
+  public Optional<String> retentionOf(String message) {
+    return Optional.ofNullable(
+        RunCorrelations.retentionOf(this, null, message));
   }
 
   /** O desenho sem Início: nenhuma etapa, porque não há o que executar. */

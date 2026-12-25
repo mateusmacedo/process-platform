@@ -46,4 +46,25 @@ class ExpressionScopeTest {
 
     assertEquals(engine.check(rule), engine.checkFormRule(rule));
   }
+
+  @Test
+  void theScopeOfAMessageHasOnlyItsPayload() {
+    Scope scope = Scope.ofMessage(Map.of("numero", 7.0));
+
+    assertTrue(scope.readsMessage());
+    assertEquals(Map.of("numero", 7.0), scope.message());
+    assertFalse(scope.readsForm());
+    assertEquals(Map.of(), scope.steps());
+    assertTrue(Scope.ofMessage(Map.of()).readsMessage());
+    assertFalse(Scope.EMPTY.readsMessage());
+    assertNull(new Scope(Map.of(), Map.of(), Map.of()).message());
+  }
+
+  @Test
+  void aLanguageWithoutADialectForTheMessageChecksThePathAsTheOthers() {
+    ExpressionEngine engine = new ScriptedExpressions();
+    String path = "mensagem.numero";
+
+    assertEquals(engine.check(path), engine.checkMessagePath(path));
+  }
 }

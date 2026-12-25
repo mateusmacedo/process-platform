@@ -23,12 +23,24 @@ import java.util.Objects;
  * <p>
  * NOTE: {@code uncheckedFields} são, por etapa, as chaves dos campos que
  * passaram sem a conferência da API (ADR 0054). O interpretador não as lê, e
- * elas faltam ({@code null}) na entrada gravada antes delas.
+ * elas faltam ({@code null}) na entrada gravada antes delas. {@code keys} são
+ * os valores das chaves de correlação da execução anterior, e também faltam na
+ * entrada gravada antes deles.
  */
 public record ResumeEntry(String step, String activationId, int nextToken,
     List<String> takenExits, Map<String, RunStepData> data,
     Map<String, Integer> passes, StepAssignee assignee, Instant dueAt,
-    String eventName, Map<String, List<String>> uncheckedFields) {
+    String eventName, Map<String, List<String>> uncheckedFields,
+    List<RunKeyValue> keys) {
+
+  /** A entrada sem chave de correlação. */
+  public ResumeEntry(String step, String activationId, int nextToken,
+      List<String> takenExits, Map<String, RunStepData> data,
+      Map<String, Integer> passes, StepAssignee assignee, Instant dueAt,
+      String eventName, Map<String, List<String>> uncheckedFields) {
+    this(step, activationId, nextToken, takenExits, data, passes, assignee,
+        dueAt, eventName, uncheckedFields, List.of());
+  }
 
   /** A entrada sem campo que passou sem a conferência. */
   public ResumeEntry(String step, String activationId, int nextToken,
@@ -48,5 +60,6 @@ public record ResumeEntry(String step, String activationId, int nextToken,
     uncheckedFields = uncheckedFields == null
         ? Map.of()
         : Collections.unmodifiableMap(new LinkedHashMap<>(uncheckedFields));
+    keys = keys == null ? List.of() : List.copyOf(keys);
   }
 }

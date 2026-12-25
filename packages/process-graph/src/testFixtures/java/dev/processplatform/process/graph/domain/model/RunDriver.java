@@ -54,6 +54,12 @@ public final class RunDriver {
     return new RunDriver(plan, new ScriptedExpressions());
   }
 
+  /** A execução do plano já compilado, com o resultado das expressões. */
+  public static RunDriver started(RunLevel plan,
+      ExpressionEngine expressions) {
+    return new RunDriver(plan, expressions);
+  }
+
   private RunDriver(RunLevel plan, ResumeEntry entry) {
     this.interpreter = new Interpreter(new ScriptedExpressions());
     this.plan = plan;
@@ -108,6 +114,11 @@ public final class RunDriver {
       }
     }
     throw new AssertionError("sem " + type.getSimpleName() + " em " + effects);
+  }
+
+  /** As esperas de mensagem da execução neste ponto. */
+  public List<RunMessageWait> messageWaits() {
+    return RunMessageWaits.of(plan, state);
   }
 
   /** Os endereços das fichas, na ordem em que pararam. */

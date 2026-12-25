@@ -206,13 +206,20 @@ public sealed interface RunEffect {
    * O fim, o evento intermediário ou a tarefa de envio enviou uma mensagem.
    * Quem executa a versão a publica para fora desta execução: a mensagem é uma
    * comunicação entre participantes, e o interpretador não a entrega às esperas
-   * da própria execução.
+   * da própria execução. {@code retention} é o prazo em que ela fica guardada
+   * sem ninguém a esperar ({@link MessageRetention}), {@code null} sem um.
    */
   record MessageSent(String step, String name, String messageName,
-      Map<String, Object> values) implements MessageEffect {
+      Map<String, Object> values, String retention) implements MessageEffect {
 
     public MessageSent {
       values = ordered(values);
+    }
+
+    /** A mensagem que não é guardada. */
+    public MessageSent(String step, String name, String messageName,
+        Map<String, Object> values) {
+      this(step, name, messageName, values, null);
     }
   }
 
@@ -259,6 +266,53 @@ public sealed interface RunEffect {
    */
   record MessageWaitClosed(String step, String token, String exception,
       String messageName) implements MessageEffect {
+  }
+
+  /** Por onde passou a mensagem que preencheu uma chave de correlação. */
+  enum KeyOrigin {
+    SENT,
+    RECEIVED
+  }
+
+  /**
+   * O que um passo faz com as chaves de correlação. Só leva nomes: o valor de
+   * uma chave fica no estado ({@link RunState#keys}).
+   */
+  sealed interface CorrelationEffect extends RunEffect {
+  }
+
+  /**
+   * A mensagem enviada ou recebida na etapa preencheu a chave, que passa a
+   * dizer quais mensagens são desta execução.
+   */
+  record CorrelationUpdated(String step, String name, String messageName,
+      RunKeyOwner owner, String key, String keyName, KeyOrigin origin)
+      implements
+        CorrelationEffect {
+  }
+
+  /**
+   * A mensagem que a etapa enviou leva outro valor em chaves já preenchidas,
+   * que guardam o que tinham.
+   */
+  record CorrelationMismatched(String step, String name, String messageName,
+      List<String> keys) implements CorrelationEffect {
+
+    public CorrelationMismatched {
+      keys = List.copyOf(keys);
+    }
+  }
+
+  /**
+   * Faltou o valor de propriedades das chaves da mensagem: a enviada não o
+   * trouxe, ou a espera abriu sem ele e só recebe a que for endereçada a ela.
+   */
+  record CorrelationNotEvaluated(String step, String name, String messageName,
+      List<String> properties) implements CorrelationEffect {
+
+    public CorrelationNotEvaluated {
+      properties = List.copyOf(properties);
+    }
   }
 
   /** A execução entrou no canvas do subprocesso, com as entradas. */

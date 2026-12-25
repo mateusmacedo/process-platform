@@ -11,10 +11,12 @@ import java.util.Objects;
  *
  * <p>
  * NOTE: {@code itemRef} pode faltar ([0..1]); a mensagem sem ele não leva
- * dados.
+ * dados. {@code retention} é o prazo em que ela fica guardada quando chega
+ * antes da espera ({@link MessageRetention}), uma extensão da plataforma; sem
+ * ele, não é guardada.
  */
 public record MessageDeclaration(String id, String name, String itemRef,
-    List<Documentation> documentation,
+    String retention, List<Documentation> documentation,
     Map<String, Object> extensionElements) implements BaseElement {
 
   public MessageDeclaration {
@@ -22,5 +24,12 @@ public record MessageDeclaration(String id, String name, String itemRef,
     Objects.requireNonNull(name, "name");
     documentation = List.copyOf(documentation);
     extensionElements = Extensions.copy(extensionElements);
+  }
+
+  /** A mensagem que não é guardada. */
+  public MessageDeclaration(String id, String name, String itemRef,
+      List<Documentation> documentation,
+      Map<String, Object> extensionElements) {
+    this(id, name, itemRef, null, documentation, extensionElements);
   }
 }

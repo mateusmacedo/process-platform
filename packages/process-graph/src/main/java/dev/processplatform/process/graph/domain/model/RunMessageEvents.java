@@ -2,6 +2,7 @@ package dev.processplatform.process.graph.domain.model;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * O envio e o recebimento da mensagem do BPMN (semântica 4). Quem envia segue o
@@ -10,7 +11,9 @@ import java.util.List;
  *
  * <p>
  * NOTE: a mensagem enviada não volta às esperas da mesma execução: ela é uma
- * comunicação entre participantes, e quem executa a versão a leva para fora.
+ * comunicação entre participantes, e quem executa a versão a leva para fora. A
+ * enviada e a recebida preenchem as chaves de correlação que a execução ainda
+ * não tem ({@link RunCorrelations}).
  */
 final class RunMessageEvents {
 
@@ -23,15 +26,21 @@ final class RunMessageEvents {
   /** As mensagens que o fim, o evento intermediário ou a tarefa envia. */
   static void sendAt(RunFlow flow, RunPlace place) {
     for (RunStep.SentMessage sent : place.step().messages()) {
+      Map<String, Object> values = RunPayloads.thrown(flow, place,
+          sent.payload(), sent.mappings(), NOT_EVALUATED);
       flow.addEffect(new RunEffect.MessageSent(place.ref(),
-          place.step().name(), sent.name(), RunPayloads.thrown(flow, place,
-              sent.payload(), sent.mappings(), NOT_EVALUATED)));
+          place.step().name(), sent.name(), values, RunCorrelations
+              .retentionOf(flow.plan(), place.scope(), sent.name())));
+      RunCorrelations.learn(flow, place, sent.name(), values,
+          RunEffect.KeyOrigin.SENT);
     }
   }
 
   /**
    * Entrega a mensagem à ativação. Sem nome, é a resolução direta, que só serve
-   * à espera por evento que não refere mensagem.
+   * à espera por evento que não refere mensagem. A que leva outro valor numa
+   * chave que a execução já tem é de outra execução, e a que não traz uma chave
+   * declarada não diz de quem é: as duas são recusadas.
    */
   static InterpreterResult received(RunTarget target,
       RunEvent.MessageReceived event) {
@@ -42,6 +51,10 @@ final class RunMessageEvents {
     }
     if (!awaits(target, event.message())) {
       return refused();
+    }
+    RunRefusal diverged = RunCorrelations.refusalOf(target, event);
+    if (diverged != null) {
+      return new InterpreterResult.Refused(diverged);
     }
     RunFlow flow = RunFlow.open(target.plan(), target.state(),
         target.expressions());
@@ -89,6 +102,7 @@ final class RunMessageEvents {
     announceMismatch(flow, place, event.message(),
         RunPayloads.store(flow, place.ref(), caught, event.values(),
             received == null ? null : received.name()));
+    learn(flow, place, event);
     flow.depart(place, received == null ? step.firstExit() : received);
   }
 
@@ -123,7 +137,14 @@ final class RunMessageEvents {
     announceMismatch(flow, at, event.message(),
         RunPayloads.store(flow, RunRefs.of(at.scope(), boundary.id()), caught,
             event.values(), null));
+    learn(flow, at, event);
     flow.depart(at, boundary);
+  }
+
+  private static void learn(RunFlow flow, RunPlace place,
+      RunEvent.MessageReceived event) {
+    RunCorrelations.learn(flow, place, event.message(), event.values(),
+        RunEffect.KeyOrigin.RECEIVED);
   }
 
   /** As fichas da etapa e de dentro dela que executam uma atividade. */

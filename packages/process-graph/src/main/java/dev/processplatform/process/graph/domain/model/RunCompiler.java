@@ -48,7 +48,15 @@ final class RunCompiler {
     Level root = new Level(graph, graph.lanes(), published, 0, semantics,
         childRuns, activities);
     RunLevel level = compileLevel(root);
-    return level == null ? RunLevel.empty(semantics) : level;
+    return level == null
+        ? RunLevel.empty(semantics)
+        : withOwnMessages(level, graph);
+  }
+
+  /** O nível de um processo inteiro, com as mensagens que ele declara. */
+  private static RunLevel withOwnMessages(RunLevel level, Graph process) {
+    return level.withMessageTerms(RunCorrelationCompiler
+        .termsOf(process.declarations(), level.semantics()));
   }
 
   /** O nível pronto, ou {@code null} sem Início, sem por onde começar. */
@@ -533,9 +541,11 @@ final class RunCompiler {
     if (process == null) {
       return null;
     }
-    return compileLevel(new Level(process, level.lanes(), level.published(),
-        level.depth() + 1, level.semantics(), level.childRuns(),
-        level.activities()));
+    RunLevel inner = compileLevel(new Level(process, level.lanes(),
+        level.published(), level.depth() + 1, level.semantics(),
+        level.childRuns(), level.activities()));
+    boolean ownDefinitions = drawn == null && inner != null;
+    return ownDefinitions ? withOwnMessages(inner, process) : inner;
   }
 
   /**
