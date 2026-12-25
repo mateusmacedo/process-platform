@@ -153,7 +153,7 @@ public class PartnersResource {
       @RestPath @NotBlank String partnerId,
       @RestHeader("If-Match") String ifMatch,
       @NotNull ChangePartnerRequest request) {
-    long expected = PartnerIfMatch.revision(ifMatch);
+    long expected = IfMatch.partner(ifMatch);
     return changePartner
         .execute(new ChangePartner.Command(new WorkspaceId(workspaceId),
             new PartnerId(partnerId), request.type(), request.changes(),
@@ -177,7 +177,7 @@ public class PartnersResource {
       @RestPath @NotBlank String workspaceId,
       @RestPath @NotBlank String partnerId,
       @RestHeader("If-Match") String ifMatch) {
-    long expected = PartnerIfMatch.revision(ifMatch);
+    long expected = IfMatch.partner(ifMatch);
     return removePartner
         .execute(new RemovePartner.Command(new WorkspaceId(workspaceId),
             new PartnerId(partnerId), expected))

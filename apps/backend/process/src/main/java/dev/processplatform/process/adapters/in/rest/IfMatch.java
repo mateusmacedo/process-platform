@@ -18,6 +18,8 @@ final class IfMatch {
       + "revisão do processo.";
   private static final String NOT_A_CONNECTION_REVISION = "O If-Match "
       + "precisa trazer a revisão da conexão.";
+  private static final String NOT_A_PARTNER_REVISION = "O If-Match precisa "
+      + "trazer a revisão do parceiro.";
   private static final int MAX_DIGITS = 18;
 
   private IfMatch() {
@@ -31,6 +33,11 @@ final class IfMatch {
   /** A revisão gravada da conexão, que é um número. */
   static long connection(String header) {
     return number(header, NOT_A_CONNECTION_REVISION);
+  }
+
+  /** A revisão gravada do parceiro, que é um número. */
+  static long partner(String header) {
+    return number(header, NOT_A_PARTNER_REVISION);
   }
 
   /** O id da revisão do rascunho. */

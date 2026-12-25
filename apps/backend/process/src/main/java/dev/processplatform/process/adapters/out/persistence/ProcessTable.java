@@ -45,6 +45,7 @@ final class ProcessTable {
   static final String CONNECTION_SORT_KEY = "CONNECTION";
   static final String PARTNER_SORT_KEY = "PARTNER";
   private static final String USAGE_PREFIX = "USAGE#";
+  private static final String NAME_PREFIX = "NAME#";
   private static final String PUBLISHED_PREFIX = "PUBLISHED#";
   private static final String CONDITION_FAILED = "ConditionalCheckFailed";
   private static final String TRANSACTION_CONFLICT = "TransactionConflict";
@@ -71,7 +72,7 @@ final class ProcessTable {
    * por nome, e o id no fim desempata.
    */
   static String byName(String nameKey, ProcessId id) {
-    return "NAME#" + nameKey + "#" + id.value();
+    return NAME_PREFIX + nameKey + "#" + id.value();
   }
 
   /** WHY: com largura fixa, a ordem do texto é a do número. */
@@ -100,7 +101,7 @@ final class ProcessTable {
   }
 
   static String connectionByName(String nameKey, ConnectionId id) {
-    return "NAME#" + nameKey + "#" + id.value();
+    return NAME_PREFIX + nameKey + "#" + id.value();
   }
 
   /** O uso da conexão pela versão {@code number} do processo. */
@@ -135,7 +136,7 @@ final class ProcessTable {
 
   static String partnerByName(PartnerType type, String nameKey,
       PartnerId id) {
-    return partnersOf(type) + "NAME#" + nameKey + "#" + id.value();
+    return partnersOf(type) + NAME_PREFIX + nameKey + "#" + id.value();
   }
 
   static Map<String, AttributeValue> partnerKey(WorkspaceId workspace,
