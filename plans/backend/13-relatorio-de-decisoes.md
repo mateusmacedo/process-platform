@@ -1389,6 +1389,20 @@ Origem: [retorno-179-requisitos.md](./13-levantamento/retornos/retorno-179-requi
   4. **O plano** deixa de marcar F1, F2 e F3 como feitas: as três linhas voltam a "em aberto", com o que está na `main` e o que falta.
 - **Fonte**: o retorno citado; `plans/backend/13-requisitos/README.md`, linha 13; desenho da parte 1, decisões D13 e D33.
 
+#### Retomada (24/12 23:03): parada pelo limite de uso da conta, troca de conta, sincronia com a friday e a branch em dia de novo
+
+- **Parada** (22:46): o limite de uso da conta acabou no meio do trabalho. O bloco da nota comum foi regravado antes, com o estado e o próximo passo; a worktree estava limpa, a branch enviada, e não havia agente nem tarefa em andamento. A quarta rodada da esteira (envio de 22:30, só de documentos) rodava sobre a base antiga e deixou de valer quando o PR #233 da friday entrou na `main`, às 22:35 (`292dd0fd2`).
+- **Decisão do mantenedor** (22:58): "troca de conta realizada ativar mecanica". As duas conversas continuaram depois da troca, como na de 16:57. Conferido às 22:59, como manda a rule `session-continuity`: a conta do GitHub, a lista de agentes (nenhum), as tarefas em segundo plano (nenhuma) e o estado da worktree; nada a relançar.
+- **Sincronia com a friday**, a pedido do mantenedor na sessão dela (23:00: "interagir sicronizar com a jarvis imediatamente friday"), fechada item a item às 23:02: a troca de conta; o PR #229 entra primeiro, e o PR dela da issue #234 (altura do diagrama da execução) só abre depois; a nota comum; a trava; os agentes (um desta sessão, dois dela); o ambiente local parado. Dois pontos novos:
+  - logo depois do merge do #229, a friday faz num PR curto o que esperava por ele em três arquivos que o pacote F4 a F6 também altera (`TaskRecord` do e2e em `support/execution/`, a linha 38 do ADR 0040 e o comentário da tabela do `task` no `main.tf` dos dados); esta sessão começa a F4 pelo que não cruza e só toca nesses três depois do aviso dela;
+  - correção de um erro desta sessão na mensagem de 22:44: a parte 11 é desta sessão, como na divisão de 20:04. Dos 20 requisitos que dependem de outra fatia ou parte, os das partes da friday são `10:10-007` (parte 17) e `03:03-122` e `03:03-123` (parte 20); ela os leva ao desenho dessas partes.
+- **A branch em dia com a `main`** (`292dd0fd2`).
+  - **Opções**: reconstruir como às 21:24, reaplicando os commits sem os arquivos em conflito; rebase direto.
+  - **Escolhida**: rebase direto. **Por quê**: o ensaio acusou conflito em dois arquivos só (`apps/frontend/backoffice/README.md` e `processos/viewer/run-levels.tsx`), e só dois commits da branch os tocam; um deles é código, e deixá-lo fora dos commits intermediários quebraria a compilação deles.
+  - **Resultado** (23:02): uma parada, resolvida com as duas mudanças (as linhas "Conexões" e "Impressão" da friday e a "Definições" desta sessão na tabela do README; o `RunPrint` dela e o `DeclarationsProvider` desta sessão no `run-levels.tsx`); 91 commits sobre a `main`, zero atrás. Fora esses dois arquivos, a árvore é igual à da junção automática da ponta antiga com a `main`; nenhuma marca de conflito; o relatório com esta seção antes da seção da friday.
+  - **Validado depois, pela trava, um por vez** (23:00 a 23:03): formatação, `sync:check`, `lint` e `typecheck` dos afetados, compilação Java de todos os projetos e os specs do painel do diagrama da execução (14 arquivos, 140 testes); as três checagens de texto.
+- **Fonte**: mensagem do mantenedor de 22:58; mensagens trocadas com a sessão friday entre 22:59 e 23:02; `tmp/bpmn-13/logs/rebase-3.log` e `fecha3-resumo.log` da worktree.
+
 ## Sessão friday (24/12/2026): partes 8, 9 e 15
 
 A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões: a jarvis, que conduz a trilha de eventos (partes 1 a 5), e a friday, com as partes 8, 9 e 15. Esta seção é o registro da friday; os horários são os da escolha.
