@@ -6,6 +6,8 @@ import java.io.OutputStream;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 
 import org.jboss.logging.Logger;
 
@@ -29,13 +31,21 @@ import jakarta.inject.Named;
  * pendente, então a invocação não falha para a Lambda repetir.
  *
  * <p>
+ * NOTE: cada execução abre o span dela, {@code process sweep}, sem link,
+ * porque nenhum fato a causa (ADR 0055); a mensagem republicada leva o
+ * contexto que o item guardou, e não o da varredura.
+ *
+ * <p>
  * NOTE: descoberto só pela aplicação que indexa a lib, como o
  * {@link PublisherHandler}.
  */
-@Named("sweep")
+@Named(SweepHandler.FUNCTION)
 public class SweepHandler implements RequestStreamHandler {
 
+  static final String FUNCTION = "sweep";
   static final Duration RUN_TIMEOUT = Duration.ofSeconds(50);
+  private static final Messages FUNCTIONS = Messages
+      .withSchemasAndCommands(Set.of(FUNCTION));
   private static final Logger LOG = Logger.getLogger(SweepHandler.class);
 
   private final ObjectMapper json;
@@ -57,6 +67,14 @@ public class SweepHandler implements RequestStreamHandler {
   public void handleRequest(InputStream input, OutputStream output,
       Context context) throws IOException {
     ObjectNode response = json.createObjectNode();
+    try (MessageSpan span = MessageSpan.process(FUNCTION, Optional.empty(),
+        FUNCTIONS)) {
+      swept(response, span);
+    }
+    json.writeValue(output, response);
+  }
+
+  private void swept(ObjectNode response, MessageSpan span) {
     try {
       OutboxSweep.Report report = sweep.run().await().atMost(RUN_TIMEOUT);
       LOG.infof("Outbox sweep done found=%d published=%d rejected=%d",
@@ -66,10 +84,10 @@ public class SweepHandler implements RequestStreamHandler {
           .put("published", report.published())
           .put("rejected", report.rejected()).put("stopped", false);
     } catch (RuntimeException failure) {
+      span.failed(failure);
       LOG.warnf(failure, "Outbox sweep stopped; the next run retries what"
           + " is still pending");
       response.put("stopped", true);
     }
-    json.writeValue(output, response);
   }
 }

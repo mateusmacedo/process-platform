@@ -1,6 +1,9 @@
 package dev.processplatform.outbox;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -9,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,10 +22,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
 import io.opentelemetry.sdk.trace.data.SpanData;
 import io.smallrye.mutiny.Uni;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
+import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
 /** O span de cada registro dos lotes do stream (ADR 0055). */
 class TracedBatchesTest {
@@ -114,6 +121,36 @@ class TracedBatchesTest {
 
     assertEquals(StatusCode.ERROR,
         traces.spans().get(0).getStatus().getStatusCode());
+  }
+
+  @Test
+  void tracesEachRunOfTheSweepAndMarksTheOneThatStopped()
+      throws IOException {
+    MockedClients clients = new MockedClients();
+    when(clients.dynamo.scan(any(ScanRequest.class))).thenReturn(
+        CompletableFuture.completedFuture(ScanResponse.builder().build()),
+        CompletableFuture.failedFuture(new IllegalStateException("down")));
+    SweepHandler handler = new SweepHandler(JSON,
+        new OutboxSweep(clients.dynamo, clients.publisher(), Samples.SETTINGS,
+            Samples.CLOCK));
+
+    sweep(handler);
+    sweep(handler);
+
+    List<SpanData> spans = traces.spans();
+    assertEquals(List.of("process sweep", "process sweep"),
+        spans.stream().map(SpanData::getName).toList());
+    assertEquals(List.of(StatusCode.UNSET, StatusCode.ERROR),
+        spans.stream().map(span -> span.getStatus().getStatusCode()).toList());
+    SpanData first = spans.getFirst();
+    assertEquals(SpanKind.CONSUMER, first.getKind());
+    assertFalse(first.getParentSpanContext().isValid());
+    assertEquals(List.of(), first.getLinks());
+  }
+
+  private static void sweep(SweepHandler handler) throws IOException {
+    handler.handleRequest(new ByteArrayInputStream("{}".getBytes()),
+        new ByteArrayOutputStream(), null);
   }
 
   private void publish(OutboxPublisher publisher,
