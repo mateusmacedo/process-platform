@@ -13,24 +13,26 @@ Forças em jogo: a versão publicada é imutável e coberta por um hash do grafo
 
 ## Decisão
 
-**Onde moram as definições.** No documento do processo, no membro opcional `declarations` do nível de cima, versionado e publicado com ele. A leitura é estrita: membro desconhecido é recusado. Hoje ele tem `typeLanguage`, `itemDefinitions`, `errors`, `escalations`, `signals` e `eventDefinitions`.
+**Onde moram as definições.** No documento do processo, no membro opcional `declarations` do nível de cima, versionado e publicado com ele. A leitura é estrita: membro desconhecido é recusado. Hoje ele tem `typeLanguage`, `itemDefinitions`, `errors`, `escalations`, `signals`, `messages` e `eventDefinitions`.
 
 - `ItemDefinition`: o tipo (`information` ou `physical`), a marca de coleção e a estrutura, no recorte de JSON Schema 2020-12 do [ADR 0035](./0035-campos-por-tipo-de-cartao-como-recorte-de-json-schema.md). A carga de um evento não pode ser uma coleção.
-- `Error`: nome, `errorCode` e `structureRef`. `Escalation`: nome, `escalationCode` e `structureRef`. `Signal`: nome e `structureRef`.
-- `EventDefinition`: de erro, de escalação ou de sinal, contida no nó ou declarada no processo e referida por id.
+- `Error`: nome, `errorCode` e `structureRef`. `Escalation`: nome, `escalationCode` e `structureRef`. `Signal`: nome e `structureRef`. `Message`: nome, único no processo, e `itemRef`.
+- `EventDefinition`: de erro, de escalação, de sinal ou de mensagem, contida no nó ou declarada no processo e referida por id.
 
-**Onde cada uma vale.** O catálogo de nós é a versão 6, com 21 tipos, um deles novo: "Lançar evento" (`throw-event`).
+**Onde cada uma vale.** O catálogo de nós é a versão 6, com 22 tipos, dois deles novos: "Lançar evento" (`throw-event`) e "Receber mensagem" (`receive-task`).
 
-| Posição                            | Definições              |
-| ---------------------------------- | ----------------------- |
-| Fim (lança)                        | erro, escalação e sinal |
-| "Lançar evento" (lança)            | escalação e sinal       |
-| Espera por evento (captura)        | sinal                   |
-| Exceção de gatilho `error` (borda) | erro, escalação e sinal |
+| Posição                            | Definições                        |
+| ---------------------------------- | --------------------------------- |
+| Fim (lança)                        | erro, escalação, sinal e mensagem |
+| "Lançar evento" (lança)            | escalação, sinal e mensagem       |
+| "Enviar mensagem" (lança)          | mensagem, por `messageRef`        |
+| Espera por evento (captura)        | sinal e mensagem                  |
+| "Receber mensagem" (captura)       | mensagem, por `messageRef`        |
+| Exceção de gatilho `error` (borda) | erro, escalação, sinal e mensagem |
 
-Quem lança preenche cada campo da carga com uma expressão. Quem captura guarda a carga numa chave, lida em `etapas.<chave>.<campo>`. O valor de cada campo é conferido contra o tipo declarado.
+Quem lança preenche cada campo da carga com uma expressão. Quem captura guarda a carga numa chave, lida em `etapas.<chave>.<campo>`. O valor de cada campo é conferido contra o tipo declarado. A tarefa de envio tem dois modos, que não se misturam: a mensagem declarada ou a atividade do catálogo.
 
-**Como lançamento e captura se casam.** O erro pelo `errorCode`, a escalação pelo `escalationCode` e o sinal pelo nome, porque os documentos são independentes e só o código ou o nome é comum. Captura sem referência, ou que refere definição sem código, pega qualquer um. Lançar exige a referência e, no erro e na escalação, o código.
+**Como lançamento e captura se casam.** O erro pelo `errorCode`, a escalação pelo `escalationCode`, e o sinal e a mensagem pelo nome, porque os documentos são independentes e só o código ou o nome é comum. Captura sem referência, ou que refere definição sem código, pega qualquer um; na mensagem, a referência é sempre exigida. Lançar exige a referência e, no erro e na escalação, o código.
 
 **Propagação de erro e escalação.** A busca pela captura vai do escopo mais interno para o de fora; no mesmo nível, o código igual vale antes da captura sem código.
 
@@ -59,13 +61,27 @@ Quem lança preenche cada campo da carga com uma expressão. Quem captura guarda
 - **Linha do tempo**: o lançamento e a captura pela borda (`run.signal-caught.v1`, sem os valores).
 - **De fora**: um sistema externo publica o sinal pela entrada `PUBLISH_SIGNAL` do serviço de integrações ([ADR 0048](./0048-servico-de-integracoes-webhooks-e-entrada-externa.md)). Ele segue o mesmo caminho, sem execução a excluir.
 
-**Semântica 4.** A publicação grava a semântica 4, que liga o lançamento e a captura descritos acima ([ADR 0043](./0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)). Versão publicada antes não muda: o documento dela não tem `declarations`, o hash é o mesmo e o comportamento depende do número gravado. No workflow, os caminhos de erro, de escalação e de sinal ficam atrás dos marcadores `bpmn-errors`, `bpmn-escalations` e `bpmn-signals` do `Workflow.getVersion`.
+**Mensagens entre execuções.** A mensagem é uma comunicação entre participantes: vai a uma espera só, de outra execução do workspace ou da que a pessoa escolhe na tela.
+
+- **Quem recebe**: pelo nome, a mensagem só é entregue quando há exatamente uma espera por ela. Sem espera, ela não vai a ninguém; com mais de uma, é ambígua, e ninguém a recebe. As esperas da execução que enviou não contam. Endereçada a uma ativação, ela vai só àquela.
+- **Esperas**: ficam no agregado `ProcessRun`, como as inscrições de sinal, gravadas por diferença na transação da execução, na partição `WS#<workspaceId>#SUB#message#<nome>`, um item por ativação. O interpretador as informa (`RunMessageWaits.of`), e a leitura da execução as devolve em `messageSubscriptions`, com a etapa e, quando é uma borda, a borda. A tarefa de recebimento e a espera por evento abrem uma ativação `message`, sem tarefa.
+- **Envio**: é o fato `run.message-sent.v1`, gravado com a projeção do passo e levado pela outbox à `run-inbox` e à `integration-inbox` ([ADR 0040](./0040-topologia-de-mensagens-da-execucao.md)).
+- **Pela tela**: `POST /v1/workspaces/{workspaceId}/runs/{runId}/messages`, com `executions:manage`, recebe a ativação, o nome e os valores. A API confere que a ativação espera aquela mensagem, na etapa ou numa borda, grava `run.message-requested.v1` e responde `202` com o recibo; a `Idempotency-Key` identifica a mensagem.
+- **De fora**: a entrada `PUBLISH_MESSAGE` do serviço de integrações publica `run.message-publication-requested.v1`, e o webhook `message.sent` leva para fora a mensagem que uma execução enviou ([ADR 0048](./0048-servico-de-integracoes-webhooks-e-entrada-externa.md)).
+- **Entrega**: um update do Temporal (`message`), com validador que recusa a execução encerrada (`run_closed`) e a ativação que não espera a mensagem (`activation_not_waiting`). Quem reconhece a repetição é o workflow, pelo identificador da mensagem e pela ativação, e devolve a mesma resposta. A espera escolhida pelo nome é gravada antes da entrega (`WS#<workspaceId>#MESSAGE#<messageId>`, com o prazo de 30 dias dos recibos), para a reentrega da fila voltar à mesma.
+- **Carga divergente**: o campo que não é do tipo declarado fica de fora, e a etapa segue. A resposta do update diz quais foram.
+- **Borda que interrompe**: cancela a atividade em curso no worker Go. O efeito dela pode ter ocorrido, e o fato `run.activity-cancelled.v1` o diz na linha do tempo.
+- **Linha do tempo**: a espera (`run.message-wait-started.v1`, e `run.message-wait-withdrawn.v1` quando sai sem a mensagem), o envio, a captura pela borda (`run.message-caught.v1`), o registro pela tela e a recusa (`run.message-rejected.v1`). Só o envio e o registro levam os valores.
+- **Resolução direta**: o sinal endereçado a uma ativação ([ADR 0043](./0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)) segue para as versões publicadas antes e para a espera sem mensagem.
+
+**Semântica 4.** A publicação grava a semântica 4, que liga o lançamento e a captura descritos acima ([ADR 0043](./0043-controle-da-execucao-sinais-pausa-incidentes-e-execucoes-filhas.md)). Versão publicada antes não muda: o documento dela não tem `declarations`, o hash é o mesmo e o comportamento depende do número gravado. No workflow, os caminhos de erro, de escalação, de sinal e de mensagem ficam atrás dos marcadores `bpmn-errors`, `bpmn-escalations`, `bpmn-signals` e `bpmn-messages` do `Workflow.getVersion`.
 
 **Observabilidade.** Cada caminho novo deixa o fato na linha do tempo e uma medida; o que para uma etapa, ou chega e não muda nada, deixa também uma linha de log. Os valores da carga não vão para log, medida nem span.
 
 - **Erro**: o lançamento, a captura e a subida para a mãe são medidos (`ErrorThrown`, `ErrorCaught` e `ErrorPropagated`). O erro sem captura leva a linha em `WARN`, com a ativação e o código, e a medida `ErrorUnhandled`.
 - **Escalação**: `EscalationThrown`, `EscalationCaught`, `EscalationUnresolved` e `EscalationPropagated`. A que a mãe não aplica, ou que encontra a mãe encerrada, leva a linha e a medida `EscalationDiscarded`, com o código e o motivo.
 - **Sinal**: `SignalThrown` e `SignalCaught`. Cada difusão registra, também sem ninguém à escuta, quantas execuções estavam inscritas, quantas receberam e quais já tinham terminado, na linha e na medida `SignalBroadcastReach`. O sinal que a execução não aplica leva a linha e a medida `SignalDiscarded`, com o motivo.
+- **Mensagem**: `MessageSent` e `MessageCaught`. Cada mensagem consumida, também sem ninguém à espera, leva a linha e a medida `MessageDeliveries`, por tipo, nome e resultado: `delivered`, `mismatched`, `ambiguous` ou `not_waiting`. A repetida e a que encontra a espera fechada levam a linha e a medida `MessageDiscarded`, com o motivo. A carga divergente e a atividade cancelada pela borda levam uma linha em `WARN`, com os nomes dos campos e nunca os valores.
 - **De fora**: o pedido fica nas recepções da integração. A repetição da mesma chave, que não grava nada, leva uma linha com o `eventId` do primeiro pedido.
 - **Traces**: a publicação e o consumo levam o tipo da mensagem ([ADR 0055](./0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)), a difusão tem um span por execução, e a escalação da filha aparece no trace da mãe ([ADR 0056](./0056-traces-no-temporal.md)).
 - **No workflow**: a linha e a medida saem pelo logger do Temporal, que cala no replay, e não mudam o histórico.
@@ -75,15 +91,9 @@ Quem lança preenche cada campo da carga com uma expressão. Quem captura guarda
 
 O que segue está decidido e não existe no código.
 
-**Mensagens.**
+**Retenção.** A `Message` ganha um prazo de retenção: a que chega antes da espera fica guardada por ele e é entregue quando a inscrição aparece. Hoje a mensagem sem espera não vai a ninguém.
 
-- `Message` declarada no processo, com nome, `itemRef` e prazo de retenção; envio e recebimento por tarefa e por evento, inclusive na borda, com a mesma regra de casamento.
-- Casam pelo nome e pelas chaves de correlação. Sem chave, a entrega só acontece se houver exatamente uma espera; havendo várias, é recusada como ambígua.
-- A mensagem que chega antes da espera fica guardada pelo prazo declarado e é entregue quando a inscrição aparece.
-- O sinal endereçado a uma ativação continua como resolução direta, para versões publicadas e esperas sem `messageRef`.
-- Para fora, o webhook `message.sent` e os conectores; de fora, a entrada da integração.
-
-**Correlação.** `CorrelationProperty`, `CorrelationKey` e `CorrelationSubscription` declaradas no processo, com expressões em CEL. A chave ligada a dados do processo é calculada na criação e recalculada quando eles mudam; a chave sem vínculo é preenchida pelo primeiro envio ou recebimento; a chave preenchida que casa tem preferência sobre a vazia. Chave sem propriedade é aceita no rascunho e recusada na publicação quando usada.
+**Correlação.** Além do nome, a mensagem casa pelas chaves de correlação, que filtram as esperas antes da contagem. `CorrelationProperty`, `CorrelationKey` e `CorrelationSubscription` declaradas no processo, com expressões em CEL. A chave ligada a dados do processo é calculada na criação e recalculada quando eles mudam; a chave sem vínculo é preenchida pelo primeiro envio ou recebimento; a chave preenchida que casa tem preferência sobre a vazia. Chave sem propriedade é aceita no rascunho e recusada na publicação quando usada.
 
 **Interfaces e colaboração.** `Interface` e `Operation` declaradas no processo, com as atividades do catálogo apresentadas como operações embutidas; importação de WSDL 1.1 e conector SOAP; e a colaboração definicional, com participantes, fluxos de mensagem e chaves. A convivência de `operationRef` com `messageRef` será revista antes da implementação das mensagens.
 
@@ -98,10 +108,14 @@ Alternativas que ficaram de fora:
 - Um workflow sinalizar o outro direto para difundir o sinal: não há como achar os inscritos.
 - Inscrições gravadas à parte da execução: a gravação deixaria de ser atômica com ela.
 - Entregar o sinal que vem de fora ativação por ativação, da mais interna para a mais externa: a espera de dentro seguiria, e dispararia trabalho, antes de a borda de fora interrompê-la, e o mesmo desenho daria resultados diferentes conforme quem lançou o sinal. Inverter a ordem não igualaria as origens: a borda de dentro que não interrompe deixaria de capturar.
+- Entregar a mensagem a todas as esperas do nome: seria o sinal com outro nome, e cada execução agiria sobre uma mensagem que era de uma delas.
+- Entregar a mensagem à espera mais antiga: a escolha dependeria da ordem de abertura, que ninguém desenhou.
+- Escolher a espera de novo a cada entrega da fila: a reentrega acharia outra espera, e a mesma mensagem agiria em duas execuções.
+- Identificador fixo no update da mensagem: o Temporal responderia à repetição sem o workflow vê-la, e ela não deixaria linha nem medida.
 - Entregar o sinal difundido por um update do Temporal em cada ativação: na reentrega, o mesmo sinal alcançaria uma espera aberta depois da primeira.
 
 ## Consequências
 
-- **Ganhos**: o processo lança e captura erro e escalação sem pessoa no meio; a falha de atividade pode ter caminho próprio no desenho; a versão publicada leva as próprias definições; e a simulação percorre os mesmos caminhos da execução.
-- **Custos e riscos**: a mesma definição se repete entre processos, casada por nome ou código, e nomes iguais por engano se cruzam; o efeito incerto ainda pede uma pessoa; um ramo com vários passos automáticos pode ainda não estar escutando quando o sinal da própria execução é entregue; não há proteção contra laço de sinais entre processos, que só aparece na medida das difusões por nome; o sinal lançado com a pausa pedida só é difundido na retomada, e se perde se a execução for cancelada antes dela; a borda que interrompe num bloco com `let-finish` deixa a filha seguir até o fim; cada mudança do workflow pede marcador e histórico de replay.
+- **Ganhos**: o processo lança e captura erro e escalação sem pessoa no meio; duas execuções, ou uma execução e um sistema de fora, trocam mensagens com a carga conferida; a falha de atividade pode ter caminho próprio no desenho; a versão publicada leva as próprias definições; e a simulação percorre os mesmos caminhos da execução.
+- **Custos e riscos**: a mesma definição se repete entre processos, casada por nome ou código, e nomes iguais por engano se cruzam; o efeito incerto ainda pede uma pessoa; um ramo com vários passos automáticos pode ainda não estar escutando quando o sinal da própria execução é entregue; não há proteção contra laço de sinais entre processos, que só aparece na medida das difusões por nome; o sinal lançado com a pausa pedida só é difundido na retomada, e se perde se a execução for cancelada antes dela; a borda que interrompe num bloco com `let-finish` deixa a filha seguir até o fim; a mensagem sem chave de correlação fica ambígua assim que duas execuções esperam o mesmo nome, e a que chega antes da espera se perde, até a correlação e a retenção existirem; a atividade cancelada por uma mensagem pode ter tido efeito fora da plataforma, que uma pessoa precisa conferir; cada mudança do workflow pede marcador e histórico de replay.
 - **Gatilho de revisão**: a troca do recorte de JSON Schema por XSD ou de CEL por XPath, para o intercâmbio com XML.
