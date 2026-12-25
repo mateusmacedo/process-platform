@@ -4,6 +4,8 @@ Parte da [entrega 13](../13-catalogo-de-nos-bpmn.md), issue [#172](https://githu
 
 Levantamento de 24/12/2026: 90 requisitos, 89 ausentes, 1 parciais e 0 atendidos.
 
+Estado depois do primeiro passo da parte: 89 ausentes, 1 parciais e 0 atendidos. Nenhum requisito mudou de estado na conferência.
+
 ## Ausentes (89)
 
 - **01:01-014** (regra) `Process Modeling: Conversation diagrams`: Deve suportar Conversation diagrams, que incluem Pools, Conversations e Conversation Links (capítulo 9). Seção 2.1.1 BPMN Process Types, linha 1241. Falta: Não há diagrama de conversa: nem conversação, nem conversation link. Camadas: catalogo, validacao, interpretador, worker, servicos, contratos, painel, e2e.
