@@ -45,11 +45,11 @@ function outputOf(mode: string, fallback: OutputMode): OutputMode {
  * `eventInputs` (os dados lançados), e só quem captura tem `eventOutputs` (os dados capturados).
  */
 function eventRoleOf(type: NodeType): EventRole | undefined {
-  const names = type.fields.map((field) => field.name);
-  if (names.includes('eventInputs')) {
+  const names = new Set(type.fields.map((field) => field.name));
+  if (names.has('eventInputs')) {
     return 'throw';
   }
-  return names.includes('eventOutputs') ? 'catch' : undefined;
+  return names.has('eventOutputs') ? 'catch' : undefined;
 }
 
 /** O que o nó lança ou captura, com os tipos que o painel conhece, na ordem em que a tela os oferece. */

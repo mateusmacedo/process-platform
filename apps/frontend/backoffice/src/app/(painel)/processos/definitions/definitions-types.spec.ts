@@ -28,8 +28,8 @@ describe('withDocumentation', () => {
     expect(
       withDocumentation({ documentation: [{ text: 'só' }], text: '' }),
     ).toBeUndefined();
-    expect(withDocumentation({ documentation: undefined, text: '' })).toBe(
-      undefined,
-    );
+    expect(
+      withDocumentation({ documentation: undefined, text: '' }),
+    ).toBeUndefined();
   });
 });
