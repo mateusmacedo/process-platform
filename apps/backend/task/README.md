@@ -61,7 +61,7 @@ O OpenAPI é gerado das rotas e versionado em `openapi/openapi.yaml` (o BFF conf
 | `LOG_LEVEL`                                                                | Nível do log (padrão `INFO`)                                                                     |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`                                              | Opcional: endereço do Collector (OTLP sobre HTTP); vazio desliga o trace                         |
 
-A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, o repassa ao `access` e ao `activity-worker`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span.
+A aplicação HTTP usa a lib `tracing` ([ADR 0052](../../../docs/adr/0052-traces-http-com-opentelemetry-nos-servicos.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, o pedido continua o trace de quem chamou, o repassa ao `access` e ao `activity-worker`, e o log leva `mdc.traceId` e `mdc.spanId`; `/health` fica sem span. As chamadas ao DynamoDB, ao S3 e ao Secrets Manager entram no mesmo trace.
 
 As permissões da pessoa vêm do `GET /me` do `access`, com o `Bearer` dela, a cada pedido ([ADR 0033](../../../docs/adr/0033-isolamento-por-workspace-e-autorizacao-nos-servicos.md)), e os papéis e os agrupamentos dela, ou se cada pessoa indicada na reatribuição participa do workspace (até quatro consultas de cada vez), do `GET /workspaces/{workspaceId}/members/{personId}` (a porta `People`; `404` é "não participa"), só quando a resposta depende deles e uma vez por pedido. As duas consultas têm o mesmo prazo (1 s para conectar e 5 s para responder) e cabem nos 29 s da função; a falha do `access` vira `500 internal`. A role da função lê a tarefa e os índices `gsi1`, `gsi2` e `gsi4` (`GetItem`, `Query`) e grava numa `TransactWriteItems` de `Put` e, na troca de candidatos, de `Delete` (`PutItem` e `DeleteItem`).
 
@@ -74,7 +74,7 @@ São três projetos Gradle nesta pasta, que viram projetos do Nx, com os pacotes
 - `task-consumer` (`consumer/`): a aplicação Quarkus de gatilhos não HTTP, só com `quarkus-amazon-lambda` e sobre o `task-core` ([ADR 0008](../../../docs/adr/0008-adapters-de-runtime.md) e [ADR 0040](../../../docs/adr/0040-topologia-de-mensagens-da-execucao.md)): a função `commands` consome a fila de entrada do `task` e muda as tarefas pelas mensagens da execução, e o `publisher` e o `sweep` publicam a outbox ([README dele](./consumer/README.md)).
 - `task-persistence` (`packages/task-persistence`): a lib dos adaptadores do DynamoDB (`DynamoTasks`, a porta `Tasks`, com o `CommandRecords`, o ponto único que junta o recibo da chave e a outbox à transação de cada gravação); a raiz de composição de cada aplicação produz o `TableName`, com o nome da tabela da própria configuração ([README da lib](../../../packages/task-persistence/README.md)).
 
-Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`.
+Os logs saem em JSON no stdout, com o nível de `LOG_LEVEL`. O pedido recusado leva o código em `mdc.code` da `request_completed` e conta na medida `RequestRefusals`, com `code`, `status` e `route`.
 
 ## Dados
 
