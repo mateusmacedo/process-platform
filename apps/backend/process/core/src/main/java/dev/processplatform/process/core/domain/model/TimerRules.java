@@ -11,8 +11,8 @@ import dev.processplatform.process.graph.domain.model.NodeField;
 
 /**
  * A definição de tempo de uma borda: um só entre a data, a duração e a
- * repetição (BPMN, Table 10.101). O que a data e a duração dizem é conferido
- * com os dados do nível ({@link BoundaryTimeRules}).
+ * repetição (BPMN, Table 10.101). O que cada um diz é conferido com os dados do
+ * nível ({@link BoundaryTimeRules}).
  */
 final class TimerRules {
 
@@ -38,8 +38,9 @@ final class TimerRules {
   }
 
   /**
-   * WHY: a repetição é lida e gravada para o desenho não a perder, e recusada
-   * aqui enquanto a execução não a dispara.
+   * WHY: a repetição na borda que interrompe é um desenho válido, mas a
+   * atividade sai no primeiro disparo, e quem a desenhou pode esperar os
+   * outros. Por isso ela avisa, e não recusa (ADR 0060).
    */
   private static List<ValidationIssue> timeIssues(Node boundary,
       EventDefinition.TimerDefinition timer) {
@@ -48,17 +49,20 @@ final class TimerRules {
         .filter(time -> !Names.isBlank(time)).count();
     if (times == 0) {
       return List.of(issue("timer-without-time", boundary, timer,
-          "indique a data ou a duração do evento de tempo"));
+          "indique a data, a duração ou a repetição do evento de tempo"));
     }
     if (times > 1) {
       return List.of(issue("timer-with-many-times", boundary, timer,
           "o evento de tempo aceita só um entre a data, a duração e a "
               + "repetição"));
     }
-    if (!Names.isBlank(timer.timeCycle())) {
-      return List.of(issue("timer-cycle-unsupported", boundary, timer,
-          "a repetição do evento de tempo ainda não é executada; use a data "
-              + "ou a duração"));
+    if (!Names.isBlank(timer.timeCycle())
+        && BoundaryRules.interrupts(boundary)) {
+      return List.of(issue("timer-cycle-interrupting", boundary, timer,
+          "a borda interrompe a atividade, e só a primeira ocorrência da "
+              + "repetição vale; para repetir, use uma borda que não "
+              + "interrompe")
+          .warning());
     }
     return List.of();
   }

@@ -3,6 +3,7 @@ package dev.processplatform.process.core.domain.model;
 import static dev.processplatform.process.core.domain.model.TestIssues.keys;
 import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.after;
 import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.at;
+import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.every;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.end;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
@@ -14,6 +15,7 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -26,8 +28,8 @@ import dev.processplatform.process.graph.domain.model.ScriptedExpressions;
 import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
 
 /**
- * A data e a duração da borda presa à aprovação "t", de chave "atual", que vem
- * depois da aprovação de chave "antes".
+ * A data, a duração e a repetição da borda presa à aprovação "t", de chave
+ * "atual", que vem depois da aprovação de chave "antes".
  */
 class BoundaryTimeRulesTest {
 
@@ -55,6 +57,9 @@ class BoundaryTimeRulesTest {
         at("b", "t", " 2026-12-25T10:00:00-03:00 "),
         at("b", "t", "etapas.antes.parecer"), after("b", "t", "PT30M"),
         after("b", "t", "P1M"), after("b", "t", "etapas.antes.parecer"),
+        every("b", "t", "R3/PT1H"),
+        every("b", "t", " R/2026-12-25T10:00/P7D "),
+        every("b", "t", "etapas.antes.parecer"), every("b", "t", " "),
         after("b", "t", " "), after("b", "t", null),
         after("b", null, "30"), node("b", NodeKind.EXCEPTION).attachedTo("t"),
         node("b", NodeKind.TIMER).attachedTo("t"));
@@ -78,6 +83,32 @@ class BoundaryTimeRulesTest {
     assertEquals(
         "b: a duração precisa estar em ISO 8601, como PT30M ou P2D.",
         duration.get(0).message());
+  }
+
+  @Test
+  void refusesAConstantThatIsNotACycle() {
+    ValidationIssue issue = of(every("b", "t", "30")).get(0);
+
+    assertEquals("timer-not-iso:b:def-b", issue.key());
+    assertEquals("b: a repetição precisa estar em ISO 8601, como R3/PT1H ou "
+        + "R/P1D.", issue.message());
+  }
+
+  @ParameterizedTest
+  @CsvSource(delimiter = '|', value = {
+      "R0/PT1H | timer-cycle-without-repetition | b: a repetição precisa "
+          + "acontecer ao menos uma vez; o número depois do R é o total de "
+          + "ocorrências.",
+      "R/PT59S | timer-cycle-too-short | b: o intervalo da repetição precisa "
+          + "ser de pelo menos 1 minuto."})
+  void refusesTheCycleThatNeverHappensAndTheOneTooShort(String cycle,
+      String code, String message) {
+    List<ValidationIssue> issues = of(every("b", "t", cycle));
+
+    assertEquals(List.of(code + ":b:def-b"), keys(issues));
+    assertEquals(message, issues.get(0).message());
+    assertEquals("eventDefinitions", issues.get(0).field());
+    assertEquals(Severity.ERROR, issues.get(0).severity());
   }
 
   @Test
