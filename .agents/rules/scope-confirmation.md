@@ -24,6 +24,15 @@ Esta rule não tem `paths:`: vale em toda sessão e para qualquer tarefa, em qua
 
 A milestone de tema (título sem número), descrita na rule [`github-tracking`](./github-tracking.md), não é de entrega e fica fora desta conta.
 
+## Nenhuma issue nova durante a entrega
+
+Definição do mantenedor (25/12/2026): "proibido abrir novas issues; tudo novo que descobrir deve ser feito imediatamente; ater-se somente ao que está aberto".
+
+- **OBRIGATÓRIO**: com a entrega em andamento, o trabalho é o das issues que já estão abertas. O que for descoberto pelo caminho (defeito, achado da esteira, pendência, o que o escopo confirmado pede e ficou de fora) é feito na hora, na branch e no PR do trabalho aberto, e fica no relatório de decisões.
+- [O QUE FAZER]: corrigir o achado no pacote em andamento e fechar as issues abertas, uma a uma, pelo PR.
+- [PROIBIÇÃO]: abrir issue nova (de fatia, de defeito, de achado ou de pendência), adiar o achado para uma lista do fim da entrega, e preparar a issue de um pacote antes de o anterior entrar na `main`.
+- **MOTIVO**: em 25/12/2026, a milestone da entrega 13 tinha 71 issues abertas e 15 fechadas. Em 14 horas foram criadas 11 e fechadas 7: duas nasceram antes da hora, para o pacote seguinte, e uma, de um achado da esteira, enquanto três esperavam um PR vermelho. A contagem subia a cada entrega, e o mantenedor já tinha alertado.
+
 ## Entrega concluída só com prova
 
 - **OBRIGATÓRIO**: a entrega só é dada por concluída com cada item do pedido provado: o teste, a esteira verde ([`local-ci-first`](./local-ci-first.md)) e, no que uma pessoa opera, a tela ([`frontend-delivery`](./frontend-delivery.md)).
