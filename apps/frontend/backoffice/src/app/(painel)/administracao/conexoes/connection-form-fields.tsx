@@ -12,13 +12,13 @@ import {
   CONNECTION_RATE_MIN,
   type ConnectionType,
 } from '@/shared/api/connection-contract';
+import { TextAreaField, TextField } from '@/shared/ui/text-fields';
 
 import type {
   ConnectionDraft,
   DraftField,
   DraftProblems,
 } from './connection-draft';
-import { TextAreaField, TextField } from './connection-form-inputs';
 
 export const CONNECTION_TYPE_LABELS: Readonly<Record<ConnectionType, string>> =
   {
