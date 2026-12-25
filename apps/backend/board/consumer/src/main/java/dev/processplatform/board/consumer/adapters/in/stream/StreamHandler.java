@@ -16,7 +16,8 @@ import jakarta.inject.Named;
 /**
  * O handler de lote do DynamoDB Streams na Lambda, escolhido por
  * {@code QUARKUS_LAMBDA_HANDLER=stream}: entrega o lote ao {@link StreamBatch}
- * com as {@link StreamChanges} desta aplicação.
+ * com as {@link StreamChanges} desta aplicação, cada fato no span dele
+ * ({@link TracedFacts}).
  *
  * <p>
  * NOTE: o handler é por aplicação, e não da lib, porque só a aplicação sabe
@@ -29,7 +30,7 @@ public class StreamHandler implements RequestStreamHandler {
 
   @Inject
   public StreamHandler(ObjectMapper json, StreamChanges changes) {
-    this.batch = new StreamBatch(json, changes);
+    this.batch = new StreamBatch(json, new TracedFacts(changes));
   }
 
   @Override

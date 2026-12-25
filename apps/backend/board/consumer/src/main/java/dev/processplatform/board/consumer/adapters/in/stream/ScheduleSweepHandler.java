@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dev.processplatform.board.core.application.service.RunScheduledAutomations;
 import dev.processplatform.board.core.application.service.RunScheduledAutomations.Outcome;
 import dev.processplatform.board.core.application.service.RunScheduledAutomations.ScheduleRun;
+import dev.processplatform.outbox.MessageSpan;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
@@ -30,7 +31,7 @@ import jakarta.inject.Named;
  * um minuto depois, tenta de novo, então a invocação não falha para a Lambda
  * repetir, como o {@code reconciler}.
  */
-@Named("schedule-sweep")
+@Named(FunctionSpans.SCHEDULE_SWEEP)
 public class ScheduleSweepHandler implements RequestStreamHandler {
 
   /** Agendas vencidas por varredura; cada uma lê até 50 cartões. */
@@ -53,6 +54,14 @@ public class ScheduleSweepHandler implements RequestStreamHandler {
   public void handleRequest(InputStream input, OutputStream output,
       Context context) throws IOException {
     ObjectNode response = json.createObjectNode();
+    try (
+        MessageSpan span = FunctionSpans.open(FunctionSpans.SCHEDULE_SWEEP)) {
+      swept(response, span);
+    }
+    json.writeValue(output, response);
+  }
+
+  private void swept(ObjectNode response, MessageSpan span) {
     try {
       List<ScheduleRun> runs = sweep.execute(SCHEDULES_PER_RUN).await()
           .atMost(RUN_TIMEOUT).runs();
@@ -66,11 +75,11 @@ public class ScheduleSweepHandler implements RequestStreamHandler {
           .put("truncated", truncated(runs))
           .put("stopped", false);
     } catch (RuntimeException failure) {
+      span.failed(failure);
       LOG.warnf(failure, "Scheduled automation sweep stopped; the next run"
           + " retries the schedules still due");
       response.put("stopped", true);
     }
-    json.writeValue(output, response);
   }
 
   private static long count(List<ScheduleRun> runs, Outcome outcome) {

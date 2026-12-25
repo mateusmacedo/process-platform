@@ -73,7 +73,7 @@ O gatilho começa em `LATEST`, com lotes de até 100 registros, até 5 tentativa
 
 ## Traces
 
-A aplicação usa a lib `tracing` ([ADR 0055](../../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, a função `publisher` abre o span `publish <tipo>`, e a `stream` e a `commands` abrem um `process <tipo>` por fato ou mensagem que tratam. Cada span é a raiz de um trace próprio, ligado por link ao de quem gravou o fato; sem o endereço, o SDK nasce desligado.
+A aplicação usa a lib `tracing` ([ADR 0055](../../../../docs/adr/0055-traces-nas-mensagens-link-e-traceparent-no-envelope.md)): com `OTEL_EXPORTER_OTLP_ENDPOINT`, a função `publisher` abre o span `publish <tipo>`, e a `stream` e a `commands` abrem um `process <tipo>` por fato, com ou sem esquema, ou mensagem que tratam. Cada span desses é a raiz de um trace próprio, ligado por link ao de quem gravou o fato. O `reconciler`, o `schedule-sweep` e a `sweep` abrem um `process <função>` por execução, sem link, porque nenhum fato a causa. Sem o endereço, o SDK nasce desligado.
 
 ## Comandos
 
