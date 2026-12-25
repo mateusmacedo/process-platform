@@ -223,6 +223,33 @@ func TestRelayRepassaOErroDoServicoComoResposta(t *testing.T) {
 	}
 }
 
+func TestReplyDizOCodigoDoErroDoServico(t *testing.T) {
+	cases := []struct {
+		label  string
+		status int
+		body   string
+		want   string
+	}{
+		{"corpo de erro do serviço", http.StatusConflict, `{"error":{"code":"run_closed","message":"A execução terminou"}}`, "run_closed"},
+		{"corpo com campos a mais", http.StatusUnprocessableEntity, `{"error":{"code":"invalid_graph","issues":[{"node":"n"}]}}`, "invalid_graph"},
+		{"resposta de sucesso", http.StatusOK, `{"error":{"code":"run_closed"}}`, ""},
+		{"corpo que não é JSON", http.StatusBadGateway, `<html>`, ""},
+		{"corpo sem código", http.StatusPreconditionFailed, `{"status":412}`, ""},
+		{"erro que não é objeto", http.StatusBadRequest, `{"error":"run_closed"}`, ""},
+		{"texto no lugar do código", http.StatusBadRequest, `{"error":{"code":"Cliente 123 não existe"}}`, ""},
+		{"código acima do teto", http.StatusBadRequest, `{"error":{"code":"` + strings.Repeat("a", 65) + `"}}`, ""},
+	}
+	for _, test := range cases {
+		t.Run(test.label, func(t *testing.T) {
+			reply := Reply{Status: test.status, Body: []byte(test.body)}
+
+			if got := reply.ErrorCode(); got != test.want {
+				t.Errorf("código %q, esperava %q", got, test.want)
+			}
+		})
+	}
+}
+
 func TestRelayTrataARecusaDoTokenComoSessaoNaoAutenticada(t *testing.T) {
 	server, _ := relayStub(t, http.StatusUnauthorized, "", nil)
 

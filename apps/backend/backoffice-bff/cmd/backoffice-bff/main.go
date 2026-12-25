@@ -128,6 +128,7 @@ func buildRouter(
 	taskHTTP := serviceClient(taskTimeout)
 	integrationHTTP := serviceClient(integrationTimeout)
 	changesHTTP := serviceClient(changesQueryTimeout)
+	metrics := newMetricsWriter(os.Stdout, metricsService)
 	groups := []routeGroup{
 		accessRelay(sessions, sessionCookies, relay.NewClient(settings.accessBaseURL, accessHTTP, accessMaxReplyBytes)),
 		boardRelay(sessions, sessionCookies, relay.NewClient(settings.boardBaseURL, boardHTTP, boardMaxReplyBytes)),
@@ -135,9 +136,10 @@ func buildRouter(
 		runRelay(sessions, sessionCookies, relay.NewClient(settings.runBaseURL, runHTTP, runMaxReplyBytes)),
 		taskRelay(sessions, sessionCookies, relay.NewClient(settings.taskBaseURL, taskHTTP, taskMaxReplyBytes)),
 		integrationRelay(sessions, sessionCookies, relay.NewClient(settings.integrationBaseURL, integrationHTTP, integrationMaxReplyBytes)),
-		realtimeChannel(sessions, sessionCookies, changeLogs(settings, changesHTTP), newMetricsWriter(os.Stdout, metricsService)),
+		realtimeChannel(sessions, sessionCookies, changeLogs(settings, changesHTTP), metrics),
 	}
-	return traces.handler(newRouter(handlers, protection, groups...)), traces.shutdown, nil
+	router := measureRefusals(newRouter(handlers, protection, groups...), metrics)
+	return traces.handler(router), traces.shutdown, nil
 }
 
 // changeLogs liga cada dono do registro de mudanças ao endereço do serviço
