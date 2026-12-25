@@ -71,21 +71,35 @@ public record MessageListening(List<MessageListener> current,
     return !Set.copyOf(current).equals(Set.copyOf(stored));
   }
 
-  /** As inscrições que a gravação cria. */
+  /**
+   * As inscrições que a gravação cria ou regrava: a espera nova e a que passou
+   * a exigir outro valor de uma chave de correlação.
+   */
   public Set<MessageSubscription> added() {
-    return missing(current, stored);
+    Set<MessageSubscription> subscriptions = subscriptionsOf(current);
+    subscriptions.removeAll(subscriptionsOf(stored));
+    return subscriptions;
   }
 
-  /** As inscrições que a gravação apaga. */
+  /**
+   * As inscrições que a gravação apaga: as das esperas que acabaram.
+   *
+   * <p>
+   * WHY: a que só mudou de chave é regravada no mesmo item, e uma transação do
+   * DynamoDB não aceita duas ações no mesmo item.
+   */
   public Set<MessageSubscription> released() {
-    return missing(stored, current);
+    Set<MessageSubscription> kept = subscriptionsOf(current);
+    Set<MessageSubscription> subscriptions = subscriptionsOf(stored);
+    subscriptions.removeIf(
+        known -> kept.stream().anyMatch(known::isSameWaitAs));
+    return subscriptions;
   }
 
-  private static Set<MessageSubscription> missing(List<MessageListener> from,
-      List<MessageListener> known) {
+  private static Set<MessageSubscription> subscriptionsOf(
+      List<MessageListener> listeners) {
     Set<MessageSubscription> subscriptions = new LinkedHashSet<>();
-    from.forEach(listener -> subscriptions.add(listener.subscription()));
-    known.forEach(listener -> subscriptions.remove(listener.subscription()));
+    listeners.forEach(listener -> subscriptions.add(listener.subscription()));
     return subscriptions;
   }
 }

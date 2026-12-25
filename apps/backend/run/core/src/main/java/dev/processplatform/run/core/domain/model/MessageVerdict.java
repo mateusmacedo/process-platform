@@ -6,8 +6,11 @@ import java.util.Objects;
 /**
  * O que o motor fez com a mensagem endereçada a uma ativação: entregou, com
  * os campos da carga que não são do tipo declarado, que ficam de fora, ou
- * recusou, porque a execução já foi encerrada ({@code run_closed}) ou porque a
- * ativação já não espera aquela mensagem ({@code activation_not_waiting}).
+ * recusou, porque a execução já foi encerrada ({@code run_closed}), porque a
+ * ativação já não espera aquela mensagem ({@code activation_not_waiting}),
+ * porque ela leva outro valor numa chave de correlação que a execução já tem
+ * ({@code correlation_mismatch}) ou porque não traz o valor de uma chave que
+ * deveria levar ({@code key_not_extracted}).
  */
 public sealed interface MessageVerdict {
 
@@ -22,7 +25,9 @@ public sealed interface MessageVerdict {
 
     public enum Reason {
       RUN_CLOSED("run_closed"),
-      ACTIVATION_NOT_WAITING("activation_not_waiting");
+      ACTIVATION_NOT_WAITING("activation_not_waiting"),
+      CORRELATION_MISMATCH("correlation_mismatch"),
+      KEY_NOT_EXTRACTED("key_not_extracted");
 
       private final String value;
 
@@ -32,6 +37,11 @@ public sealed interface MessageVerdict {
 
       public String value() {
         return value;
+      }
+
+      /** A recusa pelas chaves de correlação, que pede a atenção de alguém. */
+      public boolean byCorrelation() {
+        return this == CORRELATION_MISMATCH || this == KEY_NOT_EXTRACTED;
       }
     }
 

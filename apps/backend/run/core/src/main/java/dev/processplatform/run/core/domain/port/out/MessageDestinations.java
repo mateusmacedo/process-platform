@@ -22,4 +22,11 @@ public interface MessageDestinations {
   /** Grava a escolha e emite a que vale: esta ou a que outra entrega gravou. */
   Uni<MessageTarget> settle(WorkspaceId workspace, String messageId,
       MessageTarget chosen);
+
+  /**
+   * Desfaz a escolha da espera que recusou a mensagem, para outra poder
+   * recebê-la; a escolha que já é outra fica como está.
+   */
+  Uni<Void> release(WorkspaceId workspace, String messageId,
+      MessageTarget refused);
 }

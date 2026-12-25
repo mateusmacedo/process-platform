@@ -19,10 +19,12 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.RunKeyValue;
 import dev.processplatform.run.core.RunError;
 import dev.processplatform.run.core.domain.model.EngineState.Closed;
 import dev.processplatform.run.core.domain.model.EngineState.Paused;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.ActivityCancelled;
+import dev.processplatform.run.core.domain.model.InterpreterEffect.CorrelationKeys;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.Finished;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MessageCaught;
 import dev.processplatform.run.core.domain.model.InterpreterEffect.MessageListeners;
@@ -223,6 +225,43 @@ class ProcessRunMessagesTest {
         "Cancelado", "cancelamento", true)), caught.facts());
     assertEquals("run.message-sent.v1", sent.facts().get(0).type());
     assertEquals("run.message-caught.v1", caught.facts().get(0).type());
+  }
+
+  @Test
+  void theSentMessageCarriesTheDeclaredRetention() {
+    Change<ProcessRun> sent = activeRun().project(new MessageSent("n-send",
+        "Avisar", PAID, VALUES, Optional.of("PT24H")), bySystem("evt-1"));
+
+    assertEquals(List.of(new RunFact.MessageSent(
+        occurrence("system", "evt-1"), "n-send", "Avisar", PAID, VALUES,
+        Optional.of("PT24H"))), sent.facts());
+  }
+
+  @Test
+  void theCorrelationKeysChangeWithoutAFactAndStayAfterTheEnd() {
+    List<RunKeyValue> keys = List.of(CorrelationSamples
+        .value(CorrelationSamples.ORDER, 7.0));
+
+    Change<ProcessRun> change = waiting().project(new CorrelationKeys(keys),
+        bySystem(EVENT));
+
+    assertEquals(List.of(), change.facts());
+    assertEquals(keys, change.state().correlationKeys());
+    assertEquals(List.of(LISTENER), change.state().messages().current());
+    assertEquals(keys, finished(change.state()).correlationKeys());
+  }
+
+  @Test
+  void theKeysOfTheRunSurviveEveryOtherChange() {
+    List<RunKeyValue> keys = List.of(CorrelationSamples
+        .value(CorrelationSamples.ORDER, 7.0));
+    ProcessRun run = activeRun()
+        .project(new CorrelationKeys(keys), bySystem(EVENT)).state()
+        .project(WAIT, bySystem(EVENT)).state()
+        .project(new MessageListeners(List.of(LISTENER)), bySystem(EVENT))
+        .state().requestPause(Optional.empty(), byAna("k-pause")).state();
+
+    assertEquals(keys, run.correlationKeys());
   }
 
   @Test

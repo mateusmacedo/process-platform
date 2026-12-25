@@ -1,10 +1,22 @@
 package dev.processplatform.run.core.application.service;
 
+import static dev.processplatform.run.core.RunSamples.CLOCK;
+import static dev.processplatform.run.core.RunSamples.NOW;
 import static dev.processplatform.run.core.RunSamples.WORKSPACE;
 import static dev.processplatform.run.core.RunSamples.await;
+import static dev.processplatform.run.core.domain.model.CorrelationSamples.ORDER;
+import static dev.processplatform.run.core.domain.model.CorrelationSamples.ORDER_NAME;
+import static dev.processplatform.run.core.domain.model.CorrelationSamples.ORDER_PROPERTY;
+import static dev.processplatform.run.core.domain.model.CorrelationSamples.STORE;
+import static dev.processplatform.run.core.domain.model.CorrelationSamples.filled;
+import static dev.processplatform.run.core.domain.model.CorrelationSamples.open;
+import static dev.processplatform.run.core.domain.model.CorrelationSamples.withoutValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -13,66 +25,65 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.CorrelationResult;
+import dev.processplatform.process.graph.domain.model.MessageCorrelation.Candidate;
+import dev.processplatform.process.graph.domain.model.MessageCorrelation.Choice;
+import dev.processplatform.process.graph.domain.model.RunKeyCriterion;
 import dev.processplatform.run.core.application.service.PublishMessage.Outcome;
 import dev.processplatform.run.core.domain.model.ActivationId;
 import dev.processplatform.run.core.domain.model.AddressedMessage;
+import dev.processplatform.run.core.domain.model.FakeExpressionEngine;
 import dev.processplatform.run.core.domain.model.MessageResult;
 import dev.processplatform.run.core.domain.model.MessageTarget;
 import dev.processplatform.run.core.domain.model.MessageVerdict;
 import dev.processplatform.run.core.domain.model.MessageVerdict.Accepted;
 import dev.processplatform.run.core.domain.model.MessageVerdict.Rejected;
+import dev.processplatform.run.core.domain.model.RetainedMessage;
 import dev.processplatform.run.core.domain.model.RunId;
-import dev.processplatform.run.core.domain.model.WorkspaceId;
 import dev.processplatform.run.core.domain.port.out.MessageDelivery;
-import dev.processplatform.run.core.domain.port.out.MessageDestinations;
+import dev.processplatform.run.core.domain.port.out.MessageWaits;
 import io.smallrye.mutiny.Uni;
 import io.smallrye.mutiny.groups.UniAwait;
 
-/** A mensagem entregue pelo nome: só com uma espera no workspace. */
+/**
+ * A mensagem entregue pelo nome e pelas chaves de correlação, e a que fica
+ * guardada quando ninguém a recebe.
+ */
 class PublishMessageTest {
 
   private static final String NAME = "pagamento";
-  private static final Map<String, Object> VALUES = Map.of("valor", 10);
+  private static final Map<String, Object> VALUES = Map.of("numero", 7);
+  private static final RunId SENDER = new RunId("r-1");
   private static final MessageTarget FIRST = target("r-1", "token-1");
   private static final MessageTarget SECOND = target("r-2", "token-1");
+  private static final MessageTarget THIRD = target("r-3", "token-1");
+  private static final Duration CEILING = Duration.ofDays(30);
 
-  private final List<MessageTarget> waits = new ArrayList<>();
-  private final InMemoryDestinations destinations = new InMemoryDestinations();
+  private final List<Candidate<MessageTarget>> waits = new ArrayList<>();
+  private final InMemoryMessageDestinations destinations = new InMemoryMessageDestinations();
+  private final InMemoryRetainedMessages retained = new InMemoryRetainedMessages();
   private final List<String> delivered = new ArrayList<>();
+  private final Map<MessageTarget, MessageVerdict> refusals = new HashMap<>();
   private MessageVerdict answer = new Accepted(List.of());
-
-  /** Guarda a primeira escolha de cada mensagem, como a tabela. */
-  private static final class InMemoryDestinations
-      implements
-        MessageDestinations {
-
-    private final Map<String, MessageTarget> settled = new HashMap<>();
-
-    @Override
-    public Uni<Optional<MessageTarget>> of(WorkspaceId workspace,
-        String messageId) {
-      return Uni.createFrom()
-          .item(() -> Optional.ofNullable(settled.get(messageId)));
-    }
-
-    @Override
-    public Uni<MessageTarget> settle(WorkspaceId workspace, String messageId,
-        MessageTarget chosen) {
-      return Uni.createFrom().item(() -> {
-        settled.putIfAbsent(messageId, chosen);
-        return settled.get(messageId);
-      });
-    }
-  }
 
   private static MessageTarget target(String run, String activation) {
     return new MessageTarget(new RunId(run), new ActivationId(activation));
   }
 
+  private void awaits(MessageTarget target, RunKeyCriterion... keys) {
+    waits.add(new Candidate<>(target, List.of(keys)));
+  }
+
+  private PublishMessage publishThrough(MessageWaits found,
+      MessageDelivery delivery) {
+    return new PublishMessage(found, destinations, delivery, retained,
+        new FakeExpressionEngine(), CLOCK);
+  }
+
   private PublishMessage publishThrough(MessageDelivery delivery) {
-    return new PublishMessage(
+    return publishThrough(
         (workspace, name) -> Uni.createFrom().item(() -> List.copyOf(waits)),
-        destinations, delivery);
+        delivery);
   }
 
   private Uni<MessageVerdict> engine(RunId run, AddressedMessage message) {
@@ -80,117 +91,335 @@ class PublishMessageTest {
       delivered.add(run.value() + " " + message.activationId() + " "
           + message.messageId() + " " + message.deliveryId() + " "
           + message.messageName() + " " + message.values());
-      return answer;
+      return refusals.getOrDefault(
+          target(run.value(), message.activationId()), answer);
     });
   }
 
-  private Outcome publish(Optional<RunId> source) {
-    return await(publishThrough(this::engine).execute(command(source)));
+  private static Rejected rejected(Rejected.Reason reason) {
+    return new Rejected(reason);
   }
 
-  private static PublishMessage.Command command(Optional<RunId> source) {
-    return new PublishMessage.Command(WORKSPACE, source, NAME, VALUES, "m-1",
-        "evt-1");
+  private static PublishMessage.Command external() {
+    return new PublishMessage.Command(WORKSPACE, Optional.empty(), NAME,
+        VALUES, "m-1", "evt-1", Optional.empty());
+  }
+
+  private static PublishMessage.Command sent(Map<String, Object> values,
+      String retention) {
+    return new PublishMessage.Command(WORKSPACE, Optional.of(SENDER), NAME,
+        values, "m-1", "evt-1", Optional.ofNullable(retention));
+  }
+
+  private static PublishMessage.Command sent() {
+    return sent(VALUES, null);
+  }
+
+  private Outcome publish(PublishMessage.Command command) {
+    return await(publishThrough(this::engine).execute(command));
+  }
+
+  private static CorrelationResult choiceOf(Outcome outcome) {
+    return outcome.choice().map(Choice::result).orElseThrow();
   }
 
   @Test
   void theOnlyWaitReceivesTheMessage() {
-    waits.add(FIRST);
+    awaits(SECOND);
 
-    Outcome outcome = publish(Optional.empty());
+    Outcome outcome = publish(sent());
 
-    assertEquals(new Outcome(MessageResult.DELIVERED, 1, Optional.of(FIRST)),
-        outcome);
-    assertEquals(List.of("r-1 token-1 m-1 evt-1 pagamento {valor=10}"),
+    assertEquals(MessageResult.DELIVERED, outcome.result());
+    assertEquals(1, outcome.waits());
+    assertEquals(Optional.of(SECOND), outcome.target());
+    assertEquals(CorrelationResult.BY_NAME, choiceOf(outcome));
+    assertEquals(List.of("r-2 token-1 m-1 evt-1 pagamento {numero=7}"),
         delivered);
   }
 
   @Test
   void theFieldsOutOfTheStructureMakeTheResultMismatched() {
-    waits.add(FIRST);
+    awaits(SECOND);
     answer = new Accepted(List.of("valor"));
 
-    assertEquals(MessageResult.MISMATCHED,
-        publish(Optional.empty()).result());
+    assertEquals(MessageResult.MISMATCHED, publish(sent()).result());
   }
 
   @Test
-  void withoutAWaitTheMessageReachesNobody() {
-    assertEquals(new Outcome(MessageResult.NOT_WAITING, 0, Optional.empty()),
-        publish(Optional.empty()));
+  void theWaitWithTheSameKeyValueReceivesTheMessageAmongAll() {
+    awaits(SECOND, filled(ORDER, 8.0));
+    awaits(THIRD, filled(ORDER, 7.0));
+    awaits(target("r-4", "token-1"), open(ORDER));
+
+    Outcome outcome = publish(sent());
+
+    assertEquals(Optional.of(THIRD), outcome.target());
+    assertEquals(3, outcome.waits());
+    assertEquals(CorrelationResult.MATCHED, choiceOf(outcome));
+  }
+
+  @Test
+  void theOpenKeyTakesTheMessageThatNoValueMatches() {
+    awaits(SECOND, filled(ORDER, 8.0));
+    awaits(THIRD, open(ORDER));
+
+    Outcome outcome = publish(sent());
+
+    assertEquals(Optional.of(THIRD), outcome.target());
+    assertEquals(CorrelationResult.WILDCARD, choiceOf(outcome));
+  }
+
+  @Test
+  void withMoreThanOneCandidateNobodyReceivesTheMessage() {
+    awaits(SECOND, open(ORDER));
+    awaits(THIRD, open(ORDER));
+
+    Outcome outcome = publish(sent(VALUES, "PT1H"));
+
+    assertEquals(MessageResult.AMBIGUOUS, outcome.result());
+    assertEquals(Optional.empty(), outcome.target());
+    assertEquals(List.of(SECOND, THIRD),
+        outcome.choice().orElseThrow().targets());
+    assertEquals(List.of(ORDER_NAME), outcome.choice().orElseThrow().keys());
     assertEquals(List.of(), delivered);
+    assertEquals(List.of(), retained.all());
   }
 
   @Test
-  void withMoreThanOneWaitNobodyReceivesTheMessage() {
-    waits.addAll(List.of(FIRST, SECOND));
+  void aKeyThatDivergesFromTheOtherRefusesTheMessage() {
+    awaits(SECOND, filled(ORDER, 7.0), filled(STORE, "SP"));
 
-    assertEquals(new Outcome(MessageResult.AMBIGUOUS, 2, Optional.empty()),
-        publish(Optional.empty()));
+    Outcome outcome = publish(
+        sent(Map.of("numero", 7, "loja", "RJ"), "PT1H"));
+
+    assertEquals(MessageResult.CORRELATION_MISMATCH, outcome.result());
+    assertEquals(List.of("Loja"), outcome.choice().orElseThrow().keys());
     assertEquals(List.of(), delivered);
+    assertEquals(List.of(), retained.all());
   }
 
   @Test
-  void theWaitOfTheRunThatSentDoesNotCount() {
-    waits.addAll(List.of(FIRST, SECOND));
+  void theMessageWithoutADeclaredKeyIsNeitherDeliveredNorRetained() {
+    awaits(SECOND, open(ORDER));
 
-    Outcome outcome = publish(Optional.of(new RunId("r-1")));
+    Outcome outcome = publish(sent(Map.of("outro", 1), "PT1H"));
 
+    assertEquals(MessageResult.KEY_NOT_EXTRACTED, outcome.result());
+    assertEquals(List.of(ORDER_PROPERTY),
+        outcome.choice().orElseThrow().properties());
+    assertEquals(List.of(), retained.all());
+  }
+
+  @Test
+  void withoutAWaitAndWithoutRetentionTheMessageReachesNobody() {
+    Outcome outcome = publish(sent());
+
+    assertEquals(MessageResult.NOT_WAITING, outcome.result());
+    assertEquals(0, outcome.waits());
+    assertEquals(List.of(), delivered);
+    assertEquals(List.of(), retained.all());
+  }
+
+  @Test
+  void theMessageSentWithoutAWaitIsRetainedForTheDeclaredTime() {
+    awaits(SECOND, filled(ORDER, 8.0));
+
+    Outcome outcome = publish(sent(VALUES, "PT24H"));
+
+    assertEquals(MessageResult.RETAINED, outcome.result());
+    assertEquals(Optional.of(NOW.plus(Duration.ofHours(24))),
+        outcome.retainedUntil());
+    assertEquals(List.of(new RetainedMessage(WORKSPACE, NAME, "m-1", "evt-1",
+        Optional.of(SENDER), VALUES, NOW, NOW.plus(Duration.ofHours(24)))),
+        retained.all());
+  }
+
+  @Test
+  void theMessageFromOutsideIsRetainedForTheCeiling() {
+    awaits(SECOND, withoutValue(ORDER));
+
+    Outcome outcome = publish(external());
+
+    assertEquals(MessageResult.RETAINED, outcome.result());
+    assertEquals(CorrelationResult.KEY_WITHOUT_VALUE, choiceOf(outcome));
+    assertEquals(Optional.of(NOW.plus(CEILING)), outcome.retainedUntil());
+    assertEquals(Optional.empty(), retained.all().getFirst().source());
+  }
+
+  @Test
+  void theRepeatedMessageKeepsTheTimeOfTheFirstArrival() {
+    RetainedMessage before = new RetainedMessage(WORKSPACE, NAME, "m-1",
+        "evt-1", Optional.of(SENDER), VALUES, NOW.minusSeconds(60),
+        NOW.plusSeconds(60));
+    retained.put(before);
+
+    Outcome outcome = publish(sent(VALUES, "PT2M"));
+
+    assertEquals(Optional.of(NOW.plusSeconds(60)), outcome.retainedUntil());
+    assertEquals(List.of(before), retained.all());
+  }
+
+  @Test
+  void theWaitThatOpenedWhileTheMessageWasBeingRetainedReceivesIt() {
+    MessageWaits opening = (workspace, name) -> Uni.createFrom()
+        .item(() -> retained.all().isEmpty()
+            ? List.of()
+            : List.of(new Candidate<>(SECOND, List.of())));
+
+    Outcome outcome = await(
+        publishThrough(opening, this::engine).execute(sent(VALUES, "PT1H")));
+
+    assertEquals(MessageResult.DELIVERED, outcome.result());
+    assertEquals(Optional.of(SECOND), outcome.target());
+    assertEquals(List.of(), retained.all());
+  }
+
+  @Test
+  void theWaitThatRefusesLeavesTheMessageRetainedAndWithoutADestination() {
+    awaits(SECOND, open(ORDER));
+    answer = rejected(Rejected.Reason.CORRELATION_MISMATCH);
+
+    Outcome outcome = publish(sent(VALUES, "PT1H"));
+
+    assertEquals(MessageResult.RETAINED, outcome.result());
+    assertEquals(Optional.empty(), outcome.target());
+    assertEquals(Optional.empty(), destinations.settledFor("m-1"));
+    assertEquals(1, retained.all().size());
+  }
+
+  @Test
+  void theRunThatClosedOnTheWayAlsoLeavesTheMessageRetained() {
+    awaits(SECOND);
+    answer = rejected(Rejected.Reason.RUN_CLOSED);
+
+    assertEquals(MessageResult.RETAINED, publish(external()).result());
+    assertEquals(Optional.empty(), destinations.settledFor("m-1"));
+  }
+
+  @Test
+  void theWaitThatClosedOnTheWayCountsAsNotWaitingWithoutRetention() {
+    awaits(SECOND);
+    answer = rejected(Rejected.Reason.ACTIVATION_NOT_WAITING);
+
+    Outcome outcome = publish(sent());
+
+    assertEquals(MessageResult.NOT_WAITING, outcome.result());
     assertEquals(Optional.of(SECOND), outcome.target());
   }
 
   @Test
-  void theRunThatSentDoesNotReceiveItsOwnMessage() {
-    waits.add(FIRST);
+  void theRunThatDoesNotFindTheKeyInTheMessageKeepsTheDestination() {
+    awaits(SECOND, open(ORDER));
+    answer = rejected(Rejected.Reason.KEY_NOT_EXTRACTED);
 
-    assertEquals(MessageResult.NOT_WAITING,
-        publish(Optional.of(new RunId("r-1"))).result());
+    assertEquals(MessageResult.KEY_NOT_EXTRACTED,
+        publish(sent(VALUES, "PT1H")).result());
+    assertEquals(Optional.of(SECOND), destinations.settledFor("m-1"));
+    assertEquals(List.of(), retained.all());
+  }
+
+  @Test
+  void theWaitOfTheRunThatSentDoesNotCount() {
+    awaits(FIRST);
+    awaits(SECOND);
+
+    Outcome outcome = publish(sent());
+
+    assertEquals(Optional.of(SECOND), outcome.target());
+    assertEquals(1, outcome.waits());
+  }
+
+  @Test
+  void theRunThatSentDoesNotReceiveItsOwnMessage() {
+    awaits(FIRST);
+
+    assertEquals(MessageResult.NOT_WAITING, publish(sent()).result());
   }
 
   @Test
   void theRepeatedMessageGoesBackToTheSameWait() {
-    waits.add(FIRST);
-    publish(Optional.empty());
+    awaits(SECOND);
+    publish(sent());
     waits.clear();
-    waits.add(SECOND);
+    awaits(THIRD);
 
-    Outcome again = publish(Optional.empty());
+    Outcome again = publish(sent());
 
-    assertEquals(Optional.of(FIRST), again.target());
+    assertEquals(Optional.of(SECOND), again.target());
+    assertEquals(Optional.empty(), again.choice());
     assertEquals(2, delivered.size());
     assertEquals(delivered.get(0), delivered.get(1));
   }
 
   @Test
-  void theChoiceThatAnotherDeliverySettledFirstWins() {
-    waits.add(SECOND);
-    PublishMessage useCase = new PublishMessage((workspace, name) -> Uni
-        .createFrom().item(() -> {
-          destinations.settled.put("m-1", FIRST);
-          return List.copyOf(waits);
-        }), destinations, this::engine);
+  void theRepeatedMessageThatTheWaitNeverTookGoesToAnother() {
+    destinations.put("m-1", SECOND);
+    refusals.put(SECOND, rejected(Rejected.Reason.ACTIVATION_NOT_WAITING));
+    awaits(THIRD);
 
-    Outcome outcome = await(useCase.execute(command(Optional.empty())));
+    Outcome outcome = publish(sent(VALUES, "PT1H"));
 
-    assertEquals(Optional.of(FIRST), outcome.target());
+    assertEquals(MessageResult.DELIVERED, outcome.result());
+    assertEquals(Optional.of(THIRD), outcome.target());
+    assertEquals(List.of(), retained.all());
   }
 
   @Test
-  void theWaitThatClosedOnTheWayCountsAsNotWaiting() {
-    waits.add(FIRST);
-    answer = new Rejected(Rejected.Reason.RUN_CLOSED);
+  void theRepeatedMessageOfAClosedRunDoesNotGoToAnother() {
+    destinations.put("m-1", SECOND);
+    refusals.put(SECOND, rejected(Rejected.Reason.RUN_CLOSED));
+    awaits(THIRD);
 
-    assertEquals(new Outcome(MessageResult.NOT_WAITING, 1,
-        Optional.of(FIRST)), publish(Optional.empty()));
+    Outcome outcome = publish(sent(VALUES, "PT1H"));
+
+    assertEquals(MessageResult.NOT_WAITING, outcome.result());
+    assertEquals(Optional.of(SECOND), destinations.settledFor("m-1"));
+    assertEquals(List.of(), retained.all());
+  }
+
+  @Test
+  void theDeliveredMessageIsNoLongerRetained() {
+    retained.put(new RetainedMessage(WORKSPACE, NAME, "m-1", "evt-1",
+        Optional.of(SENDER), VALUES, NOW, NOW.plusSeconds(3600)));
+    awaits(SECOND);
+
+    publish(sent(VALUES, "PT1H"));
+
+    assertEquals(List.of(), retained.all());
+  }
+
+  @Test
+  void theChoiceThatAnotherDeliverySettledFirstWins() {
+    MessageWaits settledMeanwhile = (workspace, name) -> Uni.createFrom()
+        .item(() -> {
+          destinations.put("m-1", SECOND);
+          return List.of(new Candidate<>(THIRD, List.of()));
+        });
+
+    Outcome outcome = await(
+        publishThrough(settledMeanwhile, this::engine).execute(sent()));
+
+    assertEquals(Optional.of(SECOND), outcome.target());
   }
 
   @Test
   void aFailedDeliveryFailsTheCommandForRedelivery() {
-    waits.add(FIRST);
+    awaits(SECOND);
     UniAwait<Outcome> published = publishThrough((run, message) -> Uni
         .createFrom().failure(new IllegalStateException("motor fora")))
-        .execute(command(Optional.empty())).await();
+        .execute(sent()).await();
 
     assertThrows(IllegalStateException.class, published::indefinitely);
+  }
+
+  @Test
+  void onlyTheResultsWithoutACertainDestinationNeedAttention() {
+    assertTrue(MessageResult.AMBIGUOUS.needsAttention());
+    assertTrue(MessageResult.CORRELATION_MISMATCH.needsAttention());
+    assertTrue(MessageResult.KEY_NOT_EXTRACTED.needsAttention());
+    assertFalse(MessageResult.RETAINED.needsAttention());
+    assertFalse(MessageResult.NOT_WAITING.needsAttention());
+    assertEquals(MessageResult.DELIVERED,
+        MessageResult.of(CorrelationResult.MATCHED));
   }
 }

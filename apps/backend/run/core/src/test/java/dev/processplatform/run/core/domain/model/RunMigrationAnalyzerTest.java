@@ -23,6 +23,7 @@ import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Interpreter;
 import dev.processplatform.process.graph.domain.model.PublishedGraphs;
 import dev.processplatform.process.graph.domain.model.ResumeEntry;
+import dev.processplatform.process.graph.domain.model.RunKeyValue;
 import dev.processplatform.process.graph.domain.model.RunLevel;
 import dev.processplatform.process.graph.domain.model.Semantics;
 import dev.processplatform.process.graph.domain.model.StepAssignee;
@@ -133,6 +134,21 @@ class RunMigrationAnalyzerTest {
     assertEquals(2, entry.nextToken());
     assertEquals(StepAssignee.CARD_ASSIGNEE, entry.assignee());
     assertEquals(1, migratable.affectedTasks().size());
+  }
+
+  @Test
+  void theMigratedRunKeepsItsCorrelationKeys() {
+    List<RunKeyValue> keys = List.of(CorrelationSamples
+        .value(CorrelationSamples.ORDER, 7.0));
+    ProcessRun run = pausedTask().project(
+        new InterpreterEffect.CorrelationKeys(keys),
+        RunSamples.bySystem("evt-1")).state();
+
+    RunMigrationVerdict verdict = analyze(analyzer(ACCEPTS_DATA), run,
+        planFor(Map.of("t1", "t1")), HUMAN_TASK, HUMAN_TASK);
+
+    assertEquals(keys,
+        ((RunMigrationVerdict.Migratable) verdict).entry().keys());
   }
 
   @Test
