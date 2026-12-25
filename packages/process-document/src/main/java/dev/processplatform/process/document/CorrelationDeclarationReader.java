@@ -8,11 +8,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 
 import dev.processplatform.process.graph.domain.model.CorrelationKey;
 import dev.processplatform.process.graph.domain.model.CorrelationProperty;
+import dev.processplatform.process.graph.domain.model.CorrelationPropertyBinding;
+import dev.processplatform.process.graph.domain.model.CorrelationSubscription;
 import dev.processplatform.process.graph.domain.model.RetrievalExpression;
 
 /**
- * Lê as propriedades e as chaves de correlação declaradas no processo, com a
- * mesma leitura estrita do {@link DeclarationReader}.
+ * Lê as propriedades, as chaves e as assinaturas de correlação declaradas no
+ * processo, com a mesma leitura estrita do {@link DeclarationReader}.
  */
 final class CorrelationDeclarationReader {
 
@@ -24,6 +26,10 @@ final class CorrelationDeclarationReader {
   private static final String MESSAGE_PATH = "messagePath";
   private static final String LANGUAGE = "language";
   private static final String PROPERTY_REFS = "correlationPropertyRefs";
+  private static final String KEY_REF = "correlationKeyRef";
+  private static final String BINDINGS = "bindings";
+  private static final String PROPERTY_REF = "correlationPropertyRef";
+  private static final String DATA_PATH = "dataPath";
   private static final String DOCUMENTATION = "documentation";
   private static final String EXTENSIONS = "extensionElements";
   private static final Set<String> PROPERTY_MEMBERS = Set.of(ID, NAME, TYPE,
@@ -32,6 +38,10 @@ final class CorrelationDeclarationReader {
       MESSAGE_PATH, LANGUAGE, DOCUMENTATION, EXTENSIONS);
   private static final Set<String> KEY_MEMBERS = Set.of(ID, NAME,
       PROPERTY_REFS, DOCUMENTATION, EXTENSIONS);
+  private static final Set<String> SUBSCRIPTION_MEMBERS = Set.of(ID, KEY_REF,
+      BINDINGS, DOCUMENTATION, EXTENSIONS);
+  private static final Set<String> BINDING_MEMBERS = Set.of(ID, PROPERTY_REF,
+      DATA_PATH, LANGUAGE, DOCUMENTATION, EXTENSIONS);
 
   private CorrelationDeclarationReader() {
   }
@@ -114,6 +124,61 @@ final class CorrelationDeclarationReader {
         DeclarationReader.documentation(key.get(DOCUMENTATION),
             path.member(DOCUMENTATION)),
         DeclarationReader.extensions(key.get(EXTENSIONS),
+            path.member(EXTENSIONS)));
+  }
+
+  /** As assinaturas, ou nenhuma quando o documento não traz o membro. */
+  static List<CorrelationSubscription> subscriptions(JsonNode json,
+      DocumentPath path) {
+    List<CorrelationSubscription> declared = new ArrayList<>();
+    if (DocumentPath.isAbsent(json)) {
+      return declared;
+    }
+    JsonNode items = path.array(json);
+    for (int index = 0; index < items.size(); index++) {
+      declared.add(subscription(items.get(index), path.item(index)));
+    }
+    return declared;
+  }
+
+  private static CorrelationSubscription subscription(JsonNode json,
+      DocumentPath path) {
+    JsonNode subscription = DeclarationReader.closed(json, path,
+        SUBSCRIPTION_MEMBERS);
+    return new CorrelationSubscription(
+        path.member(ID).text(subscription.get(ID)),
+        path.member(KEY_REF).text(subscription.get(KEY_REF)),
+        bindings(subscription.get(BINDINGS), path.member(BINDINGS)),
+        DeclarationReader.documentation(subscription.get(DOCUMENTATION),
+            path.member(DOCUMENTATION)),
+        DeclarationReader.extensions(subscription.get(EXTENSIONS),
+            path.member(EXTENSIONS)));
+  }
+
+  private static List<CorrelationPropertyBinding> bindings(JsonNode json,
+      DocumentPath path) {
+    List<CorrelationPropertyBinding> declared = new ArrayList<>();
+    if (DocumentPath.isAbsent(json)) {
+      return declared;
+    }
+    JsonNode items = path.array(json);
+    for (int index = 0; index < items.size(); index++) {
+      declared.add(binding(items.get(index), path.item(index)));
+    }
+    return declared;
+  }
+
+  private static CorrelationPropertyBinding binding(JsonNode json,
+      DocumentPath path) {
+    JsonNode binding = DeclarationReader.closed(json, path, BINDING_MEMBERS);
+    return new CorrelationPropertyBinding(
+        path.member(ID).optionalText(binding.get(ID)),
+        path.member(PROPERTY_REF).text(binding.get(PROPERTY_REF)),
+        path.member(DATA_PATH).text(binding.get(DATA_PATH)),
+        path.member(LANGUAGE).optionalText(binding.get(LANGUAGE)),
+        DeclarationReader.documentation(binding.get(DOCUMENTATION),
+            path.member(DOCUMENTATION)),
+        DeclarationReader.extensions(binding.get(EXTENSIONS),
             path.member(EXTENSIONS)));
   }
 }
