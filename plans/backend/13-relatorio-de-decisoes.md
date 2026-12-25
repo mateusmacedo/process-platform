@@ -1543,6 +1543,14 @@ A partir das 14:52 de 24/12/2026 a entrega passou a ser feita por duas sessões:
 - **Feito nesta sessão**: bloco regravado às 15:07, antes de qualquer espera; aviso à jarvis às 15:08, com resposta dela às 15:10 (ela termina os três agentes que já rodavam, compila e grava com o Floci parado, envia a branch e pausa); o e2e que estava no fim foi lido; o Floci foi parado às 15:12, e a jarvis, avisada; o pacote ficou com commit local e com a cópia remota na branch sem PR. O PR #243 continua sem envio.
 - **O que fica para a retomada**: as conferências de antes do envio, o texto do PR e o envio único do #243, com a esteira e o merge; o desenho da parte 20; e as perguntas abertas a ele, na nota.
 
+#### Friday (25/12 15:20): o PR #243 infringe a regra das issues (dito à jarvis e repassado por ela)
+
+- **Definição** (dita à sessão jarvis e repassada por ela às 15:15, 15:16 e 15:17; esta sessão não viu o texto): "https://github.com/mateusmacedo/process-platform/pull/243 infrige a regra de issues"; depois, "sobre os closes"; e, por fim, "não deveria tambem ter criado novas issues".
+- **Fatos conferidos por esta sessão no GitHub às 15:18**: o PR #243 está em rascunho, com a ponta em `3bf51336`, 32 commits e TRÊS `Closes` no corpo (#238, #239 e #241), abaixo das cinco issues por PR; as seis issues do pacote (#238, #239, #241, #242, #244 e #245) foram criadas por esta sessão entre 23:50 de 24/12 e 02:07 de 25/12, antes da definição das 09:14 e depois do alerta anterior dele sobre a contagem; a milestone 23 tem 72 issues abertas e 27 fechadas.
+- **O que já estava feito para o primeiro ponto**: o pacote local tem o trabalho das seis issues (37 commits sobre a ponta do PR), e o texto novo do PR, com os seis `Closes`, está pronto; nada foi enviado ao PR, porque o envio é um só e a pausa chegou antes das conferências de antes do envio.
+- **O que esta sessão NÃO fez**: não mexeu nas seis issues nem no PR. O que fazer com as issues já criadas (mantê-las e fechá-las pelo PR, ou retirá-las) é decisão dele, ainda não dada; a pergunta fica na nota de continuidade e é a primeira coisa da retomada, antes de qualquer envio ao PR.
+- **Fonte**: três mensagens da sessão jarvis (15:15, 15:16 e 15:17); `gh pr view 243` e `gh issue view` das seis issues; `gh api repos/mateusmacedo/process-platform/milestones/23`.
+
 ### Escolhidas pela sessão friday
 
 #### Friday (24/12 14:57): divisão do trabalho entre as duas sessões
