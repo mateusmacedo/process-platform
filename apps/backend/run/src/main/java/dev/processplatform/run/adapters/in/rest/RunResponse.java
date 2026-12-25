@@ -38,8 +38,9 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * {@code signalSubscriptions} são os sinais que a execução escuta, e
  * {@code messageSubscriptions}, as mensagens que ela espera; as duas são vazias
  * sem escuta e nas execuções gravadas antes delas. {@code correlationKeys} são
- * as chaves de correlação que a execução já tem (ADR 0057); a que nenhuma
- * mensagem preencheu não aparece.
+ * as chaves de correlação que a execução já tem (ADR 0057): a que só uma
+ * mensagem preenche não aparece antes dela, e a calculada pelos dados do
+ * processo aparece desde o início, sem valor enquanto o dado não existe.
  */
 public record RunResponse(String runId, String cardId, String boardId,
     String processId, int processVersion,
@@ -162,10 +163,12 @@ public record RunResponse(String runId, String cardId, String boardId,
    * definições da versão, e {@code values}, o valor de cada propriedade, pelo
    * id. Com {@code missing}, os nomes das propriedades que não puderam ser
    * calculadas, a chave não tem valor, e a execução só recebe a mensagem
-   * endereçada a uma ativação.
+   * endereçada a uma ativação; na chave que vem dos dados do processo, isso
+   * muda quando o dado passa a existir.
    */
   public record RunCorrelationKey(String key, Map<String, Object> values,
-      List<String> missing) {
+      @Schema(description = "Os nomes das propriedades que ainda não têm"
+          + " valor") List<String> missing) {
   }
 
   /**

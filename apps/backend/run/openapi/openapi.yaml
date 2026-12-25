@@ -538,6 +538,7 @@ components:
           type: object
           additionalProperties: {}
         missing:
+          description: Os nomes das propriedades que ainda não têm valor
           type: array
           items:
             type: string

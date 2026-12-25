@@ -1,6 +1,7 @@
 package dev.processplatform.run.adapters.in.rest;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.hasEntry;
@@ -362,6 +363,32 @@ class RunsResourceTest extends ResourceTestBase {
         .body("correlationKeys[0].values", hasEntry("prop-numero", 7))
         .body("correlationKeys[0].missing", empty())
         .body("correlationKeys[1].missing", contains("Código da loja"));
+  }
+
+  /** A chave calculada pelos dados aparece antes de o dado existir. */
+  @Test
+  void showsTheKeyComputedFromTheDataBeforeAndAfterTheDataExist() {
+    ProcessRun started = waitingForAna(store("r-1", "c-1", 0))
+        .project(new InterpreterEffect.CorrelationKeys(
+            List.of(new RunKeyValue(RunKeyOwner.RUN, "key-pedido", Map.of(),
+                List.of("Número do pedido")))),
+            bySystem("evt-start"))
+        .state();
+    runs.put(WORKSPACE, started);
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("correlationKeys.key", contains("key-pedido"))
+        .body("correlationKeys[0].values", anEmptyMap())
+        .body("correlationKeys[0].missing", contains("Número do pedido"));
+
+    runs.put(WORKSPACE, started.project(
+        new InterpreterEffect.CorrelationKeys(
+            List.of(new RunKeyValue(RunKeyOwner.RUN, "key-pedido",
+                Map.of("prop-numero", 7), List.of()))),
+        bySystem("evt-data")).state());
+
+    given().when().get(RUNS + "/r-1").then().statusCode(200)
+        .body("correlationKeys[0].values", hasEntry("prop-numero", 7))
+        .body("correlationKeys[0].missing", empty());
   }
 
   @Test
