@@ -28,31 +28,35 @@ cleanup() {
 trap cleanup EXIT
 
 fail() {
-  echo "erro: $1" >&2
+  local message="$1"
+  echo "erro: ${message}" >&2
   tail -n 30 "${work_dir}/guard.log" >&2
   exit 1
 }
 
 # WHY: a troca por renomeação impede a guarda de ler o arquivo pela metade.
 use_disk_at() {
-  printf '%s\n' "$1" >"${work_dir}/used.next"
+  local percent="$1"
+  printf '%s\n' "${percent}" >"${work_dir}/used.next"
   chmod 644 "${work_dir}/used.next"
   mv "${work_dir}/used.next" "${work_dir}/used"
 }
 
 guard_wrote() {
-  grep -q "$1" "${work_dir}/guard.log"
+  local expected="$1"
+  grep -q "${expected}" "${work_dir}/guard.log"
 }
 
 wait_for_line() {
+  local line="$1"
   local started="${SECONDS}"
   while ((SECONDS - started <= deadline_seconds)) && kill -0 "${guard_pid}" 2>/dev/null; do
-    if guard_wrote "$1"; then
+    if guard_wrote "${line}"; then
       return
     fi
     sleep 1
   done
-  guard_wrote "$1" || fail "a guarda não escreveu $1"
+  guard_wrote "${line}" || fail "a guarda não escreveu ${line}"
 }
 
 is_ready() {
