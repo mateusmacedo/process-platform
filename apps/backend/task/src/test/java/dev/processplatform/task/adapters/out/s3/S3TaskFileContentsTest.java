@@ -11,12 +11,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import dev.processplatform.outbox.WriteDisputeLines;
 import dev.processplatform.task.config.TaskConfig;
 import dev.processplatform.task.core.domain.model.FileLocation;
 import dev.processplatform.task.core.domain.model.TaskId;
@@ -128,6 +130,23 @@ class S3TaskFileContentsTest {
         () -> stored.atMost(PATIENCE));
     assertEquals(409, failure.statusCode());
     verifyPuts(3);
+  }
+
+  @Test
+  void tellsThePutItRepeatedAndTheOneItGaveUp() {
+    WriteDisputeLines disputes = mock(WriteDisputeLines.class);
+    S3TaskFileContents told = new S3TaskFileContents(s3, config(), disputes);
+    Map<String, String> ids = Map.of("workspaceId", "w-1", "taskId", "r.t",
+        "fileId", "f-1", "bucket", "files");
+
+    answerPuts(refusal(409), refusal(412));
+    told.store(LOCATION, new byte[]{1}).await().atMost(PATIENCE);
+    answerPuts(refusal(409), refusal(409), refusal(409));
+    UniAwait<Void> stored = told.store(LOCATION, new byte[]{1}).await();
+    assertThrows(S3Exception.class, () -> stored.atMost(PATIENCE));
+
+    verify(disputes).ended(ids, 2, false);
+    verify(disputes).ended(ids, 3, true);
   }
 
   @Test

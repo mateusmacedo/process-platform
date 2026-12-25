@@ -1,14 +1,19 @@
 package dev.processplatform.task.adapters.out.s3;
 
 import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jboss.logging.Logger;
 
+import dev.processplatform.outbox.LogContext;
+import dev.processplatform.outbox.WriteDisputeLines;
 import dev.processplatform.task.config.TaskConfig;
 import dev.processplatform.task.core.domain.model.FileLocation;
 import dev.processplatform.task.core.domain.port.out.TaskFileContents;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.async.AsyncRequestBody;
 import software.amazon.awssdk.core.async.AsyncResponseTransformer;
@@ -37,10 +42,18 @@ public class S3TaskFileContents implements TaskFileContents {
 
   private final S3AsyncClient s3;
   private final String bucket;
+  private final WriteDisputeLines disputes;
 
+  @Inject
   S3TaskFileContents(S3AsyncClient s3, TaskConfig config) {
+    this(s3, config, WriteDisputeLines.ofThisApplication());
+  }
+
+  S3TaskFileContents(S3AsyncClient s3, TaskConfig config,
+      WriteDisputeLines disputes) {
     this.s3 = s3;
     this.bucket = config.filesBucket();
+    this.disputes = disputes;
   }
 
   // NOTE: o 409 é o S3 recusando dois envios simultâneos da mesma chave, e a
@@ -53,14 +66,26 @@ public class S3TaskFileContents implements TaskFileContents {
     PutObjectRequest request = PutObjectRequest.builder().bucket(bucket)
         .key(keyOf(location)).tagging(tagging(PENDING)).ifNoneMatch("*")
         .build();
+    AtomicInteger attempts = new AtomicInteger();
     return Uni.createFrom()
         .completionStage(() -> s3.putObject(request,
             AsyncRequestBody.fromBytes(content)))
+        .onSubscription().invoke(attempts::incrementAndGet)
         .onFailure(failure -> answered(failure, CONFLICT)).retry()
         .withBackOff(CONFLICT_BACKOFF).atMost(CONFLICT_RETRIES)
+        .onItemOrFailure()
+        .invoke((stored, failure) -> disputes.ended(idsOf(location),
+            attempts.get(), answered(failure, CONFLICT)))
         .replaceWithVoid()
         .onFailure(failure -> answered(failure, PRECONDITION_FAILED))
         .recoverWithNull().replaceWithVoid();
+  }
+
+  /** WHY: o bucket distingue o conteúdo do registro do envio na tabela. */
+  private Map<String, String> idsOf(FileLocation location) {
+    return Map.of(LogContext.WORKSPACE_ID, location.workspace().value(),
+        "taskId", location.task().value(), "fileId", location.fileId(),
+        "bucket", bucket);
   }
 
   private static boolean answered(Throwable failure, int status) {
