@@ -1,8 +1,8 @@
 # Retorno da fatia 19.2 (#232): impressão do diagrama em páginas
 
-Situação: FINAL 2
+Situação: FINAL 3
 
-As seções 1 a 8 são da primeira rodada. A seção 9 é a rodada de correções e vale sobre elas: os itens 7a e 7b estão resolvidos, e a D12 mudou de padrão. **Eu não executei nada em nenhuma das duas rodadas.**
+As seções 1 a 8 são da primeira rodada. As seções 9 e 10 são as rodadas de correções e valem sobre elas: os itens 7a e 7b estão resolvidos, e a D12 mudou de padrão. **Eu não executei nada em nenhuma das rodadas.**
 
 Siglas: FE = `apps/frontend/backoffice/src/app/(painel)/processos`; PRINT = `FE/print`; E2E = `apps/frontend/backoffice-e2e/src`.
 
@@ -199,3 +199,63 @@ Nada desta rodada foi executado: tipos, Biome, testes e e2e. O jsdom não aplica
 2. Os specs de `processos/print`, `processos/editor-top`, `processos/viewer/process-run-viewer`, `processos/execucao/run-diagram` e `processos/simulation-dialog`
 3. A checagem de tipos do painel e do e2e, como na rodada anterior
 4. `pnpm nx e2e backoffice-e2e -- src/process-print.spec.ts` (agora com 6 casos)
+
+## 10. Rodada da esteira
+
+### 10.1 A causa do e2e
+
+A área de ferramentas não cobre o canvas, e a minha entrada não estava nela: era **uma linha própria acima da legenda**. O problema é a altura.
+
+- A partir de 992 px, o canvas ocupa "a altura que sobra", sem mínimo (`_process-viewer.scss`, `min-height: 0`). O teste usa a janela padrão, de 1280 x 720.
+- Cada linha acima do canvas sai da altura dele. Com ele baixo demais, o desenho não cabe nem no menor zoom (0,1), e "Preencher o pedido", o segundo bloco de cima, fica cortado para fora. No ponto do clique está a barra de ferramentas, que é o que o Playwright relatou.
+
+O PR tirou altura em dois lugares (estimativa pelas regras de estilo e pela largura dos textos em três fontes; a esteira não guardou artefato, só o registro):
+
+|                                                                      | Altura interna do canvas neste teste |
+| -------------------------------------------------------------------- | ------------------------------------ |
+| Antes do PR                                                          | cerca de 144 px                      |
+| Linha própria do "Imprimir" (19.2)                                   | menos 39 px                          |
+| Item "Caminho padrão" na legenda, que passa de 3 para 4 linhas (6.1) | menos 22 px                          |
+| Com as duas                                                          | cerca de 83 px                       |
+| Mínimo para o centro do bloco aparecer                               | cerca de 87 px                       |
+| Depois desta correção                                                | cerca de 122 px                      |
+
+A conta bate com a falha, mas é estimativa: quem confirma é o e2e.
+
+### 10.2 O que mudou
+
+1. **E2E.** O "Imprimir" foi para a linha do "Organizar" e do "Voltar ao desenho", em `run-levels.tsx`. O texto de ajuda ocupa o que sobra ao lado dos botões e, se precisar, quebra em duas linhas que cabem na altura de um botão. A barra fica com a mesma altura de antes do PR. O teste do e2e não foi tocado; em `process-run-viewer.spec.tsx`, o caso da impressão confere que o botão está junto do "Organizar".
+2. **S7761.** `measure-level.ts` lê `edge.dataset.id`. Era o único `data-*` lido por `getAttribute`; o que resta é o `d` do traço, que não é `data-*`.
+3. **S7776.** `LATERAL_SIDES` é um `Set`. O mesmo padrão existia com `edgeIds.includes`, em `print-page.tsx` e em `print-plan.ts`: virou `sheetEdges()`, em `print-plan.ts`, com `Set` e teste próprio. Não sobrou `includes` em `print/`.
+
+### 10.3 Decisões
+
+**D16. Como a entrada deixa de tirar altura do canvas.**
+
+- (A) Na linha dos controles, com o texto de ajuda encolhendo ao lado: altura zero a mais, e muda só a barra.
+- (B) Na linha dos controles, sem mexer no texto: em duas das três fontes que medi, o texto cai para outra linha e tira cerca de 29 px.
+- (C) A barra deixar passar o clique: não resolve, porque o bloco está fora da área visível do canvas, e não embaixo da barra.
+- (D) Altura mínima no canvas: ataca a origem, mas muda a rolagem da página inteira e está fora do trecho liberado.
+
+Escolhida: **A**.
+
+**Para decidir depois (D).** A 1280 x 720 o diagrama da execução tem pouco mais de 100 px de altura, e já era assim antes. Qualquer linha nova acima dele, inclusive uma quebra da legenda, volta a causar isto. Recomendo uma altura mínima no canvas a partir de 992 px, numa issue própria.
+
+### 10.4 Outros e2e no mesmo caso
+
+| Teste                                                                        | Janela      | Situação                                                   |
+| ---------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------- |
+| `process-subprocess.spec.ts:85` ("Abrir Pagamento", perto do fim do desenho) | 1280 x 720  | Mesmo risco. Passou com o canvas menor do que fica agora   |
+| `process-run-access.spec.ts:201` (etapa atual)                               | 1280 x 720  | Mesmo risco, com desenho menor. Passou                     |
+| `process-run-activity`, `process-run-signals`, `process-run-timer`           | 1600 x 1000 | Sem risco                                                  |
+| `process-loop`, `process-sequence-flows`, `process-print`                    | 1600 x 1000 | Não clicam em bloco do diagrama da execução perto da barra |
+
+### 10.5 Arquivos alterados (só backoffice)
+
+- `FE/viewer/run-levels.tsx`, `FE/viewer/process-run-viewer.tsx`, `FE/viewer/process-run-viewer.spec.tsx`
+- `PRINT/run-print.tsx`, `PRINT/measure-level.ts`, `PRINT/print-page.tsx`, `PRINT/print-plan.ts`, `PRINT/print-plan.spec.ts`
+- `apps/frontend/backoffice/src/scss/_process-viewer.scss` (só `.process-run-viewer__tools`)
+
+### 10.6 Não testado
+
+Nada desta rodada foi executado. Para conferir: formatação e lint, tipos, os specs de `print/` e `viewer/process-run-viewer`, e na esteira `process-runs.spec.ts`, `process-subprocess.spec.ts` e `process-print.spec.ts`. A regra do texto de ajuda vale também na simulação, que usa a mesma barra; não vi o resultado na tela.
