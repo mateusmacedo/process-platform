@@ -40,6 +40,7 @@ public class RequestIds {
     String id = accepted(exchange.request().getHeader(HEADER));
     exchange.request().headers().set(HEADER, id);
     MDC.put(MDC_KEY, id);
+    MDC.remove(RefusedRequests.MDC_KEY);
     exchange.put(RequestRoutes.KEY, RequestRoutes.UNMATCHED);
     exchange.next();
   }

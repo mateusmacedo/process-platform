@@ -26,8 +26,12 @@ public class RequestRoutes {
   @ServerResponseFilter
   public void remember() {
     ResteasyReactiveRequestContext exchange = CurrentRequestManager.get();
-    exchange.unwrap(RoutingContext.class).put(KEY,
-        templateOf(exchange.getTarget()));
+    exchange.unwrap(RoutingContext.class).put(KEY, current());
+  }
+
+  /** O modelo da rota que atende o pedido em curso. */
+  static String current() {
+    return templateOf(CurrentRequestManager.get().getTarget());
   }
 
   private static String templateOf(RuntimeResource resource) {

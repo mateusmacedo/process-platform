@@ -9,13 +9,18 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * recusa campos: na validação de entrada e nos valores que o esquema de um
  * recurso recusa.
  */
-public record ErrorResponse(Detail error) {
+public record ErrorResponse(Detail error) implements CodedReply {
 
   public record Detail(String code, String message, String requestId,
       @JsonInclude(JsonInclude.Include.NON_NULL) List<Field> fields) {
   }
 
   public record Field(String name, String message) {
+  }
+
+  @Override
+  public String code() {
+    return error.code();
   }
 
   public static ErrorResponse of(String code, String message,
