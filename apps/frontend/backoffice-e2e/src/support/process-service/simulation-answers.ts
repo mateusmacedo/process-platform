@@ -72,6 +72,7 @@ function runningAnswerOf(single: SingleStep) {
     takenExits: [],
     data: {},
     issues: [],
+    correlations: [],
   };
 }
 
@@ -92,6 +93,7 @@ function completedAnswerOf(single: SingleStep) {
     takenExits: [],
     data: {},
     issues: [],
+    correlations: [],
   };
 }
 

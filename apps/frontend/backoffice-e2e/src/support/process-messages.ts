@@ -3,6 +3,7 @@ import type { BoardWorld } from './board-service/world';
 import { seedBinding } from './board-setup';
 import { ERP_CONNECTION } from './connection-seeds';
 import type { ProcessRuns } from './execution/process-runs';
+import type { JsonObject } from './execution/records';
 import {
   connect,
   type DraftNode,
@@ -95,7 +96,7 @@ const NODES: readonly DraftNode[] = [
  * Início > "Receber o pedido" (a `pedido.recebido`, com número e cliente) > "Registrar no ERP" (com a borda "Cancelado",
  * que a `pedido.cancelado` aciona) > "Conferir o registro" > Fim. Publicado na versão 1.
  */
-function messagesProcess(): ProcessSeed {
+function messagesProcess(declarations: JsonObject): ProcessSeed {
   const document = {
     ...draftDocument({
       nodes: NODES,
@@ -107,7 +108,7 @@ function messagesProcess(): ProcessSeed {
         connect({ source: CHECK_ID, target: 'end' }),
       ],
     }),
-    declarations: MESSAGE_DECLARATIONS,
+    declarations,
   };
   return {
     id: MESSAGES_PROCESS_ID,
@@ -120,14 +121,17 @@ function messagesProcess(): ProcessSeed {
 export interface MessagesSeeding {
   readonly board: BoardWorld;
   readonly processes: ProcessWorld;
+  /** As definições da versão publicada; sem elas, só as mensagens da amostra. */
+  readonly declarations?: JsonObject;
 }
 
 /** O processo publicado, a conexão da atividade dele e o vínculo no quadro da base. */
 export function seedMessagesProcess({
   board,
   processes,
+  declarations = MESSAGE_DECLARATIONS,
 }: MessagesSeeding): void {
-  processes.seed(messagesProcess());
+  processes.seed(messagesProcess(declarations));
   processes.connections.seed(ERP_CONNECTION);
   seedBinding({
     board,

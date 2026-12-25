@@ -15,6 +15,7 @@ import { reachSafePoint } from './interventions';
 import { receiveMessage } from './message-delivery';
 import type {
   CandidateRecord,
+  CorrelationKeyRecord,
   IncidentRecord,
   RunLifecycle,
   TaskRecord,
@@ -67,6 +68,12 @@ export interface SignalElsewhere extends ActivationOf {
 
 export interface MessageElsewhere extends ActivationOf {
   readonly messageName: string;
+}
+
+export interface CorrelatedRun {
+  readonly runId: string;
+  /** As chaves inteiras, que substituem as que a execução tinha. */
+  readonly keys: readonly CorrelationKeyRecord[];
 }
 
 export interface ResolveElsewhere extends IncidentOf {
@@ -355,5 +362,11 @@ export class ProcessRuns implements ExecutionPort {
   /** Outra pessoa registra a mensagem, sem dados e sem passar pela tela, com as regras do `run`. */
   messageElsewhere(message: MessageElsewhere): void {
     receiveMessage({ ...message, world: this.world, values: {} });
+  }
+
+  /** O que as mensagens de antes deixaram nas chaves de correlação da execução, sem passar pela tela. */
+  correlate({ runId, keys }: CorrelatedRun): void {
+    const run = this.world.run(runId);
+    this.world.saveRun({ ...run, correlationKeys: keys });
   }
 }

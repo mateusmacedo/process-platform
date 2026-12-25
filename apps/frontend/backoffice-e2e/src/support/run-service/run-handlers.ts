@@ -124,6 +124,11 @@ export function runView(run: RunRecord): JsonObject {
     messageSubscriptions: messageSubscriptionsOf(run).map(
       messageSubscriptionView,
     ),
+    correlationKeys: (run.correlationKeys ?? []).map((known) => ({
+      key: known.key,
+      values: { ...known.values },
+      missing: [...known.missing],
+    })),
     data: dataView(run),
     ...stepStatesView(run),
     pending: run.pending === null ? null : { ...run.pending },
