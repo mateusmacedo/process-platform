@@ -401,14 +401,21 @@ public sealed interface SimulationEffectResponse {
   }
 
   /**
-   * A mensagem preencheu a chave de correlação; {@code origin} diz se ela foi
-   * enviada ({@code sent}) ou recebida ({@code received}) na etapa.
+   * A chave de correlação ganhou ou trocou de valor; {@code origin} diz se foi
+   * pela mensagem enviada ({@code sent}) ou recebida ({@code received}) na
+   * etapa, ou pelos dados do processo ({@code context}).
+   *
+   * <p>
+   * NOTE: pelos dados do processo não há mensagem, e a etapa só vem quando a
+   * chave é a de uma versão chamada: é o subprocesso que a chama.
    */
   @Schema(requiredProperties = "type",
       properties = @SchemaProperty(name = "type", type = SchemaType.STRING,
           constValue = SimulationEffectTypes.CORRELATION_UPDATED))
-  record CorrelationUpdated(String step, String name, String messageName,
-      String key, String keyName, String origin)
+  record CorrelationUpdated(@Schema(nullable = true) String step,
+      @Schema(nullable = true) String name,
+      @Schema(nullable = true) String messageName, String key, String keyName,
+      String origin)
       implements
         SimulationEffectResponse {
   }
