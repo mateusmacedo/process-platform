@@ -8,6 +8,7 @@ import java.util.Optional;
 
 import dev.processplatform.outbox.MetricLines;
 import dev.processplatform.outbox.TransactionActions;
+import dev.processplatform.outbox.WriteDisputeLines;
 import dev.processplatform.task.core.TaskError;
 import dev.processplatform.task.core.domain.model.Change;
 import dev.processplatform.task.core.domain.model.CommandContext;
@@ -18,7 +19,9 @@ import dev.processplatform.task.core.domain.model.RunStatus;
 import dev.processplatform.task.core.domain.model.TaskFact;
 import dev.processplatform.task.core.domain.model.TaskId;
 import dev.processplatform.task.core.domain.model.WorkspaceId;
+import dev.processplatform.task.core.domain.model.WriteDispute;
 import dev.processplatform.task.core.domain.port.out.Tasks;
+import dev.processplatform.task.core.domain.port.out.WriteDisputes;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -58,6 +61,7 @@ public class DynamoTasks implements Tasks {
   private final String table;
   private final CommandRecords records;
   private final MetricLines metrics;
+  private final WriteDisputes disputes;
 
   @Inject
   public DynamoTasks(DynamoDbAsyncClient dynamo, TableName tableName,
@@ -71,6 +75,13 @@ public class DynamoTasks implements Tasks {
     this.table = tableName.value();
     this.records = records;
     this.metrics = metrics;
+    this.disputes = new LoggedWriteDisputes(
+        new WriteDisputeLines(metrics));
+  }
+
+  @Override
+  public void disputeEnded(WriteDispute dispute) {
+    disputes.disputeEnded(dispute);
   }
 
   @Override
