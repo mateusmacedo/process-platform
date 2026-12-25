@@ -12,19 +12,21 @@ import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.CommandContext;
 import dev.processplatform.process.core.domain.model.ConnectionId;
 import dev.processplatform.process.core.domain.model.DraftRevisionId;
+import dev.processplatform.process.core.domain.model.PartnerUse;
 import dev.processplatform.process.core.domain.model.ProcessDefinition;
 import dev.processplatform.process.core.domain.model.ProcessId;
 import dev.processplatform.process.core.domain.model.ProcessSummary;
 import dev.processplatform.process.core.domain.model.StoredVersion;
 import dev.processplatform.process.core.domain.model.VersionSummary;
+import dev.processplatform.process.core.domain.model.VersionUses;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.process.core.domain.port.out.Versions;
 import io.smallrye.mutiny.Uni;
 
 /**
  * As versões em memória, com as mesmas recusas do adaptador: a revisão já
- * publicada, a definição que mudou e a conexão que não existe mais; a
- * publicação marca as conexões da versão como usadas.
+ * publicada, a definição que mudou e a conexão ou o parceiro que não existe
+ * mais; a publicação marca as conexões e os parceiros da versão como usados.
  */
 public class InMemoryVersions implements Versions {
 
@@ -34,15 +36,17 @@ public class InMemoryVersions implements Versions {
   private final InMemoryDraftDocuments documents;
   private final InMemoryReceipts receipts;
   private final InMemoryConnections connections;
+  private final InMemoryPartners partners;
   private final List<Set<ConnectionId>> connectionsByPublication = new ArrayList<>();
 
   public InMemoryVersions(InMemoryDefinitions definitions,
       InMemoryDraftDocuments documents, InMemoryReceipts receipts,
-      InMemoryConnections connections) {
+      InMemoryConnections connections, InMemoryPartners partners) {
     this.definitions = definitions;
     this.documents = documents;
     this.receipts = receipts;
     this.connections = connections;
+    this.partners = partners;
   }
 
   public void clear() {
@@ -84,10 +88,11 @@ public class InMemoryVersions implements Versions {
   @Override
   public Uni<VersionSummary> publish(ProcessSummary read,
       ProcessDefinition.Published published, DraftRevisionId source,
-      Set<ConnectionId> used, CommandContext context) {
+      VersionUses uses, CommandContext context) {
     return Uni.createFrom().item(() -> {
       WorkspaceId workspace = read.workspace();
-      connections.requireAll(workspace, used);
+      connections.requireAll(workspace, uses.connections());
+      partners.requireAll(workspace, uses.partners());
       if (!publishedRevisions.add(workspace.value() + "/" + read.id().value()
           + "/" + source.value())) {
         throw ProcessError.revisionAlreadyPublished("revisão já publicada");
@@ -102,8 +107,10 @@ public class InMemoryVersions implements Versions {
           json);
       put(workspace, read.id(), version);
       definitions.withLatestVersion(stored, published.version().number());
-      connections.markUsed(workspace, used);
-      connectionsByPublication.add(Set.copyOf(used));
+      connections.markUsed(workspace, uses.connections());
+      connectionsByPublication.add(uses.connections());
+      partners.markUsed(uses.partners(),
+          new PartnerUse(read.id(), published.version().number()));
       receipts.store(workspace, context, version.summary());
       return version.summary();
     });

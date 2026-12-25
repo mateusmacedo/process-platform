@@ -5,18 +5,21 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import dev.processplatform.process.core.ProcessError;
 import dev.processplatform.process.core.domain.model.Partner;
 import dev.processplatform.process.core.domain.model.PartnerId;
 import dev.processplatform.process.core.domain.model.PartnerType;
+import dev.processplatform.process.core.domain.model.PartnerUse;
 import dev.processplatform.process.core.domain.model.WorkspaceId;
 import dev.processplatform.process.core.domain.port.out.Partners;
 import io.smallrye.mutiny.Uni;
 
 /**
  * Os parceiros em memória, com as mesmas recusas do adaptador: nome único por
- * tipo no workspace e revisão conferida na alteração e na remoção.
+ * tipo no workspace, revisão conferida na alteração e na remoção e o parceiro
+ * citado por versão publicada que não sai.
  */
 public class InMemoryPartners implements Partners {
 
@@ -26,9 +29,11 @@ public class InMemoryPartners implements Partners {
       .thenComparing(partner -> partner.id().value());
 
   private final Map<PartnerId, Partner> partners = new HashMap<>();
+  private final Map<PartnerId, List<PartnerUse>> uses = new HashMap<>();
 
   public void clear() {
     partners.clear();
+    uses.clear();
   }
 
   public int size() {
@@ -41,6 +46,37 @@ public class InMemoryPartners implements Partners {
       return null;
     }
     return found;
+  }
+
+  /**
+   * Recusa com {@code conflict}, sem marcar nada, quando algum parceiro não
+   * existe no workspace, como a transação da publicação.
+   */
+  public void requireAll(WorkspaceId workspace, Set<PartnerId> ids) {
+    for (PartnerId id : ids) {
+      if (get(workspace, id) == null) {
+        throw ProcessError.conflict("parceiro removido");
+      }
+    }
+  }
+
+  /** O que a publicação grava no índice de uso de cada parceiro. */
+  public void markUsed(Set<PartnerId> ids, PartnerUse use) {
+    for (PartnerId id : ids) {
+      uses.computeIfAbsent(id, partner -> new ArrayList<>()).add(use);
+    }
+  }
+
+  @Override
+  public Uni<List<PartnerUse>> uses(WorkspaceId workspace, PartnerId id) {
+    return Uni.createFrom().item(() -> usesOf(workspace, id));
+  }
+
+  private List<PartnerUse> usesOf(WorkspaceId workspace, PartnerId id) {
+    if (get(workspace, id) == null) {
+      return List.of();
+    }
+    return List.copyOf(uses.getOrDefault(id, List.of()));
   }
 
   @Override
@@ -80,6 +116,9 @@ public class InMemoryPartners implements Partners {
   public Uni<Void> remove(Partner read) {
     return Uni.createFrom().voidItem().invoke(() -> {
       requireStored(read);
+      if (uses.containsKey(read.id())) {
+        throw ProcessError.partnerInUse("parceiro usado");
+      }
       partners.remove(read.id());
     });
   }

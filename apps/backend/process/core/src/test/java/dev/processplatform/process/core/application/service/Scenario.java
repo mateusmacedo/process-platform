@@ -38,8 +38,9 @@ final class Scenario {
   final InMemoryDraftDocuments drafts = new InMemoryDraftDocuments();
   final InMemoryConnections connections = new InMemoryConnections();
   final InMemoryConnectionSecrets secrets = new InMemoryConnectionSecrets();
+  final InMemoryPartners partners = new InMemoryPartners();
   final InMemoryVersions versions = new InMemoryVersions(definitions, drafts,
-      receipts, connections);
+      receipts, connections, partners);
   final GraphValidator validator = new GraphValidator(new NoExpressions(),
       TestActivities.catalog());
   private final AtomicInteger processes = new AtomicInteger();
@@ -70,7 +71,7 @@ final class Scenario {
   }
 
   GraphCheck check(Function<Graph, Set<ConnectionId>> connectionsOf) {
-    return new GraphCheck(validator, connections, connectionsOf);
+    return new GraphCheck(validator, connections, connectionsOf, partners);
   }
 
   PublishVersion publishVersion() {

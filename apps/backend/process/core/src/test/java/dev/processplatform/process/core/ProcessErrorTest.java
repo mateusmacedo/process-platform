@@ -42,6 +42,8 @@ class ProcessErrorTest {
         ProcessError.connectionNameTaken("x").code().value());
     assertEquals("connection_in_use",
         ProcessError.connectionInUse("x").code().value());
+    assertEquals("partner_in_use",
+        ProcessError.partnerInUse("x").code().value());
     assertEquals("invalid_destination",
         ProcessError.invalidDestination("x").code().value());
   }

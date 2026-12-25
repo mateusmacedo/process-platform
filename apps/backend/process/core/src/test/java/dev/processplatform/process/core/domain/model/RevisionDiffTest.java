@@ -15,6 +15,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import dev.processplatform.process.graph.domain.model.Collaboration;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.SignalDeclaration;
 import dev.processplatform.process.graph.domain.model.Duration;
@@ -26,10 +27,12 @@ import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.Lane;
+import dev.processplatform.process.graph.domain.model.MessageFlow;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeData;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.Participant;
 import dev.processplatform.process.graph.domain.model.StepField;
 
 class RevisionDiffTest {
@@ -190,6 +193,59 @@ class RevisionDiffTest {
         diff.declarations());
     assertFalse(diff.isEmpty());
     assertTrue(RevisionDiff.between(before, before).isEmpty());
+  }
+
+  @Test
+  void findsTheParticipantsAndFlowsAddedChangedAndRemoved() {
+    Participant store = TestCollaborations.store();
+    Participant supplier = TestCollaborations.supplier();
+    Participant unnamed = Participant.of("p-entrega", null, null);
+    MessageFlow order = MessageFlow.of("mf-pedido", "Pedido",
+        TestCollaborations.pool("p-loja"),
+        TestCollaborations.pool("p-fornecedor"));
+    MessageFlow turned = MessageFlow.of("mf-pedido", "Pedido",
+        TestCollaborations.pool("p-fornecedor"),
+        TestCollaborations.pool("p-loja"));
+    MessageFlow notice = MessageFlow.of("mf-aviso", null,
+        TestCollaborations.pool("p-loja"),
+        TestCollaborations.pool("p-entrega"));
+    Graph before = TestCollaborations.declaring(BEFORE,
+        List.of(store, supplier), order, notice);
+    Graph after = TestCollaborations.declaring(BEFORE,
+        List.of(store.withPartners(List.of("pe-1"), List.of()), unnamed),
+        turned);
+
+    RevisionDiff diff = RevisionDiff.between(before, after);
+
+    assertEquals(List.of(
+        new DeclarationChange("p-loja", "Loja", "Participante",
+            RevisionChange.CHANGED),
+        new DeclarationChange("p-entrega", "p-entrega", "Participante",
+            RevisionChange.ADDED),
+        new DeclarationChange("mf-pedido", "Pedido", "Fluxo de mensagem",
+            RevisionChange.CHANGED),
+        new DeclarationChange("p-fornecedor", "Fornecedor", "Participante",
+            RevisionChange.REMOVED),
+        new DeclarationChange("mf-aviso", "mf-aviso", "Fluxo de mensagem",
+            RevisionChange.REMOVED)),
+        diff.declarations());
+    assertTrue(RevisionDiff.between(after, after).isEmpty());
+  }
+
+  @Test
+  void findsTheChangeOfWhatTheCollaborationSaysOfItself() {
+    Graph before = TestCollaborations.declaring(BEFORE,
+        List.of(TestCollaborations.store()));
+    Graph named = TestCollaborations.declaring(BEFORE,
+        new Collaboration("col", "Compra",
+            List.of(TestCollaborations.store()), List.of(), List.of(),
+            Map.of()));
+
+    assertEquals(
+        List.of(new DeclarationChange("col", "Compra", "Colaboração",
+            RevisionChange.ADDED)),
+        RevisionDiff.between(before, named).declarations());
+    assertEquals(List.of(), RevisionDiff.between(named, named).declarations());
   }
 
   private static List<Node> append(List<Node> nodes, Node extra) {
