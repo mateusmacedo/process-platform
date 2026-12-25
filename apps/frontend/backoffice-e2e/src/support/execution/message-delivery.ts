@@ -4,7 +4,12 @@ import {
   type MessageSubscription,
   messageSubscriptionsOf,
 } from './message-listening';
-import type { ActivationRecord, ExceptionRecord, JsonObject } from './records';
+import type {
+  ActivationRecord,
+  ExceptionRecord,
+  JsonObject,
+  RunRecord,
+} from './records';
 import { nodeAt } from './step-graph';
 import { documentOf } from './task-opening';
 import { refuse, resolveWait } from './waits';
@@ -97,6 +102,69 @@ function deliverToBoundary(delivery: BoundaryDelivery): void {
   withdrawActivity({ world, runId, activationId, reason: 'interrupted' });
 }
 
+/** A mensagem que já casou chega à espera: à própria etapa ou à borda que a captura. */
+function deliver(delivery: Delivery): void {
+  const { exception } = delivery.subscription;
+  if (exception === null) {
+    deliverToStep(delivery);
+  } else {
+    deliverToBoundary({ ...delivery, exception });
+  }
+}
+
+/** A mensagem que outro sistema ou outra execução publica pelo nome, sem dizer a quem. */
+export interface MessagePublication {
+  readonly world: ExecutionWorld;
+  readonly messageName: string;
+  readonly values: JsonObject;
+}
+
+interface PublicationToRun extends MessagePublication {
+  readonly run: RunRecord;
+}
+
+/** Entrega a mensagem a cada espera dela na execução, se casar pelos dados do processo; devolve quantas a receberam. */
+function deliverByPredicate(publication: PublicationToRun): number {
+  const { world, run, messageName, values } = publication;
+  const document = documentOf({ world, run });
+  const found = correlate({ document, run, messageName, values });
+  if (found.refusal !== null || !found.byPredicate) {
+    return 0;
+  }
+  world.saveRun({ ...run, correlationKeys: found.keys });
+  let delivered = 0;
+  for (const subscription of messageSubscriptionsOf(run)) {
+    const activation = run.activations.find(
+      ({ activationId }) => activationId === subscription.activationId,
+    );
+    if (activation !== undefined && subscription.messageName === messageName) {
+      deliver({ world, runId: run.runId, activation, subscription });
+      delivered += 1;
+    }
+  }
+  return delivered;
+}
+
+/**
+ * A mensagem publicada pelo nome chega a todas as esperas em que casa uma chave calculada pelos dados do processo, em
+ * qualquer execução em curso.
+ *
+ * NOTE: a entrega a uma execução só, pela chave da conversa ou só pelo nome, não é simulada: a mensagem que ninguém
+ * recebe por predicado é erro do teste.
+ */
+export function publishMessage(publication: MessagePublication): void {
+  const { world, messageName } = publication;
+  let delivered = 0;
+  for (const run of world.listRuns({ lifecycle: 'active' })) {
+    delivered += deliverByPredicate({ ...publication, run });
+  }
+  if (delivered === 0) {
+    throw new Error(
+      `Nenhuma espera de "${messageName}" casa pelos dados do processo com a mensagem publicada.`,
+    );
+  }
+}
+
 /**
  * A mensagem registrada pela pessoa, como o `run` a aceita: a execução encerrada (ou em cancelamento) recusa com
  * `run_closed`, e a ativação que não espera essa mensagem, com `activation_not_waiting`. Aceita, ela fica na linha do
@@ -150,11 +218,6 @@ export function receiveMessage(request: MessageRequest): MessageReceipt {
     return receipt;
   }
   world.saveRun({ ...run, correlationKeys: correlation.keys });
-  const delivery = { world, runId, activation, subscription };
-  if (subscription.exception === null) {
-    deliverToStep(delivery);
-  } else {
-    deliverToBoundary({ ...delivery, exception: subscription.exception });
-  }
+  deliver({ world, runId, activation, subscription });
   return receipt;
 }

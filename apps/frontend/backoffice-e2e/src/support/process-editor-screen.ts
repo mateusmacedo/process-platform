@@ -75,6 +75,30 @@ export async function selectNode(page: Page, text: string) {
   await nodes(page).filter({ hasText: text }).first().click();
 }
 
+export interface OpenBlockParams {
+  readonly page: Page;
+  /** O nome do bloco, como o canvas o mostra. */
+  readonly label: string;
+}
+
+/**
+ * Abre o editor, enquadra o desenho inteiro e seleciona o bloco; devolve o painel com as propriedades dele.
+ *
+ * WHY: a vista com que o editor abre pode deixar o bloco fora da área visível, e o clique não pode depender dela.
+ */
+export async function openBlock({
+  page,
+  label,
+}: OpenBlockParams): Promise<Locator> {
+  await openEditor(page);
+  await toolbar(page).getByRole('button', { name: 'Ajustar à tela' }).click();
+  await expect(nodes(page).filter({ hasText: label })).toBeInViewport({
+    ratio: 1,
+  });
+  await selectNode(page, label);
+  return properties(page);
+}
+
 /** Seleciona o primeiro bloco e acrescenta os outros à seleção, com Ctrl ou Cmd. */
 export async function selectWithOthers(page: Page, texts: readonly string[]) {
   const [first, ...rest] = texts;

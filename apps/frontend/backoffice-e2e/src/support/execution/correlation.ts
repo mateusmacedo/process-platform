@@ -1,3 +1,4 @@
+import { calculatedKeysOf } from './context-correlation';
 import type { CorrelationKeyRecord, JsonObject, RunRecord } from './records';
 
 /** O único formato de expressão que o `run` simulado calcula: a leitura de um campo da mensagem. */
@@ -82,8 +83,10 @@ export type Correlation =
   | { readonly refusal: CorrelationRefusal }
   | {
       readonly refusal: null;
-      /** As chaves da execução depois da mensagem. */
+      /** As chaves que as mensagens preencheram, depois desta; a calculada pelos dados do processo não entra. */
       readonly keys: readonly CorrelationKeyRecord[];
+      /** Casou ao menos uma chave calculada pelos dados do processo: a mensagem chega a todas as esperas que casarem. */
+      readonly byPredicate: boolean;
     };
 
 export interface CorrelatedMessage extends MessageOf {
@@ -91,9 +94,21 @@ export interface CorrelatedMessage extends MessageOf {
   readonly values: JsonObject;
 }
 
+interface KeyComparison {
+  readonly known: CorrelationKeyRecord;
+  readonly read: JsonObject;
+}
+
+function differs({ known, read }: KeyComparison): boolean {
+  return Object.entries(read).some(
+    ([propertyId, value]) => known.values[propertyId] !== value,
+  );
+}
+
 /**
- * Confere a mensagem endereçada com as chaves da execução, como o interpretador: a que não traz o valor de uma chave que
- * leva e a que traz outro valor numa chave preenchida são recusadas; a chave livre ou sem valor fica com o da mensagem.
+ * Confere a mensagem com as chaves da execução, como o interpretador: a que não traz o valor de uma chave que leva e a
+ * que traz outro valor numa chave preenchida são recusadas; a chave livre ou sem valor fica com o da mensagem, menos a
+ * que os dados do processo calculam, que a mensagem nunca preenche.
  */
 export function correlate(message: CorrelatedMessage): Correlation {
   const { run, values } = message;
@@ -101,7 +116,9 @@ export function correlate(message: CorrelatedMessage): Correlation {
   for (const known of run.correlationKeys ?? []) {
     keys.set(known.key, known);
   }
+  const calculated = calculatedKeysOf(message);
   let diverges = false;
+  let byPredicate = false;
   for (const { key, parts } of carriedKeys(message)) {
     const read: Record<string, unknown> = {};
     for (const { propertyId, field } of parts) {
@@ -111,16 +128,16 @@ export function correlate(message: CorrelatedMessage): Correlation {
       }
       read[propertyId] = value;
     }
-    const known = keys.get(key);
-    if (known === undefined || known.missing.length > 0) {
+    const byData = calculated.find((candidate) => candidate.key === key);
+    const known = byData ?? keys.get(key);
+    if (known !== undefined && known.missing.length === 0) {
+      diverges ||= differs({ known, read });
+      byPredicate ||= byData !== undefined;
+    } else if (byData === undefined) {
       keys.set(key, { key, values: read, missing: [] });
-    } else {
-      diverges ||= parts.some(
-        ({ propertyId }) => known.values[propertyId] !== read[propertyId],
-      );
     }
   }
   return diverges
     ? { refusal: 'correlation_mismatch' }
-    : { refusal: null, keys: [...keys.values()] };
+    : { refusal: null, keys: [...keys.values()], byPredicate };
 }
