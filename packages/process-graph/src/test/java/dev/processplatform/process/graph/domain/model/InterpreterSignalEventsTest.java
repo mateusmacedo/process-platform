@@ -267,16 +267,24 @@ class InterpreterSignalEventsTest {
     assertEquals(Map.of("dois.motivo", "prazo"), run.values("w2"));
   }
 
+  private static Node echoing(String expression) {
+    return throwing("x", NodeKind.END, "parada").with(NodeField.EVENT_INPUTS,
+        List.of(new EventInput("def-x",
+            List.of(new DataMapping("m", "motivo", expression)))));
+  }
+
+  private static Graph waitingThen(Node wait, Node next) {
+    return graph(List.of(node("s", NodeKind.START), wait, next),
+        List.of(link("s", wait.id()),
+            link(wait.id(), Ports.RECEIVED, next.id())))
+        .withDeclarations(SignalGraphs.declarations());
+  }
+
   @Test
   void theNextStepsReadTheDataOfTheCapturedSignal() {
-    Node echo = throwing("x", NodeKind.END, "parada").with(
-        NodeField.EVENT_INPUTS, List.of(new EventInput("def-x", List.of(
-            new DataMapping("m", "motivo", "etapas.aviso.motivo")))));
-    Graph byWait = graph(
-        List.of(node("s", NodeKind.START),
-            capturing(waiting("w", "parada"), "aviso"), echo),
-        List.of(link("s", "w"), link("w", Ports.RECEIVED, "x")))
-        .withDeclarations(SignalGraphs.declarations());
+    Node echo = echoing("etapas.aviso.motivo");
+    Graph byWait = waitingThen(capturing(waiting("w", "parada"), "aviso"),
+        echo);
     Graph byBoundary = graph(
         List.of(node("s", NodeKind.START), stoppable(), end("e"),
             capturing(catching("b", "t", "parada"), "aviso"), echo),
@@ -288,6 +296,33 @@ class InterpreterSignalEventsTest {
 
       assertEquals(NOTICE, run.effect(RunEffect.SignalThrown.class).values());
     }
+  }
+
+  @Test
+  void theNextStepsReadTheExitOfAWaitResolvedByASignal() {
+    Node plain = waiting("w", "parada");
+
+    for (Node wait : List.of(plain, capturing(plain, "aviso"))) {
+      RunDriver run = RunDriver
+          .started(waitingThen(wait, echoing("etapas.w.saida")))
+          .receive(notice());
+
+      assertEquals("Evento recebido", run.state().data().get("w").exit());
+      assertEquals(Map.of("motivo", "Evento recebido"),
+          run.effect(RunEffect.SignalThrown.class).values());
+    }
+  }
+
+  @Test
+  void aValueThatDoesNotFitTheAwaitedSignalIsAProblemOfTheWait() {
+    RunDriver run = RunDriver
+        .started(awaiting(capturing(waiting("w", "parada"), "aviso")))
+        .receive(new RunSignal(STOP, Map.of("motivo", 5)));
+
+    assertEquals(List.of("next"), run.refs());
+    assertEquals(RunPayloads.PAYLOAD_NOT_CAPTURED,
+        run.effect(RunEffect.NodeProblem.class).code());
+    assertEquals(Map.of(), run.values("w"));
   }
 
   @Test

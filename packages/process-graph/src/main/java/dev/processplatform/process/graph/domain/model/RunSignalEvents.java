@@ -192,8 +192,8 @@ final class RunSignalEvents {
         RunEffect.ResolvedBy.SIGNAL,
         List.of(new RunEffect.ExitTaken(received.id(), received.name(), null)),
         List.of(), null));
-    RunPayloads.keep(flow, place, place.ref(), caught, signal.values(),
-        NOT_CAPTURED);
+    RunPayloads.report(flow, place, RunPayloads.store(flow, place.ref(),
+        caught, signal.values(), received.name()), NOT_CAPTURED);
     flow.depart(place, received);
   }
 }
