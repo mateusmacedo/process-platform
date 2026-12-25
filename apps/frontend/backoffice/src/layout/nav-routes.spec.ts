@@ -145,6 +145,14 @@ describe('allowsRoute', () => {
     ).toBe(true);
   });
 
+  it('abre os parceiros só a quem tem workspace:manage ou administra a plataforma', () => {
+    const pathname = '/administracao/parceiros';
+
+    expect(allows({ pathname, permissions: ['workspace:manage'] })).toBe(true);
+    expect(allows({ pathname, permissions: ['processes:read'] })).toBe(false);
+    expect(allows({ pathname, platformAdmin: true })).toBe(true);
+  });
+
   it('abre o editor de processos só a quem tem processes:read', () => {
     expect(
       allows({ pathname: '/processos', permissions: ['processes:read'] }),

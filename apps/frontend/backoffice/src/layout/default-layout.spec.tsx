@@ -124,6 +124,7 @@ describe('SessionGate', () => {
     ['/processos/tarefas', 'tasks:read'],
     ['/processos/intervencoes', 'executions:read'],
     ['/administracao/conexoes', 'workspace:manage'],
+    ['/administracao/parceiros', 'workspace:manage'],
   ] as const;
 
   it.each(ROUTE_BARRIERS)(

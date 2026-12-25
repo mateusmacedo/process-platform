@@ -139,6 +139,12 @@ export const navItems: readonly NavItem[] = [
       },
       {
         kind: 'link',
+        name: 'Parceiros',
+        href: '/administracao/parceiros',
+        permission: 'workspace:manage',
+      },
+      {
+        kind: 'link',
         name: 'Integrações',
         href: '/administracao/integracoes',
         permission: 'workspace:manage',

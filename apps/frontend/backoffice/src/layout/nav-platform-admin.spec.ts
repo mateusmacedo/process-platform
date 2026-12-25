@@ -52,6 +52,7 @@ describe('item Pessoas do menu', () => {
       items: [
         { href: '/administracao/espacos' },
         { href: '/administracao/conexoes' },
+        { href: '/administracao/parceiros' },
         { href: '/administracao/integracoes' },
       ],
     });
