@@ -10,12 +10,17 @@ import java.util.Set;
 
 import dev.processplatform.process.graph.domain.model.BaseElement;
 import dev.processplatform.process.graph.domain.model.Collaboration;
+import dev.processplatform.process.graph.domain.model.CorrelationKey;
+import dev.processplatform.process.graph.domain.model.CorrelationProperty;
+import dev.processplatform.process.graph.domain.model.CorrelationSubscription;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Edge;
 import dev.processplatform.process.graph.domain.model.ErrorDeclaration;
 import dev.processplatform.process.graph.domain.model.EscalationDeclaration;
 import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.InterfaceDeclaration;
 import dev.processplatform.process.graph.domain.model.ItemDeclaration;
+import dev.processplatform.process.graph.domain.model.MessageDeclaration;
 import dev.processplatform.process.graph.domain.model.SignalDeclaration;
 import dev.processplatform.process.graph.domain.model.Lane;
 import dev.processplatform.process.graph.domain.model.MessageFlow;
@@ -197,6 +202,10 @@ public record RevisionDiff(List<NodeChange> nodes, List<EdgeChange> edges,
         changes.add(declarationChange(element, RevisionChange.REMOVED));
       }
     }
+    if (!before.supportedInterfaceRefs()
+        .equals(after.supportedInterfaceRefs())) {
+      changes.add(DeclarationChange.ofSupportedInterfaces());
+    }
     return changes;
   }
 
@@ -206,6 +215,11 @@ public record RevisionDiff(List<NodeChange> nodes, List<EdgeChange> edges,
     elements.addAll(declarations.errors());
     elements.addAll(declarations.escalations());
     elements.addAll(declarations.signals());
+    elements.addAll(declarations.messages());
+    elements.addAll(declarations.interfaces());
+    elements.addAll(declarations.correlationProperties());
+    elements.addAll(declarations.correlationKeys());
+    elements.addAll(declarations.correlationSubscriptions());
     elements.addAll(declarations.eventDefinitions());
     declarations.collaboration().ifPresent(
         collaboration -> elements.addAll(comparedIn(collaboration)));
@@ -244,6 +258,17 @@ public record RevisionDiff(List<NodeChange> nodes, List<EdgeChange> edges,
           escalation.id(), escalation.name(), "Escalação", change);
       case SignalDeclaration signal -> new DeclarationChange(signal.id(),
           signal.name(), "Sinal", change);
+      case MessageDeclaration message -> new DeclarationChange(message.id(),
+          message.name(), "Mensagem", change);
+      case InterfaceDeclaration declared -> new DeclarationChange(
+          declared.id(), declared.name(), "Interface", change);
+      case CorrelationProperty property -> new DeclarationChange(property.id(),
+          property.displayName(), "Propriedade de correlação", change);
+      case CorrelationKey key -> new DeclarationChange(key.id(),
+          key.displayName(), "Chave de correlação", change);
+      case CorrelationSubscription subscription -> new DeclarationChange(
+          subscription.id(), subscription.id(), "Assinatura de correlação",
+          change);
       case ItemDeclaration item -> new DeclarationChange(item.id(), item.id(),
           "Estrutura de dados", change);
       case Collaboration collaboration -> named(collaboration.id(),

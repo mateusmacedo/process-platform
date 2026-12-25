@@ -37,13 +37,19 @@ final class MessageRules {
     };
   }
 
+  /**
+   * NOTE: com uma operação de serviço, a atividade leva a mensagem, e os dados
+   * são os da entrada dela ({@link OperationRules}).
+   */
   private static List<ValidationIssue> sendIssues(Node node,
       Declarations declarations) {
     if (!MessageTasks.sendsMessage(node)) {
       return List.of();
     }
+    boolean published = MessageTasks.sentByPlatform(node);
     List<ValidationIssue> issues = new ArrayList<>();
-    if (!Names.isBlank(node.data().text(NodeField.ACTIVITY_TYPE))) {
+    if (published
+        && !Names.isBlank(node.data().text(NodeField.ACTIVITY_TYPE))) {
       issues.add(EventRules.nodeIssue("message-with-activity", node,
           "escolha a mensagem ou a atividade; o envio de uma mensagem "
               + "declarada não executa uma atividade",
@@ -54,7 +60,7 @@ final class MessageRules {
     if (message.isEmpty()) {
       issues.add(EventRules.nodeIssue(UNKNOWN_MESSAGE, node, UNKNOWN_TEXT,
           NodeField.MESSAGE_REF));
-    } else {
+    } else if (published) {
       issues.addAll(sentDataIssues(node, declarations, message.get()));
     }
     return issues;

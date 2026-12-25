@@ -4,6 +4,7 @@ import static dev.processplatform.process.graph.domain.model.TestGraphs.around;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
 import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -17,6 +18,7 @@ import dev.processplatform.process.graph.domain.model.Assignee;
 import dev.processplatform.process.graph.domain.model.Branch;
 import dev.processplatform.process.graph.domain.model.CalledProcess;
 import dev.processplatform.process.graph.domain.model.Collaboration;
+import dev.processplatform.process.graph.domain.model.CorrelationGraphs;
 import dev.processplatform.process.graph.domain.model.DataMapping;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.Documentation;
@@ -32,9 +34,11 @@ import dev.processplatform.process.graph.domain.model.Lane;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.OperationGraphs;
 import dev.processplatform.process.graph.domain.model.Schedule;
 import dev.processplatform.process.graph.domain.model.SignalGraphs;
 import dev.processplatform.process.graph.domain.model.StepField;
+import dev.processplatform.process.graph.domain.model.SubscriptionGraphs;
 
 class GraphHashTest {
 
@@ -281,6 +285,57 @@ class GraphHashTest {
           "da068a13c64ba21ce22727147a28de19f0ec04fa599d8566683920daa285d105",
           GraphHash.of(Graph.empty().withDeclarations(same)).value());
     }
+  }
+
+  @Test
+  void aProcessWithoutSubscriptionsKeepsTheHashItHad() {
+    Graph keys = Graph.empty()
+        .withDeclarations(CorrelationGraphs.orderOnly());
+    Graph subscribed = Graph.empty()
+        .withDeclarations(SubscriptionGraphs.declarations());
+
+    assertFalse(CanonicalGraph.text(keys)
+        .contains("correlationSubscriptions"));
+    assertEquals(
+        CanonicalGraph.text(subscribed).replace(
+            "\"correlationSubscriptions\":[{\"bindings\":[{"
+                + "\"correlationPropertyRef\":\"prop-numero\","
+                + "\"dataPath\":\"etapas.t.numero\"}],"
+                + "\"correlationKeyRef\":\"key-pedido\",\"id\":\"sub\"}],",
+            ""),
+        CanonicalGraph.text(keys));
+    assertNotEquals(GraphHash.of(keys), GraphHash.of(subscribed));
+  }
+
+  @Test
+  void writesTheInterfacesAndTheChosenOperationsOnlyWhenThereAreAny() {
+    Node calling = OperationGraphs.calling("a", NodeKind.AUTOMATED_TASK, "o");
+    Node waiting = node("w", NodeKind.WAIT_EVENT).with(
+        NodeField.EVENT_DEFINITIONS,
+        List.of(OperationGraphs.defining("d", "pago", "o")));
+    Graph with = graph(List.of(calling, waiting), List.of())
+        .withDeclarations(OperationGraphs.offering(List.of("i"),
+            OperationGraphs.declared("i", "Pedidos",
+                OperationGraphs.operation("o", "Consultar", "pedido", "pago",
+                    "sem-pedido"),
+                OperationGraphs.operation("n", "Avisar", "pedido", null))));
+
+    String text = CanonicalGraph.text(with);
+    String without = CanonicalGraph.text(
+        graph(List.of(node("a", NodeKind.AUTOMATED_TASK)), List.of())
+            .withDeclarations(CorrelationGraphs.orderOnly()));
+
+    assertContains(text, "\"interfaces\":[{\"id\":\"i\",\"name\":\"Pedidos\","
+        + "\"operations\":[{\"errorRefs\":[\"sem-pedido\"],\"id\":\"o\","
+        + "\"inMessageRef\":\"pedido\",\"name\":\"Consultar\","
+        + "\"outMessageRef\":\"pago\"},{\"errorRefs\":[],\"id\":\"n\","
+        + "\"inMessageRef\":\"pedido\",\"name\":\"Avisar\"}]}]");
+    assertContains(text, "\"supportedInterfaceRefs\":[\"i\"]");
+    assertContains(text, "\"operationRef\":\"o\"");
+    assertContains(text, "{\"id\":\"d\",\"messageRef\":\"pago\","
+        + "\"operationRef\":\"o\",\"type\":\"message\"}");
+    assertFalse(without.contains("nterface"), without);
+    assertFalse(without.contains("operationRef"), without);
   }
 
   @Test

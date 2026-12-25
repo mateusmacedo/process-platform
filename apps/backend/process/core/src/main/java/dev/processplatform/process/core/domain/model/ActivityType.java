@@ -1,5 +1,6 @@
 package dev.processplatform.process.core.domain.model;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -11,13 +12,15 @@ import java.util.Objects;
  * <p>
  * NOTE: {@code input} e {@code output} são os esquemas no recorte do ADR 0035,
  * como árvores JSON de mapas, listas e valores simples, devolvidas como
- * estão a quem lê o catálogo.
+ * estão a quem lê o catálogo. {@code failureCodes} são os códigos de falha que
+ * a atividade pode devolver.
  */
 public record ActivityType(String name, int version, String title,
     String description, ActivityCategory category,
     ConnectionType connectionType, String profile, boolean safeToRepeat,
     int timeoutSeconds, int heartbeatSeconds, Retry retry,
-    Map<String, Object> input, Map<String, Object> output) {
+    Map<String, Object> input, Map<String, Object> output,
+    List<String> failureCodes) {
 
   /** A política de tentativa do Temporal para a falha transitória. */
   public record Retry(int initialIntervalSeconds, double backoffCoefficient,
@@ -34,10 +37,22 @@ public record ActivityType(String name, int version, String title,
     Objects.requireNonNull(retry, "retry");
     Objects.requireNonNull(input, "input");
     Objects.requireNonNull(output, "output");
+    failureCodes = List.copyOf(failureCodes);
     if (version < 1) {
       throw new IllegalArgumentException(
           "a versão da atividade começa em 1: " + version);
     }
+  }
+
+  /** A atividade cuja entrada no catálogo não diz os códigos de falha. */
+  public ActivityType(String name, int version, String title,
+      String description, ActivityCategory category,
+      ConnectionType connectionType, String profile, boolean safeToRepeat,
+      int timeoutSeconds, int heartbeatSeconds, Retry retry,
+      Map<String, Object> input, Map<String, Object> output) {
+    this(name, version, title, description, category, connectionType, profile,
+        safeToRepeat, timeoutSeconds, heartbeatSeconds, retry, input, output,
+        List.of());
   }
 
   /** O nome versionado, que é o nome da atividade no Temporal. */

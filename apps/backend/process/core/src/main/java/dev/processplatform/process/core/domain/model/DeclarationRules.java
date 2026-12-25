@@ -45,6 +45,8 @@ final class DeclarationRules {
     issues.addAll(errorIssues(declarations));
     issues.addAll(escalationIssues(declarations));
     issues.addAll(signalIssues(declarations));
+    issues.addAll(MessageDeclarationRules.of(declarations));
+    issues.addAll(InterfaceRules.of(declarations));
     for (EventDefinition definition : declarations.eventDefinitions()) {
       issues.addAll(referenceIssues(declarations, definition));
     }
@@ -58,6 +60,11 @@ final class DeclarationRules {
     elements.addAll(declarations.errors());
     elements.addAll(declarations.escalations());
     elements.addAll(declarations.signals());
+    elements.addAll(declarations.messages());
+    elements.addAll(declarations.correlationProperties());
+    elements.addAll(declarations.correlationKeys());
+    elements.addAll(declarations.correlationSubscriptions());
+    elements.addAll(InterfaceRules.elementsOf(declarations));
     elements.addAll(declarations.eventDefinitions());
     declarations.collaboration().ifPresent(collaboration -> {
       elements.add(collaboration);
@@ -180,7 +187,7 @@ final class DeclarationRules {
   }
 
   /** {@code subject} é o dono da estrutura, como a mensagem o nomeia. */
-  private static List<ValidationIssue> structureIssues(
+  static List<ValidationIssue> structureIssues(
       Declarations declarations, String id, String structureRef,
       String subject, String collectionCode) {
     if (structureRef == null) {
@@ -218,6 +225,12 @@ final class DeclarationRules {
               ? List.of()
               : List.of(unknownReference("unknown-signal", signal.id(),
                   "um sinal"));
+      case EventDefinition.MessageDefinition message -> message
+          .messageRef() == null
+          || declarations.message(message.messageRef()).isPresent()
+              ? List.of()
+              : List.of(unknownReference("unknown-message", message.id(),
+                  "uma mensagem"));
     };
   }
 

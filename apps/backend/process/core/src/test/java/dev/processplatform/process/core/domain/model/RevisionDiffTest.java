@@ -16,6 +16,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import dev.processplatform.process.graph.domain.model.Collaboration;
+import dev.processplatform.process.graph.domain.model.CorrelationGraphs;
 import dev.processplatform.process.graph.domain.model.Declarations;
 import dev.processplatform.process.graph.domain.model.SignalDeclaration;
 import dev.processplatform.process.graph.domain.model.Duration;
@@ -28,12 +29,15 @@ import dev.processplatform.process.graph.domain.model.ItemDeclaration;
 import dev.processplatform.process.graph.domain.model.FieldCheck;
 import dev.processplatform.process.graph.domain.model.Lane;
 import dev.processplatform.process.graph.domain.model.MessageFlow;
+import dev.processplatform.process.graph.domain.model.MessageGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeData;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.OperationGraphs;
 import dev.processplatform.process.graph.domain.model.Participant;
 import dev.processplatform.process.graph.domain.model.StepField;
+import dev.processplatform.process.graph.domain.model.SubscriptionGraphs;
 
 class RevisionDiffTest {
 
@@ -168,6 +172,77 @@ class RevisionDiffTest {
         List.of(new DeclarationChange("parada", "parada.geral", "Sinal",
             RevisionChange.ADDED)),
         RevisionDiff.between(BEFORE, after).declarations());
+  }
+
+  @Test
+  void namesTheMessagesAmongTheDeclarations() {
+    Graph after = BEFORE.withDeclarations(MessageGraphs.declaring(List.of(),
+        MessageGraphs.message("pedido", "pedido.recebido", null)));
+
+    assertEquals(
+        List.of(new DeclarationChange("pedido", "pedido.recebido", "Mensagem",
+            RevisionChange.ADDED)),
+        RevisionDiff.between(BEFORE, after).declarations());
+  }
+
+  @Test
+  void namesTheInterfacesAmongTheDeclarations() {
+    Graph before = BEFORE.withDeclarations(OperationGraphs.offering(List.of(),
+        OperationGraphs.declared("i", "Pedidos",
+            OperationGraphs.operation("o", "Avisar", "pedido", null))));
+    Graph after = BEFORE
+        .withDeclarations(OperationGraphs.offering(List.of("i"),
+            OperationGraphs.declared("i", "Pedidos", OperationGraphs
+                .operation("o", "Avisar", "cancelado", null))));
+
+    assertEquals(
+        List.of(
+            new DeclarationChange("i", "Pedidos", "Interface",
+                RevisionChange.CHANGED),
+            new DeclarationChange("supportedInterfaceRefs",
+                "Interfaces oferecidas", "Processo", RevisionChange.CHANGED)),
+        RevisionDiff.between(before, after).declarations());
+  }
+
+  @Test
+  void namesTheCorrelationAmongTheDeclarations() {
+    Graph before = BEFORE.withDeclarations(new Declarations(List.of(),
+        List.of(), List.of(), List.of(), List.of(), List.of(),
+        List.of(CorrelationGraphs.property("p", null, null)),
+        List.of(CorrelationGraphs.key("k", "Pedido"))));
+    Graph after = BEFORE.withDeclarations(new Declarations(List.of(),
+        List.of(), List.of(), List.of(), List.of(), List.of(),
+        List.of(CorrelationGraphs.property("p", null, "number")),
+        List.of()));
+
+    assertEquals(
+        List.of(
+            new DeclarationChange("p", "p", "Propriedade de correlação",
+                RevisionChange.CHANGED),
+            new DeclarationChange("k", "Pedido", "Chave de correlação",
+                RevisionChange.REMOVED)),
+        RevisionDiff.between(before, after).declarations());
+  }
+
+  @Test
+  void findsTheSubscriptionThatChangedAndTheOneRemoved() {
+    Declarations keys = CorrelationGraphs.declarations();
+    Graph before = BEFORE.withDeclarations(SubscriptionGraphs.subscribing(
+        keys,
+        SubscriptionGraphs.subscription("s1", "key-pedido",
+            SubscriptionGraphs.binding("prop-numero", "etapas.t.numero")),
+        SubscriptionGraphs.subscription("s2", "key-loja")));
+    Graph after = BEFORE.withDeclarations(SubscriptionGraphs.subscribing(
+        keys, SubscriptionGraphs.subscription("s1", "key-pedido",
+            SubscriptionGraphs.binding("prop-numero", "etapas.t.outro"))));
+
+    assertEquals(
+        List.of(
+            new DeclarationChange("s1", "s1", "Assinatura de correlação",
+                RevisionChange.CHANGED),
+            new DeclarationChange("s2", "s2", "Assinatura de correlação",
+                RevisionChange.REMOVED)),
+        RevisionDiff.between(before, after).declarations());
   }
 
   @Test

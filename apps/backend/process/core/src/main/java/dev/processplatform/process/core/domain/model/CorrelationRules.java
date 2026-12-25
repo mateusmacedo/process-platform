@@ -360,6 +360,8 @@ final class CorrelationRules {
       Set<String> refs) {
     for (Node node : level.nodes()) {
       MessageTasks.messageRefOf(node).ifPresent(refs::add);
+      MessageTasks.sentBy(node, declarations).map(MessageDeclaration::id)
+          .ifPresent(refs::add);
       for (EventDefinition definition : EventDefinitions.of(node,
           declarations)) {
         declarations.messageOf(definition).map(MessageDeclaration::id)

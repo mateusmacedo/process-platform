@@ -33,6 +33,7 @@ import dev.processplatform.process.graph.domain.model.MessageGraphs;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
 import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.OperationGraphs;
 import dev.processplatform.process.graph.domain.model.Ports;
 import dev.processplatform.process.graph.domain.model.PublishedGraphs;
 import dev.processplatform.process.graph.domain.model.RunDriver;
@@ -346,6 +347,29 @@ class SimulationTest {
     assertTrue(result.finished());
     assertEquals(Map.of("status", 201.0, "body", "{}"),
         result.data().get("a").values());
+  }
+
+  @Test
+  void waitsForTheAnswerOfTheOperationThatASendTaskCalls() {
+    Simulation simulation = new Simulation(new ScriptedExpressions(),
+        OperationGraphs.catalog());
+    Graph drawing = MessageGraphs
+        .sequence(OperationGraphs.calling("m", NodeKind.SEND_MESSAGE,
+            OperationGraphs.LOOKUP))
+        .withDeclarations(OperationGraphs.declarations());
+
+    SimulationResult waiting = simulation.run(drawing, Map.of(), List.of(),
+        PublishedGraphs.none(), Semantics.CURRENT);
+    SimulationResult answered = simulation.run(drawing, Map.of(),
+        List.of(new RunEvent.ActivityResult("m", null,
+            Map.of("codigo", 7.0))),
+        PublishedGraphs.none(), Semantics.CURRENT);
+
+    assertEquals(OperationGraphs.ORDER_LOOKUP.resultFields(),
+        waiting.open().get(0).fields());
+    assertTrue(answered.finished());
+    assertEquals(Map.of("codigo", 7.0),
+        answered.data().get("m").values());
   }
 
   @Test

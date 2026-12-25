@@ -52,8 +52,8 @@ final class ActivityIssues {
 
   /**
    * O bloco age sem pessoa: executa a atividade ou é o envio de uma mensagem
-   * declarada, que a plataforma publica. Os campos a preencher, o destinatário
-   * e o canal desenhados ficam só como descrição.
+   * que a plataforma publica. Os campos a preencher, o destinatário e o canal
+   * desenhados ficam só como descrição.
    */
   static boolean worksByItself(Node node) {
     return runsActivity(node)
