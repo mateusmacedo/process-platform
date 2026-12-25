@@ -1,0 +1,70 @@
+arquivo	linha	regra	mensagem
+apps/backend/integration/core/src/main/java/dev/processplatform/integration/core/domain/model/InboundPayload.java	224	java:S6880	Replace the chain of if/else with a switch expression.
+apps/backend/integration/core/src/main/java/dev/processplatform/integration/core/domain/model/InboundPayload.java	226	java:S9402	Provide a comparator because this key type does not implement "Comparable".
+apps/backend/process/core/src/main/java/dev/processplatform/process/core/domain/model/CanonicalDeclarations.java	134	java:S1192	Define a constant instead of duplicating this literal "structureRef" 3 times.
+apps/backend/process/core/src/main/java/dev/processplatform/process/core/domain/model/CanonicalGraph.java	178	java:S1192	Define a constant instead of duplicating this literal "definitionId" 3 times.
+apps/backend/process/core/src/main/java/dev/processplatform/process/core/domain/model/DeclarationRules.java	33	java:S6353	Use concise character class syntax '\\w' instead of '[A-Za-z0-9_]'.
+apps/backend/process/core/src/main/java/dev/processplatform/process/core/domain/model/EventRules.java	255	java:S135	Reduce the total number of break and continue statements in this loop to use at most one.
+apps/backend/process/core/src/main/java/dev/processplatform/process/core/domain/model/EventRules.java	295	java:S135	Reduce the total number of break and continue statements in this loop to use at most one.
+apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/InterpreterEffect.java	219	java:S1192	Define a constant instead of duplicating this literal "child" 4 times.
+apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/InterpreterEffect.java	333	java:S1192	Define a constant instead of duplicating this literal "origin" 3 times.
+apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/InterpreterEffect.java	388	java:S1192	Define a constant instead of duplicating this literal "o nome da escalação" 3 times.
+apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/ProcessRun.java	1030	java:S6878	Use the record pattern instead of this pattern match variable.
+apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/ProcessRun.java	1033	java:S6878	Use the record pattern instead of this pattern match variable.
+apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/ProcessRun.java	1036	java:S6878	Use the record pattern instead of this pattern match variable.
+apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/ProcessRun.java	1053	java:S6878	Use the record pattern instead of this pattern match variable.
+apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/ProcessRun.java	1057	java:S6878	Use the record pattern instead of this pattern match variable.
+apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/ProcessRun.java	1061	java:S6878	Use the record pattern instead of this pattern match variable.
+apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/ProcessRun.java	1065	java:S6878	Use the record pattern instead of this pattern match variable.
+apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/ProcessRun.java	1367	java:S6878	Use the record pattern instead of this pattern match variable.
+apps/backend/run/core/src/main/java/dev/processplatform/run/core/domain/model/ProcessRun.java	1370	java:S6878	Use the record pattern instead of this pattern match variable.
+apps/backend/run/core/src/test/java/dev/processplatform/run/core/application/service/BroadcastSignalTest.java	108	java:S5778	Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+apps/backend/run/core/src/test/java/dev/processplatform/run/core/domain/model/ProcessRunErrorsTest.java	146	java:S5778	Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+apps/backend/run/core/src/test/java/dev/processplatform/run/core/domain/model/ProcessRunErrorsTest.java	151	java:S5778	Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+apps/backend/run/worker/src/main/java/dev/processplatform/run/worker/adapters/in/engine/InterpreterWorkflow.java	214	java:S6539	Split this “Monster Class” into smaller and more specialized ones to reduce its dependencies on other classes from 23 to the maximum authorized 20 or less.
+apps/backend/run/worker/src/main/java/dev/processplatform/run/worker/adapters/in/engine/SignalOrigins.java	43	java:S6878	Use the record pattern instead of this pattern match variable.
+apps/backend/run/worker/src/test/java/dev/processplatform/run/worker/adapters/in/engine/InterpreterWorkflowErrorsTest.java	292	java:S5778	Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+apps/backend/run/worker/src/test/java/dev/processplatform/run/worker/adapters/in/engine/InterpreterWorkflowEscalationsTest.java	170	java:S5778	Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+apps/frontend/backoffice/src/app/(painel)/processos/block-catalog.ts	48	typescript:S7776	`names` should be a `Set`, and use `names.has()` to check existence or non-existence.
+apps/frontend/backoffice/src/app/(painel)/processos/definitions/definitions-types.spec.ts	31	typescript:S5906	Prefer "expect(withDocumentation({ documentation: undefined, text: '' })).toBeUndefined()" over this generic assertion; dedicated matchers read better and report clearer failures.
+apps/frontend/backoffice/src/app/(painel)/processos/definitions/property-fields.tsx	22	typescript:S6353	Use concise character class syntax '\w' instead of '[A-Za-z0-9_]'.
+apps/frontend/backoffice/src/app/(painel)/processos/simulation-step.tsx	21	typescript:S7776	`EVENT_ANSWERS` should be a `Set`, and use `EVENT_ANSWERS.has()` to check existence or non-existence.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	42	java:S1192	Define a constant instead of duplicating this literal "typeLanguage" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	43	java:S1192	Define a constant instead of duplicating this literal "errors" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	43	java:S1192	Define a constant instead of duplicating this literal "escalations" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	43	java:S1192	Define a constant instead of duplicating this literal "eventDefinitions" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	43	java:S1192	Define a constant instead of duplicating this literal "itemDefinitions" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	44	java:S1192	Define a constant instead of duplicating this literal "signals" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	46	java:S1192	Define a constant instead of duplicating this literal "collection" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	46	java:S1192	Define a constant instead of duplicating this literal "structure" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	48	java:S1192	Define a constant instead of duplicating this literal "errorCode" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	48	java:S1192	Define a constant instead of duplicating this literal "structureRef" 9 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	50	java:S1192	Define a constant instead of duplicating this literal "errorRef" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	52	java:S1192	Define a constant instead of duplicating this literal "escalationCode" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	54	java:S1192	Define a constant instead of duplicating this literal "escalationRef" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	58	java:S1192	Define a constant instead of duplicating this literal "signalRef" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	59	java:S1192	Define a constant instead of duplicating this literal "$schema" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	60	java:S1192	Define a constant instead of duplicating this literal "additionalProperties" 4 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	61	java:S1192	Define a constant instead of duplicating this literal "title" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationReader.java	348	java:S1192	Define a constant instead of duplicating this literal "textFormat" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationWriter.java	70	java:S1192	Define a constant instead of duplicating this literal "escalations" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationWriter.java	87	java:S1192	Define a constant instead of duplicating this literal "signals" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationWriter.java	120	java:S1192	Define a constant instead of duplicating this literal "structure" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DeclarationWriter.java	178	java:S1192	Define a constant instead of duplicating this literal "structureRef" 3 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DocumentValueWriter.java	78	java:S1192	Define a constant instead of duplicating this literal "definitionId" 4 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DocumentValues.java	201	java:S1192	Define a constant instead of duplicating this literal "definitionId" 6 times.
+packages/process-document/src/main/java/dev/processplatform/process/document/DocumentWriter.java	56	java:S1192	Define a constant instead of duplicating this literal "declarations" 3 times.
+packages/process-graph/src/main/java/dev/processplatform/process/graph/domain/model/BaseElement.java	7	java:S1135	Complete the task associated to this TODO comment.
+packages/process-graph/src/main/java/dev/processplatform/process/graph/domain/model/RunCompiler.java	230	java:S108	Remove this block of code, fill it in, or add a comment explaining why it is empty.
+packages/process-graph/src/main/java/dev/processplatform/process/graph/domain/model/RunCompiler.java	232	java:S108	Remove this block of code, fill it in, or add a comment explaining why it is empty.
+packages/process-graph/src/main/java/dev/processplatform/process/graph/domain/model/RunStep.java	575	java:S1192	Define a constant instead of duplicating this literal "definitionId" 3 times.
+packages/process-graph/src/main/java/dev/processplatform/process/graph/domain/model/RunSubscriptions.java	35	java:S135	Reduce the total number of break and continue statements in this loop to use at most one.
+packages/process-graph/src/test/java/dev/processplatform/process/graph/domain/model/CaughtByCallerTest.java	30	java:S5778	Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+packages/process-graph/src/test/java/dev/processplatform/process/graph/domain/model/DeclarationsTest.java	120	java:S5778	Refactor the code of the lambda to have only one invocation possibly throwing a runtime exception.
+packages/run-persistence/src/main/java/dev/processplatform/run/persistence/EventBodies.java	102	java:S1479	Reduce the number of non-empty switch cases from 38 to at most 30.
+packages/run-persistence/src/main/java/dev/processplatform/run/persistence/EventBodies.java	208	java:S1192	Define a constant instead of duplicating this literal "exception" 3 times.
+packages/run-persistence/src/main/java/dev/processplatform/run/persistence/EventBodies.java	209	java:S1192	Define a constant instead of duplicating this literal "exceptionName" 3 times.
+packages/run-persistence/src/main/java/dev/processplatform/run/persistence/EventBodies.java	232	java:S1192	Define a constant instead of duplicating this literal "interrupting" 3 times.
+tools/ai/session-note.mjs	97	javascript:S4036	Make sure the "PATH" variable only contains fixed, unwriteable directories.
+tools/ai/session-note.mjs	158	javascript:S7718	The catch parameter `failure` should be named `error_`.
+tools/ai/session-note.mjs	255	javascript:S7718	The catch parameter `failure` should be named `error_`.
