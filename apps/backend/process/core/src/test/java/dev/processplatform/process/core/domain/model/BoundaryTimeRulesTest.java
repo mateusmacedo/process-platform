@@ -1,0 +1,114 @@
+package dev.processplatform.process.core.domain.model;
+
+import static dev.processplatform.process.core.domain.model.TestIssues.keys;
+import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.after;
+import static dev.processplatform.process.graph.domain.model.BoundaryGraphs.at;
+import static dev.processplatform.process.graph.domain.model.TestGraphs.end;
+import static dev.processplatform.process.graph.domain.model.TestGraphs.graph;
+import static dev.processplatform.process.graph.domain.model.TestGraphs.link;
+import static dev.processplatform.process.graph.domain.model.TestGraphs.node;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.List;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import dev.processplatform.process.graph.domain.model.Graph;
+import dev.processplatform.process.graph.domain.model.Node;
+import dev.processplatform.process.graph.domain.model.NodeField;
+import dev.processplatform.process.graph.domain.model.NodeKind;
+import dev.processplatform.process.graph.domain.model.Ports;
+import dev.processplatform.process.graph.domain.model.ScriptedExpressions;
+import dev.processplatform.process.graph.domain.port.out.ExpressionEngine;
+
+/**
+ * A data e a duração da borda presa à aprovação "t", de chave "atual", que vem
+ * depois da aprovação de chave "antes".
+ */
+class BoundaryTimeRulesTest {
+
+  private static Graph level(Node boundary) {
+    return graph(
+        List.of(node("s", NodeKind.START),
+            node("a", NodeKind.APPROVAL).with(NodeField.KEY, "antes"),
+            node("t", NodeKind.APPROVAL).with(NodeField.KEY, "atual"),
+            boundary, end("e")),
+        List.of(link("s", "a"), link("a", Ports.APPROVED, "t"),
+            link("t", Ports.APPROVED, "e"), link("b", "e")));
+  }
+
+  private static List<ValidationIssue> of(Node boundary) {
+    return of(boundary, new FakeExpressions());
+  }
+
+  private static List<ValidationIssue> of(Node boundary,
+      ExpressionEngine expressions) {
+    return new DataRules(expressions).of(level(boundary), null);
+  }
+
+  static Stream<Node> timesThatTheClockReads() {
+    return Stream.of(at("b", "t", "2026-12-25T10:00"),
+        at("b", "t", " 2026-12-25T10:00:00-03:00 "),
+        at("b", "t", "etapas.antes.parecer"), after("b", "t", "PT30M"),
+        after("b", "t", "P1M"), after("b", "t", "etapas.antes.parecer"),
+        after("b", "t", " "), after("b", "t", null),
+        after("b", null, "30"), node("b", NodeKind.EXCEPTION).attachedTo("t"),
+        node("b", NodeKind.TIMER).attachedTo("t"));
+  }
+
+  @ParameterizedTest
+  @MethodSource("timesThatTheClockReads")
+  void acceptsATimeInIsoAndAnExpressionOverWhatCameBefore(Node boundary) {
+    assertEquals(List.of(), keys(of(boundary)));
+  }
+
+  @Test
+  void refusesAConstantThatIsNotATime() {
+    List<ValidationIssue> date = of(at("b", "t", "2026-12-25"));
+    List<ValidationIssue> duration = of(after("b", "t", "30"));
+
+    assertEquals(List.of("timer-not-iso:b:def-b"), keys(date));
+    assertEquals("b: a data precisa estar em ISO 8601, como 2026-12-25T10:00.",
+        date.get(0).message());
+    assertEquals("eventDefinitions", date.get(0).field());
+    assertEquals(
+        "b: a duração precisa estar em ISO 8601, como PT30M ou P2D.",
+        duration.get(0).message());
+  }
+
+  @Test
+  void readsAConstantExpressionBeforeThePublication() {
+    ScriptedExpressions expressions = new ScriptedExpressions()
+        .returning("'PT1H'", " PT1H ").returning("60", 60.0)
+        .returning("'uma hora'", "uma hora");
+
+    assertEquals(List.of(), keys(of(after("b", "t", "'PT1H'"), expressions)));
+    for (String wrong : List.of("60", "'uma hora'")) {
+      assertEquals(List.of("timer-not-iso:b:def-b"),
+          keys(of(after("b", "t", wrong), expressions)));
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"etapas.nada.x", "etapas.antes.parecer +"})
+  void refusesAnExpressionThatNeverGivesATime(String expression) {
+    ValidationIssue issue = of(after("b", "t", expression)).get(0);
+
+    assertEquals("timer-expression:b:def-b", issue.key());
+    assertEquals(Severity.ERROR, issue.severity());
+  }
+
+  @Test
+  void theClockStartsBeforeWhatTheActivityProduces() {
+    ValidationIssue warning = of(at("b", "t", "etapas.atual.parecer")).get(0);
+
+    assertEquals("timer-expression:b:def-b", warning.key());
+    assertEquals(Severity.WARNING, warning.severity());
+    assertEquals("b: a data não está em ISO 8601 e é lida como expressão: o "
+        + "bloco t pode não ter rodado antes.", warning.message());
+  }
+}

@@ -17,8 +17,10 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import dev.processplatform.process.graph.domain.model.Duration;
+import dev.processplatform.process.graph.domain.model.EventDefinition;
 import dev.processplatform.process.graph.domain.model.Graph;
 import dev.processplatform.process.graph.domain.model.Node;
 import dev.processplatform.process.graph.domain.model.NodeField;
@@ -118,7 +120,9 @@ class NodeRulesTest {
   @Test
   void asksTheSingleOutputToBeConnectedEvenOnAnException() {
     Node human = node("h", NodeKind.HUMAN_TASK).with(NodeField.ROLE, "R");
-    Node exception = node("x", NodeKind.EXCEPTION).attachedTo("h");
+    Node exception = node("x", NodeKind.EXCEPTION).attachedTo("h")
+        .with(NodeField.EVENT_DEFINITIONS,
+            List.of(EventDefinition.ErrorDefinition.of("d", null)));
     Graph base = around(human);
     Graph graph = graph(List.of(base.nodes().get(0), human, exception,
         base.nodes().get(2)), base.edges());
@@ -140,22 +144,35 @@ class NodeRulesTest {
   }
 
   @Test
-  void asksAnExceptionToBeAttachedToAnActivityThatAcceptsIt() {
+  void asksAnExceptionToBeAttachedToAnActivity() {
     Graph graph = graph(List.of(node("s", NodeKind.START),
         node("t", NodeKind.TASK), end("e"),
         node("x1", NodeKind.EXCEPTION),
-        node("x2", NodeKind.EXCEPTION).attachedTo("t"),
+        node("x2", NodeKind.EXCEPTION).attachedTo("s"),
         node("x3", NodeKind.EXCEPTION).attachedTo("ghost")),
         List.of(link("s", "t"), link("t", "e"), link("x1", "e"),
             link("x2", "e"), link("x3", "e")));
 
     List<ValidationIssue> issues = validator.validate(graph);
 
-    assertEquals("x1 precisa estar preso a uma tarefa humana, aprovação, "
-        + "tarefa automatizada ou subprocesso.",
+    assertEquals("x1 precisa estar preso a uma atividade: tarefa, aprovação, "
+        + "envio, recebimento, subprocesso ou para cada.",
         issue(issues, "detached-exception:x1").message());
     assertTrue(keys(issues).contains("detached-exception:x2"));
     assertTrue(keys(issues).contains("detached-exception:x3"));
+  }
+
+  @ParameterizedTest
+  @EnumSource(names = {"TASK", "HUMAN_TASK", "APPROVAL", "AUTOMATED_TASK",
+      "SEND_MESSAGE", "RECEIVE_TASK", "SUBPROCESS", "FOR_EACH"})
+  void acceptsAnExceptionOnEveryActivity(NodeKind kind) {
+    Graph base = around(node("t", kind));
+    Node exception = node("x", NodeKind.EXCEPTION).attachedTo("t");
+    Graph graph = graph(List.of(base.nodes().get(0), base.nodes().get(1),
+        exception, base.nodes().get(2)), base.edges());
+
+    assertFalse(keys(validator.validate(graph))
+        .contains("detached-exception:x"));
   }
 
   @ParameterizedTest

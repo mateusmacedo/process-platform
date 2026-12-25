@@ -60,6 +60,7 @@ final class DataRules {
   private final ExpressionEngine expressions;
   private final ActivityTypes activities;
   private final FieldVisibilityRules visibility;
+  private final BoundaryTimeRules boundaryTimes;
 
   /** Sem catálogo de atividades. */
   DataRules(ExpressionEngine expressions) {
@@ -70,6 +71,7 @@ final class DataRules {
     this.expressions = Objects.requireNonNull(expressions, "expressions");
     this.activities = Objects.requireNonNull(activities, "activities");
     this.visibility = new FieldVisibilityRules(expressions);
+    this.boundaryTimes = new BoundaryTimeRules(expressions);
   }
 
   /** {@code owner} é o subprocesso dono do canvas, ou {@code null}. */
@@ -83,6 +85,7 @@ final class DataRules {
       issues.addAll(capturedKeyIssues(node, repeated));
       issues.addAll(receivedKeyIssues(node, repeated));
       issues.addAll(payloadIssues(graph, node, steps, inputs));
+      issues.addAll(boundaryTimes.of(graph, node, steps, inputs));
       if (!node.type().hasDataKey()) {
         continue;
       }

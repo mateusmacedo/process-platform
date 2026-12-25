@@ -105,6 +105,11 @@ final class CanonicalDeclarations {
         putText(members, "messageRef", message.messageRef());
         putText(members, "operationRef", message.operationRef());
       }
+      case EventDefinition.TimerDefinition timer -> {
+        putText(members, "timeCycle", timer.timeCycle());
+        putText(members, "timeDate", timer.timeDate());
+        putText(members, "timeDuration", timer.timeDuration());
+      }
     }
     return object(members);
   }
