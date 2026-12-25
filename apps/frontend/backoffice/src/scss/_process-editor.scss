@@ -125,8 +125,8 @@ $process-kind-colors: (
   annotation: warning-border-subtle,
 );
 
-// WHY: a linha fina é o que mostra a forma do elemento, e o amarelo ou o tom claro sozinho some no fundo do canvas;
-// misturada à cor do texto, a cor do tipo contrasta com o fundo nos dois temas.
+// WHY: a linha fina é o que mostra a forma do elemento, e o amarelo ou o tom claro sozinho some no fundo do canvas.
+// Misturada à cor do texto, a cor do tipo contrasta com o fundo nos dois temas.
 @each $kind, $color in $process-kind-colors {
   .process-block--#{$kind} {
     --process-line: color-mix(

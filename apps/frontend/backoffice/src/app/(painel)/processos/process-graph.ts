@@ -229,7 +229,7 @@ function anchoredPosition({
 
 /**
  * A caixa invisível do evento e do desvio, que deixa passar o ponteiro. WHY: o React Flow liga o ponteiro na caixa de
- * todo bloco, por estilo direto no elemento; sem isto, o vazio em volta da forma tiraria o clique do que está atrás dele.
+ * cada bloco, por estilo direto no elemento; sem isto, o vazio em volta da forma tiraria o clique do que está atrás dele.
  */
 const SEE_THROUGH_BOX: ProcessNode['style'] = { pointerEvents: 'none' };
 
