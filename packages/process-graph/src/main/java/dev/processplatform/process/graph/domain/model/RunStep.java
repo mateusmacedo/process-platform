@@ -62,6 +62,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
       NodeKind.HUMAN_TASK, NodeKind.APPROVAL, NodeKind.AUTOMATED_TASK,
       NodeKind.SEND_MESSAGE);
   private static final String OUTPUT_FIELD_TYPE = "text";
+  private static final String DEFINITION_ID = "definitionId";
 
   public RunStep {
     Objects.requireNonNull(node, "node");
@@ -572,7 +573,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
       List<ActivityField> payload, List<Mapping> mappings) {
 
     public Thrown {
-      Objects.requireNonNull(definitionId, "definitionId");
+      Objects.requireNonNull(definitionId, DEFINITION_ID);
       Objects.requireNonNull(errorName, "errorName");
       payload = List.copyOf(payload);
       mappings = List.copyOf(mappings);
@@ -587,7 +588,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
       List<ActivityField> payload, List<Mapping> mappings) {
 
     public ThrownEscalation {
-      Objects.requireNonNull(definitionId, "definitionId");
+      Objects.requireNonNull(definitionId, DEFINITION_ID);
       Objects.requireNonNull(name, "name");
       payload = List.copyOf(payload);
       mappings = List.copyOf(mappings);
@@ -602,7 +603,7 @@ public record RunStep(Node node, String key, String role, List<Exit> exits,
       List<ActivityField> payload, List<Mapping> mappings) {
 
     public ThrownSignal {
-      Objects.requireNonNull(definitionId, "definitionId");
+      Objects.requireNonNull(definitionId, DEFINITION_ID);
       Objects.requireNonNull(name, "name");
       payload = List.copyOf(payload);
       mappings = List.copyOf(mappings);

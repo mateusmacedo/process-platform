@@ -216,20 +216,14 @@ final class RunCompiler {
     }
     List<RunStep.Catch> catches = new ArrayList<>();
     for (EventDefinition definition : definitions) {
-      switch (definition) {
-        case EventDefinition.ErrorDefinition error -> {
-          Optional<ErrorDeclaration> caught = declarations.errorOf(definition);
-          if (error.errorRef() == null || caught.isPresent()) {
-            String code = caught.map(ErrorDeclaration::errorCode)
-                .map(RunStep::filled).orElse(null);
-            catches.add(new RunStep.Catch(error.id(), code,
-                capturedKey(exception, error.id()),
-                payloadOf(declarations, definition)));
-          }
-        }
-        case EventDefinition.EscalationDefinition escalation -> {
-        }
-        case EventDefinition.SignalDefinition signal -> {
+      if (definition instanceof EventDefinition.ErrorDefinition caught) {
+        Optional<ErrorDeclaration> error = declarations.errorOf(definition);
+        if (caught.errorRef() == null || error.isPresent()) {
+          String code = error.map(ErrorDeclaration::errorCode)
+              .map(RunStep::filled).orElse(null);
+          catches.add(new RunStep.Catch(caught.id(), code,
+              capturedKey(exception, caught.id()),
+              payloadOf(declarations, definition)));
         }
       }
     }

@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * O que todo elemento declarado no processo tem, como o BaseElement do BPMN: o
+ * O que cada elemento declarado no processo tem, como o BaseElement do BPMN: o
  * id pelo qual é referido, a documentação e as extensões.
  *
  * <p>

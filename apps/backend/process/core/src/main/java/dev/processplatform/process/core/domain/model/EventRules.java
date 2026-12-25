@@ -259,22 +259,20 @@ final class EventRules {
         issues.add(issue("unknown-event-input", node, id,
             "há dados lançados para uma definição que o bloco não lança",
             NodeField.EVENT_INPUTS));
-        continue;
-      }
-      if (!seen.add(id)) {
+      } else if (!seen.add(id)) {
         issues.add(issue("repeated-event-input", node, id,
             "os dados de uma definição aparecem mais de uma vez",
             NodeField.EVENT_INPUTS));
-        continue;
+      } else {
+        if (index < last) {
+          issues.add(issue("event-input-order", node, id,
+              "os dados lançados precisam seguir a ordem das definições",
+              NodeField.EVENT_INPUTS));
+        }
+        last = index;
+        issues.addAll(payloadIssues(node, declarations, definitions.get(index),
+            input));
       }
-      if (index < last) {
-        issues.add(issue("event-input-order", node, id,
-            "os dados lançados precisam seguir a ordem das definições",
-            NodeField.EVENT_INPUTS));
-      }
-      last = index;
-      issues.addAll(payloadIssues(node, declarations, definitions.get(index),
-          input));
     }
     if (throwing) {
       issues.addAll(missingEntries(node, declarations, definitions, seen,
@@ -299,38 +297,46 @@ final class EventRules {
         issues.add(issue("unknown-event-output", node, id,
             "há dados capturados para uma definição que o bloco não captura",
             NodeField.EVENT_OUTPUTS));
-        continue;
-      }
-      if (!seen.add(id)) {
+      } else if (!seen.add(id)) {
         issues.add(issue("repeated-event-output", node, id,
             "os dados de uma definição aparecem mais de uma vez",
             NodeField.EVENT_OUTPUTS));
-        continue;
-      }
-      if (index < last) {
-        issues.add(issue("event-output-order", node, id,
-            "os dados capturados precisam seguir a ordem das definições",
-            NodeField.EVENT_OUTPUTS));
-      }
-      last = index;
-      if (!DataKeys.isDataKey(Names.trim(output.key()))) {
-        issues.add(issue("event-output-key", node, id,
-            "a chave dos dados capturados usa letras minúsculas, números e "
-                + "\"_\", começando por letra",
-            NodeField.EVENT_OUTPUTS));
-      }
-      if (definitions.size() == 1
-          && declarations.structureOf(definitions.get(index)).isEmpty()) {
-        issues.add(issue("event-output-without-structure", node, id,
-            "sem " + oneOf(definitions.get(index))
-                + " com estrutura de dados, nada é capturado",
-            NodeField.EVENT_OUTPUTS).warning());
+      } else {
+        if (index < last) {
+          issues.add(issue("event-output-order", node, id,
+              "os dados capturados precisam seguir a ordem das definições",
+              NodeField.EVENT_OUTPUTS));
+        }
+        last = index;
+        issues.addAll(capturedDataIssues(node, declarations, definitions,
+            output));
       }
     }
     if (catching) {
       issues.addAll(missingEntries(node, declarations, definitions, seen,
           "missing-event-output", "os dados capturados",
           NodeField.EVENT_OUTPUTS));
+    }
+    return issues;
+  }
+
+  private static List<ValidationIssue> capturedDataIssues(Node node,
+      Declarations declarations, List<EventDefinition> definitions,
+      EventOutput output) {
+    List<ValidationIssue> issues = new ArrayList<>();
+    if (!DataKeys.isDataKey(Names.trim(output.key()))) {
+      issues.add(issue("event-output-key", node, output.definitionId(),
+          "a chave dos dados capturados usa letras minúsculas, números e "
+              + "\"_\", começando por letra",
+          NodeField.EVENT_OUTPUTS));
+    }
+    if (definitions.size() == 1
+        && declarations.structureOf(definitions.get(0)).isEmpty()) {
+      issues.add(issue("event-output-without-structure", node,
+          output.definitionId(),
+          "sem " + oneOf(definitions.get(0))
+              + " com estrutura de dados, nada é capturado",
+          NodeField.EVENT_OUTPUTS).warning());
     }
     return issues;
   }

@@ -33,21 +33,22 @@ public final class RunSubscriptions {
     Set<RunSubscription> subscriptions = new LinkedHashSet<>();
     Set<String> collected = new HashSet<>();
     for (RunToken token : tokens) {
-      if (!active(token)) {
-        continue;
+      RunPlace place = activePlace(plan, token);
+      if (place != null) {
+        boolean firstOfActivity = !collections.containsKey(token.ref())
+            || collected.add(token.ref());
+        if (firstOfActivity) {
+          addAll(subscriptions, token, boundarySignals(place.step()));
+        }
+        addAll(subscriptions, token, place.step().signalCatches());
       }
-      RunPlace place = RunPlace.locate(plan, token.ref());
-      if (place == null) {
-        continue;
-      }
-      boolean firstOfActivity = !collections.containsKey(token.ref())
-          || collected.add(token.ref());
-      if (firstOfActivity) {
-        addAll(subscriptions, token, boundarySignals(place.step()));
-      }
-      addAll(subscriptions, token, place.step().signalCatches());
     }
     return List.copyOf(subscriptions);
+  }
+
+  /** Onde a ficha está; nulo quando ela não está ativa ou saiu do plano. */
+  private static RunPlace activePlace(RunLevel plan, RunToken token) {
+    return active(token) ? RunPlace.locate(plan, token.ref()) : null;
   }
 
   private static boolean active(RunToken token) {

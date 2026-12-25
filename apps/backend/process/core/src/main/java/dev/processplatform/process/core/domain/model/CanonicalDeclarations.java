@@ -28,6 +28,8 @@ import dev.processplatform.process.graph.domain.model.SignalDeclaration;
  */
 final class CanonicalDeclarations {
 
+  private static final String STRUCTURE_REF = "structureRef";
+
   private CanonicalDeclarations() {
   }
 
@@ -131,7 +133,7 @@ final class CanonicalDeclarations {
     Map<String, String> members = base(error);
     putText(members, "errorCode", error.errorCode());
     members.put("name", string(error.name()));
-    putText(members, "structureRef", error.structureRef());
+    putText(members, STRUCTURE_REF, error.structureRef());
     return object(members);
   }
 
@@ -139,14 +141,14 @@ final class CanonicalDeclarations {
     Map<String, String> members = base(escalation);
     putText(members, "escalationCode", escalation.escalationCode());
     members.put("name", string(escalation.name()));
-    putText(members, "structureRef", escalation.structureRef());
+    putText(members, STRUCTURE_REF, escalation.structureRef());
     return object(members);
   }
 
   private static String signal(SignalDeclaration signal) {
     Map<String, String> members = base(signal);
     members.put("name", string(signal.name()));
-    putText(members, "structureRef", signal.structureRef());
+    putText(members, STRUCTURE_REF, signal.structureRef());
     return object(members);
   }
 
